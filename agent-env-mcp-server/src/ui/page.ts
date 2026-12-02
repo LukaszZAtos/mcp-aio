@@ -231,6 +231,8 @@ ul.plain li { margin-bottom: 3px; }
 
   function fmtPct(value) { return (Number(value || 0) * 100).toFixed(1) + '%'; }
 
+  function plural(count, word) { return count + ' ' + word + (Number(count) === 1 ? '' : 's'); }
+
   function shortId(id) { return id ? String(id).slice(0, 10) : '—'; }
 
   function toast(message, bad) {
@@ -394,7 +396,7 @@ ul.plain li { margin-bottom: 3px; }
         '<select id="trace-status"><option value="">all statuses</option><option value="ok">ok</option><option value="error">error</option></select>' +
         '<input id="trace-tool" placeholder="filter by tool" value="' + esc(state.traceTool) + '">' +
         '<button type="button" data-action="reload">refresh</button>' +
-        '<span class="dim">' + esc(data.total) + ' events in the window · auto-refresh 5s</span></div>';
+        '<span class="dim">' + esc(plural(data.total, 'event')) + ' in the window · auto-refresh 5s</span></div>';
 
       if (!data.events.length) {
         html += '<div class="card muted-box">No trace events yet. Start the MCP server and call a tool, or POST to /api/traces with an agent token.</div>';
@@ -438,7 +440,7 @@ ul.plain li { margin-bottom: 3px; }
         kpi('Average', fmtMs(totals.averageMs), 'p50 ' + fmtMs(totals.p50Ms)) +
         kpi('p95', fmtMs(totals.p95Ms), 'max ' + fmtMs(totals.maxMs)) +
         kpi('Sessions', data.sessions.length, data.handovers.covered + ' with a handover') +
-        kpi('Window', data.window.events + ' events', data.window.from ? fmtDay(data.window.from) + ' → ' + fmtDay(data.window.to) : 'empty') +
+        kpi('Window', plural(data.window.events, 'event'), data.window.from ? fmtDay(data.window.from) + ' → ' + fmtDay(data.window.to) : 'empty') +
         '</div>';
 
       html += '<section class="card"><h3>Per tool</h3><table><thead><tr><th>tool</th><th>calls</th><th>errors</th><th>p50</th><th>p95</th><th>max</th><th class="narrow-hide" style="width:26%">share</th><th class="narrow-hide">last</th></tr></thead><tbody>';
@@ -501,7 +503,7 @@ ul.plain li { margin-bottom: 3px; }
 
   views.handovers = function () {
     return api('/api/handovers').then(function (data) {
-      var html = '<h2>Handovers</h2><div class="split"><section class="card"><h3>By session · ' + esc(data.count) + '</h3><div class="list">';
+      var html = '<h2>Handovers</h2><div class="split"><section class="card"><h3>By session · ' + esc(plural(data.count, 'handover')) + '</h3><div class="list">';
       if (!data.count) {
         html += '<div class="muted-box">No handovers yet. An agent writes one with <b>handover_save</b>; the analysis tab flags sessions that never did.</div>';
       }
@@ -607,7 +609,7 @@ ul.plain li { margin-bottom: 3px; }
 
   views.memory = function () {
     return api('/api/memory').then(function (data) {
-      var html = '<h2>Memory · ' + esc(data.count) + ' notes</h2><div class="split"><section class="card"><h3>Notes</h3><div class="list">';
+      var html = '<h2>Memory · ' + esc(plural(data.count, 'note')) + '</h2><div class="split"><section class="card"><h3>Notes</h3><div class="list">';
       if (!data.count) html += '<div class="muted-box">No notes yet.</div>';
       data.items.forEach(function (item) {
         html += '<button type="button" class="item' + (item.key === state.memoryKey ? ' active' : '') + '" data-action="open-memory" data-key="' + esc(item.key) + '">' +
