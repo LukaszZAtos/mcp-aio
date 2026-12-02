@@ -47,8 +47,8 @@ The console reads the files directly, so it shows the state of a session that is
 | Handovers | one entry per session, most recently updated first | read the full handover, delete |
 | Tokens | every issued token with scopes, uses, last use, expiry and state | create agent or admin tokens, copy a new secret once, revoke |
 | Apps | the Docker engine (ready, or the error and the fix) and every hosted app with status, URL, image, ports | read logs, start/stop, remove |
-| Memory | all notes with tags, size and preview | read, delete |
-| Skills | the library with descriptions and file counts | read instructions, delete |
+| Memory | all notes with tags, size, preview, author and the agents that contributed | read, delete |
+| Skills | the library with descriptions, file counts and the agents that wrote and revised each skill | read instructions, delete |
 
 ## Tokens
 
@@ -121,7 +121,7 @@ A handover is the note one session leaves for the next one:
   "agent": "laptop",
   "title": "Dashboard and tokens",
   "summary": "Built the console, wired tracing at boot, added the smoke checks.",
-  "done": ["dashboard page", "token scopes", "125-check suite"],
+  "done": ["dashboard page", "token scopes", "139-check suite"],
   "next": ["run it against a fresh clone"],
   "blockers": [],
   "artifacts": ["docs/dashboard.md"],

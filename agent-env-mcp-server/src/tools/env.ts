@@ -68,11 +68,15 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
           },
           memory: {
             count: memories.length,
-            recent: memories.slice(0, 20).map((record) => ({ key: record.key, tags: record.tags, updatedAt: record.updatedAt })),
+            recent: memories
+              .slice(0, 20)
+              .map((record) => ({ key: record.key, tags: record.tags, author: record.author, authors: record.authors, updatedAt: record.updatedAt })),
+            shared: 'Every agent pointed at this memory directory reads and writes the same notes.',
           },
           skills: {
             count: skillList.length,
             names: skillList.map((skill) => skill.name),
+            shared: 'Every agent pointed at this skills directory sees the same library.',
           },
           workspace: {
             top_level: workspaceEntries.map((entry) => (entry.type === 'directory' ? `${entry.path}/` : entry.path)),

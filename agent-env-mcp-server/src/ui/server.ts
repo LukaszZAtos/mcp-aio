@@ -493,6 +493,8 @@ export async function startUi(context: UiContext, options: { host: string; port:
           items: all.map((note) => ({
             key: note.key,
             tags: note.tags,
+            author: note.author,
+            authors: note.authors,
             updatedAt: note.updatedAt,
             chars: note.value.length,
             preview: note.value.replace(/\s+/g, ' ').slice(0, 160),

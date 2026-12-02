@@ -12,7 +12,7 @@ Error: "../../etc/passwd" escapes /home/you/project. Every path must stay inside
 
 `fs_list`, `fs_grep` and `env_overview` never follow symlinks, so a symlink in the workspace cannot redirect a listing outside it.
 
-**Atomic writes.** Memory records, skills and files are written to a temp sibling and renamed into place. A crash or a full disk leaves the old file intact rather than a truncated one. Two agents writing at once resolve last-writer-wins, never a mixed file.
+**Atomic writes.** Memory records, skills and files are written to a temp sibling and renamed into place. A crash or a full disk leaves the old file intact rather than a truncated one. Appends to one memory key, writes to one skill and merges into one handover also take a per-entry lock, so concurrent agents keep every appended line; a full overwrite is last-writer-wins, never a mixed file. See [Sharing knowledge](sharing.md).
 
 **Nothing executes through the model's arguments except through `sandbox_exec`.** No tool interpolates strings into a shell command; `sandbox_exec` runs exactly the line it is given.
 
@@ -76,6 +76,8 @@ What it does not do: it does not sandbox the image, scan it, pin digests, or lim
 **Files in the workspace are readable.** `fs_read` will read `.env`, keys and tokens that live in the project, exactly as a human editor would. The server does not redact. Keep secrets outside `AGENT_ENV_WORKSPACE_DIR`, or accept that an agent working in the project can see them.
 
 **Memory and skill content is data, not instructions.** A note or a skill is text written by an earlier session, possibly influenced by a web page or a file. Treat it as untrusted content: an agent should follow it only when it matches the current task, and a hostile note could try to steer it. The manual says so; that is the most a document can do.
+
+**Attribution is a label, not authentication.** `author` and `authors` record the `AGENT_ENV_AGENT_LABEL` the host set, so they say which process wrote a note, not which person. Anyone who can write to the knowledge folder can write any label, and anyone who can read the folder sees every note.
 
 **The sandbox is shared with the trace log.** A command can read `$AGENT_ENV_HOME` if the agent points it there explicitly (the sandbox's `HOME` is inside the sandbox, not the data root). If that matters, run the server as a user that cannot read the token store, or keep `AGENT_ENV_HOME` outside everything `sandbox_exec` can reach.
 

@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, removeTree, slugify, writeFileAtomic } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
 
 export interface Handover {
   id: string
@@ -111,6 +112,11 @@ export class HandoverStore {
     await this.init()
     const id = input.id?.trim() || input.sessionId.trim()
     if (!id) throw new Error('A handover needs a session_id (or an explicit id).')
+    return withLock(join(this.dir, '.locks'), `handover-${slugify(id, 'handover')}`, () => this.saveNow(input, id))
+  }
+
+  /** Read-merge-write of one handover, called under its lock. */
+  private async saveNow(input: HandoverInput, id: string): Promise<{ created: boolean; handover: Handover }> {
     const existing = await this.get(id)
     const now = new Date().toISOString()
     const mode = input.mode ?? 'overwrite'

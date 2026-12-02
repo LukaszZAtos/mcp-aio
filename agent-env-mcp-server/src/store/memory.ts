@@ -2,11 +2,18 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, removeTree, shortHash, slugify, writeFileAtomic } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
 
 export interface MemoryRecord {
   key: string
   value: string
   tags: string[]
+  /** Agent label of the latest write; null for notes written before attribution existed. */
+  author: string | null
+  /** Every agent label that has written this key, oldest first. */
+  authors: string[]
+  /** Session that performed the latest write, when known. */
+  sessionId: string | null
   createdAt: string
   updatedAt: string
 }
@@ -14,9 +21,15 @@ export interface MemoryRecord {
 export interface MemoryHit {
   key: string
   tags: string[]
+  author: string | null
   updatedAt: string
   excerpt: string
   score: number
+}
+
+export interface MemoryWriteContext {
+  author: string
+  sessionId?: string
 }
 
 function normalizeTags(tags: string[] | undefined): string[] {
@@ -27,6 +40,19 @@ function normalizeTags(tags: string[] | undefined): string[] {
     if (clean) seen.add(clean)
   }
   return [...seen].sort()
+}
+
+function normalizeAuthors(value: unknown, fallback: string | null): string[] {
+  const seen = new Set<string>()
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item !== 'string') continue
+      const clean = item.trim()
+      if (clean) seen.add(clean)
+    }
+  }
+  if (fallback) seen.add(fallback)
+  return [...seen]
 }
 
 function excerptFor(record: MemoryRecord, query: string): string {
@@ -51,16 +77,22 @@ export class MemoryStore {
     return join(this.dir, `${slugify(key, 'memory')}.json`)
   }
 
+  /** Lock files sit in .locks inside the shared directory; listings only read *.json. */
+
   private async readFile(path: string): Promise<MemoryRecord | null> {
     const raw = await readTextFile(path)
     if (raw === null) return null
     try {
       const parsed = JSON.parse(raw) as Partial<MemoryRecord>
       if (typeof parsed.key !== 'string' || typeof parsed.value !== 'string') return null
+      const author = typeof parsed.author === 'string' && parsed.author.trim() ? parsed.author.trim() : null
       return {
         key: parsed.key,
         value: parsed.value,
         tags: Array.isArray(parsed.tags) ? parsed.tags.filter((tag): tag is string => typeof tag === 'string') : [],
+        author,
+        authors: normalizeAuthors(parsed.authors, author),
+        sessionId: typeof parsed.sessionId === 'string' && parsed.sessionId.trim() ? parsed.sessionId.trim() : null,
         createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : new Date(0).toISOString(),
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
       }
@@ -95,24 +127,36 @@ export class MemoryStore {
     return all.find((record) => record.key === key) ?? null
   }
 
-  async set(key: string, value: string, tags: string[] | undefined, mode: 'overwrite' | 'append'): Promise<MemoryRecord> {
+  async set(
+    key: string,
+    value: string,
+    tags: string[] | undefined,
+    mode: 'overwrite' | 'append',
+    context?: MemoryWriteContext,
+  ): Promise<MemoryRecord> {
     await this.init()
-    const existing = await this.get(key)
-    const now = new Date().toISOString()
-    const nextValue = mode === 'append' && existing ? `${existing.value}\n${value}` : value
-    const record: MemoryRecord = {
-      key,
-      value: nextValue,
-      tags: normalizeTags(tags ?? existing?.tags),
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    }
-    // A key whose slug collides with another key gets a hashed suffix.
-    const base = this.fileFor(key)
-    const occupant = await this.readFile(base)
-    const path = occupant && occupant.key !== key ? join(this.dir, `${slugify(key, 'memory')}-${shortHash(key)}.json`) : base
-    await writeFileAtomic(path, `${JSON.stringify(record, null, 2)}\n`)
-    return record
+    const author = context?.author.trim() || null
+    return withLock(join(this.dir, '.locks'), `note-${slugify(key, 'memory')}-${shortHash(key)}`, async () => {
+      const existing = await this.get(key)
+      const now = new Date().toISOString()
+      const nextValue = mode === 'append' && existing ? `${existing.value}\n${value}` : value
+      const record: MemoryRecord = {
+        key,
+        value: nextValue,
+        tags: normalizeTags(tags ?? existing?.tags),
+        author: author ?? existing?.author ?? null,
+        authors: normalizeAuthors(existing?.authors, author ?? existing?.author ?? null),
+        sessionId: context?.sessionId ?? existing?.sessionId ?? null,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      }
+      // A key whose slug collides with another key gets a hashed suffix.
+      const base = this.fileFor(key)
+      const occupant = await this.readFile(base)
+      const path = occupant && occupant.key !== key ? join(this.dir, `${slugify(key, 'memory')}-${shortHash(key)}.json`) : base
+      await writeFileAtomic(path, `${JSON.stringify(record, null, 2)}\n`)
+      return record
+    })
   }
 
   async delete(key: string): Promise<boolean> {
@@ -135,27 +179,31 @@ export class MemoryStore {
     return true
   }
 
-  async search(options: { query: string; tags?: string[]; limit: number; offset: number }): Promise<{
+  async search(options: { query: string; tags?: string[]; author?: string; limit: number; offset: number }): Promise<{
     total: number
     hits: MemoryHit[]
   }> {
     const needle = options.query.trim().toLowerCase()
     const wanted = normalizeTags(options.tags)
+    const author = options.author?.trim().toLowerCase() ?? ''
     const all = await this.list()
     const hits: MemoryHit[] = []
     for (const record of all) {
       if (wanted.length > 0 && !wanted.every((tag) => record.tags.includes(tag))) continue
+      if (author && !record.authors.some((item) => item.toLowerCase() === author)) continue
       let score = 0
       if (needle) {
         if (record.key.toLowerCase() === needle) score += 10
         if (record.key.toLowerCase().includes(needle)) score += 5
         if (record.tags.some((tag) => tag.includes(needle))) score += 3
         if (record.value.toLowerCase().includes(needle)) score += 2
+        if (record.authors.some((item) => item.toLowerCase().includes(needle))) score += 1
         if (score === 0) continue
       }
       hits.push({
         key: record.key,
         tags: record.tags,
+        author: record.author,
         updatedAt: record.updatedAt,
         excerpt: excerptFor(record, needle),
         score,

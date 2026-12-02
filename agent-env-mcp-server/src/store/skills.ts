@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, PathError, readTextFile, removeTree, resolveInside, slugify, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
 
 export interface SkillMeta {
   name: string
@@ -10,6 +11,10 @@ export interface SkillMeta {
   updatedAt: string
   files: string[]
   dir: string
+  /** Agent label of the latest write; null for skills written before attribution existed. */
+  author: string | null
+  /** Every agent label that has written this skill, oldest first. */
+  authors: string[]
 }
 
 export interface SkillRecord extends SkillMeta {
@@ -33,6 +38,16 @@ function parseFrontmatter(raw: string): { data: Record<string, string>; body: st
 
 function oneLine(value: string): string {
   return value.replace(/\s+/g, ' ').trim()
+}
+
+function authorsFrom(value: string | undefined, fallback: string | null): string[] {
+  const seen = new Set<string>()
+  for (const item of (value ?? '').split(',')) {
+    const clean = item.trim()
+    if (clean) seen.add(clean)
+  }
+  if (fallback) seen.add(fallback)
+  return [...seen]
 }
 
 /**
@@ -60,6 +75,7 @@ export class SkillStore {
       if (raw === null) continue
       const { data } = parseFrontmatter(raw)
       const entries = await walk(join(this.dir, slug), { limit: 200, depth: 4 })
+      const author = data.author ? oneLine(data.author) : null
       skills.push({
         name: data.name || slug,
         slug,
@@ -67,6 +83,8 @@ export class SkillStore {
         updatedAt: data.updated || '',
         files: entries.filter((entry) => entry.type === 'file').map((entry) => entry.path),
         dir: join(this.dir, slug),
+        author,
+        authors: authorsFrom(data.authors, author),
       })
     }
     return skills.sort((a, b) => a.name.localeCompare(b.name))
@@ -80,6 +98,7 @@ export class SkillStore {
       if (raw === null) continue
       const { data, body } = parseFrontmatter(raw)
       const entries = await walk(join(this.dir, slug), { limit: 200, depth: 4 })
+      const author = data.author ? oneLine(data.author) : null
       return {
         name: data.name || slug,
         slug,
@@ -88,6 +107,8 @@ export class SkillStore {
         instructions: body,
         files: entries.filter((entry) => entry.type === 'file').map((entry) => entry.path),
         dir: join(this.dir, slug),
+        author,
+        authors: authorsFrom(data.authors, author),
       }
     }
     return null
@@ -99,35 +120,42 @@ export class SkillStore {
     instructions: string
     files?: Record<string, string>
     overwrite: boolean
+    author?: string
   }): Promise<{ created: boolean; record: SkillRecord }> {
     await this.init()
-    const existing = await this.read(input.name)
-    if (existing && !input.overwrite) {
-      throw new Error(`A skill named "${input.name}" already exists. Pass overwrite: true to replace it.`)
-    }
     const slug = slugify(input.name, 'skill')
-    const dir = join(this.dir, slug)
-    const updated = new Date().toISOString()
-    const frontmatter = [
-      '---',
-      `name: ${oneLine(input.name)}`,
-      `description: ${oneLine(input.description)}`,
-      `updated: ${updated}`,
-      '---',
-      '',
-      input.instructions.trim(),
-      '',
-    ].join('\n')
-    await writeFileAtomic(join(dir, 'SKILL.md'), frontmatter)
+    const author = input.author?.trim() || null
+    return withLock(join(this.dir, '.locks'), `skill-${slug}`, async () => {
+      const existing = await this.read(input.name)
+      if (existing && !input.overwrite) {
+        throw new Error(`A skill named "${input.name}" already exists. Pass overwrite: true to replace it.`)
+      }
+      const dir = join(this.dir, slug)
+      const updated = new Date().toISOString()
+      const authors = authorsFrom(existing?.authors.join(', '), author ?? existing?.author ?? null)
+      const frontmatter = [
+        '---',
+        `name: ${oneLine(input.name)}`,
+        `description: ${oneLine(input.description)}`,
+        `updated: ${updated}`,
+        ...(author || existing?.author ? [`author: ${oneLine(author ?? existing?.author ?? '')}`] : []),
+        ...(authors.length > 0 ? [`authors: ${authors.map(oneLine).join(', ')}`] : []),
+        '---',
+        '',
+        input.instructions.trim(),
+        '',
+      ].join('\n')
+      await writeFileAtomic(join(dir, 'SKILL.md'), frontmatter)
 
-    for (const [relPath, content] of Object.entries(input.files ?? {})) {
-      if (relPath.includes('SKILL.md')) throw new PathError('Extra skill files cannot overwrite SKILL.md.')
-      await writeFileAtomic(resolveInside(dir, relPath), content)
-    }
+      for (const [relPath, content] of Object.entries(input.files ?? {})) {
+        if (relPath.includes('SKILL.md')) throw new PathError('Extra skill files cannot overwrite SKILL.md.')
+        await writeFileAtomic(resolveInside(dir, relPath), content)
+      }
 
-    const record = await this.read(input.name)
-    if (!record) throw new Error(`Skill "${input.name}" could not be read back after writing.`)
-    return { created: !existing, record }
+      const record = await this.read(input.name)
+      if (!record) throw new Error(`Skill "${input.name}" could not be read back after writing.`)
+      return { created: !existing, record }
+    })
   }
 
   async delete(name: string): Promise<boolean> {

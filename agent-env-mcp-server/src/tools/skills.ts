@@ -2,17 +2,18 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
+import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { SkillStore } from '../store/skills.js'
 
-export function registerSkillTools(server: McpServer, store: SkillStore, config: Config): void {
+export function registerSkillTools(server: McpServer, store: SkillStore, config: Config, context: AgentContext): void {
   server.registerTool(
     'skill_create',
     {
       title: 'Create or update a skill',
       description: `Save a reusable skill: a named procedure the agent can read and follow later.
 
-A skill is a folder with SKILL.md (description + instructions) plus optional extra files such as templates or reference notes. Write the instructions as if for a colleague who has none of your context: when to use the skill, the ordered steps, the commands, the pitfalls and how to check the result.
+Skills live in a shared library: every agent pointed at this skills directory sees them, so a routine one agent works out is available to the next. Each SKILL.md records the agent label that last wrote it and every agent that has contributed, and concurrent writes are serialised with a lock. Write the instructions as if for a colleague who has none of your context: when to use the skill, the ordered steps, the commands, the pitfalls and how to check the result.
 
 Args:
   - name (string): short title, e.g. "release-checklist". Stored slugged (lowercase, hyphens).
@@ -21,7 +22,7 @@ Args:
   - files (object): optional extra files, path -> content, e.g. {"templates/pr.md": "..."}.
   - overwrite (boolean): default true. Set false to refuse replacing an existing skill.
 
-Returns: JSON {"created": boolean, "skill": {name, slug, description, updatedAt, files}}.
+Returns: JSON {"created": boolean, "skill": {name, slug, description, updatedAt, author, authors, files}}.
 Errors: "already exists" when overwrite is false; a path error when a file path tries to leave the skill folder.`,
       inputSchema: z.object({
         name: z.string().min(1).max(80).describe('Short title, e.g. "release-checklist"'),
@@ -40,6 +41,7 @@ Errors: "already exists" when overwrite is false; a path error when a file path 
           instructions: args.instructions,
           files: args.files,
           overwrite: args.overwrite,
+          author: context.agent,
         })
         return okJson({
           status: created ? 'created' : 'updated',
@@ -48,6 +50,8 @@ Errors: "already exists" when overwrite is false; a path error when a file path 
             slug: record.slug,
             description: record.description,
             updatedAt: record.updatedAt,
+            author: record.author,
+            authors: record.authors,
             instructionsChars: record.instructions.length,
             files: record.files,
           },
@@ -68,7 +72,7 @@ Errors: "already exists" when overwrite is false; a path error when a file path 
 
 Args: none.
 
-Returns: JSON {"count": number, "skills": [{name, slug, description, updatedAt, files}]}.
+Returns: JSON {"count": number, "skills": [{name, slug, description, updatedAt, author, authors, files}]}.
 Read one with skill_read.`,
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -92,7 +96,7 @@ Read one with skill_read.`,
 Args:
   - name (string): the skill name or slug. Matching is lenient about case and punctuation.
 
-Returns: JSON {"name", "slug", "description", "updatedAt", "instructions", "files": string[]}.
+Returns: JSON {"name", "slug", "description", "updatedAt", "author", "authors", "instructions", "files": string[]}.
 Follow the instructions when they apply; if they are stale, update them with skill_create.`,
       inputSchema: z.object({
         name: z.string().min(1).max(120),
@@ -115,6 +119,8 @@ Follow the instructions when they apply; if they are stale, update them with ski
           slug: record.slug,
           description: record.description,
           updatedAt: record.updatedAt,
+          author: record.author,
+          authors: record.authors,
           instructions: record.instructions,
           files: record.files,
         })

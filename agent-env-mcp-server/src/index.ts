@@ -366,8 +366,8 @@ async function serveMcp(): Promise<void> {
 
   const context = { sessionId, agent }
 
-  registerMemoryTools(server, memory, config)
-  registerSkillTools(server, skills, config)
+  registerMemoryTools(server, memory, config, context)
+  registerSkillTools(server, skills, config, context)
   registerWorkspaceTools(server, config)
   registerSandboxTools(server, config)
   registerTraceTools(server, traces, context, handovers)

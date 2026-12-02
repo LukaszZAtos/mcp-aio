@@ -184,7 +184,7 @@ That is the report, not a failure: `result ok` means every tool in `AGENT_ENV_RE
 
 ```sh
 npm run typecheck
-npm test        # build + 125 end-to-end checks over stdio, HTTP, Docker hosting, the browser and the first-run path
+npm test        # build + 139 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

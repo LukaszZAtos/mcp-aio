@@ -10,8 +10,8 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 
 | Group | Tools | What it is for |
 | --- | --- | --- |
-| Memory | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable notes with tags, search and append mode. Survives restarts. |
-| Skills | `skill_create`, `skill_list`, `skill_read`, `skill_delete` | Named procedures stored as `SKILL.md` plus optional template files. |
+| Memory | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable notes with tags, search, append mode and per-write attribution. Shared by every agent using this environment; survives restarts. |
+| Skills | `skill_create`, `skill_list`, `skill_read`, `skill_delete` | Named procedures stored as `SKILL.md` plus optional template files. One shared library, with the agents that wrote and revised each skill. |
 | Files | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete` | Workspace-scoped file work: line numbers, targeted replace, regex search that skips binaries and `node_modules`. |
 | Sandbox | `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Run a shell line with a timeout, a minimal environment and output caps. |
 | Traces | `trace_record`, `trace_query`, `trace_analyze` | Every tool call is traced automatically; these record extra steps and read or analyse the log. |
@@ -20,6 +20,8 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 | Apps | `app_deploy`, `app_list`, `app_logs`, `app_control`, `app_remove` | Host a web app or anything else in Docker: build a Dockerfile, run an image or a compose file, publish a port and get a URL. |
 | Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. Works without root — unpack the libraries, see [Browsing pages](docs/browser.md#running-without-root). |
 | Environment | `env_overview` | One call for "where am I, what do I have, what are the limits". |
+
+Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](docs/sharing.md).
 
 36 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
@@ -76,6 +78,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Getting started](docs/getting-started.md) | Install, register, first session, first handover |
 | [Configuration](docs/configuration.md) | Every environment variable, on-disk layout, multiple projects |
 | [Dashboard](docs/dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
+| [Sharing knowledge](docs/sharing.md) | One store for several agents: attribution, concurrent writes, shared folders, git |
 | [Hosting apps](docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
 | [Browsing pages](docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
 | [Tool reference](docs/tools.md) | All 36 tools: arguments, returns, errors |
@@ -116,7 +119,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 125 end-to-end checks over stdio and HTTP
+npm test              # build + 139 end-to-end checks over stdio and HTTP
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
 ```

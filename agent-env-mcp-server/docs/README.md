@@ -11,6 +11,7 @@ Start here:
 | [Getting started](getting-started.md) | Install, build, register with a host, first session in five minutes |
 | [Configuration](configuration.md) | Every environment variable, the on-disk layout, multiple projects |
 | [Dashboard](dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
+| [Sharing knowledge](sharing.md) | One knowledge store for several agents: attribution, concurrent writes, shared folders, git |
 | [Hosting apps](apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
 | [Tool reference](tools.md) | All 36 tools: arguments, returns, errors, annotations |

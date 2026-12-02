@@ -14,7 +14,7 @@ Everything is an environment variable. Nothing else is read: no config file, no 
 | `AGENT_ENV_HANDOVERS_DIR` | `$AGENT_ENV_HOME/handovers` | path | One JSON handover per session. |
 | `AGENT_ENV_TOKENS_FILE` | `$AGENT_ENV_HOME/tokens.json` | path | Token metadata; only SHA-256 hashes are stored. |
 | `AGENT_ENV_TRACE_RETENTION` | `5000` | 100–100000 | How many trace events are kept; older ones are dropped on the next read. |
-| `AGENT_ENV_AGENT_LABEL` | `local` | string | Name written into every trace event, e.g. `laptop` or `ci`. |
+| `AGENT_ENV_AGENT_LABEL` | `local` | string | Name written into every trace event and onto every memory and skill write (`author`, `authors`), e.g. `planner`, `laptop` or `ci`. Give each agent its own label. |
 | `AGENT_ENV_WORKSPACE_DIR` | current directory | path | The project the `fs_*` tools work on. |
 | `AGENT_ENV_SHELL` | `bash`, `powershell.exe` on Windows | executable | Shell used by `sandbox_exec`. |
 | `AGENT_ENV_COMMAND_TIMEOUT_MS` | `30000` | 1000–300000 | Default timeout for a command. A tool call may ask for less, never more than 300000. |
@@ -209,4 +209,8 @@ The per-call `timeout_ms` argument still wins when it is smaller. For anything l
 
 ## Multiple instances
 
-Nothing is locked or shared through a daemon: each session is an independent process reading and writing the same folders. Two agents writing the same memory key at the same instant resolve last-writer-wins; each write is atomic, so a file is never half-written. Use distinct keys or namespaces when several agents work at once.
+There is no daemon: each session is an independent process reading and writing the same folders, and every agent with the same `AGENT_ENV_HOME` sees the same memory, skills and handovers.
+
+Writes to one memory key, one skill or one handover take turns through a lock in a `.locks` folder beside the data, so two agents appending to the same key or handover at the same instant both keep their lines. A full overwrite is still last-writer-wins, and each record lists every contributor (`author`, `authors`). A lock left by a killed process is ignored after 15 s; a writer waits up to 10 s. See [Sharing knowledge](sharing.md).
+
+To share knowledge between machines, point `AGENT_ENV_MEMORY_DIR`, `AGENT_ENV_SKILLS_DIR` and `AGENT_ENV_HANDOVERS_DIR` at a shared or synced folder and keep `AGENT_ENV_HOME` (tokens, traces) local.

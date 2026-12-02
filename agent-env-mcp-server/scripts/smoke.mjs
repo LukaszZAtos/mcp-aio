@@ -423,8 +423,11 @@ async function appsChecks() {
   }
 }
 
-/** Runs one call against a server started with extra environment, e.g. no browser. */
-async function callWithEnv(extraEnv, name, args = {}) {
+/**
+ * A second MCP server process: same home, its own session and agent label.
+ * That is exactly how two agents share the knowledge store.
+ */
+async function openAlt(extraEnv = {}) {
   const altClient = new Client({ name: 'agent-env-smoke-alt', version: '0.1.0' })
   const altTransport = new StdioClientTransport({
     command: process.execPath,
@@ -440,22 +443,199 @@ async function callWithEnv(extraEnv, name, args = {}) {
       ...extraEnv,
     },
   })
+  await altClient.connect(altTransport)
+  return {
+    client: altClient,
+    call: async (name, args = {}) => {
+      const result = await altClient.callTool({ name, arguments: args })
+      const text = (result.content ?? [])
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('\n')
+      let json = null
+      try {
+        json = JSON.parse(text)
+      } catch {
+        json = null
+      }
+      return { isError: Boolean(result.isError), text, json }
+    },
+    close: () => altClient.close().catch(() => {}),
+  }
+}
+
+/** Runs one call against a server started with extra environment, e.g. no browser. */
+async function callWithEnv(extraEnv, name, args = {}) {
+  const alt = await openAlt(extraEnv)
   try {
-    await altClient.connect(altTransport)
-    const result = await altClient.callTool({ name, arguments: args })
-    const text = (result.content ?? [])
-      .filter((block) => block.type === 'text')
-      .map((block) => block.text)
-      .join('\n')
-    let json = null
-    try {
-      json = JSON.parse(text)
-    } catch {
-      json = null
-    }
-    return { isError: Boolean(result.isError), text, json }
+    return await alt.call(name, args)
   } finally {
-    await altClient.close().catch(() => {})
+    await alt.close()
+  }
+}
+
+/**
+ * Knowledge has to outlive the agent that wrote it: one memory directory and
+ * one skill library, read and appended to by several agents, with attribution
+ * and without lost lines when two of them write at the same moment.
+ */
+async function sharedKnowledgeChecks() {
+  const planner = await openAlt({ AGENT_ENV_AGENT_LABEL: 'planner' })
+  const reviewer = await openAlt({ AGENT_ENV_AGENT_LABEL: 'reviewer' })
+  try {
+    const wrote = await planner.call('memory_set', { key: 'team/decision', value: 'Use D1 for per-user data.', tags: ['team'] })
+    check(
+      'the agent that saves a note is recorded as its author',
+      !wrote.isError && wrote.json?.author === 'planner' && wrote.json?.authors?.includes('planner'),
+      wrote.text.slice(0, 250),
+    )
+
+    const seen = await reviewer.call('memory_get', { key: 'team/decision' })
+    check(
+      'another agent reads the note the first one saved',
+      !seen.isError && seen.json?.value?.includes('D1') && seen.json?.author === 'planner',
+      seen.text.slice(0, 250),
+    )
+
+    const added = await reviewer.call('memory_set', { key: 'team/decision', value: 'Reviewer: confirmed.', mode: 'append' })
+    check(
+      'an append by another agent keeps both contributors',
+      !added.isError &&
+        added.json?.author === 'reviewer' &&
+        ['planner', 'reviewer'].every((agent) => added.json?.authors?.includes(agent)),
+      added.text.slice(0, 250),
+    )
+
+    const byPlanner = await planner.call('memory_list', { author: 'planner' })
+    check(
+      'memory_list filters by the agent that wrote the note',
+      !byPlanner.isError && byPlanner.json?.items?.some((item) => item.key === 'team/decision' && item.authors?.includes('planner')),
+      byPlanner.text.slice(0, 250),
+    )
+
+    const byReviewer = await reviewer.call('memory_search', { query: 'confirmed', author: 'reviewer' })
+    check(
+      'memory_search filters by author and returns who wrote it',
+      !byReviewer.isError && byReviewer.json?.total === 1 && byReviewer.json?.hits?.[0]?.author === 'reviewer',
+      byReviewer.text.slice(0, 250),
+    )
+
+    const after = await planner.call('memory_get', { key: 'team/decision' })
+    check(
+      'the first agent sees the line the second one appended',
+      !after.isError && after.json?.value?.includes('Use D1') && after.json?.value?.includes('Reviewer: confirmed.'),
+      after.text.slice(0, 250),
+    )
+
+    const made = await planner.call('skill_create', {
+      name: 'shared-runbook',
+      description: 'What both agents need to know about this project.',
+      instructions: '# Shared runbook\n\n1. Run the tests.\n2. Check the dashboard.',
+    })
+    check(
+      'a skill is attributed to the agent that wrote it',
+      !made.isError && made.json?.skill?.author === 'planner' && made.json?.skill?.authors?.includes('planner'),
+      made.text.slice(0, 250),
+    )
+
+    const readByOther = await reviewer.call('skill_read', { name: 'shared-runbook' })
+    check(
+      'another agent reads the shared skill and its author',
+      !readByOther.isError && readByOther.json?.instructions?.includes('Run the tests') && readByOther.json?.author === 'planner',
+      readByOther.text.slice(0, 250),
+    )
+
+    const revised = await reviewer.call('skill_create', {
+      name: 'shared-runbook',
+      description: 'What both agents need to know about this project.',
+      instructions: '# Shared runbook\n\n1. Run the tests.\n2. Check the dashboard.\n3. Reviewer added: read the traces.',
+      overwrite: true,
+    })
+    check(
+      'a skill revised by another agent names both authors',
+      !revised.isError &&
+        revised.json?.status === 'updated' &&
+        revised.json?.skill?.author === 'reviewer' &&
+        ['planner', 'reviewer'].every((agent) => revised.json?.skill?.authors?.includes(agent)),
+      revised.text.slice(0, 250),
+    )
+
+    const reRead = await planner.call('skill_read', { name: 'shared-runbook' })
+    check(
+      'the first agent reads the revision the second one saved',
+      !reRead.isError && reRead.json?.instructions?.includes('Reviewer added'),
+      reRead.text.slice(0, 250),
+    )
+
+    const handover = await reviewer.call('handover_save', {
+      session_id: 'shared-session',
+      title: 'Shared handover',
+      summary: 'Reviewer left this for the next agent.',
+      next: ['read the shared skill'],
+    })
+    const plannerSees = await planner.call('handover_list', { query: 'Shared handover' })
+    check(
+      'a handover is visible to the other agent with its author',
+      !handover.isError && plannerSees.json?.handovers?.[0]?.agent === 'reviewer',
+      plannerSees.text.slice(0, 250),
+    )
+
+    const [handoverA, handoverB] = await Promise.all([
+      planner.call('handover_save', {
+        session_id: 'shared-session',
+        title: 'Shared handover',
+        summary: 'Planner appended.',
+        done: ['planner done'],
+        mode: 'append',
+      }),
+      reviewer.call('handover_save', {
+        session_id: 'shared-session',
+        title: 'Shared handover',
+        summary: 'Reviewer appended.',
+        done: ['reviewer done'],
+        mode: 'append',
+      }),
+    ])
+    const mergedHandover = await planner.call('handover_read', { id: 'shared-session' })
+    check(
+      'two agents appending to one handover keep both lists',
+      !handoverA.isError &&
+        !handoverB.isError &&
+        mergedHandover.json?.done?.includes('planner done') &&
+        mergedHandover.json?.done?.includes('reviewer done') &&
+        mergedHandover.json?.summary?.includes('Planner appended.') &&
+        mergedHandover.json?.summary?.includes('Reviewer appended.'),
+      mergedHandover.text.slice(0, 300),
+    )
+
+    const writerA = await openAlt({ AGENT_ENV_AGENT_LABEL: 'writer-a' })
+    const writerB = await openAlt({ AGENT_ENV_AGENT_LABEL: 'writer-b' })
+    try {
+      const markers = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6']
+      const writes = markers.map((marker) =>
+        (marker.startsWith('a') ? writerA : writerB).call('memory_set', {
+          key: 'team/concurrent',
+          value: `line ${marker}`,
+          mode: 'append',
+        }),
+      )
+      const results = await Promise.all(writes)
+      const failed = results.filter((result) => result.isError)
+      const merged = await writerA.call('memory_get', { key: 'team/concurrent' })
+      const value = merged.json?.value ?? ''
+      const missing = markers.filter((marker) => !value.includes(`line ${marker}`))
+      check(
+        '12 concurrent appends from two agents keep every line',
+        failed.length === 0 && missing.length === 0 && merged.json?.authors?.length === 2,
+        `failed ${failed.length}, missing ${missing.join(',') || 'none'}: ${merged.text.slice(0, 200)}`,
+      )
+    } finally {
+      await writerA.close()
+      await writerB.close()
+    }
+  } finally {
+    await planner.close()
+    await reviewer.close()
   }
 }
 
@@ -654,6 +834,11 @@ async function dashboardChecks() {
   const memoryResponse = await fetch(`${base}/api/memory`, { headers: adminHeaders })
   const memoryList = await memoryResponse.json()
   check('memory is listed over http', memoryResponse.status === 200 && memoryList.count >= 1, JSON.stringify(memoryList).slice(0, 200))
+  check(
+    'the dashboard shows which agent wrote each shared note',
+    memoryList.items?.some((item) => item.key === 'team/decision' && item.authors?.includes('planner') && item.authors?.includes('reviewer')),
+    JSON.stringify(memoryList.items?.find((item) => item.key === 'team/decision') ?? memoryList).slice(0, 250),
+  )
 
   const health = await fetch(`${base}/api/health`)
   check('dashboard health endpoint answers without a token', health.status === 200)
@@ -918,6 +1103,7 @@ try {
   await firstRunChecks()
   await appsChecks()
   await browserChecks()
+  await sharedKnowledgeChecks()
   await dashboardChecks()
 } catch (error) {
   failures.push(`FAIL harness threw: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)

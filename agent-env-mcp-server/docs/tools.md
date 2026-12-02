@@ -21,9 +21,11 @@ Save a durable note under a key. R: no · D: no · I: yes · O: no
 | `tags` | string[] ≤20, each 1–40 | no | `[]` (existing tags kept on update) |
 | `mode` | `"overwrite"` \| `"append"` | no | `"overwrite"` |
 
-Returns `{status: "saved"\|"appended", key, tags, chars, createdAt, updatedAt}`.
+Returns `{status: "saved"\|"appended", key, tags, chars, author, authors, sessionId, createdAt, updatedAt}`.
 
-- `mode: "append"` keeps the old value and adds the new one on a new line — good for decision logs.
+- The note is shared with every agent pointed at the same memory directory; `author` is the agent label that wrote this value and `authors` lists every agent that has contributed. See [Sharing knowledge](sharing.md).
+- `mode: "append"` keeps the old value and adds the new one on a new line — good for decision logs. Appends are serialised by a per-key lock, so two agents appending at the same moment keep both lines.
+- `mode: "overwrite"` replaces the value; the last writer wins but the contributors are still listed.
 - Writing an existing key keeps `createdAt`.
 - The file is written atomically: temp sibling, then rename.
 
@@ -37,7 +39,7 @@ Read one note by exact key. R: yes · D: no · I: yes · O: no
 | --- | --- | --- |
 | `key` | string, 1–200 | yes |
 
-Returns the stored record `{key, value, tags, createdAt, updatedAt}`.
+Returns the stored record `{key, value, tags, author, authors, sessionId, createdAt, updatedAt}`. `author` is the agent that wrote the current value; `authors` lists every agent that has written the key.
 
 On a miss the error lists the five closest matching keys, or tells the caller to run `memory_list` / `memory_search`.
 
@@ -49,10 +51,11 @@ Case-insensitive search across keys, values and tags. R: yes · D: no · I: yes 
 | --- | --- | --- | --- |
 | `query` | string, ≤500 | no | `""` (matches everything) |
 | `tags` | string[] | no | |
+| `author` | string, 1–80 | no | |
 | `limit` | int 1–100 | no | `20` |
 | `offset` | int ≥0 | no | `0` |
 
-Returns `{total, count, offset, query, hits: [{key, tags, updatedAt, excerpt, score}]}`, best first. Scoring: exact key 10, key substring 5, tag 3, value 2. With `tags`, a note must carry **all** of them.
+Returns `{total, count, offset, query, hits: [{key, tags, author, updatedAt, excerpt, score}]}`, best first. Scoring: exact key 10, key substring 5, tag 3, value 2, author label 1. With `tags`, a note must carry **all** of them; with `author`, that agent must be one of its contributors — use it to ask what another agent learned.
 
 ### `memory_list`
 
@@ -61,10 +64,11 @@ Newest first, without the full text. R: yes · D: no · I: yes · O: no
 | Argument | Type | Required | Default |
 | --- | --- | --- | --- |
 | `tags` | string[] | no | |
+| `author` | string, 1–80 | no | |
 | `limit` | int 1–200 | no | `50` |
 | `offset` | int ≥0 | no | `0` |
 
-Returns `{total, count, offset, directory, items: [{key, tags, updatedAt, chars, preview}]}`.
+Returns `{total, count, offset, directory, items: [{key, tags, author, authors, updatedAt, chars, preview}]}`. `author` filters to notes that agent has contributed to.
 
 ### `memory_delete`
 
@@ -92,7 +96,7 @@ Create or update a skill. R: no · D: no · I: yes · O: no
 | `files` | object: path (1–200) → content (≤200000) | no | |
 | `overwrite` | boolean | no | `true` |
 
-Writes `$SKILLS_DIR/<slug>/SKILL.md` with `name`, `description` and `updated` frontmatter, then any extra files (parent folders created). Returns `{status: "created"\|"updated", skill: {name, slug, description, updatedAt, instructionsChars, files}}`.
+Writes `$SKILLS_DIR/<slug>/SKILL.md` with `name`, `description`, `updated`, `author` and `authors` frontmatter, then any extra files (parent folders created). The skill is shared with every agent pointed at the same skills directory; concurrent writes are serialised by a per-skill lock. Returns `{status: "created"\|"updated", skill: {name, slug, description, updatedAt, author, authors, instructionsChars, files}}`.
 
 Errors: `overwrite: false` against an existing name; a file path that escapes the skill folder; a `files` key containing `SKILL.md` (it is managed by the tool).
 
@@ -102,7 +106,7 @@ Write the instructions for someone with none of your context: when to use the sk
 
 R: yes · D: no · I: yes · O: no — no arguments.
 
-Returns `{count, directory, skills: [{name, slug, description, updatedAt, files, dir}]}`, sorted by name.
+Returns `{count, directory, skills: [{name, slug, description, updatedAt, author, authors, files, dir}]}`, sorted by name.
 
 ### `skill_read`
 
@@ -112,7 +116,7 @@ R: yes · D: no · I: yes · O: no
 | --- | --- | --- |
 | `name` | string, 1–120 | yes |
 
-Returns `{name, slug, description, updatedAt, instructions, files}`. Matching is lenient (the name is slugged before lookup). On a miss the error lists the available skill names.
+Returns `{name, slug, description, updatedAt, author, authors, instructions, files}`. Matching is lenient (the name is slugged before lookup). On a miss the error lists the available skill names.
 
 ### `skill_delete`
 
@@ -525,8 +529,8 @@ No arguments. One call to orient a session:
 ```json
 {
   "roots": {"home": "...", "memory": "...", "skills": "...", "sandbox": "...", "workspace": "..."},
-  "memory": {"count": 12, "recent": [{"key": "project/stack", "tags": ["project"], "updatedAt": "..."}]},
-  "skills": {"count": 3, "names": ["release-checklist"]},
+  "memory": {"count": 12, "recent": [{"key": "project/stack", "tags": ["project"], "author": "planner", "authors": ["planner", "reviewer"], "updatedAt": "..."}], "shared": "..."},
+  "skills": {"count": 3, "names": ["release-checklist"], "shared": "..."},
   "workspace": {"top_level": ["src/", "package.json"], "truncated": false},
   "sandbox": {"files": 4, "size": "1.2 MB"},
   "traces": {"events": 214, "sessions": 3, "errors": 2, "lastAt": "2026-01-02T09:30:00.000Z"},

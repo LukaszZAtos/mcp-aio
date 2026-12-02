@@ -703,8 +703,10 @@ ul.plain li { margin-bottom: 3px; }
       data.items.forEach(function (item) {
         html += '<button type="button" class="item' + (item.key === state.memoryKey ? ' active' : '') + '" data-action="open-memory" data-key="' + esc(item.key) + '">' +
           '<div class="t">' + esc(item.key) + '</div>' +
-          '<div class="m">' + esc(fmtTime(item.updatedAt)) + ' · ' + esc(item.chars) + ' chars</div>' +
-          '<div class="m">' + (item.tags || []).map(function (tag) { return '<span class="tag">' + esc(tag) + '</span>'; }).join('') + '</div>' +
+          '<div class="m">' + esc(fmtTime(item.updatedAt)) + ' · ' + esc(item.chars) + ' chars' +
+          (item.author ? ' · by ' + esc(item.author) : '') + '</div>' +
+          '<div class="m">' + (item.tags || []).map(function (tag) { return '<span class="tag">' + esc(tag) + '</span>'; }).join('') +
+          ((item.authors || []).length > 1 ? '<span class="tag">' + esc(item.authors.length) + ' agents</span>' : '') + '</div>' +
           '<div class="m">' + esc(item.preview || '') + '</div></button>';
       });
       html += '</div></section><section class="card" id="memory-detail"><h3>Detail</h3><div class="dim">Select a note.</div></section></div>';
@@ -720,7 +722,8 @@ ul.plain li { margin-bottom: 3px; }
       if (!box) return;
       box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:10px;align-items:start">' +
         '<div><div style="font-size:15px;font-weight:600">' + esc(record.key) + '</div>' +
-        '<div class="mono-small">' + esc(fmtTime(record.updatedAt)) + (record.tags.length ? ' · ' + record.tags.map(function (t) { return '#' + t; }).join(' ') : '') + '</div></div>' +
+        '<div class="mono-small">' + esc(fmtTime(record.updatedAt)) + (record.tags.length ? ' · ' + record.tags.map(function (t) { return '#' + t; }).join(' ') : '') +
+        (record.authors && record.authors.length ? ' · by ' + esc(record.authors.join(', ')) : '') + '</div></div>' +
         (can('admin') ? '<button type="button" class="danger" data-action="delete-memory" data-key="' + esc(record.key) + '">delete</button>' : '') + '</div>' +
         '<pre style="margin-top:10px">' + esc(record.value) + '</pre>';
     }).catch(function (error) { toast(error.message, true); });
@@ -734,7 +737,8 @@ ul.plain li { margin-bottom: 3px; }
         html += '<button type="button" class="item' + (skill.slug === state.skillName ? ' active' : '') + '" data-action="open-skill" data-name="' + esc(skill.slug) + '">' +
           '<div class="t">' + esc(skill.name) + '</div>' +
           '<div class="m">' + esc(skill.description) + '</div>' +
-          '<div class="m">' + esc(skill.files.length) + ' files · ' + esc(fmtTime(skill.updatedAt)) + '</div></button>';
+          '<div class="m">' + esc(skill.files.length) + ' files · ' + esc(fmtTime(skill.updatedAt)) +
+          (skill.author ? ' · by ' + esc(skill.author) : '') + '</div></button>';
       });
       html += '</div></section><section class="card" id="skill-detail"><h3>Detail</h3><div class="dim">Select a skill.</div></section></div>';
       el('main').innerHTML = html;

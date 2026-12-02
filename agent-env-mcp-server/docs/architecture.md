@@ -21,10 +21,10 @@ src/
   env/
     toolchain.ts    tool catalogue, version probes, required tools, install hints
   store/
-    memory.ts       MemoryStore: one JSON file per key, search, slug collision handling
-    skills.ts       SkillStore: one folder per skill, frontmatter parsing, extra files
+    memory.ts       MemoryStore: one JSON file per key, search, slug collisions, author/authors, per-key lock
+    skills.ts       SkillStore: one folder per skill, frontmatter parsing (author/authors), extra files, per-skill lock
     traces.ts       TraceStore: append-only JSONL, serialised appends, retention, analysis
-    handovers.ts    HandoverStore: one JSON handover per session, merge on append
+    handovers.ts    HandoverStore: one JSON handover per session, locked merge on append
     tokens.ts       TokenStore: scoped tokens, SHA-256 at rest, verify/revoke
     apps.ts         AppStore: registry of hosted apps (no environment values)
   tools/
@@ -43,6 +43,8 @@ src/
     server.ts       node:http JSON API, bearer auth, scope checks, static page
   lib/
     fsx.ts          resolveInside, atomic write, walk, slugify
+    lock.ts         per-entry cross-process lock (atomic mkdir) for shared notes and skills
+    context.ts      AgentContext: session id plus agent label, stamped on knowledge writes
     exec.ts         spawn with timeout, process-group kill, output caps
     cmdline.ts      shared process runner: argv, timeouts, output caps, host environment
     docker.ts       Docker CLI runner (no shell), engine probe, hints
