@@ -15,7 +15,9 @@ export function ok(text: string): ToolResult {
 }
 
 export function okJson(value: unknown): ToolResult {
-  return ok(JSON.stringify(value, null, 2))
+  // Compact on purpose: indentation is whitespace the model pays for on every
+  // call and never needs. Parsing is unaffected.
+  return ok(JSON.stringify(value))
 }
 
 /** Actionable failures: the text tells the agent what to change next. */

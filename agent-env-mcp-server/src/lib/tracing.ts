@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { TraceStore } from '../store/traces.js'
 import { describeError } from './result.js'
+import { measureResult } from './tokens.js'
 
 const SECRET_KEY = /token|secret|password|passphrase|apikey|api_key|authorization/i
 
@@ -38,6 +39,7 @@ export function installToolTracing(server: McpServer, traces: TraceStore, sessio
       const startedAt = Date.now()
       try {
         const result = (await handler(...callArgs)) as { isError?: boolean } | undefined
+        const measured = measureResult(result)
         traces.record({
           sessionId,
           agent,
@@ -46,6 +48,8 @@ export function installToolTracing(server: McpServer, traces: TraceStore, sessio
           status: result?.isError ? 'error' : 'ok',
           durationMs: Date.now() - startedAt,
           args: summarizeArgs(callArgs[0]),
+          outputChars: measured.chars,
+          tokens: measured.tokens,
         })
         return result
       } catch (error) {

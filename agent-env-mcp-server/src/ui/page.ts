@@ -234,6 +234,12 @@ ul.plain li { margin-bottom: 3px; }
   }
 
   function fmtPct(value) { return (Number(value || 0) * 100).toFixed(1) + '%'; }
+  function fmtTokens(value) {
+    var n = Number(value || 0);
+    if (n < 1000) return String(n);
+    if (n < 100000) return (n / 1000).toFixed(1) + 'k';
+    return Math.round(n / 1000) + 'k';
+  }
 
   function plural(count, word) { return count + ' ' + word + (Number(count) === 1 ? '' : 's'); }
 
@@ -365,7 +371,8 @@ ul.plain li { margin-bottom: 3px; }
         kpi('Memory notes', counts.memory, 'one JSON file per key') +
         kpi('Skills', counts.skills, 'SKILL.md folders') +
         kpi('Handovers', counts.handovers, counts.handoverCoverage + ' of ' + counts.sessions + ' sessions covered') +
-        kpi('Tokens', counts.tokens, counts.activeTokens + ' active') +
+        kpi('API tokens', counts.tokens, counts.activeTokens + ' active') +
+        kpi('Context (est.)', fmtTokens(counts.contextTokens), fmtTokens(counts.contextAverageTokens) + ' per call') +
         kpi('Hosted apps', counts.apps, counts.runningApps + ' running in Docker') +
         '</div>';
 
@@ -528,17 +535,19 @@ ul.plain li { margin-bottom: 3px; }
         kpi('Calls', totals.calls, fmtPct(totals.errorRate) + ' failed') +
         kpi('Average', fmtMs(totals.averageMs), 'p50 ' + fmtMs(totals.p50Ms)) +
         kpi('p95', fmtMs(totals.p95Ms), 'max ' + fmtMs(totals.maxMs)) +
+        kpi('Tokens (est.)', fmtTokens(totals.tokens), 'avg ' + fmtTokens(totals.averageTokens) + ' per call') +
         kpi('Sessions', data.sessions.length, data.handovers.covered + ' with a handover') +
         kpi('Window', plural(data.window.events, 'event'), data.window.from ? fmtDay(data.window.from) + ' → ' + fmtDay(data.window.to) : 'empty') +
         '</div>';
 
-      html += '<section class="card"><h3>Per tool</h3><table><thead><tr><th>tool</th><th>calls</th><th>errors</th><th>p50</th><th>p95</th><th>max</th><th class="narrow-hide" style="width:26%">share</th><th class="narrow-hide">last</th></tr></thead><tbody>';
+      html += '<section class="card"><h3>Per tool</h3><table><thead><tr><th>tool</th><th>calls</th><th>errors</th><th>tokens</th><th class="narrow-hide">avg</th><th>p50</th><th>p95</th><th>max</th><th class="narrow-hide" style="width:22%">share</th><th class="narrow-hide">last</th></tr></thead><tbody>';
       var maxCalls = 1;
       data.tools.forEach(function (tool) { if (tool.calls > maxCalls) maxCalls = tool.calls; });
-      if (!data.tools.length) html += '<tr><td colspan="8" class="dim">No calls recorded.</td></tr>';
+      if (!data.tools.length) html += '<tr><td colspan="10" class="dim">No calls recorded.</td></tr>';
       data.tools.forEach(function (tool) {
         html += '<tr><td>' + esc(tool.tool) + '</td><td>' + esc(tool.calls) + '</td>' +
           '<td class="' + (tool.errors > 0 ? 'bad' : 'dim') + '">' + esc(tool.errors) + '</td>' +
+          '<td>' + esc(fmtTokens(tool.tokens)) + '</td><td class="dim narrow-hide">' + esc(fmtTokens(tool.averageTokens)) + '</td>' +
           '<td>' + esc(fmtMs(tool.p50Ms)) + '</td><td>' + esc(fmtMs(tool.p95Ms)) + '</td><td>' + esc(fmtMs(tool.maxMs)) + '</td>' +
           '<td class="narrow-hide"><div class="bar"><span style="width:' + Math.round((tool.calls / maxCalls) * 100) + '%"></span></div></td>' +
           '<td class="dim mono-small narrow-hide">' + esc(fmtTime(tool.lastAt)) + '</td></tr>';
@@ -571,6 +580,14 @@ ul.plain li { margin-bottom: 3px; }
         html += '<tr><td>' + esc(item.tool) + '</td><td class="bad">' + esc(item.count) + '×</td><td class="mono-small">' + esc(item.message.slice(0, 160)) + '</td></tr>';
       });
       html += '</tbody></table></section></div>';
+
+      html += '<section class="card"><h3>Token-heavy calls <span class="dim mono-small">estimated</span></h3><table><thead><tr><th>tool</th><th>tokens</th><th>chars</th><th class="narrow-hide">when</th></tr></thead><tbody>';
+      if (!data.expensive || !data.expensive.length) html += '<tr><td colspan="4" class="dim">Nothing measured yet.</td></tr>';
+      (data.expensive || []).forEach(function (item) {
+        html += '<tr><td>' + esc(item.tool) + '</td><td>' + esc(fmtTokens(item.tokens)) + '</td><td class="dim">' + esc(item.chars) + '</td>' +
+          '<td class="dim mono-small narrow-hide">' + esc(fmtTime(item.ts)) + '</td></tr>';
+      });
+      html += '</tbody></table></section>';
 
       if (data.handovers.sessions > 0) {
         html += '<section class="card"><h3>Sessions without a handover</h3>';

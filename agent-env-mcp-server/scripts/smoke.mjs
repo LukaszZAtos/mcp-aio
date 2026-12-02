@@ -475,6 +475,81 @@ async function callWithEnv(extraEnv, name, args = {}) {
 }
 
 /**
+ * Token discipline: every result is measured, and the report turns the measured
+ * history into advice instead of a fixed checklist.
+ */
+async function tokenChecks() {
+  const compact = await call('memory_get', { key: 'project/stack' })
+  check(
+    'tool JSON is compact, with no indentation whitespace to pay for',
+    !compact.isError && compact.text.trimStart().startsWith('{"'),
+    compact.text.slice(0, 80),
+  )
+
+  const written = await call('fs_write', { path: '.token-heavy.txt', content: 'x'.repeat(30_000) })
+  check('a large file is in place for the measurement', !written.isError, written.text.slice(0, 160))
+  const read = await call('fs_read', { path: '.token-heavy.txt' })
+  check('fs_read returns a large result', !read.isError && read.text.length > 15_000, `${read.text.length} chars`)
+
+  const readTrace = await call('trace_query', { tool: 'fs_read', limit: 5 })
+  const readEvent = readTrace.json?.events?.slice(-1)[0]
+  check(
+    'the trace measures output characters and estimated tokens',
+    readEvent?.outputChars > 15_000 && readEvent?.tokens >= 4_000,
+    JSON.stringify(readEvent ?? {}).slice(0, 240),
+  )
+
+  for (let index = 0; index < 3; index += 1) await call('memory_get', { key: 'project/stack' })
+  const missingAgain = await call('memory_get', { key: 'no/such/key' })
+  check('a failing call is recorded', missingAgain.isError, missingAgain.text.slice(0, 120))
+  const errorTrace = await call('trace_query', { tool: 'memory_get', status: 'error', limit: 5 })
+  const errorEvent = errorTrace.json?.events?.slice(-1)[0]
+  check(
+    'failed calls carry a measured token cost',
+    errorEvent?.status === 'error' && errorEvent?.tokens > 0,
+    JSON.stringify(errorEvent ?? {}).slice(0, 240),
+  )
+
+  const report = await call('usage_report', { budget_tokens: 1000 })
+  check(
+    'usage_report measures this session',
+    !report.isError && report.json?.usage?.calls > 0 && report.json?.usage?.tokens > 4_000 && report.json?.usage?.chars > 15_000,
+    report.text.slice(0, 300),
+  )
+  check(
+    'the budget is compared with the measurement',
+    report.json?.budget?.status === 'over' && report.json?.budget?.remaining === 0 && report.json?.budget?.used > 1_000,
+    JSON.stringify(report.json?.budget ?? {}),
+  )
+  check(
+    'repeated identical calls are found with a saving estimate',
+    report.json?.duplicates?.some((entry) => entry.tool === 'memory_get' && entry.count >= 2 && entry.saving > 0),
+    JSON.stringify(report.json?.duplicates ?? []).slice(0, 240),
+  )
+  check(
+    'the advice is derived from this history, not a fixed list',
+    Array.isArray(report.json?.advice) && report.json.advice.length >= 2 && report.json.advice.some((line) => line.includes('fs_read')),
+    JSON.stringify(report.json?.advice ?? []).slice(0, 300),
+  )
+  check(
+    'per-tool token shares include the expensive reader',
+    report.json?.byTool?.some((tool) => tool.tool === 'fs_read' && tool.tokens > 4_000 && tool.sharePct > 0),
+    JSON.stringify(report.json?.byTool ?? []).slice(0, 240),
+  )
+
+  const analysis = await call('trace_analyze')
+  check(
+    'trace_analyze reports estimated tokens and duplicates',
+    analysis.json?.totals?.tokens > 4_000 &&
+      analysis.json?.tools?.some((tool) => tool.tool === 'fs_read' && tool.tokens > 4_000) &&
+      Array.isArray(analysis.json?.duplicates) &&
+      analysis.json.duplicates.length > 0 &&
+      analysis.json?.insights?.some((line) => line.includes('estimated output tokens')),
+    JSON.stringify(analysis.json?.totals ?? {}).slice(0, 240),
+  )
+}
+
+/**
  * Knowledge has to outlive the agent that wrote it: one memory directory and
  * one skill library, read and appended to by several agents, with attribution
  * and without lost lines when two of them write at the same moment.
@@ -826,6 +901,11 @@ async function dashboardChecks() {
     JSON.stringify(analysis.totals ?? analysis).slice(0, 200),
   )
   check('analysis reports handover coverage', analysis.handovers?.covered >= 1, JSON.stringify(analysis.handovers))
+  check(
+    'analysis reports estimated output tokens per tool',
+    analysis.totals?.tokens > 0 && analysis.tools?.some((tool) => typeof tool.tokens === 'number' && tool.tokens > 0),
+    JSON.stringify(analysis.totals ?? {}).slice(0, 240),
+  )
 
   const handoversResponse = await fetch(`${base}/api/handovers`, { headers: adminHeaders })
   const handovers = await handoversResponse.json()
@@ -885,7 +965,7 @@ try {
   const names = tools.map((tool) => tool.name)
   check(
     'tools listed, including the browser and the toolchain check',
-    names.length >= 36 && names.includes('browser_open') && names.includes('browser_screenshot') && names.includes('env_check'),
+    names.length >= 37 && names.includes('browser_open') && names.includes('browser_screenshot') && names.includes('env_check') && names.includes('usage_report'),
     `got ${names.length}: ${names.join(', ')}`,
   )
   for (const expected of [
@@ -896,6 +976,7 @@ try {
     'trace_record',
     'trace_query',
     'trace_analyze',
+    'usage_report',
     'handover_save',
     'handover_list',
     'handover_read',
@@ -1104,6 +1185,7 @@ try {
   await appsChecks()
   await browserChecks()
   await sharedKnowledgeChecks()
+  await tokenChecks()
   await dashboardChecks()
 } catch (error) {
   failures.push(`FAIL harness threw: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)

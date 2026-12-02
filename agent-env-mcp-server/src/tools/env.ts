@@ -17,7 +17,7 @@ export const TOOL_GROUPS = [
   { group: 'skills', tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete'] },
   { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
   { group: 'sandbox', tools: ['sandbox_exec', 'sandbox_info', 'sandbox_reset'] },
-  { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze'] },
+  { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report'] },
   { group: 'handovers', tools: ['handover_save', 'handover_list', 'handover_read'] },
   { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },
   { group: 'apps', tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'] },

@@ -41,9 +41,9 @@ The console reads the files directly, so it shows the state of a session that is
 
 | Tab | Shows | Actions |
 | --- | --- | --- |
-| Overview | sessions, calls, failures, p50/p95, memory, skills, handovers, tokens, roots, limits, the toolchain (browser, Docker and every runtime), tool groups | — |
+| Overview | sessions, calls, failures, p50/p95, memory, skills, handovers, API tokens, estimated context tokens, roots, limits, the toolchain (browser, Docker and every runtime), tool groups | — |
 | Traces | the newest events with time, session, tool, kind, status, duration and a detail column; filters by status and tool; refreshes every 5 s | — |
-| Analysis | plain-language findings, totals, per-tool calls/errors/latencies with a share bar, daily timeline, slowest calls, grouped failures, sessions without a handover | — |
+| Analysis | plain-language findings, totals, per-tool calls/errors/latencies/tokens with a share bar, token-heavy calls, daily timeline, slowest calls, grouped failures, sessions without a handover | — |
 | Handovers | one entry per session, most recently updated first | read the full handover, delete |
 | Tokens | every issued token with scopes, uses, last use, expiry and state | create agent or admin tokens, copy a new secret once, revoke |
 | Apps | the Docker engine (ready, or the error and the fix) and every hosted app with status, URL, image, ports | read logs, start/stop, remove |
@@ -103,12 +103,12 @@ Agents add their own steps with `trace_record` — a deploy, an HTTP request, a 
 
 The Analysis tab (and `trace_analyze`) computes over the window:
 
-- totals: events, calls, failures, error rate, average, p50, p95, max
-- per tool: calls, errors, error rate, p50/p95/max, last use
-- per session: agent, start, end, calls, errors, lifetime, whether it is active (no `session-end` and activity in the last five minutes)
-- slowest calls, grouped failure messages, a per-day timeline
+- totals: events, calls, failures, error rate, average, p50, p95, max, estimated tokens and tokens spent on failures
+- per tool: calls, errors, error rate, p50/p95/max, estimated tokens and average tokens per call, last use
+- per session: agent, start, end, calls, errors, lifetime, estimated tokens, whether it is active (no `session-end` and activity in the last five minutes)
+- slowest calls, the token-heaviest calls, repeated identical calls with the saving a single call would have given, grouped failure messages, a per-day timeline
 - handover coverage and the session ids with no handover
-- `insights`: sentences such as "`fs_grep` is the slowest by p95: 812 ms over 12 calls" or "2 of 3 sessions have no handover yet"
+- `insights`: sentences such as "`fs_grep` is the slowest by p95: 812 ms over 12 calls", "`fs_read` accounts for 62% of them: 24100 tokens over 6 calls" or "2 of 3 sessions have no handover yet"
 
 ## Handovers
 
@@ -121,7 +121,7 @@ A handover is the note one session leaves for the next one:
   "agent": "laptop",
   "title": "Dashboard and tokens",
   "summary": "Built the console, wired tracing at boot, added the smoke checks.",
-  "done": ["dashboard page", "token scopes", "139-check suite"],
+  "done": ["dashboard page", "token scopes", "153-check suite"],
   "next": ["run it against a fresh clone"],
   "blockers": [],
   "artifacts": ["docs/dashboard.md"],

@@ -207,6 +207,8 @@ export async function startUi(context: UiContext, options: { host: string; port:
         sessions: analysis.sessions.length,
         activeSessions: analysis.sessions.filter((session) => session.active).length,
         handoverCoverage: analysis.handovers.covered,
+        contextTokens: analysis.totals.tokens,
+        contextAverageTokens: analysis.totals.averageTokens,
         apps: hostedApps.length,
         runningApps: hostedApps.filter((app) => app.status === 'running').length,
       },

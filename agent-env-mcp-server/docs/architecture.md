@@ -23,7 +23,7 @@ src/
   store/
     memory.ts       MemoryStore: one JSON file per key, search, slug collisions, author/authors, per-key lock
     skills.ts       SkillStore: one folder per skill, frontmatter parsing (author/authors), extra files, per-skill lock
-    traces.ts       TraceStore: append-only JSONL, serialised appends, retention, analysis
+    traces.ts       TraceStore: append-only JSONL, serialised appends, retention, latency and token analysis, duplicate detection
     handovers.ts    HandoverStore: one JSON handover per session, locked merge on append
     tokens.ts       TokenStore: scoped tokens, SHA-256 at rest, verify/revoke
     apps.ts         AppStore: registry of hosted apps (no environment values)
@@ -32,7 +32,7 @@ src/
     skills.ts       skill_create/list/read/delete
     workspace.ts    fs_list/read/write/edit/grep/delete
     sandbox.ts      sandbox_exec/info/reset
-    telemetry.ts    trace_record/query/analyze, session ids
+    telemetry.ts    trace_record/query/analyze, usage_report, session ids
     handovers.ts    handover_save/list/read
     tokens.ts       token_create/list/revoke
     apps.ts         app_deploy/list/logs/control/remove
@@ -45,12 +45,13 @@ src/
     fsx.ts          resolveInside, atomic write, walk, slugify
     lock.ts         per-entry cross-process lock (atomic mkdir) for shared notes and skills
     context.ts      AgentContext: session id plus agent label, stamped on knowledge writes
+    tokens.ts       output measurement: characters of tool text, estimated tokens (chars / 4)
     exec.ts         spawn with timeout, process-group kill, output caps
     cmdline.ts      shared process runner: argv, timeouts, output caps, host environment
     docker.ts       Docker CLI runner (no shell), engine probe, hints
     guard.ts        destructive-command patterns
     result.ts       ok/okJson/fail, output capping
-    tracing.ts      registerTool wrapper: duration, status, redacted arguments
+    tracing.ts      registerTool wrapper: duration, status, redacted arguments, output size and estimated tokens
 scripts/smoke.mjs   spawns the built server and the dashboard, checks both end to end, with a stand-in Docker CLI and browser
 ```
 
@@ -91,7 +92,7 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 3. Construct the six stores (directories already created).
 4. Build `McpServer` with `name`, `version` and `instructions` (the manual summary).
 5. Wrap `registerTool` for tracing, mint a session id and record `session-start`.
-6. Register 36 tools, 3 resources, 1 prompt.
+6. Register 37 tools, 3 resources, 1 prompt.
 7. Connect `StdioServerTransport`, print one line to stderr.
 8. On SIGINT/SIGTERM: record `session-end`, flush the trace queue, close the server, exit 0.
 

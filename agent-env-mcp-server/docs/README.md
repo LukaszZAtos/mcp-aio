@@ -14,7 +14,8 @@ Start here:
 | [Sharing knowledge](sharing.md) | One knowledge store for several agents: attribution, concurrent writes, shared folders, git |
 | [Hosting apps](apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
-| [Tool reference](tools.md) | All 36 tools: arguments, returns, errors, annotations |
+| [Tool reference](tools.md) | All 37 tools: arguments, returns, errors, annotations |
+| [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |
 | [Integrations](integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |

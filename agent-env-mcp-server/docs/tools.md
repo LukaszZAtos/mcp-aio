@@ -1,8 +1,10 @@
 # Tool reference
 
-36 tools in ten groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+37 tools in ten groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
-Every result is a single `text` block. The tools that return data return JSON; `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
+Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
+
+Every result is measured: the trace records its characters and an estimated token count, and [`usage_report`](#usage_report) turns that history into advice. See [Context budget](context-budget.md).
 
 Annotations in the tables: **R** read-only, **D** destructive, **I** idempotent, **O** open-world (touches things outside the server's own data).
 
@@ -253,7 +255,7 @@ Deletes everything inside the sandbox directory (memory, skills and workspace un
 
 ## Traces
 
-Every tool call is traced automatically by the server (name, duration, status, redacted arguments), so these tools are for reading the record and for adding steps that happen outside the tools. The log is `$AGENT_ENV_HOME/traces/events.jsonl`.
+Every tool call is traced automatically by the server (name, duration, status, redacted arguments, output size and estimated tokens), so these tools are for reading the record and for adding steps that happen outside the tools. The log is `$AGENT_ENV_HOME/traces/events.jsonl`.
 
 ### `trace_record`
 
@@ -281,7 +283,7 @@ R: yes · D: no · I: yes · O: no
 | `kind` | `"session-start"` \| `"session-end"` \| `"tool"` \| `"custom"` | no | |
 | `limit` | int 1–500 | no | `50` (the newest matches) |
 
-Returns `{count, returned, events: [{id, ts, sessionId, agent, kind, tool, status, durationMs, args, error}]}`, oldest first within the window.
+Returns `{count, returned, events: [{id, ts, sessionId, agent, kind, tool, status, durationMs, args, error, outputChars, tokens}]}`, oldest first within the window. `tokens` is the estimate for that result; see [Context budget](context-budget.md).
 
 ### `trace_analyze`
 
@@ -292,15 +294,32 @@ R: yes · D: no · I: yes · O: no
 | `session_id` | string | no | every session |
 | `limit` | int 1–5000 | no | `2000` |
 
-Returns `{generatedAt, window, totals, tools, sessions, slowest, failures, timeline, handovers, insights}`:
+Returns `{generatedAt, window, totals, tools, sessions, slowest, expensive, duplicates, failures, timeline, handovers, insights}`:
 
-- `totals`: `{events, calls, errors, errorRate, averageMs, p50Ms, p95Ms, maxMs}`
-- `tools`: per tool `{tool, calls, errors, errorRate, p50Ms, p95Ms, maxMs, lastAt}`, busiest first
-- `sessions`: `{sessionId, agent, startedAt, endedAt, calls, errors, durationMs, active}`
-- `slowest`: the five longest calls; `failures`: grouped error messages with counts
+- `totals`: `{events, calls, errors, errorRate, averageMs, p50Ms, p95Ms, maxMs, tokens, averageTokens, errorTokens}`
+- `tools`: per tool `{tool, calls, errors, errorRate, p50Ms, p95Ms, maxMs, lastAt, tokens, outputChars, averageTokens}`, busiest first
+- `sessions`: `{sessionId, agent, startedAt, endedAt, calls, errors, durationMs, active, tokens}`
+- `slowest`: the five longest calls; `expensive`: the five calls with the most estimated tokens
+- `duplicates`: repeated identical `tool` + arguments with `count`, `tokens` and the `saving` a single call would have given
+- `failures`: grouped error messages with counts
 - `timeline`: `{date, calls, errors}` per day
 - `handovers`: `{sessions, covered, missing}` — which sessions never wrote one
-- `insights`: plain sentences, e.g. "`fs_grep` is the slowest by p95: 812 ms over 12 calls."
+- `insights`: plain sentences, including token findings such as "`fs_read` accounts for 62% of them: 24100 tokens over 6 calls."
+
+### `usage_report`
+
+Measure one session's output and get advice for spending less. R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `session_id` | string, 1–120 | no | this session |
+| `budget_tokens` | int 1–2000000 | no | |
+
+Returns `{scope, estimate, usage: {calls, tokens, chars, averageTokensPerCall}, budget, trend, byTool, heaviest, duplicates, advice}`.
+
+- `budget` is `null` without `budget_tokens`; otherwise `{limit, used, remaining, usedPct, status}` with `status` = `ok`, `watch` (80% or more) or `over`.
+- `trend` compares this session with the median of the others: `{otherSessions, medianTokens, ratio}`.
+- `advice` is derived from the measured window (repeated calls, tools above a size threshold, tokens spent on failures, budget state), not from a fixed list. Full guide: [Context budget](context-budget.md).
 
 ---
 

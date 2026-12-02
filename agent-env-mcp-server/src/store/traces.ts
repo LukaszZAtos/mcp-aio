@@ -18,6 +18,10 @@ export interface TraceEvent {
   durationMs?: number
   args?: string
   error?: string
+  /** Characters of text the tool returned; measured by the tracing wrapper. */
+  outputChars?: number
+  /** Estimated output tokens (characters / 4); see lib/tokens.ts. */
+  tokens?: number
   meta?: Record<string, unknown>
 }
 
@@ -30,6 +34,8 @@ export interface TraceInput {
   durationMs?: number
   args?: string
   error?: string
+  outputChars?: number
+  tokens?: number
   meta?: Record<string, unknown>
 }
 
@@ -51,6 +57,10 @@ export interface ToolStat {
   p95Ms: number
   maxMs: number
   lastAt: string
+  /** Estimated output tokens this tool produced in the window. */
+  tokens: number
+  outputChars: number
+  averageTokens: number
 }
 
 export interface SessionStat {
@@ -62,6 +72,7 @@ export interface SessionStat {
   errors: number
   durationMs: number
   active: boolean
+  tokens: number
 }
 
 export interface TraceAnalysis {
@@ -76,10 +87,16 @@ export interface TraceAnalysis {
     p50Ms: number
     p95Ms: number
     maxMs: number
+    /** Estimated output tokens for the window. */
+    tokens: number
+    averageTokens: number
+    errorTokens: number
   }
   tools: ToolStat[]
   sessions: SessionStat[]
   slowest: { tool: string; durationMs: number; ts: string; sessionId: string }[]
+  expensive: { tool: string; tokens: number; chars: number; ts: string; sessionId: string }[]
+  duplicates: { tool: string; args: string; count: number; tokens: number; saving: number }[]
   failures: { tool: string; count: number; message: string; lastAt: string }[]
   timeline: { date: string; calls: number; errors: number }[]
   handovers: { sessions: number; covered: number; missing: string[] }
@@ -139,6 +156,8 @@ export class TraceStore {
       status: input.status ?? 'ok',
       ...(input.tool ? { tool: input.tool } : {}),
       ...(input.durationMs !== undefined ? { durationMs: Math.max(0, Math.round(input.durationMs)) } : {}),
+      ...(input.outputChars !== undefined ? { outputChars: Math.max(0, Math.round(input.outputChars)) } : {}),
+      ...(input.tokens !== undefined ? { tokens: Math.max(0, Math.round(input.tokens)) } : {}),
       ...(input.args ? { args: input.args.slice(0, 600) } : {}),
       ...(input.error ? { error: input.error.slice(0, 600) } : {}),
       ...(input.meta ? { meta: input.meta } : {}),
@@ -227,6 +246,9 @@ export class TraceStore {
     const calls = events.filter((event) => event.kind === 'tool' || event.kind === 'custom')
     const durations = calls.flatMap((event) => (typeof event.durationMs === 'number' && event.durationMs >= 0 ? [event.durationMs] : []))
     const errors = calls.filter((event) => event.status === 'error')
+    const tokensOf = (event: TraceEvent): number => (typeof event.tokens === 'number' && event.tokens > 0 ? event.tokens : 0)
+    const totalTokens = calls.reduce((sum, event) => sum + tokensOf(event), 0)
+    const errorTokens = errors.reduce((sum, event) => sum + tokensOf(event), 0)
 
     const byTool = new Map<string, TraceEvent[]>()
     for (const event of calls) {
@@ -239,6 +261,7 @@ export class TraceStore {
       .map(([tool, list]) => {
         const toolErrors = list.filter((event) => event.status === 'error').length
         const toolDurations = list.flatMap((event) => (typeof event.durationMs === 'number' && event.durationMs >= 0 ? [event.durationMs] : []))
+        const toolTokens = list.reduce((sum, event) => sum + tokensOf(event), 0)
         return {
           tool,
           calls: list.length,
@@ -248,6 +271,9 @@ export class TraceStore {
           p95Ms: round(percentile(toolDurations, 0.95)),
           maxMs: toolDurations.length === 0 ? 0 : Math.max(...toolDurations),
           lastAt: list[list.length - 1]!.ts,
+          tokens: toolTokens,
+          outputChars: list.reduce((sum, event) => sum + (event.outputChars ?? 0), 0),
+          averageTokens: list.length === 0 ? 0 : Math.round(toolTokens / list.length),
         }
       })
       .sort((a, b) => b.calls - a.calls || a.tool.localeCompare(b.tool))
@@ -276,6 +302,7 @@ export class TraceStore {
           errors: sessionCalls.filter((event) => event.status === 'error').length,
           durationMs: Date.parse(endedAt ?? lastAt) - Date.parse(startedAt),
           active: endedAt === null && now - Date.parse(lastAt) < ACTIVE_WINDOW_MS,
+          tokens: sessionCalls.reduce((sum, event) => sum + tokensOf(event), 0),
         }
       })
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
@@ -311,6 +338,34 @@ export class TraceStore {
       .slice(0, 5)
       .map((event) => ({ tool: event.tool ?? 'unknown', durationMs: event.durationMs ?? 0, ts: event.ts, sessionId: event.sessionId }))
 
+    const expensive = calls
+      .filter((event) => tokensOf(event) > 0)
+      .sort((a, b) => tokensOf(b) - tokensOf(a))
+      .slice(0, 5)
+      .map((event) => ({
+        tool: event.tool ?? 'unknown',
+        tokens: tokensOf(event),
+        chars: event.outputChars ?? 0,
+        ts: event.ts,
+        sessionId: event.sessionId,
+      }))
+
+    const duplicateMap = new Map<string, { tool: string; args: string; count: number; tokens: number }>()
+    for (const event of calls) {
+      const tool = event.tool ?? 'unknown'
+      const args = event.args ?? ''
+      const key = `${tool}\u0000${args}`
+      const entry = duplicateMap.get(key) ?? { tool, args, count: 0, tokens: 0 }
+      entry.count += 1
+      entry.tokens += tokensOf(event)
+      duplicateMap.set(key, entry)
+    }
+    const duplicates = [...duplicateMap.values()]
+      .filter((entry) => entry.count > 1)
+      .map((entry) => ({ ...entry, saving: Math.round((entry.tokens * (entry.count - 1)) / entry.count) }))
+      .sort((a, b) => b.saving - a.saving)
+      .slice(0, 5)
+
     const sessionids = sessions.map((session) => session.sessionId)
     const covered = sessionids.filter((sessionId) => handoverSessions.has(sessionId))
     const missing = sessionids.filter((sessionId) => !handoverSessions.has(sessionId))
@@ -325,6 +380,23 @@ export class TraceStore {
       insights.push(
         `${calls.length} recorded call${calls.length === 1 ? '' : 's'} across ${sessions.length} session${sessions.length === 1 ? '' : 's'}; ${errors.length} failed (${(errorRate * 100).toFixed(1)}%).`,
       )
+      insights.push(
+        `~${totalTokens} estimated output tokens (avg ${Math.round(totalTokens / calls.length)} per call).`,
+      )
+      const tokenHeavy = [...tools].filter((tool) => tool.tokens > 0).sort((a, b) => b.tokens - a.tokens)[0]
+      if (tokenHeavy && totalTokens > 0) {
+        insights.push(
+          `${tokenHeavy.tool} accounts for ${Math.round((tokenHeavy.tokens / totalTokens) * 100)}% of them: ${tokenHeavy.tokens} tokens over ${tokenHeavy.calls} calls.`,
+        )
+      }
+      if (duplicates.length > 0) {
+        const repeated = duplicates.reduce((sum, entry) => sum + entry.count, 0)
+        const saving = duplicates.reduce((sum, entry) => sum + entry.saving, 0)
+        insights.push(`${repeated} calls repeated identical arguments; reusing the first answer would have saved ~${saving} tokens.`)
+      }
+      if (errorTokens > 0) {
+        insights.push(`~${errorTokens} tokens went to failed calls.`)
+      }
       const busiest = tools[0]
       if (busiest && busiest.calls > 1) {
         insights.push(`${busiest.tool} is the busiest tool: ${busiest.calls} calls, p95 ${Math.round(busiest.p95Ms)} ms.`)
@@ -365,10 +437,15 @@ export class TraceStore {
         p50Ms: round(percentile(durations, 0.5)),
         p95Ms: round(percentile(durations, 0.95)),
         maxMs: durations.length === 0 ? 0 : Math.max(...durations),
+        tokens: totalTokens,
+        averageTokens: calls.length === 0 ? 0 : Math.round(totalTokens / calls.length),
+        errorTokens,
       },
       tools,
       sessions,
       slowest,
+      expensive,
+      duplicates,
       failures,
       timeline,
       handovers: { sessions: sessions.length, covered: covered.length, missing },
