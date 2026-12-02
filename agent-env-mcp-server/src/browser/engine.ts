@@ -328,8 +328,13 @@ export interface PageLink {
 export function extractLinks(html: string, baseUrl: string, limit = 100): PageLink[] {
   const links: PageLink[] = []
   const pattern = /<a\b[^>]*href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi
+  // Anchors written inside a script or a template are text, not links: an
+  // inline script that injects markup was counted twice before this.
+  const visible = html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|template|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
 
-  for (const match of html.matchAll(pattern)) {
+  for (const match of visible.matchAll(pattern)) {
     const raw = (match[1] ?? match[2] ?? match[3] ?? '').trim()
     if (!raw || raw.startsWith('#') || /^(javascript|mailto|tel|data|blob):/i.test(raw)) continue
     let href: string

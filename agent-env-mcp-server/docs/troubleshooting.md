@@ -154,7 +154,7 @@ The default `restart_policy: "unless-stopped"` only keeps a container up while t
 
 ## `browser_open` says no browser was found
 
-The tools drive a browser binary; nothing is bundled. Run `node dist/index.js --check` — it prints the exact install command for your platform and where it looked. Install Chromium, Chrome, Edge or Brave, or point `AGENT_ENV_BROWSER` at the executable (`--version` must work). In a slim container also install the system libraries: `npx playwright install --with-deps chromium` as root, or use an image that ships Chromium.
+The tools drive a browser binary; nothing is bundled. Run `node dist/index.js --check` — it prints the exact install command for your platform and where it looked. Install Chromium, Chrome, Edge or Brave, or point `AGENT_ENV_BROWSER` at the executable (`--version` must work). A browser whose libraries are missing from the system (slim container, no root) still works: unpack the `.deb` packages and set `LD_LIBRARY_PATH`, exactly as in [Running without root](browser.md#running-without-root).
 
 ## `browser_open` times out or renders nothing
 
@@ -184,7 +184,7 @@ That is the report, not a failure: `result ok` means every tool in `AGENT_ENV_RE
 
 ```sh
 npm run typecheck
-npm test        # build + 123 end-to-end checks over stdio, HTTP, Docker hosting, the browser and the first-run path
+npm test        # build + 125 end-to-end checks over stdio, HTTP, Docker hosting, the browser and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

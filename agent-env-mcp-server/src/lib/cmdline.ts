@@ -51,6 +51,14 @@ const PASSTHROUGH = [
   'TEMP',
   'TMP',
   'XDG_RUNTIME_DIR',
+  // A browser installed without root finds its libraries through these; the
+  // host sets them once and every browser_* call inherits them.
+  'LD_LIBRARY_PATH',
+  'FONTCONFIG_PATH',
+  'FONTCONFIG_FILE',
+  'XDG_DATA_DIRS',
+  'XDG_CONFIG_HOME',
+  'XDG_CACHE_HOME',
   'DOCKER_HOST',
   'DOCKER_CONTEXT',
   'DOCKER_CONFIG',

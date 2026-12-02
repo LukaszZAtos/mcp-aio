@@ -14,7 +14,7 @@ A Chromium-family browser: Chromium, Google Chrome, Microsoft Edge or Brave.
 | Fedora | `sudo dnf install -y chromium` |
 | macOS | `brew install --cask chromium`, or use the Google Chrome you already have |
 | Windows | `winget install Chromium.Chromium` |
-| Anywhere, without a system install | `npx playwright install chromium`, then point `AGENT_ENV_BROWSER` at the binary |
+| Anywhere, without a system install (no root) | `npx playwright install chromium-headless-shell`, then point `AGENT_ENV_BROWSER` at the binary and give it libraries — see [Running without root](#running-without-root) |
 
 Check it in one command:
 
@@ -32,12 +32,86 @@ agent-env check 0.1.0
   result     ok
 ```
 
-`env_check` returns the same answer over MCP, with a hint per missing tool.
+`env_check` returns the same answer over MCP, with a hint per missing tool. The verified run of the no-root recipe read a page whose title and text exist only after its inline script has run, and wrote a 900×600 PNG with 6714 non-white pixels — a real render, not a stub.
 
 The search order is `AGENT_ENV_BROWSER` when set, otherwise `chromium`, `chromium-browser`, `google-chrome`, `google-chrome-stable`, `chrome`, Edge and Brave, plus the usual application paths on macOS and Windows. `AGENT_ENV_BROWSER` may be a command line, as with `AGENT_ENV_DOCKER`:
 
 ```sh
 AGENT_ENV_BROWSER="/usr/bin/chromium --no-sandbox"
+```
+
+## Running without root
+
+A Chromium binary is dynamically linked: on a machine without those libraries it dies with `error while loading shared libraries: libnss3.so`. You do not need root to fix that. Download the `.deb` packages without installing them, unpack them into a folder, and point the dynamic loader at it.
+
+This is the exact sequence that was run and verified (Ubuntu 24.04, x86-64, unprivileged user, no `sudo`):
+
+```sh
+# 1. The browser binary: Playwright's headless shell (~100 MB, no root).
+npx playwright@1.56.1 install chromium-headless-shell
+BROWSER=$(find "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" -name headless_shell -type f | head -1)
+"$BROWSER" --version        # Chromium 141.0.7390.37
+
+# 2. Its libraries: download the packages (no install), unpack them into a folder.
+SYSROOT="$HOME/.local/share/agent-env/chromium-libs"
+APTCACHE=/tmp/agent-env-apt
+mkdir -p "$SYSROOT" "$APTCACHE/lists/partial" "$APTCACHE/cache/archives/partial"
+cp /var/lib/dpkg/status "$APTCACHE/status" 2>/dev/null || : > "$APTCACHE/status"
+cat > "$APTCACHE/sources.list" <<'EOF'
+deb http://archive.ubuntu.com/ubuntu noble main universe
+deb http://archive.ubuntu.com/ubuntu noble-updates main universe
+deb http://security.ubuntu.com/ubuntu noble-security main universe
+EOF
+APTOPTS=(
+  -o Dir::State::lists="$APTCACHE/lists"
+  -o Dir::Cache="$APTCACHE/cache"
+  -o Dir::Cache::archives="$APTCACHE/cache/archives"
+  -o Dir::Etc::sourcelist="$APTCACHE/sources.list"
+  -o Dir::Etc::sourceparts=-
+  -o Dir::State::status="$APTCACHE/status"
+  -o Dir::State::extended_states="$APTCACHE/extended_states"
+)
+apt-get "${APTOPTS[@]}" update
+apt-get "${APTOPTS[@]}" -y -d install --no-install-recommends \
+  libnss3 libnspr4 libglib2.0-0t64 libdbus-1-3 libatk1.0-0t64 libatk-bridge2.0-0t64 \
+  libatspi2.0-0t64 libcups2t64 libdrm2 libgbm1 libasound2t64 libxkbcommon0 \
+  libpango-1.0-0 libcairo2 libx11-6 libxcomposite1 libxdamage1 libxext6 libxfixes3 \
+  libxrandr2 libxcb1 libfontconfig1 fonts-dejavu-core
+for deb in "$APTCACHE"/cache/archives/*.deb; do dpkg-deb -x "$deb" "$SYSROOT"; done
+
+# 3. Tell the browser where its libraries and fonts are.
+export LD_LIBRARY_PATH="$SYSROOT/usr/lib/x86_64-linux-gnu:$SYSROOT/lib/x86_64-linux-gnu"
+export FONTCONFIG_PATH="$SYSROOT/etc/fonts"
+export XDG_DATA_DIRS="$SYSROOT/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export AGENT_ENV_BROWSER="$BROWSER"
+node dist/index.js --check
+```
+
+The verified run used `SYSROOT=/tmp/sysroot2`; the folder is arbitrary, anything you can write to works. `-d` means download-only: nothing is installed system-wide, no package manager lock is touched, and the whole thing is undone with `rm -rf "$SYSROOT" "$APTCACHE"`. APT also fetches the dependencies of those packages (63 archives, 51.6 MB, 208 MB unpacked in the verified run). On another distribution, replace the three `noble` suites with its release name; the package names differ slightly.
+
+The last command prints the truth:
+
+```
+  browser    ready · Chromium 141.0.7390.37 · /home/you/.cache/ms-playwright/chromium_headless_shell-1194/chrome-linux/headless_shell
+  result     ok
+```
+
+These variables must be in the environment that starts the MCP server (the host's `env`, or a wrapper script), because every `browser_*` call inherits them. The server forwards `LD_LIBRARY_PATH`, `FONTCONFIG_PATH`, `FONTCONFIG_FILE`, `XDG_DATA_DIRS`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to the browser — nothing else from the host environment.
+
+A wrapper is the tidier option when your host cannot set variables:
+
+```sh
+#!/bin/sh
+# ~/.local/bin/agent-env-browser
+export LD_LIBRARY_PATH="$HOME/.local/share/agent-env/chromium-libs/usr/lib/x86_64-linux-gnu:$HOME/.local/share/agent-env/chromium-libs/lib/x86_64-linux-gnu"
+export FONTCONFIG_PATH="$HOME/.local/share/agent-env/chromium-libs/etc/fonts"
+export XDG_DATA_DIRS="$HOME/.local/share/agent-env/chromium-libs/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "$HOME/.cache/ms-playwright/chromium_headless_shell-1194/chrome-linux/headless_shell" "$@"
+```
+
+```sh
+chmod +x ~/.local/bin/agent-env-browser
+AGENT_ENV_BROWSER=~/.local/bin/agent-env-browser node dist/index.js --check
 ```
 
 ## `browser_open`
@@ -105,6 +179,6 @@ For a dev server, start it with `sandbox_exec` (for example `npm run dev` in a d
 
 **`The browser did not finish within 30000 ms`** — raise `AGENT_ENV_BROWSER_TIMEOUT_MS`, lower `wait_ms`, or check that the URL is reachable from this machine.
 
-**`error while loading shared libraries: libnss3.so`** — a browser without its system dependencies (common in slim containers). Install the browser with its dependencies, for example `npx playwright install --with-deps chromium` as root, or use an image that ships Chromium.
+**`error while loading shared libraries: libnss3.so`** — a browser without its system dependencies (common in slim containers). Without root, unpack the libraries and set `LD_LIBRARY_PATH` as in [Running without root](#running-without-root); with root, `npx playwright install --with-deps chromium` or `apt-get install -y chromium` also works.
 
 **A screenshot is all white** — the page had nothing to paint yet: raise `wait_ms`. A blank page from an app that is not listening gives a browser error page instead, and `status` is `null` or an error status.

@@ -135,7 +135,7 @@ import { fileURLToPath } from 'node:url'
 
 const dir = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
-appendFileSync(join(dir, 'calls.log'), JSON.stringify(args) + '\n')
+appendFileSync(join(dir, 'calls.log'), JSON.stringify(args) + ' ld=' + (process.env.LD_LIBRARY_PATH || '') + '\n')
 
 if (args.includes('--version')) {
   process.stdout.write('Chromium 131.0.6778.85\n')
@@ -149,7 +149,7 @@ if (shot) {
 }
 
 if (args.includes('--dump-dom')) {
-  process.stdout.write('<!doctype html><html><head><title>Fake page</title><style>body{color:red}</style><script>console.log("noise")</script></head><body><h1>Hello smoke</h1><p>Rendered by a stand-in browser &amp; friends.</p><a href="/next">Next page</a><a href="javascript:void(0)">Skip</a></body></html>')
+  process.stdout.write('<!doctype html><html><head><title>Fake page</title><style>body{color:red}</style><script>console.log(\"noise\")</script></head><body><h1>Hello smoke</h1><p>Rendered by a stand-in browser &amp; friends.</p><a href=\"/next\">Next page</a><a href=\"javascript:void(0)\">Skip</a></body></html>')
   process.exit(0)
 }
 
@@ -172,6 +172,7 @@ async function setupFakeBrowser() {
 
 const fakeDocker = await setupFakeDocker()
 const fakeBrowser = await setupFakeBrowser()
+const { extractLinks } = await import(new URL('../dist/browser/engine.js', import.meta.url).href)
 
 const client = new Client({ name: 'agent-env-smoke', version: '0.1.0' })
 const transport = new StdioClientTransport({
@@ -188,6 +189,7 @@ const transport = new StdioClientTransport({
     AGENT_ENV_AGENT_LABEL: 'smoke',
     AGENT_ENV_DOCKER: fakeDocker.command,
     AGENT_ENV_BROWSER: fakeBrowser.command,
+    LD_LIBRARY_PATH: '/agent-env-smoke-libs',
   },
 })
 transport.stderr?.on('data', (chunk) => serverLog.push(chunk.toString('utf8')))
@@ -484,11 +486,26 @@ async function browserChecks() {
       JSON.stringify(opened.json?.links ?? []).slice(0, 300),
     )
 
+    const scriptLinks = extractLinks(
+      '<a href="/real">Real</a><script>document.body.innerHTML = \'<a href="/hidden">Hidden</a>\'</script>',
+      'http://example.test/',
+    )
+    check(
+      'anchors written inside a script are not returned as links',
+      scriptLinks.length === 1 && scriptLinks[0]?.href === 'http://example.test/real',
+      JSON.stringify(scriptLinks),
+    )
+
     const calls = await readFile(join(fakeBrowser.dir, 'calls.log'), 'utf8')
     check(
       'the browser is launched headless with a settle budget and a private profile',
       calls.includes('--headless=new') && calls.includes('--dump-dom') && calls.includes('--virtual-time-budget=250') && calls.includes('--user-data-dir='),
       calls.split('\n').filter(Boolean).slice(-2).join('\n').slice(0, 400),
+    )
+    check(
+      'a browser installed without root inherits the host library path',
+      calls.includes('ld=/agent-env-smoke-libs'),
+      calls.split('\n').filter(Boolean).slice(-1).join('\n').slice(0, 300),
     )
 
     const shot = await call('browser_screenshot', { url: pageUrl, path: 'shots/page.png', width: 800, height: 600 })
