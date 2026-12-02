@@ -22,6 +22,8 @@ Check it in one command:
 node dist/index.js --check
 ```
 
+On a machine with Docker and a system Chromium it looks like this (values differ per machine):
+
 ```
 agent-env check 0.1.0
   platform   linux x64 · node v22.11.0
@@ -48,9 +50,11 @@ This is the exact sequence that was run and verified (Ubuntu 24.04, x86-64, unpr
 
 ```sh
 # 1. The browser binary: Playwright's headless shell (~100 MB, no root).
+#    It prints a "missing libraries" warning here and still downloads the binary.
 npx playwright@1.56.1 install chromium-headless-shell
 BROWSER=$(find "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" -name headless_shell -type f | head -1)
-"$BROWSER" --version        # Chromium 141.0.7390.37
+# "$BROWSER" --version  ->  error while loading shared libraries: libglib-2.0.so.0
+# That is exactly what step 2 fixes.
 
 # 2. Its libraries: download the packages (no install), unpack them into a folder.
 SYSROOT="$HOME/.local/share/agent-env/chromium-libs"
@@ -84,10 +88,11 @@ export LD_LIBRARY_PATH="$SYSROOT/usr/lib/x86_64-linux-gnu:$SYSROOT/lib/x86_64-li
 export FONTCONFIG_PATH="$SYSROOT/etc/fonts"
 export XDG_DATA_DIRS="$SYSROOT/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 export AGENT_ENV_BROWSER="$BROWSER"
-node dist/index.js --check
+"$BROWSER" --version        # Chromium 141.0.7390.37 — only after the exports above
+node dist/index.js --check  # from the agent-env-mcp-server folder
 ```
 
-The verified run used `SYSROOT=/tmp/sysroot2`; the folder is arbitrary, anything you can write to works. `-d` means download-only: nothing is installed system-wide, no package manager lock is touched, and the whole thing is undone with `rm -rf "$SYSROOT" "$APTCACHE"`. APT also fetches the dependencies of those packages (63 archives, 51.6 MB, 208 MB unpacked in the verified run). On another distribution, replace the three `noble` suites with its release name; the package names differ slightly.
+The verified runs used `SYSROOT=/tmp/sysroot2` and `/tmp/recipe-root`; the folder is arbitrary, anything you can write to works. `-d` means download-only: nothing is installed system-wide, no package manager lock is touched, and the whole thing is undone with `rm -rf "$SYSROOT" "$APTCACHE"`. APT also fetches the dependencies of those packages (63 archives, 51.6 MB, 208 MB unpacked in the verified run). On another distribution, replace the three `noble` suites with its release name; the package names differ slightly.
 
 The last command prints the truth:
 
@@ -96,7 +101,7 @@ The last command prints the truth:
   result     ok
 ```
 
-These variables must be in the environment that starts the MCP server (the host's `env`, or a wrapper script), because every `browser_*` call inherits them. The server forwards `LD_LIBRARY_PATH`, `FONTCONFIG_PATH`, `FONTCONFIG_FILE`, `XDG_DATA_DIRS`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to the browser — nothing else from the host environment.
+These variables must be in the environment that starts the MCP server (the host's `env`, or a wrapper script), because every `browser_*` call inherits them. On top of the basic `PATH`, `HOME`, `TMPDIR`, `LANG` and Docker variables, the server forwards `LD_LIBRARY_PATH`, `FONTCONFIG_PATH`, `FONTCONFIG_FILE`, `XDG_DATA_DIRS`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to the browser. Host tokens and secrets are not forwarded.
 
 A wrapper is the tidier option when your host cannot set variables:
 
