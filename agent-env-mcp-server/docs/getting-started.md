@@ -1,0 +1,127 @@
+# Getting started
+
+Ten minutes from a packed tarball to an agent that remembers.
+
+Every command in steps 2–4 was run against the packed tarball, installed in an empty directory outside this repository.
+
+## 1. Requirements
+
+- Node.js 20 or newer (`node --version`)
+- A shell: `bash` on Linux/macOS, `powershell.exe` on Windows
+- An MCP host: Claude Code, Claude Desktop, Cursor, VS Code with Copilot agent mode, or your own client
+
+## 2. Build the package (once, from this repository)
+
+```sh
+cd agent-env-mcp-server
+npm install
+npm pack
+```
+
+`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (47 files, ~52 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
+
+## 3. Install it in a clean folder
+
+```sh
+mkdir -p /opt/agent-env
+cd /opt/agent-env
+npm init -y
+npm install /path/to/agent-env-mcp-server-0.1.0.tgz
+```
+
+The tarball brings its own runtime dependencies (`@modelcontextprotocol/server`, `zod`). Nothing else from this repository is needed or reachable — the installed copy runs from its own `node_modules`.
+
+## 4. Check the installed package
+
+```sh
+cd /opt/agent-env
+./node_modules/.bin/agent-env-mcp --version
+./node_modules/.bin/agent-env-mcp --help
+./node_modules/.bin/agent-env-mcp --print-config
+./node_modules/.bin/agent-env-mcp --print-host-config all
+```
+
+Expected: `agent-env 0.1.0`, the usage text, the resolved roots (pointing at `/opt/agent-env/.agent-env`), and registration snippets for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON.
+
+`npx --no-install agent-env-mcp --version` works from that folder too, because the package declares a `bin`.
+
+### Contributors: run the test suite from the source checkout
+
+```sh
+cd agent-env-mcp-server
+npm test        # build + 33 end-to-end checks over stdio
+```
+
+`npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
+
+```sh
+AGENT_ENV_MCP_BIN=/opt/agent-env/node_modules/agent-env-mcp-server/dist/index.js \
+  node scripts/smoke.mjs
+```
+
+## 5. Point it at your project
+
+The server needs two things: where your project lives, and where it keeps its own data. Both are environment variables with defaults:
+
+| Variable | Default | Set it to |
+| --- | --- | --- |
+| `AGENT_ENV_WORKSPACE_DIR` | current directory | the project the agent should edit |
+| `AGENT_ENV_HOME` | `./.agent-env` | a stable data folder, e.g. `/opt/agent-env/data` |
+
+Most people want `AGENT_ENV_HOME` outside the project (so it survives `git clean`) and `AGENT_ENV_WORKSPACE_DIR` on the project. `--print-host-config` writes both into the snippet it prints, resolved to absolute paths.
+
+## 6. Register with your host
+
+Print the exact snippet for yours:
+
+```sh
+./node_modules/.bin/agent-env-mcp --print-host-config claude-code
+./node_modules/.bin/agent-env-mcp --print-host-config cursor
+./node_modules/.bin/agent-env-mcp --print-host-config vscode
+./node_modules/.bin/agent-env-mcp --print-host-config claude-desktop
+./node_modules/.bin/agent-env-mcp --print-host-config json
+```
+
+Claude Code, in one line:
+
+```sh
+claude mcp add agent-env -- node /opt/agent-env/node_modules/agent-env-mcp-server/dist/index.js
+```
+
+Then restart the host (or reload its window) and check that `agent-env` appears in its MCP server list. Details per host: [Integrations](integrations.md).
+
+## 7. First session
+
+In a fresh chat, ask the agent to run `env_overview`. It returns the four roots, what memory and skills already exist, the workspace top level and the active limits.
+
+Then walk through the loop this server exists for:
+
+1. **Learn something.** "Save to memory that this project is Bun + Vite and deploys to Workers."
+   → `memory_set {key: "project/stack", value: "...", tags: ["project"]}`
+2. **Recall it later.** In a new session: "What stack does this project use?"
+   → `memory_search {query: "stack"}` then `memory_get {key: "project/stack"}`
+3. **Keep a procedure.** "Turn what we just did into a skill called release-checklist."
+   → `skill_create {name, description, instructions}`; next time the agent runs `skill_list` and finds it.
+4. **Work on the project.** "Read package.json and add a test script."
+   → `fs_read`, then `fs_edit` with an exact anchor.
+5. **Run it.** "Run the tests."
+   → `sandbox_exec {command: "npm test", workdir: "workspace"}`
+
+## 8. Where the data lands
+
+With the defaults, after those steps:
+
+```
+.agent-env/
+  memory/project-stack.json
+  skills/release-checklist/SKILL.md
+  sandbox/
+```
+
+Plain JSON and Markdown. Back it up with `tar`, read it with `cat`, delete it with `rm`. Nothing is hidden in a database.
+
+## Next
+
+- [Configuration](configuration.md) — every variable and how to keep one memory across several projects
+- [Tool reference](tools.md) — the full contract of each of the 19 tools
+- [Security](security.md) — read this before pointing the sandbox at anything important

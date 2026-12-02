@@ -1,0 +1,266 @@
+# Tool reference
+
+19 tools in five groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+
+Every result is a single `text` block. The tools that return data return JSON; `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
+
+Annotations in the tables: **R** read-only, **D** destructive, **I** idempotent, **O** open-world (touches things outside the server's own data).
+
+---
+
+## Memory
+
+### `memory_set`
+
+Save a durable note under a key. R: no · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `key` | string, 1–200 | yes | |
+| `value` | string, ≤100000 | yes | |
+| `tags` | string[] ≤20, each 1–40 | no | `[]` (existing tags kept on update) |
+| `mode` | `"overwrite"` \| `"append"` | no | `"overwrite"` |
+
+Returns `{status: "saved"\|"appended", key, tags, chars, createdAt, updatedAt}`.
+
+- `mode: "append"` keeps the old value and adds the new one on a new line — good for decision logs.
+- Writing an existing key keeps `createdAt`.
+- The file is written atomically: temp sibling, then rename.
+
+Errors: invalid key/value lengths; a filesystem error if the memory directory is not writable.
+
+### `memory_get`
+
+Read one note by exact key. R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `key` | string, 1–200 | yes |
+
+Returns the stored record `{key, value, tags, createdAt, updatedAt}`.
+
+On a miss the error lists the five closest matching keys, or tells the caller to run `memory_list` / `memory_search`.
+
+### `memory_search`
+
+Case-insensitive search across keys, values and tags. R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `query` | string, ≤500 | no | `""` (matches everything) |
+| `tags` | string[] | no | |
+| `limit` | int 1–100 | no | `20` |
+| `offset` | int ≥0 | no | `0` |
+
+Returns `{total, count, offset, query, hits: [{key, tags, updatedAt, excerpt, score}]}`, best first. Scoring: exact key 10, key substring 5, tag 3, value 2. With `tags`, a note must carry **all** of them.
+
+### `memory_list`
+
+Newest first, without the full text. R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `tags` | string[] | no | |
+| `limit` | int 1–200 | no | `50` |
+| `offset` | int ≥0 | no | `0` |
+
+Returns `{total, count, offset, directory, items: [{key, tags, updatedAt, chars, preview}]}`.
+
+### `memory_delete`
+
+Delete one note permanently. R: no · D: yes · I: yes · O: no
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `key` | string, 1–200 | yes |
+
+Returns `{deleted: true, key}`; an error when the key does not exist.
+
+---
+
+## Skills
+
+### `skill_create`
+
+Create or update a skill. R: no · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `name` | string, 1–80 | yes | |
+| `description` | string, 1–500 | yes | |
+| `instructions` | string, ≤200000 | yes | |
+| `files` | object: path (1–200) → content (≤200000) | no | |
+| `overwrite` | boolean | no | `true` |
+
+Writes `$SKILLS_DIR/<slug>/SKILL.md` with `name`, `description` and `updated` frontmatter, then any extra files (parent folders created). Returns `{status: "created"\|"updated", skill: {name, slug, description, updatedAt, instructionsChars, files}}`.
+
+Errors: `overwrite: false` against an existing name; a file path that escapes the skill folder; a `files` key containing `SKILL.md` (it is managed by the tool).
+
+Write the instructions for someone with none of your context: when to use the skill, the ordered steps, the exact commands, the pitfalls, how to verify success.
+
+### `skill_list`
+
+R: yes · D: no · I: yes · O: no — no arguments.
+
+Returns `{count, directory, skills: [{name, slug, description, updatedAt, files, dir}]}`, sorted by name.
+
+### `skill_read`
+
+R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `name` | string, 1–120 | yes |
+
+Returns `{name, slug, description, updatedAt, instructions, files}`. Matching is lenient (the name is slugged before lookup). On a miss the error lists the available skill names.
+
+### `skill_delete`
+
+R: no · D: yes · I: yes · O: no
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `name` | string, 1–120 | yes |
+
+Removes the whole skill folder. Returns `{deleted: true, name}`.
+
+---
+
+## Files (workspace root)
+
+All `fs_*` paths are relative to `AGENT_ENV_WORKSPACE_DIR`. Absolute paths and `../` escapes are refused with `… escapes <root>`.
+
+### `fs_list`
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `path` | string, ≤500 | no | `"."` |
+| `depth` | int 1–10 | no | `2` |
+| `limit` | int 1–1000 | no | `200` |
+
+Returns `{root, path, count, truncated, entries: [{path, type: "file"\|"directory", size}]}`. Breadth-first, symlinks skipped.
+
+### `fs_read`
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `path` | string, ≤500 | yes | |
+| `offset` | int ≥1 | no | `1` |
+| `limit` | int 1–2000 | no | `300` |
+
+Returns a header line (`path`, line count, size) followed by numbered lines, and `[N more lines; continue with offset: M]` when the file continues. Long results are capped by `AGENT_ENV_MAX_OUTPUT_CHARS` (head and tail kept).
+
+### `fs_write`
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `path` | string, ≤500 | yes | |
+| `content` | string, ≤2000000 | yes | |
+| `mode` | `"overwrite"` \| `"append"` | no | `"overwrite"` |
+| `create_dirs` | boolean | no | `true` |
+
+Returns `{path, bytes, mode}`. Atomic write; parent folders created when `create_dirs`.
+
+### `fs_edit`
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `path` | string, ≤500 | yes | |
+| `find` | string, 1–20000 | yes | |
+| `replace` | string, ≤20000 | no | `""` |
+| `all` | boolean | no | `false` |
+
+Replaces the first occurrence (or every one with `all: true`). Returns `{path, replaced, occurrences, bytes}`.
+
+When `find` is absent the tool fails and says so — that is the signal to re-read the file and copy the anchor exactly, whitespace included. Anchors are plain strings, not patterns.
+
+### `fs_grep`
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `pattern` | string, 1–500 | yes | |
+| `path` | string, ≤500 | no | `"."` |
+| `glob` | string, ≤200 | no | |
+| `ignore_case` | boolean | no | `false` |
+| `max_results` | int 1–500 | no | `50` |
+
+Returns `{pattern, count, scanned, truncated, matches: [{path, line, text}]}`.
+
+Skips `node_modules`, `.git`, `dist`, `.next`, `.wrangler`, binary files (a NUL byte in the first chunk) and files over 1 MB. An invalid regular expression is reported as such.
+
+### `fs_delete`
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `path` | string, ≤500 | yes | |
+| `recursive` | boolean | no | `false` |
+
+Returns `{deleted: true, path, kind}`. Refuses the workspace root (`.`), and refuses a non-empty folder without `recursive: true`.
+
+---
+
+## Sandbox
+
+### `sandbox_exec`
+
+Run one shell line. R: no · D: yes · I: no · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `command` | string, 1–20000 | yes | |
+| `workdir` | `"sandbox"` \| `"workspace"` | no | `"sandbox"` |
+| `cwd` | string, ≤500 | no | `"."` |
+| `timeout_ms` | int 500–300000 | no | `AGENT_ENV_COMMAND_TIMEOUT_MS` |
+| `env` | object: name → value | no | |
+
+Runs `bash -c "<command>"` (or `powershell -NoProfile -NonInteractive -Command`) in `cwd` resolved inside the chosen root. Returns:
+
+```json
+{
+  "command": "npm test",
+  "cwd": "/home/you/project",
+  "exit_code": 0,
+  "timed_out": false,
+  "duration_ms": 4213,
+  "stdout": "...",
+  "stderr": "...",
+  "truncated": false
+}
+```
+
+- The child gets only `PATH`, `HOME` (inside the sandbox), `TMPDIR`/`TMP` (inside the sandbox), `TERM=dumb`, `LANG`, `AGENT_ENV_SANDBOX`, `AGENT_ENV_WORKSPACE`, plus `env`. The parent's tokens and secrets are not forwarded.
+- On timeout the whole process group is killed (SIGTERM, then SIGKILL after 2 s) and `timed_out: true` comes back with a `hint`.
+- Commands matching the destructive guard are refused before execution: deleting `/` or `~`, `mkfs`, raw `dd` to a device, `sudo`/`doas`, shutdown/reboot, fork bombs, `> /dev/sd*`, `chmod -R 777 /`, user account changes.
+- An unknown `cwd` fails with the root it looked in.
+
+### `sandbox_info`
+
+No arguments. Returns the four roots, up to 100 sandbox files with sizes, total sandbox size and file count, the shell, the timeout, the output cap and whether unsafe commands are allowed.
+
+### `sandbox_reset`
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `confirm` | boolean | yes (must be `true`) |
+
+Deletes everything inside the sandbox directory (memory, skills and workspace untouched). Returns `{reset: true, removed, sandbox}`.
+
+---
+
+## Environment
+
+### `env_overview`
+
+No arguments. One call to orient a session:
+
+```json
+{
+  "roots": {"home": "...", "memory": "...", "skills": "...", "sandbox": "...", "workspace": "..."},
+  "memory": {"count": 12, "recent": [{"key": "project/stack", "tags": ["project"], "updatedAt": "..."}]},
+  "skills": {"count": 3, "names": ["release-checklist"]},
+  "workspace": {"top_level": ["src/", "package.json"], "truncated": false},
+  "sandbox": {"files": 4, "size": "1.2 MB"},
+  "limits": {"shell": "bash", "command_timeout_ms": 30000, "max_output_chars": 20000, "unsafe_commands_allowed": false},
+  "tool_groups": [{"group": "memory", "tools": ["memory_set", "..."]}]
+}
+```

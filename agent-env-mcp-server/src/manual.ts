@@ -1,0 +1,69 @@
+export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools and a command sandbox. Start with env_overview, recall with memory_search, look for a matching skill with skill_list before improvising, and save anything worth keeping with memory_set or skill_create.`
+
+export const MANUAL = `# agent-env manual
+
+Four things live here: **memory**, **skills**, **file tools** and a **sandbox**. Everything is plain files on disk, so a human can read, back up or delete it with normal tools.
+
+## Roots
+
+| Root | Holds | Tools |
+| --- | --- | --- |
+| memory | one JSON file per note | \`memory_*\` |
+| skills | one folder per skill, with \`SKILL.md\` | \`skill_*\` |
+| workspace | the project you are working on | \`fs_*\`, \`sandbox_exec\` with \`workdir: "workspace"\` |
+| sandbox | scratch space and the default cwd for commands | \`sandbox_*\`, \`sandbox_exec\` |
+
+Run \`env_overview\` to print the exact paths and limits for this installation.
+
+## How to work in this environment
+
+1. **Orient.** \`env_overview\` once at the start: roots, memory keys, skills, workspace top level.
+2. **Recall before you ask.** \`memory_search\` for the task's keywords, \`skill_list\` for a procedure that already covers it. A saved skill beats re-deriving the steps.
+3. **Explore with \`fs_list\` and \`fs_grep\`, not by guessing paths.** \`fs_grep\` skips \`node_modules\`, \`.git\` and binaries.
+4. **Change files with \`fs_edit\`** for a targeted change and \`fs_write\` for a new file or a full rewrite. \`fs_edit\` fails loudly when the anchor text is missing, which is your signal to re-read the file.
+5. **Run things with \`sandbox_exec\`.** Builds, tests, scripts, \`git\` (read-only unless asked), package installs. Read \`exit_code\` and \`stderr\` before believing the output.
+6. **Persist what the next session would have to rediscover.** Decisions and their reasons, the state of the work, where credentials live (never the secrets), open questions. Use \`memory_set\` with a stable key like \`project/stack\`.
+7. **Turn repeated work into a skill.** \`skill_create\` with when to use it, the ordered steps, the commands, the pitfalls and how to verify success.
+
+## Memory keys
+
+- Use \`namespace/name\` keys: \`project/stack\`, \`project/decisions\`, \`user/preferences\`, \`task/current\`.
+- Tags are lowercase and filterable: \`["project", "decision"]\`.
+- \`mode: "append"\` adds to a note instead of replacing it; good for logs and decision lists.
+- Update the same key rather than creating near-duplicates; \`memory_list\` shows what exists.
+
+## Skills
+
+A skill is a folder with \`SKILL.md\`:
+
+\`\`\`markdown
+---
+name: release-checklist
+description: How to cut and verify a release of this project.
+updated: 2026-01-01T00:00:00.000Z
+---
+
+# Release checklist
+
+1. Run \`npm run typecheck\` and \`npm test\`; both must pass.
+2. ...
+\`\`\`
+
+Extra files (templates, reference notes) go in the same folder through the \`files\` argument and are listed by \`skill_read\`. Read them with \`fs_read\` only if the skill is inside the workspace; otherwise \`skill_read\` returns the body and the file list.
+
+## Sandbox
+
+- \`sandbox_exec\` runs one shell line (\`bash -c\`) with a minimal environment: \`PATH\`, \`HOME\` (pointing inside the sandbox), \`TMPDIR\`, \`TERM\`, \`LANG\`, \`AGENT_ENV_SANDBOX\`, \`AGENT_ENV_WORKSPACE\`, plus any \`env\` you pass.
+- The parent process's other variables are **not** forwarded, so tokens from the host do not leak into commands.
+- Output is capped; when it is truncated the result says so, and the head and tail are kept.
+- On timeout the whole process group is killed.
+- Commands that would format disks, delete \`/\`, escalate privileges or shut the machine down are refused unless \`AGENT_ENV_ALLOW_UNSAFE_COMMANDS=1\`.
+
+### Containment caveat
+
+The sandbox is a directory, not a container. A command that deliberately walks the filesystem still can, subject to your user's permissions. Run this server as a user with only the access you want an agent to have, and read \`sandbox_exec\` commands before approving them.
+
+## Path rules
+
+Every path argument is relative and must stay inside its root. Absolute paths and \`../\` escapes are rejected with an explicit error. Symlinks are never followed by the listing and search tools.
+`

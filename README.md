@@ -38,6 +38,22 @@ Motion: scanline drift, flicker (dips of 4% at most), the signal packet and the
 typing reveal are decoration. `F` turns them off, and `prefers-reduced-motion`
 keeps them off.
 
+## Agent environment (MCP)
+
+`agent-env-mcp-server/` is a separate package: an MCP server that gives a
+coding agent durable memory, reusable skills, workspace file tools and a
+command sandbox. It does not affect the site build.
+
+```sh
+cd agent-env-mcp-server && npm install && npm run setup
+```
+
+`npm run setup` builds it, runs the end-to-end test, then prints ready-to-paste
+registration for Claude Code, Claude Desktop, Cursor and VS Code. The full
+documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-server/docs/README.md)
+— getting started, configuration, tool reference, security, architecture and
+troubleshooting.
+
 ## Deploy with Freebuff Sites
 
 `deploy.json` already points at the build output. After `bun run build`, deploy

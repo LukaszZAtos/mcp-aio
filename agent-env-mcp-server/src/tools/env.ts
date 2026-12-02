@@ -1,0 +1,73 @@
+import type { McpServer } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+import type { Config } from '../config.js'
+import { formatBytes, walk } from '../lib/fsx.js'
+import { describeError, fail, okJson } from '../lib/result.js'
+import type { MemoryStore } from '../store/memory.js'
+import type { SkillStore } from '../store/skills.js'
+
+const TOOL_GROUPS = [
+  { group: 'memory', tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'] },
+  { group: 'skills', tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete'] },
+  { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
+  { group: 'sandbox', tools: ['sandbox_exec', 'sandbox_info', 'sandbox_reset'] },
+  { group: 'environment', tools: ['env_overview'] },
+]
+
+export function registerEnvTools(server: McpServer, config: Config, memory: MemoryStore, skills: SkillStore): void {
+  server.registerTool(
+    'env_overview',
+    {
+      title: 'Orient in the environment',
+      description: `One call that answers "where am I and what do I have". Start a session with it.
+
+Args: none.
+
+Returns: JSON with every root path, how many memories and skills exist (with the memory keys and skill names), a short workspace listing, the sandbox size, the active limits and the tool groups.
+Follow up with memory_search, skill_read or fs_list to go deeper.`,
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async () => {
+      try {
+        const memories = await memory.list()
+        const skillList = await skills.list()
+        const workspaceEntries = await walk(config.workspaceDir, { limit: 40, depth: 1 })
+        const sandboxEntries = await walk(config.sandboxDir, { limit: 40, depth: 2 })
+        const sandboxSize = sandboxEntries.reduce((sum, entry) => sum + entry.size, 0)
+        return okJson({
+          roots: {
+            home: config.home,
+            memory: config.memoryDir,
+            skills: config.skillsDir,
+            sandbox: config.sandboxDir,
+            workspace: config.workspaceDir,
+          },
+          memory: {
+            count: memories.length,
+            recent: memories.slice(0, 20).map((record) => ({ key: record.key, tags: record.tags, updatedAt: record.updatedAt })),
+          },
+          skills: {
+            count: skillList.length,
+            names: skillList.map((skill) => skill.name),
+          },
+          workspace: {
+            top_level: workspaceEntries.map((entry) => (entry.type === 'directory' ? `${entry.path}/` : entry.path)),
+            truncated: workspaceEntries.length >= 40,
+          },
+          sandbox: { files: sandboxEntries.filter((entry) => entry.type === 'file').length, size: formatBytes(sandboxSize) },
+          limits: {
+            shell: config.shell,
+            command_timeout_ms: config.commandTimeoutMs,
+            max_output_chars: config.maxOutputChars,
+            unsafe_commands_allowed: config.allowUnsafeCommands,
+          },
+          tool_groups: TOOL_GROUPS,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+}

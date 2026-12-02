@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "agent-env": {
+      "command": "node",
+      "args": ["agent-env-mcp-server/dist/index.js"],
+      "env": {
+        "AGENT_ENV_HOME": ".agent-env",
+        "AGENT_ENV_WORKSPACE_DIR": "."
+      }
+    }
+  }
+}

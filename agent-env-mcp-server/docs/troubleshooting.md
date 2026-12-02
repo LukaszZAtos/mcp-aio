@@ -1,0 +1,102 @@
+# Troubleshooting
+
+## The host does not list the server
+
+**Symptom:** `agent-env` is missing from Claude Code / Claude Desktop / Cursor after adding the config.
+
+- Check the path is absolute and exists: `ls /path/to/agent-env-mcp-server/dist/index.js`. If `dist/` is missing, run `npm run build`.
+- Check the config file's shape: hosts that use `mcpServers` (Claude, Cursor) versus VS Code's `servers`.
+- Restart the host, or reload its window. Most hosts read MCP config only at startup.
+- Claude Code: `claude mcp list` shows what it loaded and the command it will run.
+- Run the server by hand to separate "config" from "server":
+
+```sh
+node dist/index.js --print-config
+printf '' | node dist/index.js    # should print one line to stderr and exit
+```
+
+## `Cannot find module` on start
+
+The build did not run or was cleaned. `npm install && npm run build` inside `agent-env-mcp-server/`. Dependencies are not committed.
+
+## Server exits immediately with a stack trace on stderr
+
+`bootstrap()` catches startup failures and prints the stack to stderr. Read the host's MCP log (Claude Desktop: `~/Library/Logs/Claude/mcp-server-agent-env.log`, Windows `%APPDATA%\Claude\logs`) or run it in a terminal to see the message.
+
+Most common causes:
+
+- Node older than 20 (`node --version`)
+- `AGENT_ENV_*` pointing at a path that cannot be created (permissions)
+- A packaged install missing `node_modules`: install the tarball with `npm install -g`, not by copying `dist/` alone
+
+## `Error: "../…" escapes /path/to/root`
+
+Working as intended: every path must be relative to its root. Rewrite the path:
+
+- workspace files: `src/index.ts`, not `/home/you/project/src/index.ts`
+- sandbox files: `build/out.txt` with `workdir: "sandbox"`
+- to reach the other root, switch `workdir` in `sandbox_exec` or use the right tool group
+
+## `Error: "find" does not appear in …`
+
+`fs_edit` needs an exact anchor. Re-run `fs_read` for that file and copy the line including its indentation. Anchors are literal strings, not regular expressions — for pattern work use `fs_grep` to locate, `fs_read` to read, `fs_edit` to change.
+
+## `sandbox_exec` returns `exit_code: 127`
+
+The command was not found. Check the tool is on `PATH` inside the sandbox: `sandbox_exec {command: "echo $PATH"}`. `HOME` points inside the sandbox, so a binary installed to `~/.local/bin` in the real home is not there — put it on the workspace or pass an absolute path.
+
+## `timed_out: true`
+
+The command exceeded `timeout_ms` (default 30 s) and the process group was killed.
+
+- Raise it for this call: `{ "timeout_ms": 180000 }` (max 300000).
+- Raise the default: `AGENT_ENV_COMMAND_TIMEOUT_MS=180000`.
+- For genuinely long jobs, start them detached inside the sandbox and poll a log file:
+
+```sh
+sandbox_exec { "command": "nohup npm run build > build.log 2>&1 &" }
+sandbox_exec { "command": "tail -n 20 build.log" }
+```
+
+## Output ends with `characters truncated`
+
+The result hit `AGENT_ENV_MAX_OUTPUT_CHARS` (default 20 000) and the middle was dropped. Narrow the command (`head`, `grep`, `--reporter=dot`), or raise the cap.
+
+## Memory or skills are empty after restarting
+
+The store directory moved. Each host config has its own `AGENT_ENV_HOME`; if one session used `./.agent-env` (relative to a different project directory) the data is there, not in `~/agent-data`. Run `env_overview` or `node dist/index.js --print-config` in the same configuration the host uses to see the resolved path.
+
+## Two sessions disagree about a note
+
+Last write wins. Each `memory_set` replaces the whole value unless `mode: "append"` was used. For concurrent agents, give each a distinct key namespace (`task/<agent-id>/…`) or append instead of overwriting.
+
+## `Refusing to run this command: it looks like it would …`
+
+The destructive-command guard matched. Narrow the command to paths inside the sandbox or workspace. Only if you are certain, set `AGENT_ENV_ALLOW_UNSAFE_COMMANDS=1` and accept that the guard is off for every command afterwards.
+
+## `EACCES` / `Permission denied`
+
+The process user cannot touch that path. Fix ownership of the data directory (`chown -R $(id -u) …`) or point `AGENT_ENV_HOME` somewhere writable. The tools report `EACCES` as a plain error rather than swallowing it.
+
+## Windows: commands behave differently
+
+`AGENT_ENV_SHELL` defaults to `powershell.exe`, so `&&`, `$VAR` and quoting follow PowerShell rules. Set `AGENT_ENV_SHELL=C:\\Program Files\\Git\\bin\\bash.exe` for POSIX semantics, and use POSIX paths inside the sandbox.
+
+## Everything is slow on a huge workspace
+
+`fs_grep` walks the tree (up to 5000 entries, depth 12) and skips `node_modules`, `.git`, `dist`, `.next`, `.wrangler`. Narrow it with `path` or `glob`:
+
+```json
+{ "pattern": "TODO", "path": "src", "glob": "*.ts" }
+```
+
+`fs_list` takes `depth` and `limit`; `env_overview` lists only the top level.
+
+## Verifying a change to the server
+
+```sh
+npm run typecheck
+npm test        # build + 33 end-to-end checks over stdio
+```
+
+The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

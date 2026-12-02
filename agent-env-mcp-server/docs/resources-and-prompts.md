@@ -1,0 +1,44 @@
+# Resources and prompts
+
+Tools are actions; resources are data a host can attach to the conversation without the agent asking for it. This server exposes three resource kinds and one prompt.
+
+## Resources
+
+| URI | MIME type | Contents |
+| --- | --- | --- |
+| `agentenv://manual` | `text/markdown` | The environment manual: roots, the working loop, memory key conventions, skill format, sandbox rules, path rules. A short summary of it (not the whole text) is sent as the server's `instructions` at initialize. |
+| `agentenv://memory/{key}` | `application/json` | One memory record: `key`, `value`, `tags`, `createdAt`, `updatedAt`. |
+| `agentenv://skills/{name}` | `text/markdown` | One skill: frontmatter, instructions, and a list of its extra files. |
+
+The memory and skill resources are templates: `resources/list` enumerates every stored note and skill, and the templates support completion (a host can autocomplete a key or a skill slug while the user types).
+
+```ts
+// Reading one, from a client
+const manual = await client.readResource({ uri: 'agentenv://manual' })
+const note = await client.readResource({ uri: `agentenv://memory/${encodeURIComponent('project/stack')}` })
+const skill = await client.readResource({ uri: 'agentenv://skills/release-checklist' })
+```
+
+Keys containing `/` must be percent-encoded in the URI (`project%2Fstack`); the server decodes them.
+
+## Prompt: `briefing`
+
+Arguments: `goal` (optional, ≤1000), `focus` (optional, ≤200).
+
+Produces a single user message containing:
+
+- the resolved roots and how many notes and skills exist
+- the skill index (`name: description` for each)
+- the workspace top level
+- the eight memory notes most relevant to `focus` (or `goal` when `focus` is absent), or the ten most recent when neither is given
+- the five working rules: search memory and skills first, read before editing, run builds through the sandbox and read `exit_code`, persist decisions, stay inside the roots
+
+Use it as the first message of a session, or bind it to a command in your host:
+
+```ts
+const prompt = await client.getPrompt({ name: 'briefing', arguments: { goal: 'ship the release', focus: 'release' } })
+```
+
+## Why both
+
+A resource is passive data: the host decides whether to include it. A prompt is a ready-made opening context. The tools stay the only way to change anything — resources and prompts are read-only.

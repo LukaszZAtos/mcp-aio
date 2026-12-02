@@ -1,0 +1,80 @@
+import type { McpServer } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+import type { Config } from './config.js'
+import { walk } from './lib/fsx.js'
+import type { MemoryStore } from './store/memory.js'
+import type { SkillStore } from './store/skills.js'
+
+/** Builds the opening context an agent would otherwise have to assemble by hand. */
+export function registerPrompts(server: McpServer, config: Config, memory: MemoryStore, skills: SkillStore): void {
+  server.registerPrompt(
+    'briefing',
+    {
+      title: 'Session briefing',
+      description:
+        'Open a session with the environment laid out: roots, recent memories, available skills, workspace top level and the working rules. Optionally pass the goal so the briefing highlights relevant notes and skills.',
+      argsSchema: z.object({
+        goal: z.string().max(1000).optional().describe('What you are about to work on'),
+        focus: z.string().max(200).optional().describe('Keyword to prioritise in memory search, e.g. "billing"'),
+      }),
+    },
+    async (args) => {
+      const memories = await memory.list()
+      const allSkills = await skills.list()
+      const workspace = await walk(config.workspaceDir, { limit: 40, depth: 1 })
+      const keyword = (args.focus ?? args.goal ?? '').trim()
+      const relevant = keyword ? await memory.search({ query: keyword, limit: 8, offset: 0 }) : { hits: [], total: 0 }
+
+      const lines: string[] = [
+        '# Briefing',
+        '',
+        args.goal ? `Goal: ${args.goal}` : 'No goal given.',
+        '',
+        '## Environment',
+        `- memory: ${config.memoryDir} (${memories.length} notes)`,
+        `- skills: ${config.skillsDir} (${allSkills.length} skills)`,
+        `- workspace: ${config.workspaceDir}`,
+        `- sandbox: ${config.sandboxDir} (shell: ${config.shell}, timeout: ${config.commandTimeoutMs} ms)`,
+        '',
+        '## Skills',
+        allSkills.length > 0
+          ? allSkills.map((skill) => `- ${skill.name}: ${skill.description}`).join('\n')
+          : '- none yet; create one with skill_create when you work out a procedure worth keeping',
+        '',
+        '## Workspace top level',
+        workspace.length > 0
+          ? workspace.slice(0, 30).map((entry) => `- ${entry.type === 'directory' ? `${entry.path}/` : entry.path}`).join('\n')
+          : '- empty',
+        '',
+        '## Memory',
+      ]
+
+      if (relevant.hits.length > 0) {
+        lines.push(`Most relevant to "${keyword}":`)
+        for (const hit of relevant.hits) lines.push(`- **${hit.key}** (${hit.tags.join(', ') || 'untagged'}): ${hit.excerpt}`)
+      } else if (memories.length > 0) {
+        lines.push(`Most recent:`)
+        for (const record of memories.slice(0, 10)) {
+          lines.push(`- **${record.key}** (${record.tags.join(', ') || 'untagged'}): ${record.value.replace(/\s+/g, ' ').slice(0, 120)}`)
+        }
+      } else {
+        lines.push('- nothing saved yet')
+      }
+
+      lines.push(
+        '',
+        '## Working rules',
+        '1. Search memory and skills before doing work that has been done before.',
+        '2. Read files with fs_read/fs_grep before editing; prefer fs_edit for targeted changes.',
+        '3. Run builds and tests with sandbox_exec and read exit_code and stderr.',
+        '4. Save decisions, state and gotchas with memory_set; turn repeated procedures into skills with skill_create.',
+        '5. Keep every path inside the workspace or sandbox; nothing else is reachable.',
+      )
+
+      return {
+        messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],
+      }
+    },
+  )
+}
