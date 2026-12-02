@@ -5,7 +5,7 @@
  * first category of failure.
  */
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -35,6 +35,102 @@ const serverLog = []
 const adminToken = 'smoke-admin-token'
 let uiProcess = null
 
+/**
+ * Docker cannot run in every CI box, so the hosting tests drive a stand-in CLI
+ * that keeps its containers in a JSON file and records every argv it receives.
+ * It proves the orchestration (build, run, labels, ports, env file, compose,
+ * stop/start/remove) without needing a daemon.
+ */
+const FAKE_DOCKER = String.raw`import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const dir = dirname(fileURLToPath(import.meta.url))
+const stateFile = join(dir, 'state.json')
+const args = process.argv.slice(2)
+appendFileSync(join(dir, 'calls.log'), JSON.stringify(args) + '\n')
+
+if (existsSync(join(dir, 'daemon-down'))) {
+  process.stderr.write('Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n')
+  process.exit(1)
+}
+
+const load = () => {
+  try { return JSON.parse(readFileSync(stateFile, 'utf8')) } catch { return { containers: {}, compose: {} } }
+}
+const state = load()
+state.containers ||= {}
+state.compose ||= {}
+const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 2))
+const valueAfter = (flag) => args[args.indexOf(flag) + 1]
+
+const command = args[0]
+if (command === 'version') {
+  process.stdout.write(JSON.stringify({ Client: { Version: '27.4.0' }, Server: { Version: '27.4.0' } }) + '\n')
+  process.exit(0)
+}
+if (command === 'build' || command === 'pull') {
+  process.exit(0)
+}
+if (command === 'run') {
+  const name = valueAfter('--name')
+  state.containers[name] = 'running'
+  save()
+  process.stdout.write('fake-container-id\n')
+  process.exit(0)
+}
+if (command === 'inspect') {
+  const name = args[args.length - 1]
+  if (state.containers[name] === 'running') { process.stdout.write('running\n'); process.exit(0) }
+  if (state.containers[name]) { process.stdout.write('stopped\n'); process.exit(0) }
+  process.stderr.write('Error: No such object: ' + name + '\n')
+  process.exit(1)
+}
+if (command === 'port') {
+  process.stdout.write('127.0.0.1:49153\n')
+  process.exit(0)
+}
+if (command === 'logs') {
+  process.stdout.write('fake app listening on 0.0.0.0:3000\nGET / 200\n')
+  process.exit(0)
+}
+if (command === 'start' || command === 'stop' || command === 'restart') {
+  const name = args[1]
+  state.containers[name] = command === 'stop' ? 'exited' : 'running'
+  save()
+  process.exit(0)
+}
+if (command === 'rm') {
+  delete state.containers[args[args.length - 1]]
+  save()
+  process.exit(0)
+}
+if (command === 'compose') {
+  const project = valueAfter('--project-name')
+  const action = args.find((arg) => ['up', 'ps', 'logs', 'start', 'stop', 'restart', 'down'].includes(arg))
+  if (action === 'up') { state.compose[project] = 'running'; save(); process.exit(0) }
+  if (action === 'down') { delete state.compose[project]; save(); process.exit(0) }
+  if (action === 'start' || action === 'restart') { state.compose[project] = 'running'; save(); process.exit(0) }
+  if (action === 'stop') { state.compose[project] = 'stopped'; save(); process.exit(0) }
+  if (action === 'logs') { process.stdout.write('compose-web-1 | listening on 80\n'); process.exit(0) }
+  if (action === 'ps') {
+    const running = state.compose[project] === 'running'
+    process.stdout.write(JSON.stringify(running ? [{ Service: 'web', State: 'running', Publishers: [{ PublishedPort: 5173, TargetPort: 80, Protocol: 'tcp' }] }] : []) + '\n')
+    process.exit(0)
+  }
+}
+process.exit(0)
+`
+
+async function setupFakeDocker() {
+  const dir = await mkdtemp(join(tmpdir(), 'agent-env-docker-'))
+  const script = join(dir, 'docker.mjs')
+  await writeFile(script, FAKE_DOCKER, 'utf8')
+  return { dir, script, command: `${process.execPath} "${script}"` }
+}
+
+const fakeDocker = await setupFakeDocker()
+
 const client = new Client({ name: 'agent-env-smoke', version: '0.1.0' })
 const transport = new StdioClientTransport({
   command: process.execPath,
@@ -48,6 +144,7 @@ const transport = new StdioClientTransport({
     AGENT_ENV_SANDBOX_DIR: sandbox,
     AGENT_ENV_ALLOW_UNSAFE_COMMANDS: '',
     AGENT_ENV_AGENT_LABEL: 'smoke',
+    AGENT_ENV_DOCKER: fakeDocker.command,
   },
 })
 transport.stderr?.on('data', (chunk) => serverLog.push(chunk.toString('utf8')))
@@ -169,6 +266,118 @@ async function firstRunChecks() {
   }
 }
 
+async function appsChecks() {
+  await call('fs_write', { path: 'webapp/Dockerfile', content: 'FROM nginx:alpine\nCOPY index.html /usr/share/nginx/html/\n' })
+  await call('fs_write', { path: 'webapp/index.html', content: '<h1>hosted</h1>\n' })
+  await call('fs_write', { path: 'compose.yaml', content: 'services:\n  web:\n    image: nginx:alpine\n    ports:\n      - "80"\n' })
+
+  const listed = await call('app_list')
+  check(
+    'app_list reports the Docker engine',
+    !listed.isError && listed.json?.engine?.available === true && listed.json?.engine?.serverVersion === '27.4.0',
+    listed.text.slice(0, 300),
+  )
+  check('app_list starts empty', Array.isArray(listed.json?.apps) && listed.json.apps.length === 0, listed.text.slice(0, 200))
+
+  const deployed = await call('app_deploy', {
+    name: 'preview',
+    project: 'webapp',
+    port: '3000',
+    env: { PORT: '3000', SESSION_SECRET: 'shh-do-not-store' },
+    binds: [{ source: 'webapp', target: '/app', readonly: true }],
+    memory: '256m',
+  })
+  check(
+    'app_deploy builds and runs a container',
+    !deployed.isError && deployed.json?.app?.name === 'preview' && deployed.json?.app?.status === 'running' && deployed.json?.built === true,
+    deployed.text.slice(0, 400),
+  )
+  check('app_deploy returns the URL it answers on', /^http:\/\/127\.0\.0\.1:\d+$/.test(deployed.json?.url ?? ''), JSON.stringify(deployed.json?.url))
+
+  const calls = await readFile(join(fakeDocker.dir, 'calls.log'), 'utf8')
+  check(
+    'app_deploy publishes on loopback, labels the container and pins the restart policy',
+    calls.includes('127.0.0.1::3000') && calls.includes('agent-env.app=preview') && calls.includes('agent-env.managed=1') && calls.includes('unless-stopped') && calls.includes('"--env-file"'),
+    calls.split('\n').filter(Boolean).slice(-3).join('\n'),
+  )
+
+  const registry = await readFile(join(home, 'apps.json'), 'utf8')
+  check(
+    'the registry records env names but never their values',
+    registry.includes('SESSION_SECRET') && !registry.includes('shh-do-not-store'),
+    registry.slice(0, 300),
+  )
+  const envMode = (await stat(join(home, 'apps', 'preview.env'))).mode & 0o777
+  check('the app env file is private to the user', envMode === 0o600, envMode.toString(8))
+
+  const logs = await call('app_logs', { name: 'preview', tail: 50 })
+  check('app_logs returns the container output', !logs.isError && /listening/.test(logs.json?.logs ?? ''), logs.text.slice(0, 200))
+
+  const stopped = await call('app_control', { name: 'preview', action: 'stop' })
+  check('app_control stops the app', !stopped.isError && stopped.json?.app?.status === 'stopped', stopped.text.slice(0, 250))
+  const started = await call('app_control', { name: 'preview', action: 'start' })
+  check('app_control starts it again', !started.isError && started.json?.app?.status === 'running', started.text.slice(0, 250))
+
+  const composed = await call('app_deploy', { name: 'stack', compose: 'compose.yaml' })
+  check(
+    'app_deploy brings up a compose project and finds its published port',
+    !composed.isError && composed.json?.app?.mode === 'compose' && /:5173$/.test(composed.json?.url ?? ''),
+    composed.text.slice(0, 400),
+  )
+
+  const badPort = await call('app_deploy', { name: 'badport', project: 'webapp', port: '99999' })
+  check('a port outside 1-65535 is refused', badPort.isError && badPort.text.includes('outside'), badPort.text.slice(0, 200))
+  const escape = await call('app_deploy', { name: 'escape', project: '../..' })
+  check('an app cannot be built from outside the workspace', escape.isError, escape.text.slice(0, 200))
+  const nofile = await call('app_deploy', { name: 'nofile', project: 'notes' })
+  check('a project without a Dockerfile says so', nofile.isError && nofile.text.includes('Dockerfile'), nofile.text.slice(0, 200))
+
+  const noConfirm = await call('app_remove', { name: 'preview', confirm: false })
+  check('app_remove needs confirm', noConfirm.isError, noConfirm.text.slice(0, 160))
+  const removed = await call('app_remove', { name: 'preview', confirm: true })
+  check('app_remove deletes the app', !removed.isError && removed.json?.removed === true, removed.text.slice(0, 250))
+  const gone = await call('app_logs', { name: 'preview' })
+  check('a removed app is forgotten', gone.isError && gone.text.includes('Known apps'), gone.text.slice(0, 200))
+
+  const dashApp = await call('app_deploy', { name: 'dashboard-app', image: 'nginx:alpine', port: '8080:80' })
+  check(
+    'app_deploy runs an existing image with a pinned host port',
+    !dashApp.isError && dashApp.json?.app?.status === 'running' && dashApp.json?.app?.image === 'nginx:alpine' && dashApp.json?.url === 'http://127.0.0.1:8080',
+    dashApp.text.slice(0, 400),
+  )
+
+  await writeFile(join(fakeDocker.dir, 'daemon-down'), '1')
+  const offline = await call('app_list')
+  check(
+    'app_list explains an unreachable daemon and says what to do',
+    !offline.isError && offline.json?.engine?.available === false && /Cannot connect/.test(offline.json?.engine?.error ?? '') && Boolean(offline.json?.engine?.hint),
+    offline.text.slice(0, 300),
+  )
+  const offlineDeploy = await call('app_deploy', { name: 'offline', image: 'nginx:alpine' })
+  check('app_deploy refuses to start without an engine', offlineDeploy.isError && /not reachable/.test(offlineDeploy.text), offlineDeploy.text.slice(0, 200))
+  await rm(join(fakeDocker.dir, 'daemon-down'), { force: true })
+
+  // A CLI that is not on PATH at all: the dashboard must say so, not crash.
+  const missingCli = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
+    cwd: dirname(serverEntry),
+    env: { ...process.env, AGENT_ENV_HOME: home, AGENT_ENV_UI_TOKEN: 'missing-cli-token', AGENT_ENV_DOCKER: 'agent-env-no-such-docker' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const missingOutput = collectOutput(missingCli)
+  try {
+    const base = (await waitForMatch(missingOutput, /(http:\/\/127\.0\.0\.1:\d+)/))[1]
+    const response = await fetch(`${base}/api/apps`, { headers: { authorization: 'Bearer missing-cli-token' } })
+    const body = await response.json()
+    check(
+      'the apps API names a missing Docker CLI instead of failing',
+      response.status === 200 && body.engine?.available === false && /not found/.test(body.engine?.error ?? ''),
+      JSON.stringify(body.engine ?? body).slice(0, 300),
+    )
+  } finally {
+    await stopChild(missingCli)
+  }
+}
+
 async function dashboardChecks() {
   uiProcess = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
     cwd: dirname(serverEntry),
@@ -178,6 +387,7 @@ async function dashboardChecks() {
       AGENT_ENV_WORKSPACE_DIR: workspace,
       AGENT_ENV_SANDBOX_DIR: sandbox,
       AGENT_ENV_UI_TOKEN: adminToken,
+      AGENT_ENV_DOCKER: fakeDocker.command,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -187,7 +397,11 @@ async function dashboardChecks() {
 
   const page = await fetch(`${base}/`)
   const pageHtml = await page.text()
-  check('dashboard serves the console page', page.status === 200 && pageHtml.includes('agent-env console'), `status ${page.status}`)
+  check(
+    'dashboard serves the console page with an Apps tab',
+    page.status === 200 && pageHtml.includes('agent-env console') && pageHtml.includes('data-view="apps"'),
+    `status ${page.status}`,
+  )
 
   const unauthorised = await fetch(`${base}/api/overview`)
   check('dashboard API rejects a request without a token', unauthorised.status === 401, `status ${unauthorised.status}`)
@@ -249,6 +463,40 @@ async function dashboardChecks() {
 
   const health = await fetch(`${base}/api/health`)
   check('dashboard health endpoint answers without a token', health.status === 200)
+
+  const appsAnonymous = await fetch(`${base}/api/apps`)
+  check('the apps API rejects a request without a token', appsAnonymous.status === 401, `status ${appsAnonymous.status}`)
+
+  const appsResponse = await fetch(`${base}/api/apps`, { headers: adminHeaders })
+  const apps = await appsResponse.json()
+  check(
+    'the apps API lists what is hosted, with live status',
+    appsResponse.status === 200 && apps.engine?.available === true && apps.apps?.length >= 2 && apps.apps.every((app) => typeof app.status === 'string'),
+    JSON.stringify(apps).slice(0, 300),
+  )
+
+  const appLogsResponse = await fetch(`${base}/api/apps/dashboard-app/logs?tail=20`, { headers: adminHeaders })
+  const appLogs = await appLogsResponse.json()
+  check('the apps API returns container logs', appLogsResponse.status === 200 && /listening/.test(appLogs.logs ?? ''), JSON.stringify(appLogs).slice(0, 200))
+
+  const readerResponse = await fetch(`${base}/api/tokens`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ label: 'apps-reader', scopes: ['apps:read'] }),
+  })
+  const reader = await readerResponse.json()
+  const readerHeaders = { authorization: `Bearer ${reader.token}`, 'content-type': 'application/json' }
+  const readerList = await fetch(`${base}/api/apps`, { headers: readerHeaders })
+  check('an apps:read token can list apps', readerList.status === 200, `status ${readerList.status}`)
+  const readerStop = await fetch(`${base}/api/apps/dashboard-app/stop`, { method: 'POST', headers: readerHeaders })
+  check('an apps:read token cannot stop an app', readerStop.status === 403, `status ${readerStop.status}`)
+
+  const adminStop = await fetch(`${base}/api/apps/dashboard-app/stop`, { method: 'POST', headers: adminHeaders })
+  const stoppedApp = await adminStop.json()
+  check('the console can stop an app', adminStop.status === 200 && stoppedApp.app?.status === 'stopped', JSON.stringify(stoppedApp).slice(0, 200))
+  const adminStart = await fetch(`${base}/api/apps/dashboard-app/start`, { method: 'POST', headers: adminHeaders })
+  const startedApp = await adminStart.json()
+  check('the console can start it again', adminStart.status === 200 && startedApp.app?.status === 'running', JSON.stringify(startedApp).slice(0, 200))
 }
 
 try {
@@ -256,7 +504,7 @@ try {
 
   const { tools } = await client.listTools()
   const names = tools.map((tool) => tool.name)
-  check('tools listed', names.length >= 28, `got ${names.length}: ${names.join(', ')}`)
+  check('tools listed', names.length >= 33, `got ${names.length}: ${names.join(', ')}`)
   for (const expected of [
     'memory_set',
     'skill_create',
@@ -271,6 +519,11 @@ try {
     'token_create',
     'token_list',
     'token_revoke',
+    'app_deploy',
+    'app_list',
+    'app_logs',
+    'app_control',
+    'app_remove',
     'env_overview',
   ]) {
     check(`tool ${expected} present`, names.includes(expected))
@@ -465,6 +718,7 @@ try {
 
   await cliPipeChecks()
   await firstRunChecks()
+  await appsChecks()
   await dashboardChecks()
 } catch (error) {
   failures.push(`FAIL harness threw: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)
@@ -478,6 +732,7 @@ try {
     /* already closed */
   }
   await rm(home, { recursive: true, force: true })
+  await rm(fakeDocker.dir, { recursive: true, force: true })
 }
 
 for (const line of notes) console.log(line)

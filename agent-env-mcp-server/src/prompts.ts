@@ -90,6 +90,7 @@ export function registerPrompts(
         '5. Keep every path inside the workspace or sandbox; nothing else is reachable.',
         '6. Record steps that happen outside the tools with trace_record, and finish the session with handover_save (done, next, blockers).',
         `7. ${traceSummary.events} trace events are on record for ${traceSummary.sessions} session(s); trace_analyze turns them into findings.`,
+        '8. When the work produces something runnable, host it with app_deploy and report the URL; app_list says whether Docker answers.',
       )
 
       return {

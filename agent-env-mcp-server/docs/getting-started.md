@@ -51,7 +51,7 @@ Expected: `agent-env 0.1.0`, the usage text, the resolved roots (pointing at `/o
 
 ```sh
 cd agent-env-mcp-server
-npm test        # build + 74 end-to-end checks over stdio, HTTP and the first-run path
+npm test        # build + 107 end-to-end checks over stdio, HTTP, Docker hosting and the first-run path
 ```
 
 `npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
@@ -126,7 +126,9 @@ Then walk through the loop this server exists for:
    → `fs_read`, then `fs_edit` with an exact anchor.
 5. **Run it.** "Run the tests."
    → `sandbox_exec {command: "npm test", workdir: "workspace"}`
-6. **Close the loop.** "Before you stop, write a handover."
+6. **Host what you built.** "Run it in Docker on port 3000 and give me the URL."
+   → `app_deploy {name: "preview", project: "webapp", port: "3000"}` returns `url`, `status` and the container name; `app_list`, `app_logs` and `app_control` manage it, and the URL appears on the console's **Apps** tab. Needs a running Docker daemon; see [Hosting apps](apps.md).
+7. **Close the loop.** "Before you stop, write a handover."
    → `handover_save {title, summary, done, next, blockers}`; the next session opens with it, and the dashboard shows it next to the traces of every call that produced it.
 
 ## 9. Where the data lands
@@ -149,5 +151,6 @@ Plain JSON and Markdown. Back it up with `tar`, read it with `cat`, delete it wi
 
 - [Dashboard](dashboard.md) — the console, tokens, traces, handovers and the HTTP API
 - [Configuration](configuration.md) — every variable and how to keep one memory across several projects
-- [Tool reference](tools.md) — the full contract of each of the 28 tools
+- [Hosting apps](apps.md) — Docker: build, run, compose, logs, cleanup
+- [Tool reference](tools.md) — the full contract of each of the 33 tools
 - [Security](security.md) — read this before pointing the sandbox at anything important

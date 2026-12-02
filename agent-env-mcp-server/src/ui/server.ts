@@ -1,8 +1,10 @@
 import { timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 
+import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
 import { describeError } from '../lib/result.js'
+import type { AppStore } from '../store/apps.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
@@ -18,6 +20,8 @@ export interface UiContext {
   handovers: HandoverStore
   memory: MemoryStore
   skills: SkillStore
+  appStore: AppStore
+  apps: AppsManager
 }
 
 export interface UiServer {
@@ -156,12 +160,14 @@ export async function startUi(context: UiContext, options: { host: string; port:
   }
 
   async function overview(): Promise<unknown> {
-    const [memories, skills, handoverList, tokenList, traceSummary] = await Promise.all([
+    // Cached app records only: the live engine probe belongs to /api/apps.
+    const [memories, skills, handoverList, tokenList, traceSummary, hostedApps] = await Promise.all([
       context.memory.list(),
       context.skills.list(),
       context.handovers.list(500),
       context.tokens.list(),
       context.traces.summary(),
+      context.appStore.list(),
     ])
     const analysis = await context.traces.analyze({ limit: config.traceRetention }, new Set(handoverList.map((item) => item.sessionId)))
     const latest = handoverList[0]
@@ -200,6 +206,8 @@ export async function startUi(context: UiContext, options: { host: string; port:
         sessions: analysis.sessions.length,
         activeSessions: analysis.sessions.filter((session) => session.active).length,
         handoverCoverage: analysis.handovers.covered,
+        apps: hostedApps.length,
+        runningApps: hostedApps.filter((app) => app.status === 'running').length,
       },
       toolGroups: TOOL_GROUPS,
       ...(latest
@@ -400,6 +408,34 @@ export async function startUi(context: UiContext, options: { host: string; port:
         const revoked = await context.tokens.revoke(id)
         if (!revoked) throw new HttpError(404, `No token "${id}".`)
         sendJson(res, 200, { revoked: true, token: revoked })
+        return
+      }
+    }
+
+    if (path === '/api/apps' || path.startsWith('/api/apps/')) {
+      const rest = path.startsWith('/api/apps/') ? path.slice('/api/apps/'.length) : ''
+      const [name, action] = rest.split('/').map((part) => decodeURIComponent(part))
+      if (method === 'GET' && !rest) {
+        requireScope(record, 'apps:read')
+        sendJson(res, 200, await context.apps.list())
+        return
+      }
+      if (method === 'GET' && name && action === 'logs') {
+        requireScope(record, 'apps:read')
+        const tail = Math.min(2000, Math.max(1, Number.parseInt(url.searchParams.get('tail') ?? '200', 10) || 200))
+        sendJson(res, 200, await context.apps.logs(name, tail))
+        return
+      }
+      if (method === 'POST' && name && (action === 'start' || action === 'stop' || action === 'restart')) {
+        requireScope(record, 'apps:write')
+        sendJson(res, 200, await context.apps.control(name, action))
+        return
+      }
+      if (method === 'DELETE' && name && !action) {
+        requireScope(record, 'apps:write')
+        const volumes = url.searchParams.get('volumes') === 'true'
+        const removed = await context.apps.remove(name, { volumes })
+        sendJson(res, 200, { removed: true, app: removed.app, output: removed.output })
         return
       }
     }

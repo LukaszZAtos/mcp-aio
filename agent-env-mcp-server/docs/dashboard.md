@@ -46,6 +46,7 @@ The console reads the files directly, so it shows the state of a session that is
 | Analysis | plain-language findings, totals, per-tool calls/errors/latencies with a share bar, daily timeline, slowest calls, grouped failures, sessions without a handover | — |
 | Handovers | one entry per session, most recently updated first | read the full handover, delete |
 | Tokens | every issued token with scopes, uses, last use, expiry and state | create agent or admin tokens, copy a new secret once, revoke |
+| Apps | the Docker engine (ready, or the error and the fix) and every hosted app with status, URL, image, ports | read logs, start/stop, remove |
 | Memory | all notes with tags, size and preview | read, delete |
 | Skills | the library with descriptions and file counts | read instructions, delete |
 
@@ -60,6 +61,8 @@ A token looks like `aenv_<id>_<32 hex chars>`. Scopes:
 | `handovers:read` | list and read handovers |
 | `handovers:write` | create or update handovers |
 | `memory:read` | read memory notes and skills |
+| `apps:read` | list hosted apps and read their logs |
+| `apps:write` | start, stop, restart and remove a hosted app |
 | `admin` | everything, including creating and revoking tokens, deleting notes, skills and handovers |
 
 Create one from the console, or headless:
@@ -118,7 +121,7 @@ A handover is the note one session leaves for the next one:
   "agent": "laptop",
   "title": "Dashboard and tokens",
   "summary": "Built the console, wired tracing at boot, added the smoke checks.",
-  "done": ["dashboard page", "token scopes", "74-check suite"],
+  "done": ["dashboard page", "token scopes", "107-check suite"],
   "next": ["run it against a fresh clone"],
   "blockers": [],
   "artifacts": ["docs/dashboard.md"],
@@ -151,6 +154,10 @@ Everything the page does is a JSON call, so the same operations work from a scri
 | DELETE | `/api/memory/{key}` | `admin` | delete |
 | GET | `/api/skills`, `/api/skills/{slug}` | `memory:read` | list, read |
 | DELETE | `/api/skills/{slug}` | `admin` | delete |
+| GET | `/api/apps` | `apps:read` | engine state and hosted apps with live status |
+| GET | `/api/apps/{name}/logs?tail=` | `apps:read` | container output |
+| POST | `/api/apps/{name}/start\|stop\|restart` | `apps:write` | change state |
+| DELETE | `/api/apps/{name}?volumes=true` | `apps:write` | remove the app |
 
 ```sh
 TOKEN=aenv_1a2b3c4d_5e6f...   # from --token-create

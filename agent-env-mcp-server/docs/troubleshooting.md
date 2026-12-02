@@ -113,6 +113,45 @@ Traces are written by the MCP server, not by the dashboard. Check that a session
 
 That is the point of the tab. Call `handover_save` in that session (or POST `/api/handovers` with the session id) and the warning disappears.
 
+## Docker is not reachable
+
+`app_list` (and any `app_deploy`) reports `Docker is not reachable` with Docker's own message and a hint. Work through it in order:
+
+1. `docker info` in the same shell as the server. If that fails, the daemon is down or not installed — start Docker Desktop, `sudo systemctl start docker`, or install Docker.
+2. If `docker info` works but the server does not, the server runs as a different user. On Linux add that user to the `docker` group (`sudo usermod -aG docker $USER`, then log out and back in) or point `AGENT_ENV_DOCKER` at a wrapper.
+3. `podman`, rootless Docker and remote daemons work through the CLI too: set `AGENT_ENV_DOCKER="podman"` or `DOCKER_HOST=ssh://…` in the host's environment. A missing CLI comes back as `The Docker CLI "docker" was not found on PATH`, which means the host's `PATH` is not the shell's.
+
+## `docker build failed` from `app_deploy`
+
+The error carries the last lines of the build. Reproduce with the full log:
+
+```sh
+sandbox_exec { "command": "docker build -t try -f webapp/Dockerfile webapp", "workdir": "workspace" }
+```
+
+Common causes: the Dockerfile copies a path that does not exist; `node_modules` is copied without a `.dockerignore` (slow, sometimes failing); a base image for another architecture.
+
+## `port is already allocated`
+
+The host port you pinned is taken. Drop the host half — `port: "3000"` instead of `"8080:3000"` — and Docker picks a free one, with the URL read back from `docker port`. The same applies after a crash left a container behind: `app_list` shows it, `app_remove` clears it.
+
+## The app is `running` but the page is blank
+
+`app_logs name="…"`. In order of likelihood:
+
+- the app listens on `127.0.0.1` inside the container, so nothing reaches it from outside — bind to `0.0.0.0` in the app;
+- it listens on a different port than the one published — check `EXPOSE` and the `port` you passed;
+- the image is `linux/amd64` on an arm64 machine (`exec format error` in the logs);
+- it needs a start-up second: use `health_path` with `wait_ms: 20000`.
+
+## `app_remove` says the app is gone but `docker ps` still shows it
+
+The registry and Docker drifted (a renamed container, an edited `apps.json`, a second machine). Remove it directly: `docker rm -f agent-env-<name>`. Every managed container is labeled, so `docker ps -a --filter label=agent-env.managed=1` lists them all.
+
+## Nothing is hosted after a reboot
+
+The default `restart_policy: "unless-stopped"` only keeps a container up while the Docker daemon runs. If the daemon does not start on boot, neither do the apps; start Docker or use a compose file with `restart: unless-stopped` and a service manager for the daemon.
+
 ## Windows: commands behave differently
 
 `AGENT_ENV_SHELL` defaults to `powershell.exe`, so `&&`, `$VAR` and quoting follow PowerShell rules. Set `AGENT_ENV_SHELL=C:\\Program Files\\Git\\bin\\bash.exe` for POSIX semantics, and use POSIX paths inside the sandbox.
@@ -131,7 +170,7 @@ That is the point of the tab. Call `handover_save` in that session (or POST `/ap
 
 ```sh
 npm run typecheck
-npm test        # build + 74 end-to-end checks over stdio, HTTP and the first-run path
+npm test        # build + 107 end-to-end checks over stdio, HTTP, Docker hosting and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

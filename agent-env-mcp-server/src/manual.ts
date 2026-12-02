@@ -1,8 +1,8 @@
-export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools, a command sandbox, a session trace log and handovers. Start with env_overview and handover_list, recall with memory_search, look for a matching skill with skill_list before improvising, save what is worth keeping with memory_set or skill_create, and finish the session with handover_save (done, next, blockers) so the next context can continue.`
+export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools, a command sandbox, Docker hosting for the apps you build, a session trace log and handovers. Start with env_overview and handover_list, recall with memory_search, look for a matching skill with skill_list before improvising, save what is worth keeping with memory_set or skill_create, host what you built with app_deploy (it returns a URL), and finish the session with handover_save (done, next, blockers) so the next context can continue.`
 
 export const MANUAL = `# agent-env manual
 
-Five things live here: **memory**, **skills**, **file tools**, a **sandbox** and the **session record** (traces plus handovers). Everything is plain files on disk, so a human can read, back up or delete it with normal tools.
+Six things live here: **memory**, **skills**, **file tools**, a **sandbox**, **Docker hosting** and the **session record** (traces plus handovers). Everything is plain files on disk, so a human can read, back up or delete it with normal tools.
 
 ## Roots
 
@@ -14,6 +14,7 @@ Five things live here: **memory**, **skills**, **file tools**, a **sandbox** and
 | sandbox | scratch space and the default cwd for commands | \`sandbox_*\`, \`sandbox_exec\` |
 | traces | append-only JSONL of every tool call and step | \`trace_*\` |
 | handovers | one JSON handover per session | \`handover_*\` |
+| apps | registry of hosted containers, plus their env files | \`app_*\` |
 
 Run \`env_overview\` to print the exact paths and limits for this installation.
 
@@ -66,6 +67,24 @@ Extra files (templates, reference notes) go in the same folder through the \`fil
 ### Containment caveat
 
 The sandbox is a directory, not a container. A command that deliberately walks the filesystem still can, subject to your user's permissions. Run this server as a user with only the access you want an agent to have, and read \`sandbox_exec\` commands before approving them.
+
+## Hosting apps in Docker
+
+\`app_deploy\` puts what you built on a URL. Three shapes:
+
+- \`project: "webapp", port: "3000"\` — builds \`webapp/Dockerfile\` and runs it. Docker picks a free host port and the tool returns the real one.
+- \`image: "nginx:alpine", port: "8080:80"\` — runs an existing image.
+- \`compose: "compose.yaml"\` — \`docker compose up -d\` for a multi-service stack.
+
+Then \`app_list\` (status re-read from Docker), \`app_logs\` (first stop when a page is blank), \`app_control\` (start/stop/restart) and \`app_remove\` (confirm, volumes optional).
+
+- A container is named \`agent-env-<name>\` and labeled \`agent-env.managed=1\`, so \`docker ps --filter label=agent-env.managed=1\` finds it after a restart.
+- \`env\` goes into a 0600 file that Docker reads; only the names are recorded. Never put a secret in the app name or a mount path.
+- \`binds\` sources must sit inside the workspace. \`volumes\` are named Docker volumes and survive a redeploy.
+- The default restart policy is \`unless-stopped\`: the app stays up after your session ends.
+- The engine must answer. \`app_list\` reports \`available: false\` with the reason and the fix; relay that instead of retrying.
+
+The same apps are on the **Apps** tab of the console (\`agent-env-mcp --ui\`), where a human can read logs and stop them.
 
 ## Traces and handovers
 

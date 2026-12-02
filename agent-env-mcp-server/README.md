@@ -1,6 +1,6 @@
 # agent-env MCP server
 
-An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **session trace log** and **handovers** — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers and scoped tokens for other agents.
+An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **session trace log**, **handovers** and **Docker hosting** for the apps it builds — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents.
 
 One process for the agent (stdio), one for you (HTTP on loopback). Everything is stored as plain files you can inspect.
 
@@ -17,9 +17,10 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 | Traces | `trace_record`, `trace_query`, `trace_analyze` | Every tool call is traced automatically; these record extra steps and read or analyse the log. |
 | Handovers | `handover_save`, `handover_list`, `handover_read` | The note one session leaves for the next: done, next, blockers, artifacts. |
 | Tokens | `token_create`, `token_list`, `token_revoke` | Scoped tokens for the dashboard API; secrets are stored hashed and shown once. |
+| Apps | `app_deploy`, `app_list`, `app_logs`, `app_control`, `app_remove` | Host a web app or anything else in Docker: build a Dockerfile, run an image or a compose file, publish a port and get a URL. |
 | Environment | `env_overview` | One call for "where am I, what do I have, what are the limits". |
 
-28 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+33 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -52,6 +53,7 @@ Copy the `token` line into the page's Connect form; it stays in that tab's `sess
 | Analysis | error rate, p50/p95, the slowest tool, the failure hotspots, a daily timeline, and which sessions never wrote a handover |
 | Handovers | what the last session promised to do next |
 | Tokens | who holds a token, what it may do, when it was last used — and a form to mint or revoke |
+| Apps | Docker engine state and every hosted app: status, URL, image, ports, logs, start/stop/remove |
 | Memory / Skills | the library, with delete |
 
 The same data is a JSON API, so a script or another agent can use it:
@@ -64,7 +66,7 @@ curl -s -X POST http://127.0.0.1:4319/api/traces \
   -d '{"sessionId":"ci-1042","name":"npm test","status":"ok","durationMs":4213}'
 ```
 
-Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `memory:read`, `admin`. Full detail: [Dashboard](docs/dashboard.md).
+Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `memory:read`, `apps:read`, `apps:write`, `admin`. Full detail: [Dashboard](docs/dashboard.md).
 
 ## Documentation
 
@@ -73,7 +75,8 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Getting started](docs/getting-started.md) | Install, register, first session, first handover |
 | [Configuration](docs/configuration.md) | Every environment variable, on-disk layout, multiple projects |
 | [Dashboard](docs/dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
-| [Tool reference](docs/tools.md) | All 28 tools: arguments, returns, errors |
+| [Hosting apps](docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
+| [Tool reference](docs/tools.md) | All 33 tools: arguments, returns, errors |
 | [Resources and prompts](docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](docs/security.md) | What is contained, what is not |
 | [Integrations](docs/integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
@@ -110,7 +113,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 74 end-to-end checks over stdio and HTTP
+npm test              # build + 107 end-to-end checks over stdio and HTTP
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
 ```
@@ -169,6 +172,11 @@ Or commit this as `.mcp.json` (this repository ships one at its root, and `mcp.e
 | `AGENT_ENV_UI_HOST` | `127.0.0.1` | Dashboard bind address |
 | `AGENT_ENV_UI_PORT` | `4319` | Dashboard port (`0` picks a free one) |
 | `AGENT_ENV_UI_TOKEN` | unset | Fixed dashboard admin token, for CI |
+| `AGENT_ENV_DOCKER` | `docker` | Docker CLI for `app_*`; a command line is allowed (`"sudo docker"`, `podman`) |
+| `AGENT_ENV_APPS_FILE` | `$AGENT_ENV_HOME/apps.json` | Registry of hosted apps |
+| `AGENT_ENV_APPS_DIR` | `$AGENT_ENV_HOME/apps` | Per-app env files, mode `0600` |
+| `AGENT_ENV_DOCKER_TIMEOUT_MS` | `120000` | Build and pull timeout, max 15 minutes |
+| `AGENT_ENV_PUBLIC_HOST` | `localhost` | Hostname used in the URL of an app published on `0.0.0.0` |
 
 `node dist/index.js --print-config` prints the resolved values (the UI token is shown as `[set]`, never in clear).
 
@@ -184,6 +192,8 @@ $AGENT_ENV_HOME/
   traces/events.jsonl            # one JSON event per line
   handovers/s_mx6inl_9a1b2c.json # one handover per session
   tokens.json                    # labels, scopes, SHA-256 hashes
+  apps.json                      # hosted apps: image, ports, URL, env names
+  apps/preview.env               # environment for one app, mode 0600
 ```
 
 ## How it is built
@@ -196,10 +206,11 @@ src/
   resources.ts    agentenv:// resources (manual, memory, skills)
   prompts.ts      the briefing prompt
   hostconfig.ts   --print-host-config snippets per host
-  store/          memory, skills, traces, handovers, tokens
-  tools/          memory, skills, workspace, sandbox, traces, handovers, tokens, env
+  apps/manager.ts Docker hosting: build, run, compose, ports, logs, cleanup
+  store/          memory, skills, traces, handovers, tokens, apps
+  tools/          memory, skills, workspace, sandbox, traces, handovers, tokens, apps, env
   ui/             page.ts (one self-contained document), server.ts (JSON API + auth)
-  lib/            path guard, atomic writes, exec, output caps, command guard, tracing
+  lib/            path guard, atomic writes, exec, docker CLI, output caps, command guard, tracing
 ```
 
 ## Try it in one message
@@ -219,3 +230,4 @@ You get `env_overview` → `memory_set` → `handover_save`; the notes land in `
 - **Dashboard tokens.** Secrets are stored as SHA-256 hashes, shown once, compared in constant time, and scoped per endpoint; the console binds to loopback by default.
 - **Timeouts and guards.** The whole process group is killed when `timeout_ms` runs out, and host-destroying commands are refused unless `AGENT_ENV_ALLOW_UNSAFE_COMMANDS=1`.
 - **The sandbox is a directory, not a container.** A command that deliberately walks the filesystem still can, within your user's permissions. Run the server as a user with only the access you want an agent to have.
+- **Docker hosting is Docker.** `app_deploy` runs the Docker CLI, so it can do what the Docker socket allows: publish ports, mount workspace folders, run privileged images. Every call is either a documented argument or a validation failure; there is no shell in the path, and app names, image tags, env keys and ports are checked before they reach Docker. See [Hosting apps](docs/apps.md#what-it-does-not-do) for the limits.

@@ -23,6 +23,11 @@ Everything is an environment variable. Nothing else is read: no config file, no 
 | `AGENT_ENV_UI_HOST` | `127.0.0.1` | address | Dashboard bind address. Loopback unless you mean to expose it. |
 | `AGENT_ENV_UI_PORT` | `4319` | 0–65535 | Dashboard port. `0` picks a free one and prints it. |
 | `AGENT_ENV_UI_TOKEN` | unset | string | One fixed dashboard admin token, for containers and CI. Not written to disk; `--print-config` shows `[set]`. |
+| `AGENT_ENV_DOCKER` | `docker` | command line | Docker CLI used by `app_*`. May include arguments: `"sudo docker"`, `"podman"`, or a full path. |
+| `AGENT_ENV_APPS_FILE` | `$AGENT_ENV_HOME/apps.json` | path | Registry of hosted apps: image, ports, URL, env variable names. |
+| `AGENT_ENV_APPS_DIR` | `$AGENT_ENV_HOME/apps` | path | Env files handed to Docker, one per app, mode `0600`. |
+| `AGENT_ENV_DOCKER_TIMEOUT_MS` | `120000` | 5000–900000 | Timeout for `build`, `pull`, `compose up`; other Docker calls are shorter. |
+| `AGENT_ENV_PUBLIC_HOST` | `localhost` | hostname | Host written into the URL of an app published with `bind: "0.0.0.0"`. |
 
 Relative paths are resolved against the server's working directory, which is the host's project directory. `--print-config` prints every value after resolution:
 

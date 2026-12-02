@@ -14,12 +14,15 @@ src/
   resources.ts      agentenv:// manual, memory/{key}, skills/{name}
   prompts.ts        the briefing prompt
   hostconfig.ts     --print-host-config snippets per host
+  apps/
+    manager.ts      AppsManager: build, run, compose, port discovery, logs, control, remove
   store/
     memory.ts       MemoryStore: one JSON file per key, search, slug collision handling
     skills.ts       SkillStore: one folder per skill, frontmatter parsing, extra files
     traces.ts       TraceStore: append-only JSONL, serialised appends, retention, analysis
     handovers.ts    HandoverStore: one JSON handover per session, merge on append
     tokens.ts       TokenStore: scoped tokens, SHA-256 at rest, verify/revoke
+    apps.ts         AppStore: registry of hosted apps (no environment values)
   tools/
     memory.ts       memory_set/get/search/list/delete
     skills.ts       skill_create/list/read/delete
@@ -28,6 +31,7 @@ src/
     telemetry.ts    trace_record/query/analyze, session ids
     handovers.ts    handover_save/list/read
     tokens.ts       token_create/list/revoke
+    apps.ts         app_deploy/list/logs/control/remove
     env.ts          env_overview, TOOL_GROUPS
   ui/
     page.ts         the dashboard as one self-contained HTML document
@@ -35,6 +39,7 @@ src/
   lib/
     fsx.ts          resolveInside, atomic write, walk, slugify
     exec.ts         spawn with timeout, process-group kill, output caps
+    docker.ts       Docker CLI runner (no shell), engine probe, hints
     guard.ts        destructive-command patterns
     result.ts       ok/okJson/fail, output capping
     tracing.ts      registerTool wrapper: duration, status, redacted arguments
@@ -74,11 +79,11 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 ## Boot sequence
 
 1. Parse `--help` / `--version` / `--print-config` / `--print-host-config` / `--ui` / `--token-*` and exit for those.
-2. Create `home`, `memory`, `skills`, `sandbox`, `traces`, `handovers` if missing.
-3. Construct the five stores (directories already created).
+2. Create `home`, `memory`, `skills`, `sandbox`, `traces`, `handovers`, `apps` if missing.
+3. Construct the six stores (directories already created).
 4. Build `McpServer` with `name`, `version` and `instructions` (the manual summary).
 5. Wrap `registerTool` for tracing, mint a session id and record `session-start`.
-6. Register 28 tools, 3 resources, 1 prompt.
+6. Register 33 tools, 3 resources, 1 prompt.
 7. Connect `StdioServerTransport`, print one line to stderr.
 8. On SIGINT/SIGTERM: record `session-end`, flush the trace queue, close the server, exit 0.
 
@@ -125,6 +130,8 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 | loopback HTTP console | A second process to start, and one token to keep | A human can see and steer what the agent did without reading JSON files by hand; binding to loopback keeps it local |
 | Plain-text JSON results | ~30% more tokens than a compact form | Readable in a transcript and parseable by the model without a decoder |
 | Guard patterns | Incomplete by construction | Zero dependencies, no sandbox escape hatch to misconfigure |
+| Docker CLI instead of an SDK | Needs the CLI on PATH and its output format to stay stable | The user already has Docker; a CLI wrapper adds no dependency, inherits `DOCKER_HOST`, contexts and rootless setups, and works with `podman` |
+| Registry of apps in one JSON file | Docker remains the source of truth, so the file can drift | The console needs a URL, a name and an env file path that the container itself does not store; labels make the containers findable if the file is lost |
 | No caching | Re-reads after a write | Correct across sessions and external edits, which is the point of memory |
 
 ## Extending

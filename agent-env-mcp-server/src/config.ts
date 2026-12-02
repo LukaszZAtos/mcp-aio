@@ -53,6 +53,15 @@ export const config = {
   uiPort: envInt('AGENT_ENV_UI_PORT', 4319, 0, 65_535),
   /** Optional fixed admin token for the dashboard, for CI or containers. */
   uiToken: process.env.AGENT_ENV_UI_TOKEN?.trim() || '',
+  /** Docker CLI used to host apps. A command line is allowed: "sudo docker", "podman". */
+  dockerBin: process.env.AGENT_ENV_DOCKER?.trim() || 'docker',
+  /** Registry of apps this server hosts, and their env files. */
+  appsFile: envPath('AGENT_ENV_APPS_FILE', join(home, 'apps.json')),
+  appsDir: envPath('AGENT_ENV_APPS_DIR', join(home, 'apps')),
+  /** A build or pull may take much longer than a shell command. */
+  dockerTimeoutMs: envInt('AGENT_ENV_DOCKER_TIMEOUT_MS', 120_000, 5_000, 900_000),
+  /** Hostname written into the URL of an app published on 0.0.0.0. */
+  publicHost: process.env.AGENT_ENV_PUBLIC_HOST?.trim() || 'localhost',
   /** The project the agent works on; default is the server's working directory. */
   workspaceDir: envPath('AGENT_ENV_WORKSPACE_DIR', process.cwd()),
   shell: process.env.AGENT_ENV_SHELL?.trim() || defaultShell,

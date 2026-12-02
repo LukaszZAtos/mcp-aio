@@ -1,6 +1,6 @@
 # agent-env documentation
 
-`agent-env` is one MCP server that gives an AI agent a place to work: durable **memory**, reusable **skills**, **file tools** over a project, a **command sandbox**, a **trace log of every session** and **handovers** between sessions. A local **dashboard** shows the same data to the human, and mints scoped tokens for other agents.
+`agent-env` is one MCP server that gives an AI agent a place to work: durable **memory**, reusable **skills**, **file tools** over a project, a **command sandbox**, a **trace log of every session**, **handovers** between sessions, and **Docker hosting** for the apps it builds. A local **dashboard** shows the same data to the human, and mints scoped tokens for other agents.
 
 Everything is plain files on disk, so a human can read, back up, diff or delete any of it with normal tools.
 
@@ -11,7 +11,8 @@ Start here:
 | [Getting started](getting-started.md) | Install, build, register with a host, first session in five minutes |
 | [Configuration](configuration.md) | Every environment variable, the on-disk layout, multiple projects |
 | [Dashboard](dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
-| [Tool reference](tools.md) | All 28 tools: arguments, returns, errors, annotations |
+| [Hosting apps](apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
+| [Tool reference](tools.md) | All 33 tools: arguments, returns, errors, annotations |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |
 | [Integrations](integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
@@ -27,7 +28,7 @@ agent-env-mcp-server/
   dist/index.js          built server (stdio) and dashboard (HTTP)
   docs/                  this documentation
   src/                   TypeScript source
-  scripts/smoke.mjs      end-to-end test over stdio and HTTP
+  scripts/smoke.mjs      end-to-end test over stdio, HTTP and a stand-in Docker CLI
   mcp.example.json       copy-paste host registration
 ```
 

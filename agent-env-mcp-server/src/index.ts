@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { McpServer } from '@modelcontextprotocol/server'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
+import { AppsManager } from './apps/manager.js'
 import { config } from './config.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
 import { ensureDir } from './lib/fsx.js'
@@ -10,11 +11,13 @@ import { installToolTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
+import { AppStore } from './store/apps.js'
 import { HandoverStore } from './store/handovers.js'
 import { MemoryStore } from './store/memory.js'
 import { SkillStore } from './store/skills.js'
 import { SCOPES, TokenStore, type Scope } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
+import { registerAppTools } from './tools/apps.js'
 import { registerEnvTools } from './tools/env.js'
 import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
@@ -53,6 +56,10 @@ Usage:
   agent-env-mcp --help              this text
   agent-env-mcp --version           the version
 
+Hosting: app_deploy builds a Dockerfile or runs an image or compose file, publishes
+         a port and returns the URL; app_list, app_logs, app_control, app_remove
+         manage it. Needs Docker; AGENT_ENV_DOCKER picks the CLI.
+
 Environment:
   AGENT_ENV_HOME                  root for everything this server owns (default ./.agent-env)
   AGENT_ENV_MEMORY_DIR            memory notes (default $AGENT_ENV_HOME/memory)
@@ -71,9 +78,14 @@ Environment:
   AGENT_ENV_UI_HOST               dashboard bind address (default 127.0.0.1)
   AGENT_ENV_UI_PORT               dashboard port (default 4319, 0 picks a free one)
   AGENT_ENV_UI_TOKEN              fixed dashboard admin token (for CI; unset locally)
+  AGENT_ENV_DOCKER                docker CLI to use (default docker; "sudo docker", podman)
+  AGENT_ENV_APPS_FILE             registry of hosted apps (default $AGENT_ENV_HOME/apps.json)
+  AGENT_ENV_APPS_DIR              env files written for apps (default $AGENT_ENV_HOME/apps)
+  AGENT_ENV_DOCKER_TIMEOUT_MS     build/pull timeout, 5000-900000 (default 120000)
+  AGENT_ENV_PUBLIC_HOST           hostname in the URL of an app bound to 0.0.0.0 (default localhost)
 
 Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (3),
-       handover_* (3), token_* (3), env_overview. 28 in total.
+       handover_* (3), token_* (3), env_overview, app_* (5). 33 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -124,7 +136,9 @@ function openStores() {
   const handovers = new HandoverStore(config.handoversDir)
   const traces = new TraceStore(config.tracesDir, config.traceRetention)
   const tokens = new TokenStore(config.tokensFile)
-  return { memory, skills, handovers, traces, tokens }
+  const appStore = new AppStore(config.appsFile)
+  const apps = new AppsManager(config, appStore)
+  return { memory, skills, handovers, traces, tokens, appStore, apps }
 }
 
 async function prepareHome(): Promise<void> {
@@ -135,6 +149,7 @@ async function prepareHome(): Promise<void> {
     ensureDir(config.sandboxDir),
     ensureDir(config.tracesDir),
     ensureDir(config.handoversDir),
+    ensureDir(config.appsDir),
   ])
 }
 
@@ -159,7 +174,14 @@ function parseScopes(value: string | undefined): Scope[] | undefined {
 async function runUi(flags: Map<string, string>): Promise<void> {
   await prepareHome()
   const stores = openStores()
-  await Promise.all([stores.memory.init(), stores.skills.init(), stores.handovers.init(), stores.traces.init(), stores.tokens.init()])
+  await Promise.all([
+    stores.memory.init(),
+    stores.skills.init(),
+    stores.handovers.init(),
+    stores.traces.init(),
+    stores.tokens.init(),
+    stores.appStore.init(),
+  ])
 
   const port = parseIntFlag(flags.get('port'), config.uiPort, 0, 65_535)
   const host = flags.get('host') && flags.get('host') !== 'true' ? flags.get('host')! : config.uiHost
@@ -251,8 +273,8 @@ async function runTokenCommand(command: 'token-create' | 'token-list' | 'token-r
 
 async function serveMcp(): Promise<void> {
   await prepareHome()
-  const { memory, skills, handovers, traces, tokens } = openStores()
-  await Promise.all([memory.init(), skills.init(), handovers.init(), traces.init(), tokens.init()])
+  const { memory, skills, handovers, traces, tokens, appStore, apps } = openStores()
+  await Promise.all([memory.init(), skills.init(), handovers.init(), traces.init(), tokens.init(), appStore.init()])
 
   const sessionId = newSessionId()
   const agent = config.agentLabel
@@ -279,7 +301,8 @@ async function serveMcp(): Promise<void> {
   registerTraceTools(server, traces, context, handovers)
   registerHandoverTools(server, handovers, traces, context)
   registerTokenTools(server, tokens, config)
-  registerEnvTools(server, config, memory, skills, traces, handovers)
+  registerAppTools(server, apps)
+  registerEnvTools(server, config, memory, skills, traces, handovers, apps)
   registerResources(server, config, memory, skills)
   registerPrompts(server, config, memory, skills, handovers, traces)
 

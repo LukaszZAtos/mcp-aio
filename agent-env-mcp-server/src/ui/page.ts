@@ -81,10 +81,11 @@ main { padding: 20px; max-width: 1240px; margin: 0 auto; display: flex; flex-dir
 .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 th { text-align: left; color: var(--dim); font-weight: 500; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.1em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-td { padding: 7px 8px; border-bottom: 1px solid rgba(31, 45, 44, 0.6); vertical-align: top; }
+td { padding: 7px 8px; border-bottom: 1px solid rgba(31, 45, 44, 0.6); vertical-align: top; overflow-wrap: anywhere; }
+td a { word-break: break-all; }
 tbody tr:hover { background: rgba(61, 220, 151, 0.04); }
 tbody tr:last-child td { border-bottom: none; }
-.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 11px; color: var(--dim); }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 11px; color: var(--dim); white-space: nowrap; }
 .pill.ok { color: var(--accent); border-color: rgba(61, 220, 151, 0.4); background: rgba(61, 220, 151, 0.08); }
 .pill.bad { color: var(--bad); border-color: rgba(255, 107, 107, 0.4); background: rgba(255, 107, 107, 0.08); }
 .pill.warn { color: var(--warn); border-color: rgba(255, 180, 84, 0.35); background: rgba(255, 180, 84, 0.08); }
@@ -147,6 +148,7 @@ ul.plain li { margin-bottom: 3px; }
   .kpi .value { font-size: 20px; }
   td, th { padding: 6px; }
 }
+@media (max-width: 1100px) { .medium-hide { display: none !important; } }
 @media (max-width: 560px) { .narrow-hide { display: none !important; } }
 </style>
 </head>
@@ -172,6 +174,7 @@ ul.plain li { margin-bottom: 3px; }
 
 <nav id="tabs" class="tabs hidden">
   <button type="button" data-view="overview">Overview</button>
+  <button type="button" data-view="apps">Apps</button>
   <button type="button" data-view="traces">Traces</button>
   <button type="button" data-view="analysis">Analysis</button>
   <button type="button" data-view="handovers">Handovers</button>
@@ -198,7 +201,8 @@ ul.plain li { margin-bottom: 3px; }
     handoverId: '',
     tokenReveal: null,
     memoryKey: '',
-    skillName: ''
+    skillName: '',
+    appLogs: null
   };
 
   function el(id) { return document.getElementById(id); }
@@ -308,7 +312,7 @@ ul.plain li { margin-bottom: 3px; }
 
   function startPolling() {
     stopPolling();
-    if (state.view === 'traces' || state.view === 'overview' || state.view === 'analysis') {
+    if (state.view === 'traces' || state.view === 'overview' || state.view === 'analysis' || state.view === 'apps') {
       state.timer = setInterval(function () {
         if (document.hidden) return;
         render(true);
@@ -354,6 +358,7 @@ ul.plain li { margin-bottom: 3px; }
         kpi('Skills', counts.skills, 'SKILL.md folders') +
         kpi('Handovers', counts.handovers, counts.handoverCoverage + ' of ' + counts.sessions + ' sessions covered') +
         kpi('Tokens', counts.tokens, counts.activeTokens + ' active') +
+        kpi('Hosted apps', counts.apps, counts.runningApps + ' running in Docker') +
         '</div>';
 
       html += '<div class="split"><section class="card"><h3>Roots</h3><table><tbody>';
@@ -381,6 +386,60 @@ ul.plain li { margin-bottom: 3px; }
       if (data.latestHandover) {
         html += '<section class="card"><h3>Latest handover</h3><div class="t">' + esc(data.latestHandover.title) + '</div>' +
           '<div class="m mono-small">' + esc(data.latestHandover.sessionId) + ' · ' + esc(fmtTime(data.latestHandover.updatedAt)) + '</div></section>';
+      }
+
+      el('main').innerHTML = html;
+    });
+  };
+
+  function appStatusPill(status) {
+    var kind = status === 'running' ? 'ok' : (status === 'missing' || status === 'error' ? 'bad' : 'warn');
+    return '<span class="pill ' + kind + '">' + esc(status) + '</span>';
+  }
+
+  views.apps = function () {
+    return api('/api/apps').then(function (data) {
+      var engine = data.engine;
+      var html = '<h2>Apps</h2>';
+
+      html += '<section class="card"><h3>Docker engine</h3>' +
+        (engine.available
+          ? '<span class="pill ok">ready</span> <span class="dim">server ' + esc(engine.serverVersion || 'unknown') +
+            (engine.clientVersion ? ' · client ' + esc(engine.clientVersion) : '') + ' · <code>' + esc(engine.command) + '</code></span>'
+          : '<span class="pill bad">not reachable</span> <div class="mono-small" style="margin-top:8px">' + esc(engine.error || 'no answer') +
+            '</div><div class="dim" style="margin-top:8px">' + esc(engine.hint || '') + '</div>') +
+        '</section>';
+
+      if (!data.apps.length) {
+        html += '<div class="card muted-box">Nothing hosted yet. An agent runs <b>app_deploy</b> with a folder that has a Dockerfile, an image, or a compose file; the URL it answers on appears here.</div>';
+      } else {
+        html += '<section class="card"><table><thead><tr><th>app</th><th>status</th><th>url</th><th class="medium-hide">image</th><th class="medium-hide">port</th><th class="medium-hide">updated</th><th></th></tr></thead><tbody>';
+        data.apps.forEach(function (app) {
+          html += '<tr><td><b>' + esc(app.name) + '</b><div class="mono-small">' + esc(app.mode) +
+            (app.envNames && app.envNames.length ? ' · ' + esc(app.envNames.length) + ' env' : '') + '</div></td>' +
+            '<td>' + appStatusPill(app.status) + '</td>' +
+            '<td>' + (app.url ? '<a href="' + esc(app.url) + '" target="_blank" rel="noreferrer">' + esc(app.url) + '</a>' : '<span class="dim">no port</span>') + '</td>' +
+            '<td class="mono-small medium-hide">' + esc(app.image) + '</td>' +
+            '<td class="mono-small medium-hide">' + (app.port ? esc(app.port.host || 'auto') + ' → ' + esc(app.port.container) : '—') + '</td>' +
+            '<td class="mono-small medium-hide">' + esc(fmtTime(app.updatedAt)) + '</td>' +
+            '<td><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<button type="button" data-action="app-logs" data-name="' + esc(app.name) + '">logs</button>' +
+            (!can('apps:write') ? '' :
+              (app.status === 'running'
+                ? '<button type="button" data-action="app-stop" data-name="' + esc(app.name) + '">stop</button>'
+                : '<button type="button" data-action="app-start" data-name="' + esc(app.name) + '">start</button>') +
+              '<button type="button" class="danger" data-action="app-remove" data-name="' + esc(app.name) + '">remove</button>') +
+            '</div></td></tr>';
+        });
+        html += '</tbody></table></section>';
+      }
+
+      if (state.appLogs) {
+        html += '<section class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px">' +
+          '<h3 style="margin:0">Logs · ' + esc(state.appLogs.name) + '</h3>' +
+          '<div style="display:flex;gap:6px"><button type="button" data-action="app-logs" data-name="' + esc(state.appLogs.name) + '">refresh</button>' +
+          '<button type="button" class="ghost" data-action="close-app-logs">close</button></div></div>' +
+          '<pre>' + esc(state.appLogs.text) + '</pre></section>';
       }
 
       el('main').innerHTML = html;
@@ -562,7 +621,7 @@ ul.plain li { margin-bottom: 3px; }
         '<label class="dim">label<input id="new-label" placeholder="triage-bot" required maxlength="80"></label>' +
         '<label class="dim">role<select id="new-role"><option value="agent">agent (scoped)</option><option value="admin">admin (everything)</option></select></label>' +
         '<div class="dim">scopes<div class="chips" id="scope-chips">' +
-        ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read'].map(function (scope) {
+        ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read', 'apps:read', 'apps:write'].map(function (scope) {
           return '<label class="chip" style="cursor:pointer"><input type="checkbox" value="' + scope + '" ' + (scope === 'admin' ? '' : 'checked') +
             ' style="width:auto;margin-right:5px">' + esc(scope) + '</label>';
         }).join('') +
@@ -687,6 +746,33 @@ ul.plain li { margin-bottom: 3px; }
       if (state.tokenReveal) {
         navigator.clipboard.writeText(state.tokenReveal.token).then(function () { toast('Copied'); }, function () { toast('Copy failed — select it manually', true); });
       }
+      return;
+    }
+    if (action === 'close-app-logs') { state.appLogs = null; render(); return; }
+    if (action === 'app-logs') {
+      var logName = target.getAttribute('data-name');
+      api('/api/apps/' + encodeURIComponent(logName) + '/logs?tail=200').then(function (result) {
+        state.appLogs = { name: logName, text: result.logs || '(no output yet)' };
+        render();
+      }).catch(function (error) { toast(error.message, true); });
+      return;
+    }
+    if (action === 'app-start' || action === 'app-stop' || action === 'app-remove') {
+      var appName = target.getAttribute('data-name');
+      if (action === 'app-remove') {
+        if (!confirm('Remove app "' + appName + '"? The container goes; named volumes stay unless you remove them from the CLI.')) return;
+        api('/api/apps/' + encodeURIComponent(appName), { method: 'DELETE' }).then(function () {
+          state.appLogs = null;
+          toast('App removed');
+          render();
+        }).catch(function (error) { toast(error.message, true); });
+        return;
+      }
+      var step = action === 'app-start' ? 'start' : 'stop';
+      api('/api/apps/' + encodeURIComponent(appName) + '/' + step, { method: 'POST' }).then(function () {
+        toast(step === 'start' ? 'App started' : 'App stopped');
+        render();
+      }).catch(function (error) { toast(error.message, true); });
       return;
     }
     if (action === 'open-handover') { openHandover(target.getAttribute('data-id')); return; }

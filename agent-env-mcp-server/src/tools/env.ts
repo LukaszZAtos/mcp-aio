@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
 import { formatBytes, walk } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
@@ -17,6 +18,7 @@ export const TOOL_GROUPS = [
   { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze'] },
   { group: 'handovers', tools: ['handover_save', 'handover_list', 'handover_read'] },
   { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },
+  { group: 'apps', tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'] },
   { group: 'environment', tools: ['env_overview'] },
 ]
 
@@ -27,6 +29,7 @@ export function registerEnvTools(
   skills: SkillStore,
   traces: TraceStore,
   handovers: HandoverStore,
+  apps: AppsManager,
 ): void {
   server.registerTool(
     'env_overview',
@@ -47,6 +50,7 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
         const skillList = await skills.list()
         const traceSummary = await traces.summary()
         const handoverList = await handovers.list(5)
+        const hosted = await apps.list()
         const workspaceEntries = await walk(config.workspaceDir, { limit: 40, depth: 1 })
         const sandboxEntries = await walk(config.sandboxDir, { limit: 40, depth: 2 })
         const sandboxSize = sandboxEntries.reduce((sum, entry) => sum + entry.size, 0)
@@ -71,6 +75,12 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             truncated: workspaceEntries.length >= 40,
           },
           sandbox: { files: sandboxEntries.filter((entry) => entry.type === 'file').length, size: formatBytes(sandboxSize) },
+          apps: {
+            count: hosted.apps.length,
+            running: hosted.apps.filter((app) => app.status === 'running').length,
+            docker: { command: config.dockerBin, available: hosted.engine.available, version: hosted.engine.serverVersion },
+            hosted: hosted.apps.slice(0, 10).map((app) => ({ name: app.name, status: app.status, url: app.url })),
+          },
           traces: { events: traceSummary.events, sessions: traceSummary.sessions, errors: traceSummary.errors, lastAt: traceSummary.lastAt },
           handovers: {
             count: (await handovers.list(500)).length,

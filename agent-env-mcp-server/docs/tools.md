@@ -1,6 +1,6 @@
 # Tool reference
 
-28 tools in eight groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+33 tools in nine groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return JSON; `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -373,6 +373,96 @@ Returns `{revoked: true, id, label, revokedAt}`. The next request with that toke
 
 ---
 
+## Apps (Docker)
+
+Hosting is the only group that reaches outside the machine's own files: it runs the Docker CLI. Check the engine with `app_list` before blaming a deploy. Full guide: [Hosting apps](apps.md).
+
+### `app_deploy`
+
+R: no · D: no · I: no · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `name` | string, 1–60 | yes | |
+| `project` | string, ≤500 | one of these three | |
+| `image` | string, 1–300 | | |
+| `compose` | string, ≤500 | | |
+| `dockerfile` | string, ≤200 | no | `Dockerfile` inside `project` |
+| `port` | string, ≤20 | no | |
+| `bind` | `"127.0.0.1"` \| `"0.0.0.0"` | no | `"127.0.0.1"` |
+| `env` | object: name → value | no | |
+| `binds` | `{source, target, readonly}`[] ≤20 | no | |
+| `volumes` | `{name, target, readonly}`[] ≤20 | no | |
+| `command` | string, ≤1000 | no | the image's own |
+| `workdir` | string, ≤500 | no | |
+| `memory` | string, ≤20 | no | |
+| `cpus` | number 0.1–64 | no | |
+| `health_path` | string, ≤500 | no | |
+| `wait_ms` | int 0–120000 | no | `0` |
+| `restart_policy` | `no` \| `on-failure` \| `always` \| `unless-stopped` | no | `unless-stopped` |
+| `pull` / `redeploy` / `build` | boolean | no | `true` / `true` / `false` |
+
+Builds `project` as `agent-env/<name>:<timestamp>` and runs it, pulls and runs `image`, or runs `docker compose up -d` for `compose`. Returns `{app, url, health, logs, built}`:
+
+```json
+{
+  "app": {"name": "preview", "mode": "container", "status": "running", "url": "http://127.0.0.1:49153", "image": "agent-env/preview:20261202-185012", "port": {"container": 3000, "host": 49153}},
+  "url": "http://127.0.0.1:49153",
+  "health": {"checked": false, "ok": false, "status": null, "waitedMs": 0, "error": null},
+  "logs": "",
+  "built": true
+}
+```
+
+- `port: "3000"` lets Docker pick the host port and the tool reads it back with `docker port`, so `url` is always real. `"8080:3000"` pins it. Without `port` the app runs but `url` is `null`.
+- Environment values go into `$AGENT_ENV_HOME/apps/<name>.env` (mode `0600`, read by Docker) and are never written to the registry or the trace log — only the names are.
+- `binds.source` is resolved inside the workspace; escapes are refused. Targets must be absolute container paths.
+- A non-zero Docker exit is an error result carrying the tail of the build or run output. The container keeps `restart_policy` after the session ends.
+
+Errors: no Docker engine; no Dockerfile at the path; a folder or mount source outside the workspace; a port outside 1–65535; an invalid app name or env key; `docker build`/`run`/`compose up` failing.
+
+### `app_list`
+
+R: yes · D: no · I: yes · O: yes — no arguments.
+
+Returns `{engine: {available, clientVersion, serverVersion, error, hint, command}, apps: [{name, mode, status, url, image, container, project, port, envNames, mounts, restartPolicy, createdAt, updatedAt, lastError}]}`. `status` is re-read from Docker: `running`, `stopped`, `missing` or `unknown`. With no engine, `error` carries Docker's message and `hint` says what to install.
+
+### `app_logs`
+
+R: yes · D: no · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `name` | string, 1–60 | yes | |
+| `tail` | int 1–2000 | no | `120` |
+
+Returns `{app, logs}`: the container's stdout and stderr, or the compose project's service logs. `(no output yet)` when it has printed nothing.
+
+### `app_control`
+
+R: no · D: no · I: yes · O: yes
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `name` | string, 1–60 | yes |
+| `action` | `"start"` \| `"stop"` \| `"restart"` | yes |
+
+Returns `{app, output}` with the status re-read afterwards. The container, its environment file and its volumes are kept.
+
+### `app_remove`
+
+R: no · D: yes · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `name` | string, 1–60 | yes | |
+| `confirm` | boolean | yes (must be `true`) | |
+| `volumes` | boolean | no | `false` |
+
+Removes the container (or `docker compose down`) and the registry entry, and deletes the env file. Returns `{removed: true, app, output}`. Named volumes survive unless `volumes: true`.
+
+---
+
 ## Environment
 
 ### `env_overview`
@@ -388,6 +478,7 @@ No arguments. One call to orient a session:
   "sandbox": {"files": 4, "size": "1.2 MB"},
   "traces": {"events": 214, "sessions": 3, "errors": 2, "lastAt": "2026-01-02T09:30:00.000Z"},
   "handovers": {"count": 2, "latest": [{"id": "s_mx6inl_9a1b2c", "sessionId": "s_mx6inl_9a1b2c", "title": "Dashboard and tokens", "updatedAt": "..."}]},
+  "apps": {"count": 1, "running": 1, "docker": {"command": "docker", "available": true, "version": "27.4.0"}, "hosted": [{"name": "preview", "status": "running", "url": "http://127.0.0.1:49153"}]},
   "limits": {"shell": "bash", "command_timeout_ms": 30000, "max_output_chars": 20000, "unsafe_commands_allowed": false, "trace_retention": 5000, "agent_label": "local", "dashboard": "agent-env-mcp --ui (default http://127.0.0.1:4319)"},
   "tool_groups": [{"group": "memory", "tools": ["memory_set", "..."]}]
 }

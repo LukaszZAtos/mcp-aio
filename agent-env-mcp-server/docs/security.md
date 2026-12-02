@@ -44,6 +44,21 @@ Error: "../../etc/passwd" escapes /home/you/project. Every path must stay inside
 
 This is a guard rail against accidents, **not a security boundary**. A determined command can spell the same thing in a way the patterns miss. `AGENT_ENV_ALLOW_UNSAFE_COMMANDS=1` turns the guard off completely.
 
+## Docker
+
+`app_deploy` and its siblings run the Docker CLI, and access to the Docker socket is effectively root on the host: anything Docker can do, a container can do. That is the price of hosting, and it is why this group is opt-in in practice — nothing runs a container until a tool is called.
+
+What the server does to keep it predictable:
+
+- **No shell.** Docker is spawned with an argument array, never through `sh -c`. App names, image tags, env keys, ports, mount targets and volume names are validated before they reach it, so a name cannot smuggle a flag or a second command.
+- **Mounts stay in the workspace.** `binds.source` is resolved with the same `resolveInside` guard as `fs_read`; `../` and absolute paths are refused. The container can see the folder you allowed and the named volumes it was given, nothing else of yours.
+- **Environment values are file-backed.** They are written to `$AGENT_ENV_HOME/apps/<name>.env` with mode `0600` and passed with `--env-file`, so they do not appear in `docker inspect` arguments or the trace log; only the variable names are recorded.
+- **Ports are explicit.** Nothing is published unless `port` is given, and the default bind is `127.0.0.1`. `bind: "0.0.0.0"` is the one way to reach the network — do it behind your own proxy, not straight onto an untrusted network.
+- **Tokens.** The dashboard needs `apps:read` to see apps and `apps:write` to start, stop or remove them; a token with only `apps:read` cannot take an app down.
+- **No destruction beyond the app.** `app_remove` deletes the container or compose project this server created; it does not touch images, other containers or volumes unless `volumes: true`.
+
+What it does not do: it does not sandbox the image, scan it, pin digests, or limit what a container can reach on your network. A hostile image has the same reach as any other container you run. Prefer images you built or trust, use rootless Docker where you can, and keep `AGENT_ENV_DOCKER` pointed at the daemon you mean.
+
 ## What is not guaranteed
 
 **The sandbox is a directory, not a container.** `sandbox_exec` runs as your user with your user's permissions. A command that deliberately walks the filesystem (`find / -name '*.env'`) can still do it. If you need a real boundary, run the whole host in a container, a VM, or as a user with access only to the project.
