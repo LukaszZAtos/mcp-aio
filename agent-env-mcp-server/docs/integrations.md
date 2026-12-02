@@ -82,7 +82,7 @@ Restart the app. The server appears under the tools/connectors menu.
 }
 ```
 
-Reload the window; the server shows up under Settings → MCP with its 19 tools.
+Reload the window; the server shows up under Settings → MCP with its 28 tools.
 
 ## VS Code (Copilot agent mode)
 
@@ -115,12 +115,32 @@ await client.connect(
   }),
 )
 
-const { tools } = await client.listTools()        // 19 tools, with JSON Schema for each
+const { tools } = await client.listTools()        // 28 tools, with JSON Schema for each
 const result = await client.callTool({ name: 'env_overview', arguments: {} })
 await client.close()
 ```
 
 `StdioClientTransport` owns the child process: it starts it on `connect()` and kills it on `close()`. Do not start `dist/index.js` yourself in the same client.
+
+## The dashboard next to any host
+
+The dashboard is a second process over the same data directory, so it does not matter which host you registered:
+
+```sh
+AGENT_ENV_HOME=/home/you/agent-data node /absolute/path/agent-env-mcp-server/dist/index.js --ui
+# http://127.0.0.1:4319  (--port 5000, --host 0.0.0.0)
+```
+
+It prints an admin token the first time and stores only its hash. From the Tokens tab (or `--token-create`) mint scoped tokens for scripts and other agents, then call the JSON API:
+
+```sh
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4319/api/overview
+curl -s -X POST http://127.0.0.1:4319/api/traces \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"sessionId":"ci-1042","name":"npm test","status":"ok","durationMs":4213}'
+```
+
+The full route list and scope table: [Dashboard](dashboard.md). The dashboard never needs to be running for the MCP tools to work.
 
 ## Running from a packed tarball
 
@@ -150,4 +170,4 @@ For a local install, point the host at the installed entry point:
 
 ## Removing it
 
-Host-specific: `claude mcp remove agent-env`, delete the JSON block, or delete the project's `.cursor/`/`.vscode/` MCP file. The data stays in `AGENT_ENV_HOME`; delete that directory to remove memory, skills and the sandbox. Removing the server never touches your project.
+Host-specific: `claude mcp remove agent-env`, delete the JSON block, or delete the project's `.cursor/`/`.vscode/` MCP file. Stop the dashboard (Ctrl+C) if it is running. The data stays in `AGENT_ENV_HOME`; delete that directory to remove memory, skills, traces, handovers, tokens and the sandbox. Removing the server never touches your project.

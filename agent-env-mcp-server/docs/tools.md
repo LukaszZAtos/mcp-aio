@@ -1,6 +1,6 @@
 # Tool reference
 
-19 tools in five groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+28 tools in eight groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return JSON; `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -235,7 +235,7 @@ Runs `bash -c "<command>"` (or `powershell -NoProfile -NonInteractive -Command`)
 
 ### `sandbox_info`
 
-No arguments. Returns the four roots, up to 100 sandbox files with sizes, total sandbox size and file count, the shell, the timeout, the output cap and whether unsafe commands are allowed.
+No arguments. Returns the five roots, up to 100 sandbox files with sizes, total sandbox size and file count, the shell, the timeout, the output cap and whether unsafe commands are allowed.
 
 ### `sandbox_reset`
 
@@ -244,6 +244,132 @@ No arguments. Returns the four roots, up to 100 sandbox files with sizes, total 
 | `confirm` | boolean | yes (must be `true`) |
 
 Deletes everything inside the sandbox directory (memory, skills and workspace untouched). Returns `{reset: true, removed, sandbox}`.
+
+---
+
+## Traces
+
+Every tool call is traced automatically by the server (name, duration, status, redacted arguments), so these tools are for reading the record and for adding steps that happen outside the tools. The log is `$AGENT_ENV_HOME/traces/events.jsonl`.
+
+### `trace_record`
+
+Record your own step. R: no · D: no · I: no · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `name` | string, 1–120 | yes | |
+| `status` | `"ok"` \| `"error"` | no | `"ok"` |
+| `duration_ms` | int 0–3600000 | no | |
+| `note` | string, ≤2000 | no | |
+| `session_id` | string, 1–120 | no | this session |
+
+Returns `{recorded: true, id, sessionId, ts, status}`. Use it for a deploy, an HTTP request, an edit made in an IDE, or a decision worth seeing on the timeline.
+
+### `trace_query`
+
+R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `session_id` | string | no | every session |
+| `tool` | string | no | |
+| `status` | `"ok"` \| `"error"` | no | |
+| `kind` | `"session-start"` \| `"session-end"` \| `"tool"` \| `"custom"` | no | |
+| `limit` | int 1–500 | no | `50` (the newest matches) |
+
+Returns `{count, returned, events: [{id, ts, sessionId, agent, kind, tool, status, durationMs, args, error}]}`, oldest first within the window.
+
+### `trace_analyze`
+
+R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `session_id` | string | no | every session |
+| `limit` | int 1–5000 | no | `2000` |
+
+Returns `{generatedAt, window, totals, tools, sessions, slowest, failures, timeline, handovers, insights}`:
+
+- `totals`: `{events, calls, errors, errorRate, averageMs, p50Ms, p95Ms, maxMs}`
+- `tools`: per tool `{tool, calls, errors, errorRate, p50Ms, p95Ms, maxMs, lastAt}`, busiest first
+- `sessions`: `{sessionId, agent, startedAt, endedAt, calls, errors, durationMs, active}`
+- `slowest`: the five longest calls; `failures`: grouped error messages with counts
+- `timeline`: `{date, calls, errors}` per day
+- `handovers`: `{sessions, covered, missing}` — which sessions never wrote one
+- `insights`: plain sentences, e.g. "`fs_grep` is the slowest by p95: 812 ms over 12 calls."
+
+---
+
+## Handovers
+
+### `handover_save`
+
+Write the note the next session starts from. R: no · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `title` | string, 1–200 | yes | |
+| `summary` | string, ≤20000 | no | |
+| `done` / `next` / `blockers` / `artifacts` | string[] ≤50, each ≤500 | no | `[]` |
+| `session_id` | string, 1–120 | no | this session |
+| `mode` | `"overwrite"` \| `"append"` | no | `"overwrite"` |
+
+One handover per session by default; `append` merges the lists and adds to the summary. Returns `{status: "created"\|"updated", id, sessionId, title, updatedAt, counts}`.
+
+### `handover_list`
+
+R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `limit` | int 1–200 | no | `20` |
+| `query` | string, ≤200 | no | |
+
+Returns `{count, total, handovers: [{id, sessionId, agent, title, updatedAt, preview, counts}]}`, most recently updated first.
+
+### `handover_read`
+
+R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `id` | string, 1–200 | yes (handover id or session id) |
+
+Returns the full record. A miss lists the ids that do exist.
+
+---
+
+## Tokens
+
+Tokens authorise the dashboard HTTP API ([Dashboard](dashboard.md)). Only agent tokens can be created here, so a tool call cannot escalate its own privileges; admin tokens come from the CLI.
+
+### `token_create`
+
+R: no · D: no · I: no · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `label` | string, 1–80 | yes | |
+| `scopes` | array of `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `memory:read` | no | all five |
+| `expires_in_days` | int 1–365 | no | no expiry |
+
+Returns `{id, label, prefix, scopes, expiresAt, token, warning, dashboard}`. `token` is the only time the secret exists in clear — it is stored as a SHA-256 hash.
+
+### `token_list`
+
+R: yes · D: no · I: yes · O: no — no arguments.
+
+Returns `{count, active, tokens: [{id, label, role, scopes, prefix, createdAt, expiresAt, lastUsedAt, uses, revokedAt, expired, active}]}`. Never the secret, never the hash.
+
+### `token_revoke`
+
+R: no · D: yes · I: yes · O: no
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `id` | string, 1–120 | yes (id or prefix) |
+
+Returns `{revoked: true, id, label, revokedAt}`. The next request with that token gets `401`.
 
 ---
 
@@ -260,7 +386,9 @@ No arguments. One call to orient a session:
   "skills": {"count": 3, "names": ["release-checklist"]},
   "workspace": {"top_level": ["src/", "package.json"], "truncated": false},
   "sandbox": {"files": 4, "size": "1.2 MB"},
-  "limits": {"shell": "bash", "command_timeout_ms": 30000, "max_output_chars": 20000, "unsafe_commands_allowed": false},
+  "traces": {"events": 214, "sessions": 3, "errors": 2, "lastAt": "2026-01-02T09:30:00.000Z"},
+  "handovers": {"count": 2, "latest": [{"id": "s_mx6inl_9a1b2c", "sessionId": "s_mx6inl_9a1b2c", "title": "Dashboard and tokens", "updatedAt": "..."}]},
+  "limits": {"shell": "bash", "command_timeout_ms": 30000, "max_output_chars": 20000, "unsafe_commands_allowed": false, "trace_retention": 5000, "agent_label": "local", "dashboard": "agent-env-mcp --ui (default http://127.0.0.1:4319)"},
   "tool_groups": [{"group": "memory", "tools": ["memory_set", "..."]}]
 }
 ```

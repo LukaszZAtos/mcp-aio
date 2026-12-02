@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
- * Starts the built server over stdio and exercises every tool group, the
- * resources and the prompt. Exits non-zero on the first category of failure.
+ * Starts the built server over stdio, exercises every tool group, the
+ * resources, the prompt and the dashboard HTTP API. Exits non-zero on the
+ * first category of failure.
  */
+import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -30,6 +32,8 @@ const home = await mkdtemp(join(tmpdir(), 'agent-env-smoke-'))
 const workspace = join(home, 'project')
 const sandbox = join(home, 'sandbox')
 const serverLog = []
+const adminToken = 'smoke-admin-token'
+let uiProcess = null
 
 const client = new Client({ name: 'agent-env-smoke', version: '0.1.0' })
 const transport = new StdioClientTransport({
@@ -43,6 +47,7 @@ const transport = new StdioClientTransport({
     AGENT_ENV_WORKSPACE_DIR: workspace,
     AGENT_ENV_SANDBOX_DIR: sandbox,
     AGENT_ENV_ALLOW_UNSAFE_COMMANDS: '',
+    AGENT_ENV_AGENT_LABEL: 'smoke',
   },
 })
 transport.stderr?.on('data', (chunk) => serverLog.push(chunk.toString('utf8')))
@@ -62,18 +67,147 @@ async function call(name, args = {}) {
   return { isError: Boolean(result.isError), text, json }
 }
 
+/** Waits for the dashboard banner and returns its base URL. */
+function waitForDashboardUrl(proc, timeoutMs = 20_000) {
+  return new Promise((resolveUrl, rejectUrl) => {
+    let buffer = ''
+    const timer = setTimeout(() => rejectUrl(new Error(`dashboard did not print a URL in ${timeoutMs} ms: ${buffer.trim()}`)), timeoutMs)
+    const poll = () => {
+      const match = /(http:\/\/127\.0\.0\.1:\d+)/.exec(buffer)
+      if (match) {
+        clearTimeout(timer)
+        resolveUrl(match[1])
+        return
+      }
+      setTimeout(poll, 100)
+    }
+    proc.stdout?.on('data', (chunk) => {
+      buffer += chunk.toString('utf8')
+    })
+    proc.stderr?.on('data', (chunk) => {
+      buffer += chunk.toString('utf8')
+    })
+    proc.once('exit', (code) => {
+      clearTimeout(timer)
+      rejectUrl(new Error(`dashboard exited early with code ${code}: ${buffer.trim()}`))
+    })
+    poll()
+  })
+}
+
+async function dashboardChecks() {
+  uiProcess = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
+    cwd: dirname(serverEntry),
+    env: {
+      ...process.env,
+      AGENT_ENV_HOME: home,
+      AGENT_ENV_WORKSPACE_DIR: workspace,
+      AGENT_ENV_SANDBOX_DIR: sandbox,
+      AGENT_ENV_UI_TOKEN: adminToken,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const base = await waitForDashboardUrl(uiProcess)
+  const adminHeaders = { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' }
+
+  const page = await fetch(`${base}/`)
+  const pageHtml = await page.text()
+  check('dashboard serves the console page', page.status === 200 && pageHtml.includes('agent-env console'), `status ${page.status}`)
+
+  const unauthorised = await fetch(`${base}/api/overview`)
+  check('dashboard API rejects a request without a token', unauthorised.status === 401, `status ${unauthorised.status}`)
+
+  const overviewResponse = await fetch(`${base}/api/overview`, { headers: adminHeaders })
+  const overview = await overviewResponse.json()
+  check(
+    'dashboard overview counts the session data',
+    overviewResponse.status === 200 && overview.counts?.memory >= 1 && overview.counts?.toolCalls >= 1,
+    JSON.stringify(overview.counts ?? overview),
+  )
+
+  const mintedResponse = await fetch(`${base}/api/tokens`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ label: 'smoke-ui', scopes: ['traces:write', 'handovers:write'], expiresInDays: 7 }),
+  })
+  const minted = await mintedResponse.json()
+  check(
+    'dashboard mints an agent token',
+    mintedResponse.status === 201 && /^aenv_[0-9a-f]{8}_[0-9a-f]{32}$/.test(minted.token ?? ''),
+    JSON.stringify(minted).slice(0, 200),
+  )
+
+  const agentHeaders = { authorization: `Bearer ${minted.token}`, 'content-type': 'application/json' }
+  const postedTrace = await fetch(`${base}/api/traces`, {
+    method: 'POST',
+    headers: agentHeaders,
+    body: JSON.stringify({ sessionId: 's_dashboard', name: 'ui-check', status: 'ok', durationMs: 12 }),
+  })
+  check('agent token can post a trace', postedTrace.status === 201, `status ${postedTrace.status}`)
+
+  const forbidden = await fetch(`${base}/api/tokens`, { headers: agentHeaders })
+  check('agent token cannot manage tokens', forbidden.status === 403, `status ${forbidden.status}`)
+
+  const postedHandover = await fetch(`${base}/api/handovers`, {
+    method: 'POST',
+    headers: agentHeaders,
+    body: JSON.stringify({ sessionId: 's_dashboard', title: 'Dashboard handover', summary: 'posted over http', done: ['trace'], next: ['review'] }),
+  })
+  check('agent token can write a handover', postedHandover.status === 201, `status ${postedHandover.status}`)
+
+  const analysisResponse = await fetch(`${base}/api/analysis`, { headers: adminHeaders })
+  const analysis = await analysisResponse.json()
+  check(
+    'analysis aggregates the recorded calls and explains them',
+    analysisResponse.status === 200 && analysis.totals?.calls >= 1 && Array.isArray(analysis.insights) && analysis.insights.length > 0,
+    JSON.stringify(analysis.totals ?? analysis).slice(0, 200),
+  )
+  check('analysis reports handover coverage', analysis.handovers?.covered >= 1, JSON.stringify(analysis.handovers))
+
+  const handoversResponse = await fetch(`${base}/api/handovers`, { headers: adminHeaders })
+  const handovers = await handoversResponse.json()
+  check('handovers are listed over http', handoversResponse.status === 200 && handovers.count >= 1, JSON.stringify(handovers).slice(0, 200))
+
+  const memoryResponse = await fetch(`${base}/api/memory`, { headers: adminHeaders })
+  const memoryList = await memoryResponse.json()
+  check('memory is listed over http', memoryResponse.status === 200 && memoryList.count >= 1, JSON.stringify(memoryList).slice(0, 200))
+
+  const health = await fetch(`${base}/api/health`)
+  check('dashboard health endpoint answers without a token', health.status === 200)
+}
+
 try {
   await client.connect(transport)
 
   const { tools } = await client.listTools()
   const names = tools.map((tool) => tool.name)
-  check('tools listed', names.length >= 19, `got ${names.length}: ${names.join(', ')}`)
-  for (const expected of ['memory_set', 'skill_create', 'fs_write', 'sandbox_exec', 'env_overview']) {
+  check('tools listed', names.length >= 28, `got ${names.length}: ${names.join(', ')}`)
+  for (const expected of [
+    'memory_set',
+    'skill_create',
+    'fs_write',
+    'sandbox_exec',
+    'trace_record',
+    'trace_query',
+    'trace_analyze',
+    'handover_save',
+    'handover_list',
+    'handover_read',
+    'token_create',
+    'token_list',
+    'token_revoke',
+    'env_overview',
+  ]) {
     check(`tool ${expected} present`, names.includes(expected))
   }
 
   const overview = await call('env_overview')
   check('env_overview works', !overview.isError && overview.json?.roots?.workspace === workspace, overview.text.slice(0, 200))
+  check(
+    'env_overview reports the session record',
+    overview.json?.traces?.sessions >= 1 && overview.json?.handovers?.count === 0,
+    JSON.stringify(overview.json?.traces ?? {}),
+  )
 
   const saved = await call('memory_set', { key: 'project/stack', value: 'Bun + Vite + Hono; tests with vitest.', tags: ['project'] })
   check('memory_set', !saved.isError && saved.json?.key === 'project/stack', saved.text.slice(0, 200))
@@ -151,6 +285,88 @@ try {
   const info = await call('sandbox_info')
   check('sandbox_info', !info.isError && info.json?.sandbox === sandbox, info.text.slice(0, 200))
 
+  // --- traces ---
+  const recordedStep = await call('trace_record', { name: 'smoke/external-step', status: 'ok', duration_ms: 42, note: 'recorded by the harness' })
+  check('trace_record accepts a step', !recordedStep.isError && recordedStep.json?.recorded === true, recordedStep.text.slice(0, 200))
+
+  const traced = await call('trace_query', { tool: 'memory_set' })
+  check(
+    'trace_query finds the calls the server recorded itself',
+    !traced.isError && traced.json?.count >= 2 && traced.json?.events?.[0]?.tool === 'memory_set',
+    traced.text.slice(0, 250),
+  )
+
+  const stepEvents = await call('trace_query', { kind: 'custom', limit: 5 })
+  check('trace_query filters by kind', !stepEvents.isError && stepEvents.json?.count >= 1, stepEvents.text.slice(0, 200))
+
+  const analysisTool = await call('trace_analyze', { limit: 500 })
+  check(
+    'trace_analyze aggregates the window',
+    !analysisTool.isError &&
+      analysisTool.json?.totals?.calls >= 10 &&
+      analysisTool.json?.tools?.length >= 3 &&
+      Array.isArray(analysisTool.json?.insights) &&
+      analysisTool.json?.insights.length >= 3,
+    JSON.stringify(analysisTool.json?.totals ?? analysisTool.text).slice(0, 250),
+  )
+
+  // --- handovers ---
+  const handover = await call('handover_save', {
+    title: 'Smoke run',
+    summary: 'The harness exercised every tool group.',
+    done: ['memory', 'files'],
+    next: ['review the dashboard'],
+    artifacts: ['scripts/smoke.mjs'],
+  })
+  check('handover_save creates one', !handover.isError && handover.json?.status === 'created', handover.text.slice(0, 250))
+
+  const handoverAppend = await call('handover_save', {
+    title: 'Smoke run',
+    summary: 'Second pass appended.',
+    next: ['ship it'],
+    mode: 'append',
+  })
+  check(
+    'handover_save append merges lists and summary',
+    !handoverAppend.isError && handoverAppend.json?.status === 'updated' && handoverAppend.json?.counts?.next === 2,
+    handoverAppend.text.slice(0, 250),
+  )
+
+  const handoverList = await call('handover_list')
+  check('handover_list returns it', !handoverList.isError && handoverList.json?.count === 1, handoverList.text.slice(0, 200))
+
+  const handoverRead = await call('handover_read', { id: handover.json?.id })
+  check(
+    'handover_read returns the merged handover',
+    !handoverRead.isError && handoverRead.json?.done?.includes('memory') && handoverRead.json?.summary?.includes('Second pass'),
+    handoverRead.text.slice(0, 250),
+  )
+
+  const handoverMissing = await call('handover_read', { id: 'nope' })
+  check('handover_read on a miss is an error with a hint', handoverMissing.isError && handoverMissing.text.includes('Known handovers'), handoverMissing.text.slice(0, 200))
+
+  // --- tokens ---
+  const createdToken = await call('token_create', { label: 'smoke-bot', scopes: ['traces:read'] })
+  check(
+    'token_create returns a scoped secret once',
+    !createdToken.isError && /^aenv_[0-9a-f]{8}_[0-9a-f]{32}$/.test(createdToken.json?.token ?? '') && createdToken.json?.scopes?.includes('traces:read'),
+    createdToken.text.slice(0, 200),
+  )
+
+  const tokenList = await call('token_list')
+  const tokenListText = tokenList.text
+  check(
+    'token_list never returns the secret or the hash',
+    !tokenList.isError && tokenList.json?.count >= 1 && !tokenListText.includes(createdToken.json?.token ?? 'x') && !tokenListText.includes('"hash"'),
+    tokenListText.slice(0, 200),
+  )
+
+  const revoked = await call('token_revoke', { id: createdToken.json?.id })
+  check('token_revoke disables the token', !revoked.isError && revoked.json?.revoked === true, revoked.text.slice(0, 200))
+
+  const revokedList = await call('token_list')
+  check('revoked tokens are shown as inactive', revokedList.json?.active === 0, revokedList.text.slice(0, 200))
+
   const { resources } = await client.listResources()
   const uris = resources.map((resource) => resource.uri)
   check('resources listed', uris.includes('agentenv://manual') && uris.some((uri) => uri.startsWith('agentenv://memory/')), uris.join(', '))
@@ -166,10 +382,19 @@ try {
 
   const prompt = await client.getPrompt({ name: 'briefing', arguments: { goal: 'ship a release', focus: 'release' } })
   const promptText = prompt.messages.map((message) => (message.content?.type === 'text' ? message.content.text : '')).join('\n')
-  check('briefing prompt mentions memory, skills and rules', promptText.includes('release-checklist') && promptText.includes('Working rules'), promptText.slice(0, 300))
+  check(
+    'briefing prompt mentions skills, handovers and rules',
+    promptText.includes('release-checklist') && promptText.includes('## Handovers') && promptText.includes('Working rules'),
+    promptText.slice(0, 300),
+  )
+
+  await dashboardChecks()
 } catch (error) {
   failures.push(`FAIL harness threw: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)
 } finally {
+  if (uiProcess) {
+    uiProcess.kill('SIGTERM')
+  }
   try {
     await client.close()
   } catch {

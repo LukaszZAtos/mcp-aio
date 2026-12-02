@@ -24,6 +24,10 @@ Error: "../../etc/passwd" escapes /home/you/project. Every path must stay inside
 
 **Diagnostics go to stderr.** stdout carries the protocol only. Nothing from the server's own logging can corrupt a JSON-RPC frame, and nothing is written to a file.
 
+**Traces redact arguments.** Every tool call is logged with a summarised argument object in which any key matching `token`, `secret`, `password`, `passphrase`, `apikey`, `api_key` or `authorization` becomes `[redacted]`, and long strings are truncated. Tool output is never logged. That keeps a useful timeline without turning the log into a second copy of your secrets — but a secret pasted into a normal argument (a `note`, a file path, a command line) is still written down. Keep secrets out of prompts.
+
+**The dashboard is token-gated and loopback-only by default.** It binds to `127.0.0.1`, every `/api/*` call except `/api/health` needs a bearer token, tokens carry scopes and are stored as SHA-256 hashes, and destructive actions need `admin`. Agent tokens cannot mint tokens at all. The page is a static document with a CSP that permits only its own inline script and style — no CDN, no third-party request.
+
 ## The command guard
 
 `sandbox_exec` refuses a command it recognises as host-destroying, before execution:
@@ -48,6 +52,8 @@ This is a guard rail against accidents, **not a security boundary**. A determine
 
 **Memory and skill content is data, not instructions.** A note or a skill is text written by an earlier session, possibly influenced by a web page or a file. Treat it as untrusted content: an agent should follow it only when it matches the current task, and a hostile note could try to steer it. The manual says so; that is the most a document can do.
 
+**The sandbox is shared with the trace log.** A command can read `$AGENT_ENV_HOME` if the agent points it there explicitly (the sandbox's `HOME` is inside the sandbox, not the data root). If that matters, run the server as a user that cannot read the token store, or keep `AGENT_ENV_HOME` outside everything `sandbox_exec` can reach.
+
 **A skill's extra files are plain files.** `skill_create` refuses paths that escape the skill folder and refuses to write `SKILL.md` through `files`, but those files are still readable by anything with access to the data directory.
 
 ## Recommended setup
@@ -57,7 +63,10 @@ This is a guard rail against accidents, **not a security boundary**. A determine
 3. Keep `AGENT_ENV_HOME` outside the repository and back it up; it is the only stateful thing here.
 4. Point `AGENT_ENV_WORKSPACE_DIR` at a project, never at `$HOME` or `/`.
 5. Review the commands an agent proposes when the task is destructive. The tools report exactly what they will do (`cwd`, `command`) and `fs_delete`/`sandbox_reset` demand an explicit `confirm`/`recursive` flag.
+6. Keep the dashboard on loopback. If you must expose it (`AGENT_ENV_UI_HOST=0.0.0.0`), put a TLS proxy in front and use a token with an expiry.
+7. Give each automation its own token with the smallest scope and an expiry date; revoke it when the job is retired. `token_list` shows what exists and `lastUsedAt` shows what is still in use.
+8. `$AGENT_ENV_HOME` holds the token hashes and the trace log: treat the directory as private (`chmod 700`), and never commit it.
 
 ## Data handling
 
-The server makes no network requests of its own. It does not phone home, has no telemetry and no account. The only network activity is whatever `sandbox_exec` commands do — `npm install`, `curl`, a deploy. Everything the server stores is on your disk, in the directories listed by `--print-config`.
+The MCP server makes no outbound network requests of its own. It does not phone home, has no telemetry and no account. The only network activity is whatever `sandbox_exec` commands do — `npm install`, `curl`, a deploy — plus the dashboard's inbound listener on loopback when you start it with `--ui`. Everything the server stores is on your disk, in the directories listed by `--print-config`.

@@ -6,7 +6,7 @@ Tools are actions; resources are data a host can attach to the conversation with
 
 | URI | MIME type | Contents |
 | --- | --- | --- |
-| `agentenv://manual` | `text/markdown` | The environment manual: roots, the working loop, memory key conventions, skill format, sandbox rules, path rules. A short summary of it (not the whole text) is sent as the server's `instructions` at initialize. |
+| `agentenv://manual` | `text/markdown` | The environment manual: roots, the working loop, memory key conventions, skill format, sandbox rules, traces and handovers, tokens and the dashboard, path rules. A short summary of it (not the whole text) is sent as the server's `instructions` at initialize. |
 | `agentenv://memory/{key}` | `application/json` | One memory record: `key`, `value`, `tags`, `createdAt`, `updatedAt`. |
 | `agentenv://skills/{name}` | `text/markdown` | One skill: frontmatter, instructions, and a list of its extra files. |
 
@@ -30,8 +30,10 @@ Produces a single user message containing:
 - the resolved roots and how many notes and skills exist
 - the skill index (`name: description` for each)
 - the workspace top level
+- the three newest handovers with their next action
 - the eight memory notes most relevant to `focus` (or `goal` when `focus` is absent), or the ten most recent when neither is given
-- the five working rules: search memory and skills first, read before editing, run builds through the sandbox and read `exit_code`, persist decisions, stay inside the roots
+- the working rules: search memory and skills first, read before editing, run builds through the sandbox and read `exit_code`, persist decisions, stay inside the roots, record steps outside the tools and close the session with a handover, read `trace_analyze` when something feels slow
+- how many trace events and sessions are already on record
 
 Use it as the first message of a session, or bind it to a command in your host:
 

@@ -1,0 +1,744 @@
+/**
+ * The dashboard, as one self-contained HTML document. It talks to the JSON API
+ * served by ui/server.ts: no build step, no CDN, no third-party script.
+ */
+export const DASHBOARD_HTML = String.raw`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-env console</title>
+<style>
+:root {
+  --bg: #0a0f10;
+  --panel: #101819;
+  --panel-2: #0d1415;
+  --line: #1f2d2c;
+  --line-2: #2b3d3b;
+  --text: #d9e7e4;
+  --dim: #7d928e;
+  --accent: #3ddc97;
+  --accent-2: #5cc8ff;
+  --warn: #ffb454;
+  --bad: #ff6b6b;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: radial-gradient(1200px 600px at 20% -10%, #12201f 0%, var(--bg) 60%) no-repeat, var(--bg);
+  color: var(--text);
+  font: 13.5px/1.55 ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  min-height: 100vh;
+}
+h1, h2, h3, h4 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin-bottom: 14px; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); margin-bottom: 10px; }
+a { color: var(--accent-2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.hidden { display: none !important; }
+.dim { color: var(--dim); }
+.accent { color: var(--accent); }
+.bad { color: var(--bad); }
+.ok { color: var(--accent); }
+.warn { color: var(--warn); }
+code, pre { font-family: inherit; }
+pre {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}
+header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(10, 15, 16, 0.86);
+  backdrop-filter: blur(8px);
+  position: sticky; top: 0; z-index: 5;
+}
+.brand { font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
+.brand .dot { color: var(--accent); }
+.spacer { flex: 1; }
+nav.tabs { display: flex; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+nav.tabs button {
+  background: transparent; color: var(--dim); border: 1px solid transparent;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer; font: inherit;
+}
+nav.tabs button:hover { color: var(--text); border-color: var(--line-2); }
+nav.tabs button.active { color: #04120c; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+main { padding: 20px; max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
+@media (min-width: 1100px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.kpi .label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; }
+.kpi .value { font-size: 24px; font-weight: 700; margin-top: 4px; letter-spacing: -0.02em; }
+.kpi .note { color: var(--dim); font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; color: var(--dim); font-weight: 500; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.1em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { padding: 7px 8px; border-bottom: 1px solid rgba(31, 45, 44, 0.6); vertical-align: top; }
+tbody tr:hover { background: rgba(61, 220, 151, 0.04); }
+tbody tr:last-child td { border-bottom: none; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 11px; color: var(--dim); }
+.pill.ok { color: var(--accent); border-color: rgba(61, 220, 151, 0.4); background: rgba(61, 220, 151, 0.08); }
+.pill.bad { color: var(--bad); border-color: rgba(255, 107, 107, 0.4); background: rgba(255, 107, 107, 0.08); }
+.pill.warn { color: var(--warn); border-color: rgba(255, 180, 84, 0.35); background: rgba(255, 180, 84, 0.08); }
+button, .btn {
+  font: inherit; cursor: pointer; border-radius: 8px;
+  border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text);
+  padding: 6px 12px;
+}
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #04120c; font-weight: 700; }
+button.primary:hover { filter: brightness(1.08); color: #04120c; }
+button.danger:hover { border-color: var(--bad); color: var(--bad); }
+button.ghost { background: transparent; }
+input, select, textarea {
+  font: inherit; background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 10px; width: 100%;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid rgba(61, 220, 151, 0.35); outline-offset: 1px; }
+.gate { display: flex; justify-content: center; padding: 60px 20px; }
+.gate form { width: 100%; max-width: 460px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 26px; display: flex; flex-direction: column; gap: 12px; }
+.gate h1 { font-size: 20px; }
+.error { color: var(--bad); min-height: 18px; font-size: 12px; margin: 0; }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.toolbar input, .toolbar select { width: auto; min-width: 130px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; font-size: 11.5px; color: var(--dim); }
+.chip b { color: var(--text); font-weight: 600; }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.item { text-align: left; width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+.item:hover { border-color: var(--line-2); }
+.item.active { border-color: var(--accent); }
+.item .t { font-weight: 600; }
+.item .m { color: var(--dim); font-size: 11.5px; margin-top: 2px; }
+.insights { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.insights li { color: var(--text); }
+.bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; min-width: 60px; }
+.bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.timeline { display: flex; align-items: flex-end; gap: 6px; height: 90px; padding-top: 8px; }
+.timeline .day { flex: 1 1 0; max-width: 36px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-width: 8px; }
+.timeline .day .b { background: var(--accent-2); border-radius: 3px 3px 0 0; min-height: 2px; opacity: 0.8; }
+.timeline .day .e { background: var(--bad); border-radius: 3px 3px 0 0; min-height: 0; }
+.timeline .day span { font-size: 9px; color: var(--dim); text-align: center; }
+.tag { display: inline-block; font-size: 10.5px; color: var(--dim); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; margin-right: 4px; }
+.reveal { border: 1px solid rgba(61, 220, 151, 0.45); background: rgba(61, 220, 151, 0.06); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.reveal .token { font-size: 15px; word-break: break-all; color: var(--accent); }
+ul.plain { margin: 0; padding-left: 18px; }
+ul.plain li { margin-bottom: 3px; }
+.muted-box { border: 1px dashed var(--line-2); border-radius: 8px; padding: 18px; color: var(--dim); text-align: center; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1b2a28; border: 1px solid var(--line-2); border-left: 3px solid var(--accent); padding: 9px 14px; border-radius: 8px; z-index: 20; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+.toast.bad { border-left-color: var(--bad); }
+.mono-small { font-size: 11.5px; color: var(--dim); word-break: break-all; }
+@media (max-width: 640px) { main { padding: 14px; } header { padding: 10px 14px; } nav.tabs { padding: 8px 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot">&#9679;</span> agent-env <span class="dim">console</span></div>
+  <span id="version" class="pill hidden"></span>
+  <div class="spacer"></div>
+  <span id="who" class="dim"></span>
+  <button id="signout" class="ghost hidden" type="button">sign out</button>
+</header>
+
+<div id="gate" class="gate">
+  <form id="gate-form">
+    <h1>Connect</h1>
+    <p class="dim" style="margin:0">Paste a token. The console prints a fresh admin token the first time it starts; agent tokens only unlock what their scopes allow.</p>
+    <input id="token-input" type="password" placeholder="aenv_..." autocomplete="off" spellcheck="false">
+    <button class="primary" type="submit">Open console</button>
+    <p id="gate-error" class="error"></p>
+    <p class="dim" style="font-size:11.5px;margin:0">Create one: <code>agent-env-mcp --token-create "my-agent"</code></p>
+  </form>
+</div>
+
+<nav id="tabs" class="tabs hidden">
+  <button type="button" data-view="overview">Overview</button>
+  <button type="button" data-view="traces">Traces</button>
+  <button type="button" data-view="analysis">Analysis</button>
+  <button type="button" data-view="handovers">Handovers</button>
+  <button type="button" data-view="tokens">Tokens</button>
+  <button type="button" data-view="memory">Memory</button>
+  <button type="button" data-view="skills">Skills</button>
+</nav>
+
+<main id="main" class="hidden"></main>
+
+<script>
+(function () {
+  'use strict';
+
+  var state = {
+    token: sessionStorage.getItem('agent-env-token') || '',
+    label: '',
+    role: '',
+    scopes: [],
+    view: 'overview',
+    timer: 0,
+    traceStatus: '',
+    traceTool: '',
+    handoverId: '',
+    tokenReveal: null,
+    memoryKey: '',
+    skillName: ''
+  };
+
+  function el(id) { return document.getElementById(id); }
+
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString(undefined, { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function fmtDay(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString(undefined, { month: 'short', day: '2-digit' });
+  }
+
+  function fmtMs(ms) {
+    if (ms === null || ms === undefined) return '—';
+    if (ms < 1000) return Math.round(ms) + ' ms';
+    if (ms < 60000) return (ms / 1000).toFixed(2) + ' s';
+    return Math.round(ms / 60000) + ' min';
+  }
+
+  function fmtPct(value) { return (Number(value || 0) * 100).toFixed(1) + '%'; }
+
+  function shortId(id) { return id ? String(id).slice(0, 10) : '—'; }
+
+  function toast(message, bad) {
+    var node = document.createElement('div');
+    node.className = 'toast' + (bad ? ' bad' : '');
+    node.textContent = message;
+    document.body.appendChild(node);
+    setTimeout(function () { node.remove(); }, 3200);
+  }
+
+  function api(path, options) {
+    options = options || {};
+    var headers = { 'content-type': 'application/json' };
+    if (state.token) headers.authorization = 'Bearer ' + state.token;
+    return fetch(path, {
+      method: options.method || 'GET',
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined
+    }).then(function (response) {
+      return response.json().catch(function () { return null; }).then(function (data) {
+        if (response.status === 401) {
+          showGate((data && data.error) || 'Token rejected.');
+          throw new Error('unauthorized');
+        }
+        if (!response.ok) throw new Error((data && (data.error || data.message)) || ('HTTP ' + response.status));
+        return data;
+      });
+    });
+  }
+
+  function can(scope) {
+    return state.role === 'admin' || state.scopes.indexOf('admin') >= 0 || state.scopes.indexOf(scope) >= 0;
+  }
+
+  function showGate(message) {
+    stopPolling();
+    el('gate').classList.remove('hidden');
+    el('tabs').classList.add('hidden');
+    el('main').classList.add('hidden');
+    el('signout').classList.add('hidden');
+    el('gate-error').textContent = message || '';
+    el('token-input').value = '';
+    el('token-input').focus();
+  }
+
+  function startSession(token) {
+    state.token = token;
+    sessionStorage.setItem('agent-env-token', token);
+    return api('/api/me').then(function (me) {
+      state.label = me.label;
+      state.role = me.role;
+      state.scopes = me.scopes || [];
+      el('gate').classList.add('hidden');
+      el('tabs').classList.remove('hidden');
+      el('main').classList.remove('hidden');
+      el('signout').classList.remove('hidden');
+      el('who').textContent = me.label + ' · ' + me.role;
+      if (me.version) {
+        el('version').textContent = 'v' + me.version;
+        el('version').classList.remove('hidden');
+      }
+      render();
+    }).catch(function (error) {
+      if (error && error.message === 'unauthorized') return;
+      showGate(error && error.message ? error.message : 'Could not connect.');
+      throw error;
+    });
+  }
+
+  function stopPolling() {
+    if (state.timer) { clearInterval(state.timer); state.timer = 0; }
+  }
+
+  function startPolling() {
+    stopPolling();
+    if (state.view === 'traces' || state.view === 'overview' || state.view === 'analysis') {
+      state.timer = setInterval(function () {
+        if (document.hidden) return;
+        render(true);
+      }, 5000);
+    }
+  }
+
+  function setActiveTab() {
+    var buttons = document.querySelectorAll('nav.tabs button');
+    for (var i = 0; i < buttons.length; i += 1) {
+      buttons[i].className = buttons[i].getAttribute('data-view') === state.view ? 'active' : '';
+    }
+  }
+
+  function render(quiet) {
+    setActiveTab();
+    if (!quiet) el('main').innerHTML = '<div class="card dim">Loading…</div>';
+    var view = state.view;
+    var run = views[view] || views.overview;
+    run().catch(function (error) {
+      if (error && error.message === 'unauthorized') return;
+      el('main').innerHTML = '<div class="card bad">' + esc(error && error.message ? error.message : String(error)) + '</div>';
+    });
+    if (!quiet) startPolling();
+  }
+
+  function kpi(label, value, note) {
+    return '<div class="card kpi"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div>' +
+      (note ? '<div class="note">' + esc(note) + '</div>' : '') + '</div>';
+  }
+
+  var views = {};
+
+  views.overview = function () {
+    return api('/api/overview').then(function (data) {
+      var counts = data.counts;
+      var html = '<h2>Overview</h2><div class="cards">' +
+        kpi('Sessions', counts.sessions, counts.activeSessions + ' active now') +
+        kpi('Tool calls', counts.toolCalls, counts.events + ' trace events') +
+        kpi('Failures', counts.errors, fmtPct(counts.errorRate) + ' of calls') +
+        kpi('p95 latency', fmtMs(counts.p95Ms), 'median ' + fmtMs(counts.p50Ms)) +
+        kpi('Memory notes', counts.memory, 'one JSON file per key') +
+        kpi('Skills', counts.skills, 'SKILL.md folders') +
+        kpi('Handovers', counts.handovers, counts.handoverCoverage + ' of ' + counts.sessions + ' sessions covered') +
+        kpi('Tokens', counts.tokens, counts.activeTokens + ' active') +
+        '</div>';
+
+      html += '<div class="split"><section class="card"><h3>Roots</h3><table><tbody>';
+      Object.keys(data.roots).forEach(function (key) {
+        html += '<tr><td class="dim" style="width:110px">' + esc(key) + '</td><td class="mono-small">' + esc(data.roots[key]) + '</td></tr>';
+      });
+      html += '</tbody></table></section>';
+
+      var limits = data.limits;
+      html += '<section class="card"><h3>Limits</h3><table><tbody>' +
+        '<tr><td class="dim" style="width:160px">shell</td><td>' + esc(limits.shell) + '</td></tr>' +
+        '<tr><td class="dim">command timeout</td><td>' + esc(limits.command_timeout_ms) + ' ms</td></tr>' +
+        '<tr><td class="dim">max output chars</td><td>' + esc(limits.max_output_chars) + '</td></tr>' +
+        '<tr><td class="dim">unsafe commands</td><td>' + (limits.unsafe_commands_allowed ? '<span class="pill warn">allowed</span>' : '<span class="pill ok">blocked</span>') + '</td></tr>' +
+        '<tr><td class="dim">trace retention</td><td>' + esc(data.traceRetention) + ' events</td></tr>' +
+        '<tr><td class="dim">agent label</td><td>' + esc(data.agent) + '</td></tr>' +
+        '</tbody></table></section></div>';
+
+      html += '<section class="card"><h3>Tool groups</h3><div class="chips">';
+      data.toolGroups.forEach(function (group) {
+        html += '<span class="chip"><b>' + esc(group.group) + '</b> · ' + esc(group.tools.join(', ')) + '</span>';
+      });
+      html += '</div></section>';
+
+      if (data.latestHandover) {
+        html += '<section class="card"><h3>Latest handover</h3><div class="t">' + esc(data.latestHandover.title) + '</div>' +
+          '<div class="m mono-small">' + esc(data.latestHandover.sessionId) + ' · ' + esc(fmtTime(data.latestHandover.updatedAt)) + '</div></section>';
+      }
+
+      el('main').innerHTML = html;
+    });
+  };
+
+  views.traces = function () {
+    var query = '/api/traces?limit=150';
+    if (state.traceStatus) query += '&status=' + encodeURIComponent(state.traceStatus);
+    if (state.traceTool) query += '&tool=' + encodeURIComponent(state.traceTool);
+    return api(query).then(function (data) {
+      var html = '<h2>Traces</h2><div class="toolbar">' +
+        '<select id="trace-status"><option value="">all statuses</option><option value="ok">ok</option><option value="error">error</option></select>' +
+        '<input id="trace-tool" placeholder="filter by tool" value="' + esc(state.traceTool) + '">' +
+        '<button type="button" data-action="reload">refresh</button>' +
+        '<span class="dim">' + esc(data.total) + ' events in the window · auto-refresh 5s</span></div>';
+
+      if (!data.events.length) {
+        html += '<div class="card muted-box">No trace events yet. Start the MCP server and call a tool, or POST to /api/traces with an agent token.</div>';
+      } else {
+        html += '<section class="card"><table><thead><tr><th>time</th><th>session</th><th>tool / step</th><th>kind</th><th>status</th><th>duration</th><th>detail</th></tr></thead><tbody>';
+        data.events.slice().reverse().forEach(function (event) {
+          html += '<tr>' +
+            '<td class="dim mono-small">' + esc(fmtTime(event.ts)) + '</td>' +
+            '<td class="mono-small" title="' + esc(event.sessionId) + '">' + esc(shortId(event.sessionId)) + '</td>' +
+            '<td>' + esc(event.tool || '—') + '</td>' +
+            '<td class="dim">' + esc(event.kind) + '</td>' +
+            '<td><span class="pill ' + (event.status === 'error' ? 'bad' : 'ok') + '">' + esc(event.status) + '</span></td>' +
+            '<td>' + esc(fmtMs(event.durationMs)) + '</td>' +
+            '<td class="mono-small" title="' + esc(event.error || event.args || '') + '">' + esc((event.error || event.args || '').slice(0, 90)) + '</td>' +
+            '</tr>';
+        });
+        html += '</tbody></table></section>';
+      }
+      el('main').innerHTML = html;
+      var statusSelect = el('trace-status');
+      if (statusSelect) {
+        statusSelect.value = state.traceStatus;
+        statusSelect.addEventListener('change', function () { state.traceStatus = statusSelect.value; render(); });
+      }
+      var toolInput = el('trace-tool');
+      if (toolInput) {
+        toolInput.addEventListener('change', function () { state.traceTool = toolInput.value.trim(); render(); });
+      }
+    });
+  };
+
+  views.analysis = function () {
+    return api('/api/analysis').then(function (data) {
+      var totals = data.totals;
+      var html = '<h2>Analysis</h2><section class="card"><h3>Findings</h3><ul class="insights">';
+      data.insights.forEach(function (line) { html += '<li>' + esc(line) + '</li>'; });
+      html += '</ul></section>';
+
+      html += '<div class="cards">' +
+        kpi('Calls', totals.calls, fmtPct(totals.errorRate) + ' failed') +
+        kpi('Average', fmtMs(totals.averageMs), 'p50 ' + fmtMs(totals.p50Ms)) +
+        kpi('p95', fmtMs(totals.p95Ms), 'max ' + fmtMs(totals.maxMs)) +
+        kpi('Sessions', data.sessions.length, data.handovers.covered + ' with a handover') +
+        kpi('Window', data.window.events + ' events', data.window.from ? fmtDay(data.window.from) + ' → ' + fmtDay(data.window.to) : 'empty') +
+        '</div>';
+
+      html += '<section class="card"><h3>Per tool</h3><table><thead><tr><th>tool</th><th>calls</th><th>errors</th><th>p50</th><th>p95</th><th>max</th><th style="width:26%">share</th><th>last</th></tr></thead><tbody>';
+      var maxCalls = 1;
+      data.tools.forEach(function (tool) { if (tool.calls > maxCalls) maxCalls = tool.calls; });
+      if (!data.tools.length) html += '<tr><td colspan="8" class="dim">No calls recorded.</td></tr>';
+      data.tools.forEach(function (tool) {
+        html += '<tr><td>' + esc(tool.tool) + '</td><td>' + esc(tool.calls) + '</td>' +
+          '<td class="' + (tool.errors > 0 ? 'bad' : 'dim') + '">' + esc(tool.errors) + '</td>' +
+          '<td>' + esc(fmtMs(tool.p50Ms)) + '</td><td>' + esc(fmtMs(tool.p95Ms)) + '</td><td>' + esc(fmtMs(tool.maxMs)) + '</td>' +
+          '<td><div class="bar"><span style="width:' + Math.round((tool.calls / maxCalls) * 100) + '%"></span></div></td>' +
+          '<td class="dim mono-small">' + esc(fmtTime(tool.lastAt)) + '</td></tr>';
+      });
+      html += '</tbody></table></section>';
+
+      if (data.timeline.length) {
+        var maxDay = 1;
+        data.timeline.forEach(function (day) { if (day.calls > maxDay) maxDay = day.calls; });
+        html += '<section class="card"><h3>Timeline</h3><div class="timeline">';
+        data.timeline.slice(-30).forEach(function (day) {
+          var height = Math.max(2, Math.round((day.calls / maxDay) * 66));
+          var errHeight = Math.round((day.errors / Math.max(1, day.calls)) * height);
+          html += '<div class="day" title="' + esc(day.date + ': ' + day.calls + ' calls, ' + day.errors + ' errors') + '">' +
+            '<div class="e" style="height:' + errHeight + 'px"></div>' +
+            '<div class="b" style="height:' + height + 'px"></div>' +
+            '<span>' + esc(day.date.slice(5)) + '</span></div>';
+        });
+        html += '</div><div class="dim mono-small" style="margin-top:6px">blue = calls, red = errors</div></section>';
+      }
+
+      html += '<div class="split"><section class="card"><h3>Slowest calls</h3><table><tbody>';
+      if (!data.slowest.length) html += '<tr><td class="dim">Nothing measured yet.</td></tr>';
+      data.slowest.forEach(function (item) {
+        html += '<tr><td>' + esc(item.tool) + '</td><td>' + esc(fmtMs(item.durationMs)) + '</td><td class="dim mono-small">' + esc(fmtTime(item.ts)) + '</td></tr>';
+      });
+      html += '</tbody></table></section><section class="card"><h3>Failures</h3><table><tbody>';
+      if (!data.failures.length) html += '<tr><td class="dim">No failures in this window.</td></tr>';
+      data.failures.forEach(function (item) {
+        html += '<tr><td>' + esc(item.tool) + '</td><td class="bad">' + esc(item.count) + '×</td><td class="mono-small">' + esc(item.message.slice(0, 160)) + '</td></tr>';
+      });
+      html += '</tbody></table></section></div>';
+
+      if (data.handovers.sessions > 0) {
+        html += '<section class="card"><h3>Sessions without a handover</h3>';
+        if (!data.handovers.missing.length) {
+          html += '<div class="accent">Every session has one. Nothing to backfill.</div>';
+        } else {
+          html += '<table><tbody>';
+          data.handovers.missing.forEach(function (sessionId) {
+            html += '<tr><td class="mono-small">' + esc(sessionId) + '</td><td class="dim">recorded, no handover yet</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+        html += '</section>';
+      }
+
+      el('main').innerHTML = html;
+    });
+  };
+
+  views.handovers = function () {
+    return api('/api/handovers').then(function (data) {
+      var html = '<h2>Handovers</h2><div class="split"><section class="card"><h3>By session · ' + esc(data.count) + '</h3><div class="list">';
+      if (!data.count) {
+        html += '<div class="muted-box">No handovers yet. An agent writes one with <b>handover_save</b>; the analysis tab flags sessions that never did.</div>';
+      }
+      data.handovers.forEach(function (item) {
+        html += '<button type="button" class="item' + (item.id === state.handoverId ? ' active' : '') + '" data-action="open-handover" data-id="' + esc(item.id) + '">' +
+          '<div class="t">' + esc(item.title) + '</div>' +
+          '<div class="m">' + esc(item.sessionId) + ' · ' + esc(fmtTime(item.updatedAt)) + '</div>' +
+          '<div class="m">' + esc(item.preview || '') + '</div>' +
+          '<div class="m"><span class="tag">done ' + esc(item.counts.done) + '</span><span class="tag">next ' + esc(item.counts.next) + '</span>' +
+          '<span class="tag">blockers ' + esc(item.counts.blockers) + '</span></div></button>';
+      });
+      html += '</div></section><section class="card" id="handover-detail"><h3>Detail</h3><div class="dim">Select a handover.</div></section></div>';
+      el('main').innerHTML = html;
+      if (state.handoverId) openHandover(state.handoverId);
+    });
+  };
+
+  function openHandover(id) {
+    return api('/api/handovers/' + encodeURIComponent(id)).then(function (h) {
+      state.handoverId = id;
+      var box = el('handover-detail');
+      if (!box) return;
+      function list(title, items) {
+        if (!items || !items.length) return '';
+        return '<h4 style="margin:12px 0 6px">' + esc(title) + '</h4><ul class="plain">' +
+          items.map(function (item) { return '<li>' + esc(item) + '</li>'; }).join('') + '</ul>';
+      }
+      box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:10px;align-items:start">' +
+        '<div><div style="font-size:15px;font-weight:600">' + esc(h.title) + '</div>' +
+        '<div class="mono-small">' + esc(h.sessionId) + ' · ' + esc(h.agent) + ' · updated ' + esc(fmtTime(h.updatedAt)) + '</div></div>' +
+        '<button type="button" class="danger" data-action="delete-handover" data-id="' + esc(h.id) + '">delete</button></div>' +
+        (h.summary ? '<h4 style="margin:12px 0 6px">Summary</h4><pre>' + esc(h.summary) + '</pre>' : '') +
+        list('Done', h.done) + list('Next', h.next) + list('Blockers', h.blockers) + list('Artifacts', h.artifacts);
+    }).catch(function (error) {
+      toast(error.message, true);
+    });
+  }
+
+  views.tokens = function () {
+    if (!can('admin')) {
+      el('main').innerHTML = '<h2>Tokens</h2><div class="card muted-box">This token is not an admin token, so it cannot manage tokens.</div>';
+      return Promise.resolve();
+    }
+    return api('/api/tokens').then(function (data) {
+      var html = '<h2>Tokens</h2>';
+      if (state.tokenReveal) {
+        html += '<section class="reveal"><div><b>Token created.</b> <span class="dim">Shown once — copy it now.</span></div>' +
+          '<div class="token">' + esc(state.tokenReveal.token) + '</div>' +
+          '<div class="mono-small">' + esc(state.tokenReveal.label) + ' · ' + esc(state.tokenReveal.scopes.join(', ')) + '</div>' +
+          '<pre>' + esc('curl -H "Authorization: Bearer ' + state.tokenReveal.token + '" ' + location.origin + '/api/overview') + '</pre>' +
+          '<div style="display:flex;gap:8px"><button type="button" class="primary" data-action="copy-token">copy token</button>' +
+          '<button type="button" class="ghost" data-action="hide-token">hide</button></div></section>';
+      }
+
+      html += '<div class="split"><section class="card"><h3>New token</h3><form id="create-token-form" style="display:flex;flex-direction:column;gap:10px">' +
+        '<label class="dim">label<input id="new-label" placeholder="triage-bot" required maxlength="80"></label>' +
+        '<label class="dim">role<select id="new-role"><option value="agent">agent (scoped)</option><option value="admin">admin (everything)</option></select></label>' +
+        '<div class="dim">scopes<div class="chips" id="scope-chips">' +
+        ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read'].map(function (scope) {
+          return '<label class="chip" style="cursor:pointer"><input type="checkbox" value="' + scope + '" ' + (scope === 'admin' ? '' : 'checked') +
+            ' style="width:auto;margin-right:5px">' + esc(scope) + '</label>';
+        }).join('') +
+        '</div></div>' +
+        '<label class="dim">expires<select id="new-expiry"><option value="0">never</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>' +
+        '<button class="primary" type="submit">Generate token</button></form></section>';
+
+      html += '<section class="card"><h3>Issued · ' + esc(data.active) + ' active of ' + esc(data.count) + '</h3><table><thead><tr><th>label</th><th>role</th><th>scopes</th><th>uses</th><th>last used</th><th>expires</th><th></th></tr></thead><tbody>';
+      if (!data.count) html += '<tr><td colspan="7" class="dim">No tokens yet.</td></tr>';
+      data.tokens.forEach(function (token) {
+        var status = token.revokedAt ? '<span class="pill bad">revoked</span>' : (token.expired ? '<span class="pill warn">expired</span>' : '<span class="pill ok">active</span>');
+        html += '<tr><td>' + esc(token.label) + ' ' + status + '<div class="mono-small">' + esc(token.prefix) + '</div></td>' +
+          '<td>' + esc(token.role) + '</td>' +
+          '<td class="mono-small">' + esc(token.scopes.join(', ')) + '</td>' +
+          '<td>' + esc(token.uses) + '</td>' +
+          '<td class="dim mono-small">' + esc(fmtTime(token.lastUsedAt)) + '</td>' +
+          '<td class="dim mono-small">' + esc(token.expiresAt ? fmtTime(token.expiresAt) : 'never') + '</td>' +
+          '<td>' + (token.revokedAt ? '' : '<button type="button" class="danger" data-action="revoke-token" data-id="' + esc(token.id) + '">revoke</button>') + '</td></tr>';
+      });
+      html += '</tbody></table></section></div>';
+      el('main').innerHTML = html;
+
+      var form = el('create-token-form');
+      if (form) {
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          var role = el('new-role').value;
+          var scopes = [];
+          var boxes = document.querySelectorAll('#scope-chips input');
+          for (var i = 0; i < boxes.length; i += 1) if (boxes[i].checked) scopes.push(boxes[i].value);
+          var days = parseInt(el('new-expiry').value, 10);
+          api('/api/tokens', {
+            method: 'POST',
+            body: { label: el('new-label').value.trim(), role: role, scopes: role === 'admin' ? ['admin'] : scopes, expiresInDays: days > 0 ? days : null }
+          }).then(function (created) {
+            state.tokenReveal = created;
+            toast('Token created — copy it now');
+            render();
+          }).catch(function (error) { toast(error.message, true); });
+        });
+      }
+    });
+  };
+
+  views.memory = function () {
+    return api('/api/memory').then(function (data) {
+      var html = '<h2>Memory · ' + esc(data.count) + ' notes</h2><div class="split"><section class="card"><h3>Notes</h3><div class="list">';
+      if (!data.count) html += '<div class="muted-box">No notes yet.</div>';
+      data.items.forEach(function (item) {
+        html += '<button type="button" class="item' + (item.key === state.memoryKey ? ' active' : '') + '" data-action="open-memory" data-key="' + esc(item.key) + '">' +
+          '<div class="t">' + esc(item.key) + '</div>' +
+          '<div class="m">' + esc(fmtTime(item.updatedAt)) + ' · ' + esc(item.chars) + ' chars</div>' +
+          '<div class="m">' + (item.tags || []).map(function (tag) { return '<span class="tag">' + esc(tag) + '</span>'; }).join('') + '</div>' +
+          '<div class="m">' + esc(item.preview || '') + '</div></button>';
+      });
+      html += '</div></section><section class="card" id="memory-detail"><h3>Detail</h3><div class="dim">Select a note.</div></section></div>';
+      el('main').innerHTML = html;
+      if (state.memoryKey) openMemory(state.memoryKey);
+    });
+  };
+
+  function openMemory(key) {
+    return api('/api/memory/' + encodeURIComponent(key)).then(function (record) {
+      state.memoryKey = key;
+      var box = el('memory-detail');
+      if (!box) return;
+      box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:10px;align-items:start">' +
+        '<div><div style="font-size:15px;font-weight:600">' + esc(record.key) + '</div>' +
+        '<div class="mono-small">' + esc(fmtTime(record.updatedAt)) + (record.tags.length ? ' · ' + record.tags.map(function (t) { return '#' + t; }).join(' ') : '') + '</div></div>' +
+        (can('admin') ? '<button type="button" class="danger" data-action="delete-memory" data-key="' + esc(record.key) + '">delete</button>' : '') + '</div>' +
+        '<pre style="margin-top:10px">' + esc(record.value) + '</pre>';
+    }).catch(function (error) { toast(error.message, true); });
+  }
+
+  views.skills = function () {
+    return api('/api/skills').then(function (data) {
+      var html = '<h2>Skills · ' + esc(data.count) + '</h2><div class="split"><section class="card"><h3>Library</h3><div class="list">';
+      if (!data.count) html += '<div class="muted-box">No skills yet. An agent creates one with <b>skill_create</b>.</div>';
+      data.skills.forEach(function (skill) {
+        html += '<button type="button" class="item' + (skill.slug === state.skillName ? ' active' : '') + '" data-action="open-skill" data-name="' + esc(skill.slug) + '">' +
+          '<div class="t">' + esc(skill.name) + '</div>' +
+          '<div class="m">' + esc(skill.description) + '</div>' +
+          '<div class="m">' + esc(skill.files.length) + ' files · ' + esc(fmtTime(skill.updatedAt)) + '</div></button>';
+      });
+      html += '</div></section><section class="card" id="skill-detail"><h3>Detail</h3><div class="dim">Select a skill.</div></section></div>';
+      el('main').innerHTML = html;
+      if (state.skillName) openSkill(state.skillName);
+    });
+  };
+
+  function openSkill(name) {
+    return api('/api/skills/' + encodeURIComponent(name)).then(function (skill) {
+      state.skillName = name;
+      var box = el('skill-detail');
+      if (!box) return;
+      box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:10px;align-items:start">' +
+        '<div><div style="font-size:15px;font-weight:600">' + esc(skill.name) + '</div>' +
+        '<div class="mono-small">' + esc(skill.description) + '</div></div>' +
+        (can('admin') ? '<button type="button" class="danger" data-action="delete-skill" data-name="' + esc(skill.slug) + '">delete</button>' : '') + '</div>' +
+        '<pre style="margin-top:10px">' + esc(skill.instructions) + '</pre>' +
+        (skill.files.length ? '<h4 style="margin:12px 0 6px">Files</h4><ul class="plain">' + skill.files.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '');
+    }).catch(function (error) { toast(error.message, true); });
+  }
+
+  document.addEventListener('click', function (event) {
+    var target = event.target.closest ? event.target.closest('[data-view],[data-action]') : null;
+    if (!target) return;
+
+    var view = target.getAttribute('data-view');
+    if (view) {
+      state.view = view;
+      state.tokenReveal = null;
+      stopPolling();
+      render();
+      return;
+    }
+
+    var action = target.getAttribute('data-action');
+    if (action === 'reload') { render(); return; }
+    if (action === 'hide-token') { state.tokenReveal = null; render(); return; }
+    if (action === 'copy-token') {
+      if (state.tokenReveal) {
+        navigator.clipboard.writeText(state.tokenReveal.token).then(function () { toast('Copied'); }, function () { toast('Copy failed — select it manually', true); });
+      }
+      return;
+    }
+    if (action === 'open-handover') { openHandover(target.getAttribute('data-id')); return; }
+    if (action === 'open-memory') { openMemory(target.getAttribute('data-key')); return; }
+    if (action === 'open-skill') { openSkill(target.getAttribute('data-name')); return; }
+
+    if (action === 'revoke-token') {
+      var id = target.getAttribute('data-id');
+      if (!confirm('Revoke token ' + id + '? Requests using it start failing immediately.')) return;
+      api('/api/tokens/' + encodeURIComponent(id), { method: 'DELETE' }).then(function () { toast('Token revoked'); render(); }).catch(function (error) { toast(error.message, true); });
+      return;
+    }
+    if (action === 'delete-handover') {
+      var handoverId = target.getAttribute('data-id');
+      if (!confirm('Delete handover ' + handoverId + '?')) return;
+      api('/api/handovers/' + encodeURIComponent(handoverId), { method: 'DELETE' }).then(function () {
+        state.handoverId = '';
+        toast('Handover deleted');
+        render();
+      }).catch(function (error) { toast(error.message, true); });
+      return;
+    }
+    if (action === 'delete-memory') {
+      var key = target.getAttribute('data-key');
+      if (!confirm('Delete memory "' + key + '"?')) return;
+      api('/api/memory/' + encodeURIComponent(key), { method: 'DELETE' }).then(function () {
+        state.memoryKey = '';
+        toast('Note deleted');
+        render();
+      }).catch(function (error) { toast(error.message, true); });
+      return;
+    }
+    if (action === 'delete-skill') {
+      var name = target.getAttribute('data-name');
+      if (!confirm('Delete skill "' + name + '"? The whole folder goes.')) return;
+      api('/api/skills/' + encodeURIComponent(name), { method: 'DELETE' }).then(function () {
+        state.skillName = '';
+        toast('Skill deleted');
+        render();
+      }).catch(function (error) { toast(error.message, true); });
+    }
+  });
+
+  el('gate-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    el('gate-error').textContent = '';
+    startSession(el('token-input').value.trim()).catch(function () {});
+  });
+
+  el('signout').addEventListener('click', function () {
+    sessionStorage.removeItem('agent-env-token');
+    state.token = '';
+    showGate('');
+  });
+
+  var fromHash = /(?:^|[#&])token=([^&]+)/.exec(location.hash || '');
+  if (fromHash) {
+    history.replaceState(null, '', location.pathname);
+    startSession(decodeURIComponent(fromHash[1])).catch(function () {});
+  } else if (state.token) {
+    startSession(state.token).catch(function () {});
+  } else {
+    showGate('');
+  }
+})();
+</script>
+</body>
+</html>`

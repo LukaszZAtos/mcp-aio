@@ -1,8 +1,8 @@
 # Getting started
 
-Ten minutes from a packed tarball to an agent that remembers.
+Ten minutes from a packed tarball to an agent that remembers — and a dashboard that shows what it did.
 
-Every command in steps 2–4 was run against the packed tarball, installed in an empty directory outside this repository.
+Every command in steps 2–5 was run against the packed tarball, installed in an empty directory outside this repository.
 
 ## 1. Requirements
 
@@ -18,7 +18,7 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (47 files, ~52 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
+`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (66 files, ~104 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
 
 ## 3. Install it in a clean folder
 
@@ -39,9 +39,11 @@ cd /opt/agent-env
 ./node_modules/.bin/agent-env-mcp --help
 ./node_modules/.bin/agent-env-mcp --print-config
 ./node_modules/.bin/agent-env-mcp --print-host-config all
+./node_modules/.bin/agent-env-mcp --token-create "my-agent"
+./node_modules/.bin/agent-env-mcp --token-list
 ```
 
-Expected: `agent-env 0.1.0`, the usage text, the resolved roots (pointing at `/opt/agent-env/.agent-env`), and registration snippets for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON.
+Expected: `agent-env 0.1.0`, the usage text, the resolved roots (pointing at `/opt/agent-env/.agent-env`), registration snippets for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, and one token shown once (then listed by id and prefix, never by secret).
 
 `npx --no-install agent-env-mcp --version` works from that folder too, because the package declares a `bin`.
 
@@ -49,17 +51,35 @@ Expected: `agent-env 0.1.0`, the usage text, the resolved roots (pointing at `/o
 
 ```sh
 cd agent-env-mcp-server
-npm test        # build + 33 end-to-end checks over stdio
+npm test        # build + 68 end-to-end checks over stdio and HTTP
 ```
 
-`npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
+`npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
 
 ```sh
 AGENT_ENV_MCP_BIN=/opt/agent-env/node_modules/agent-env-mcp-server/dist/index.js \
   node scripts/smoke.mjs
 ```
 
-## 5. Point it at your project
+## 5. Start the dashboard
+
+```sh
+cd /opt/agent-env
+./node_modules/.bin/agent-env-mcp --ui
+```
+
+Open `http://127.0.0.1:4319`. The first start prints an admin token once; paste it into the page. Tokens are stored hashed, so that is the only chance to copy it.
+
+```
+agent-env console 0.1.0
+  url        http://127.0.0.1:4319
+  admin      created now, shown once below
+  token      aenv_1a2b3c4d_5e6f…
+```
+
+The console reads the same files the MCP server writes, so it works while a session is running: overview, live traces, analysis, handovers, tokens, memory and skills. `--port 5000` moves it, `--host 0.0.0.0` exposes it (only behind your own proxy). Details: [Dashboard](dashboard.md).
+
+## 6. Point it at your project
 
 The server needs two things: where your project lives, and where it keeps its own data. Both are environment variables with defaults:
 
@@ -70,7 +90,7 @@ The server needs two things: where your project lives, and where it keeps its ow
 
 Most people want `AGENT_ENV_HOME` outside the project (so it survives `git clean`) and `AGENT_ENV_WORKSPACE_DIR` on the project. `--print-host-config` writes both into the snippet it prints, resolved to absolute paths.
 
-## 6. Register with your host
+## 7. Register with your host
 
 Print the exact snippet for yours:
 
@@ -90,9 +110,9 @@ claude mcp add agent-env -- node /opt/agent-env/node_modules/agent-env-mcp-serve
 
 Then restart the host (or reload its window) and check that `agent-env` appears in its MCP server list. Details per host: [Integrations](integrations.md).
 
-## 7. First session
+## 8. First session
 
-In a fresh chat, ask the agent to run `env_overview`. It returns the four roots, what memory and skills already exist, the workspace top level and the active limits.
+In a fresh chat, ask the agent to run `env_overview`. It returns the resolved roots, what memory, skills, handovers and traces already exist, the workspace top level and the active limits.
 
 Then walk through the loop this server exists for:
 
@@ -106,8 +126,10 @@ Then walk through the loop this server exists for:
    → `fs_read`, then `fs_edit` with an exact anchor.
 5. **Run it.** "Run the tests."
    → `sandbox_exec {command: "npm test", workdir: "workspace"}`
+6. **Close the loop.** "Before you stop, write a handover."
+   → `handover_save {title, summary, done, next, blockers}`; the next session opens with it, and the dashboard shows it next to the traces of every call that produced it.
 
-## 8. Where the data lands
+## 9. Where the data lands
 
 With the defaults, after those steps:
 
@@ -116,12 +138,16 @@ With the defaults, after those steps:
   memory/project-stack.json
   skills/release-checklist/SKILL.md
   sandbox/
+  traces/events.jsonl            # every tool call, one JSON line each
+  handovers/s_mx6inl_9a1b2c.json # the session handover
+  tokens.json                    # hashes and scopes, never the secrets
 ```
 
 Plain JSON and Markdown. Back it up with `tar`, read it with `cat`, delete it with `rm`. Nothing is hidden in a database.
 
 ## Next
 
+- [Dashboard](dashboard.md) — the console, tokens, traces, handovers and the HTTP API
 - [Configuration](configuration.md) — every variable and how to keep one memory across several projects
-- [Tool reference](tools.md) — the full contract of each of the 19 tools
+- [Tool reference](tools.md) — the full contract of each of the 28 tools
 - [Security](security.md) — read this before pointing the sandbox at anything important

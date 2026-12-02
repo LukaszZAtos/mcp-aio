@@ -10,11 +10,19 @@ Everything is an environment variable. Nothing else is read: no config file, no 
 | `AGENT_ENV_MEMORY_DIR` | `$AGENT_ENV_HOME/memory` | path | Where memory notes live (one JSON file per key). |
 | `AGENT_ENV_SKILLS_DIR` | `$AGENT_ENV_HOME/skills` | path | Where skills live (one folder per skill). |
 | `AGENT_ENV_SANDBOX_DIR` | `$AGENT_ENV_HOME/sandbox` | path | Scratch space and the default `cwd` for `sandbox_exec`. |
+| `AGENT_ENV_TRACES_DIR` | `$AGENT_ENV_HOME/traces` | path | Trace log directory (`events.jsonl`). |
+| `AGENT_ENV_HANDOVERS_DIR` | `$AGENT_ENV_HOME/handovers` | path | One JSON handover per session. |
+| `AGENT_ENV_TOKENS_FILE` | `$AGENT_ENV_HOME/tokens.json` | path | Token metadata; only SHA-256 hashes are stored. |
+| `AGENT_ENV_TRACE_RETENTION` | `5000` | 100–100000 | How many trace events are kept; older ones are dropped on the next read. |
+| `AGENT_ENV_AGENT_LABEL` | `local` | string | Name written into every trace event, e.g. `laptop` or `ci`. |
 | `AGENT_ENV_WORKSPACE_DIR` | current directory | path | The project the `fs_*` tools work on. |
 | `AGENT_ENV_SHELL` | `bash`, `powershell.exe` on Windows | executable | Shell used by `sandbox_exec`. |
 | `AGENT_ENV_COMMAND_TIMEOUT_MS` | `30000` | 1000–300000 | Default timeout for a command. A tool call may ask for less, never more than 300000. |
 | `AGENT_ENV_MAX_OUTPUT_CHARS` | `20000` | 2000–200000 | Cap on text returned by a single tool result. Longer output keeps its head and tail and says how much was cut. |
 | `AGENT_ENV_ALLOW_UNSAFE_COMMANDS` | unset | `1`/`true`/`yes`/`on` | Lifts the destructive-command guard. Leave it unset. |
+| `AGENT_ENV_UI_HOST` | `127.0.0.1` | address | Dashboard bind address. Loopback unless you mean to expose it. |
+| `AGENT_ENV_UI_PORT` | `4319` | 0–65535 | Dashboard port. `0` picks a free one and prints it. |
+| `AGENT_ENV_UI_TOKEN` | unset | string | One fixed dashboard admin token, for containers and CI. Not written to disk; `--print-config` shows `[set]`. |
 
 Relative paths are resolved against the server's working directory, which is the host's project directory. `--print-config` prints every value after resolution:
 
@@ -30,6 +38,14 @@ AGENT_ENV_HOME=~/agent-env node dist/index.js --print-config
   "memoryDir": "/home/you/agent-env/memory",
   "skillsDir": "/home/you/agent-env/skills",
   "sandboxDir": "/home/you/agent-env/sandbox",
+  "tracesDir": "/home/you/agent-env/traces",
+  "handoversDir": "/home/you/agent-env/handovers",
+  "tokensFile": "/home/you/agent-env/tokens.json",
+  "traceRetention": 5000,
+  "agentLabel": "local",
+  "uiHost": "127.0.0.1",
+  "uiPort": 4319,
+  "uiToken": "",
   "workspaceDir": "/home/you/project",
   "shell": "bash",
   "commandTimeoutMs": 30000,
@@ -53,6 +69,11 @@ $AGENT_ENV_HOME/
   sandbox/
     .tmp/                        # TMPDIR for commands
     build/                       # whatever the agent put here
+  traces/
+    events.jsonl                 # one JSON event per line, append-only
+  handovers/
+    s_mx6inl_9a1b2c.json         # {id, sessionId, agent, title, summary, done, next, blockers, artifacts}
+  tokens.json                    # {version, tokens: [{id, label, role, scopes, prefix, hash, …}]}
 ```
 
 `$AGENT_ENV_WORKSPACE_DIR` is your code, untouched otherwise. The sandbox never writes into the workspace unless a command asks it to with an explicit path.
@@ -88,6 +109,49 @@ updated: 2026-01-01T00:00:00.000Z
 ```
 
 Extra files passed to `skill_create` are written next to `SKILL.md` and listed by `skill_read`.
+
+### Trace event format
+
+```json
+{
+  "id": "tr_mx6inla31539b7",
+  "ts": "2026-12-02T19:25:58.011Z",
+  "sessionId": "s_mx6inl_9a1b2c",
+  "agent": "local",
+  "kind": "tool",
+  "tool": "fs_edit",
+  "status": "ok",
+  "durationMs": 12,
+  "args": "{\"path\":\"src/app.ts\",…}"
+}
+```
+
+`kind` is `session-start`, `session-end`, `tool` or `custom`. Anything whose argument key looks like a secret (`token`, `secret`, `password`, `authorization`, …) is stored as `[redacted]`; tool output is never stored. A truncated last line (the process was killed mid-write) is skipped on read.
+
+### Token store format
+
+```json
+{
+  "version": 1,
+  "tokens": [
+    {
+      "id": "1a2b3c4d",
+      "label": "triage-bot",
+      "role": "agent",
+      "scopes": ["traces:read", "handovers:write"],
+      "prefix": "aenv_1a2b3c4d",
+      "hash": "9f2c…",
+      "createdAt": "2026-12-02T19:20:00.000Z",
+      "expiresAt": null,
+      "lastUsedAt": "2026-12-02T20:02:11.000Z",
+      "uses": 14,
+      "revokedAt": null
+    }
+  ]
+}
+```
+
+The secret itself is never written. Deleting the file revokes every token at once.
 
 ## Common setups
 

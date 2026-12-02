@@ -6,25 +6,41 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { config } from './config.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
 import { ensureDir } from './lib/fsx.js'
+import { installToolTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
+import { HandoverStore } from './store/handovers.js'
 import { MemoryStore } from './store/memory.js'
 import { SkillStore } from './store/skills.js'
+import { SCOPES, TokenStore, type Scope } from './store/tokens.js'
+import { TraceStore } from './store/traces.js'
 import { registerEnvTools } from './tools/env.js'
+import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
 import { registerSandboxTools } from './tools/sandbox.js'
 import { registerSkillTools } from './tools/skills.js'
+import { newSessionId, registerTraceTools } from './tools/telemetry.js'
+import { registerTokenTools } from './tools/tokens.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
+import { startUi } from './ui/server.js'
 
 const HELP = `agent-env ${config.version} - an MCP environment for an AI agent
 
 Usage:
-  agent-env-mcp                     start the server on stdio (how MCP hosts run it)
+  agent-env-mcp                     start the MCP server on stdio (how hosts run it)
+  agent-env-mcp --ui                start the dashboard (tokens, traces, handovers)
+                                    --port 4319  --host 127.0.0.1
   agent-env-mcp --print-config      print the resolved roots and limits, then exit
   agent-env-mcp --print-host-config print a ready-to-paste host registration
                                     add a host: claude-code, claude-desktop, cursor,
                                     vscode, json, all (default all)
+  agent-env-mcp --token-create LABEL
+                                    mint an agent token for the dashboard API
+                                    --scopes traces:read,traces:write  --expires-days 30
+                                    --role admin for an admin token
+  agent-env-mcp --token-list        list tokens (never the secret)
+  agent-env-mcp --token-revoke ID   disable a token now
   agent-env-mcp --help              this text
   agent-env-mcp --version           the version
 
@@ -33,73 +49,251 @@ Environment:
   AGENT_ENV_MEMORY_DIR            memory notes (default $AGENT_ENV_HOME/memory)
   AGENT_ENV_SKILLS_DIR            skills (default $AGENT_ENV_HOME/skills)
   AGENT_ENV_SANDBOX_DIR           command sandbox (default $AGENT_ENV_HOME/sandbox)
+  AGENT_ENV_TRACES_DIR            trace log (default $AGENT_ENV_HOME/traces)
+  AGENT_ENV_HANDOVERS_DIR         session handovers (default $AGENT_ENV_HOME/handovers)
+  AGENT_ENV_TOKENS_FILE           token store (default $AGENT_ENV_HOME/tokens.json)
+  AGENT_ENV_TRACE_RETENTION       trace events kept (default 5000)
   AGENT_ENV_WORKSPACE_DIR         project the fs_* tools work on (default: current directory)
+  AGENT_ENV_AGENT_LABEL           label written into every trace (default local)
   AGENT_ENV_SHELL                 shell for sandbox_exec (default bash, powershell on Windows)
   AGENT_ENV_COMMAND_TIMEOUT_MS    default command timeout, 1000-300000 (default 30000)
   AGENT_ENV_MAX_OUTPUT_CHARS      output cap returned by tools (default 20000)
   AGENT_ENV_ALLOW_UNSAFE_COMMANDS 1 to lift the destructive-command guard
+  AGENT_ENV_UI_HOST               dashboard bind address (default 127.0.0.1)
+  AGENT_ENV_UI_PORT               dashboard port (default 4319, 0 picks a free one)
+  AGENT_ENV_UI_TOKEN              fixed dashboard admin token (for CI; unset locally)
 
-Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), env_overview.
+Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (3),
+       handover_* (3), token_* (3), env_overview. 28 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
 Hosts: run --print-host-config to get the exact snippet for ${HOSTS.join(', ')}.
-Docs: see docs/ in the package (getting started, configuration, tools, security).
+Docs: see docs/ in the package (getting started, configuration, dashboard, tools, security).
 `
 
-async function bootstrap(): Promise<void> {
-  const arg = process.argv[2]
-  if (arg === '--help' || arg === '-h') {
-    process.stdout.write(HELP)
-    return
-  }
-  if (arg === '--version' || arg === '-v') {
-    process.stdout.write(`${config.name} ${config.version}\n`)
-    return
-  }
-  if (arg === '--print-config') {
-    process.stdout.write(`${JSON.stringify(config, null, 2)}\n`)
-    return
-  }
-  if (arg === '--print-host-config') {
-    const host = process.argv[3] ?? 'all'
-    const entryPoint = fileURLToPath(import.meta.url)
-    process.stdout.write(renderHostConfig(host, entryPoint))
-    return
-  }
+interface ParsedArgs {
+  flags: Map<string, string>
+  positionals: string[]
+}
 
+const VALUE_FLAGS = new Set(['port', 'host', 'scopes', 'role', 'expires-days', 'print-host-config', 'token-create', 'token-revoke'])
+
+function parseArgs(argv: string[]): ParsedArgs {
+  const flags = new Map<string, string>()
+  const positionals: string[] = []
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]!
+    if (!arg.startsWith('--')) {
+      positionals.push(arg)
+      continue
+    }
+    const body = arg.slice(2)
+    const eq = body.indexOf('=')
+    if (eq !== -1) {
+      flags.set(body.slice(0, eq), body.slice(eq + 1))
+      continue
+    }
+    const next = argv[index + 1]
+    if (next !== undefined && !next.startsWith('--') && VALUE_FLAGS.has(body)) {
+      flags.set(body, next)
+      index += 1
+      continue
+    }
+    flags.set(body, 'true')
+  }
+  return { flags, positionals }
+}
+
+function out(text: string): void {
+  process.stdout.write(text.endsWith('\n') ? text : `${text}\n`)
+}
+
+function openStores() {
+  const memory = new MemoryStore(config.memoryDir)
+  const skills = new SkillStore(config.skillsDir)
+  const handovers = new HandoverStore(config.handoversDir)
+  const traces = new TraceStore(config.tracesDir, config.traceRetention)
+  const tokens = new TokenStore(config.tokensFile)
+  return { memory, skills, handovers, traces, tokens }
+}
+
+async function prepareHome(): Promise<void> {
   await Promise.all([
     ensureDir(config.home),
     ensureDir(config.memoryDir),
     ensureDir(config.skillsDir),
     ensureDir(config.sandboxDir),
+    ensureDir(config.tracesDir),
+    ensureDir(config.handoversDir),
   ])
+}
 
-  const memory = new MemoryStore(config.memoryDir)
-  const skills = new SkillStore(config.skillsDir)
-  await Promise.all([memory.init(), skills.init()])
+function parseIntFlag(value: string | undefined, fallback: number, min: number, max: number): number {
+  if (!value) return fallback
+  const parsed = Number.parseInt(value, 10)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(max, Math.max(min, parsed))
+}
+
+function parseScopes(value: string | undefined): Scope[] | undefined {
+  if (!value) return undefined
+  const scopes = value
+    .split(',')
+    .map((scope) => scope.trim())
+    .filter(Boolean)
+  const unknown = scopes.filter((scope) => !(SCOPES as readonly string[]).includes(scope))
+  if (unknown.length > 0) throw new Error(`Unknown scope(s): ${unknown.join(', ')}. Valid: ${SCOPES.join(', ')}.`)
+  return scopes as Scope[]
+}
+
+async function runUi(flags: Map<string, string>): Promise<void> {
+  await prepareHome()
+  const stores = openStores()
+  await Promise.all([stores.memory.init(), stores.skills.init(), stores.handovers.init(), stores.traces.init(), stores.tokens.init()])
+
+  const port = parseIntFlag(flags.get('port'), config.uiPort, 0, 65_535)
+  const host = flags.get('host') && flags.get('host') !== 'true' ? flags.get('host')! : config.uiHost
+  const bootstrap = config.uiToken ? null : await stores.tokens.ensureAdmin()
+
+  const ui = await startUi({ config, ...stores }, { host, port })
+  const admin = config.uiToken ? 'AGENT_ENV_UI_TOKEN' : bootstrap ? 'created now, shown once below' : 'already stored (create one with --role admin if lost)'
+
+  out(`agent-env console ${config.version}`)
+  out(`  url        ${ui.url}`)
+  out(`  roots      memory=${config.memoryDir}`)
+  out(`             traces=${config.tracesDir}`)
+  out(`             handovers=${config.handoversDir}`)
+  out(`  admin      ${admin}`)
+  if (bootstrap) {
+    out(`  token      ${bootstrap.token}`)
+    out('             paste it into the page. It is stored hashed, so copy it now.')
+  }
+  out(`  agents     agent-env-mcp --token-create "my-agent"`)
+  out(`  stop       Ctrl+C`)
+
+  const shutdown = async () => {
+    out('agent-env console stopping')
+    await ui.close()
+    process.exit(0)
+  }
+  process.on('SIGINT', () => void shutdown())
+  process.on('SIGTERM', () => void shutdown())
+}
+
+async function runTokenCommand(command: 'token-create' | 'token-list' | 'token-revoke', flags: Map<string, string>): Promise<number> {
+  await prepareHome()
+  const { tokens } = openStores()
+  await tokens.init()
+
+  if (command === 'token-create') {
+    const label = flags.get('token-create')
+    if (!label || label === 'true') {
+      out('Usage: agent-env-mcp --token-create "label" [--scopes traces:read,traces:write] [--expires-days 30] [--role admin]')
+      return 2
+    }
+    const role = flags.get('role') === 'admin' ? 'admin' : 'agent'
+    const { record, token } = await tokens.create({
+      label,
+      role,
+      ...(parseScopes(flags.get('scopes')) ? { scopes: parseScopes(flags.get('scopes')) } : {}),
+      ...(flags.has('expires-days') ? { expiresInDays: parseIntFlag(flags.get('expires-days'), 0, 0, 3650) } : {}),
+    })
+    out('token created — the secret is shown this once')
+    out(`  label    ${record.label}`)
+    out(`  id       ${record.id}`)
+    out(`  role     ${record.role}`)
+    out(`  scopes   ${record.scopes.join(', ')}`)
+    out(`  expires  ${record.expiresAt ?? 'never'}`)
+    out(`  token    ${token}`)
+    out('')
+    out(`Use it as: Authorization: Bearer <token>`)
+    out(`Console:   agent-env-mcp --ui   (${config.uiHost}:${config.uiPort})`)
+    return 0
+  }
+
+  if (command === 'token-list') {
+    const all = await tokens.list()
+    if (all.length === 0) {
+      out('No tokens yet. Create one with: agent-env-mcp --token-create "my-agent"')
+      return 0
+    }
+    out(`${all.length} token(s):`)
+    for (const token of all) {
+      const state = token.revokedAt ? 'revoked' : token.expired ? 'expired' : 'active'
+      out(`  ${token.id}  ${state.padEnd(7)}  ${token.role.padEnd(5)}  ${token.label.padEnd(24)}  uses=${token.uses}  last=${token.lastUsedAt ?? 'never'}  scopes=${token.scopes.join(',')}`)
+    }
+    return 0
+  }
+
+  const id = flags.get('token-revoke')
+  if (!id || id === 'true') {
+    out('Usage: agent-env-mcp --token-revoke <id or prefix>')
+    return 2
+  }
+  const revoked = await tokens.revoke(id)
+  if (!revoked) {
+    out(`No token matching "${id}". Run --token-list to see the ids.`)
+    return 1
+  }
+  out(`revoked ${revoked.id} (${revoked.label}) at ${revoked.revokedAt}`)
+  return 0
+}
+
+async function serveMcp(): Promise<void> {
+  await prepareHome()
+  const { memory, skills, handovers, traces, tokens } = openStores()
+  await Promise.all([memory.init(), skills.init(), handovers.init(), traces.init(), tokens.init()])
+
+  const sessionId = newSessionId()
+  const agent = config.agentLabel
+  const startedAt = Date.now()
 
   const server = new McpServer({ name: config.name, version: config.version }, { instructions: MANUAL_SUMMARY })
+
+  // Install before registering: every tool call of every session lands in the trace log.
+  installToolTracing(server, traces, sessionId, agent)
+  traces.record({
+    sessionId,
+    agent,
+    kind: 'session-start',
+    status: 'ok',
+    meta: { pid: process.pid, workspace: config.workspaceDir, version: config.version },
+  })
+
+  const context = { sessionId, agent }
 
   registerMemoryTools(server, memory, config)
   registerSkillTools(server, skills, config)
   registerWorkspaceTools(server, config)
   registerSandboxTools(server, config)
-  registerEnvTools(server, config, memory, skills)
+  registerTraceTools(server, traces, context, handovers)
+  registerHandoverTools(server, handovers, traces, context)
+  registerTokenTools(server, tokens, config)
+  registerEnvTools(server, config, memory, skills, traces, handovers)
   registerResources(server, config, memory, skills)
-  registerPrompts(server, config, memory, skills)
+  registerPrompts(server, config, memory, skills, handovers, traces)
 
   const transport = new StdioServerTransport()
   await server.connect(transport)
 
   // stdout carries the protocol; diagnostics go to stderr.
   process.stderr.write(
-    `agent-env ${config.version} ready | workspace=${config.workspaceDir} sandbox=${config.sandboxDir} memory=${config.memoryDir}\n`,
+    `agent-env ${config.version} ready | session=${sessionId} agent=${agent} workspace=${config.workspaceDir} traces=${config.tracesDir}\n`,
   )
 
   const shutdown = async (signal: string) => {
     process.stderr.write(`agent-env stopping (${signal})\n`)
+    traces.record({
+      sessionId,
+      agent,
+      kind: 'session-end',
+      status: 'ok',
+      durationMs: Date.now() - startedAt,
+      meta: { signal },
+    })
     try {
+      await traces.waitForPending()
       await server.close()
     } finally {
       process.exit(0)
@@ -107,6 +301,48 @@ async function bootstrap(): Promise<void> {
   }
   process.on('SIGINT', () => void shutdown('SIGINT'))
   process.on('SIGTERM', () => void shutdown('SIGTERM'))
+}
+
+async function bootstrap(): Promise<void> {
+  const { flags } = parseArgs(process.argv.slice(2))
+
+  if (flags.has('help') || flags.has('h')) {
+    process.stdout.write(HELP)
+    return
+  }
+  if (flags.has('version') || flags.has('v')) {
+    process.stdout.write(`${config.name} ${config.version}\n`)
+    return
+  }
+  if (flags.has('print-config')) {
+    // The fixed UI token is a secret; print only whether one is configured.
+    process.stdout.write(`${JSON.stringify({ ...config, uiToken: config.uiToken ? '[set]' : '' }, null, 2)}\n`)
+    return
+  }
+  if (flags.has('print-host-config')) {
+    const host = flags.get('print-host-config') ?? 'all'
+    const entryPoint = fileURLToPath(import.meta.url)
+    process.stdout.write(renderHostConfig(host === 'true' ? 'all' : host, entryPoint))
+    return
+  }
+  if (flags.has('ui')) {
+    await runUi(flags)
+    return
+  }
+  if (flags.has('token-create')) {
+    process.exitCode = await runTokenCommand('token-create', flags)
+    return
+  }
+  if (flags.has('token-list')) {
+    process.exitCode = await runTokenCommand('token-list', flags)
+    return
+  }
+  if (flags.has('token-revoke')) {
+    process.exitCode = await runTokenCommand('token-revoke', flags)
+    return
+  }
+
+  await serveMcp()
 }
 
 bootstrap().catch((error: unknown) => {

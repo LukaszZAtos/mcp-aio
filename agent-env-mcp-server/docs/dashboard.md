@@ -1,0 +1,168 @@
+# Dashboard, tokens, traces and handovers
+
+The server is the agent's environment; the dashboard is yours. One process, one page, the same files the MCP tools write.
+
+```sh
+# from the package directory, or ./node_modules/.bin/agent-env-mcp from an install
+node dist/index.js --ui
+node dist/index.js --ui --port 5000 --host 127.0.0.1
+```
+
+Open `http://127.0.0.1:4319`. The first start prints an admin token:
+
+```
+agent-env console 0.1.0
+  url        http://127.0.0.1:4319
+  roots      memory=/home/you/agent-data/memory
+             traces=/home/you/agent-data/traces
+             handovers=/home/you/agent-data/handovers
+  admin      created now, shown once below
+  token      aenv_1a2b3c4d_5e6f...
+             paste it into the page. It is stored hashed, so copy it now.
+```
+
+Only the SHA-256 hash is written to `$AGENT_ENV_HOME/tokens.json`, so a lost token is replaced (`--token-create … --role admin`), never recovered. Paste the token into the page; it lives in `sessionStorage` for that tab and is sent as `Authorization: Bearer …` on every request. `http://127.0.0.1:4319/#token=…` fills it in for you.
+
+The console reads the files directly, so it shows the state of a session that is still running. It is a separate process from the stdio server: start it whenever you want, stop it with Ctrl+C.
+
+## What is on each tab
+
+| Tab | Shows | Actions |
+| --- | --- | --- |
+| Overview | sessions, calls, failures, p50/p95, memory, skills, handovers, tokens, roots, limits, tool groups | — |
+| Traces | the newest events with time, session, tool, kind, status, duration and a detail column; filters by status and tool; refreshes every 5 s | — |
+| Analysis | plain-language findings, totals, per-tool calls/errors/latencies with a share bar, daily timeline, slowest calls, grouped failures, sessions without a handover | — |
+| Handovers | one entry per session, most recently updated first | read the full handover, delete |
+| Tokens | every issued token with scopes, uses, last use, expiry and state | create agent or admin tokens, copy a new secret once, revoke |
+| Memory | all notes with tags, size and preview | read, delete |
+| Skills | the library with descriptions and file counts | read instructions, delete |
+
+## Tokens
+
+A token looks like `aenv_<id>_<32 hex chars>`. Scopes:
+
+| Scope | Allows |
+| --- | --- |
+| `traces:read` | read traces, analysis and the overview |
+| `traces:write` | POST trace events |
+| `handovers:read` | list and read handovers |
+| `handovers:write` | create or update handovers |
+| `memory:read` | read memory notes and skills |
+| `admin` | everything, including creating and revoking tokens, deleting notes, skills and handovers |
+
+Create one from the console, or headless:
+
+```sh
+node dist/index.js --token-create "triage-bot"                              # default scopes
+node dist/index.js --token-create "nightly-report" --scopes traces:read \  # read-only
+  --expires-days 30
+node dist/index.js --token-create "ops" --role admin                        # full access
+node dist/index.js --token-list
+node dist/index.js --token-revoke aenv_1a2b3c4d
+```
+
+`token_create` (the MCP tool) only mints **agent** tokens, so a session cannot give itself admin rights. Admin tokens come from the CLI or the console. Every verification bumps `uses` and `lastUsedAt`, which is what the Tokens tab shows.
+
+For containers and CI, `AGENT_ENV_UI_TOKEN` sets one fixed admin token without writing it to disk:
+
+```sh
+AGENT_ENV_UI_TOKEN="$(cat /run/secrets/agent-env-ui)" node dist/index.js --ui --host 0.0.0.0
+```
+
+Set it, use it, and keep it out of the repository. Binding anywhere other than loopback puts a token-gated console on the network — do that only behind your own proxy or on a trusted network.
+
+## Traces
+
+Every MCP tool call is traced automatically — install of the recorder happens once at boot, before any tool is registered:
+
+```json
+{"id":"tr_mx6inla31539b7","ts":"2026-12-02T19:25:58.011Z","sessionId":"s_mx6inl_9a1b2c","agent":"laptop","kind":"tool","tool":"fs_edit","status":"ok","durationMs":12,"args":"{\"path\":\"src/app.ts\",\"find\":\"…\"}"}
+```
+
+- `kind`: `session-start`, `session-end`, `tool`, `custom`.
+- `status`: `ok` or `error` (a tool that returned `isError`).
+- `args` is a redacted, truncated summary; anything whose key looks like a secret (`token`, `secret`, `password`, `authorization`, …) is replaced with `[redacted]`. Tool output is never stored.
+- The log is `$AGENT_ENV_HOME/traces/events.jsonl`, append-only, one event per line, capped at `AGENT_ENV_TRACE_RETENTION` events (5000 by default, oldest dropped).
+
+Agents add their own steps with `trace_record` — a deploy, an HTTP request, a decision — so the timeline covers work that did not go through a tool.
+
+The Analysis tab (and `trace_analyze`) computes over the window:
+
+- totals: events, calls, failures, error rate, average, p50, p95, max
+- per tool: calls, errors, error rate, p50/p95/max, last use
+- per session: agent, start, end, calls, errors, lifetime, whether it is active (no `session-end` and activity in the last five minutes)
+- slowest calls, grouped failure messages, a per-day timeline
+- handover coverage and the session ids with no handover
+- `insights`: sentences such as "`fs_grep` is the slowest by p95: 812 ms over 12 calls" or "2 of 3 sessions have no handover yet"
+
+## Handovers
+
+A handover is the note one session leaves for the next one:
+
+```json
+{
+  "id": "s_mx6inl_9a1b2c",
+  "sessionId": "s_mx6inl_9a1b2c",
+  "agent": "laptop",
+  "title": "Dashboard and tokens",
+  "summary": "Built the console, wired tracing at boot, added the smoke checks.",
+  "done": ["dashboard page", "token scopes", "68-check suite"],
+  "next": ["run it against a fresh clone"],
+  "blockers": [],
+  "artifacts": ["docs/dashboard.md"],
+  "createdAt": "2026-12-02T19:20:00.000Z",
+  "updatedAt": "2026-12-02T19:31:00.000Z"
+}
+```
+
+`handover_save` writes it (one per session by default, `mode: "append"` merges), `handover_list` and `handover_read` read it back, `briefing` opens with the three newest, and the Analysis tab lists the sessions that never wrote one. The MCP tool description tells the agent to write one before it stops; that is the cheapest way to keep a long task alive across context windows.
+
+## HTTP API
+
+Everything the page does is a JSON call, so the same operations work from a script. Send `Authorization: Bearer <token>`; bodies are JSON.
+
+| Method | Path | Scope | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/health` | none | liveness, version |
+| GET | `/api/me` | any token | label, role, scopes |
+| GET | `/api/overview` | `traces:read` | counts, roots, limits, tool groups |
+| GET | `/api/traces?limit=&tool=&status=&session_id=` | `traces:read` | recent events |
+| POST | `/api/traces` | `traces:write` | record a step |
+| GET | `/api/analysis?limit=&session_id=` | `traces:read` | the analysis above |
+| GET | `/api/handovers`, `/api/handovers/{id}` | `handovers:read` | list, read |
+| POST | `/api/handovers` | `handovers:write` | create or update |
+| DELETE | `/api/handovers/{id}` | `admin` | delete |
+| GET | `/api/tokens` | `admin` | list, never the secret |
+| POST | `/api/tokens` | `admin` | create, returns the secret once |
+| DELETE | `/api/tokens/{id}` | `admin` | revoke |
+| GET | `/api/memory`, `/api/memory/{key}` | `memory:read` | list, read |
+| DELETE | `/api/memory/{key}` | `admin` | delete |
+| GET | `/api/skills`, `/api/skills/{slug}` | `memory:read` | list, read |
+| DELETE | `/api/skills/{slug}` | `admin` | delete |
+
+```sh
+TOKEN=aenv_1a2b3c4d_5e6f...   # from --token-create
+BASE=http://127.0.0.1:4319
+
+curl -s -H "Authorization: Bearer $TOKEN" $BASE/api/analysis | head -40
+
+curl -s -X POST $BASE/api/traces \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"sessionId":"ci-1042","name":"npm test","status":"ok","durationMs":4213,"note":"github actions"}'
+
+curl -s -X POST $BASE/api/handovers \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"sessionId":"ci-1042","title":"Nightly build","summary":"Green.","done":["tests"],"next":["tag"]}'
+```
+
+Responses are `application/json` with `cache-control: no-store`. Errors are `{"error": "…"}` with 400 (bad input), 401 (missing or invalid token), 403 (scope missing), 404 (no such record) or 413 (body over 1 MB).
+
+## How it is contained
+
+- Bound to `127.0.0.1` unless you change `AGENT_ENV_UI_HOST`; there is no unauthenticated endpoint except `/api/health` and the page itself (which is a static document).
+- Every API call needs a token; agent tokens only reach what their scopes allow, and destructive actions (delete, revoke, mint) need `admin`.
+- The secret is stored hashed, shown once, never returned by a list endpoint, and matched in constant time.
+- Requests are same-origin by design: the page talks to `/api/*` on the origin that served it, so there is no CORS surface.
+- The page sets a Content-Security-Policy that allows only its own inline script and style; no CDN, no external font, no analytics.
+
+What it does not do: it is not a multi-user service, has no password reset, no rate limiting and no audit log beyond `lastUsedAt`/`uses` per token. Treat it as a local console for one operator.

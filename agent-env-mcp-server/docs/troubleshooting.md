@@ -78,6 +78,30 @@ The destructive-command guard matched. Narrow the command to paths inside the sa
 
 The process user cannot touch that path. Fix ownership of the data directory (`chown -R $(id -u) …`) or point `AGENT_ENV_HOME` somewhere writable. The tools report `EACCES` as a plain error rather than swallowing it.
 
+## The dashboard does not start
+
+- `EADDRINUSE`: the port is taken. `--port 0` picks a free one and prints it, or pass another port.
+- It prints one line and exits: read the stack trace above it — usually `AGENT_ENV_HOME` is not writable.
+- The page loads but every tab says 401: the token is wrong or revoked. Mint a new admin token with `node dist/index.js --token-create "dashboard" --role admin`, or restart without `AGENT_ENV_UI_TOKEN` set after deleting `tokens.json`.
+- The page loads but Tokens says "not an admin token": you signed in with an agent token. Agent tokens cannot create or revoke tokens by design.
+- A tab says 403: the token is missing that scope. Create one with `--scopes …` including it.
+
+## I lost the admin token
+
+Only the hash is stored, so it cannot be recovered. Delete `$AGENT_ENV_HOME/tokens.json` (this revokes every token) and restart `--ui`; a new admin token is printed once. Or keep `--token-create "recovery" --role admin` handy without deleting anything.
+
+## The dashboard shows no traces
+
+Traces are written by the MCP server, not by the dashboard. Check that a session actually ran with the same `AGENT_ENV_HOME` the dashboard uses (`--print-config` prints it) and look at `$AGENT_ENV_HOME/traces/events.jsonl`. A session writes `session-start` on boot, so an empty file means the host never started this server, or started it with a different home.
+
+## Traces stop at 5000 events
+
+`AGENT_ENV_TRACE_RETENTION` (default 5000) keeps the log bounded: older events are dropped on the next read. Raise it before a long investigation, and export the JSONL file if you need a permanent record.
+
+## Analysis says a session has no handover
+
+That is the point of the tab. Call `handover_save` in that session (or POST `/api/handovers` with the session id) and the warning disappears.
+
 ## Windows: commands behave differently
 
 `AGENT_ENV_SHELL` defaults to `powershell.exe`, so `&&`, `$VAR` and quoting follow PowerShell rules. Set `AGENT_ENV_SHELL=C:\\Program Files\\Git\\bin\\bash.exe` for POSIX semantics, and use POSIX paths inside the sandbox.
@@ -96,7 +120,7 @@ The process user cannot touch that path. Fix ownership of the data directory (`c
 
 ```sh
 npm run typecheck
-npm test        # build + 33 end-to-end checks over stdio
+npm test        # build + 68 end-to-end checks over stdio and HTTP
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

@@ -22,6 +22,8 @@ const defaultShell = process.platform === 'win32' ? 'powershell.exe' : 'bash'
 
 const home = envPath('AGENT_ENV_HOME', join(process.cwd(), '.agent-env'))
 
+const defaultShellLabel = process.env.AGENT_ENV_AGENT_LABEL?.trim() || 'local'
+
 /**
  * Every root is absolute and created on boot. Nothing outside these four
  * directories is reachable through the tools.
@@ -36,6 +38,21 @@ export const config = {
   skillsDir: envPath('AGENT_ENV_SKILLS_DIR', join(home, 'skills')),
   /** Scratch space; the default cwd for sandbox_exec. */
   sandboxDir: envPath('AGENT_ENV_SANDBOX_DIR', join(home, 'sandbox')),
+  /** Append-only JSONL trace log written by every session. */
+  tracesDir: envPath('AGENT_ENV_TRACES_DIR', join(home, 'traces')),
+  /** One JSON handover per session. */
+  handoversDir: envPath('AGENT_ENV_HANDOVERS_DIR', join(home, 'handovers')),
+  /** Token metadata; secrets are stored only as SHA-256 hashes. */
+  tokensFile: envPath('AGENT_ENV_TOKENS_FILE', join(home, 'tokens.json')),
+  /** How many trace events are kept in the log. */
+  traceRetention: envInt('AGENT_ENV_TRACE_RETENTION', 5000, 100, 100000),
+  /** A human label for this machine or agent, written into every trace. */
+  agentLabel: defaultShellLabel,
+  /** Dashboard bind address. Loopback by default: it is a local console. */
+  uiHost: process.env.AGENT_ENV_UI_HOST?.trim() || '127.0.0.1',
+  uiPort: envInt('AGENT_ENV_UI_PORT', 4319, 0, 65_535),
+  /** Optional fixed admin token for the dashboard, for CI or containers. */
+  uiToken: process.env.AGENT_ENV_UI_TOKEN?.trim() || '',
   /** The project the agent works on; default is the server's working directory. */
   workspaceDir: envPath('AGENT_ENV_WORKSPACE_DIR', process.cwd()),
   shell: process.env.AGENT_ENV_SHELL?.trim() || defaultShell,

@@ -2,7 +2,9 @@
 
 ## Shape
 
-One Node process. It speaks MCP over stdio (JSON-RPC on stdin/stdout, diagnostics on stderr) and owns no daemon, no database and no network client. State lives in four directories.
+One Node process. It speaks MCP over stdio (JSON-RPC on stdin/stdout, diagnostics on stderr) and owns no daemon, no database and no network client. State lives in directories of plain files.
+
+A second, optional process — `--ui` — serves a dashboard on loopback over HTTP and reads the same files. It never speaks MCP and the MCP server never depends on it.
 
 ```
 src/
@@ -15,18 +17,28 @@ src/
   store/
     memory.ts       MemoryStore: one JSON file per key, search, slug collision handling
     skills.ts       SkillStore: one folder per skill, frontmatter parsing, extra files
+    traces.ts       TraceStore: append-only JSONL, serialised appends, retention, analysis
+    handovers.ts    HandoverStore: one JSON handover per session, merge on append
+    tokens.ts       TokenStore: scoped tokens, SHA-256 at rest, verify/revoke
   tools/
     memory.ts       memory_set/get/search/list/delete
     skills.ts       skill_create/list/read/delete
     workspace.ts    fs_list/read/write/edit/grep/delete
     sandbox.ts      sandbox_exec/info/reset
-    env.ts          env_overview
+    telemetry.ts    trace_record/query/analyze, session ids
+    handovers.ts    handover_save/list/read
+    tokens.ts       token_create/list/revoke
+    env.ts          env_overview, TOOL_GROUPS
+  ui/
+    page.ts         the dashboard as one self-contained HTML document
+    server.ts       node:http JSON API, bearer auth, scope checks, static page
   lib/
     fsx.ts          resolveInside, atomic write, walk, slugify
     exec.ts         spawn with timeout, process-group kill, output caps
     guard.ts        destructive-command patterns
     result.ts       ok/okJson/fail, output capping
-scripts/smoke.mjs   spawns the built server and checks every group end to end
+    tracing.ts      registerTool wrapper: duration, status, redacted arguments
+scripts/smoke.mjs   spawns the built server and the dashboard, checks both end to end
 ```
 
 ## Request flow
@@ -47,17 +59,30 @@ host ──stdio──▶ McpServer (SDK)
 host ◀──stdio──────┘
 ```
 
-Nothing is cached between calls. Every read hits the filesystem, so a note written by another session or by hand with `vim` is visible immediately.
+The wrapper around every handler writes one trace line before returning, so tracing is invisible to the tool code:
+
+```
+browser/curl ──HTTP──▶ ui/server.ts
+                          │  Bearer token → TokenStore.verify (hash compare)
+                          │  scope check (admin or the endpoint's scope)
+                          ▼
+                 same stores, same files
+```
+
+Nothing is cached between calls. Every read hits the filesystem, so a note written by another session, by the dashboard or by hand with `vim` is visible immediately.
 
 ## Boot sequence
 
-1. Parse `--help` / `--version` / `--print-config` / `--print-host-config` and exit for those.
-2. Create `home`, `memory`, `skills`, `sandbox` if missing.
-3. Construct `MemoryStore` and `SkillStore` (directories already created).
+1. Parse `--help` / `--version` / `--print-config` / `--print-host-config` / `--ui` / `--token-*` and exit for those.
+2. Create `home`, `memory`, `skills`, `sandbox`, `traces`, `handovers` if missing.
+3. Construct the five stores (directories already created).
 4. Build `McpServer` with `name`, `version` and `instructions` (the manual summary).
-5. Register 19 tools, 3 resources, 1 prompt.
-6. Connect `StdioServerTransport`, print one line to stderr.
-7. On SIGINT/SIGTERM: close the server, then exit 0.
+5. Wrap `registerTool` for tracing, mint a session id and record `session-start`.
+6. Register 28 tools, 3 resources, 1 prompt.
+7. Connect `StdioServerTransport`, print one line to stderr.
+8. On SIGINT/SIGTERM: record `session-end`, flush the trace queue, close the server, exit 0.
+
+`--ui` shares steps 1–3 and then serves the dashboard instead of MCP: it prints the URL (and a fresh admin token when the store has none) and waits for Ctrl+C. The two modes can run at the same time — they only share files.
 
 ## Storage decisions
 
@@ -68,6 +93,12 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 **Atomic writes everywhere.** `writeFileAtomic` writes a temp sibling and renames. `rename` is atomic on the same filesystem, so a reader never sees a partial record.
 
 **Frontmatter, not JSON, for skills.** A skill is prose. `---` frontmatter keeps it a valid Markdown document that renders in any editor and still carries `name`, `description` and `updated`.
+
+**JSONL for traces.** One line per event appends in O(1) with no rewrite and no index; a killed process can lose at most a partial last line, which the reader skips. Appends go through a promise queue so two tools finishing together cannot interleave a line. Retention is enforced on read, which keeps writes cheap.
+
+**Hashed tokens in one JSON file.** A token is `aenv_<id>_<secret>`; the store keeps the id, label, scopes, a SHA-256 of the whole token, `uses` and `lastUsedAt`. Verification hashes the presented token and compares in constant time, so the file on disk is useless to an attacker. There is no session table and no cookie: every request presents the token, which is what a local console needs.
+
+**Handovers keyed by session.** The session id is the filename, so a handover can be updated in place without deciding which one is current; `mode: "append"` merges lists and summary so a later, longer context can extend the note instead of replacing it.
 
 ## Sandbox decisions
 
@@ -90,11 +121,14 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 | Decision | Cost | Why it is worth it |
 | --- | --- | --- |
 | Directory scan per read | O(files) per call | No index to corrupt, no invalidation bugs, visible state |
-| stdio only | No remote clients | Every local host supports it; no auth surface, no port, nothing to expose |
+| stdio for the agent | No remote MCP clients | Every local host supports it; no auth surface on the protocol path |
+| loopback HTTP console | A second process to start, and one token to keep | A human can see and steer what the agent did without reading JSON files by hand; binding to loopback keeps it local |
 | Plain-text JSON results | ~30% more tokens than a compact form | Readable in a transcript and parseable by the model without a decoder |
 | Guard patterns | Incomplete by construction | Zero dependencies, no sandbox escape hatch to misconfigure |
 | No caching | Re-reads after a write | Correct across sessions and external edits, which is the point of memory |
 
 ## Extending
 
-To add a tool: create the handler in `src/tools/<group>.ts` using `server.registerTool(name, { title, description, inputSchema, annotations }, handler)`, call it from `index.ts`, and add a check to `scripts/smoke.mjs`. Keep the name prefixed by its group so models can find it, and make the description say when to use it, what it returns and what the errors mean.
+To add a tool: create the handler in `src/tools/<group>.ts` using `server.registerTool(name, { title, description, inputSchema, annotations }, handler)`, add it to `TOOL_GROUPS` in `src/tools/env.ts`, call it from `index.ts`, and add a check to `scripts/smoke.mjs`. Tracing comes for free — the wrapper installed at boot covers every tool registered afterwards.
+
+To add an endpoint: a route in `src/ui/server.ts` (one `if` block, a scope check, a store call), the matching view in `src/ui/page.ts` and a check in the smoke suite.

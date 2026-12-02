@@ -1,6 +1,8 @@
 # agent-env documentation
 
-`agent-env` is one MCP server that gives an AI agent a place to work: durable **memory**, reusable **skills**, **file tools** over a project, and a **command sandbox**. Everything is plain files on disk, so a human can read, back up, diff or delete any of it with normal tools.
+`agent-env` is one MCP server that gives an AI agent a place to work: durable **memory**, reusable **skills**, **file tools** over a project, a **command sandbox**, a **trace log of every session** and **handovers** between sessions. A local **dashboard** shows the same data to the human, and mints scoped tokens for other agents.
+
+Everything is plain files on disk, so a human can read, back up, diff or delete any of it with normal tools.
 
 Start here:
 
@@ -8,7 +10,8 @@ Start here:
 | --- | --- |
 | [Getting started](getting-started.md) | Install, build, register with a host, first session in five minutes |
 | [Configuration](configuration.md) | Every environment variable, the on-disk layout, multiple projects |
-| [Tool reference](tools.md) | All 19 tools: arguments, returns, errors, annotations |
+| [Dashboard](dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
+| [Tool reference](tools.md) | All 28 tools: arguments, returns, errors, annotations |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |
 | [Integrations](integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
@@ -21,10 +24,10 @@ For the short version, see the [README](../README.md).
 
 ```
 agent-env-mcp-server/
-  dist/index.js          built server (stdio)
+  dist/index.js          built server (stdio) and dashboard (HTTP)
   docs/                  this documentation
   src/                   TypeScript source
-  scripts/smoke.mjs      end-to-end test over stdio
+  scripts/smoke.mjs      end-to-end test over stdio and HTTP
   mcp.example.json       copy-paste host registration
 ```
 
@@ -35,6 +38,8 @@ npm install
 npm run build          # tsc -> dist/
 npm test               # build + end-to-end smoke test
 npm run setup          # test, then print host registration snippets
-npm start              # run the server on stdio
+npm start              # run the MCP server on stdio
+node dist/index.js --ui            # the dashboard on http://127.0.0.1:4319
+node dist/index.js --token-create "my-agent"
 node dist/index.js --help
 ```

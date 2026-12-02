@@ -1,0 +1,506 @@
+import { timingSafeEqual } from 'node:crypto'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+
+import type { Config } from '../config.js'
+import { describeError } from '../lib/result.js'
+import type { HandoverStore } from '../store/handovers.js'
+import type { MemoryStore } from '../store/memory.js'
+import type { SkillStore } from '../store/skills.js'
+import { hasScope, type Scope, type TokenRecord, type TokenStore } from '../store/tokens.js'
+import type { TraceStatus, TraceStore } from '../store/traces.js'
+import { TOOL_GROUPS } from '../tools/env.js'
+import { DASHBOARD_HTML } from './page.js'
+
+export interface UiContext {
+  config: Config
+  tokens: TokenStore
+  traces: TraceStore
+  handovers: HandoverStore
+  memory: MemoryStore
+  skills: SkillStore
+}
+
+export interface UiServer {
+  url: string
+  port: number
+  close: () => Promise<void>
+}
+
+const MAX_BODY_BYTES = 1_000_000
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+function sameSecret(a: string, b: string): boolean {
+  const left = Buffer.from(a)
+  const right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
+
+function sendJson(res: ServerResponse, status: number, value: unknown): void {
+  const body = JSON.stringify(value, null, 2)
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store',
+  })
+  res.end(body)
+}
+
+function sendText(res: ServerResponse, status: number, body: string, type: string): void {
+  res.writeHead(status, {
+    'content-type': type,
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store',
+  })
+  res.end(body)
+}
+
+function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks: Buffer[] = []
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size > MAX_BODY_BYTES) {
+        reject(new HttpError(413, `Request body is larger than ${MAX_BODY_BYTES} bytes.`))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8').trim()
+      if (!raw) {
+        resolve({})
+        return
+      }
+      try {
+        const parsed: unknown = JSON.parse(raw)
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          reject(new HttpError(400, 'Body must be a JSON object.'))
+          return
+        }
+        resolve(parsed as Record<string, unknown>)
+      } catch {
+        reject(new HttpError(400, 'Body is not valid JSON.'))
+      }
+    })
+    req.on('error', (error) => reject(new HttpError(400, describeError(error))))
+  })
+}
+
+function str(body: Record<string, unknown>, key: string, max = 200): string | undefined {
+  const value = body[key]
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string') throw new HttpError(400, `"${key}" must be a string.`)
+  const trimmed = value.trim()
+  if (trimmed.length > max) throw new HttpError(400, `"${key}" is longer than ${max} characters.`)
+  return trimmed
+}
+
+function list(body: Record<string, unknown>, key: string): string[] | undefined {
+  const value = body[key]
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    throw new HttpError(400, `"${key}" must be an array of strings.`)
+  }
+  return (value as string[]).map((item) => item.trim()).filter(Boolean)
+}
+
+function num(body: Record<string, unknown>, key: string): number | undefined {
+  const value = body[key]
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new HttpError(400, `"${key}" must be a number.`)
+  return value
+}
+
+function adminRecord(): TokenRecord {
+  return {
+    id: 'env-admin',
+    label: 'AGENT_ENV_UI_TOKEN',
+    role: 'admin',
+    scopes: ['admin'],
+    prefix: 'env',
+    hash: '',
+    createdAt: new Date(0).toISOString(),
+    expiresAt: null,
+    lastUsedAt: null,
+    uses: 0,
+    revokedAt: null,
+  }
+}
+
+export async function startUi(context: UiContext, options: { host: string; port: number }): Promise<UiServer> {
+  const { config } = context
+
+  async function authenticate(req: IncomingMessage): Promise<TokenRecord | null> {
+    const header = req.headers.authorization ?? ''
+    if (!header.toLowerCase().startsWith('bearer ')) return null
+    const token = header.slice(7).trim()
+    if (!token) return null
+    if (config.uiToken && sameSecret(token, config.uiToken)) return adminRecord()
+    return context.tokens.verify(token)
+  }
+
+  function requireScope(record: TokenRecord, scope: Scope): void {
+    if (!hasScope(record, scope)) {
+      throw new HttpError(403, `This token lacks the "${scope}" scope.`)
+    }
+  }
+
+  async function overview(): Promise<unknown> {
+    const [memories, skills, handoverList, tokenList, traceSummary] = await Promise.all([
+      context.memory.list(),
+      context.skills.list(),
+      context.handovers.list(500),
+      context.tokens.list(),
+      context.traces.summary(),
+    ])
+    const analysis = await context.traces.analyze({ limit: config.traceRetention }, new Set(handoverList.map((item) => item.sessionId)))
+    const latest = handoverList[0]
+    return {
+      version: config.version,
+      agent: config.agentLabel,
+      traceRetention: config.traceRetention,
+      roots: {
+        home: config.home,
+        memory: config.memoryDir,
+        skills: config.skillsDir,
+        traces: config.tracesDir,
+        handovers: config.handoversDir,
+        tokens: config.tokensFile,
+        sandbox: config.sandboxDir,
+        workspace: config.workspaceDir,
+      },
+      limits: {
+        shell: config.shell,
+        command_timeout_ms: config.commandTimeoutMs,
+        max_output_chars: config.maxOutputChars,
+        unsafe_commands_allowed: config.allowUnsafeCommands,
+      },
+      counts: {
+        memory: memories.length,
+        skills: skills.length,
+        handovers: handoverList.length,
+        tokens: tokenList.length,
+        activeTokens: tokenList.filter((token) => token.active).length,
+        events: traceSummary.events,
+        toolCalls: analysis.totals.calls,
+        errors: analysis.totals.errors,
+        errorRate: analysis.totals.errorRate,
+        p50Ms: analysis.totals.p50Ms,
+        p95Ms: analysis.totals.p95Ms,
+        sessions: analysis.sessions.length,
+        activeSessions: analysis.sessions.filter((session) => session.active).length,
+        handoverCoverage: analysis.handovers.covered,
+      },
+      toolGroups: TOOL_GROUPS,
+      ...(latest
+        ? { latestHandover: { id: latest.id, sessionId: latest.sessionId, title: latest.title, updatedAt: latest.updatedAt } }
+        : {}),
+    }
+  }
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
+    const path = url.pathname
+    const method = (req.method ?? 'GET').toUpperCase()
+
+    if (method === 'GET' && (path === '/' || path === '/index.html')) {
+      sendText(res, 200, DASHBOARD_HTML, 'text/html; charset=utf-8')
+      return
+    }
+    if (method === 'GET' && path === '/api/health') {
+      sendJson(res, 200, { status: 'ok', version: config.version, ui: true })
+      return
+    }
+    if (method === 'GET' && path === '/favicon.ico') {
+      res.writeHead(204).end()
+      return
+    }
+    if (!path.startsWith('/api/')) {
+      throw new HttpError(404, `No route for ${method} ${path}.`)
+    }
+
+    const record = await authenticate(req)
+    if (!record) {
+      res.setHeader('www-authenticate', 'Bearer realm="agent-env"')
+      throw new HttpError(401, 'Missing or invalid token. Send "Authorization: Bearer <token>".')
+    }
+
+    if (method === 'GET' && path === '/api/me') {
+      sendJson(res, 200, {
+        label: record.label,
+        role: record.role,
+        scopes: record.scopes,
+        version: config.version,
+        url: `http://${options.host}:${options.port}`,
+      })
+      return
+    }
+
+    if (method === 'GET' && path === '/api/overview') {
+      requireScope(record, 'traces:read')
+      sendJson(res, 200, await overview())
+      return
+    }
+
+    if (path === '/api/traces') {
+      if (method === 'GET') {
+        requireScope(record, 'traces:read')
+        const limit = Math.min(500, Math.max(1, Number.parseInt(url.searchParams.get('limit') ?? '150', 10) || 150))
+        const events = await context.traces.read({
+          ...(url.searchParams.get('session_id') ? { sessionId: url.searchParams.get('session_id')! } : {}),
+          ...(url.searchParams.get('tool') ? { tool: url.searchParams.get('tool')! } : {}),
+          ...(url.searchParams.get('status') ? { status: url.searchParams.get('status') as TraceStatus } : {}),
+          limit,
+        })
+        sendJson(res, 200, { total: events.length, events })
+        return
+      }
+      if (method === 'POST') {
+        requireScope(record, 'traces:write')
+        const body = await readBody(req)
+        const sessionId = str(body, 'sessionId', 120) ?? str(body, 'session_id', 120)
+        const name = str(body, 'name', 120) ?? str(body, 'tool', 120)
+        if (!sessionId) throw new HttpError(400, 'Provide "sessionId" so the event lands in a session.')
+        if (!name) throw new HttpError(400, 'Provide "name" (what the step was).')
+        const status = str(body, 'status', 10) === 'error' ? 'error' : 'ok'
+        const event = context.traces.record({
+          sessionId,
+          agent: str(body, 'agent', 80) ?? `http:${record.label}`,
+          kind: 'custom',
+          tool: name,
+          status,
+          ...(num(body, 'durationMs') !== undefined ? { durationMs: num(body, 'durationMs') } : {}),
+          ...(str(body, 'note', 2000) ? { args: str(body, 'note', 2000) } : {}),
+        })
+        sendJson(res, 201, { recorded: true, id: event.id, ts: event.ts, sessionId: event.sessionId })
+        return
+      }
+    }
+
+    if (method === 'GET' && path === '/api/analysis') {
+      requireScope(record, 'traces:read')
+      const limit = Math.min(config.traceRetention, Math.max(1, Number.parseInt(url.searchParams.get('limit') ?? '2000', 10) || 2000))
+      const handoverList = await context.handovers.list(500)
+      const analysis = await context.traces.analyze(
+        {
+          ...(url.searchParams.get('session_id') ? { sessionId: url.searchParams.get('session_id')! } : {}),
+          limit,
+        },
+        new Set(handoverList.map((item) => item.sessionId)),
+      )
+      sendJson(res, 200, analysis)
+      return
+    }
+
+    if (path === '/api/handovers' || path.startsWith('/api/handovers/')) {
+      const id = path.startsWith('/api/handovers/') ? decodeURIComponent(path.slice('/api/handovers/'.length)) : ''
+      if (method === 'GET' && id) {
+        requireScope(record, 'handovers:read')
+        const handover = await context.handovers.get(id)
+        if (!handover) throw new HttpError(404, `No handover "${id}".`)
+        sendJson(res, 200, handover)
+        return
+      }
+      if (method === 'GET') {
+        requireScope(record, 'handovers:read')
+        const all = await context.handovers.list(200)
+        sendJson(res, 200, {
+          count: all.length,
+          handovers: all.map((handover) => ({
+            id: handover.id,
+            sessionId: handover.sessionId,
+            agent: handover.agent,
+            title: handover.title,
+            updatedAt: handover.updatedAt,
+            preview: `${handover.summary.replace(/\s+/g, ' ').trim().slice(0, 200)}`,
+            counts: {
+              done: handover.done.length,
+              next: handover.next.length,
+              blockers: handover.blockers.length,
+              artifacts: handover.artifacts.length,
+            },
+          })),
+        })
+        return
+      }
+      if (method === 'POST') {
+        requireScope(record, 'handovers:write')
+        const body = await readBody(req)
+        const sessionId = str(body, 'sessionId', 120) ?? str(body, 'session_id', 120)
+        const title = str(body, 'title', 200)
+        if (!sessionId) throw new HttpError(400, 'Provide "sessionId" — a handover belongs to a session.')
+        if (!title) throw new HttpError(400, 'Provide "title" — one line naming the work.')
+        const mode = str(body, 'mode', 10) === 'append' ? 'append' : 'overwrite'
+        const { created, handover } = await context.handovers.save({
+          sessionId,
+          agent: str(body, 'agent', 80) ?? `http:${record.label}`,
+          title,
+          ...(str(body, 'summary', 20_000) !== undefined ? { summary: str(body, 'summary', 20_000) } : {}),
+          ...(list(body, 'done') ? { done: list(body, 'done') } : {}),
+          ...(list(body, 'next') ? { next: list(body, 'next') } : {}),
+          ...(list(body, 'blockers') ? { blockers: list(body, 'blockers') } : {}),
+          ...(list(body, 'artifacts') ? { artifacts: list(body, 'artifacts') } : {}),
+          mode,
+        })
+        sendJson(res, created ? 201 : 200, { status: created ? 'created' : 'updated', handover })
+        return
+      }
+      if (method === 'DELETE' && id) {
+        requireScope(record, 'admin')
+        const deleted = await context.handovers.delete(id)
+        if (!deleted) throw new HttpError(404, `No handover "${id}".`)
+        sendJson(res, 200, { deleted: true, id })
+        return
+      }
+    }
+
+    if (path === '/api/tokens' || path.startsWith('/api/tokens/')) {
+      requireScope(record, 'admin')
+      const id = path.startsWith('/api/tokens/') ? decodeURIComponent(path.slice('/api/tokens/'.length)) : ''
+      if (method === 'GET' && !id) {
+        const all = await context.tokens.list()
+        sendJson(res, 200, { count: all.length, active: all.filter((token) => token.active).length, tokens: all })
+        return
+      }
+      if (method === 'POST' && !id) {
+        const body = await readBody(req)
+        const label = str(body, 'label', 80)
+        if (!label) throw new HttpError(400, 'Provide "label" so the token can be identified later.')
+        const role = str(body, 'role', 10) === 'admin' ? 'admin' : 'agent'
+        const scopes = list(body, 'scopes') as Scope[] | undefined
+        const expiresInDays = num(body, 'expiresInDays')
+        const { record: created, token } = await context.tokens.create({
+          label,
+          role,
+          ...(role === 'agent' && scopes && scopes.length > 0 ? { scopes } : {}),
+          ...(expiresInDays !== undefined ? { expiresInDays } : {}),
+        })
+        sendJson(res, 201, {
+          id: created.id,
+          label: created.label,
+          role: created.role,
+          scopes: created.scopes,
+          prefix: created.prefix,
+          expiresAt: created.expiresAt,
+          token,
+          warning: 'The token is shown once. Store it now.',
+        })
+        return
+      }
+      if (method === 'DELETE' && id) {
+        const revoked = await context.tokens.revoke(id)
+        if (!revoked) throw new HttpError(404, `No token "${id}".`)
+        sendJson(res, 200, { revoked: true, token: revoked })
+        return
+      }
+    }
+
+    if (path === '/api/memory' || path.startsWith('/api/memory/')) {
+      const key = path.startsWith('/api/memory/') ? decodeURIComponent(path.slice('/api/memory/'.length)) : ''
+      if (method === 'GET' && key) {
+        requireScope(record, 'memory:read')
+        const note = await context.memory.get(key)
+        if (!note) throw new HttpError(404, `No memory stored under "${key}".`)
+        sendJson(res, 200, note)
+        return
+      }
+      if (method === 'GET') {
+        requireScope(record, 'memory:read')
+        const all = await context.memory.list()
+        sendJson(res, 200, {
+          count: all.length,
+          directory: config.memoryDir,
+          items: all.map((note) => ({
+            key: note.key,
+            tags: note.tags,
+            updatedAt: note.updatedAt,
+            chars: note.value.length,
+            preview: note.value.replace(/\s+/g, ' ').slice(0, 160),
+          })),
+        })
+        return
+      }
+      if (method === 'DELETE' && key) {
+        requireScope(record, 'admin')
+        const deleted = await context.memory.delete(key)
+        if (!deleted) throw new HttpError(404, `No memory stored under "${key}".`)
+        sendJson(res, 200, { deleted: true, key })
+        return
+      }
+    }
+
+    if (path === '/api/skills' || path.startsWith('/api/skills/')) {
+      const name = path.startsWith('/api/skills/') ? decodeURIComponent(path.slice('/api/skills/'.length)) : ''
+      if (method === 'GET' && name) {
+        requireScope(record, 'memory:read')
+        const skill = await context.skills.read(name)
+        if (!skill) throw new HttpError(404, `No skill named "${name}".`)
+        sendJson(res, 200, skill)
+        return
+      }
+      if (method === 'GET') {
+        requireScope(record, 'memory:read')
+        const all = await context.skills.list()
+        sendJson(res, 200, { count: all.length, directory: config.skillsDir, skills: all })
+        return
+      }
+      if (method === 'DELETE' && name) {
+        requireScope(record, 'admin')
+        const deleted = await context.skills.delete(name)
+        if (!deleted) throw new HttpError(404, `No skill named "${name}".`)
+        sendJson(res, 200, { deleted: true, name })
+        return
+      }
+    }
+
+    throw new HttpError(404, `No route for ${method} ${path}.`)
+  }
+
+  const server: Server = createServer((req, res) => {
+    res.setHeader('x-content-type-options', 'nosniff')
+    res.setHeader('referrer-policy', 'no-referrer')
+    res.setHeader('content-security-policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'")
+    handle(req, res).catch((error: unknown) => {
+      if (res.headersSent) {
+        res.end()
+        return
+      }
+      if (error instanceof HttpError) {
+        sendJson(res, error.status, { error: error.message })
+        return
+      }
+      sendJson(res, 500, { error: describeError(error) })
+    })
+  })
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(options.port, options.host, () => {
+      server.removeListener('error', reject)
+      resolve()
+    })
+  })
+
+  const address = server.address()
+  const port = typeof address === 'object' && address !== null ? address.port : options.port
+  const shownHost = options.host === '0.0.0.0' || options.host === '::' ? '127.0.0.1' : options.host
+
+  return {
+    url: `http://${shownHost}:${port}`,
+    port,
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()))
+      }),
+  }
+}

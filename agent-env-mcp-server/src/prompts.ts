@@ -3,11 +3,20 @@ import { z } from 'zod'
 
 import type { Config } from './config.js'
 import { walk } from './lib/fsx.js'
+import type { HandoverStore } from './store/handovers.js'
 import type { MemoryStore } from './store/memory.js'
 import type { SkillStore } from './store/skills.js'
+import type { TraceStore } from './store/traces.js'
 
 /** Builds the opening context an agent would otherwise have to assemble by hand. */
-export function registerPrompts(server: McpServer, config: Config, memory: MemoryStore, skills: SkillStore): void {
+export function registerPrompts(
+  server: McpServer,
+  config: Config,
+  memory: MemoryStore,
+  skills: SkillStore,
+  handovers: HandoverStore,
+  traces: TraceStore,
+): void {
   server.registerPrompt(
     'briefing',
     {
@@ -23,6 +32,8 @@ export function registerPrompts(server: McpServer, config: Config, memory: Memor
       const memories = await memory.list()
       const allSkills = await skills.list()
       const workspace = await walk(config.workspaceDir, { limit: 40, depth: 1 })
+      const recentHandovers = await handovers.list(3)
+      const traceSummary = await traces.summary()
       const keyword = (args.focus ?? args.goal ?? '').trim()
       const relevant = keyword ? await memory.search({ query: keyword, limit: 8, offset: 0 }) : { hits: [], total: 0 }
 
@@ -47,6 +58,13 @@ export function registerPrompts(server: McpServer, config: Config, memory: Memor
           ? workspace.slice(0, 30).map((entry) => `- ${entry.type === 'directory' ? `${entry.path}/` : entry.path}`).join('\n')
           : '- empty',
         '',
+        '## Handovers',
+        recentHandovers.length > 0
+          ? recentHandovers
+              .map((handover) => `- **${handover.title}** (${handover.sessionId}, ${handover.updatedAt}): ${handover.next[0] ?? handover.summary.replace(/\s+/g, ' ').slice(0, 100)}`)
+              .join('\n')
+          : '- none yet; write one with handover_save before this session ends',
+        '',
         '## Memory',
       ]
 
@@ -70,6 +88,8 @@ export function registerPrompts(server: McpServer, config: Config, memory: Memor
         '3. Run builds and tests with sandbox_exec and read exit_code and stderr.',
         '4. Save decisions, state and gotchas with memory_set; turn repeated procedures into skills with skill_create.',
         '5. Keep every path inside the workspace or sandbox; nothing else is reachable.',
+        '6. Record steps that happen outside the tools with trace_record, and finish the session with handover_save (done, next, blockers).',
+        `7. ${traceSummary.events} trace events are on record for ${traceSummary.sessions} session(s); trace_analyze turns them into findings.`,
       )
 
       return {

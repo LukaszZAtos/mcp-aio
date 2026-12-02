@@ -4,18 +4,30 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { formatBytes, walk } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
+import type { TraceStore } from '../store/traces.js'
 
-const TOOL_GROUPS = [
+export const TOOL_GROUPS = [
   { group: 'memory', tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'] },
   { group: 'skills', tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete'] },
   { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
   { group: 'sandbox', tools: ['sandbox_exec', 'sandbox_info', 'sandbox_reset'] },
+  { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze'] },
+  { group: 'handovers', tools: ['handover_save', 'handover_list', 'handover_read'] },
+  { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },
   { group: 'environment', tools: ['env_overview'] },
 ]
 
-export function registerEnvTools(server: McpServer, config: Config, memory: MemoryStore, skills: SkillStore): void {
+export function registerEnvTools(
+  server: McpServer,
+  config: Config,
+  memory: MemoryStore,
+  skills: SkillStore,
+  traces: TraceStore,
+  handovers: HandoverStore,
+): void {
   server.registerTool(
     'env_overview',
     {
@@ -33,6 +45,8 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
       try {
         const memories = await memory.list()
         const skillList = await skills.list()
+        const traceSummary = await traces.summary()
+        const handoverList = await handovers.list(5)
         const workspaceEntries = await walk(config.workspaceDir, { limit: 40, depth: 1 })
         const sandboxEntries = await walk(config.sandboxDir, { limit: 40, depth: 2 })
         const sandboxSize = sandboxEntries.reduce((sum, entry) => sum + entry.size, 0)
@@ -57,11 +71,19 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             truncated: workspaceEntries.length >= 40,
           },
           sandbox: { files: sandboxEntries.filter((entry) => entry.type === 'file').length, size: formatBytes(sandboxSize) },
+          traces: { events: traceSummary.events, sessions: traceSummary.sessions, errors: traceSummary.errors, lastAt: traceSummary.lastAt },
+          handovers: {
+            count: (await handovers.list(500)).length,
+            latest: handoverList.map((handover) => ({ id: handover.id, sessionId: handover.sessionId, title: handover.title, updatedAt: handover.updatedAt })),
+          },
           limits: {
             shell: config.shell,
             command_timeout_ms: config.commandTimeoutMs,
             max_output_chars: config.maxOutputChars,
             unsafe_commands_allowed: config.allowUnsafeCommands,
+            trace_retention: config.traceRetention,
+            agent_label: config.agentLabel,
+            dashboard: `agent-env-mcp --ui (default http://${config.uiHost}:${config.uiPort})`,
           },
           tool_groups: TOOL_GROUPS,
         })

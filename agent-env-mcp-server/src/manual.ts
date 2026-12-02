@@ -1,8 +1,8 @@
-export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools and a command sandbox. Start with env_overview, recall with memory_search, look for a matching skill with skill_list before improvising, and save anything worth keeping with memory_set or skill_create.`
+export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools, a command sandbox, a session trace log and handovers. Start with env_overview and handover_list, recall with memory_search, look for a matching skill with skill_list before improvising, save what is worth keeping with memory_set or skill_create, and finish the session with handover_save (done, next, blockers) so the next context can continue.`
 
 export const MANUAL = `# agent-env manual
 
-Four things live here: **memory**, **skills**, **file tools** and a **sandbox**. Everything is plain files on disk, so a human can read, back up or delete it with normal tools.
+Five things live here: **memory**, **skills**, **file tools**, a **sandbox** and the **session record** (traces plus handovers). Everything is plain files on disk, so a human can read, back up or delete it with normal tools.
 
 ## Roots
 
@@ -12,6 +12,8 @@ Four things live here: **memory**, **skills**, **file tools** and a **sandbox**.
 | skills | one folder per skill, with \`SKILL.md\` | \`skill_*\` |
 | workspace | the project you are working on | \`fs_*\`, \`sandbox_exec\` with \`workdir: "workspace"\` |
 | sandbox | scratch space and the default cwd for commands | \`sandbox_*\`, \`sandbox_exec\` |
+| traces | append-only JSONL of every tool call and step | \`trace_*\` |
+| handovers | one JSON handover per session | \`handover_*\` |
 
 Run \`env_overview\` to print the exact paths and limits for this installation.
 
@@ -24,6 +26,8 @@ Run \`env_overview\` to print the exact paths and limits for this installation.
 5. **Run things with \`sandbox_exec\`.** Builds, tests, scripts, \`git\` (read-only unless asked), package installs. Read \`exit_code\` and \`stderr\` before believing the output.
 6. **Persist what the next session would have to rediscover.** Decisions and their reasons, the state of the work, where credentials live (never the secrets), open questions. Use \`memory_set\` with a stable key like \`project/stack\`.
 7. **Turn repeated work into a skill.** \`skill_create\` with when to use it, the ordered steps, the commands, the pitfalls and how to verify success.
+8. **Close the session with a handover.** \`handover_save\` with what is done, what is next and what is blocked. The next session starts from it instead of from scratch, and the dashboard shows which sessions never wrote one.
+9. **Read the traces when something feels slow.** \`trace_analyze\` turns the recorded calls into error rates, p95 latencies and the tools that account for the failures.
 
 ## Memory keys
 
@@ -62,6 +66,20 @@ Extra files (templates, reference notes) go in the same folder through the \`fil
 ### Containment caveat
 
 The sandbox is a directory, not a container. A command that deliberately walks the filesystem still can, subject to your user's permissions. Run this server as a user with only the access you want an agent to have, and read \`sandbox_exec\` commands before approving them.
+
+## Traces and handovers
+
+Every tool call is traced automatically: name, duration, status and a redacted argument summary go into an append-only JSONL log. Add your own steps with \`trace_record\` (a deploy, a request, a decision) when the work happens outside the tools.
+
+- \`trace_query\` reads raw events, \`trace_analyze\` aggregates them: calls, error rate, p50/p95, per-tool and per-session breakdowns, slowest calls, grouped failures, a daily timeline, handover coverage and a list of plain-language insights.
+- \`handover_save\` writes the note the next session will start from: title, summary, \`done\`, \`next\`, \`blockers\`, \`artifacts\`. \`mode: "append"\` merges into the existing one.
+- \`handover_list\` and \`handover_read\` read them back. Start a session by reading the newest handover; it is cheaper than rediscovering the state.
+
+## Tokens and the dashboard
+
+The same files are visible in a local console: \`agent-env-mcp --ui\` serves it on \`http://127.0.0.1:4319\` (override with \`--port\`). It shows live traces, the analysis, handovers, memory, skills and the issued tokens, and it can revoke tokens, delete notes and skills.
+
+Access is by bearer token. The first \`--ui\` start prints an admin token once and stores only its hash. \`token_create\` mints scoped tokens for other agents (\`traces:read\`, \`traces:write\`, \`handovers:read\`, \`handovers:write\`, \`memory:read\`); only the CLI can create admin tokens. Treat a token like a password: put it in an environment variable, never in a committed file.
 
 ## Path rules
 
