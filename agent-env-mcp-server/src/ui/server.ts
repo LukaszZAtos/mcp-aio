@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
+import { checkToolchain } from '../env/toolchain.js'
 import { describeError } from '../lib/result.js'
 import type { AppStore } from '../store/apps.js'
 import type { HandoverStore } from '../store/handovers.js'
@@ -216,6 +217,35 @@ export async function startUi(context: UiContext, options: { host: string; port:
     }
   }
 
+  // Probing every runtime spawns ~25 short commands; the console polls, so the
+  // answer is cached and the Apps tab keeps its own live engine probe.
+  let capabilitiesCache: { at: number; value: unknown } | null = null
+  async function capabilities(): Promise<unknown> {
+    if (capabilitiesCache && Date.now() - capabilitiesCache.at < 20_000) return capabilitiesCache.value
+    const [toolchain, hosted] = await Promise.all([
+      checkToolchain({
+        browserCommand: config.browserBin,
+        browserTimeoutMs: Math.min(config.browserTimeoutMs, 20_000),
+        required: config.requiredTools,
+      }),
+      context.apps.list(),
+    ])
+    const value = {
+      ok: toolchain.ok,
+      platform: toolchain.platform,
+      required: config.requiredTools,
+      missing_required: toolchain.missing_required,
+      browser: toolchain.browser,
+      docker: hosted.engine,
+      tools: toolchain.tools,
+      missing: toolchain.missing,
+      install_hints: toolchain.install_hints,
+      checkedAt: new Date().toISOString(),
+    }
+    capabilitiesCache = { at: Date.now(), value }
+    return value
+  }
+
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
     const path = url.pathname
@@ -250,6 +280,11 @@ export async function startUi(context: UiContext, options: { host: string; port:
         scopes: record.scopes,
         version: config.version,
       })
+      return
+    }
+
+    if (method === 'GET' && path === '/api/capabilities') {
+      sendJson(res, 200, await capabilities())
       return
     }
 

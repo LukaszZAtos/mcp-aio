@@ -28,6 +28,10 @@ Everything is an environment variable. Nothing else is read: no config file, no 
 | `AGENT_ENV_APPS_DIR` | `$AGENT_ENV_HOME/apps` | path | Env files handed to Docker, one per app, mode `0600`. |
 | `AGENT_ENV_DOCKER_TIMEOUT_MS` | `120000` | 5000–900000 | Timeout for `build`, `pull`, `compose up`; other Docker calls are shorter. |
 | `AGENT_ENV_PUBLIC_HOST` | `localhost` | hostname | Host written into the URL of an app published with `bind: "0.0.0.0"`. |
+| `AGENT_ENV_BROWSER` | auto-detect | command line | Browser CLI for `browser_open` and `browser_screenshot`. Empty means the first of `chromium`, `chromium-browser`, `google-chrome`, `chrome`, Edge and Brave that answers. Arguments are allowed: `"/usr/bin/chromium --no-sandbox"`. |
+| `AGENT_ENV_BROWSER_DIR` | `$AGENT_ENV_HOME/browser` | path | Where a screenshot goes when the tool call does not name a `path`. |
+| `AGENT_ENV_BROWSER_TIMEOUT_MS` | `30000` | 5000–120000 | How long one render or screenshot may take. |
+| `AGENT_ENV_REQUIRED_TOOLS` | `node` | comma list | Tools that must be available for `env_check` and `--check` to report `ok`. `browser` means the browser tools. Example: `node,npm,git,browser,docker`. |
 
 Relative paths are resolved against the server's working directory, which is the host's project directory. `--print-config` prints every value after resolution:
 
@@ -78,6 +82,10 @@ $AGENT_ENV_HOME/
     events.jsonl                 # one JSON event per line, append-only
   handovers/
     s_mx6inl_9a1b2c.json         # {id, sessionId, agent, title, summary, done, next, blockers, artifacts}
+  browser/
+    screenshots/                # PNGs from browser_screenshot without an explicit path
+  apps.json                     # hosted apps: image, ports, URL, environment variable names
+  apps/preview.env              # environment for one app, mode 0600
   tokens.json                    # {version, tokens: [{id, label, role, scopes, prefix, hash, …}]}
 ```
 

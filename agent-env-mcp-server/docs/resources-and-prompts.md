@@ -6,7 +6,7 @@ Tools are actions; resources are data a host can attach to the conversation with
 
 | URI | MIME type | Contents |
 | --- | --- | --- |
-| `agentenv://manual` | `text/markdown` | The environment manual: roots, the working loop, memory key conventions, skill format, sandbox rules, traces and handovers, tokens and the dashboard, path rules. A short summary of it (not the whole text) is sent as the server's `instructions` at initialize. |
+| `agentenv://manual` | `text/markdown` | The environment manual: roots, the working loop, memory key conventions, skill format, sandbox rules, the browser, Docker hosting, traces and handovers, tokens and the dashboard, path rules. A short summary of it (not the whole text) is sent as the server's `instructions` at initialize. |
 | `agentenv://memory/{key}` | `application/json` | One memory record: `key`, `value`, `tags`, `createdAt`, `updatedAt`. |
 | `agentenv://skills/{name}` | `text/markdown` | One skill: frontmatter, instructions, and a list of its extra files. |
 

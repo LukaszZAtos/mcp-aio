@@ -9,6 +9,8 @@ Every command in steps 2–5 was run against the packed tarball, installed in an
 - Node.js 20 or newer (`node --version`)
 - A shell: `bash` on Linux/macOS, `powershell.exe` on Windows
 - An MCP host: Claude Code, Claude Desktop, Cursor, VS Code with Copilot agent mode, or your own client
+- Optional, for `browser_*`: a Chromium-family browser ([Browsing pages](browser.md#what-it-needs))
+- Optional, for `app_*`: Docker with a running daemon ([Hosting apps](apps.md#requirements))
 
 ## 2. Build the package (once, from this repository)
 
@@ -18,7 +20,7 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (66 files, ~104 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
+`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (84 files, ~154 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
 
 ## 3. Install it in a clean folder
 
@@ -37,13 +39,16 @@ The tarball brings its own runtime dependencies (`@modelcontextprotocol/server`,
 cd /opt/agent-env
 ./node_modules/.bin/agent-env-mcp --version
 ./node_modules/.bin/agent-env-mcp --help
+./node_modules/.bin/agent-env-mcp --check
 ./node_modules/.bin/agent-env-mcp --print-config
 ./node_modules/.bin/agent-env-mcp --print-host-config all
 ./node_modules/.bin/agent-env-mcp --token-create "my-agent"
 ./node_modules/.bin/agent-env-mcp --token-list
 ```
 
-Expected: `agent-env 0.1.0`, the usage text, the resolved roots (pointing at `/opt/agent-env/.agent-env`), registration snippets for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, and one token shown once (then listed by id and prefix, never by secret).
+Expected: `agent-env 0.1.0`, the usage text, a `--check` report naming the browser, Docker and every toolchain it found (`result ok` when `AGENT_ENV_REQUIRED_TOOLS` are present), the resolved roots (pointing at `/opt/agent-env/.agent-env`), registration snippets for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, and one token shown once (then listed by id and prefix, never by secret).
+
+`--check` is also available to the agent as `env_check`, which returns the same list as JSON with an install hint per missing tool. Add `--json` for machine-readable output, and set `AGENT_ENV_REQUIRED_TOOLS=node,npm,git,browser` to make it fail when one of those is absent.
 
 `npx --no-install agent-env-mcp --version` works from that folder too, because the package declares a `bin`.
 
@@ -51,7 +56,7 @@ Expected: `agent-env 0.1.0`, the usage text, the resolved roots (pointing at `/o
 
 ```sh
 cd agent-env-mcp-server
-npm test        # build + 107 end-to-end checks over stdio, HTTP, Docker hosting and the first-run path
+npm test        # build + 123 end-to-end checks over stdio, HTTP, Docker hosting, the browser and the first-run path
 ```
 
 `npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
@@ -152,5 +157,5 @@ Plain JSON and Markdown. Back it up with `tar`, read it with `cat`, delete it wi
 - [Dashboard](dashboard.md) — the console, tokens, traces, handovers and the HTTP API
 - [Configuration](configuration.md) — every variable and how to keep one memory across several projects
 - [Hosting apps](apps.md) — Docker: build, run, compose, logs, cleanup
-- [Tool reference](tools.md) — the full contract of each of the 33 tools
+- [Tool reference](tools.md) — the full contract of each of the 36 tools
 - [Security](security.md) — read this before pointing the sandbox at anything important

@@ -62,6 +62,17 @@ export const config = {
   dockerTimeoutMs: envInt('AGENT_ENV_DOCKER_TIMEOUT_MS', 120_000, 5_000, 900_000),
   /** Hostname written into the URL of an app published on 0.0.0.0. */
   publicHost: process.env.AGENT_ENV_PUBLIC_HOST?.trim() || 'localhost',
+  /** Browser CLI for browser_open/browser_screenshot; empty means auto-detect. */
+  browserBin: process.env.AGENT_ENV_BROWSER?.trim() || '',
+  /** Screenshots written when a tool call does not name a path. */
+  browserDir: envPath('AGENT_ENV_BROWSER_DIR', join(home, 'browser')),
+  /** How long a page may take to render and a screenshot to be written. */
+  browserTimeoutMs: envInt('AGENT_ENV_BROWSER_TIMEOUT_MS', 30_000, 5_000, 120_000),
+  /** Tools that must be present for env_check/--check to report ok. See AGENT_ENV_REQUIRED_TOOLS. */
+  requiredTools: (process.env.AGENT_ENV_REQUIRED_TOOLS?.trim() || 'node')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean),
   /** The project the agent works on; default is the server's working directory. */
   workspaceDir: envPath('AGENT_ENV_WORKSPACE_DIR', process.cwd()),
   shell: process.env.AGENT_ENV_SHELL?.trim() || defaultShell,

@@ -16,6 +16,10 @@ src/
   hostconfig.ts     --print-host-config snippets per host
   apps/
     manager.ts      AppsManager: build, run, compose, port discovery, logs, control, remove
+  browser/
+    engine.ts       headless browser: discovery, launch flags, dump-dom, screenshot, HTML -> text/links
+  env/
+    toolchain.ts    tool catalogue, version probes, required tools, install hints
   store/
     memory.ts       MemoryStore: one JSON file per key, search, slug collision handling
     skills.ts       SkillStore: one folder per skill, frontmatter parsing, extra files
@@ -32,18 +36,20 @@ src/
     handovers.ts    handover_save/list/read
     tokens.ts       token_create/list/revoke
     apps.ts         app_deploy/list/logs/control/remove
-    env.ts          env_overview, TOOL_GROUPS
+    browser.ts      browser_open, browser_screenshot
+    env.ts          env_overview, env_check, TOOL_GROUPS
   ui/
     page.ts         the dashboard as one self-contained HTML document
     server.ts       node:http JSON API, bearer auth, scope checks, static page
   lib/
     fsx.ts          resolveInside, atomic write, walk, slugify
     exec.ts         spawn with timeout, process-group kill, output caps
+    cmdline.ts      shared process runner: argv, timeouts, output caps, host environment
     docker.ts       Docker CLI runner (no shell), engine probe, hints
     guard.ts        destructive-command patterns
     result.ts       ok/okJson/fail, output capping
     tracing.ts      registerTool wrapper: duration, status, redacted arguments
-scripts/smoke.mjs   spawns the built server and the dashboard, checks both end to end
+scripts/smoke.mjs   spawns the built server and the dashboard, checks both end to end, with a stand-in Docker CLI and browser
 ```
 
 ## Request flow
@@ -83,7 +89,7 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 3. Construct the six stores (directories already created).
 4. Build `McpServer` with `name`, `version` and `instructions` (the manual summary).
 5. Wrap `registerTool` for tracing, mint a session id and record `session-start`.
-6. Register 33 tools, 3 resources, 1 prompt.
+6. Register 36 tools, 3 resources, 1 prompt.
 7. Connect `StdioServerTransport`, print one line to stderr.
 8. On SIGINT/SIGTERM: record `session-end`, flush the trace queue, close the server, exit 0.
 

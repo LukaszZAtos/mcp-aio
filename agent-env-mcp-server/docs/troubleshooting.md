@@ -152,6 +152,20 @@ The registry and Docker drifted (a renamed container, an edited `apps.json`, a s
 
 The default `restart_policy: "unless-stopped"` only keeps a container up while the Docker daemon runs. If the daemon does not start on boot, neither do the apps; start Docker or use a compose file with `restart: unless-stopped` and a service manager for the daemon.
 
+## `browser_open` says no browser was found
+
+The tools drive a browser binary; nothing is bundled. Run `node dist/index.js --check` — it prints the exact install command for your platform and where it looked. Install Chromium, Chrome, Edge or Brave, or point `AGENT_ENV_BROWSER` at the executable (`--version` must work). In a slim container also install the system libraries: `npx playwright install --with-deps chromium` as root, or use an image that ships Chromium.
+
+## `browser_open` times out or renders nothing
+
+1. Raise `AGENT_ENV_BROWSER_TIMEOUT_MS` (default 30000) or give the page more time with `wait_ms`.
+2. Check the app is listening: `status: null` with an HTTP error means nothing answered, which is an app problem, not a browser one — `app_logs` next.
+3. A blank screenshot of a working page usually needs a higher `wait_ms`.
+
+## `--check` reports missing tools
+
+That is the report, not a failure: `result ok` means every tool in `AGENT_ENV_REQUIRED_TOOLS` is present, and each missing optional tool carries an install hint. Set `AGENT_ENV_REQUIRED_TOOLS=node,npm,git,browser,docker` to make CI fail when one of those is absent, and use `--json` to parse the result.
+
 ## Windows: commands behave differently
 
 `AGENT_ENV_SHELL` defaults to `powershell.exe`, so `&&`, `$VAR` and quoting follow PowerShell rules. Set `AGENT_ENV_SHELL=C:\\Program Files\\Git\\bin\\bash.exe` for POSIX semantics, and use POSIX paths inside the sandbox.
@@ -170,7 +184,7 @@ The default `restart_policy: "unless-stopped"` only keeps a container up while t
 
 ```sh
 npm run typecheck
-npm test        # build + 107 end-to-end checks over stdio, HTTP, Docker hosting and the first-run path
+npm test        # build + 123 end-to-end checks over stdio, HTTP, Docker hosting, the browser and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

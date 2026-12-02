@@ -346,8 +346,16 @@ ul.plain li { margin-bottom: 3px; }
 
   var views = {};
 
+  function capabilityRow(name, available, version, required) {
+    return '<tr><td><b>' + esc(name) + '</b>' + (required ? ' <span class="pill">required</span>' : '') + '</td>' +
+      '<td>' + (available ? '<span class="pill ok">ready</span>' : '<span class="pill bad">missing</span>') + '</td>' +
+      '<td class="mono-small medium-hide">' + esc(version || '—') + '</td></tr>';
+  }
+
   views.overview = function () {
-    return api('/api/overview').then(function (data) {
+    return Promise.all([api('/api/overview'), api('/api/capabilities')]).then(function (results) {
+      var data = results[0];
+      var caps = results[1];
       var counts = data.counts;
       var html = '<h2>Overview</h2><div class="cards">' +
         kpi('Sessions', counts.sessions, counts.activeSessions + ' active now') +
@@ -376,6 +384,28 @@ ul.plain li { margin-bottom: 3px; }
         '<tr><td class="dim">trace retention</td><td>' + esc(data.traceRetention) + ' events</td></tr>' +
         '<tr><td class="dim">agent label</td><td>' + esc(data.agent) + '</td></tr>' +
         '</tbody></table></section></div>';
+
+      var docker = caps.docker || {};
+      var otherTools = (caps.tools || []).filter(function (tool) { return tool.name !== 'browser' && tool.name !== 'docker'; });
+      html += '<section class="card"><h3>Toolchain</h3>' +
+        '<div class="dim" style="margin-bottom:8px">What this machine can actually run. <b>env_check</b> returns the same list to an agent; <b>agent-env-mcp --check</b> prints it in a terminal.</div>' +
+        '<table><thead><tr><th>tool</th><th>status</th><th class="medium-hide">version</th></tr></thead><tbody>' +
+        capabilityRow('browser', caps.browser && caps.browser.available, caps.browser && caps.browser.version, (caps.required || []).indexOf('browser') >= 0) +
+        capabilityRow('docker', docker.available, docker.available ? 'server ' + (docker.serverVersion || 'unknown') : (docker.error || ''), (caps.required || []).indexOf('docker') >= 0) +
+        otherTools.map(function (tool) {
+          return capabilityRow(tool.name, tool.available, tool.version, tool.required);
+        }).join('') +
+        '</tbody></table>';
+
+      var fixes = (caps.install_hints || []).filter(function (hint) {
+        return hint.tool === 'browser' || (caps.required || []).indexOf(hint.tool) >= 0;
+      });
+      if (fixes.length) {
+        html += '<div class="muted-box" style="margin-top:10px">' + fixes.map(function (hint) {
+          return '<div><b>' + esc(hint.tool) + '</b> · ' + esc(hint.hint) + '</div>';
+        }).join('') + '</div>';
+      }
+      html += '</section>';
 
       html += '<section class="card"><h3>Tool groups</h3><div class="chips">';
       data.toolGroups.forEach(function (group) {

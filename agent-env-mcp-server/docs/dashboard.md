@@ -41,7 +41,7 @@ The console reads the files directly, so it shows the state of a session that is
 
 | Tab | Shows | Actions |
 | --- | --- | --- |
-| Overview | sessions, calls, failures, p50/p95, memory, skills, handovers, tokens, roots, limits, tool groups | — |
+| Overview | sessions, calls, failures, p50/p95, memory, skills, handovers, tokens, roots, limits, the toolchain (browser, Docker and every runtime), tool groups | — |
 | Traces | the newest events with time, session, tool, kind, status, duration and a detail column; filters by status and tool; refreshes every 5 s | — |
 | Analysis | plain-language findings, totals, per-tool calls/errors/latencies with a share bar, daily timeline, slowest calls, grouped failures, sessions without a handover | — |
 | Handovers | one entry per session, most recently updated first | read the full handover, delete |
@@ -121,7 +121,7 @@ A handover is the note one session leaves for the next one:
   "agent": "laptop",
   "title": "Dashboard and tokens",
   "summary": "Built the console, wired tracing at boot, added the smoke checks.",
-  "done": ["dashboard page", "token scopes", "107-check suite"],
+  "done": ["dashboard page", "token scopes", "123-check suite"],
   "next": ["run it against a fresh clone"],
   "blockers": [],
   "artifacts": ["docs/dashboard.md"],
@@ -141,6 +141,7 @@ Everything the page does is a JSON call, so the same operations work from a scri
 | GET | `/api/health` | none | liveness, version |
 | GET | `/api/me` | any token | label, role, scopes |
 | GET | `/api/overview` | `traces:read` | counts, roots, limits, tool groups |
+| GET | `/api/capabilities` | any token | browser, Docker engine and every probed toolchain, with hints for missing ones (cached 20 s) |
 | GET | `/api/traces?limit=&tool=&status=&session_id=` | `traces:read` | recent events |
 | POST | `/api/traces` | `traces:write` | record a step |
 | GET | `/api/analysis?limit=&session_id=` | `traces:read` | the analysis above |

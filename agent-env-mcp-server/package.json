@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "MCP server that gives an AI agent durable memory, reusable skills, workspace file tools and a command sandbox.",
+  "description": "MCP server that gives an AI agent durable memory, reusable skills, workspace file tools, a command sandbox, a headless browser and Docker hosting for the apps it builds.",
   "license": "MIT",
   "keywords": [
     "mcp",
@@ -11,7 +11,9 @@
     "agent",
     "memory",
     "skills",
-    "sandbox"
+    "sandbox",
+    "browser",
+    "docker"
   ],
   "bin": { "agent-env-mcp": "dist/index.js" },
   "main": "dist/index.js",

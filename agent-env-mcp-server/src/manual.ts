@@ -1,8 +1,8 @@
-export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools, a command sandbox, Docker hosting for the apps you build, a session trace log and handovers. Start with env_overview and handover_list, recall with memory_search, look for a matching skill with skill_list before improvising, save what is worth keeping with memory_set or skill_create, host what you built with app_deploy (it returns a URL), and finish the session with handover_save (done, next, blockers) so the next context can continue.`
+export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools, a command sandbox, a headless browser, Docker hosting for the apps you build, a session trace log and handovers. Start with env_overview and handover_list, check what the machine can run with env_check when a tool is missing, recall with memory_search, look for a matching skill with skill_list before improvising, save what is worth keeping with memory_set or skill_create, look at what you built with browser_open or browser_screenshot, host it with app_deploy (it returns a URL), and finish the session with handover_save (done, next, blockers) so the next context can continue.`
 
 export const MANUAL = `# agent-env manual
 
-Six things live here: **memory**, **skills**, **file tools**, a **sandbox**, **Docker hosting** and the **session record** (traces plus handovers). Everything is plain files on disk, so a human can read, back up or delete it with normal tools.
+Seven things live here: **memory**, **skills**, **file tools**, a **sandbox**, a **headless browser**, **Docker hosting** and the **session record** (traces plus handovers). Everything is plain files on disk, so a human can read, back up or delete it with normal tools.
 
 ## Roots
 
@@ -24,11 +24,12 @@ Run \`env_overview\` to print the exact paths and limits for this installation.
 2. **Recall before you ask.** \`memory_search\` for the task's keywords, \`skill_list\` for a procedure that already covers it. A saved skill beats re-deriving the steps.
 3. **Explore with \`fs_list\` and \`fs_grep\`, not by guessing paths.** \`fs_grep\` skips \`node_modules\`, \`.git\` and binaries.
 4. **Change files with \`fs_edit\`** for a targeted change and \`fs_write\` for a new file or a full rewrite. \`fs_edit\` fails loudly when the anchor text is missing, which is your signal to re-read the file.
-5. **Run things with \`sandbox_exec\`.** Builds, tests, scripts, \`git\` (read-only unless asked), package installs. Read \`exit_code\` and \`stderr\` before believing the output.
-6. **Persist what the next session would have to rediscover.** Decisions and their reasons, the state of the work, where credentials live (never the secrets), open questions. Use \`memory_set\` with a stable key like \`project/stack\`.
-7. **Turn repeated work into a skill.** \`skill_create\` with when to use it, the ordered steps, the commands, the pitfalls and how to verify success.
-8. **Close the session with a handover.** \`handover_save\` with what is done, what is next and what is blocked. The next session starts from it instead of from scratch, and the dashboard shows which sessions never wrote one.
-9. **Read the traces when something feels slow.** \`trace_analyze\` turns the recorded calls into error rates, p95 latencies and the tools that account for the failures.
+5. **Run things with \`sandbox_exec\`.** Builds, tests, scripts, \`git\` (read-only unless asked), package installs. Read \`exit_code\` and \`stderr\` before believing the output. If a tool is missing, \`env_check\` says which ones exist and how to install the rest.
+6. **Look at what you built.** \`browser_open\` renders a URL in a real headless browser and returns its title, visible text, links and HTTP status; \`browser_screenshot\` writes a PNG. Point them at the URL \`app_deploy\` returned, or at a dev server.
+7. **Persist what the next session would have to rediscover.** Decisions and their reasons, the state of the work, where credentials live (never the secrets), open questions. Use \`memory_set\` with a stable key like \`project/stack\`.
+8. **Turn repeated work into a skill.** \`skill_create\` with when to use it, the ordered steps, the commands, the pitfalls and how to verify success.
+9. **Close the session with a handover.** \`handover_save\` with what is done, what is next and what is blocked. The next session starts from it instead of from scratch, and the dashboard shows which sessions never wrote one.
+10. **Read the traces when something feels slow.** \`trace_analyze\` turns the recorded calls into error rates, p95 latencies and the tools that account for the failures.
 
 ## Memory keys
 
@@ -67,6 +68,16 @@ Extra files (templates, reference notes) go in the same folder through the \`fil
 ### Containment caveat
 
 The sandbox is a directory, not a container. A command that deliberately walks the filesystem still can, subject to your user's permissions. Run this server as a user with only the access you want an agent to have, and read \`sandbox_exec\` commands before approving them.
+
+## Browsing pages
+
+\`browser_open\` loads a URL in a headless Chromium-family browser and returns the rendered title, visible text, the first 40 links and the HTTP status; \`browser_screenshot\` saves a PNG. Both accept \`wait_ms\` so a client-rendered page can settle.
+
+- The browser is auto-detected (chromium, google-chrome, chrome, Edge, Brave) or set with \`AGENT_ENV_BROWSER\`, which may be a command line.
+- Only \`http://\` and \`https://\`. Use \`fs_read\` for local files and \`sandbox_exec\` to start a dev server first.
+- One shot per call: no clicking, typing or session cookies. A page behind a login is the login page.
+- Screenshots default to \`$AGENT_ENV_HOME/browser/screenshots\`; pass \`path\` to write one into the workspace.
+- \`env_check\` reports whether a browser is available and which install command to use when it is not.
 
 ## Hosting apps in Docker
 

@@ -5,7 +5,9 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
 import { AppsManager } from './apps/manager.js'
 import { config } from './config.js'
+import { checkToolchain } from './env/toolchain.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
+import { engineInfo } from './lib/docker.js'
 import { ensureDir } from './lib/fsx.js'
 import { installToolTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
@@ -18,6 +20,7 @@ import { SkillStore } from './store/skills.js'
 import { SCOPES, TokenStore, type Scope } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { registerAppTools } from './tools/apps.js'
+import { registerBrowserTools } from './tools/browser.js'
 import { registerEnvTools } from './tools/env.js'
 import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
@@ -43,6 +46,8 @@ Usage:
   agent-env-mcp                     start the MCP server on stdio (how hosts run it)
   agent-env-mcp --ui                start the dashboard (tokens, traces, handovers)
                                     --port 4319  --host 127.0.0.1
+  agent-env-mcp --check             this machine's browser, Docker and toolchains: what runs,
+                                    what is missing, how to fix it (--json for machines)
   agent-env-mcp --print-config      print the resolved roots and limits, then exit
   agent-env-mcp --print-host-config print a ready-to-paste host registration
                                     add a host: claude-code, claude-desktop, cursor,
@@ -59,6 +64,11 @@ Usage:
 Hosting: app_deploy builds a Dockerfile or runs an image or compose file, publishes
          a port and returns the URL; app_list, app_logs, app_control, app_remove
          manage it. Needs Docker; AGENT_ENV_DOCKER picks the CLI.
+
+Browser: browser_open loads a page in a headless Chromium-family browser and
+         returns its rendered text, links and status; browser_screenshot writes a
+         PNG. AGENT_ENV_BROWSER picks the executable (auto-detected otherwise).
+         env_check (and --check) reports every tool this machine can run.
 
 Environment:
   AGENT_ENV_HOME                  root for everything this server owns (default ./.agent-env)
@@ -83,9 +93,14 @@ Environment:
   AGENT_ENV_APPS_DIR              env files written for apps (default $AGENT_ENV_HOME/apps)
   AGENT_ENV_DOCKER_TIMEOUT_MS     build/pull timeout, 5000-900000 (default 120000)
   AGENT_ENV_PUBLIC_HOST           hostname in the URL of an app bound to 0.0.0.0 (default localhost)
+  AGENT_ENV_BROWSER               browser CLI for browser_* (default: auto-detect chromium/chrome/edge/brave)
+  AGENT_ENV_BROWSER_DIR           default screenshot folder (default $AGENT_ENV_HOME/browser)
+  AGENT_ENV_BROWSER_TIMEOUT_MS    page render timeout, 5000-120000 (default 30000)
+  AGENT_ENV_REQUIRED_TOOLS        comma list that must exist for env_check/--check to be ok (default node)
 
 Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (3),
-       handover_* (3), token_* (3), env_overview, app_* (5). 33 in total.
+       handover_* (3), token_* (3), app_* (5), browser_* (2), env_overview,
+       env_check. 36 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -150,6 +165,7 @@ async function prepareHome(): Promise<void> {
     ensureDir(config.tracesDir),
     ensureDir(config.handoversDir),
     ensureDir(config.appsDir),
+    ensureDir(config.browserDir),
   ])
 }
 
@@ -271,6 +287,62 @@ async function runTokenCommand(command: 'token-create' | 'token-list' | 'token-r
   return 0
 }
 
+async function runCheck(flags: Map<string, string>): Promise<number> {
+  const [toolchain, engine] = await Promise.all([
+    checkToolchain({
+      browserCommand: config.browserBin,
+      browserTimeoutMs: Math.min(config.browserTimeoutMs, 20_000),
+      required: config.requiredTools,
+    }),
+    engineInfo(config.dockerBin, 15_000),
+  ])
+  const missing = toolchain.tools.filter((tool) => !tool.available)
+  const available = toolchain.tools.length - missing.length
+
+  if (flags.has('json')) {
+    out(
+      JSON.stringify(
+        {
+          ok: toolchain.ok,
+          version: config.version,
+          platform: toolchain.platform,
+          browser: toolchain.browser,
+          docker: engine,
+          required: config.requiredTools,
+          missing_required: toolchain.missing_required,
+          tools: toolchain.tools,
+          missing: toolchain.missing,
+          install_hints: toolchain.install_hints,
+        },
+        null,
+        2,
+      ),
+    )
+    return toolchain.ok ? 0 : 1
+  }
+
+  out(`agent-env check ${config.version}`)
+  out(`  platform   ${toolchain.platform.os} ${toolchain.platform.arch} · node ${toolchain.platform.node}`)
+  out(
+    `  browser    ${toolchain.browser.available ? `ready · ${toolchain.browser.version ?? 'version unknown'} · ${toolchain.browser.command}` : 'missing · browser_open and browser_screenshot need a Chromium-family browser'}`,
+  )
+  out(
+    `  docker     ${engine.available ? `ready · server ${engine.serverVersion ?? 'unknown'} · client ${engine.clientVersion ?? 'unknown'}` : `not usable · ${engine.error ?? 'no answer'}`}`,
+  )
+  out(`  tools      ${available} of ${toolchain.tools.length} available${missing.length > 0 ? ` · missing: ${missing.map((tool) => tool.name).join(', ')}` : ''}`)
+  out(`  required   ${config.requiredTools.join(', ')}`)
+  if (toolchain.missing_required.length > 0) out(`  MISSING    ${toolchain.missing_required.join(', ')}`)
+
+  const fixes = toolchain.install_hints.filter(
+    (entry) => entry.tool === 'browser' || config.requiredTools.includes(entry.tool),
+  )
+  for (const fix of fixes) out(`  fix        ${fix.tool}: ${fix.hint}`)
+  if (!engine.available && engine.hint) out(`  fix        docker: ${engine.hint}`)
+
+  out(`  result     ${toolchain.ok ? 'ok' : 'required tools are missing'}`)
+  return toolchain.ok ? 0 : 1
+}
+
 async function serveMcp(): Promise<void> {
   await prepareHome()
   const { memory, skills, handovers, traces, tokens, appStore, apps } = openStores()
@@ -302,6 +374,7 @@ async function serveMcp(): Promise<void> {
   registerHandoverTools(server, handovers, traces, context)
   registerTokenTools(server, tokens, config)
   registerAppTools(server, apps)
+  registerBrowserTools(server, config)
   registerEnvTools(server, config, memory, skills, traces, handovers, apps)
   registerResources(server, config, memory, skills)
   registerPrompts(server, config, memory, skills, handovers, traces)
@@ -344,6 +417,10 @@ async function bootstrap(): Promise<void> {
   }
   if (flags.has('version') || flags.has('v')) {
     process.stdout.write(`${config.name} ${config.version}\n`)
+    return
+  }
+  if (flags.has('check') || flags.has('doctor')) {
+    process.exitCode = await runCheck(flags)
     return
   }
   if (flags.has('print-config')) {

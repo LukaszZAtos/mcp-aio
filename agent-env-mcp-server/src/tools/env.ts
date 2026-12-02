@@ -2,7 +2,9 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { AppsManager } from '../apps/manager.js'
+import { browserInfo } from '../browser/engine.js'
 import type { Config } from '../config.js'
+import { checkToolchain } from '../env/toolchain.js'
 import { formatBytes, walk } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { HandoverStore } from '../store/handovers.js'
@@ -19,7 +21,8 @@ export const TOOL_GROUPS = [
   { group: 'handovers', tools: ['handover_save', 'handover_list', 'handover_read'] },
   { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },
   { group: 'apps', tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'] },
-  { group: 'environment', tools: ['env_overview'] },
+  { group: 'browser', tools: ['browser_open', 'browser_screenshot'] },
+  { group: 'environment', tools: ['env_overview', 'env_check'] },
 ]
 
 export function registerEnvTools(
@@ -51,6 +54,7 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
         const traceSummary = await traces.summary()
         const handoverList = await handovers.list(5)
         const hosted = await apps.list()
+        const browser = await browserInfo(config.browserBin, Math.min(config.browserTimeoutMs, 15_000))
         const workspaceEntries = await walk(config.workspaceDir, { limit: 40, depth: 1 })
         const sandboxEntries = await walk(config.sandboxDir, { limit: 40, depth: 2 })
         const sandboxSize = sandboxEntries.reduce((sum, entry) => sum + entry.size, 0)
@@ -86,6 +90,18 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             count: (await handovers.list(500)).length,
             latest: handoverList.map((handover) => ({ id: handover.id, sessionId: handover.sessionId, title: handover.title, updatedAt: handover.updatedAt })),
           },
+          capabilities: {
+            platform: { os: process.platform, arch: process.arch, node: process.version },
+            browser: {
+              available: browser.available,
+              command: browser.command,
+              version: browser.version,
+              ...(browser.available ? {} : { hint: browser.hint }),
+            },
+            docker: hosted.engine,
+            shell: config.shell,
+            required_tools: config.requiredTools,
+          },
           limits: {
             shell: config.shell,
             command_timeout_ms: config.commandTimeoutMs,
@@ -99,6 +115,59 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
         })
       } catch (error) {
         return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'env_check',
+    {
+      title: 'Check the tools this machine can run',
+      description: `Answer "can I build, test, browse and host here?" with one call: probe every runtime, package manager, language toolchain, the browser and the Docker engine, and say what is missing and how to install it.
+
+Args:
+  - require (string[]): names that must be present for ok to be true, e.g. ["node", "npm", "git", "browser", "docker"]. Default: AGENT_ENV_REQUIRED_TOOLS (${config.requiredTools.join(', ')}). "browser" means the browser tools; any other name is probed even if it is not in the catalogue.
+
+Returns: JSON {ok, platform, required, missing_required, browser, docker, tools: [{name, group, available, version, required, hint}], missing, install_hints, checked_at}.
+
+Use it before installing something, when a command fails with "not found", or to prove the environment is ready. It runs each tool with its version flag, so it takes about a second.`,
+      inputSchema: z.object({
+        require: z.array(z.string().min(1).max(80)).max(30).optional().describe('Tool names that must be available'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        const required = args.require ?? config.requiredTools
+        const [toolchain, hosted] = await Promise.all([
+          checkToolchain({
+            browserCommand: config.browserBin,
+            browserTimeoutMs: Math.min(config.browserTimeoutMs, 20_000),
+            required,
+          }),
+          apps.list(),
+        ])
+
+        return okJson({
+          ok: toolchain.ok,
+          platform: toolchain.platform,
+          required,
+          missing_required: toolchain.missing_required,
+          browser: {
+            available: toolchain.browser.available,
+            command: toolchain.browser.command,
+            version: toolchain.browser.version,
+            ...(toolchain.browser.available ? {} : { error: toolchain.browser.error, hint: toolchain.browser.hint }),
+            ...(toolchain.browser.available ? {} : { tried: toolchain.browser.tried }),
+          },
+          docker: hosted.engine,
+          tools: toolchain.tools,
+          missing: toolchain.missing,
+          install_hints: toolchain.install_hints,
+          checked_at: new Date().toISOString(),
+        })
+      } catch (error) {
+        return fail(describeError(error), 'Set AGENT_ENV_BROWSER and AGENT_ENV_REQUIRED_TOOLS, then call env_check again.')
       }
     },
   )

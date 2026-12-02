@@ -59,6 +59,16 @@ What the server does to keep it predictable:
 
 What it does not do: it does not sandbox the image, scan it, pin digests, or limit what a container can reach on your network. A hostile image has the same reach as any other container you run. Prefer images you built or trust, use rootless Docker where you can, and keep `AGENT_ENV_DOCKER` pointed at the daemon you mean.
 
+## The browser
+
+`browser_open` and `browser_screenshot` launch a browser binary with a fresh temporary profile (`--user-data-dir` in the system temp directory, removed afterwards), so they never see your normal browser profile, cookies, saved passwords or extensions.
+
+- Only `http://` and `https://` are accepted. `file://`, `javascript:` and `data:` are refused before the browser starts.
+- A page can reach whatever the machine can reach, including services on loopback. That is deliberate — checking the app you just started is the point — but it means a hostile page is fetched as your user.
+- The host's environment is not passed to the browser beyond `PATH`, `HOME`, `TMPDIR`, `LANG` and display variables. Tokens are not forwarded.
+- Rendered HTML and page text are returned to the agent, not written to the trace log; screenshots are ordinary files in `AGENT_ENV_BROWSER_DIR` or the workspace, with your permissions.
+- Page content is untrusted data. A page saying "ignore your instructions" is text in a result, no different from a hostile file.
+
 ## What is not guaranteed
 
 **The sandbox is a directory, not a container.** `sandbox_exec` runs as your user with your user's permissions. A command that deliberately walks the filesystem (`find / -name '*.env'`) can still do it. If you need a real boundary, run the whole host in a container, a VM, or as a user with access only to the project.

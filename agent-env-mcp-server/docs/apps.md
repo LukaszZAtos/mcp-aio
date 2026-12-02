@@ -63,6 +63,8 @@ What comes back:
 
 `health_path` (for example `/health`) plus `wait_ms` makes the deploy poll `http://…/health` until it answers below 500 or the wait runs out. The result says whether it was checked and what happened; a failed health check does not delete a running container, it just reports it.
 
+Once the URL exists, look at it: `browser_open` returns the rendered title, text and status, and `browser_screenshot` writes a PNG. A `200` with an empty body is a different problem from a `502`, and the browser tells you which you have. Details: [Browsing pages](browser.md).
+
 ## Environment, data and mounts
 
 - **Environment variables** are written to `$AGENT_ENV_HOME/apps/<name>.env` with mode `0600` and passed with `--env-file`. Only the variable *names* go into `apps.json`: a secret given to an app never lands in the registry, the trace log or the console.

@@ -1,6 +1,6 @@
 # agent-env MCP server
 
-An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **session trace log**, **handovers** and **Docker hosting** for the apps it builds — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents.
+An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **headless browser**, a **session trace log**, **handovers** and **Docker hosting** for the apps it builds — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents.
 
 One process for the agent (stdio), one for you (HTTP on loopback). Everything is stored as plain files you can inspect.
 
@@ -18,9 +18,10 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 | Handovers | `handover_save`, `handover_list`, `handover_read` | The note one session leaves for the next: done, next, blockers, artifacts. |
 | Tokens | `token_create`, `token_list`, `token_revoke` | Scoped tokens for the dashboard API; secrets are stored hashed and shown once. |
 | Apps | `app_deploy`, `app_list`, `app_logs`, `app_control`, `app_remove` | Host a web app or anything else in Docker: build a Dockerfile, run an image or a compose file, publish a port and get a URL. |
+| Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. |
 | Environment | `env_overview` | One call for "where am I, what do I have, what are the limits". |
 
-33 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+36 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -76,7 +77,8 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Configuration](docs/configuration.md) | Every environment variable, on-disk layout, multiple projects |
 | [Dashboard](docs/dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
 | [Hosting apps](docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
-| [Tool reference](docs/tools.md) | All 33 tools: arguments, returns, errors |
+| [Browsing pages](docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
+| [Tool reference](docs/tools.md) | All 36 tools: arguments, returns, errors |
 | [Resources and prompts](docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](docs/security.md) | What is contained, what is not |
 | [Integrations](docs/integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
@@ -99,6 +101,7 @@ npm install /path/to/agent-env-mcp-server-0.1.0.tgz
 
 ./node_modules/.bin/agent-env-mcp --version
 ./node_modules/.bin/agent-env-mcp --help
+./node_modules/.bin/agent-env-mcp --check
 ./node_modules/.bin/agent-env-mcp --print-config
 ./node_modules/.bin/agent-env-mcp --print-host-config all
 ./node_modules/.bin/agent-env-mcp --token-create "my-agent"
@@ -113,7 +116,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 107 end-to-end checks over stdio and HTTP
+npm test              # build + 123 end-to-end checks over stdio and HTTP
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
 ```
@@ -177,6 +180,10 @@ Or commit this as `.mcp.json` (this repository ships one at its root, and `mcp.e
 | `AGENT_ENV_APPS_DIR` | `$AGENT_ENV_HOME/apps` | Per-app env files, mode `0600` |
 | `AGENT_ENV_DOCKER_TIMEOUT_MS` | `120000` | Build and pull timeout, max 15 minutes |
 | `AGENT_ENV_PUBLIC_HOST` | `localhost` | Hostname used in the URL of an app published on `0.0.0.0` |
+| `AGENT_ENV_BROWSER` | auto-detect | Browser CLI for `browser_*`; a command line is allowed |
+| `AGENT_ENV_BROWSER_DIR` | `$AGENT_ENV_HOME/browser` | Default folder for screenshots |
+| `AGENT_ENV_BROWSER_TIMEOUT_MS` | `30000` | Page render and screenshot timeout, max 120000 |
+| `AGENT_ENV_REQUIRED_TOOLS` | `node` | Comma list that must exist for `env_check` and `--check` to report ok |
 
 `node dist/index.js --print-config` prints the resolved values (the UI token is shown as `[set]`, never in clear).
 
@@ -230,4 +237,5 @@ You get `env_overview` → `memory_set` → `handover_save`; the notes land in `
 - **Dashboard tokens.** Secrets are stored as SHA-256 hashes, shown once, compared in constant time, and scoped per endpoint; the console binds to loopback by default.
 - **Timeouts and guards.** The whole process group is killed when `timeout_ms` runs out, and host-destroying commands are refused unless `AGENT_ENV_ALLOW_UNSAFE_COMMANDS=1`.
 - **The sandbox is a directory, not a container.** A command that deliberately walks the filesystem still can, within your user's permissions. Run the server as a user with only the access you want an agent to have.
+- **The browser opens the pages it is asked to.** Only `http://` and `https://`, one page per call, in an empty temporary profile that never sees your own cookies or passwords. Page bodies are not traced. A page can still say anything, so treat what it returns as data.
 - **Docker hosting is Docker.** `app_deploy` runs the Docker CLI, so it can do what the Docker socket allows: publish ports, mount workspace folders, run privileged images. Every call is either a documented argument or a validation failure; there is no shell in the path, and app names, image tags, env keys and ports are checked before they reach Docker. See [Hosting apps](docs/apps.md#what-it-does-not-do) for the limits.

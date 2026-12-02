@@ -6,6 +6,7 @@
  */
 import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -122,6 +123,39 @@ if (command === 'compose') {
 process.exit(0)
 `
 
+/**
+ * A browser cannot be installed in every CI box either. This stand-in answers
+ * `--version`, prints a small DOM for `--dump-dom` and writes a PNG for
+ * `--screenshot`, so the tests prove the launch flags, the text extraction,
+ * link resolution and the file handling without a real engine.
+ */
+const FAKE_BROWSER = String.raw`import { appendFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const dir = dirname(fileURLToPath(import.meta.url))
+const args = process.argv.slice(2)
+appendFileSync(join(dir, 'calls.log'), JSON.stringify(args) + '\n')
+
+if (args.includes('--version')) {
+  process.stdout.write('Chromium 131.0.6778.85\n')
+  process.exit(0)
+}
+
+const shot = args.find((arg) => arg.startsWith('--screenshot='))
+if (shot) {
+  writeFileSync(shot.slice('--screenshot='.length), Buffer.from('89504e470d0a1a0a', 'hex'))
+  process.exit(0)
+}
+
+if (args.includes('--dump-dom')) {
+  process.stdout.write('<!doctype html><html><head><title>Fake page</title><style>body{color:red}</style><script>console.log("noise")</script></head><body><h1>Hello smoke</h1><p>Rendered by a stand-in browser &amp; friends.</p><a href="/next">Next page</a><a href="javascript:void(0)">Skip</a></body></html>')
+  process.exit(0)
+}
+
+process.exit(0)
+`
+
 async function setupFakeDocker() {
   const dir = await mkdtemp(join(tmpdir(), 'agent-env-docker-'))
   const script = join(dir, 'docker.mjs')
@@ -129,7 +163,15 @@ async function setupFakeDocker() {
   return { dir, script, command: `${process.execPath} "${script}"` }
 }
 
+async function setupFakeBrowser() {
+  const dir = await mkdtemp(join(tmpdir(), 'agent-env-browser-'))
+  const script = join(dir, 'chrome.mjs')
+  await writeFile(script, FAKE_BROWSER, 'utf8')
+  return { dir, script, command: `${process.execPath} "${script}"` }
+}
+
 const fakeDocker = await setupFakeDocker()
+const fakeBrowser = await setupFakeBrowser()
 
 const client = new Client({ name: 'agent-env-smoke', version: '0.1.0' })
 const transport = new StdioClientTransport({
@@ -145,6 +187,7 @@ const transport = new StdioClientTransport({
     AGENT_ENV_ALLOW_UNSAFE_COMMANDS: '',
     AGENT_ENV_AGENT_LABEL: 'smoke',
     AGENT_ENV_DOCKER: fakeDocker.command,
+    AGENT_ENV_BROWSER: fakeBrowser.command,
   },
 })
 transport.stderr?.on('data', (chunk) => serverLog.push(chunk.toString('utf8')))
@@ -378,6 +421,128 @@ async function appsChecks() {
   }
 }
 
+/** Runs one call against a server started with extra environment, e.g. no browser. */
+async function callWithEnv(extraEnv, name, args = {}) {
+  const altClient = new Client({ name: 'agent-env-smoke-alt', version: '0.1.0' })
+  const altTransport = new StdioClientTransport({
+    command: process.execPath,
+    args: [serverEntry],
+    cwd: dirname(serverEntry),
+    stderr: 'pipe',
+    env: {
+      ...process.env,
+      AGENT_ENV_HOME: home,
+      AGENT_ENV_WORKSPACE_DIR: workspace,
+      AGENT_ENV_SANDBOX_DIR: sandbox,
+      AGENT_ENV_DOCKER: fakeDocker.command,
+      ...extraEnv,
+    },
+  })
+  try {
+    await altClient.connect(altTransport)
+    const result = await altClient.callTool({ name, arguments: args })
+    const text = (result.content ?? [])
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text)
+      .join('\n')
+    let json = null
+    try {
+      json = JSON.parse(text)
+    } catch {
+      json = null
+    }
+    return { isError: Boolean(result.isError), text, json }
+  } finally {
+    await altClient.close().catch(() => {})
+  }
+}
+
+async function browserChecks() {
+  const page = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end('<!doctype html><title>live</title><p>served</p>')
+  })
+  await new Promise((resolve) => page.listen(0, '127.0.0.1', resolve))
+  const pageUrl = `http://127.0.0.1:${page.address().port}/page`
+
+  try {
+    const opened = await call('browser_open', { url: pageUrl, wait_ms: 250 })
+    check(
+      'browser_open returns the rendered title, text and HTTP status',
+      !opened.isError && opened.json?.title === 'Fake page' && /Hello smoke/.test(opened.json?.text ?? '') && opened.json?.status === 200,
+      opened.text.slice(0, 400),
+    )
+    check(
+      'browser_open drops scripts and styles from the text',
+      !/color:red|console\.log/.test(opened.json?.text ?? '') && /stand-in browser & friends/.test(opened.json?.text ?? ''),
+      JSON.stringify(opened.json?.text ?? '').slice(0, 300),
+    )
+    check(
+      'browser_open resolves relative links and skips javascript: ones',
+      (opened.json?.links ?? []).some((link) => link.href === `${pageUrl.replace(/\/page$/, '')}/next`) &&
+        (opened.json?.links ?? []).length === 1,
+      JSON.stringify(opened.json?.links ?? []).slice(0, 300),
+    )
+
+    const calls = await readFile(join(fakeBrowser.dir, 'calls.log'), 'utf8')
+    check(
+      'the browser is launched headless with a settle budget and a private profile',
+      calls.includes('--headless=new') && calls.includes('--dump-dom') && calls.includes('--virtual-time-budget=250') && calls.includes('--user-data-dir='),
+      calls.split('\n').filter(Boolean).slice(-2).join('\n').slice(0, 400),
+    )
+
+    const shot = await call('browser_screenshot', { url: pageUrl, path: 'shots/page.png', width: 800, height: 600 })
+    const shotFile = await stat(join(workspace, 'shots', 'page.png')).catch(() => null)
+    check(
+      'browser_screenshot writes a PNG into the workspace',
+      !shot.isError && shot.json?.workspace_path === 'shots/page.png' && shot.json?.bytes === 8 && shotFile?.size === 8,
+      shot.text.slice(0, 300),
+    )
+    const shotCalls = await readFile(join(fakeBrowser.dir, 'calls.log'), 'utf8')
+    check('the screenshot uses the requested viewport', shotCalls.includes('--screenshot=') && shotCalls.includes('--window-size=800,600'), shotCalls.split('\n').slice(-2).join('\n').slice(0, 300))
+
+    const defaultShot = await call('browser_screenshot', { url: pageUrl })
+    check(
+      'a screenshot without a path lands in AGENT_ENV_HOME',
+      !defaultShot.isError && defaultShot.json?.path?.startsWith(join(home, 'browser', 'screenshots')),
+      defaultShot.text.slice(0, 300),
+    )
+
+    const badScheme = await call('browser_open', { url: 'file:///etc/passwd' })
+    check('browser_open refuses non-http URLs', badScheme.isError && /http/.test(badScheme.text), badScheme.text.slice(0, 200))
+    const badSchemeShot = await call('browser_screenshot', { url: 'ftp://example.com/x.png' })
+    check('browser_screenshot refuses non-http URLs', badSchemeShot.isError, badSchemeShot.text.slice(0, 200))
+
+    const checked = await call('env_check')
+    check(
+      'env_check proves the browser and the runtimes are runnable',
+      !checked.isError && checked.json?.browser?.available === true && checked.json?.tools?.some((tool) => tool.name === 'node' && tool.available),
+      checked.text.slice(0, 400),
+    )
+    check(
+      'env_check reports the Docker engine and every tool group',
+      checked.json?.docker?.available === true && checked.json?.tools?.some((tool) => tool.name === 'docker') && Array.isArray(checked.json?.install_hints),
+      JSON.stringify(checked.json?.docker ?? {}).slice(0, 300),
+    )
+
+    const strict = await call('env_check', { require: ['node', 'browser', 'agent-env-definitely-missing'] })
+    check(
+      'env_check names a missing required tool and fails',
+      !strict.isError && strict.json?.ok === false && strict.json?.missing_required?.includes('agent-env-definitely-missing'),
+      strict.text.slice(0, 400),
+    )
+
+    const noBrowser = await callWithEnv({ AGENT_ENV_BROWSER: 'agent-env-no-such-browser' }, 'browser_open', { url: pageUrl })
+    check(
+      'browser_open explains how to install a missing browser',
+      noBrowser.isError && /AGENT_ENV_BROWSER/.test(noBrowser.text) && /apt-get|playwright/.test(noBrowser.text),
+      noBrowser.text.slice(0, 400),
+    )
+  } finally {
+    await new Promise((resolve) => page.close(resolve))
+  }
+}
+
 async function dashboardChecks() {
   uiProcess = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
     cwd: dirname(serverEntry),
@@ -388,6 +553,7 @@ async function dashboardChecks() {
       AGENT_ENV_SANDBOX_DIR: sandbox,
       AGENT_ENV_UI_TOKEN: adminToken,
       AGENT_ENV_DOCKER: fakeDocker.command,
+      AGENT_ENV_BROWSER: fakeBrowser.command,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -405,6 +571,17 @@ async function dashboardChecks() {
 
   const unauthorised = await fetch(`${base}/api/overview`)
   check('dashboard API rejects a request without a token', unauthorised.status === 401, `status ${unauthorised.status}`)
+
+  const capsAnonymous = await fetch(`${base}/api/capabilities`)
+  check('the capabilities API rejects a request without a token', capsAnonymous.status === 401, `status ${capsAnonymous.status}`)
+  const capsResponse = await fetch(`${base}/api/capabilities`, { headers: adminHeaders })
+  const caps = await capsResponse.json()
+  check(
+    'the capabilities API reports the browser, Docker and toolchain',
+    capsResponse.status === 200 && caps.browser?.available === true && caps.docker?.available === true && caps.tools?.some((tool) => tool.name === 'node' && tool.available),
+    JSON.stringify({ browser: caps.browser, docker: caps.docker }).slice(0, 300),
+  )
+  check('the Overview page names the toolchain', pageHtml.includes('Toolchain') && pageHtml.includes('/api/capabilities'), 'page does not mention capabilities')
 
   const overviewResponse = await fetch(`${base}/api/overview`, { headers: adminHeaders })
   const overview = await overviewResponse.json()
@@ -504,7 +681,11 @@ try {
 
   const { tools } = await client.listTools()
   const names = tools.map((tool) => tool.name)
-  check('tools listed', names.length >= 33, `got ${names.length}: ${names.join(', ')}`)
+  check(
+    'tools listed, including the browser and the toolchain check',
+    names.length >= 36 && names.includes('browser_open') && names.includes('browser_screenshot') && names.includes('env_check'),
+    `got ${names.length}: ${names.join(', ')}`,
+  )
   for (const expected of [
     'memory_set',
     'skill_create',
@@ -719,6 +900,7 @@ try {
   await cliPipeChecks()
   await firstRunChecks()
   await appsChecks()
+  await browserChecks()
   await dashboardChecks()
 } catch (error) {
   failures.push(`FAIL harness threw: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)
@@ -733,6 +915,7 @@ try {
   }
   await rm(home, { recursive: true, force: true })
   await rm(fakeDocker.dir, { recursive: true, force: true })
+  await rm(fakeBrowser.dir, { recursive: true, force: true })
 }
 
 for (const line of notes) console.log(line)

@@ -1,0 +1,139 @@
+import { spawn } from 'node:child_process'
+
+/**
+ * One process call and everything it produced. Shared by the Docker CLI, the
+ * headless browser and the toolchain checks, so a missing binary, a timeout and
+ * a non-zero exit are all reported the same way.
+ */
+export interface ExecResult {
+  argv: string[]
+  code: number | null
+  stdout: string
+  stderr: string
+  timedOut: boolean
+  durationMs: number
+  /** "not found" when the executable is not on PATH, otherwise the spawn message. */
+  spawnError: string | null
+}
+
+export interface RunOptions {
+  timeoutMs: number
+  env?: Record<string, string>
+  cwd?: string
+  /** Hard cap on captured characters per stream. */
+  outputCap?: number
+}
+
+/** Splits `sudo docker` into ["sudo", "docker"], keeping quoted groups whole. */
+export function parseCommandLine(command: string): string[] {
+  return (command.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((part) =>
+    (part.startsWith('"') && part.endsWith('"')) || (part.startsWith("'") && part.endsWith("'")) ? part.slice(1, -1) : part,
+  )
+}
+
+/** The first line of output that says something useful. */
+export function firstLine(text: string, fallback: string): string {
+  const line = text
+    .split(/\r?\n/)
+    .map((part) => part.trim())
+    .find((part) => part.length > 0)
+  return line ?? fallback
+}
+
+const PASSTHROUGH = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'LANG',
+  'LC_ALL',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'XDG_RUNTIME_DIR',
+  'DOCKER_HOST',
+  'DOCKER_CONTEXT',
+  'DOCKER_CONFIG',
+  'DOCKER_TLS_VERIFY',
+  'DOCKER_CERT_PATH',
+  'APPDATA',
+  'USERPROFILE',
+  'SYSTEMROOT',
+]
+
+/** The host variables a CLI needs; tokens and secrets are not among them. */
+export function hostEnv(): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const key of PASSTHROUGH) {
+    const value = process.env[key]
+    if (value !== undefined) env[key] = value
+  }
+  return env
+}
+
+const isWindows = process.platform === 'win32'
+
+export function runExecutable(argv: string[], options: RunOptions): Promise<ExecResult> {
+  const startedAt = Date.now()
+  const env = options.env ?? hostEnv()
+  const outputCap = options.outputCap ?? 400_000
+  const executable = argv[0]
+
+  return new Promise<ExecResult>((resolve) => {
+    if (!executable) {
+      resolve({ argv, code: null, stdout: '', stderr: '', timedOut: false, durationMs: 0, spawnError: 'empty command' })
+      return
+    }
+
+    let settled = false
+    let stdout = ''
+    let stderr = ''
+
+    const append = (current: string, chunk: Buffer) =>
+      current.length >= outputCap ? current : current + chunk.toString('utf8').slice(0, outputCap - current.length)
+
+    const finish = (outcome: Pick<ExecResult, 'code' | 'timedOut' | 'spawnError'>) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve({ ...outcome, argv, stdout, stderr, durationMs: Date.now() - startedAt })
+    }
+
+    const child = spawn(executable, argv.slice(1), {
+      ...(options.cwd ? { cwd: options.cwd } : {}),
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      // Own process group on POSIX, so a timeout can take a whole browser tree down.
+      detached: !isWindows,
+    })
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdout = append(stdout, chunk)
+    })
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderr = append(stderr, chunk)
+    })
+
+    const timer = setTimeout(() => {
+      try {
+        if (isWindows || child.pid === undefined) child.kill('SIGKILL')
+        else process.kill(-child.pid, 'SIGKILL')
+      } catch {
+        try {
+          child.kill('SIGKILL')
+        } catch {
+          /* already gone */
+        }
+      }
+      finish({ code: null, timedOut: true, spawnError: null })
+    }, options.timeoutMs)
+
+    child.on('error', (error: NodeJS.ErrnoException) => {
+      finish({ code: null, timedOut: false, spawnError: error.code === 'ENOENT' ? 'not found' : error.message })
+    })
+    child.on('close', (code) => {
+      finish({ code, timedOut: false, spawnError: null })
+    })
+  })
+}

@@ -1,6 +1,6 @@
 # Tool reference
 
-33 tools in nine groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+36 tools in ten groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return JSON; `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -463,6 +463,59 @@ Removes the container (or `docker compose down`) and the registry entry, and del
 
 ---
 
+## Browser
+
+A headless Chromium-family browser: rendered text, links and status for a page, or a PNG of it. Full guide, install commands and limits: [Browsing pages](browser.md).
+
+### `browser_open`
+
+R: yes · D: no · I: no · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `url` | string, 1–2000 | yes | |
+| `wait_ms` | int 0–30000 | no | `1500` |
+| `max_chars` | int 500–100000 | no | `8000` |
+| `include_html` | boolean | no | `false` |
+
+Loads the page in a real browser (`--headless`, private profile, `--dump-dom`), strips scripts and styles, and returns:
+
+```json
+{
+  "url": "http://127.0.0.1:49153",
+  "final_url": "http://127.0.0.1:49153/",
+  "status": 200,
+  "content_type": "text/html; charset=utf-8",
+  "title": "Preview",
+  "text": "Welcome\nEverything is up.",
+  "text_chars": 28,
+  "truncated": false,
+  "links": [{"text": "Docs", "href": "http://127.0.0.1:49153/docs"}],
+  "browser": {"command": "/usr/bin/chromium", "version": "Chromium 131.0.6778.85", "headless": "--headless=new"}
+}
+```
+
+- `status` and `final_url` come from a plain HTTP request, so a redirect or a 404 is visible even when the browser renders a friendly page.
+- Only `http://` and `https://`; a bare host gets `http://`. `file://`, `javascript:` and `data:` are refused.
+- `links` are resolved against the final URL, capped at 40, and skip fragments, `mailto:`, `tel:` and `javascript:`.
+- `include_html: true` adds the rendered HTML, capped at 50000 characters or `AGENT_ENV_MAX_OUTPUT_CHARS`, whichever is smaller.
+
+Errors: no browser found (names the install command and `AGENT_ENV_BROWSER`); a render that times out; a URL that is not http(s).
+
+### `browser_screenshot`
+
+R: no · D: no · I: no · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `url` | string, 1–2000 | yes | |
+| `path` | string, 1–500, ending in `.png` | no | `$AGENT_ENV_BROWSER_DIR/screenshots/<host>-<time>.png` |
+| `width` | int 320–3840 | no | `1280` |
+| `height` | int 240–2160 | no | `800` |
+| `wait_ms` | int 0–30000 | no | `1500` |
+
+Returns `{url, path, workspace_path?, width, height, bytes, browser}`. `path` is resolved inside the workspace, so `docs/preview.png` lands in the project and `../..` is refused. The file is a real PNG.
+
 ## Environment
 
 ### `env_overview`
@@ -479,7 +532,38 @@ No arguments. One call to orient a session:
   "traces": {"events": 214, "sessions": 3, "errors": 2, "lastAt": "2026-01-02T09:30:00.000Z"},
   "handovers": {"count": 2, "latest": [{"id": "s_mx6inl_9a1b2c", "sessionId": "s_mx6inl_9a1b2c", "title": "Dashboard and tokens", "updatedAt": "..."}]},
   "apps": {"count": 1, "running": 1, "docker": {"command": "docker", "available": true, "version": "27.4.0"}, "hosted": [{"name": "preview", "status": "running", "url": "http://127.0.0.1:49153"}]},
+  "capabilities": {"platform": {"os": "linux", "arch": "x64", "node": "v22.11.0"}, "browser": {"available": true, "command": "/usr/bin/chromium", "version": "Chromium 131.0.6778.85"}, "docker": {"available": true, "serverVersion": "27.4.0"}, "shell": "bash", "required_tools": ["node"]},
   "limits": {"shell": "bash", "command_timeout_ms": 30000, "max_output_chars": 20000, "unsafe_commands_allowed": false, "trace_retention": 5000, "agent_label": "local", "dashboard": "agent-env-mcp --ui (default http://127.0.0.1:4319)"},
   "tool_groups": [{"group": "memory", "tools": ["memory_set", "..."]}]
 }
 ```
+
+### `env_check`
+
+Prove what this machine can run. R: yes · D: no · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `require` | string[] ≤30, each ≤80 | no | `AGENT_ENV_REQUIRED_TOOLS` (`node` unless set) |
+
+Runs each tool with its version flag (about a second) and returns:
+
+```json
+{
+  "ok": true,
+  "platform": {"os": "linux", "arch": "x64", "node": "v22.11.0", "shell": "bash"},
+  "required": ["node"],
+  "missing_required": [],
+  "browser": {"available": true, "command": "/usr/bin/chromium", "version": "Chromium 131.0.6778.85"},
+  "docker": {"available": true, "clientVersion": "27.4.0", "serverVersion": "27.4.0", "error": null, "hint": null, "command": "docker"},
+  "tools": [{"name": "node", "group": "runtime", "available": true, "version": "v22.11.0", "required": true, "hint": null}],
+  "missing": ["go", "ruby"],
+  "install_hints": [{"tool": "go", "hint": "Install Go: https://go.dev/dl/"}],
+  "checked_at": "2026-01-02T09:30:00.000Z"
+}
+```
+
+- Probes Node, npm, npx, Bun, pnpm, Yarn, Git, bash, curl, wget, Docker, Podman, Python, pip, Go, Cargo, Rust, Java, Ruby, PHP, .NET, make, gcc, ffmpeg, and the browser.
+- A `require` name outside the catalogue is probed too (`<name> --version`), so a project-specific tool can be checked with one call.
+- `ok` is true when every required tool is available. Missing optional tools are listed with an install hint but do not fail the call.
+- The same report is printed by `agent-env-mcp --check` (add `--json` for scripting).
