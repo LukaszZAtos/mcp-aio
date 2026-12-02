@@ -82,9 +82,20 @@ The process user cannot touch that path. Fix ownership of the data directory (`c
 
 - `EADDRINUSE`: the port is taken. `--port 0` picks a free one and prints it, or pass another port.
 - It prints one line and exits: read the stack trace above it — usually `AGENT_ENV_HOME` is not writable.
-- The page loads but every tab says 401: the token is wrong or revoked. Mint a new admin token with `node dist/index.js --token-create "dashboard" --role admin`, or restart without `AGENT_ENV_UI_TOKEN` set after deleting `tokens.json`.
+- The page loads but every tab says 401: the token is wrong or revoked. Mint a new admin token with `node dist/index.js --token-create "dashboard" --role admin`, or delete `tokens.json` and restart `--ui` to get a fresh token printed once.
 - The page loads but Tokens says "not an admin token": you signed in with an agent token. Agent tokens cannot create or revoke tokens by design.
 - A tab says 403: the token is missing that scope. Create one with `--scopes …` including it.
+
+## The first start printed no token
+
+The `token` line appears **only** when `$AGENT_ENV_HOME/tokens.json` has no active admin token. A second start of the same home prints `admin  already stored (create one with --role admin if lost)` and no secret — that is the documented behaviour, not a failure. Two ways forward:
+
+```sh
+node dist/index.js --token-create "dashboard" --role admin   # mint another admin token
+rm "$AGENT_ENV_HOME/tokens.json"                             # or reset every token, then restart --ui
+```
+
+If you started `--ui` from a different directory than usual, you are looking at a different home: `AGENT_ENV_HOME` defaults to `./.agent-env` **relative to the current directory**, and the banner prints the resolved `roots` lines — compare them with `--print-config` run the same way the service starts.
 
 ## I lost the admin token
 
@@ -120,7 +131,7 @@ That is the point of the tab. Call `handover_save` in that session (or POST `/ap
 
 ```sh
 npm run typecheck
-npm test        # build + 68 end-to-end checks over stdio and HTTP
+npm test        # build + 73 end-to-end checks over stdio, HTTP and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

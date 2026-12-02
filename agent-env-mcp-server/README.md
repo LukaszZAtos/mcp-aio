@@ -24,10 +24,26 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 ## The dashboard
 
 ```sh
-node dist/index.js --ui            # http://127.0.0.1:4319, --port and --host to change it
+cd agent-env-mcp-server                 # the folder that owns the data (.agent-env)
+node dist/index.js --ui                 # http://127.0.0.1:4319; --port and --host to change it
 ```
 
-The first start prints an admin token once (only its hash is stored). Paste it into the page; it lives in that tab's `sessionStorage`.
+With no data yet, the first start creates `AGENT_ENV_HOME` (default `./.agent-env` in the current directory) and prints an admin token **once**:
+
+```
+agent-env console 0.1.0
+  url        http://127.0.0.1:4319
+  roots      memory=/path/to/.agent-env/memory
+             traces=/path/to/.agent-env/traces
+             handovers=/path/to/.agent-env/handovers
+  admin      created now, shown once below
+  token      aenv_1a2b3c4d_5e6f...
+             paste it into the page. It is stored hashed, so copy it now.
+  agents     agent-env-mcp --token-create "my-agent"
+  stop       Ctrl+C
+```
+
+Copy the `token` line into the page's Connect form; it stays in that tab's `sessionStorage`. Only its SHA-256 is stored, so a later start does not print it again — if you missed it, mint another admin token with `node dist/index.js --token-create "dashboard" --role admin` (or delete `$AGENT_ENV_HOME/tokens.json` to reset every token).
 
 | Tab | What it answers |
 | --- | --- |
@@ -94,7 +110,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 68 end-to-end checks over stdio and HTTP
+npm test              # build + 73 end-to-end checks over stdio and HTTP
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
 ```

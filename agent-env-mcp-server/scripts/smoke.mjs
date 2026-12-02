@@ -5,7 +5,7 @@
  * first category of failure.
  */
 import { spawn } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -67,32 +67,94 @@ async function call(name, args = {}) {
   return { isError: Boolean(result.isError), text, json }
 }
 
-/** Waits for the dashboard banner and returns its base URL. */
-function waitForDashboardUrl(proc, timeoutMs = 20_000) {
-  return new Promise((resolveUrl, rejectUrl) => {
-    let buffer = ''
-    const timer = setTimeout(() => rejectUrl(new Error(`dashboard did not print a URL in ${timeoutMs} ms: ${buffer.trim()}`)), timeoutMs)
-    const poll = () => {
-      const match = /(http:\/\/127\.0\.0\.1:\d+)/.exec(buffer)
-      if (match) {
-        clearTimeout(timer)
-        resolveUrl(match[1])
-        return
-      }
-      setTimeout(poll, 100)
+/** Collects a child's stdout and stderr into one growing buffer. */
+function collectOutput(proc) {
+  const state = { text: '' }
+  const append = (chunk) => {
+    state.text += chunk.toString('utf8')
+  }
+  proc.stdout?.on('data', append)
+  proc.stderr?.on('data', append)
+  return state
+}
+
+/** Waits until the collected output matches `pattern`, and returns the match. */
+async function waitForMatch(state, pattern, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const match = pattern.exec(state.text)
+    if (match) return match
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${pattern} in:\n${state.text.trim()}`)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
+function stopChild(proc) {
+  return new Promise((resolve) => {
+    if (proc.exitCode !== null) {
+      resolve()
+      return
     }
-    proc.stdout?.on('data', (chunk) => {
-      buffer += chunk.toString('utf8')
-    })
-    proc.stderr?.on('data', (chunk) => {
-      buffer += chunk.toString('utf8')
-    })
-    proc.once('exit', (code) => {
-      clearTimeout(timer)
-      rejectUrl(new Error(`dashboard exited early with code ${code}: ${buffer.trim()}`))
-    })
-    poll()
+    proc.once('exit', resolve)
+    proc.kill('SIGTERM')
   })
+}
+
+/**
+ * The path a new user walks: a home with no tokens at all. Start the console,
+ * read the token it prints, and prove it works — without AGENT_ENV_UI_TOKEN.
+ */
+async function firstRunChecks() {
+  const freshHome = await mkdtemp(join(tmpdir(), 'agent-env-first-run-'))
+  const env = { ...process.env, AGENT_ENV_HOME: freshHome, AGENT_ENV_WORKSPACE_DIR: workspace, AGENT_ENV_SANDBOX_DIR: sandbox }
+  delete env.AGENT_ENV_UI_TOKEN
+
+  const start = () =>
+    spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], { cwd: dirname(serverEntry), env, stdio: ['ignore', 'pipe', 'pipe'] })
+
+  const first = start()
+  const firstOutput = collectOutput(first)
+  try {
+    const urlMatch = await waitForMatch(firstOutput, /(http:\/\/127\.0\.0\.1:\d+)/)
+    const tokenMatch = await waitForMatch(firstOutput, /(aenv_[0-9a-f]{8}_[0-9a-f]{32})/)
+    const base = urlMatch[1]
+    const token = tokenMatch[1]
+
+    check(
+      'first start prints an admin token once',
+      /admin\s+created now/.test(firstOutput.text) && /^aenv_[0-9a-f]{8}_[0-9a-f]{32}$/.test(token),
+      firstOutput.text.trim().slice(0, 300),
+    )
+
+    const meResponse = await fetch(`${base}/api/me`, { headers: { authorization: `Bearer ${token}` } })
+    const me = await meResponse.json()
+    check('the printed token logs in as admin', meResponse.status === 200 && me.role === 'admin', JSON.stringify(me))
+
+    const overview = await (await fetch(`${base}/api/overview`, { headers: { authorization: `Bearer ${token}` } })).json()
+    check(
+      'a fresh home reports zero sessions, notes and handovers',
+      overview.counts?.memory === 0 && overview.counts?.handovers === 0 && overview.counts?.toolCalls === 0 && overview.counts?.tokens === 1,
+      JSON.stringify(overview.counts),
+    )
+
+    const stored = await readFile(join(freshHome, 'tokens.json'), 'utf8')
+    check('the bootstrap token is stored hashed', !stored.includes(token) && stored.includes('"hash"'), stored.slice(0, 120))
+
+    await stopChild(first)
+
+    const second = start()
+    const secondOutput = collectOutput(second)
+    try {
+      await waitForMatch(secondOutput, /(http:\/\/127\.0\.0\.1:\d+)/)
+      await waitForMatch(secondOutput, /already stored/)
+      check('a later start never prints a secret again', !/aenv_[0-9a-f]{8}_[0-9a-f]{32}/.test(secondOutput.text), secondOutput.text.trim().slice(0, 300))
+    } finally {
+      await stopChild(second)
+    }
+  } finally {
+    await stopChild(first)
+    await rm(freshHome, { recursive: true, force: true })
+  }
 }
 
 async function dashboardChecks() {
@@ -107,7 +169,8 @@ async function dashboardChecks() {
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
-  const base = await waitForDashboardUrl(uiProcess)
+  const uiOutput = collectOutput(uiProcess)
+  const base = (await waitForMatch(uiOutput, /(http:\/\/127\.0\.0\.1:\d+)/))[1]
   const adminHeaders = { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' }
 
   const page = await fetch(`${base}/`)
@@ -388,6 +451,7 @@ try {
     promptText.slice(0, 300),
   )
 
+  await firstRunChecks()
   await dashboardChecks()
 } catch (error) {
   failures.push(`FAIL harness threw: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)

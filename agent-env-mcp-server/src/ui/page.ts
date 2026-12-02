@@ -54,7 +54,7 @@ pre {
   margin: 0;
 }
 header {
-  display: flex; align-items: center; gap: 12px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; row-gap: 6px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--line);
   background: rgba(10, 15, 16, 0.86);
@@ -74,11 +74,11 @@ nav.tabs button.active { color: #04120c; background: var(--accent); border-color
 main { padding: 20px; max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
 @media (min-width: 1100px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; overflow-x: auto; }
 .kpi .label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; }
 .kpi .value { font-size: 24px; font-weight: 700; margin-top: 4px; letter-spacing: -0.02em; }
 .kpi .note { color: var(--dim); font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
-.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 th { text-align: left; color: var(--dim); font-weight: 500; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.1em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 td { padding: 7px 8px; border-bottom: 1px solid rgba(31, 45, 44, 0.6); vertical-align: top; }
@@ -136,7 +136,18 @@ ul.plain li { margin-bottom: 3px; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1b2a28; border: 1px solid var(--line-2); border-left: 3px solid var(--accent); padding: 9px 14px; border-radius: 8px; z-index: 20; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
 .toast.bad { border-left-color: var(--bad); }
 .mono-small { font-size: 11.5px; color: var(--dim); word-break: break-all; }
-@media (max-width: 640px) { main { padding: 14px; } header { padding: 10px 14px; } nav.tabs { padding: 8px 14px; } }
+@media (max-width: 640px) {
+  main { padding: 14px; gap: 12px; }
+  header { padding: 10px 14px; }
+  nav.tabs { padding: 8px 14px; gap: 4px; }
+  nav.tabs button { padding: 5px 10px; font-size: 12.5px; }
+  #who { font-size: 11px; }
+  h2 { font-size: 16px; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi .value { font-size: 20px; }
+  td, th { padding: 6px; }
+}
+@media (max-width: 560px) { .narrow-hide { display: none !important; } }
 </style>
 </head>
 <body>
@@ -388,16 +399,16 @@ ul.plain li { margin-bottom: 3px; }
       if (!data.events.length) {
         html += '<div class="card muted-box">No trace events yet. Start the MCP server and call a tool, or POST to /api/traces with an agent token.</div>';
       } else {
-        html += '<section class="card"><table><thead><tr><th>time</th><th>session</th><th>tool / step</th><th>kind</th><th>status</th><th>duration</th><th>detail</th></tr></thead><tbody>';
+        html += '<section class="card"><table><thead><tr><th>time</th><th>session</th><th>tool / step</th><th class="narrow-hide">kind</th><th>status</th><th>duration</th><th class="narrow-hide">detail</th></tr></thead><tbody>';
         data.events.slice().reverse().forEach(function (event) {
           html += '<tr>' +
             '<td class="dim mono-small">' + esc(fmtTime(event.ts)) + '</td>' +
             '<td class="mono-small" title="' + esc(event.sessionId) + '">' + esc(shortId(event.sessionId)) + '</td>' +
             '<td>' + esc(event.tool || '—') + '</td>' +
-            '<td class="dim">' + esc(event.kind) + '</td>' +
+            '<td class="dim narrow-hide">' + esc(event.kind) + '</td>' +
             '<td><span class="pill ' + (event.status === 'error' ? 'bad' : 'ok') + '">' + esc(event.status) + '</span></td>' +
             '<td>' + esc(fmtMs(event.durationMs)) + '</td>' +
-            '<td class="mono-small" title="' + esc(event.error || event.args || '') + '">' + esc((event.error || event.args || '').slice(0, 90)) + '</td>' +
+            '<td class="mono-small narrow-hide" title="' + esc(event.error || event.args || '') + '">' + esc((event.error || event.args || '').slice(0, 90)) + '</td>' +
             '</tr>';
         });
         html += '</tbody></table></section>';
@@ -430,7 +441,7 @@ ul.plain li { margin-bottom: 3px; }
         kpi('Window', data.window.events + ' events', data.window.from ? fmtDay(data.window.from) + ' → ' + fmtDay(data.window.to) : 'empty') +
         '</div>';
 
-      html += '<section class="card"><h3>Per tool</h3><table><thead><tr><th>tool</th><th>calls</th><th>errors</th><th>p50</th><th>p95</th><th>max</th><th style="width:26%">share</th><th>last</th></tr></thead><tbody>';
+      html += '<section class="card"><h3>Per tool</h3><table><thead><tr><th>tool</th><th>calls</th><th>errors</th><th>p50</th><th>p95</th><th>max</th><th class="narrow-hide" style="width:26%">share</th><th class="narrow-hide">last</th></tr></thead><tbody>';
       var maxCalls = 1;
       data.tools.forEach(function (tool) { if (tool.calls > maxCalls) maxCalls = tool.calls; });
       if (!data.tools.length) html += '<tr><td colspan="8" class="dim">No calls recorded.</td></tr>';
@@ -438,8 +449,8 @@ ul.plain li { margin-bottom: 3px; }
         html += '<tr><td>' + esc(tool.tool) + '</td><td>' + esc(tool.calls) + '</td>' +
           '<td class="' + (tool.errors > 0 ? 'bad' : 'dim') + '">' + esc(tool.errors) + '</td>' +
           '<td>' + esc(fmtMs(tool.p50Ms)) + '</td><td>' + esc(fmtMs(tool.p95Ms)) + '</td><td>' + esc(fmtMs(tool.maxMs)) + '</td>' +
-          '<td><div class="bar"><span style="width:' + Math.round((tool.calls / maxCalls) * 100) + '%"></span></div></td>' +
-          '<td class="dim mono-small">' + esc(fmtTime(tool.lastAt)) + '</td></tr>';
+          '<td class="narrow-hide"><div class="bar"><span style="width:' + Math.round((tool.calls / maxCalls) * 100) + '%"></span></div></td>' +
+          '<td class="dim mono-small narrow-hide">' + esc(fmtTime(tool.lastAt)) + '</td></tr>';
       });
       html += '</tbody></table></section>';
 
@@ -557,16 +568,16 @@ ul.plain li { margin-bottom: 3px; }
         '<label class="dim">expires<select id="new-expiry"><option value="0">never</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>' +
         '<button class="primary" type="submit">Generate token</button></form></section>';
 
-      html += '<section class="card"><h3>Issued · ' + esc(data.active) + ' active of ' + esc(data.count) + '</h3><table><thead><tr><th>label</th><th>role</th><th>scopes</th><th>uses</th><th>last used</th><th>expires</th><th></th></tr></thead><tbody>';
+      html += '<section class="card"><h3>Issued · ' + esc(data.active) + ' active of ' + esc(data.count) + '</h3><table><thead><tr><th>label</th><th>role</th><th class="narrow-hide">scopes</th><th class="narrow-hide">uses</th><th>last used</th><th class="narrow-hide">expires</th><th></th></tr></thead><tbody>';
       if (!data.count) html += '<tr><td colspan="7" class="dim">No tokens yet.</td></tr>';
       data.tokens.forEach(function (token) {
         var status = token.revokedAt ? '<span class="pill bad">revoked</span>' : (token.expired ? '<span class="pill warn">expired</span>' : '<span class="pill ok">active</span>');
         html += '<tr><td>' + esc(token.label) + ' ' + status + '<div class="mono-small">' + esc(token.prefix) + '</div></td>' +
           '<td>' + esc(token.role) + '</td>' +
-          '<td class="mono-small">' + esc(token.scopes.join(', ')) + '</td>' +
-          '<td>' + esc(token.uses) + '</td>' +
+          '<td class="mono-small narrow-hide">' + esc(token.scopes.join(', ')) + '</td>' +
+          '<td class="narrow-hide">' + esc(token.uses) + '</td>' +
           '<td class="dim mono-small">' + esc(fmtTime(token.lastUsedAt)) + '</td>' +
-          '<td class="dim mono-small">' + esc(token.expiresAt ? fmtTime(token.expiresAt) : 'never') + '</td>' +
+          '<td class="dim mono-small narrow-hide">' + esc(token.expiresAt ? fmtTime(token.expiresAt) : 'never') + '</td>' +
           '<td>' + (token.revokedAt ? '' : '<button type="button" class="danger" data-action="revoke-token" data-id="' + esc(token.id) + '">revoke</button>') + '</td></tr>';
       });
       html += '</tbody></table></section></div>';

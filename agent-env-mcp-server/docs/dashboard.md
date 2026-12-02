@@ -8,7 +8,10 @@ node dist/index.js --ui
 node dist/index.js --ui --port 5000 --host 127.0.0.1
 ```
 
-Open `http://127.0.0.1:4319`. The first start prints an admin token:
+## First start, from nothing
+
+1. Run the command above **from the package folder** (or set `AGENT_ENV_HOME` first). It creates `AGENT_ENV_HOME` — default `./.agent-env` in the current directory — with empty `memory/`, `skills/`, `traces/`, `handovers/`, `sandbox/` and a new token store.
+2. It prints the URL and, because no admin token exists yet, exactly one secret:
 
 ```
 agent-env console 0.1.0
@@ -19,9 +22,18 @@ agent-env console 0.1.0
   admin      created now, shown once below
   token      aenv_1a2b3c4d_5e6f...
              paste it into the page. It is stored hashed, so copy it now.
+  agents     agent-env-mcp --token-create "my-agent"
+  stop       Ctrl+C
 ```
 
-Only the SHA-256 hash is written to `$AGENT_ENV_HOME/tokens.json`, so a lost token is replaced (`--token-create … --role admin`), never recovered. Paste the token into the page; it lives in `sessionStorage` for that tab and is sent as `Authorization: Bearer …` on every request. `http://127.0.0.1:4319/#token=…` fills it in for you.
+3. Open the URL and paste the `token` value into the Connect form. The page keeps it in `sessionStorage` for that tab and sends it as `Authorization: Bearer …` on every request.
+4. You land on Overview with every count at zero. That is the expected state: start an MCP session or POST to `/api/traces`, and the numbers fill in. `http://127.0.0.1:4319/#token=…` fills the form in for you.
+
+Only the SHA-256 hash reaches `$AGENT_ENV_HOME/tokens.json`. A later start does not print the token again — that is what "shown once" means:
+
+- Missed it? Mint a new admin token: `node dist/index.js --token-create "dashboard" --role admin`.
+- Want to forget every token? Delete `$AGENT_ENV_HOME/tokens.json` and restart; a fresh admin token is printed once.
+- In containers and CI, skip all of this with `AGENT_ENV_UI_TOKEN`: no token is written to disk and that value is the admin token.
 
 The console reads the files directly, so it shows the state of a session that is still running. It is a separate process from the stdio server: start it whenever you want, stop it with Ctrl+C.
 
@@ -106,7 +118,7 @@ A handover is the note one session leaves for the next one:
   "agent": "laptop",
   "title": "Dashboard and tokens",
   "summary": "Built the console, wired tracing at boot, added the smoke checks.",
-  "done": ["dashboard page", "token scopes", "68-check suite"],
+  "done": ["dashboard page", "token scopes", "73-check suite"],
   "next": ["run it against a fresh clone"],
   "blockers": [],
   "artifacts": ["docs/dashboard.md"],

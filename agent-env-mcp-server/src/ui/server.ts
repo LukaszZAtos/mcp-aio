@@ -241,7 +241,6 @@ export async function startUi(context: UiContext, options: { host: string; port:
         role: record.role,
         scopes: record.scopes,
         version: config.version,
-        url: `http://${options.host}:${options.port}`,
       })
       return
     }
