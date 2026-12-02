@@ -131,7 +131,7 @@ That is the point of the tab. Call `handover_save` in that session (or POST `/ap
 
 ```sh
 npm run typecheck
-npm test        # build + 73 end-to-end checks over stdio, HTTP and the first-run path
+npm test        # build + 74 end-to-end checks over stdio, HTTP and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

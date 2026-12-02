@@ -100,6 +100,18 @@ function stopChild(proc) {
   })
 }
 
+/** `agent-env-mcp --help | head` closes stdout early; that must not crash. */
+async function cliPipeChecks() {
+  const proc = spawn(process.execPath, [serverEntry, '--help'], { stdio: ['ignore', 'pipe', 'pipe'] })
+  let stderr = ''
+  proc.stderr.on('data', (chunk) => {
+    stderr += chunk.toString('utf8')
+  })
+  proc.stdout.once('data', () => proc.stdout.destroy())
+  const code = await new Promise((resolve) => proc.once('close', resolve))
+  check('a closed stdout pipe does not crash the CLI', code === 0 && !stderr.includes('EPIPE'), `exit ${code}: ${stderr.slice(0, 160)}`)
+}
+
 /**
  * The path a new user walks: a home with no tokens at all. Start the console,
  * read the token it prints, and prove it works — without AGENT_ENV_UI_TOKEN.
@@ -451,6 +463,7 @@ try {
     promptText.slice(0, 300),
   )
 
+  await cliPipeChecks()
   await firstRunChecks()
   await dashboardChecks()
 } catch (error) {

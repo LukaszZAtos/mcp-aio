@@ -51,7 +51,7 @@ Expected: `agent-env 0.1.0`, the usage text, the resolved roots (pointing at `/o
 
 ```sh
 cd agent-env-mcp-server
-npm test        # build + 73 end-to-end checks over stdio, HTTP and the first-run path
+npm test        # build + 74 end-to-end checks over stdio, HTTP and the first-run path
 ```
 
 `npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:

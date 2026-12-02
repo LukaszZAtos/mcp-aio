@@ -25,6 +25,15 @@ import { registerTokenTools } from './tools/tokens.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
 import { startUi } from './ui/server.js'
 
+// A closed pipe (`agent-env-mcp --help | head`) must end the command quietly
+// instead of crashing with an unhandled EPIPE on stdout.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') process.exit(0)
+    throw error
+  })
+}
+
 const HELP = `agent-env ${config.version} - an MCP environment for an AI agent
 
 Usage:
