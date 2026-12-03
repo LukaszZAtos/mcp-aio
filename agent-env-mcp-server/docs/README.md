@@ -18,7 +18,7 @@ Start here:
 | [Cloudflare DNS](dns.md) | The zones a token can see, reading records, creating the CNAME a Pages custom domain needs, deleting one, the console tab, errors and limits |
 | [Verifying hosting](hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
-| [AI inference](ai.md) | OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: chat, streaming, embeddings, keys, errors, limits |
+| [AI inference](ai.md) | OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: chat, `stream: true`, `ai_embeddings`, keys, errors, limits |
 | [Tool reference](tools.md) | All 70 tools: arguments, returns, errors, annotations |
 | [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |

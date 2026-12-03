@@ -6,7 +6,7 @@
 
 One process speaks MCP to the agent over stdio. A second, optional process serves the dashboard on loopback. Everything the server owns is a plain file on disk, so you can read it, diff it, back it up or delete it with normal tools.
 
-- **70 tools in 18 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md).
+- **70 tools in 18 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md). AI inference spans OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: `ai_chat` with `stream: true`, plus `ai_embeddings` where the family supports vectors.
 - **Shared, not per-session.** Two agents pointed at the same data folder read and write the same memory, skills, plan and handovers, with attribution and locked appends.
 - **Measured context.** Every tool result records its size and estimated token cost; `usage_report` turns that into cheaper next calls.
 - **Secrets stay inside.** API keys are encrypted with AES-256-GCM at rest, and one filtered exit (`src/lib/outbound.ts`) replaces stored values with `«redacted:name»` in every result, resource, prompt, trace and API response.
@@ -108,7 +108,7 @@ The full documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-ser
 | --- | --- |
 | [Getting started](agent-env-mcp-server/docs/getting-started.md) | Install, register, first session, first handover |
 | [Configuration](agent-env-mcp-server/docs/configuration.md) | Every environment variable, the on-disk layout, multiple projects |
-| [AI inference](agent-env-mcp-server/docs/ai.md) | OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways behind one call |
+| [AI inference](agent-env-mcp-server/docs/ai.md) | OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: chat, `stream: true`, and `ai_embeddings` (Anthropic has no embeddings API) |
 | [Tool reference](agent-env-mcp-server/docs/tools.md) | All 70 tools: arguments, returns, errors, annotations |
 | [Cloudflare DNS](agent-env-mcp-server/docs/dns.md) | Zones, records, the CNAME a Pages domain needs, the console tab, limits |
 | [Dashboard](agent-env-mcp-server/docs/dashboard.md) | The console, tokens and scopes, traces, the HTTP API |
