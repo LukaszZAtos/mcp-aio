@@ -732,6 +732,56 @@ async function sourcesChecks() {
       (await alt.call('skill_list')).json?.skills?.some((skill) => skill.name === 'demo-release'),
       (await alt.call('skill_list')).text.slice(0, 240),
     )
+
+    // The console's Sources tab browses and imports over the same HTTP API, so
+    // the browser path is a thin layer over these two calls.
+    const ui = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
+      cwd: dirname(serverEntry),
+      env: {
+        ...process.env,
+        AGENT_ENV_HOME: sourceHome,
+        AGENT_ENV_GITHUB_API: `${fake.base}/gh`,
+        AGENT_ENV_GITHUB_RAW: `${fake.base}/raw`,
+        AGENT_ENV_SKILLS_SH_API: `${fake.base}/skills`,
+        AGENT_ENV_MCP_REGISTRY: fake.base,
+        AGENT_ENV_UI_TOKEN: 'sources-ui-token',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const uiOutput = collectOutput(ui)
+    try {
+      const base = (await waitForMatch(uiOutput, /(http:\/\/127\.0\.0\.1:\d+)/))[1]
+      const headers = { authorization: 'Bearer sources-ui-token', 'content-type': 'application/json' }
+      const anonymous = await fetch(`${base}/api/sources/anthropics-skills/browse`, { method: 'POST', body: '{}' })
+      check('the browse endpoint rejects a request without a token', anonymous.status === 401, `status ${anonymous.status}`)
+
+      const browsed = await fetch(`${base}/api/sources/anthropics-skills/browse`, { method: 'POST', headers, body: '{}' })
+      const browsedJson = await browsed.json()
+      check(
+        'the console browses a source over http',
+        browsed.status === 200 && browsedJson.skills?.some((skill) => skill.name === 'pdf') && browsedJson.count >= 2,
+        JSON.stringify(browsedJson).slice(0, 260),
+      )
+
+      const importedUi = await fetch(`${base}/api/sources/anthropics-skills/import`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'pdf' }),
+      })
+      const importedJson = await importedUi.json()
+      const onDisk = await readFile(join(sourceHome, 'skills', 'pdf', 'SKILL.md'), 'utf8')
+      const extra = await stat(join(sourceHome, 'skills', 'pdf', 'REFERENCE.md'))
+      check(
+        'the console imports a skill and leaves its files on disk',
+        (importedUi.status === 201 || importedUi.status === 200) &&
+          String(importedJson.skill?.source).startsWith('github:') &&
+          onDisk.includes('source: github:') &&
+          extra.isFile(),
+        `${importedUi.status} ${importedJson?.skill?.source}`,
+      )
+    } finally {
+      await stopChild(ui)
+    }
   } finally {
     await alt.close()
     await fake.close()

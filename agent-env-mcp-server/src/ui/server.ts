@@ -5,6 +5,8 @@ import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
 import { checkToolchain } from '../env/toolchain.js'
 import { describeError } from '../lib/result.js'
+import { loadCatalog } from '../sources/catalog.js'
+import { ImportConflictError, entryFor, importSkillEntry } from '../sources/import.js'
 import type { AppStore } from '../store/apps.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
@@ -517,16 +519,116 @@ export async function startUi(context: UiContext, options: { host: string; port:
       }
     }
 
-    if (method === 'GET' && path === '/api/sources') {
-      requireScope(record, 'memory:read')
-      const [all, info] = await Promise.all([context.sources.list(), context.sources.catalogInfo()])
-      sendJson(res, 200, {
-        count: all.length,
-        cacheDir: config.sourcesCacheDir,
-        registry: config.sourcesFile,
-        sources: all.map((source) => ({ ...source, catalog: info.get(source.id) ?? null })),
-      })
-      return
+    if (path === '/api/sources' || path.startsWith('/api/sources/')) {
+      const rest = path.startsWith('/api/sources/') ? path.slice('/api/sources/'.length) : ''
+      const [sourceId, action] = rest.split('/').map((part) => decodeURIComponent(part))
+
+      if (method === 'GET' && !sourceId) {
+        requireScope(record, 'memory:read')
+        const [all, info] = await Promise.all([context.sources.list(), context.sources.catalogInfo()])
+        sendJson(res, 200, {
+          count: all.length,
+          cacheDir: config.sourcesCacheDir,
+          registry: config.sourcesFile,
+          sources: all.map((source) => ({ ...source, catalog: info.get(source.id) ?? null })),
+        })
+        return
+      }
+
+      if (sourceId) {
+        const source = await context.sources.get(sourceId)
+        if (!source) throw new HttpError(404, `No source "${sourceId}".`)
+
+        if (action === 'browse' && (method === 'POST' || method === 'GET')) {
+          requireScope(record, 'memory:read')
+          if (source.kind === 'mcp') {
+            throw new HttpError(400, `"${source.id}" is a tool registry, not a skill catalog. Use tool_search.`)
+          }
+          const body = method === 'POST' ? await readBody(req) : {}
+          const query = str(body, 'query', 200) ?? (url.searchParams.get('query') ?? '').slice(0, 200)
+          if (source.kind === 'skills-sh' && !query) {
+            throw new HttpError(400, 'The skills.sh catalog is a search service: pass a query.')
+          }
+          let result
+          try {
+            result = await loadCatalog({
+              source,
+              store: context.sources,
+              config,
+              query,
+              refresh: body.refresh === true,
+            })
+          } catch (error) {
+            throw new HttpError(502, describeError(error))
+          }
+          const limit = Math.min(200, Math.max(1, Math.round(num(body, 'limit') ?? 100)))
+          const entries = result.catalog.entries.slice(0, limit)
+          sendJson(res, 200, {
+            source: { id: source.id, kind: source.kind, label: source.label, target: source.target, path: source.path, ref: source.ref },
+            cached: result.cached,
+            fetchedAt: result.catalog.fetchedAt,
+            total: result.catalog.entries.length,
+            count: entries.length,
+            truncated: result.catalog.entries.length > entries.length,
+            skills: entries.map((entry) => ({
+              name: entry.name,
+              description: entry.description,
+              path: entry.path,
+              url: entry.url,
+              provenance: entry.provenance,
+              files: entry.files?.length ?? 0,
+            })),
+          })
+          return
+        }
+
+        if (action === 'import' && method === 'POST') {
+          requireScope(record, 'admin')
+          if (source.kind === 'mcp') throw new HttpError(400, `"${source.id}" is a tool registry: it has no skills to import.`)
+          const body = await readBody(req)
+          const name = str(body, 'name', 120)
+          if (!name) throw new HttpError(400, 'Provide "name" — the skill to import.')
+          const path = str(body, 'path', 1000)
+          let catalog
+          try {
+            catalog = await loadCatalog({ source, store: context.sources, config })
+          } catch (error) {
+            throw new HttpError(502, describeError(error))
+          }
+          const entry = entryFor(catalog.catalog.entries, name, path)
+          if (!entry) throw new HttpError(404, `No skill "${name}" in "${source.id}". Browse the source first.`)
+          try {
+            const imported = await importSkillEntry({
+              source,
+              entry,
+              skills: context.skills,
+              config,
+              agent: `dashboard:${record.label}`,
+              overwrite: body.overwrite === true,
+            })
+            sendJson(res, imported.status === 'created' ? 201 : 200, {
+              status: imported.status,
+              skill: {
+                name: imported.record.name,
+                slug: imported.record.slug,
+                description: imported.record.description,
+                source: imported.record.source,
+                sourceUrl: imported.record.sourceUrl,
+                files: imported.record.files,
+              },
+              provenance: imported.provenance,
+              ref: imported.ref,
+              skippedFiles: imported.skippedFiles,
+            })
+          } catch (error) {
+            if (error instanceof ImportConflictError) {
+              throw new HttpError(409, `${error.message} Pass overwrite to replace it.`)
+            }
+            throw error
+          }
+          return
+        }
+      }
     }
 
     if (path === '/api/skills' || path.startsWith('/api/skills/')) {

@@ -83,6 +83,7 @@ table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 th { text-align: left; color: var(--dim); font-weight: 500; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.1em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 td { padding: 7px 8px; border-bottom: 1px solid rgba(31, 45, 44, 0.6); vertical-align: top; overflow-wrap: anywhere; }
 td a { word-break: break-all; }
+td button { white-space: nowrap; }
 tbody tr:hover { background: rgba(61, 220, 151, 0.04); }
 tbody tr:last-child td { border-bottom: none; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 11px; color: var(--dim); white-space: nowrap; }
@@ -204,6 +205,9 @@ ul.plain li { margin-bottom: 3px; }
     memoryKey: '',
     skillName: '',
     sourceId: '',
+    sourceBrowse: null,
+    sourceImport: null,
+    sourceQuery: '',
     appLogs: null
   };
 
@@ -782,32 +786,80 @@ ul.plain li { margin-bottom: 3px; }
     }).catch(function (error) { toast(error.message, true); });
   }
 
+  function sourcePanel() {
+    var browse = state.sourceBrowse;
+    if (!browse) {
+      return '<h3>Catalog</h3><div class="dim">Choose a source and press <b>browse</b>. The skills.sh catalog is a search service, so it needs a search term.</div>';
+    }
+    if (browse.loading) return '<h3>Catalog · ' + esc(browse.id) + '</h3><div class="dim">Reading ' + esc(browse.id) + ' …</div>';
+    if (browse.error) return '<h3>Catalog · ' + esc(browse.id) + '</h3><div class="card bad">' + esc(browse.error) + '</div>';
+    var id = browse.source ? browse.source.id : browse.id;
+    var html = '<h3>Catalog · ' + esc(id) + '</h3>';
+    html += '<div class="mono-small">' + esc(plural(browse.total, 'skill')) +
+      (browse.cached ? ' · cached ' + esc(fmtTime(browse.fetchedAt)) : ' · fetched now') +
+      (browse.truncated ? ' · showing ' + esc(browse.count) : '') + '</div>';
+    if (state.sourceImport) {
+      var imported = state.sourceImport;
+      html += '<section class="reveal" style="margin:10px 0"><div><b>Imported ' + esc(imported.skill.name) + '</b> <span class="dim">' + esc(imported.status) + '</span></div>' +
+        '<div class="mono-small">source: ' + esc(imported.skill.source || '—') + '</div>' +
+        '<div class="mono-small">source_url: ' + esc(imported.skill.sourceUrl || '—') + '</div>' +
+        '<div class="mono-small">files: ' + esc((imported.skill.files || []).join(', ') || '(none)') + '</div>' +
+        '<button type="button" class="primary" data-action="show-skill" data-name="' + esc(imported.skill.slug) + '">open in Skills</button></section>';
+    }
+    html += '<input id="source-filter" placeholder="filter these skills" autocomplete="off" style="margin:8px 0">';
+    html += '<table><thead><tr><th>skill</th><th class="narrow-hide">description</th><th>files</th><th></th></tr></thead><tbody id="source-entries">';
+    browse.skills.forEach(function (skill) {
+      html += '<tr data-entry="' + esc((skill.name + ' ' + skill.description + ' ' + skill.path).toLowerCase()) + '">' +
+        '<td><b>' + esc(skill.name) + '</b><div class="mono-small">' + esc(skill.path) + '</div></td>' +
+        '<td class="narrow-hide dim">' + esc(skill.description || '—') + '</td>' +
+        '<td>' + esc(skill.files) + '</td>' +
+        '<td>' + (can('admin')
+          ? '<button type="button" class="primary" data-action="import-skill" data-source="' + esc(id) + '" data-name="' + esc(skill.name) + '" data-path="' + esc(skill.path) + '">import</button>'
+          : '<span class="dim mono-small">admin to import</span>') + '</td></tr>';
+    });
+    if (!browse.skills.length) html += '<tr><td colspan="4" class="dim">No skills matched.</td></tr>';
+    html += '</tbody></table>';
+    return html;
+  }
+
   views.sources = function () {
     return api('/api/sources').then(function (data) {
       var html = '<h2>Sources · ' + esc(plural(data.count, 'source')) + '</h2>' +
-        '<div class="card dim" style="margin-bottom:12px">Skills and tool servers are fetched on demand: an agent browses a source with <b>skill_browse</b>, pulls one with <b>skill_import</b>, refreshes with <b>skill_sync</b> and finds MCP servers with <b>tool_search</b>. The cache lives in <span class="mono-small">' + esc(data.cacheDir) + '</span>.</div>';
-      html += '<section class="card"><h3>Configured</h3><table><thead><tr><th>id</th><th>kind</th><th class="narrow-hide">target</th><th>catalog</th><th class="medium-hide">last sync</th><th>state</th></tr></thead><tbody>';
-      if (!data.count) html += '<tr><td colspan="6" class="dim">No sources configured.</td></tr>';
+        '<div class="card dim" style="margin-bottom:12px">Browse a source and import a skill right here. An agent does the same with <b>skill_browse</b>, <b>skill_import</b> and <b>skill_sync</b>, and finds MCP tool servers with <b>tool_search</b>. Cache: <span class="mono-small">' + esc(data.cacheDir) + '</span></div>';
+      html += '<div class="split"><section class="card"><h3>Configured</h3>' +
+        '<input id="source-query" placeholder="search terms (skills.sh needs one)" value="' + esc(state.sourceQuery || '') + '" autocomplete="off" style="margin:0 0 8px">' +
+        '<table><thead><tr><th>source</th><th class="medium-hide">catalog</th><th></th></tr></thead><tbody>';
+      if (!data.count) html += '<tr><td colspan="3" class="dim">No sources configured.</td></tr>';
       data.sources.forEach(function (source) {
-        var state = source.lastError
-          ? '<span class="pill bad">error</span><div class="mono-small">' + esc(source.lastError.slice(0, 120)) + '</div>'
+        var badge = source.lastError
+          ? '<span class="pill bad">error</span>'
           : (source.catalog ? '<span class="pill ok">cached</span>' : '<span class="pill">not fetched</span>');
         html += '<tr><td><b>' + esc(source.id) + '</b>' + (source.builtin ? ' <span class="tag">builtin</span>' : '') +
-          '<div class="mono-small">' + esc(source.label) + '</div></td>' +
-          '<td>' + esc(source.kind) + '</td>' +
-          '<td class="mono-small narrow-hide">' + esc(source.target) + (source.path ? '<div class="dim">' + esc(source.path) + '</div>' : '') + '</td>' +
-          '<td>' + (source.catalog ? esc(plural(source.catalog.count, 'entry')) : '<span class="dim">—</span>') + '</td>' +
-          '<td class="mono-small medium-hide">' + esc(source.catalog ? fmtTime(source.catalog.fetchedAt) : '—') + '</td>' +
-          '<td>' + state + '</td></tr>';
+          ' <span class="tag">' + esc(source.kind) + '</span>' +
+          '<div class="mono-small">' + esc(source.target) + '</div><div>' + badge + '</div></td>' +
+          '<td class="medium-hide mono-small">' + (source.catalog ? esc(plural(source.catalog.count, 'entry')) + '<div class="dim">' + esc(fmtTime(source.catalog.fetchedAt)) + '</div>' : '<span class="dim">—</span>') + '</td>' +
+          '<td>' + (source.kind === 'mcp'
+            ? '<span class="dim mono-small">tool_search</span>'
+            : '<button type="button" data-action="browse-source" data-id="' + esc(source.id) + '">browse</button>') + '</td></tr>';
       });
-      html += '</tbody></table></section>';
-      html += '<section class="card" style="margin-top:12px"><h3>Kinds</h3><ul class="plain dim">' +
-        '<li><b>github</b> — a GitHub repository; every folder with a SKILL.md is a skill</li>' +
-        '<li><b>git</b> — any git remote: GitLab, Gitea, Bitbucket, a file:// checkout</li>' +
-        '<li><b>url</b> — one SKILL.md, or a JSON index of {name, description, url}</li>' +
-        '<li><b>skills-sh</b> — the skills.sh search catalog, resolved to the repository that holds the skill</li>' +
-        '<li><b>mcp</b> — an MCP registry: tool servers, returned with a host-registration snippet</li></ul></section>';
+      html += '</tbody></table><div class="dim mono-small" style="margin-top:8px">A github source takes "owner/repo"; add one with source_add.</div></section>';
+      html += '<section class="card" id="source-panel">' + sourcePanel() + '</section></div>';
       el('main').innerHTML = html;
+
+      var query = el('source-query');
+      if (query) {
+        query.addEventListener('input', function () { state.sourceQuery = query.value; });
+      }
+      var filter = el('source-filter');
+      if (filter) {
+        filter.addEventListener('input', function () {
+          var needle = filter.value.trim().toLowerCase();
+          var rows = document.querySelectorAll('#source-entries tr[data-entry]');
+          for (var i = 0; i < rows.length; i += 1) {
+            rows[i].style.display = !needle || rows[i].getAttribute('data-entry').indexOf(needle) >= 0 ? '' : 'none';
+          }
+        });
+      }
     });
   };
 
@@ -858,6 +910,33 @@ ul.plain li { margin-bottom: 3px; }
         toast(step === 'start' ? 'App started' : 'App stopped');
         render();
       }).catch(function (error) { toast(error.message, true); });
+      return;
+    }
+    if (action === 'browse-source') {
+      var browseId = target.getAttribute('data-id');
+      state.sourceBrowse = { id: browseId, loading: true };
+      state.sourceImport = null;
+      render();
+      api('/api/sources/' + encodeURIComponent(browseId) + '/browse', { method: 'POST', body: { query: state.sourceQuery || '' } })
+        .then(function (result) { state.sourceBrowse = result; render(); })
+        .catch(function (error) { state.sourceBrowse = { id: browseId, error: error.message }; render(); });
+      return;
+    }
+    if (action === 'import-skill') {
+      var importSource = target.getAttribute('data-source');
+      var importName = target.getAttribute('data-name');
+      var importPath = target.getAttribute('data-path');
+      target.disabled = true;
+      api('/api/sources/' + encodeURIComponent(importSource) + '/import', { method: 'POST', body: { name: importName, path: importPath } })
+        .then(function (result) { state.sourceImport = result; toast('Imported ' + result.skill.name); render(); })
+        .catch(function (error) { toast(error.message, true); target.disabled = false; });
+      return;
+    }
+    if (action === 'show-skill') {
+      state.skillName = target.getAttribute('data-name');
+      state.view = 'skills';
+      state.tokenReveal = null;
+      render();
       return;
     }
     if (action === 'open-handover') { openHandover(target.getAttribute('data-id')); return; }
