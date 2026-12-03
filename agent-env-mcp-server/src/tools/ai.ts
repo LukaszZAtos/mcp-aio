@@ -6,11 +6,13 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { Config } from '../config.js'
 import type { SecretStore } from '../store/secrets.js'
-import { OperationCancelled } from '../lib/request.js'
+import { OperationCancelled, reportProgress } from '../lib/request.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import {
   PROVIDER_IDS,
   chat,
+  embed,
+  embeddingModel,
   listModels,
   providerViews,
   providerLabel,
@@ -66,6 +68,9 @@ Providers: openai, anthropic, google (Gemini), ollama (local, no key), openai-co
           key_variable: provider.keyVariable,
           secret_name: provider.secretName,
           docs: provider.docs,
+          capabilities: provider.capabilities,
+          embeddings_model: provider.embeddingsModel,
+          embeddings_model_variable: provider.embeddingsModelVariable,
         }))
         const ready = providers.filter((provider) => !provider.key_required || provider.key_configured).map((provider) => provider.provider)
         return okJson({
@@ -159,10 +164,11 @@ Errors: no key; unknown model or base URL (404); authentication (401/403); rate 
         temperature: z.number().min(0).max(2).optional(),
         max_tokens: z.number().int().min(1).max(100_000).optional(),
         base_url: z.string().min(1).max(2_000).optional(),
+        stream: z.boolean().default(false),
       },
       annotations,
     },
-    async ({ provider, model, prompt, messages, system, temperature, max_tokens, base_url }) => {
+    async ({ provider, model, prompt, messages, system, temperature, max_tokens, base_url, stream }) => {
       const chosen = provider ?? (PROVIDER_IDS.includes(config.aiDefaultProvider as ProviderId) ? (config.aiDefaultProvider as ProviderId) : undefined)
       if (!chosen) {
         return fail('Name a provider (openai, anthropic, google, ollama, openai-compatible), or set AGENT_ENV_AI_PROVIDER to a default. ai_providers shows which are configured.')
@@ -183,6 +189,10 @@ Errors: no key; unknown model or base URL (404); authentication (401/403); rate 
             temperature,
             maxTokens: max_tokens ?? config.aiMaxTokens,
             baseUrl: base_url,
+            stream,
+            // Each reply delta goes out as progress, with the chunk number as
+            // progress. The prompt, the request body and the key never do.
+            onDelta: stream ? ({ delta, chunks }) => reportProgress(chunks, undefined, delta) : undefined,
           },
           config,
           secrets,
@@ -195,10 +205,73 @@ Errors: no key; unknown model or base URL (404); authentication (401/403); rate 
           usage: result.usage,
           latency_ms: result.latencyMs,
           chars: result.text.length,
-          hint: result.text.length === 0 ? 'The provider returned no text; check finish_reason (a safety stop or a token ceiling can do that).' : undefined,
+          streamed: result.streamed,
+          complete: result.complete,
+          chunks: result.chunks,
+          hint:
+            result.text.length === 0
+              ? 'The provider returned no text; check finish_reason (a safety stop or a token ceiling can do that).'
+              : !result.complete
+                ? 'The stream ended before its terminator (no [DONE]/message_stop/done), so the text above may be cut off; retry or call without stream.'
+                : undefined,
         })
       } catch (error) {
         if (error instanceof OperationCancelled) return cancelledResult(chosen, 'Tokens may already have been counted by the provider.')
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'ai_embeddings',
+    {
+      title: 'Embed texts',
+      description: `Turn a list of texts into vectors with the provider that really offers embeddings: OpenAI and OpenAI-compatible (/embeddings), Gemini (:batchEmbedContents) and Ollama (/api/embed). Anthropic has no embeddings endpoint and this tool refuses it explicitly instead of falling back to another model.
+
+Args:
+  - provider ("openai" | "anthropic" | "google" | "ollama" | "openai-compatible"): which API to ask.
+  - texts (string[]): 1-128 texts to embed.
+  - model (string): the embeddings model id. Optional only when ${config ? 'the provider-specific environment variable (e.g. AGENT_ENV_OPENAI_EMBEDDINGS_MODEL) or AGENT_ENV_AI_EMBEDDINGS_MODEL' : 'an environment variable'} names one; no default is guessed because vectors from different models are not comparable.
+  - base_url (string): root override; required for "openai-compatible".
+  - full (boolean, default false): return every value of every vector.
+  - preview (number 1-64, default 8): when full is false, how many values per vector to include.
+
+Returns: JSON {provider, model, count, dimensions, vectors, preview, truncated, values_total, usage: {input, total}, latency_ms, hint?}. By default each vector is cut to its first preview values and truncated is true, so a 1536-dimension batch does not flood the transcript; set full=true when the vectors themselves are needed.
+
+Errors: provider anthropic (no embeddings API, no request sent); no model (names the variable to set); no key; Gemini batch errors; a provider that returns a different number of vectors or mixed dimensions (refused rather than silently mixed).`,
+      inputSchema: {
+        provider: providerEnum,
+        texts: z.array(z.string().min(1).max(200_000)).min(1).max(128),
+        model: z.string().min(1).max(200).optional(),
+        base_url: z.string().min(1).max(2_000).optional(),
+        full: z.boolean().default(false),
+        preview: z.number().int().min(1).max(64).default(8),
+      },
+      annotations,
+    },
+    async ({ provider, texts, model, base_url, full, preview }) => {
+      const chosenModel = model ?? embeddingModel(provider, config)
+      try {
+        const result = await embed({ provider, texts, model: chosenModel, baseUrl: base_url }, config, secrets)
+        const shown = full ? result.dimensions : Math.min(preview, result.dimensions)
+        return okJson({
+          provider: result.provider,
+          model: result.model,
+          count: result.vectors.length,
+          dimensions: result.dimensions,
+          vectors: result.vectors.map((vector) => vector.slice(0, shown)),
+          preview: shown,
+          truncated: shown < result.dimensions,
+          values_total: result.vectors.length * result.dimensions,
+          usage: result.usage,
+          latency_ms: result.latencyMs,
+          hint:
+            shown < result.dimensions
+              ? `Each vector is cut to ${shown} of ${result.dimensions} values. Set full=true for complete vectors (${result.vectors.length * result.dimensions} numbers).`
+              : undefined,
+        })
+      } catch (error) {
+        if (error instanceof OperationCancelled) return cancelledResult(provider, 'Embeddings may already have been computed and billed.')
         return fail(describeError(error))
       }
     },

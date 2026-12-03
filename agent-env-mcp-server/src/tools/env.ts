@@ -30,7 +30,7 @@ export const TOOL_GROUPS = [
   { group: 'browser', tools: ['browser_open', 'browser_screenshot'] },
   { group: 'web', tools: ['web_fetch'] },
   { group: 'http', tools: ['http_request'] },
-  { group: 'ai', tools: ['ai_providers', 'ai_models', 'ai_chat'] },
+  { group: 'ai', tools: ['ai_providers', 'ai_models', 'ai_chat', 'ai_embeddings'] },
   { group: 'tasks', tools: ['task_add', 'task_update', 'task_list', 'task_remove'] },
   { group: 'secrets', tools: ['secret_set', 'secret_list', 'secret_remove'] },
   { group: 'environment', tools: ['env_overview', 'env_check'] },

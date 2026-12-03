@@ -62,6 +62,11 @@ Everything is an environment variable. Nothing else is read: no config file and 
 | `AGENT_ENV_ANTHROPIC_API_KEY` | *(empty)* | string | Anthropic key; also `ANTHROPIC_API_KEY` or secret `anthropic-api-key`. |
 | `AGENT_ENV_GOOGLE_API_KEY` | *(empty)* | string | Gemini key; also `GEMINI_API_KEY`, `GOOGLE_API_KEY` or secret `google-api-key`. |
 | `AGENT_ENV_OPENAI_COMPATIBLE_API_KEY` | *(empty)* | string | Optional gateway key; also secret `openai-compatible-api-key`. |
+| `AGENT_ENV_AI_EMBEDDINGS_MODEL` | *(empty)* | string | Global embeddings model fallback for `ai_embeddings`. |
+| `AGENT_ENV_OPENAI_EMBEDDINGS_MODEL` | *(empty)* | string | Embeddings model for the `openai` provider. |
+| `AGENT_ENV_GOOGLE_EMBEDDINGS_MODEL` | *(empty)* | string | Embeddings model for the `google` provider. |
+| `AGENT_ENV_OLLAMA_EMBEDDINGS_MODEL` | *(empty)* | string | Embeddings model for `ollama` (for example `nomic-embed-text`). |
+| `AGENT_ENV_OPENAI_COMPATIBLE_EMBEDDINGS_MODEL` | *(empty)* | string | Embeddings model for an OpenAI-compatible gateway. |
 | `AGENT_ENV_SOURCE_MAX_SKILLS` | `200` | 1–2000 | How many skills one source may list. |
 | `AGENT_ENV_SOURCE_MAX_FILES` | `20` | 0–200 | How many extra files one imported skill may bring (200 KB each, 2 MB per skill). |
 

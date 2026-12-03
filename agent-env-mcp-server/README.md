@@ -50,12 +50,12 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 | Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. It survives the context window and shows up on the console's Tasks tab. |
 | Secrets | `secret_set`, `secret_list`, `secret_remove` | API keys encrypted with AES-256-GCM at rest, listed by name and length only. Values are at least 8 characters, the shortest the redaction filter is trusted to catch. Every string the server returns — tool result, resource, prompt, listing metadata, trace, log line, API response — has a stored value replaced with `«redacted:name»`; binary payloads such as screenshots are not text and are passed through unchanged. |
 | HTTP | `http_request` | One request of any method with `{{secret:name}}` resolved in headers or body inside this process; the answer comes back with the value replaced by `«redacted:name»`. |
-| AI inference | `ai_providers`, `ai_models`, `ai_chat` | Ask OpenAI, Anthropic, Google Gemini, a local Ollama or any OpenAI-compatible gateway with one call shape. Keys come from the environment or the encrypted store; every reply carries its token usage. |
+| AI inference | `ai_providers`, `ai_models`, `ai_chat`, `ai_embeddings` | Ask OpenAI, Anthropic, Google Gemini, a local Ollama or any OpenAI-compatible gateway with one call shape, optionally streaming the reply as progress; embed texts where the family offers it (Anthropic does not, and says so). Keys come from the environment or the encrypted store; every reply carries its token usage. |
 | Environment | `env_overview`, `env_check` | "Where am I, what do I have, what are the limits" and "what can this machine actually run". |
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](docs/sharing.md).
 
-69 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+70 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -121,8 +121,8 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Cloudflare DNS](docs/dns.md) | Zones, records, creating the CNAME a Pages custom domain needs, deleting one: credentials, the console tab, limits, what the tests prove |
 | [Verifying hosting](docs/hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
-| [AI inference](docs/ai.md) | Providers, keys, one `ai_chat` shape, errors, limits, what is tested |
-| [Tool reference](docs/tools.md) | All 69 tools: arguments, returns, errors |
+| [AI inference](docs/ai.md) | Chat, streaming and embeddings per provider, keys, errors, limits, what is tested |
+| [Tool reference](docs/tools.md) | All 70 tools: arguments, returns, errors |
 | [Context budget](docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
 | [Resources and prompts](docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](docs/security.md) | What is contained, what is not |
@@ -161,7 +161,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 412 end-to-end checks over stdio and HTTP
+npm test              # build + 428 end-to-end checks over stdio and HTTP
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help

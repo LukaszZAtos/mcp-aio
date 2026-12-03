@@ -1705,7 +1705,7 @@ async function documentationChecks() {
     const grouped = groups.flatMap((group) => group.tools ?? []).sort()
     check(
       'every registered tool is in exactly one group and no group names a missing tool',
-      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 69 && groups.length === 18,
+      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 70 && groups.length === 18,
       `${names.length} tools, ${grouped.length} grouped, ${groups.length} groups`,
     )
 
@@ -1770,8 +1770,11 @@ async function documentationChecks() {
  */
 async function setupFakeAiApi() {
   const calls = []
+  let closed = 0
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   const keys = { openai: 'sk-openai-smoke-key', anthropic: 'sk-ant-smoke-key', google: 'g-smoke-key' }
   const server = createServer(async (req, res) => {
+    res.on('close', () => { closed += 1 })
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
     const chunks = []
     for await (const chunk of req) chunks.push(chunk)
@@ -1784,6 +1787,7 @@ async function setupFakeAiApi() {
     }
     const call = {
       path,
+      url: req.url,
       method: req.method,
       authorization: req.headers.authorization ?? null,
       apiKey: req.headers['x-api-key'] ?? null,
@@ -1805,9 +1809,40 @@ async function setupFakeAiApi() {
         }
         return reply(200, { data: [{ id: 'gpt-smoke' }, { id: 'gpt-mini-smoke' }] })
       }
+      if (path.endsWith('/embeddings') && req.method === 'POST') {
+        if (path.startsWith('/openai') && !acceptedKeys.includes(call.authorization)) {
+          return reply(401, { error: { message: 'Incorrect API key provided.' } })
+        }
+        const inputs = Array.isArray(body?.input) ? body.input : [body?.input]
+        return reply(200, {
+          data: inputs.map((_, index) => ({ embedding: [index + 0.1, 0.2, 0.3], index })),
+          usage: { prompt_tokens: 5, total_tokens: 5 },
+        })
+      }
       if (path.endsWith('/chat/completions') && req.method === 'POST') {
         if (path.startsWith('/openai') && !acceptedKeys.includes(call.authorization)) {
           return reply(401, { error: { message: 'Incorrect API key provided.' } })
+        }
+        if (body?.stream === true) {
+          res.writeHead(200, { 'content-type': 'text/event-stream' })
+          const parts = body?.model === 'truncated-model' ? ['Hel', 'lo'] : ['Hello', ' ', 'world']
+          const rounds = body?.model === 'slow-model' ? 10 : parts.length
+          for (let index = 0; index < rounds; index += 1) {
+            const delta = body?.model === 'slow-model' ? 'x' : parts[index]
+            res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: delta }, finish_reason: null }] })}\n\n`)
+            if (body?.model === 'slow-model') await sleep(120)
+          }
+          if (body?.model === 'slow-model') await sleep(300)
+          if (body?.model === 'truncated-model') {
+            // Let the two chunks reach the client, then cut the stream without [DONE].
+            await sleep(80)
+            res.destroy()
+            return
+          }
+          res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 2, completion_tokens: 3, total_tokens: 5 } })}\n\n`)
+          res.write('data: [DONE]\n\n')
+          res.end()
+          return
         }
         if (body?.model === 'missing-model') {
           return reply(404, { error: { message: 'The model `missing-model` does not exist' } })
@@ -1831,6 +1866,16 @@ async function setupFakeAiApi() {
         if (body?.model === 'missing-model') {
           return reply(404, { type: 'error', error: { type: 'not_found_error', message: 'model: missing-model' } })
         }
+        if (body?.stream === true) {
+          res.writeHead(200, { 'content-type': 'text/event-stream' })
+          res.write(`event: message_start\ndata: ${JSON.stringify({ type: 'message_start', message: { usage: { input_tokens: 5 } } })}\n\n`)
+          res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Claude ' } })}\n\n`)
+          res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'reply' } })}\n\n`)
+          res.write(`event: message_delta\ndata: ${JSON.stringify({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 3 } })}\n\n`)
+          res.write('event: message_stop\ndata: {"type":"message_stop"}\n\n')
+          res.end()
+          return
+        }
         return reply(200, {
           id: 'msg_smoke',
           model: body?.model,
@@ -1853,6 +1898,19 @@ async function setupFakeAiApi() {
           ],
         })
       }
+      const batch = /^\/google\/models\/([^/]+):batchEmbedContents$/.exec(path)
+      if (batch && req.method === 'POST') {
+        const requests = Array.isArray(body?.requests) ? body.requests : []
+        return reply(200, { embeddings: requests.map((_, index) => ({ values: [1 + index, 2, 3] })) })
+      }
+      const stream = /^\/google\/models\/([^/]+):streamGenerateContent$/.exec(path)
+      if (stream && req.method === 'POST') {
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.write(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Gemini ' }] } }] })}\n\n`)
+        res.write(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'reply' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 6, candidatesTokenCount: 3, totalTokenCount: 9 } })}\n\n`)
+        res.end()
+        return
+      }
       const generate = /^\/google\/models\/([^/]+):generateContent$/.exec(path)
       if (generate && req.method === 'POST') {
         return reply(200, {
@@ -1865,6 +1923,18 @@ async function setupFakeAiApi() {
     if (path.startsWith('/ollama')) {
       if (path === '/ollama/api/tags' && req.method === 'GET') {
         return reply(200, { models: [{ name: 'llama-smoke:latest', model: 'llama-smoke:latest' }] })
+      }
+      if (path === '/ollama/api/embed' && req.method === 'POST') {
+        const inputs = Array.isArray(body?.input) ? body.input : [body?.input]
+        return reply(200, { embeddings: inputs.map(() => [0.5, 0.6]), prompt_eval_count: 4 })
+      }
+      if (path === '/ollama/api/chat' && req.method === 'POST' && body?.stream === true) {
+        res.writeHead(200, { 'content-type': 'application/x-ndjson' })
+        res.write(`${JSON.stringify({ message: { role: 'assistant', content: 'llama ' }, done: false })}\n`)
+        res.write(`${JSON.stringify({ message: { role: 'assistant', content: 'reply' }, done: false })}\n`)
+        res.write(`${JSON.stringify({ message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop', prompt_eval_count: 6, eval_count: 2 })}\n`)
+        res.end()
+        return
       }
       if (path === '/ollama/api/chat' && req.method === 'POST') {
         return reply(200, {
@@ -1884,6 +1954,7 @@ async function setupFakeAiApi() {
     base: `http://127.0.0.1:${server.address().port}`,
     keys,
     calls,
+    closed: () => closed,
     close: () => new Promise((resolve) => server.close(resolve)),
   }
 }
@@ -1901,6 +1972,9 @@ async function aiChecks() {
     AGENT_ENV_GOOGLE_API_KEY: fake.keys.google,
     AGENT_ENV_AI_PROVIDER: 'ollama',
     AGENT_ENV_AI_TIMEOUT_MS: '10000',
+    AGENT_ENV_OPENAI_EMBEDDINGS_MODEL: 'text-embedding-smoke',
+    AGENT_ENV_GOOGLE_EMBEDDINGS_MODEL: 'gemini-embed-smoke',
+    AGENT_ENV_OLLAMA_EMBEDDINGS_MODEL: 'nomic-smoke',
   }
   const alt = await openAlt(env)
   try {
@@ -1923,6 +1997,18 @@ async function aiChecks() {
       providers.text.slice(0, 260),
     )
     check('ai_providers honours AGENT_ENV_AI_PROVIDER as the default', providers.json?.default_provider === 'ollama', providers.text.slice(0, 160))
+    const anthropicView = (providers.json?.providers ?? []).find((provider) => provider.provider === 'anthropic')
+    check(
+      'ai_providers states chat/streaming/embeddings per family and the configured embeddings model',
+      openaiView?.capabilities?.chat === true &&
+        openaiView?.capabilities?.streaming === true &&
+        openaiView?.capabilities?.embeddings === true &&
+        openaiView?.embeddings_model === 'text-embedding-smoke' &&
+        anthropicView?.capabilities?.chat === true &&
+        anthropicView?.capabilities?.streaming === true &&
+        anthropicView?.capabilities?.embeddings === false,
+      providers.text.slice(0, 320),
+    )
 
     const openai = await alt.call('ai_chat', { provider: 'openai', model: 'gpt-smoke', system: 'Be brief', prompt: 'Hello' })
     const openaiCall = fake.calls.findLast((entry) => entry.path === '/openai/chat/completions')
@@ -2037,6 +2123,198 @@ async function aiChecks() {
       'without a provider or a default, ai_chat says how to choose one',
       noProvider.isError && noProvider.text.includes('ai_providers'),
       noProvider.text.slice(0, 200),
+    )
+
+    const openaiStream = await alt.call('ai_chat', { provider: 'openai', model: 'gpt-smoke', prompt: 'Hi', stream: true })
+    const openaiStreamCall = fake.calls.findLast((entry) => entry.path === '/openai/chat/completions')
+    check(
+      'a streamed OpenAI reply is assembled into the normal result with usage and finish_reason',
+      !openaiStream.isError &&
+        openaiStream.json?.text === 'Hello world' &&
+        openaiStream.json?.streamed === true &&
+        openaiStream.json?.complete === true &&
+        openaiStream.json?.chunks === 3 &&
+        openaiStream.json?.finish_reason === 'stop' &&
+        openaiStream.json?.usage?.total === 5 &&
+        openaiStreamCall?.body?.stream === true &&
+        openaiStreamCall?.body?.stream_options?.include_usage === true,
+      openaiStream.text.slice(0, 300),
+    )
+
+    const anthropicStream = await alt.call('ai_chat', { provider: 'anthropic', model: 'claude-smoke', prompt: 'Hi', stream: true })
+    const anthropicStreamCall = fake.calls.findLast((entry) => entry.path === '/anthropic/messages')
+    check(
+      'Anthropic SSE deltas are joined and message_delta gives stop_reason and usage',
+      !anthropicStream.isError &&
+        anthropicStream.json?.text === 'Claude reply' &&
+        anthropicStream.json?.finish_reason === 'end_turn' &&
+        anthropicStream.json?.usage?.total === 8 &&
+        anthropicStream.json?.complete === true &&
+        anthropicStreamCall?.body?.stream === true &&
+        anthropicStreamCall?.version === '2023-06-01',
+      anthropicStream.text.slice(0, 300),
+    )
+
+    const googleStream = await alt.call('ai_chat', { provider: 'google', model: 'gemini-smoke', prompt: 'Hi', stream: true })
+    const googleStreamCall = fake.calls.findLast((entry) => entry.path === '/google/models/gemini-smoke:streamGenerateContent')
+    check(
+      'Gemini streaming uses streamGenerateContent with alt=sse and keeps usageMetadata',
+      !googleStream.isError &&
+        googleStream.json?.text === 'Gemini reply' &&
+        googleStream.json?.finish_reason === 'STOP' &&
+        googleStream.json?.usage?.total === 9 &&
+        googleStream.json?.complete === true &&
+        googleStreamCall?.url?.includes('alt=sse') === true,
+      googleStream.text.slice(0, 300),
+    )
+
+    const prefixed = await alt.call('ai_chat', { provider: 'google', model: 'models/gemini-smoke', prompt: 'Hi' })
+    check(
+      'a Gemini model id with the models/ prefix is accepted and prefixed only once',
+      !prefixed.isError && prefixed.json?.text === 'reply from gemini-smoke' && prefixed.json?.model === 'models/gemini-smoke',
+      prefixed.text.slice(0, 200),
+    )
+
+    const ollamaStream = await alt.call('ai_chat', { provider: 'ollama', model: 'llama-smoke', prompt: 'Hi', stream: true })
+    const ollamaStreamCall = fake.calls.findLast((entry) => entry.path === '/ollama/api/chat')
+    check(
+      'Ollama NDJSON chunks are joined and done:true carries the stop reason and counts',
+      !ollamaStream.isError &&
+        ollamaStream.json?.text === 'llama reply' &&
+        ollamaStream.json?.finish_reason === 'stop' &&
+        ollamaStream.json?.usage?.total === 8 &&
+        ollamaStream.json?.complete === true &&
+        ollamaStreamCall?.body?.stream === true,
+      ollamaStream.text.slice(0, 300),
+    )
+
+    const progressNotes = []
+    const slow = await alt.client.callTool(
+      { name: 'ai_chat', arguments: { provider: 'openai', model: 'slow-model', prompt: 'this prompt must not appear in progress', stream: true } },
+      { onprogress: (note) => progressNotes.push(note) },
+    )
+    const slowText = (slow.content ?? []).filter((block) => block.type === 'text').map((block) => block.text).join('\n')
+    check(
+      'streaming sends each reply delta as progress, never the prompt or the key',
+      !slow.isError &&
+        progressNotes.length >= 1 &&
+        progressNotes.every((note) => typeof note.message === 'string' && note.message.length > 0) &&
+        progressNotes.every((note) => !String(note.message).includes('this prompt')) &&
+        progressNotes.every((note) => !String(note.message).includes(fake.keys.openai)) &&
+        progressNotes.map((note) => note.message).join('') === JSON.parse(slowText).text &&
+        !slowText.includes('this prompt'),
+      `${progressNotes.length} progress notes`,
+    )
+
+    const abortController = new AbortController()
+    const closedBefore = fake.closed()
+    let abortedError = null
+    let abortedResult = null
+    try {
+      abortedResult = await alt.client.callTool(
+        { name: 'ai_chat', arguments: { provider: 'openai', model: 'slow-model', prompt: 'cancel this stream', stream: true } },
+        { signal: abortController.signal, onprogress: () => abortController.abort() },
+      )
+    } catch (error) {
+      abortedError = error
+    }
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    const abortedJson = abortedResult
+      ? JSON.parse((abortedResult.content ?? []).filter((block) => block.type === 'text').map((block) => block.text).join('\n') || '{}')
+      : null
+    check(
+      'cancelling mid-stream aborts the request, closes the connection and never leaks the key',
+      (abortedError !== null || abortedJson?.cancelled === true) &&
+        fake.closed() > closedBefore &&
+        !String(abortedError?.message ?? '').includes(fake.keys.openai) &&
+        !JSON.stringify(abortedJson ?? {}).includes(fake.keys.openai),
+      abortedError ? String(abortedError.message).slice(0, 200) : JSON.stringify(abortedJson).slice(0, 200),
+    )
+
+    const truncated = await alt.call('ai_chat', { provider: 'openai', model: 'truncated-model', prompt: 'Hi', stream: true })
+    check(
+      'a stream cut before [DONE] returns the partial text, complete:false and a hint',
+      !truncated.isError &&
+        truncated.json?.text === 'Hello' &&
+        truncated.json?.complete === false &&
+        String(truncated.json?.hint ?? '').includes('terminator'),
+      truncated.text.slice(0, 260),
+    )
+
+    const embedding = await alt.call('ai_embeddings', { provider: 'openai', texts: ['alpha', 'beta'], full: true })
+    check(
+      'OpenAI embeddings return one vector per text with dimensions and usage',
+      !embedding.isError &&
+        embedding.json?.count === 2 &&
+        embedding.json?.dimensions === 3 &&
+        embedding.json?.vectors?.length === 2 &&
+        embedding.json?.vectors?.[1]?.length === 3 &&
+        embedding.json?.truncated === false &&
+        embedding.json?.usage?.input === 5,
+      embedding.text.slice(0, 260),
+    )
+
+    const preview = await alt.call('ai_embeddings', { provider: 'openai', texts: ['alpha'], model: 'text-embedding-smoke', preview: 2 })
+    check(
+      'large vectors are cut to the preview by default and say so',
+      !preview.isError &&
+        preview.json?.dimensions === 3 &&
+        preview.json?.vectors?.[0]?.length === 2 &&
+        preview.json?.truncated === true &&
+        preview.json?.values_total === 3 &&
+        String(preview.json?.hint ?? '').includes('full=true'),
+      preview.text.slice(0, 260),
+    )
+
+    const geminiEmbedding = await alt.call('ai_embeddings', { provider: 'google', texts: ['alpha', 'beta'], full: true })
+    const geminiEmbeddingCall = fake.calls.findLast((entry) => entry.path === '/google/models/gemini-embed-smoke:batchEmbedContents')
+    check(
+      'Gemini embeddings use batchEmbedContents with models/ prefixed requests',
+      !geminiEmbedding.isError &&
+        geminiEmbedding.json?.count === 2 &&
+        geminiEmbedding.json?.dimensions === 3 &&
+        geminiEmbeddingCall?.body?.requests?.[0]?.model === 'models/gemini-embed-smoke' &&
+        geminiEmbeddingCall?.body?.requests?.[1]?.content?.parts?.[0]?.text === 'beta',
+      geminiEmbedding.text.slice(0, 260),
+    )
+
+    const ollamaEmbedding = await alt.call('ai_embeddings', { provider: 'ollama', texts: ['alpha'], full: true })
+    check(
+      'Ollama embeddings use /api/embed and report prompt_eval_count',
+      !ollamaEmbedding.isError && ollamaEmbedding.json?.dimensions === 2 && ollamaEmbedding.json?.usage?.input === 4,
+      ollamaEmbedding.text.slice(0, 200),
+    )
+
+    const anthropicEmbedding = await alt.call('ai_embeddings', { provider: 'anthropic', texts: ['alpha'], model: 'claude-smoke' })
+    check(
+      'Anthropic embeddings are refused explicitly, without any request',
+      anthropicEmbedding.isError &&
+        anthropicEmbedding.text.includes('does not offer an embeddings API') &&
+        !fake.calls.some((entry) => entry.path.includes('anthropic') && entry.path.endsWith('embeddings')),
+      anthropicEmbedding.text.slice(0, 240),
+    )
+
+    const requestsBeforeMissingModel = fake.calls.length
+    const missingModel = await callWithEnv(
+      { ...env, AGENT_ENV_OPENAI_EMBEDDINGS_MODEL: '', AGENT_ENV_AI_EMBEDDINGS_MODEL: '' },
+      'ai_embeddings',
+      { provider: 'openai', texts: ['alpha'] },
+    )
+    check(
+      'a missing embeddings model is named, not guessed, and no request is sent',
+      missingModel.isError && missingModel.text.includes('AGENT_ENV_OPENAI_EMBEDDINGS_MODEL') && fake.calls.length === requestsBeforeMissingModel,
+      missingModel.text.slice(0, 240),
+    )
+
+    const vaultEmbedding = await callWithEnv(
+      { ...env, AGENT_ENV_OPENAI_API_KEY: '', OPENAI_API_KEY: '' },
+      'ai_embeddings',
+      { provider: 'openai', texts: ['from the vault'], full: true },
+    )
+    check(
+      'embeddings fall back to the encrypted secret store and never return the key',
+      !vaultEmbedding.isError && vaultEmbedding.json?.count === 1 && !vaultEmbedding.text.includes('sk-from-the-vault'),
+      vaultEmbedding.text.slice(0, 220),
     )
   } finally {
     await alt.close()

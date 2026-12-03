@@ -82,7 +82,7 @@ Restart the app. The server appears under the tools/connectors menu.
 }
 ```
 
-Reload the window; the server shows up under Settings → MCP with its 69 tools.
+Reload the window; the server shows up under Settings → MCP with its 70 tools.
 
 ## VS Code (Copilot agent mode)
 
@@ -115,7 +115,7 @@ await client.connect(
   }),
 )
 
-const { tools } = await client.listTools()        // 69 tools, with JSON Schema for each
+const { tools } = await client.listTools()        // 70 tools, with JSON Schema for each
 const result = await client.callTool({ name: 'env_overview', arguments: {} })
 await client.close()
 ```

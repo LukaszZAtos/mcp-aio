@@ -168,7 +168,7 @@ Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (4),
        handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (5), browser_* (2),
        source_* (3), task_* (4), secret_* (3), skill_browse, skill_import,
        skill_sync, tool_search, web_fetch, http_request, env_overview, env_check.
-       69 in total.
+       70 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 

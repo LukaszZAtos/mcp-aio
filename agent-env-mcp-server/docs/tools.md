@@ -1,6 +1,6 @@
 # Tool reference
 
-69 tools in eighteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+70 tools in eighteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -1028,7 +1028,7 @@ One shape for four provider APIs plus every OpenAI-compatible gateway. Keys come
 Args:
   - `base_url` (string): optional gateway root to display for the `openai-compatible` row.
 
-Returns: `{default_provider, providers: [{provider, label, base_url, key_required, key_configured, key_source, key_variable, secret_name, docs}], hint, checked_at}`.
+Returns: `{default_provider, providers: [{provider, label, base_url, key_required, key_configured, key_source, key_variable, secret_name, docs, capabilities: {chat, streaming, embeddings}, embeddings_model, embeddings_model_variable}], hint, checked_at}`. `capabilities` states the truth per family: Anthropic has chat and streaming but no embeddings.
 
 ```json
 {"default_provider":"ollama","providers":[{"provider":"openai","label":"OpenAI","base_url":"https://api.openai.com/v1","key_required":true,"key_configured":true,"key_source":"env","key_variable":"AGENT_ENV_OPENAI_API_KEY","secret_name":"openai-api-key","docs":"https://platform.openai.com/docs/api-reference/chat"}]}
@@ -1059,12 +1059,29 @@ Args:
   - `system` (string): optional system prompt, placed before the conversation.
   - `temperature` (number 0–2), `max_tokens` (number, default `AGENT_ENV_AI_MAX_TOKENS`, 2048).
   - `base_url` (string): root override; required for `openai-compatible`.
+  - `stream` (boolean, default false): use the provider's native stream — OpenAI/compatible SSE (`data:` + `[DONE]`), Anthropic SSE (`content_block_delta`, `message_delta`), Gemini `streamGenerateContent?alt=sse`, Ollama NDJSON — and emit each reply delta as a progress notification (progress = chunk number, message = the delta) while it arrives. The final result still carries the assembled reply.
 
-Returns: `{provider, model, text, finish_reason, usage: {input, output, total}, latency_ms, chars, hint?}`. An empty reply is returned as `text: ""` with a hint, not hidden.
+Returns: `{provider, model, text, finish_reason, usage: {input, output, total}, latency_ms, chars, streamed, complete, chunks, hint?}`. With `stream: true` the text is joined from every delta; a stream that ends without its terminator (`[DONE]`, `message_stop`, `done: true`) returns the partial text with `complete: false` and a hint instead of pretending it is whole. An empty reply is returned as `text: ""` with a hint, not hidden.
 
 Errors: no key; no provider and no default; neither `prompt` nor `messages`; 401/403 (key), 404 (model or base URL), 429 (rate limit or quota), a timeout; the provider's own message is included. None of these contain the key.
 
 Cancellation: the HTTP request is aborted and the result is `cancelled: true`; the provider may still count tokens for a request it had received. See [Cancellation and progress](#cancellation-and-progress).
+
+### `ai_embeddings`
+
+**O** · Vectors for a list of texts, in the shape each provider really offers: OpenAI and OpenAI-compatible `POST /embeddings`, Gemini `:batchEmbedContents`, Ollama `POST /api/embed`. Anthropic has no embeddings endpoint and is refused explicitly, never redirected to another model: vectors from a different embedding space are not comparable.
+
+Args:
+  - `provider` (`openai`, `anthropic`, `google`, `ollama`, `openai-compatible`).
+  - `texts` (string[]): 1–128 texts.
+  - `model` (string): the embeddings model. Required unless a provider variable (`AGENT_ENV_OPENAI_EMBEDDINGS_MODEL`, `AGENT_ENV_GOOGLE_EMBEDDINGS_MODEL`, `AGENT_ENV_OLLAMA_EMBEDDINGS_MODEL`, `AGENT_ENV_OPENAI_COMPATIBLE_EMBEDDINGS_MODEL`) or `AGENT_ENV_AI_EMBEDDINGS_MODEL` names one. No default is guessed.
+  - `base_url` (string): root override; required for `openai-compatible`.
+  - `full` (boolean, default false): return every value of every vector.
+  - `preview` (number 1–64, default 8): with `full: false`, how many values per vector to include.
+
+Returns: `{provider, model, count, dimensions, vectors, preview, truncated, values_total, usage: {input, total}, latency_ms, hint?}`. By default each vector is cut to its first `preview` values, so a 1536-dimension batch does not flood the transcript; `dimensions` always states the real size and `hint` says how many numbers `full: true` would return.
+
+Errors: `anthropic` (no embeddings API, no request sent); no model (names the variable to set); no key; a provider returning fewer vectors or mixed dimensions (refused); the provider's 401/403/404/429 with its message. Cancellation returns `{cancelled: true}`; embeddings may already have been computed and billed.
 
 ## Environment
 

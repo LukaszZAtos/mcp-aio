@@ -108,6 +108,12 @@ export const config = {
   aiMaxTokens: envInt('AGENT_ENV_AI_MAX_TOKENS', 2_048, 1, 100_000),
   /** Provider used when a call does not name one; empty means it must be named. */
   aiDefaultProvider: process.env.AGENT_ENV_AI_PROVIDER?.trim() || '',
+  /** Embeddings models are never guessed: per provider, with one global fallback. */
+  aiEmbeddingsModel: process.env.AGENT_ENV_AI_EMBEDDINGS_MODEL?.trim() || '',
+  openaiEmbeddingsModel: process.env.AGENT_ENV_OPENAI_EMBEDDINGS_MODEL?.trim() || '',
+  googleEmbeddingsModel: process.env.AGENT_ENV_GOOGLE_EMBEDDINGS_MODEL?.trim() || '',
+  ollamaEmbeddingsModel: process.env.AGENT_ENV_OLLAMA_EMBEDDINGS_MODEL?.trim() || '',
+  compatibleEmbeddingsModel: process.env.AGENT_ENV_OPENAI_COMPATIBLE_EMBEDDINGS_MODEL?.trim() || '',
   /** How many skills one source may list, and how many extra files one skill may bring. */
   sourceMaxSkills: envInt('AGENT_ENV_SOURCE_MAX_SKILLS', 200, 1, 2_000),
   sourceMaxFiles: envInt('AGENT_ENV_SOURCE_MAX_FILES', 20, 0, 200),

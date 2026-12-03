@@ -9,6 +9,7 @@
  */
 import type { Config } from '../config.js'
 import { sendRequest } from '../lib/web.js'
+import { OperationCancelled, abortableSignal, requestCancelled } from '../lib/request.js'
 import type { SecretStore } from '../store/secrets.js'
 
 export type ProviderId = 'openai' | 'anthropic' | 'google' | 'ollama' | 'openai-compatible'
@@ -27,6 +28,10 @@ export interface ChatInput {
   temperature?: number
   maxTokens?: number
   baseUrl?: string
+  /** Ask for the provider's native stream and assemble it back into one reply. */
+  stream?: boolean
+  /** Called per text delta; never given the request body or the key. */
+  onDelta?: (info: { chars: number; chunks: number; delta: string }) => void
 }
 
 export interface ChatUsage {
@@ -42,6 +47,33 @@ export interface ChatOutput {
   finishReason: string | null
   usage: ChatUsage
   latencyMs: number
+  /** True when the reply was assembled from a provider stream. */
+  streamed: boolean
+  /** False when the stream ended without its terminator (a cut connection). */
+  complete: boolean
+  chunks: number
+}
+
+export interface EmbeddingInput {
+  provider: ProviderId
+  model: string
+  texts: string[]
+  baseUrl?: string
+}
+
+export interface EmbeddingOutput {
+  provider: ProviderId
+  model: string
+  vectors: number[][]
+  dimensions: number
+  usage: { input: number | null; total: number | null }
+  latencyMs: number
+}
+
+export interface Capabilities {
+  chat: boolean
+  streaming: boolean
+  embeddings: boolean
 }
 
 export interface ModelInfo {
@@ -124,6 +156,41 @@ export async function providerKey(provider: ProviderId, secrets: SecretStore): P
   if (!shape.keySecret) return { key: '', source: 'none', variable: null }
   const stored = await secrets.get(shape.keySecret)
   return stored ? { key: stored, source: 'secret', variable: null } : { key: '', source: 'none', variable: null }
+}
+
+const CAPABILITIES: Record<ProviderId, Capabilities> = {
+  openai: { chat: true, streaming: true, embeddings: true },
+  anthropic: { chat: true, streaming: true, embeddings: false },
+  google: { chat: true, streaming: true, embeddings: true },
+  ollama: { chat: true, streaming: true, embeddings: true },
+  'openai-compatible': { chat: true, streaming: true, embeddings: true },
+}
+
+export function providerCapabilities(provider: ProviderId): Capabilities {
+  return CAPABILITIES[provider]
+}
+
+/** The embeddings model configured for a provider, if any. */
+export function embeddingModel(provider: ProviderId, config: Config): string {
+  const perProvider: Record<ProviderId, string> = {
+    openai: config.openaiEmbeddingsModel,
+    anthropic: '',
+    google: config.googleEmbeddingsModel,
+    ollama: config.ollamaEmbeddingsModel,
+    'openai-compatible': config.compatibleEmbeddingsModel,
+  }
+  return perProvider[provider] || config.aiEmbeddingsModel
+}
+
+export function embeddingModelVariable(provider: ProviderId): string {
+  const names: Record<ProviderId, string> = {
+    openai: 'AGENT_ENV_OPENAI_EMBEDDINGS_MODEL',
+    anthropic: 'AGENT_ENV_AI_EMBEDDINGS_MODEL',
+    google: 'AGENT_ENV_GOOGLE_EMBEDDINGS_MODEL',
+    ollama: 'AGENT_ENV_OLLAMA_EMBEDDINGS_MODEL',
+    'openai-compatible': 'AGENT_ENV_OPENAI_COMPATIBLE_EMBEDDINGS_MODEL',
+  }
+  return names[provider]
 }
 
 export function providerLabel(provider: ProviderId): string {
@@ -212,6 +279,11 @@ function failure(provider: ProviderId, result: JsonResult): Error {
   return new Error(`${label} answered ${result.status}: ${message}${hint}`)
 }
 
+/** Gemini accepts a model id with or without the "models/" prefix; URLs need it stripped once. */
+function googleModelId(model: string): string {
+  return model.replace(/^models\//, '')
+}
+
 function pickNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -240,6 +312,7 @@ export async function chat(
   config: Config,
   secrets: SecretStore,
 ): Promise<ChatOutput> {
+  if (input.stream) return streamChat(input, config, secrets)
   const lookup = await providerKey(input.provider, secrets)
   if (providerNeedsKey(input.provider) && !lookup.key) {
     throw new Error(
@@ -270,6 +343,9 @@ export async function chat(
       finishReason: data?.stop_reason ?? null,
       usage: { input: inputTokens, output: outputTokens, total: inputTokens !== null && outputTokens !== null ? inputTokens + outputTokens : null },
       latencyMs: result.latencyMs,
+      streamed: false,
+      complete: true,
+      chunks: 1,
     }
   }
 
@@ -281,7 +357,7 @@ export async function chat(
     if (input.maxTokens !== undefined) generationConfig.maxOutputTokens = input.maxTokens
     if (input.temperature !== undefined) generationConfig.temperature = input.temperature
     if (Object.keys(generationConfig).length > 0) body.generationConfig = generationConfig
-    const result = await postJson(`${base}/models/${encodeURIComponent(input.model)}:generateContent`, { 'x-goog-api-key': lookup.key }, body, config)
+    const result = await postJson(`${base}/models/${encodeURIComponent(googleModelId(input.model))}:generateContent`, { 'x-goog-api-key': lookup.key }, body, config)
     if (!result.ok) throw failure(input.provider, result)
     const data = result.data as {
       candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]
@@ -299,6 +375,9 @@ export async function chat(
         total: pickNumber(data?.usageMetadata?.totalTokenCount),
       },
       latencyMs: result.latencyMs,
+      streamed: false,
+      complete: true,
+      chunks: 1,
     }
   }
 
@@ -324,6 +403,9 @@ export async function chat(
       finishReason: data?.done_reason ?? null,
       usage: { input: inputTokens, output: outputTokens, total: inputTokens !== null && outputTokens !== null ? inputTokens + outputTokens : null },
       latencyMs: result.latencyMs,
+      streamed: false,
+      complete: true,
+      chunks: 1,
     }
   }
 
@@ -353,6 +435,9 @@ export async function chat(
       total: pickNumber(data?.usage?.total_tokens),
     },
     latencyMs: result.latencyMs,
+    streamed: false,
+    complete: true,
+    chunks: 1,
   }
 }
 
@@ -405,6 +490,9 @@ export interface ProviderView {
   keyVariable: string | null
   secretName: string | null
   docs: string
+  capabilities: Capabilities
+  embeddingsModel: string | null
+  embeddingsModelVariable: string
 }
 
 /** What is configured, without a network call and without the key itself. */
@@ -426,7 +514,369 @@ export async function providerViews(config: Config, secrets: SecretStore, baseUr
       keyVariable: lookup.variable,
       secretName: provider === 'openai-compatible' ? 'openai-compatible-api-key' : PROVIDERS[provider].keySecret || null,
       docs: providerDocs(provider),
+      capabilities: CAPABILITIES[provider],
+      embeddingsModel: embeddingModel(provider, config) || null,
+      embeddingsModelVariable: embeddingModelVariable(provider),
     })
   }
   return views
+}
+
+/** Builds the headers for an inference request; the key is never logged. */
+function authHeaders(provider: ProviderId, key: string, config: Config): Record<string, string> {
+  if (provider === 'anthropic') return { 'x-api-key': key, 'anthropic-version': config.anthropicVersion }
+  if (provider === 'google') return { 'x-goog-api-key': key }
+  if (provider === 'ollama') return {}
+  return key ? { authorization: `Bearer ${key}` } : {}
+}
+
+function failureFromText(provider: ProviderId, status: number, text: string): Error {
+  let data: unknown = null
+  try {
+    data = JSON.parse(text) as unknown
+  } catch {
+    data = null
+  }
+  return failure(provider, { status, ok: false, data, text, latencyMs: 0 })
+}
+
+interface StreamState {
+  text: string
+  chunks: number
+  finishReason: string | null
+  usage: ChatUsage
+  complete: boolean
+}
+
+function emptyState(): StreamState {
+  return { text: '', chunks: 0, finishReason: null, usage: { input: null, output: null, total: null }, complete: false }
+}
+
+function addDelta(state: StreamState, delta: string, input: ChatInput): void {
+  if (!delta) return
+  state.text += delta
+  state.chunks += 1
+  input.onDelta?.({ chars: state.text.length, chunks: state.chunks, delta })
+}
+
+/** One SSE event's payload lines, joined; null when the event carries none. */
+function ssePayload(event: string): string | null {
+  const lines = event.split(/\r?\n/).filter((line) => line.startsWith('data:'))
+  if (lines.length === 0) return null
+  return lines.map((line) => line.slice(5).replace(/^ /, '')).join('\n')
+}
+
+/** Splits complete SSE events off the buffer and returns the unterminated rest. */
+function drainSse(buffer: string): { events: string[]; rest: string } {
+  const parts = buffer.split(/\r?\n\r?\n/)
+  const rest = parts.pop() ?? ''
+  return { events: parts, rest }
+}
+
+/** Applies one parsed stream event; returns true when the stream finished cleanly. */
+function applyStreamEvent(provider: ProviderId, payload: string, state: StreamState, input: ChatInput): boolean {
+  if (payload === '[DONE]') {
+    if (provider !== 'ollama') state.complete = true
+    return true
+  }
+  let data: Record<string, unknown>
+  try {
+    data = JSON.parse(payload) as Record<string, unknown>
+  } catch {
+    return false
+  }
+
+  if (provider === 'anthropic') {
+    const type = data.type
+    if (type === 'message_start') {
+      const message = (data.message ?? {}) as { usage?: { input_tokens?: number } }
+      state.usage.input = pickNumber(message.usage?.input_tokens)
+    } else if (type === 'content_block_delta') {
+      const delta = (data.delta ?? {}) as { type?: string; text?: string }
+      if (delta.type === 'text_delta') addDelta(state, delta.text ?? '', input)
+    } else if (type === 'message_delta') {
+      const delta = (data.delta ?? {}) as { stop_reason?: string | null }
+      if (delta.stop_reason) state.finishReason = delta.stop_reason
+      const usage = (data.usage ?? {}) as { output_tokens?: number }
+      state.usage.output = pickNumber(usage.output_tokens)
+      state.complete = true
+    } else if (type === 'message_stop') {
+      state.complete = true
+    } else if (type === 'error') {
+      const error = (data.error ?? {}) as { message?: string }
+      throw new Error(`Anthropic stream error: ${error.message ?? 'unknown'}`)
+    }
+    if (state.usage.input !== null && state.usage.output !== null) state.usage.total = state.usage.input + state.usage.output
+    return false
+  }
+
+  if (provider === 'google') {
+    const candidates = (data.candidates ?? []) as { content?: { parts?: { text?: string }[] }; finishReason?: string }[]
+    const candidate = candidates[0]
+    const delta = (candidate?.content?.parts ?? []).map((part) => part.text ?? '').join('')
+    addDelta(state, delta, input)
+    if (candidate?.finishReason) state.finishReason = candidate.finishReason
+    const usage = (data.usageMetadata ?? {}) as { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number }
+    if (usage.promptTokenCount !== undefined) state.usage.input = pickNumber(usage.promptTokenCount)
+    if (usage.candidatesTokenCount !== undefined) state.usage.output = pickNumber(usage.candidatesTokenCount)
+    if (usage.totalTokenCount !== undefined) state.usage.total = pickNumber(usage.totalTokenCount)
+    return false
+  }
+
+  if (provider === 'ollama') {
+    const message = (data.message ?? {}) as { content?: string }
+    addDelta(state, message.content ?? '', input)
+    if (data.done === true) {
+      state.complete = true
+      if (typeof data.done_reason === 'string') state.finishReason = data.done_reason
+      state.usage.input = pickNumber(data.prompt_eval_count)
+      state.usage.output = pickNumber(data.eval_count)
+      if (state.usage.input !== null && state.usage.output !== null) state.usage.total = state.usage.input + state.usage.output
+    }
+    return false
+  }
+
+  // OpenAI and every OpenAI-compatible gateway.
+  const choices = (data.choices ?? []) as { delta?: { content?: unknown }; finish_reason?: string | null }[]
+  const choice = choices[0]
+  addDelta(state, textFrom(choice?.delta?.content), input)
+  if (choice?.finish_reason) state.finishReason = choice.finish_reason
+  const usage = (data.usage ?? null) as { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | null
+  if (usage) {
+    state.usage.input = pickNumber(usage.prompt_tokens)
+    state.usage.output = pickNumber(usage.completion_tokens)
+    state.usage.total = pickNumber(usage.total_tokens)
+  }
+  return false
+}
+
+/**
+ * Streams a reply in the provider's own format and assembles it back into the
+ * same shape ai_chat returns without streaming. A stream that ends without its
+ * terminator (no [DONE], no message_stop, no done:true) is returned with
+ * complete:false and whatever text arrived, never silently passed off as whole.
+ */
+async function streamChat(input: ChatInput, config: Config, secrets: SecretStore): Promise<ChatOutput> {
+  const lookup = await providerKey(input.provider, secrets)
+  if (providerNeedsKey(input.provider) && !lookup.key) {
+    throw new Error(
+      `No API key for ${providerLabel(input.provider)}. Set ${PROVIDERS[input.provider as Exclude<ProviderId, 'openai-compatible'>]?.keyEnv[0] ?? 'AGENT_ENV_OPENAI_COMPATIBLE_API_KEY'}, or store it with secret_set {name: "${input.provider}-api-key"}. ai_providers shows which providers are ready.`,
+    )
+  }
+  const base = resolveBaseUrl(input.provider, config, input.baseUrl)
+  const { system, rest } = splitSystem(input.messages)
+  const headers: Record<string, string> = { 'content-type': 'application/json', ...authHeaders(input.provider, lookup.key, config) }
+  const started = Date.now()
+  let url = ''
+  let body: Record<string, unknown>
+
+  if (input.provider === 'anthropic') {
+    body = {
+      model: input.model,
+      max_tokens: input.maxTokens ?? config.aiMaxTokens,
+      messages: rest.map((message) => ({ role: message.role, content: message.content })),
+      stream: true,
+    }
+    if (system) body.system = system
+    if (input.temperature !== undefined) body.temperature = input.temperature
+    url = `${base}/messages`
+  } else if (input.provider === 'google') {
+    body = { contents: rest.map((message) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }] })) }
+    if (system) body.systemInstruction = { parts: [{ text: system }] }
+    const generationConfig: Record<string, unknown> = {}
+    if (input.maxTokens !== undefined) generationConfig.maxOutputTokens = input.maxTokens
+    if (input.temperature !== undefined) generationConfig.temperature = input.temperature
+    if (Object.keys(generationConfig).length > 0) body.generationConfig = generationConfig
+    url = `${base}/models/${encodeURIComponent(googleModelId(input.model))}:streamGenerateContent?alt=sse`
+  } else if (input.provider === 'ollama') {
+    body = { model: input.model, messages: input.messages.map((message) => ({ role: message.role, content: message.content })), stream: true }
+    const options: Record<string, unknown> = {}
+    if (input.temperature !== undefined) options.temperature = input.temperature
+    if (input.maxTokens !== undefined) options.num_predict = input.maxTokens
+    if (Object.keys(options).length > 0) body.options = options
+    url = `${base}/api/chat`
+  } else {
+    body = {
+      model: input.model,
+      messages: input.messages.map((message) => ({ role: message.role, content: message.content })),
+      stream: true,
+    }
+    if (input.maxTokens !== undefined) body.max_tokens = input.maxTokens
+    if (input.temperature !== undefined) body.temperature = input.temperature
+    if (input.provider === 'openai') body.stream_options = { include_usage: true }
+    url = `${base}/chat/completions`
+  }
+
+  const signal = abortableSignal(config.aiTimeoutMs)
+  let response: Response
+  try {
+    response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal })
+  } catch (error) {
+    if (requestCancelled()) throw new OperationCancelled('The inference stream was cancelled before it started.')
+    throw error
+  }
+  if (!response.ok) {
+    const text = (await response.text()).slice(0, 4_000)
+    throw failureFromText(input.provider, response.status, text)
+  }
+  if (!response.body) throw new Error(`${providerLabel(input.provider)} returned an empty stream.`)
+
+  const state = emptyState()
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  const sse = input.provider !== 'ollama'
+  let ended = false
+
+  const consume = (flush: boolean) => {
+    if (sse) {
+      const { events, rest } = drainSse(buffer)
+      buffer = rest
+      for (const event of events) {
+        const payload = ssePayload(event)
+        if (payload === null) continue
+        if (applyStreamEvent(input.provider, payload, state, input)) ended = true
+      }
+      if (flush && buffer.trim()) {
+        const payload = ssePayload(buffer)
+        buffer = ''
+        if (payload !== null && applyStreamEvent(input.provider, payload, state, input)) ended = true
+      }
+    } else {
+      const lines = buffer.split(/\r?\n/)
+      buffer = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.trim()) continue
+        if (applyStreamEvent(input.provider, line.trim(), state, input)) ended = true
+      }
+      if (flush && buffer.trim()) {
+        const line = buffer.trim()
+        buffer = ''
+        applyStreamEvent(input.provider, line, state, input)
+      }
+    }
+  }
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      consume(false)
+      if (ended) break
+    }
+    if (!ended) {
+      buffer += decoder.decode()
+      consume(true)
+    }
+  } catch (error) {
+    if (requestCancelled()) {
+      await reader.cancel().catch(() => undefined)
+      throw new OperationCancelled('The inference stream was cancelled mid-reply; tokens already generated may be billed.')
+    }
+    if (state.text.length === 0 && state.chunks === 0) throw error
+    // A cut connection after some text: keep what arrived and say it is partial.
+    state.complete = false
+  } finally {
+    await reader.cancel().catch(() => undefined)
+  }
+
+  // Gemini has no terminator event: a normal end of body is a complete stream.
+  if (input.provider === 'google' && state.chunks > 0) state.complete = true
+
+  return {
+    provider: input.provider,
+    model: input.model,
+    text: state.text,
+    finishReason: state.finishReason,
+    usage: state.usage,
+    latencyMs: Date.now() - started,
+    streamed: true,
+    complete: state.complete,
+    chunks: state.chunks,
+  }
+}
+
+/**
+ * Embeddings in the shape each provider actually offers. Anthropic has no
+ * embeddings endpoint, and that is an error rather than a fallback to another
+ * model: a vector from a different embedding space would silently be useless.
+ */
+export async function embed(input: EmbeddingInput, config: Config, secrets: SecretStore): Promise<EmbeddingOutput> {
+  const capabilities = CAPABILITIES[input.provider]
+  if (!capabilities.embeddings) {
+    throw new Error(
+      `Anthropic does not offer an embeddings API, so this call was not sent. Use provider "openai", "openai-compatible", "google" (Gemini) or "ollama" for embeddings, and ai_chat for Anthropic.`,
+    )
+  }
+  if (!input.model.trim()) {
+    throw new Error(
+      `No embeddings model for ${providerLabel(input.provider)}. Pass model, or set ${embeddingModelVariable(input.provider)} (or AGENT_ENV_AI_EMBEDDINGS_MODEL). No default is assumed because vectors from different models are not comparable.`,
+    )
+  }
+  if (input.texts.length === 0) throw new Error('At least one text is required.')
+  const lookup = await providerKey(input.provider, secrets)
+  if (providerNeedsKey(input.provider) && !lookup.key) {
+    throw new Error(`No API key for ${providerLabel(input.provider)}; ai_providers lists what is configured.`)
+  }
+  const base = resolveBaseUrl(input.provider, config, input.baseUrl)
+
+  let vectors: number[][] = []
+  let usage: { input: number | null; total: number | null } = { input: null, total: null }
+  let latencyMs = 0
+
+  if (input.provider === 'google') {
+    const modelPath = googleModelId(input.model)
+    const result = await postJson(
+      `${base}/models/${encodeURIComponent(modelPath)}:batchEmbedContents`,
+      { 'x-goog-api-key': lookup.key },
+      {
+        requests: input.texts.map((text) => ({
+          model: `models/${modelPath}`,
+          content: { parts: [{ text }] },
+        })),
+      },
+      config,
+    )
+    if (!result.ok) throw failure(input.provider, result)
+    const data = result.data as { embeddings?: { values?: number[] }[] } | null
+    vectors = (data?.embeddings ?? []).map((embedding) => embedding.values ?? [])
+    latencyMs = result.latencyMs
+  } else if (input.provider === 'ollama') {
+    const result = await postJson(`${base}/api/embed`, {}, { model: input.model, input: input.texts }, config)
+    if (!result.ok) throw failure(input.provider, result)
+    const data = result.data as { embeddings?: number[][]; prompt_eval_count?: number } | null
+    vectors = data?.embeddings ?? []
+    usage = { input: pickNumber(data?.prompt_eval_count), total: pickNumber(data?.prompt_eval_count) }
+    latencyMs = result.latencyMs
+  } else {
+    const result = await postJson(
+      `${base}/embeddings`,
+      lookup.key ? { authorization: `Bearer ${lookup.key}` } : {},
+      { model: input.model, input: input.texts, encoding_format: 'float' },
+      config,
+    )
+    if (!result.ok) throw failure(input.provider, result)
+    const data = result.data as { data?: { embedding?: number[]; index?: number }[]; usage?: { prompt_tokens?: number; total_tokens?: number } } | null
+    vectors = (data?.data ?? [])
+      .slice()
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .map((entry) => entry.embedding ?? [])
+    usage = {
+      input: pickNumber(data?.usage?.prompt_tokens),
+      total: pickNumber(data?.usage?.total_tokens ?? data?.usage?.prompt_tokens),
+    }
+    latencyMs = result.latencyMs
+  }
+
+  if (vectors.length !== input.texts.length) {
+    throw new Error(`${providerLabel(input.provider)} returned ${vectors.length} vectors for ${input.texts.length} texts; refusing an incomplete answer.`)
+  }
+  const dimensions = vectors[0]?.length ?? 0
+  if (dimensions === 0) throw new Error(`${providerLabel(input.provider)} returned an empty vector; check the embeddings model id ("${input.model}").`)
+  if (vectors.some((vector) => vector.length !== dimensions)) {
+    throw new Error(`${providerLabel(input.provider)} returned vectors of different dimensions; refusing to mix them.`)
+  }
+
+  return { provider: input.provider, model: input.model, vectors, dimensions, usage, latencyMs }
 }
