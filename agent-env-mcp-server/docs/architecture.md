@@ -67,6 +67,7 @@ src/
     guard.ts        destructive-command patterns
     result.ts       ok/okJson/fail, output capping
     tracing.ts      registerTool wrapper: duration, status, redacted arguments, output size and estimated tokens
+    request.ts      per-call context (AsyncLocalStorage): abort signal and progress token for long operations
 scripts/smoke.mjs   spawns the built server and the dashboard, checks both end to end, with a stand-in Docker CLI, browser and Cloudflare API
 ```
 
@@ -97,6 +98,8 @@ browser/curl ──HTTP──▶ ui/server.ts
                           ▼
                  same stores, same files
 ```
+
+The wrapper also makes a long call stoppable. It reads the SDK's per-request context — the client's abort signal and the progress token — into an `AsyncLocalStorage` context, so a child process, a Docker build or an upload loop can observe a cancellation without a context argument being threaded through every module. When the host cancels (Ctrl+C, its own timeout, a dropped connection), `runCommand` kills the whole process group and returns `cancelled: true`; while it runs, a host that asked for progress gets `notifications/progress`. A host that did not supply a token sees no difference.
 
 Nothing is cached between calls. Every read hits the filesystem, so a note written by another session, by the dashboard or by hand with `vim` is visible immediately.
 

@@ -327,6 +327,7 @@ Runs `bash -c "<command>"` (or `powershell -NoProfile -NonInteractive -Command`)
   "cwd": "/home/you/project",
   "exit_code": 0,
   "timed_out": false,
+  "cancelled": false,
   "duration_ms": 4213,
   "stdout": "...",
   "stderr": "...",
@@ -336,6 +337,7 @@ Runs `bash -c "<command>"` (or `powershell -NoProfile -NonInteractive -Command`)
 
 - The child gets only `PATH`, `HOME` (inside the sandbox), `TMPDIR`/`TMP` (inside the sandbox), `TERM=dumb`, `LANG`, `AGENT_ENV_SANDBOX`, `AGENT_ENV_WORKSPACE`, plus `env`. The parent's tokens and secrets are not forwarded.
 - On timeout the whole process group is killed (SIGTERM, then SIGKILL after 2 s) and `timed_out: true` comes back with a `hint`.
+- On cancellation the same kill path runs and `cancelled: true` comes back: when the host cancels the call (Ctrl+C, its own timeout, a dropped connection), the command stops instead of building on after the agent has moved on. While the call runs, a host that supplied a progress token receives `notifications/progress` (`started`, then a heartbeat every 5 s), so it can show activity instead of an apparent hang.
 - Commands matching the destructive guard are refused before execution: deleting `/` or `~`, `mkfs`, raw `dd` to a device, `sudo`/`doas`, shutdown/reboot, fork bombs, `> /dev/sd*`, `chmod -R 777 /`, user account changes.
 - An unknown `cwd` fails with the root it looked in.
 

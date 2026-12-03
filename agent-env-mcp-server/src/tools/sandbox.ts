@@ -7,6 +7,7 @@ import type { Config } from '../config.js'
 import { runCommand } from '../lib/exec.js'
 import { ensureDir, formatBytes, PathError, removeTree, resolveInside, walk } from '../lib/fsx.js'
 import { checkCommand } from '../lib/guard.js'
+import { requestSignal } from '../lib/request.js'
 import { capText, describeError, fail, ok, okJson } from '../lib/result.js'
 
 function childEnv(config: Config, extra: Record<string, string> | undefined): Record<string, string> {
@@ -41,8 +42,10 @@ Args:
   - timeout_ms (number): default ${config.commandTimeoutMs}, max ${config.maxTimeoutMs}. The whole process group is killed when it runs out.
   - env (object): extra environment variables merged into a minimal environment.
 
-Returns: JSON {"exit_code", "timed_out", "duration_ms", "stdout", "stderr", "truncated"}.
+Returns: JSON {"exit_code", "timed_out", "cancelled", "duration_ms", "stdout", "stderr", "truncated"}.
 Exit code 0 means success; read stderr for the reason on any other code.
+
+Cancellation: if the client cancels the call, the whole process group is terminated (SIGTERM, then SIGKILL after 2 s) and the result reports cancelled: true. A command the client abandoned does not keep running.
 
 Environment: only PATH, HOME, TMPDIR, TERM, LANG and AGENT_ENV_* are passed. HOME points inside the sandbox, so tool caches land there. The parent process's other variables (tokens, secrets) are not forwarded.
 
@@ -82,6 +85,7 @@ Errors: refused commands ("escalate privileges", "delete the filesystem root", .
           timeoutMs,
           env: childEnv(config, args.env),
           bufferLimit: config.maxOutputChars * 4,
+          signal: requestSignal(),
         })
 
         const stdout = capText(outcome.stdout, config.maxOutputChars)
@@ -91,10 +95,12 @@ Errors: refused commands ("escalate privileges", "delete the filesystem root", .
           cwd,
           exit_code: outcome.exitCode,
           timed_out: outcome.timedOut,
+          cancelled: outcome.cancelled,
           duration_ms: outcome.durationMs,
           stdout: stdout.text,
           stderr: stderr.text,
           truncated: stdout.truncated || stderr.truncated,
+          ...(outcome.cancelled ? { hint: 'The client cancelled the call; the process group was stopped.' } : {}),
           ...(outcome.timedOut ? { hint: `Killed after ${timeoutMs} ms. Raise timeout_ms or run the step in the background.` } : {}),
         })
       } catch (error) {

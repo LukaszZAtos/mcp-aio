@@ -3458,6 +3458,43 @@ try {
   const blocked = await call('sandbox_exec', { command: 'sudo rm -rf /' })
   check('destructive commands are refused', blocked.isError && blocked.text.includes('Refusing'), blocked.text.slice(0, 200))
 
+  // A host cancels a long tool call (Ctrl+C, its own timeout): the process
+  // group must stop, not keep building after the agent has moved on.
+  const progress = []
+  client.setNotificationHandler('notifications/progress', (notification) => {
+    if (notification.params?.progressToken === 'smoke-cancel') progress.push(notification.params)
+  })
+  const abort = new AbortController()
+  const cancelStartedAt = Date.now()
+  const longCall = client
+    .callTool(
+      { name: 'sandbox_exec', arguments: { command: 'echo $$ > cancel.pid; sleep 30' }, _meta: { progressToken: 'smoke-cancel' } },
+      { signal: abort.signal },
+    )
+    .then((result) => ({ result }))
+    .catch((error) => ({ error }))
+  setTimeout(() => abort.abort(), 700)
+  const cancelled = await longCall
+  const cancelledMs = Date.now() - cancelStartedAt
+  await new Promise((resolve) => setTimeout(resolve, 2_500))
+  const cancelledPid = Number((await readFile(join(sandbox, 'cancel.pid'), 'utf8').catch(() => '')).trim())
+  let cancelledAlive = true
+  try {
+    if (!Number.isInteger(cancelledPid) || cancelledPid <= 0) throw new Error('no pid')
+    process.kill(cancelledPid, 0)
+  } catch {
+    cancelledAlive = false
+  }
+  check(
+    'cancelling sandbox_exec kills the process group and reports progress',
+    ('error' in cancelled || cancelled.result?.cancelled === true) &&
+      !cancelledAlive &&
+      cancelledMs < 15_000 &&
+      progress.some((entry) => entry.message === 'started'),
+    `error=${cancelled.error?.name ?? 'none'} pid=${cancelledPid} alive=${cancelledAlive} ms=${cancelledMs} progress=${JSON.stringify(progress).slice(0, 160)}`,
+  )
+  client.removeNotificationHandler('notifications/progress')
+
   const info = await call('sandbox_info')
   check('sandbox_info', !info.isError && info.json?.sandbox === sandbox, info.text.slice(0, 200))
 

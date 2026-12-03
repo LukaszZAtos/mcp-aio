@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
 import { redactText, redactToolResult } from './redact.js'
+import { runWithRequestContext, type RequestContext } from './request.js'
 import { describeError } from './result.js'
 import { measureResult } from './tokens.js'
 
@@ -46,13 +47,41 @@ export function installToolTracing(
   target.registerTool = (name, config, handler) => {
     const traced = async (...callArgs: unknown[]) => {
       const startedAt = Date.now()
+      // The second handler argument is the SDK's request context. It carries
+      // the client's abort signal and the progress token, which a long tool
+      // (a shell command, a Docker build, an upload) needs while it runs.
+      const client = callArgs[1] as
+        | {
+            mcpReq?: {
+              signal?: AbortSignal
+              _meta?: { progressToken?: string | number }
+              notify?: (notification: { method: string; params: Record<string, unknown> }) => Promise<void>
+            }
+          }
+        | undefined
+      const abortSignal = client?.mcpReq?.signal
+      const progressToken = client?.mcpReq?._meta?.progressToken
+      const context: RequestContext = {
+        ...(abortSignal ? { signal: abortSignal } : {}),
+        cancelled: abortSignal?.aborted === true,
+        progress: (progress, total, message) => {
+          if (progressToken === undefined) return
+          const params: Record<string, unknown> = { progressToken, progress }
+          if (total !== undefined) params.total = total
+          if (message !== undefined) params.message = message
+          void client?.mcpReq?.notify?.({ method: 'notifications/progress', params }).catch(() => undefined)
+        },
+      }
+      abortSignal?.addEventListener('abort', () => { context.cancelled = true }, { once: true })
       try {
         // A secret another process stored while this one runs must still be
         // filtered here, before the handler can echo it back.
         await secrets?.refreshRedactionIfChanged()
         // Every tool result leaves through the redaction filter: a secret echoed
         // by a test server, a shell command or a page cannot reach the transcript.
-        const result = redactToolResult((await handler(...callArgs)) as { isError?: boolean; content?: unknown } | undefined)
+        const result = redactToolResult(
+          (await runWithRequestContext(context, async () => handler(...callArgs))) as { isError?: boolean; content?: unknown } | undefined,
+        )
         const measured = measureResult(result)
         traces.record({
           sessionId,
