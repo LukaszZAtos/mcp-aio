@@ -49,7 +49,7 @@ const DOC_CLAIMS = [
   { doc: 'apps.md#quick-start', phrases: ['`project` is resolved inside `AGENT_ENV_WORKSPACE_DIR`', 'needs a `Dockerfile`'] },
   {
     doc: 'apps.md#ports-and-the-url',
-    phrases: ['Docker picks a free host port', 'AGENT_ENV_PUBLIC_HOST', 'nothing is published', 'does not delete a running container', 'can change after'],
+    phrases: ['Docker picks a free host port', 'AGENT_ENV_PUBLIC_HOST', 'nothing is published', 'does not delete a running container', 'can change after', 'report the URL that answers now'],
   },
   {
     doc: 'apps.md#environment-data-and-mounts',
@@ -429,6 +429,25 @@ async function main() {
       siteRecord.url === restartedUrl &&
       siteRecord.port?.host === Number(new URL(restartedUrl).port),
     registry ? JSON.stringify(siteRecord ?? {}) : `no registry at ${join(home, 'apps.json')}`,
+  )
+
+  // 6b. A restart made outside this server moves the host port Docker picked.
+  // app_list must report the URL that answers now, not the deploy-time one.
+  const outsideRestart = dockerTry(['restart', 'agent-env-verify-site'], 60_000)
+  check('a restart from outside this server leaves the container running', 'apps.md#managing', outsideRestart.ok, outsideRestart.out)
+  const dockerPortLine = dockerTry(['port', 'agent-env-verify-site', '80'], 30_000).out.split('\n')[0]?.trim() ?? ''
+  const reportedPort = /:(\d+)$/.exec(dockerPortLine)?.[1] ?? ''
+  const expectedUrl = reportedPort ? `http://127.0.0.1:${reportedPort}` : ''
+  const listedAfterOutside = await call('app_list')
+  const outsideUrl = listedAfterOutside.json?.apps?.find((app) => app.name === 'verify-site')?.url ?? ''
+  const outsidePage = await waitForHttp(outsideUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
+  const registryAfterOutside = await readJson(join(home, 'apps.json'))
+  const storedAfterOutside = registryAfterOutside?.apps?.find((app) => app.name === 'verify-site')?.url ?? ''
+  check(
+    'app_list reports the URL Docker has after a restart from outside',
+    'apps.md#ports-and-the-url',
+    Boolean(expectedUrl) && outsideUrl === expectedUrl && storedAfterOutside === expectedUrl && outsidePage.status === 200,
+    `docker port ${JSON.stringify(dockerPortLine)} -> ${JSON.stringify(expectedUrl)}, app_list -> ${JSON.stringify(outsideUrl)}, registry -> ${JSON.stringify(storedAfterOutside)}, HTTP ${outsidePage.status} ${outsidePage.error ?? ''}`,
   )
 
   // 7. A container deleted by hand reads `missing`, and app_remove clears it.

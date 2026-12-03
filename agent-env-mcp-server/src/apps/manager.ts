@@ -143,9 +143,22 @@ export class AppsManager {
     const apps: AppView[] = []
     for (const record of records) {
       const status = engine.available ? await this.status(record) : 'unknown'
-      if (status !== record.status) {
-        await this.store.patch(record.name, { status })
-        record.status = status
+      const patch: Partial<Pick<AppRecord, 'status' | 'port' | 'url'>> = {}
+      if (status !== record.status) patch.status = status
+      // A host port Docker picked is assigned when the container starts, so a
+      // restart made outside this server moves it. Re-read it here, or the
+      // listing keeps a URL that stopped answering (docs/apps.md).
+      if (status === 'running') {
+        const current = await this.currentPort(record)
+        if (current && current.host !== null) {
+          const url = this.url(record.bind, current.host)
+          if (current.container !== record.port?.container || current.host !== record.port?.host) patch.port = current
+          if (url !== record.url) patch.url = url
+        }
+      }
+      if (Object.keys(patch).length > 0) {
+        await this.store.patch(record.name, patch)
+        Object.assign(record, patch)
       }
       apps.push(view(record))
     }

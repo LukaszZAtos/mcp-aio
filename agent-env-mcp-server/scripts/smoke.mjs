@@ -62,6 +62,7 @@ const load = () => {
 const state = load()
 state.containers ||= {}
 state.compose ||= {}
+state.ports ||= {}
 const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 2))
 const valueAfter = (flag) => args[args.indexOf(flag) + 1]
 
@@ -76,6 +77,14 @@ if (command === 'build' || command === 'pull') {
 if (command === 'run') {
   const name = valueAfter('--name')
   state.containers[name] = 'running'
+  const publish = valueAfter('--publish')
+  if (publish) {
+    // "127.0.0.1::3000" lets Docker pick the host port; "127.0.0.1:8080:80" pins it.
+    const parts = publish.split(':')
+    const pinned = parts.length === 3 ? parts[1] : ''
+    const host = pinned || String(49153 + Object.keys(state.ports).length)
+    state.ports[name] = { container: Number(parts[parts.length - 1]), host: Number(host) }
+  }
   save()
   process.stdout.write('fake-container-id\n')
   process.exit(0)
@@ -88,6 +97,11 @@ if (command === 'inspect') {
   process.exit(1)
 }
 if (command === 'port') {
+  const entry = state.ports[args[1]]
+  if (entry && entry.container === Number(args[2])) {
+    process.stdout.write('127.0.0.1:' + entry.host + '\n')
+    process.exit(0)
+  }
   process.stdout.write('127.0.0.1:49153\n')
   process.exit(0)
 }
@@ -103,6 +117,7 @@ if (command === 'start' || command === 'stop' || command === 'restart') {
 }
 if (command === 'rm') {
   delete state.containers[args[args.length - 1]]
+  delete state.ports[args[args.length - 1]]
   save()
   process.exit(0)
 }

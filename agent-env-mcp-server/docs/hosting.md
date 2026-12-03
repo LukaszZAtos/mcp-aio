@@ -52,7 +52,7 @@ If the image is already on the machine it is used as it is, without a pull; othe
 | A container port alone (`port: "3000"` in the guide) publishes a Docker-chosen host port, `host:container` pins the host port, no port means `url: null`, `bind: "0.0.0.0"` builds the URL from `AGENT_ENV_PUBLIC_HOST` | [Ports and the URL](apps.md#ports-and-the-url) |
 | `health_path` reports the real status — `200` ok, `404` not ok — and a failing health check leaves the container running | [Ports and the URL](apps.md#ports-and-the-url) |
 | Env vars reach the container from a `0600` file while `apps.json` keeps only their names; a read-only workspace mount is what gets served | [Environment, data and mounts](apps.md#environment-data-and-mounts) |
-| `app_logs` shows the requests that were made; `stop` makes the URL stop answering, and `start`/`restart` answer on the URL `app_control` returns (Docker assigns a new unpinned host port); `unless-stopped` and the `agent-env.managed=1`/`agent-env.app=<name>` labels are on the real container; a container removed by hand reads `missing` | [Managing](apps.md#managing), [The registry](apps.md#the-registry) |
+| `app_logs` shows the requests that were made; `stop` makes the URL stop answering, and `start`/`restart` answer on the URL `app_control` returns (Docker assigns a new unpinned host port); a `docker restart` made outside this server moves that port too, and `app_list` reports the URL that answers now, in its answer and in `apps.json`; `unless-stopped` and the `agent-env.managed=1`/`agent-env.app=<name>` labels are on the real container; a container removed by hand reads `missing` | [Managing](apps.md#managing), [The registry](apps.md#the-registry) |
 | A compose file comes up as `agent-env-<name>`, its URL is the port the file publishes, and stop/start/remove work through the same calls, with `start` reporting the URL it answers on then | [Compose](apps.md#compose) |
 | `apps.json` has the documented fields and `app_remove` cleans up, leaving no `agent-env-verify-*` container behind | [The registry](apps.md#the-registry) |
 | An invalid port, a project path escaping the workspace and a folder without a Dockerfile are refused before Docker runs | [Tool reference](tools.md#app_deploy) |
@@ -69,7 +69,7 @@ The green run behind this page was made on 2026-12-03 in a sandboxed VM with no 
 | containerd / runc | 1.7.24 / 1.2.2 |
 | Docker Compose | v2.29.7 (CLI plugin) |
 | Kernel and namespaces | Ubuntu 24.04 userspace on kernel `4.19.0-gvisor`; one unprivileged user namespace (login user → root) with private mount and network namespaces, `iptables` disabled, ports published by Docker's userland proxy |
-| Result | `57 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 9/9; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
+| Result | `59 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 9/9; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
 
 Before the suite ran, `docker run --rm hello-world` succeeded on that daemon, so the engine was proven before the checks started. Three things the kernel forces had to be worked around in the daemon's setup, and none of them touched the server:
 
