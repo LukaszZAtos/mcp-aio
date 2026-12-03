@@ -91,6 +91,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Sharing knowledge](docs/sharing.md) | One store for several agents: attribution, concurrent writes, shared folders, git |
 | [Imported skills and tools](docs/sources.md) | Source registry: browse, import, re-sync, provenance, MCP tool search, air-gapped catalogs |
 | [Hosting apps](docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
+| [Verifying hosting](docs/hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
 | [Tool reference](docs/tools.md) | All 53 tools: arguments, returns, errors |
 | [Context budget](docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
@@ -132,6 +133,7 @@ cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
 npm test              # build + 260 end-to-end checks over stdio and HTTP
+npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
 ```

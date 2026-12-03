@@ -1,0 +1,555 @@
+#!/usr/bin/env node
+/**
+ * The Docker half of verification. `npm test` drives a stand-in CLI that keeps
+ * containers in a JSON file; this script needs a real daemon and does the part
+ * that stand-in cannot: build an image, publish a port, answer over HTTP, read
+ * logs, stop and start, bring a compose project up and down.
+ *
+ * Every check names the sentence in docs/ that promises it, so a result is
+ * either "the docs are right on this machine" or a named mismatch. The doc
+ * anchors and phrases are re-read on each run: if a paragraph moves or is
+ * reworded, this fails instead of passing a stale claim (`--docs-only` does
+ * that half alone, without Docker).
+ *
+ *   npm run verify:hosting                  real Docker
+ *   npm run verify:hosting -- --docs-only   docs only, no engine needed
+ *   npm run verify:hosting -- --keep        keep the temporary home, print its path
+ *
+ * Exit codes: 0 every check passed, 1 a check failed, 2 Docker is not reachable
+ * (nothing was pulled, started or changed). See docs/hosting.md.
+ */
+import { execSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+
+const here = fileURLToPath(new URL('..', import.meta.url))
+const docsDir = join(here, 'docs')
+const serverEntry = process.env.AGENT_ENV_MCP_BIN ? resolve(process.env.AGENT_ENV_MCP_BIN) : join(here, 'dist', 'index.js')
+const dockerBin = process.env.AGENT_ENV_DOCKER?.trim() || 'docker'
+const argv = process.argv.slice(2)
+const options = {
+  docsOnly: argv.includes('--docs-only'),
+  keep: argv.includes('--keep'),
+  help: argv.includes('--help') || argv.includes('-h'),
+}
+
+/**
+ * One entry per claim the checks below rely on: the heading it lives under and
+ * the words that carry the promise. Anchors are the GitHub slugs of the
+ * headings in that file.
+ */
+const DOC_CLAIMS = [
+  { doc: 'apps.md#requirements', phrases: ['Docker installed and the daemon running'] },
+  { doc: 'apps.md#quick-start', phrases: ['`project` is resolved inside `AGENT_ENV_WORKSPACE_DIR`', 'needs a `Dockerfile`'] },
+  {
+    doc: 'apps.md#ports-and-the-url',
+    phrases: ['Docker picks a free host port', 'AGENT_ENV_PUBLIC_HOST', 'nothing is published', 'does not delete a running container'],
+  },
+  {
+    doc: 'apps.md#environment-data-and-mounts',
+    phrases: ['mode `0600`', 'Only the variable *names*', '`unless-stopped` by default'],
+  },
+  { doc: 'apps.md#managing', phrases: ['the container is gone', '`start`, `stop`, `restart` without rebuilding'] },
+  { doc: 'apps.md#compose', phrases: ['The project name is fixed', 'first published TCP port'] },
+  { doc: 'apps.md#the-registry', phrases: ['agent-env.managed=1', 'agent-env.app=<name>'] },
+  { doc: 'tools.md#app_deploy', phrases: ['`health_path`', '`restart_policy`', '`env` | object: name → value'] },
+  { doc: 'hosting.md', phrases: ['scripts/verify-hosting.mjs', '--docs-only', 'Docker is not reachable, so nothing ran'] },
+]
+
+const results = { passed: 0, failed: 0, skipped: 0, failures: [] }
+
+function short(value, limit = 320) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim()
+  return text.length > limit ? `…${text.slice(-limit)}` : text
+}
+
+function check(label, doc, condition, detail) {
+  if (condition) {
+    results.passed += 1
+    console.log(`ok   ${label}${doc ? `  [${doc}]` : ''}`)
+    return
+  }
+  results.failed += 1
+  const line = `FAIL ${label}${doc ? `  [${doc}]` : ''}${detail ? `\n       -> ${short(detail)}` : ''}`
+  results.failures.push(line)
+  console.log(line)
+}
+
+function skip(label, doc, reason) {
+  results.skipped += 1
+  console.log(`skip ${label}${doc ? `  [${doc}]` : ''}  (${reason})`)
+}
+
+function summary() {
+  const total = results.passed + results.failed + results.skipped
+  console.log(`\n${results.passed} passed, ${results.failed} failed, ${results.skipped} skipped — ${total} checks`)
+  if (results.failed) console.log(`\n${results.failures.join('\n')}`)
+}
+
+/** Reads a docs file and the slugs GitHub would give its h2-h4 headings. */
+async function headings(file) {
+  const text = await readFile(join(docsDir, file), 'utf8')
+  const slugs = new Set(
+    [...text.matchAll(/^#{1,4}\s+(.+)$/gm)].map((match) =>
+      match[1]
+        .toLowerCase()
+        .replace(/[`*]/g, '')
+        .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+        .trim()
+        .replace(/\s+/g, '-'),
+    ),
+  )
+  return { text, slugs }
+}
+
+async function verifyDocClaims() {
+  console.log('Documents the checks below lean on:\n')
+  const cache = new Map()
+  for (const claim of DOC_CLAIMS) {
+    const [file, anchor] = claim.doc.split('#')
+    if (!cache.has(file)) cache.set(file, await headings(file))
+    const { text, slugs } = cache.get(file)
+    if (anchor && !slugs.has(anchor)) {
+      check(`docs/${claim.doc} still has that heading`, null, false, 'the heading was renamed or moved')
+      continue
+    }
+    const missing = claim.phrases.filter((phrase) => !text.includes(phrase))
+    check(
+      `docs/${claim.doc} still promises ${claim.phrases.length} thing(s)`,
+      null,
+      missing.length === 0,
+      missing.map((phrase) => `missing: ${JSON.stringify(phrase)}`).join('; '),
+    )
+  }
+  console.log('')
+}
+
+function shellQuote(value) {
+  return `'${String(value).replace(/'/g, `'\\''`)}'`
+}
+
+/** Runs the same CLI the server runs; a value like "sudo docker" works too. */
+function dockerRun(args, timeout = 180_000) {
+  const command = [dockerBin, ...args.map(shellQuote)].join(' ')
+  return execSync(command, { encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+}
+
+function dockerTry(args, timeout = 180_000) {
+  try {
+    return { ok: true, out: dockerRun(args, timeout) }
+  } catch (error) {
+    return { ok: false, out: `${error.stdout ?? ''}${error.stderr ?? ''}`.trim() || String(error.message ?? error) }
+  }
+}
+
+/** A host port the OS says is free right now, so a pinned port cannot collide. */
+async function freePort() {
+  const server = createServer()
+  await new Promise((done) => server.listen(0, '127.0.0.1', done))
+  const port = server.address().port
+  await new Promise((done) => server.close(done))
+  return port
+}
+
+async function http(url, timeoutMs = 4_000) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+    return { status: response.status, body: await response.text(), error: null }
+  } catch (error) {
+    return { status: null, body: '', error: String(error.message ?? error) }
+  }
+}
+
+/** Polls until `done(answer)` holds; nginx needs a moment after a start. */
+async function waitForHttp(url, done, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs
+  let last = { status: null, body: '', error: 'not requested' }
+  while (Date.now() < deadline) {
+    last = await http(url)
+    if (done(last)) return last
+    await new Promise((wait) => setTimeout(wait, 400))
+  }
+  return last
+}
+
+const created = new Set()
+let client = null
+let transport = null
+let home = null
+const serverLog = []
+
+async function call(name, args = {}) {
+  const result = await client.callTool({ name, arguments: args }, { timeout: 300_000 })
+  const text = (result.content ?? [])
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text)
+    .join('\n')
+  let json = null
+  try {
+    json = JSON.parse(text)
+  } catch {
+    json = null
+  }
+  return { isError: Boolean(result.isError), text, json }
+}
+
+const MARKER = 'agent-env hosting check'
+
+async function prepareWorkspace(workspace) {
+  await mkdir(join(workspace, 'site'), { recursive: true })
+  await writeFile(join(workspace, 'site', 'index.html'), `<!doctype html><title>verify</title><h1>${MARKER}</h1>\n`, 'utf8')
+  await writeFile(join(workspace, 'site', 'Dockerfile'), 'FROM nginx:alpine\nCOPY index.html /usr/share/nginx/html/index.html\n', 'utf8')
+  await mkdir(join(workspace, 'empty'), { recursive: true })
+  await writeFile(join(workspace, 'empty', 'README.md'), 'No Dockerfile here.\n', 'utf8')
+  await writeFile(join(workspace, 'compose.yaml'), 'services:\n  web:\n    image: nginx:alpine\n    ports:\n      - "80"\n', 'utf8')
+}
+
+async function cleanup() {
+  for (const name of created) {
+    try {
+      await call('app_remove', { name, confirm: true, volumes: true })
+    } catch {
+      dockerTry(['rm', '--force', `agent-env-${name}`], 30_000)
+    }
+  }
+  try {
+    await client?.close()
+  } catch {
+    /* the server may already be gone */
+  }
+  if (home) {
+    if (options.keep) console.log(`\nkept ${home}`)
+    else await rm(home, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+async function main() {
+  if (options.help) {
+    console.log('Usage: npm run verify:hosting [-- --docs-only] [-- --keep]\n\nSee docs/hosting.md.')
+    return 0
+  }
+
+  await verifyDocClaims()
+  if (options.docsOnly) {
+    summary()
+    return results.failed ? 1 : 0
+  }
+
+  const engine = dockerTry(['info', '--format', '{{.ServerVersion}}'], 30_000)
+  if (!engine.ok) {
+    console.log('skip Docker is not reachable — this check needs a daemon, so nothing was run.\n')
+    console.log(`  The Docker CLI (${dockerBin}) answered:\n  ${short(engine.out, 400)}\n`)
+    console.log('  Start the engine (Docker Desktop, or `sudo systemctl start docker`), make sure this user can use it,')
+    console.log('  and run again. `AGENT_ENV_DOCKER` accepts "sudo docker" or "podman".')
+    console.log('  Details: docs/troubleshooting.md#docker-is-not-reachable\n')
+    console.log('  0 checks run — exit code 2 means skipped, not failed.')
+    return 2
+  }
+  check('the Docker engine answers and reports its version', 'apps.md#requirements', Boolean(engine.out), engine.out)
+
+  if (!(await stat(serverEntry).catch(() => null))) {
+    console.log(`\nFAIL No built server at ${serverEntry} — run npm run build first.`)
+    return 1
+  }
+
+  const compose = dockerTry(['compose', 'version'], 30_000)
+  const composeAvailable = compose.ok
+  if (!composeAvailable) skip('compose project checks', 'apps.md#compose', 'the docker compose plugin is not installed')
+
+  home = await mkdtemp(join(tmpdir(), 'agent-env-hosting-'))
+  const workspace = join(home, 'workspace')
+  await prepareWorkspace(workspace)
+  console.log(`\nTemporary home: ${home}\nDocker CLI: ${dockerBin}\n`)
+
+  transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [serverEntry],
+    cwd: dirname(serverEntry),
+    stderr: 'pipe',
+    env: {
+      ...process.env,
+      AGENT_ENV_HOME: home,
+      AGENT_ENV_WORKSPACE_DIR: workspace,
+      AGENT_ENV_PUBLIC_HOST: 'verify.local',
+      AGENT_ENV_DOCKER: dockerBin,
+      AGENT_ENV_AGENT_LABEL: 'verify-hosting',
+    },
+  })
+  transport.stderr?.on('data', (chunk) => serverLog.push(chunk.toString('utf8')))
+  client = new Client({ name: 'agent-env-verify-hosting', version: '0.1.0' })
+  await client.connect(transport)
+
+  // 1. The engine from the server's point of view, and an empty registry.
+  const listed = await call('app_list')
+  check(
+    'app_list reports the engine the server will use',
+    'apps.md#requirements',
+    !listed.isError && listed.json?.engine?.available === true,
+    listed.text,
+  )
+  check('a fresh home lists no apps', 'apps.md#managing', listed.json?.apps?.length === 0, listed.text)
+
+  // 2. Build from a Dockerfile, publish a Docker-chosen port, health-check it.
+  created.add('verify-site')
+  const site = await call('app_deploy', {
+    name: 'verify-site',
+    project: 'site',
+    port: '80',
+    health_path: '/',
+    wait_ms: 60_000,
+  })
+  check(
+    'a folder with a Dockerfile builds and runs',
+    'apps.md#quick-start',
+    !site.isError &&
+      site.json?.built === true &&
+      site.json?.app?.status === 'running' &&
+      /^agent-env\/verify-site:\d{8}-\d{6}$/.test(site.json?.app?.image ?? ''),
+    site.text,
+  )
+  const siteUrl = site.json?.url ?? ''
+  const sitePort = siteUrl ? Number(new URL(siteUrl).port) : -1
+  check(
+    'a container port alone puts the URL on a port Docker picked',
+    'apps.md#ports-and-the-url',
+    /^http:\/\/127\.0\.0\.1:\d+$/.test(siteUrl) && sitePort > 0 && sitePort !== 80 && site.json?.app?.port?.container === 80,
+    `${JSON.stringify(siteUrl)} ${JSON.stringify(site.json?.app?.port)}`,
+  )
+  check(
+    'health_path is polled and reports the real 200',
+    'apps.md#ports-and-the-url',
+    site.json?.health?.checked === true && site.json?.health?.ok === true && site.json?.health?.status === 200,
+    JSON.stringify(site.json?.health),
+  )
+  check(
+    'the deploy carries a hint with the logs and stop command',
+    'apps.md#managing',
+    /app_logs name="verify-site"/.test(site.json?.hint ?? '') && /app_control name="verify-site"/.test(site.json?.hint ?? ''),
+    site.json?.hint,
+  )
+
+  const served = await waitForHttp(siteUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
+  check('the URL serves the page the image was built from', 'apps.md#quick-start', served.status === 200, `${served.status} ${served.error ?? ''}`)
+
+  // 3. Logs come from the container, including the requests just made.
+  const logs = await call('app_logs', { name: 'verify-site', tail: 200 })
+  check(
+    'app_logs returns the requests the container served',
+    'apps.md#managing',
+    !logs.isError && /GET \/ HTTP\/1\.1" 200/.test(logs.json?.logs ?? ''),
+    logs.text,
+  )
+
+  // 4. Labels and the restart policy are on the container Docker actually has.
+  const policy = dockerTry(['inspect', '--format', '{{.HostConfig.RestartPolicy.Name}}', 'agent-env-verify-site'], 30_000)
+  check('the container runs with unless-stopped', 'apps.md#environment-data-and-mounts', policy.ok && policy.out === 'unless-stopped', policy.out)
+  const labels = dockerTry(
+    ['ps', '--filter', 'label=agent-env.managed=1', '--filter', 'label=agent-env.app=verify-site', '--format', '{{.Names}}'],
+    30_000,
+  )
+  check('the container carries the documented labels', 'apps.md#the-registry', labels.out.split('\n').includes('agent-env-verify-site'), labels.out)
+
+  // 5. Stop leaves it stopped and silent; start brings the same URL back.
+  const stopped = await call('app_control', { name: 'verify-site', action: 'stop' })
+  check('app_control stops the app', 'apps.md#managing', !stopped.isError && stopped.json?.app?.status === 'stopped', stopped.text)
+  const down = await waitForHttp(siteUrl, (answer) => answer.status === null, 15_000)
+  check('a stopped app stops answering on its URL', 'apps.md#managing', down.status === null, `${down.status} ${down.error ?? ''}`)
+  const started = await call('app_control', { name: 'verify-site', action: 'start' })
+  check('app_control starts it again', 'apps.md#managing', !started.isError && started.json?.app?.status === 'running', started.text)
+  const back = await waitForHttp(siteUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
+  check('the started app answers on the same URL', 'apps.md#managing', back.status === 200, `${back.status} ${back.error ?? ''}`)
+  const restarted = await call('app_control', { name: 'verify-site', action: 'restart' })
+  check('app_control restarts it', 'apps.md#managing', !restarted.isError && restarted.json?.app?.status === 'running', restarted.text)
+  const afterRestart = await waitForHttp(siteUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
+  check('the restarted app answers again', 'apps.md#managing', afterRestart.status === 200, `${afterRestart.status} ${afterRestart.error ?? ''}`)
+
+  // 6. The registry has the documented fields, and nothing else is required.
+  const registry = JSON.parse(await readFile(join(home, 'apps.json'), 'utf8'))
+  const siteRecord = registry.apps?.find((app) => app.name === 'verify-site')
+  const documentedFields = ['name', 'mode', 'image', 'container', 'url', 'bind', 'port', 'envFile', 'envNames', 'mounts', 'restartPolicy', 'status', 'lastError']
+  check(
+    'apps.json holds the documented fields for the app',
+    'apps.md#the-registry',
+    registry.version === 1 && siteRecord && documentedFields.every((field) => field in siteRecord) && siteRecord.url === siteUrl,
+    JSON.stringify(siteRecord ?? {}),
+  )
+
+  // 7. A container deleted by hand reads `missing`, and app_remove clears it.
+  dockerTry(['rm', '--force', 'agent-env-verify-site'], 60_000)
+  const afterDelete = await call('app_list')
+  const missing = afterDelete.json?.apps?.find((app) => app.name === 'verify-site')
+  check('a container removed by hand reads missing', 'apps.md#managing', missing?.status === 'missing', JSON.stringify(missing ?? {}))
+  const removed = await call('app_remove', { name: 'verify-site', confirm: true, volumes: true })
+  created.delete('verify-site')
+  check('app_remove forgets the app', 'apps.md#managing', !removed.isError && removed.json?.removed === true, removed.text)
+
+  // 8. An existing image, a pinned host port, a read-only mount, env vars.
+  const pinnedPort = await freePort()
+  created.add('verify-mounted')
+  const mounted = await call('app_deploy', {
+    name: 'verify-mounted',
+    image: 'nginx:alpine',
+    port: `${pinnedPort}:80`,
+    env: { VERIFY_TOKEN: 'verify-env-value-not-in-registry' },
+    binds: [{ source: 'site', target: '/usr/share/nginx/html', readonly: true }],
+  })
+  check(
+    'an existing image runs with the pinned host port',
+    'apps.md#ports-and-the-url',
+    !mounted.isError &&
+      mounted.json?.url === `http://127.0.0.1:${pinnedPort}` &&
+      mounted.json?.app?.port?.host === pinnedPort &&
+      mounted.json?.app?.port?.container === 80,
+    mounted.text,
+  )
+  const mountedPage = await waitForHttp(mounted.json?.url, (answer) => answer.status === 200 && answer.body.includes(MARKER))
+  check(
+    'a read-only workspace mount is what the container serves',
+    'apps.md#environment-data-and-mounts',
+    mountedPage.status === 200 && mounted.json?.app?.mounts?.some((spec) => spec.endsWith(':ro')),
+    `${mountedPage.status} ${JSON.stringify(mounted.json?.app?.mounts)}`,
+  )
+
+  const envFile = join(home, 'apps', 'verify-mounted.env')
+  const envMode = (await stat(envFile).catch(() => null))?.mode ?? 0
+  if (process.platform === 'win32') skip('the env file is 0600', 'apps.md#environment-data-and-mounts', 'POSIX file modes do not exist on Windows')
+  else check('the env file is written 0600', 'apps.md#environment-data-and-mounts', (envMode & 0o777) === 0o600, (envMode & 0o777).toString(8))
+
+  const envRegistry = JSON.parse(await readFile(join(home, 'apps.json'), 'utf8'))
+  const envRecord = envRegistry.apps?.find((app) => app.name === 'verify-mounted')
+  check(
+    'the registry records env names and never their values',
+    'apps.md#environment-data-and-mounts',
+    envRecord?.envNames?.includes('VERIFY_TOKEN') && !JSON.stringify(envRegistry).includes('verify-env-value-not-in-registry'),
+    JSON.stringify(envRecord?.envNames ?? []),
+  )
+  const containerEnv = dockerTry(['inspect', '--format', '{{json .Config.Env}}', 'agent-env-verify-mounted'], 30_000)
+  check(
+    'Docker passed the variables from that env file',
+    'apps.md#environment-data-and-mounts',
+    containerEnv.out.includes('VERIFY_TOKEN=verify-env-value-not-in-registry'),
+    containerEnv.out,
+  )
+
+  // 9. bind: "0.0.0.0" puts AGENT_ENV_PUBLIC_HOST in the URL.
+  const exposed = await call('app_deploy', { name: 'verify-mounted', image: 'nginx:alpine', port: '80', bind: '0.0.0.0', pull: false })
+  const exposedUrl = exposed.json?.url ?? ''
+  check(
+    'bind 0.0.0.0 builds the URL from AGENT_ENV_PUBLIC_HOST',
+    'apps.md#ports-and-the-url',
+    /^http:\/\/verify\.local:\d+$/.test(exposedUrl),
+    exposedUrl,
+  )
+  const exposedPage = await waitForHttp(exposedUrl.replace('verify.local', '127.0.0.1'), (answer) => answer.status === 200)
+  check('the port published on 0.0.0.0 answers on this machine', 'apps.md#ports-and-the-url', exposedPage.status === 200, `${exposedPage.status} ${exposedPage.error ?? ''}`)
+
+  // 10. No port: running, url null.
+  created.add('verify-noport')
+  const noPort = await call('app_deploy', { name: 'verify-noport', image: 'nginx:alpine', pull: false })
+  check(
+    'no port means a running app with no URL',
+    'apps.md#ports-and-the-url',
+    !noPort.isError && noPort.json?.url === null && noPort.json?.app?.status === 'running',
+    noPort.text,
+  )
+
+  // 11. A failing health path is reported and never deletes the container.
+  created.add('verify-health')
+  const badHealth = await call('app_deploy', {
+    name: 'verify-health',
+    image: 'nginx:alpine',
+    port: '80',
+    health_path: '/missing',
+    wait_ms: 10_000,
+    pull: false,
+  })
+  check(
+    'a health check that meets a 404 says so',
+    'apps.md#ports-and-the-url',
+    !badHealth.isError &&
+      badHealth.json?.health?.checked === true &&
+      badHealth.json?.health?.ok === false &&
+      badHealth.json?.health?.status === 404,
+    JSON.stringify(badHealth.json?.health),
+  )
+  check(
+    'a failed health check leaves the container running',
+    'apps.md#ports-and-the-url',
+    badHealth.json?.app?.status === 'running',
+    JSON.stringify(badHealth.json?.app?.status),
+  )
+
+  // 12. Compose: fixed project name, the port from the file, stop/start/remove.
+  if (composeAvailable) {
+    created.add('verify-stack')
+    const stack = await call('app_deploy', { name: 'verify-stack', compose: 'compose.yaml' })
+    check(
+      'a compose file comes up as agent-env-<name>',
+      'apps.md#compose',
+      !stack.isError &&
+        stack.json?.app?.mode === 'compose' &&
+        stack.json?.app?.project === 'agent-env-verify-stack' &&
+        /^http:\/\/127\.0\.0\.1:\d+$/.test(stack.json?.url ?? ''),
+      stack.text,
+    )
+    const stackPage = await waitForHttp(stack.json?.url, (answer) => answer.status === 200 && /Welcome to nginx/i.test(answer.body))
+    check('the URL is the port the compose file publishes', 'apps.md#compose', stackPage.status === 200, `${stackPage.status} ${stackPage.error ?? ''}`)
+    const composePs = dockerTry(
+      ['ps', '--filter', 'label=com.docker.compose.project=agent-env-verify-stack', '--format', '{{.Names}}'],
+      30_000,
+    )
+    check('the project name is fixed, so later calls address the same stack', 'apps.md#compose', composePs.out.includes('agent-env-verify-stack'), composePs.out)
+    const stackStopped = await call('app_control', { name: 'verify-stack', action: 'stop' })
+    check('a compose project stops through the same call', 'apps.md#compose', !stackStopped.isError && stackStopped.json?.app?.status === 'stopped', stackStopped.text)
+    const stackStarted = await call('app_control', { name: 'verify-stack', action: 'start' })
+    check('and starts again', 'apps.md#compose', !stackStarted.isError && stackStarted.json?.app?.status === 'running', stackStarted.text)
+    const stackBack = await waitForHttp(stack.json?.url, (answer) => answer.status === 200, 25_000)
+    check('the compose URL answers after the restart', 'apps.md#compose', stackBack.status === 200, `${stackBack.status} ${stackBack.error ?? ''}`)
+    const stackRemoved = await call('app_remove', { name: 'verify-stack', confirm: true, volumes: true })
+    created.delete('verify-stack')
+    check('app_remove takes the compose project down', 'apps.md#compose', !stackRemoved.isError && stackRemoved.json?.removed === true, stackRemoved.text)
+  }
+
+  // 13. Refusals that must happen before Docker touches anything.
+  const badPort = await call('app_deploy', { name: 'verify-badport', project: 'site', port: '99999' })
+  check('a port outside 1-65535 is refused', 'tools.md#app_deploy', badPort.isError && /outside/.test(badPort.text), badPort.text)
+  const escape = await call('app_deploy', { name: 'verify-escape', project: '../..' })
+  check('a project outside the workspace is refused', 'apps.md#quick-start', escape.isError && !escape.json, escape.text)
+  const nofile = await call('app_deploy', { name: 'verify-nofile', project: 'empty' })
+  check('a folder without a Dockerfile names the missing file', 'apps.md#quick-start', nofile.isError && /No Dockerfile/.test(nofile.text), nofile.text)
+
+  // 14. Everything this run created is gone.
+  for (const name of ['verify-mounted', 'verify-noport', 'verify-health']) {
+    const result = await call('app_remove', { name, confirm: true, volumes: true })
+    check(`app_remove cleans up ${name}`, 'apps.md#managing', !result.isError && result.json?.removed === true, result.text)
+    created.delete(name)
+  }
+  const finals = await call('app_list')
+  check('the registry is empty again', 'apps.md#managing', finals.json?.apps?.length === 0, finals.text)
+  const leftovers = dockerTry(['ps', '--all', '--format', '{{.Names}}'], 30_000)
+    .out.split('\n')
+    .filter((name) => name.startsWith('agent-env-verify-'))
+  check('no verify container is left on the machine', 'apps.md#managing', leftovers.length === 0, leftovers.join(', '))
+
+  summary()
+  return results.failed ? 1 : 0
+}
+
+let exitCode = 1
+try {
+  exitCode = await main()
+} catch (error) {
+  results.failed += 1
+  console.log(`\nFAIL the check stopped: ${error instanceof Error ? error.message : String(error)}`)
+  if (serverLog.length) console.log(`\nserver stderr:\n${short(serverLog.join(''), 2_000)}`)
+  exitCode = 1
+} finally {
+  await cleanup()
+}
+process.exit(exitCode)

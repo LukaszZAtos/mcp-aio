@@ -14,6 +14,7 @@ Start here:
 | [Sharing knowledge](sharing.md) | One knowledge store for several agents: attribution, concurrent writes, shared folders, git |
 | [Imported skills and tools](sources.md) | Pull skills from GitHub, git, JSON catalogs and skills.sh, and find MCP tool servers with a registration snippet |
 | [Hosting apps](apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
+| [Verifying hosting](hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
 | [Tool reference](tools.md) | All 53 tools: arguments, returns, errors, annotations |
 | [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
@@ -33,6 +34,7 @@ agent-env-mcp-server/
   docs/                  this documentation
   src/                   TypeScript source
   scripts/smoke.mjs      end-to-end test over stdio, HTTP and a stand-in Docker CLI
+  scripts/verify-hosting.mjs  the same hosting path against a real Docker daemon
   mcp.example.json       copy-paste host registration
 ```
 
@@ -42,6 +44,7 @@ Quick commands:
 npm install
 npm run build          # tsc -> dist/
 npm test               # build + end-to-end smoke test
+npm run verify:hosting # real Docker: build, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup          # test, then print host registration snippets
 node dist/index.js --check         # browser, Docker and toolchains: ready or missing
 npm start              # run the MCP server on stdio

@@ -205,4 +205,4 @@ npm run typecheck
 npm test        # build + 260 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge, imports and the first-run path
 ```
 
-The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.
+The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory, and it drives Docker hosting through a stand-in CLI, so it needs no daemon. To check hosting against a real engine — build, URL, logs, stop/start, compose — run `npm run verify:hosting` on a machine with Docker; without one it exits `2` and changes nothing. Each line names the paragraph it was checked against: see [Verifying Docker hosting](hosting.md).

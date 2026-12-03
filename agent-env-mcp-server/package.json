@@ -31,6 +31,7 @@
     "dev": "tsx src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
+    "verify:hosting": "node scripts/verify-hosting.mjs",
     "test": "npm run build && npm run smoke",
     "setup": "npm run test && node dist/index.js --print-host-config",
     "config": "node dist/index.js --print-host-config",

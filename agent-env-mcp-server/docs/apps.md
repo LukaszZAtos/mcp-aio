@@ -4,6 +4,8 @@ The server can host what the agent builds (or anything else that runs in a conta
 
 This is a thin, honest wrapper around the Docker CLI: the server records what it started, publishes the port, and keeps the container running after the session ends. Docker stays the thing that runs the workload.
 
+`npm test` exercises this page with a stand-in Docker CLI, so it needs no daemon. To check the same path against a real engine — build, URL, logs, stop/start, compose — run `npm run verify:hosting`; [Verifying Docker hosting](hosting.md) says what each result proves.
+
 ## Requirements
 
 - Docker installed and the daemon running (`docker info` answers).
