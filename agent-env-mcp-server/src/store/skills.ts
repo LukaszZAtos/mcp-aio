@@ -15,10 +15,19 @@ export interface SkillMeta {
   author: string | null
   /** Every agent label that has written this skill, oldest first. */
   authors: string[]
+  /** Provenance of an imported skill, e.g. github:owner/repo/skills/pdf@main; null when written here. */
+  source: string | null
+  /** Link back to the folder or file the import came from. */
+  sourceUrl: string | null
 }
 
 export interface SkillRecord extends SkillMeta {
   instructions: string
+}
+
+/** Frontmatter as a flat key/value map, plus the body. Shared with the importers. */
+export function splitFrontmatter(raw: string): { data: Record<string, string>; body: string } {
+  return parseFrontmatter(raw)
 }
 
 function parseFrontmatter(raw: string): { data: Record<string, string>; body: string } {
@@ -85,6 +94,8 @@ export class SkillStore {
         dir: join(this.dir, slug),
         author,
         authors: authorsFrom(data.authors, author),
+        source: data.source ? oneLine(data.source) : null,
+        sourceUrl: data.source_url ? oneLine(data.source_url) : null,
       })
     }
     return skills.sort((a, b) => a.name.localeCompare(b.name))
@@ -109,6 +120,8 @@ export class SkillStore {
         dir: join(this.dir, slug),
         author,
         authors: authorsFrom(data.authors, author),
+        source: data.source ? oneLine(data.source) : null,
+        sourceUrl: data.source_url ? oneLine(data.source_url) : null,
       }
     }
     return null
@@ -121,6 +134,9 @@ export class SkillStore {
     files?: Record<string, string>
     overwrite: boolean
     author?: string
+    /** Provenance of an imported skill; kept when an existing skill has one. */
+    source?: string | undefined
+    sourceUrl?: string | undefined
   }): Promise<{ created: boolean; record: SkillRecord }> {
     await this.init()
     const slug = slugify(input.name, 'skill')
@@ -133,6 +149,8 @@ export class SkillStore {
       const dir = join(this.dir, slug)
       const updated = new Date().toISOString()
       const authors = authorsFrom(existing?.authors.join(', '), author ?? existing?.author ?? null)
+      const source = input.source?.trim() || existing?.source || ''
+      const sourceUrl = input.sourceUrl?.trim() || existing?.sourceUrl || ''
       const frontmatter = [
         '---',
         `name: ${oneLine(input.name)}`,
@@ -140,6 +158,8 @@ export class SkillStore {
         `updated: ${updated}`,
         ...(author || existing?.author ? [`author: ${oneLine(author ?? existing?.author ?? '')}`] : []),
         ...(authors.length > 0 ? [`authors: ${authors.map(oneLine).join(', ')}`] : []),
+        ...(source ? [`source: ${oneLine(source)}`] : []),
+        ...(sourceUrl ? [`source_url: ${oneLine(sourceUrl)}`] : []),
         '---',
         '',
         input.instructions.trim(),

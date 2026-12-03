@@ -1,6 +1,6 @@
 # Tool reference
 
-37 tools in ten groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+44 tools in eleven groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -131,6 +131,106 @@ R: no · D: yes · I: yes · O: no
 Removes the whole skill folder. Returns `{deleted: true, name}`.
 
 ---
+
+## Sources
+
+Where skills and tool servers can be fetched from. A source is a bookmark plus a cached listing; browsing writes nothing, importing writes one skill folder, syncing repeats it. Guide: [Imported skills and tools](sources.md).
+
+### `source_list`
+
+R: yes · D: no · I: yes · O: no — no arguments.
+
+Returns `{count, cacheDir, cacheMaxAgeMinutes, sources: [{id, kind, label, target, path?, ref?, builtin, lastSyncAt, lastError, catalog: {fetchedAt, count} | null}]}`. Three sources exist on a fresh install: `anthropics-skills` (github), `skills-sh` and `mcp-registry`.
+
+### `source_add`
+
+R: no · D: no · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `kind` | `"github"` \| `"git"` \| `"url"` \| `"skills-sh"` \| `"mcp"` | yes | |
+| `target` | string, ≤2000 | yes | |
+| `id` | string, 1–80 | no | derived from the target |
+| `label` | string, 1–120 | no | derived |
+| `path` | string, ≤500 | no | |
+| `ref` | string, ≤200 | no | default branch |
+| `overwrite` | boolean | no | `false` |
+
+Returns `{status: "created"\|"updated", source: {...}}`. Targets are validated per kind: `github` takes `owner/repo` or a github.com URL, `git` a clone URL, the rest an http(s) base URL. A GitHub Enterprise, GitLab or Gitea host must be added as `kind: "git"`, and the error says so.
+
+### `source_remove`
+
+R: no · D: yes · I: yes · O: no
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `id` | string, 1–120 | yes |
+
+Forgets the source and its cached listing; imported skills stay. Returns `{removed: true, id, label}`.
+
+### `skill_browse`
+
+R: yes · D: no · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `source` | string, 1–120 | no | every skill source |
+| `query` | string, ≤200 | no | everything |
+| `limit` | int 1–100 | no | `20` |
+| `refresh` | boolean | no | `false` |
+| `max_age_minutes` | int 0–10080 | no | `60` |
+
+Returns `{count, totalMatches, truncated?, query, sources: [{id, kind, cached, fetchedAt, count, matched, error?}], skills: [{source, name, description, path, url, provenance, files}]}`. A source that cannot be reached is reported in its own entry instead of failing the call. `skills-sh` requires a query.
+
+### `skill_import`
+
+R: no · D: no · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `name` | string, 1–120 | yes | |
+| `source` | string, 1–120 | no | any skill source |
+| `path` | string, ≤1000 | no | |
+| `overwrite` | boolean | no | `false` |
+| `refresh` | boolean | no | `false` |
+
+Downloads `SKILL.md` and its extra files and saves them with `source` and `source_url` in the frontmatter. Returns `{status: "created"\|"updated", skill, provenance, ref, skippedFiles, warning}`.
+
+- The same name in two sources is an error listing both; pass `source`.
+- A local skill, or one from another source, is refused without `overwrite: true`.
+- Re-importing the same provenance updates in place, which is what `skill_sync` relies on.
+
+### `skill_sync`
+
+R: no · D: no · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `source` | string, 1–120 | no | `"all"` |
+| `query` | string, ≤200 | no | |
+| `limit` | int 1–100 | no | `20` per source |
+| `overwrite` | boolean | no | `false` |
+| `dry_run` | boolean | no | `false` |
+| `refresh` | boolean | no | `true` |
+
+Returns `{dryRun, sources: [{id, matched, total, error?}], imported: string[], updated: string[], skipped: [{name, reason}], failed: [{name, error}], counts}`. Skills from the same source are refreshed; local skills and skills from other sources are skipped unless `overwrite`. `dry_run` reports without writing.
+
+### `tool_search`
+
+R: yes · D: no · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `query` | string, ≤200 | no | `""` (newest entries) |
+| `source` | string, 1–120 | no | every mcp source |
+| `limit` | int 1–50 | no | `10` per source |
+
+Returns `{count, query, sources: [{id, matched, error?}], tools: [{name, title, description, version, repository, homepage, slug, transport, install, requiredEnv, optionalEnv, config, note, packages, remotes}]}`.
+
+- A package becomes `{"command": "npx", "args": ["-y", "<identifier>"]}` (npm), `uvx` (PyPI) or `docker run -i --rm` (OCI); a hosted remote becomes `{"type": "http", "url": …}`.
+- `requiredEnv` and `optionalEnv` name the variables to fill before starting the server.
+- Entries are deduplicated by name, because a registry lists every published version.
+- The registry is queried live: this call proves the network and the registry shape, so it has no cached fallback.
 
 ## Files (workspace root)
 

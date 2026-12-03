@@ -9,6 +9,7 @@ import type { AppStore } from '../store/apps.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
+import type { SourceStore } from '../store/sources.js'
 import { hasScope, type Scope, type TokenRecord, type TokenStore } from '../store/tokens.js'
 import type { TraceStatus, TraceStore } from '../store/traces.js'
 import { TOOL_GROUPS } from '../tools/env.js'
@@ -21,6 +22,7 @@ export interface UiContext {
   handovers: HandoverStore
   memory: MemoryStore
   skills: SkillStore
+  sources: SourceStore
   appStore: AppStore
   apps: AppsManager
 }
@@ -162,13 +164,14 @@ export async function startUi(context: UiContext, options: { host: string; port:
 
   async function overview(): Promise<unknown> {
     // Cached app records only: the live engine probe belongs to /api/apps.
-    const [memories, skills, handoverList, tokenList, traceSummary, hostedApps] = await Promise.all([
+    const [memories, skills, handoverList, tokenList, traceSummary, hostedApps, sourceList] = await Promise.all([
       context.memory.list(),
       context.skills.list(),
       context.handovers.list(500),
       context.tokens.list(),
       context.traces.summary(),
       context.appStore.list(),
+      context.sources.list(),
     ])
     const analysis = await context.traces.analyze({ limit: config.traceRetention }, new Set(handoverList.map((item) => item.sessionId)))
     const latest = handoverList[0]
@@ -211,6 +214,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
         contextAverageTokens: analysis.totals.averageTokens,
         apps: hostedApps.length,
         runningApps: hostedApps.filter((app) => app.status === 'running').length,
+        sources: sourceList.length,
       },
       toolGroups: TOOL_GROUPS,
       ...(latest
@@ -511,6 +515,18 @@ export async function startUi(context: UiContext, options: { host: string; port:
         sendJson(res, 200, { deleted: true, key })
         return
       }
+    }
+
+    if (method === 'GET' && path === '/api/sources') {
+      requireScope(record, 'memory:read')
+      const [all, info] = await Promise.all([context.sources.list(), context.sources.catalogInfo()])
+      sendJson(res, 200, {
+        count: all.length,
+        cacheDir: config.sourcesCacheDir,
+        registry: config.sourcesFile,
+        sources: all.map((source) => ({ ...source, catalog: info.get(source.id) ?? null })),
+      })
+      return
     }
 
     if (path === '/api/skills' || path.startsWith('/api/skills/')) {

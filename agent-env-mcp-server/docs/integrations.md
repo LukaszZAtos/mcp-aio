@@ -82,7 +82,7 @@ Restart the app. The server appears under the tools/connectors menu.
 }
 ```
 
-Reload the window; the server shows up under Settings → MCP with its 37 tools.
+Reload the window; the server shows up under Settings → MCP with its 44 tools.
 
 ## VS Code (Copilot agent mode)
 
@@ -115,12 +115,36 @@ await client.connect(
   }),
 )
 
-const { tools } = await client.listTools()        // 37 tools, with JSON Schema for each
+const { tools } = await client.listTools()        // 44 tools, with JSON Schema for each
 const result = await client.callTool({ name: 'env_overview', arguments: {} })
 await client.close()
 ```
 
 `StdioClientTransport` owns the child process: it starts it on `connect()` and kills it on `close()`. Do not start `dist/index.js` yourself in the same client.
+
+## Registering a tool server you found
+
+`tool_search` returns a `mcpServers` block for a server someone else already built. It is the same shape as the block above, so it goes in the same place — add it next to `agent-env` and restart the host:
+
+```json
+{
+  "mcpServers": {
+    "agent-env": { "command": "node", "args": ["/absolute/path/agent-env-mcp-server/dist/index.js"] },
+    "com-pulsemcp-remote-filesystem": {
+      "command": "npx",
+      "args": ["-y", "remote-filesystem-mcp-server"],
+      "env": { "GCS_BUCKET": "my-bucket" }
+    }
+  }
+}
+```
+
+- Fill the variables `requiredEnv` names from your own secret store; do not commit them.
+- A hosted server is a URL instead: `{ "type": "http", "url": "https://…/mcp" }`.
+- Nothing is registered automatically: this server hands you the snippet, your host owns its config file.
+- Both servers can run side by side; the new one's tools appear in the same list as `agent-env`'s.
+
+To make a catalog permanent for every session, keep it as a source (`source_add {kind: "mcp"}`) and search it again later with `tool_search`.
 
 ## The dashboard next to any host
 

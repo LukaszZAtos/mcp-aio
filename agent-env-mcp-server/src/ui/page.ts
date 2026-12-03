@@ -181,6 +181,7 @@ ul.plain li { margin-bottom: 3px; }
   <button type="button" data-view="tokens">Tokens</button>
   <button type="button" data-view="memory">Memory</button>
   <button type="button" data-view="skills">Skills</button>
+  <button type="button" data-view="sources">Sources</button>
 </nav>
 
 <main id="main" class="hidden"></main>
@@ -202,6 +203,7 @@ ul.plain li { margin-bottom: 3px; }
     tokenReveal: null,
     memoryKey: '',
     skillName: '',
+    sourceId: '',
     appLogs: null
   };
 
@@ -755,7 +757,8 @@ ul.plain li { margin-bottom: 3px; }
           '<div class="t">' + esc(skill.name) + '</div>' +
           '<div class="m">' + esc(skill.description) + '</div>' +
           '<div class="m">' + esc(skill.files.length) + ' files · ' + esc(fmtTime(skill.updatedAt)) +
-          (skill.author ? ' · by ' + esc(skill.author) : '') + '</div></button>';
+          (skill.author ? ' · by ' + esc(skill.author) : '') +
+          (skill.source ? ' <span class="tag">imported</span>' : '') + '</div></button>';
       });
       html += '</div></section><section class="card" id="skill-detail"><h3>Detail</h3><div class="dim">Select a skill.</div></section></div>';
       el('main').innerHTML = html;
@@ -770,12 +773,43 @@ ul.plain li { margin-bottom: 3px; }
       if (!box) return;
       box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:10px;align-items:start">' +
         '<div><div style="font-size:15px;font-weight:600">' + esc(skill.name) + '</div>' +
-        '<div class="mono-small">' + esc(skill.description) + '</div></div>' +
+        '<div class="mono-small">' + esc(skill.description) + '</div>' +
+        (skill.source ? '<div class="mono-small">source: ' + esc(skill.source) + '</div>' : '') +
+        (skill.sourceUrl ? '<div class="mono-small">' + esc(skill.sourceUrl) + '</div>' : '') + '</div>' +
         (can('admin') ? '<button type="button" class="danger" data-action="delete-skill" data-name="' + esc(skill.slug) + '">delete</button>' : '') + '</div>' +
         '<pre style="margin-top:10px">' + esc(skill.instructions) + '</pre>' +
         (skill.files.length ? '<h4 style="margin:12px 0 6px">Files</h4><ul class="plain">' + skill.files.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '');
     }).catch(function (error) { toast(error.message, true); });
   }
+
+  views.sources = function () {
+    return api('/api/sources').then(function (data) {
+      var html = '<h2>Sources · ' + esc(plural(data.count, 'source')) + '</h2>' +
+        '<div class="card dim" style="margin-bottom:12px">Skills and tool servers are fetched on demand: an agent browses a source with <b>skill_browse</b>, pulls one with <b>skill_import</b>, refreshes with <b>skill_sync</b> and finds MCP servers with <b>tool_search</b>. The cache lives in <span class="mono-small">' + esc(data.cacheDir) + '</span>.</div>';
+      html += '<section class="card"><h3>Configured</h3><table><thead><tr><th>id</th><th>kind</th><th class="narrow-hide">target</th><th>catalog</th><th class="medium-hide">last sync</th><th>state</th></tr></thead><tbody>';
+      if (!data.count) html += '<tr><td colspan="6" class="dim">No sources configured.</td></tr>';
+      data.sources.forEach(function (source) {
+        var state = source.lastError
+          ? '<span class="pill bad">error</span><div class="mono-small">' + esc(source.lastError.slice(0, 120)) + '</div>'
+          : (source.catalog ? '<span class="pill ok">cached</span>' : '<span class="pill">not fetched</span>');
+        html += '<tr><td><b>' + esc(source.id) + '</b>' + (source.builtin ? ' <span class="tag">builtin</span>' : '') +
+          '<div class="mono-small">' + esc(source.label) + '</div></td>' +
+          '<td>' + esc(source.kind) + '</td>' +
+          '<td class="mono-small narrow-hide">' + esc(source.target) + (source.path ? '<div class="dim">' + esc(source.path) + '</div>' : '') + '</td>' +
+          '<td>' + (source.catalog ? esc(plural(source.catalog.count, 'entry')) : '<span class="dim">—</span>') + '</td>' +
+          '<td class="mono-small medium-hide">' + esc(source.catalog ? fmtTime(source.catalog.fetchedAt) : '—') + '</td>' +
+          '<td>' + state + '</td></tr>';
+      });
+      html += '</tbody></table></section>';
+      html += '<section class="card" style="margin-top:12px"><h3>Kinds</h3><ul class="plain dim">' +
+        '<li><b>github</b> — a GitHub repository; every folder with a SKILL.md is a skill</li>' +
+        '<li><b>git</b> — any git remote: GitLab, Gitea, Bitbucket, a file:// checkout</li>' +
+        '<li><b>url</b> — one SKILL.md, or a JSON index of {name, description, url}</li>' +
+        '<li><b>skills-sh</b> — the skills.sh search catalog, resolved to the repository that holds the skill</li>' +
+        '<li><b>mcp</b> — an MCP registry: tool servers, returned with a host-registration snippet</li></ul></section>';
+      el('main').innerHTML = html;
+    });
+  };
 
   document.addEventListener('click', function (event) {
     var target = event.target.closest ? event.target.closest('[data-view],[data-action]') : null;

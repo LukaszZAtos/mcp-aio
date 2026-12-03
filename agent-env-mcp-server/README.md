@@ -2,6 +2,8 @@
 
 An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **headless browser**, a **session trace log**, **handovers** and **Docker hosting** for the apps it builds — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents. Every tool result is measured for estimated token cost, and `usage_report` turns that record into cheaper next calls.
 
+Skills and MCP tool servers can also be imported on demand — from GitHub repositories, any git remote, a JSON catalog, the skills.sh search catalog and the official MCP registry — so a procedure or a capability that already exists somewhere is one call away instead of a new integration.
+
 One process for the agent (stdio), one for you (HTTP on loopback). Everything is stored as plain files you can inspect.
 
 Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026-07-28 spec, over stdio.
@@ -12,6 +14,7 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 | --- | --- | --- |
 | Memory | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable notes with tags, search, append mode and per-write attribution. Shared by every agent using this environment; survives restarts. |
 | Skills | `skill_create`, `skill_list`, `skill_read`, `skill_delete` | Named procedures stored as `SKILL.md` plus optional template files. One shared library, with the agents that wrote and revised each skill. |
+| Sources | `source_list`, `source_add`, `source_remove`, `skill_browse`, `skill_import`, `skill_sync`, `tool_search` | Remote catalogs: browse a GitHub repo, git remote, JSON index or skills.sh, pull a skill with its files and provenance, re-sync it later, and find MCP tool servers with a ready host-registration snippet. |
 | Files | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete` | Workspace-scoped file work: line numbers, targeted replace, regex search that skips binaries and `node_modules`. |
 | Sandbox | `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Run a shell line with a timeout, a minimal environment and output caps. |
 | Traces | `trace_record`, `trace_query`, `trace_analyze`, `usage_report` | Every tool call is traced automatically, with the size and estimated tokens of its output; these record extra steps, read or analyse the log, and turn measured usage into cheaper next calls. |
@@ -23,7 +26,7 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](docs/sharing.md).
 
-37 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+44 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -79,9 +82,10 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Configuration](docs/configuration.md) | Every environment variable, on-disk layout, multiple projects |
 | [Dashboard](docs/dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
 | [Sharing knowledge](docs/sharing.md) | One store for several agents: attribution, concurrent writes, shared folders, git |
+| [Imported skills and tools](docs/sources.md) | Source registry: browse, import, re-sync, provenance, MCP tool search, air-gapped catalogs |
 | [Hosting apps](docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
 | [Browsing pages](docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
-| [Tool reference](docs/tools.md) | All 37 tools: arguments, returns, errors |
+| [Tool reference](docs/tools.md) | All 44 tools: arguments, returns, errors |
 | [Context budget](docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
 | [Resources and prompts](docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](docs/security.md) | What is contained, what is not |
@@ -120,7 +124,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 153 end-to-end checks over stdio and HTTP
+npm test              # build + 179 end-to-end checks over stdio and HTTP
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
 ```
@@ -187,6 +191,16 @@ Or commit this as `.mcp.json` (this repository ships one at its root, and `mcp.e
 | `AGENT_ENV_BROWSER` | auto-detect | Browser CLI for `browser_*`; a command line is allowed |
 | `AGENT_ENV_BROWSER_DIR` | `$AGENT_ENV_HOME/browser` | Default folder for screenshots |
 | `AGENT_ENV_BROWSER_TIMEOUT_MS` | `30000` | Page render and screenshot timeout, max 120000 |
+| `AGENT_ENV_SOURCES_FILE` | `$AGENT_ENV_HOME/sources.json` | Source registry (skills and tool catalogs) |
+| `AGENT_ENV_SOURCES_CACHE_DIR` | `$AGENT_ENV_HOME/sources` | Cached remote listings and shallow git clones |
+| `AGENT_ENV_GITHUB_API` | `https://api.github.com` | GitHub API base (Enterprise, mirror) |
+| `AGENT_ENV_GITHUB_RAW` | `https://raw.githubusercontent.com` | GitHub raw base |
+| `AGENT_ENV_GITHUB_TOKEN` | unset | Raises the GitHub limit from 60 to 5000 requests an hour, and reaches private repositories |
+| `AGENT_ENV_SKILLS_SH_API` | `https://skills.sh/api` | skills.sh search base |
+| `AGENT_ENV_MCP_REGISTRY` | `https://registry.modelcontextprotocol.io` | MCP registry base |
+| `AGENT_ENV_FETCH_TIMEOUT_MS` | `30000` | Timeout for one catalog request, 2000-120000 |
+| `AGENT_ENV_SOURCE_MAX_SKILLS` | `200` | Skills listed per source |
+| `AGENT_ENV_SOURCE_MAX_FILES` | `20` | Extra files imported per skill |
 | `AGENT_ENV_REQUIRED_TOOLS` | `node` | Comma list that must exist for `env_check` and `--check` to report ok |
 
 `node dist/index.js --print-config` prints the resolved values (the UI token is shown as `[set]`, never in clear).
@@ -203,6 +217,9 @@ $AGENT_ENV_HOME/
   traces/events.jsonl            # one JSON event per line
   handovers/s_mx6inl_9a1b2c.json # one handover per session
   tokens.json                    # labels, scopes, SHA-256 hashes
+  sources.json                   # source registry: kind, target, path, ref, last sync
+  sources/anthropics-skills.json # cached listing of one source
+  sources/git/acme-gitlab/repo/  # shallow clone of a git source
   apps.json                      # hosted apps: image, ports, URL, env names
   apps/preview.env               # environment for one app, mode 0600
 ```
@@ -218,8 +235,9 @@ src/
   prompts.ts      the briefing prompt
   hostconfig.ts   --print-host-config snippets per host
   apps/manager.ts Docker hosting: build, run, compose, ports, logs, cleanup
-  store/          memory, skills, traces, handovers, tokens, apps
-  tools/          memory, skills, workspace, sandbox, traces, handovers, tokens, apps, env
+  sources/        github, git, url/index, skills.sh and MCP registry adapters, cache policy
+  store/          memory, skills, sources, traces, handovers, tokens, apps
+  tools/          memory, skills, sources, workspace, sandbox, traces, handovers, tokens, apps, env
   ui/             page.ts (one self-contained document), server.ts (JSON API + auth)
   lib/            path guard, atomic writes, exec, docker CLI, output caps, command guard, tracing
 ```

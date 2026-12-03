@@ -68,6 +68,21 @@ export const config = {
   browserDir: envPath('AGENT_ENV_BROWSER_DIR', join(home, 'browser')),
   /** How long a page may take to render and a screenshot to be written. */
   browserTimeoutMs: envInt('AGENT_ENV_BROWSER_TIMEOUT_MS', 30_000, 5_000, 120_000),
+  /** Where the source registry and the cached remote catalogs live. */
+  sourcesFile: envPath('AGENT_ENV_SOURCES_FILE', join(home, 'sources.json')),
+  sourcesCacheDir: envPath('AGENT_ENV_SOURCES_CACHE_DIR', join(home, 'sources')),
+  /** GitHub API and raw bases, so a mirror or an enterprise proxy works. */
+  githubApi: (process.env.AGENT_ENV_GITHUB_API?.trim() || 'https://api.github.com').replace(/\/+$/, ''),
+  githubRaw: (process.env.AGENT_ENV_GITHUB_RAW?.trim() || 'https://raw.githubusercontent.com').replace(/\/+$/, ''),
+  /** Optional: raises the GitHub API limit from 60 to 5000 requests an hour. */
+  githubToken: process.env.AGENT_ENV_GITHUB_TOKEN?.trim() || '',
+  skillsShApi: (process.env.AGENT_ENV_SKILLS_SH_API?.trim() || 'https://skills.sh/api').replace(/\/+$/, ''),
+  mcpRegistry: (process.env.AGENT_ENV_MCP_REGISTRY?.trim() || 'https://registry.modelcontextprotocol.io').replace(/\/+$/, ''),
+  /** Timeout for one outbound catalog request. git clones get three times this. */
+  fetchTimeoutMs: envInt('AGENT_ENV_FETCH_TIMEOUT_MS', 30_000, 2_000, 120_000),
+  /** How many skills one source may list, and how many extra files one skill may bring. */
+  sourceMaxSkills: envInt('AGENT_ENV_SOURCE_MAX_SKILLS', 200, 1, 2_000),
+  sourceMaxFiles: envInt('AGENT_ENV_SOURCE_MAX_FILES', 20, 0, 200),
   /** Tools that must be present for env_check/--check to report ok. See AGENT_ENV_REQUIRED_TOOLS. */
   requiredTools: (process.env.AGENT_ENV_REQUIRED_TOOLS?.trim() || 'node')
     .split(',')

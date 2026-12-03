@@ -68,6 +68,16 @@ function tokenAdvice(analysis: TraceAnalysis): string[] {
       text: (average) => `memory_list averages ~${average} tokens: filter by tag or author, or lower limit.`,
     },
     {
+      tool: 'skill_browse',
+      threshold: 1200,
+      text: (average) => `skill_browse averages ~${average} tokens: pass a query and a lower limit, and browse one source instead of all of them.`,
+    },
+    {
+      tool: 'tool_search',
+      threshold: 1000,
+      text: (average) => `tool_search averages ~${average} tokens: narrow the query and lower limit; the config snippet is the expensive part.`,
+    },
+    {
       tool: 'browser_open',
       threshold: 1500,
       text: (average) => `browser_open averages ~${average} tokens because it returns the whole page text: read the source with fs_grep when you need one value.`,

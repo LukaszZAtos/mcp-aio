@@ -10,11 +10,13 @@ import { describeError, fail, okJson } from '../lib/result.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
+import type { SourceStore } from '../store/sources.js'
 import type { TraceStore } from '../store/traces.js'
 
 export const TOOL_GROUPS = [
   { group: 'memory', tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'] },
   { group: 'skills', tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete'] },
+  { group: 'sources', tools: ['source_list', 'source_add', 'source_remove', 'skill_browse', 'skill_import', 'skill_sync', 'tool_search'] },
   { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
   { group: 'sandbox', tools: ['sandbox_exec', 'sandbox_info', 'sandbox_reset'] },
   { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report'] },
@@ -33,6 +35,7 @@ export function registerEnvTools(
   traces: TraceStore,
   handovers: HandoverStore,
   apps: AppsManager,
+  sources: SourceStore,
 ): void {
   server.registerTool(
     'env_overview',
@@ -54,6 +57,8 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
         const traceSummary = await traces.summary()
         const handoverList = await handovers.list(5)
         const hosted = await apps.list()
+        const sourceList = await sources.list()
+        const sourceInfo = await sources.catalogInfo()
         const browser = await browserInfo(config.browserBin, Math.min(config.browserTimeoutMs, 15_000))
         const workspaceEntries = await walk(config.workspaceDir, { limit: 40, depth: 1 })
         const sandboxEntries = await walk(config.sandboxDir, { limit: 40, depth: 2 })
@@ -77,6 +82,18 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             count: skillList.length,
             names: skillList.map((skill) => skill.name),
             shared: 'Every agent pointed at this skills directory sees the same library.',
+          },
+          sources: {
+            count: sourceList.length,
+            cached: sourceInfo.size,
+            list: sourceList.map((source) => ({
+              id: source.id,
+              kind: source.kind,
+              target: source.target,
+              catalog: sourceInfo.get(source.id)?.count ?? null,
+              lastError: source.lastError,
+            })),
+            hint: 'skill_browse to see what a source holds, skill_import to pull one skill, skill_sync to pull everything new, tool_search for MCP tool servers.',
           },
           workspace: {
             top_level: workspaceEntries.map((entry) => (entry.type === 'directory' ? `${entry.path}/` : entry.path)),

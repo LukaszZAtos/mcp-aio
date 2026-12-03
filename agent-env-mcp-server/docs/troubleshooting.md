@@ -166,6 +166,23 @@ The tools drive a browser binary; nothing is bundled. Run `node dist/index.js --
 
 That is the report, not a failure: `result ok` means every tool in `AGENT_ENV_REQUIRED_TOOLS` is present, and each missing optional tool carries an install hint. Set `AGENT_ENV_REQUIRED_TOOLS=node,npm,git,browser,docker` to make CI fail when one of those is absent, and use `--json` to parse the result.
 
+## A source cannot be reached
+
+`skill_browse` reports failures per source, so a broken source does not fail the call: read `sources[].error`.
+
+| Message | Cause and fix |
+| --- | --- |
+| `answered 404` | Wrong `owner/repo`, `path` or `ref`. Check the folder in a browser; a private repository needs `AGENT_ENV_GITHUB_TOKEN`. |
+| `answered 403` / `429` | GitHub's 60-requests-an-hour limit for anonymous calls. Set `AGENT_ENV_GITHUB_TOKEN` (5000/hour), or wait. |
+| `"…" is not a repository` | `github` wants `owner/repo`; a GitLab, Gitea or Enterprise host is `kind: "git"`. |
+| `git clone failed` | The URL needs credentials, the host is unreachable, or git is not installed. Try the clone by hand; a private repository needs an SSH agent or a credential helper, and `GIT_TERMINAL_PROMPT=0` means it fails instead of asking. |
+| `No answer from … within 30000 ms` | Raise `AGENT_ENV_FETCH_TIMEOUT_MS`, or check the network. |
+| `No skill "…"` | Browse first: names come from the SKILL.md frontmatter, not from folder names. |
+| `"pdf" exists in 2 sources` | Pass `source`; the defaults overlap because skills.sh indexes the public repositories. |
+| `No folder named "…" with a SKILL.md` | A skills.sh entry whose repository does not keep the skill in a folder of that name. Add the repository as `github` with an explicit `path`. |
+
+A cached listing keeps answering while a source is down; `refresh: true` forces a live read, and `source_remove` clears the cache for that source.
+
 ## Windows: commands behave differently
 
 `AGENT_ENV_SHELL` defaults to `powershell.exe`, so `&&`, `$VAR` and quoting follow PowerShell rules. Set `AGENT_ENV_SHELL=C:\\Program Files\\Git\\bin\\bash.exe` for POSIX semantics, and use POSIX paths inside the sandbox.
@@ -184,7 +201,7 @@ That is the report, not a failure: `result ok` means every tool in `AGENT_ENV_RE
 
 ```sh
 npm run typecheck
-npm test        # build + 153 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge and the first-run path
+npm test        # build + 179 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge, imports and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

@@ -17,6 +17,7 @@ import { AppStore } from './store/apps.js'
 import { HandoverStore } from './store/handovers.js'
 import { MemoryStore } from './store/memory.js'
 import { SkillStore } from './store/skills.js'
+import { SourceStore, defaultSources } from './store/sources.js'
 import { SCOPES, TokenStore, type Scope } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { registerAppTools } from './tools/apps.js'
@@ -26,6 +27,7 @@ import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
 import { registerSandboxTools } from './tools/sandbox.js'
 import { registerSkillTools } from './tools/skills.js'
+import { registerSourceTools } from './tools/sources.js'
 import { newSessionId, registerTraceTools } from './tools/telemetry.js'
 import { registerTokenTools } from './tools/tokens.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
@@ -97,10 +99,21 @@ Environment:
   AGENT_ENV_BROWSER_DIR           default screenshot folder (default $AGENT_ENV_HOME/browser)
   AGENT_ENV_BROWSER_TIMEOUT_MS    page render timeout, 5000-120000 (default 30000)
   AGENT_ENV_REQUIRED_TOOLS        comma list that must exist for env_check/--check to be ok (default node)
+  AGENT_ENV_SOURCES_FILE          source registry (default $AGENT_ENV_HOME/sources.json)
+  AGENT_ENV_SOURCES_CACHE_DIR     cached remote catalogs (default $AGENT_ENV_HOME/sources)
+  AGENT_ENV_GITHUB_API            GitHub API base (default https://api.github.com)
+  AGENT_ENV_GITHUB_RAW            GitHub raw base (default https://raw.githubusercontent.com)
+  AGENT_ENV_GITHUB_TOKEN          raises the GitHub API limit from 60 to 5000 requests an hour
+  AGENT_ENV_SKILLS_SH_API         skills.sh search base (default https://skills.sh/api)
+  AGENT_ENV_MCP_REGISTRY          MCP registry base (default https://registry.modelcontextprotocol.io)
+  AGENT_ENV_FETCH_TIMEOUT_MS      timeout for one catalog request, 2000-120000 (default 30000)
+  AGENT_ENV_SOURCE_MAX_SKILLS     skills listed per source, 1-2000 (default 200)
+  AGENT_ENV_SOURCE_MAX_FILES      extra files imported per skill, 0-200 (default 20)
 
-Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (3),
-       handover_* (3), token_* (3), app_* (5), browser_* (2), env_overview,
-       env_check. 36 in total.
+Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (4),
+       handover_* (3), token_* (3), app_* (5), browser_* (2), source_* (3),
+       skill_browse, skill_import, skill_sync, tool_search, env_overview,
+       env_check. 44 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -153,7 +166,8 @@ function openStores() {
   const tokens = new TokenStore(config.tokensFile)
   const appStore = new AppStore(config.appsFile)
   const apps = new AppsManager(config, appStore)
-  return { memory, skills, handovers, traces, tokens, appStore, apps }
+  const sources = new SourceStore(config.sourcesFile, config.sourcesCacheDir, defaultSources(config))
+  return { memory, skills, handovers, traces, tokens, appStore, apps, sources }
 }
 
 async function prepareHome(): Promise<void> {
@@ -166,6 +180,7 @@ async function prepareHome(): Promise<void> {
     ensureDir(config.handoversDir),
     ensureDir(config.appsDir),
     ensureDir(config.browserDir),
+    ensureDir(config.sourcesCacheDir),
   ])
 }
 
@@ -197,6 +212,7 @@ async function runUi(flags: Map<string, string>): Promise<void> {
     stores.traces.init(),
     stores.tokens.init(),
     stores.appStore.init(),
+    stores.sources.init(),
   ])
 
   const port = parseIntFlag(flags.get('port'), config.uiPort, 0, 65_535)
@@ -345,8 +361,16 @@ async function runCheck(flags: Map<string, string>): Promise<number> {
 
 async function serveMcp(): Promise<void> {
   await prepareHome()
-  const { memory, skills, handovers, traces, tokens, appStore, apps } = openStores()
-  await Promise.all([memory.init(), skills.init(), handovers.init(), traces.init(), tokens.init(), appStore.init()])
+  const { memory, skills, handovers, traces, tokens, appStore, apps, sources } = openStores()
+  await Promise.all([
+    memory.init(),
+    skills.init(),
+    handovers.init(),
+    traces.init(),
+    tokens.init(),
+    appStore.init(),
+    sources.init(),
+  ])
 
   const sessionId = newSessionId()
   const agent = config.agentLabel
@@ -368,6 +392,7 @@ async function serveMcp(): Promise<void> {
 
   registerMemoryTools(server, memory, config, context)
   registerSkillTools(server, skills, config, context)
+  registerSourceTools(server, sources, skills, config, context)
   registerWorkspaceTools(server, config)
   registerSandboxTools(server, config)
   registerTraceTools(server, traces, context, handovers)
@@ -375,7 +400,7 @@ async function serveMcp(): Promise<void> {
   registerTokenTools(server, tokens, config)
   registerAppTools(server, apps)
   registerBrowserTools(server, config)
-  registerEnvTools(server, config, memory, skills, traces, handovers, apps)
+  registerEnvTools(server, config, memory, skills, traces, handovers, apps, sources)
   registerResources(server, config, memory, skills)
   registerPrompts(server, config, memory, skills, handovers, traces)
 

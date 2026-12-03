@@ -52,6 +52,8 @@ Errors: "already exists" when overwrite is false; a path error when a file path 
             updatedAt: record.updatedAt,
             author: record.author,
             authors: record.authors,
+            source: record.source,
+            sourceUrl: record.sourceUrl,
             instructionsChars: record.instructions.length,
             files: record.files,
           },
@@ -121,6 +123,8 @@ Follow the instructions when they apply; if they are stale, update them with ski
           updatedAt: record.updatedAt,
           author: record.author,
           authors: record.authors,
+          source: record.source,
+          sourceUrl: record.sourceUrl,
           instructions: record.instructions,
           files: record.files,
         })

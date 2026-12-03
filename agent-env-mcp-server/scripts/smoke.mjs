@@ -4,8 +4,8 @@
  * resources, the prompt and the dashboard HTTP API. Exits non-zero on the
  * first category of failure.
  */
-import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { execFileSync, spawn } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -471,6 +471,263 @@ async function callWithEnv(extraEnv, name, args = {}) {
     return await alt.call(name, args)
   } finally {
     await alt.close()
+  }
+}
+
+/**
+ * Stands in for GitHub, skills.sh and the MCP registry, so the source tests run
+ * offline and prove the real request shapes rather than a happy path against a
+ * service that may be down.
+ */
+async function setupFakeCatalogServer() {
+  const routes = new Map()
+  const calls = []
+  const pdfSkill = '---\nname: pdf\ndescription: Work with PDF files.\n---\n\n# PDF\n\n1. Read REFERENCE.md first.\n2. Then fill the form.\n'
+  routes.set('/gh/repos/anthropics/skills', () => ({ default_branch: 'main', html_url: 'https://github.com/anthropics/skills' }))
+  routes.set('/gh/repos/anthropics/skills/git/trees/main', () => ({
+    truncated: false,
+    tree: [
+      { path: 'README.md', type: 'blob', size: 10 },
+      { path: 'skills/charts/SKILL.md', type: 'blob', size: 80 },
+      { path: 'skills/pdf/SKILL.md', type: 'blob', size: 120 },
+      { path: 'skills/pdf/REFERENCE.md', type: 'blob', size: 14 },
+    ],
+  }))
+  routes.set('/raw/anthropics/skills/main/skills/pdf/SKILL.md', () => pdfSkill)
+  routes.set('/raw/anthropics/skills/main/skills/pdf/REFERENCE.md', () => '# Reference\n\nCheck the boxes.\n')
+  routes.set('/raw/anthropics/skills/main/skills/charts/SKILL.md', () => '---\nname: charts\ndescription: Draw charts.\n---\n\n# Charts\n\nPick a scale.\n')
+  routes.set('/skills/search', () => ({ skills: [{ id: 'anthropics/skills/pdf', source: 'anthropics/skills', skillId: 'pdf', name: 'pdf', installs: 12 }] }))
+  routes.set('/v0/servers', () => ({
+    servers: [
+      {
+        server: {
+          name: 'acme/filesystem',
+          title: 'Acme filesystem',
+          description: 'Read files outside this machine.',
+          version: '1.2.0',
+          repository: { url: 'https://github.com/acme/fs' },
+          packages: [
+            {
+              registryType: 'npm',
+              identifier: 'acme-fs-mcp',
+              version: '1.2.0',
+              transport: { type: 'stdio' },
+              environmentVariables: [
+                { name: 'ACME_ROOT', isRequired: true },
+                { name: 'ACME_LOG_LEVEL' },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        server: {
+          name: 'acme/hosted',
+          title: 'Acme hosted',
+          description: 'A hosted server.',
+          version: '2.0.0',
+          remotes: [{ type: 'streamable-http', url: 'https://acme.example/mcp' }],
+        },
+      },
+    ],
+  }))
+  routes.set('/catalog.json', () => ({ skills: [{ name: 'house-style', description: 'House writing rules.', url: './house-style/SKILL.md' }] }))
+  routes.set('/house-style/SKILL.md', () => '---\nname: house-style\ndescription: How we write.\n---\n\n# House style\n\nShort sentences.\n')
+
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    calls.push(url.pathname + url.search)
+    const handler = routes.get(url.pathname)
+    if (!handler) {
+      res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ message: 'Not Found' }))
+      return
+    }
+    const value = handler()
+    const isText = typeof value === 'string'
+    res.writeHead(200, { 'content-type': isText ? 'text/plain' : 'application/json' }).end(isText ? value : JSON.stringify(value))
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${server.address().port}`
+  return { base, calls, close: () => new Promise((resolve) => server.close(resolve)) }
+}
+
+/** A local git repository holding one skill, to prove the universal git path. */
+async function setupGitFixture() {
+  const dir = await mkdtemp(join(tmpdir(), 'agent-env-git-'))
+  await mkdir(join(dir, 'skills', 'demo-release'), { recursive: true })
+  await writeFile(
+    join(dir, 'skills', 'demo-release', 'SKILL.md'),
+    '---\nname: demo-release\ndescription: Cut a demo release.\n---\n\n# Demo release\n\nTag it.\n',
+    'utf8',
+  )
+  await writeFile(join(dir, 'skills', 'demo-release', 'checklist.md'), '- tag\n', 'utf8')
+  execFileSync('git', ['init', '-q'], { cwd: dir })
+  execFileSync('git', ['add', '.'], { cwd: dir })
+  execFileSync('git', ['-c', 'user.email=smoke@example.com', '-c', 'user.name=smoke', 'commit', '-qm', 'fixture'], { cwd: dir })
+  return dir
+}
+
+/**
+ * The point of the source registry: a skill or a tool server that lives in a
+ * public repository is reachable on demand, with its provenance recorded so a
+ * later pull can tell an update from a local edit.
+ */
+async function sourcesChecks() {
+  const fake = await setupFakeCatalogServer()
+  const gitFixture = await setupGitFixture()
+  const sourceHome = await mkdtemp(join(tmpdir(), 'agent-env-sources-'))
+  const alt = await openAlt({
+    AGENT_ENV_HOME: sourceHome,
+    AGENT_ENV_GITHUB_API: `${fake.base}/gh`,
+    AGENT_ENV_GITHUB_RAW: `${fake.base}/raw`,
+    AGENT_ENV_SKILLS_SH_API: `${fake.base}/skills`,
+    AGENT_ENV_MCP_REGISTRY: fake.base,
+  })
+  try {
+    const listed = await alt.call('source_list')
+    check(
+      'three sources work out of the box',
+      !listed.isError && listed.json?.count === 3 && ['github', 'skills-sh', 'mcp'].every((kind) => listed.json.sources.some((source) => source.kind === kind)),
+      listed.text.slice(0, 300),
+    )
+
+    const browse = await alt.call('skill_browse', { source: 'anthropics-skills' })
+    check(
+      'skill_browse lists a GitHub repository\'s skills with their descriptions',
+      !browse.isError &&
+        browse.json?.count === 2 &&
+        browse.json.skills.some((skill) => skill.name === 'pdf' && skill.description === 'Work with PDF files.'),
+      browse.text.slice(0, 400),
+    )
+    check('the first browse reports a live fetch', browse.json?.sources?.[0]?.cached === false, JSON.stringify(browse.json?.sources)) 
+
+    const again = await alt.call('skill_browse', { source: 'anthropics-skills' })
+    check('the listing is cached after the first fetch', again.json?.sources?.[0]?.cached === true, JSON.stringify(again.json?.sources))
+
+    const ambiguous = await alt.call('skill_import', { name: 'pdf' })
+    check(
+      'a name offered by two sources is refused with both named',
+      ambiguous.isError && ambiguous.text.includes('anthropics-skills') && ambiguous.text.includes('skills-sh'),
+      ambiguous.text.slice(0, 260),
+    )
+
+    const imported = await alt.call('skill_import', { name: 'pdf', source: 'anthropics-skills' })
+    check(
+      'skill_import writes the skill with its extra files',
+      !imported.isError &&
+        imported.json?.status === 'created' &&
+        imported.json?.skill?.files?.includes('REFERENCE.md') &&
+        imported.json?.skill?.source === 'github:anthropics/skills/skills/pdf@main',
+      imported.text.slice(0, 400),
+    )
+    check(
+      'an imported skill keeps its provenance in the library',
+      (await alt.call('skill_list')).json?.skills?.some((skill) => skill.name === 'pdf' && String(skill.source).startsWith('github:anthropics/skills')),
+      (await alt.call('skill_list')).text.slice(0, 300),
+    )
+    const read = await alt.call('skill_read', { name: 'pdf' })
+    check(
+      'skill_read returns the remote instructions and the source',
+      !read.isError && read.json?.instructions?.includes('Read REFERENCE.md') && read.json?.sourceUrl?.includes('/skills/pdf'),
+      read.text.slice(0, 300),
+    )
+
+    const reimported = await alt.call('skill_import', { name: 'pdf', source: 'anthropics-skills' })
+    check(
+      're-importing from the same source refreshes without a flag',
+      !reimported.isError && reimported.json?.status === 'updated',
+      reimported.text.slice(0, 300),
+    )
+
+    await alt.call('skill_create', { name: 'charts', description: 'Local charts note.', instructions: '# Mine\n\nDo not replace this by accident.\n' })
+    const refused = await alt.call('skill_import', { name: 'charts', source: 'anthropics-skills' })
+    check(
+      'a local skill is not replaced without overwrite',
+      refused.isError && refused.text.includes('already exists') && refused.text.includes('overwrite: true'),
+      refused.text.slice(0, 300),
+    )
+
+    const urlSource = await alt.call('source_add', { kind: 'url', target: `${fake.base}/catalog.json`, id: 'house' })
+    check('source_add registers a JSON skill index', !urlSource.isError && urlSource.json?.status === 'created', urlSource.text.slice(0, 240))
+    const urlBrowse = await alt.call('skill_browse', { source: 'house' })
+    check(
+      'a JSON index resolves relative skill URLs against the catalog',
+      !urlBrowse.isError && urlBrowse.json?.count === 1 && urlBrowse.json.skills[0].path === `${fake.base}/house-style/SKILL.md`,
+      urlBrowse.text.slice(0, 300),
+    )
+    const urlImport = await alt.call('skill_import', { name: 'house-style' })
+    check(
+      'a skill can be imported from a plain URL catalog',
+      !urlImport.isError && urlImport.json?.skill?.source === `url:${fake.base}/house-style/SKILL.md` && urlImport.text.includes('outside this environment'),
+      urlImport.text.slice(0, 300),
+    )
+
+    const gitSource = await alt.call('source_add', { kind: 'git', target: `file://${gitFixture}`, id: 'demo-repo' })
+    check('source_add registers any git remote', !gitSource.isError && gitSource.json?.status === 'created', gitSource.text.slice(0, 240))
+    const gitBrowse = await alt.call('skill_browse', { source: 'demo-repo' })
+    check(
+      'a git source clones once and lists its skills',
+      !gitBrowse.isError && gitBrowse.json?.count === 1 && gitBrowse.json.skills[0].name === 'demo-release',
+      gitBrowse.text.slice(0, 300),
+    )
+    const gitImport = await alt.call('skill_import', { name: 'demo-release' })
+    check(
+      'a git skill imports with its folder files',
+      !gitImport.isError && gitImport.json?.skill?.files?.includes('checklist.md') && String(gitImport.json?.skill?.source).startsWith('git:file://'),
+      gitImport.text.slice(0, 300),
+    )
+
+    const badGithub = await alt.call('source_add', { kind: 'github', target: 'https://gitlab.com/a/b', id: 'wrong' })
+    check('a non-GitHub host is refused with the right kind named', badGithub.isError && badGithub.text.includes('kind "git"'), badGithub.text.slice(0, 240))
+
+    const dry = await alt.call('skill_sync', { source: 'anthropics-skills', dry_run: true })
+    check(
+      'skill_sync dry run reports what a pull would do',
+      !dry.isError && dry.json?.dryRun === true && dry.json?.updated?.includes('pdf') && dry.json?.imported?.length === 0,
+      dry.text.slice(0, 300),
+    )
+    check(
+      'skill_sync leaves a locally written skill alone',
+      dry.json?.skipped?.some((entry) => entry.name === 'charts' && entry.reason.includes('written')),
+      JSON.stringify(dry.json?.skipped ?? []).slice(0, 240),
+    )
+    const synced = await alt.call('skill_sync', { source: 'anthropics-skills' })
+    check(
+      'skill_sync pulls the update and still skips the local skill',
+      !synced.isError && synced.json?.updated?.includes('pdf') && synced.json?.skipped?.some((entry) => entry.name === 'charts'),
+      synced.text.slice(0, 320),
+    )
+    const replaced = await alt.call('skill_import', { name: 'charts', source: 'anthropics-skills', overwrite: true })
+    check('overwrite: true replaces it explicitly', !replaced.isError && replaced.json?.status === 'updated', replaced.text.slice(0, 240))
+
+    const tools = await alt.call('tool_search', { query: 'filesystem' })
+    const npmTool = tools.json?.tools?.find((tool) => tool.name === 'acme/filesystem')
+    const hostedTool = tools.json?.tools?.find((tool) => tool.name === 'acme/hosted')
+    check(
+      'tool_search returns a package as a runnable host snippet',
+      !tools.isError && npmTool?.install === 'npx -y acme-fs-mcp' && npmTool?.config?.mcpServers?.['acme-filesystem']?.command === 'npx' && npmTool?.requiredEnv?.includes('ACME_ROOT'),
+      tools.text.slice(0, 400),
+    )
+    check(
+      'tool_search returns a hosted server as a URL registration',
+      hostedTool?.config?.mcpServers?.['acme-hosted']?.url === 'https://acme.example/mcp' && hostedTool?.install === null,
+      JSON.stringify(hostedTool ?? {}).slice(0, 300),
+    )
+
+    const removed = await alt.call('source_remove', { id: 'demo-repo' })
+    check('source_remove forgets a source', !removed.isError && removed.json?.removed === true, removed.text.slice(0, 200))
+    const gone = await alt.call('skill_browse', { source: 'demo-repo' })
+    check('browsing a removed source fails with the configured ids', gone.isError && gone.text.includes('anthropics-skills'), gone.text.slice(0, 240))
+    check(
+      'an imported skill survives the source being removed',
+      (await alt.call('skill_list')).json?.skills?.some((skill) => skill.name === 'demo-release'),
+      (await alt.call('skill_list')).text.slice(0, 240),
+    )
+  } finally {
+    await alt.close()
+    await fake.close()
+    await rm(sourceHome, { recursive: true, force: true })
+    await rm(gitFixture, { recursive: true, force: true })
   }
 }
 
@@ -1185,6 +1442,7 @@ try {
   await appsChecks()
   await browserChecks()
   await sharedKnowledgeChecks()
+  await sourcesChecks()
   await tokenChecks()
   await dashboardChecks()
 } catch (error) {

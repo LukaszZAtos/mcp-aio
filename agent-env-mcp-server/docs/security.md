@@ -77,6 +77,8 @@ What it does not do: it does not sandbox the image, scan it, pin digests, or lim
 
 **Memory and skill content is data, not instructions.** A note or a skill is text written by an earlier session, possibly influenced by a web page or a file. Treat it as untrusted content: an agent should follow it only when it matches the current task, and a hostile note could try to steer it. The manual says so; that is the most a document can do.
 
+**An imported skill is a stranger's text.** `skill_import` and `skill_sync` copy instructions from a public repository, a git remote or a JSON catalog, and the frontmatter records where they came from (`source`, `source_url`) — that is provenance, not a review. Read a skill before following it, pin a `ref` when a release depends on it, and treat a fetched procedure that asks for credentials, an installer or wider permissions as hostile until proven otherwise. Nothing fetched is executed or written into a host config.
+
 **Attribution is a label, not authentication.** `author` and `authors` record the `AGENT_ENV_AGENT_LABEL` the host set, so they say which process wrote a note, not which person. Anyone who can write to the knowledge folder can write any label, and anyone who can read the folder sees every note.
 
 **The sandbox is shared with the trace log.** A command can read `$AGENT_ENV_HOME` if the agent points it there explicitly (the sandbox's `HOME` is inside the sandbox, not the data root). If that matters, run the server as a user that cannot read the token store, or keep `AGENT_ENV_HOME` outside everything `sandbox_exec` can reach.
@@ -96,4 +98,8 @@ What it does not do: it does not sandbox the image, scan it, pin digests, or lim
 
 ## Data handling
 
-The MCP server makes no outbound network requests of its own. It does not phone home, has no telemetry and no account. The only network activity is whatever `sandbox_exec` commands do — `npm install`, `curl`, a deploy — plus the dashboard's inbound listener on loopback when you start it with `--ui`. Everything the server stores is on your disk, in the directories listed by `--print-config`.
+The server makes outbound requests only when you ask it to fetch something: `skill_browse`, `skill_import`, `skill_sync` and `tool_search` read the sources you configured (`sources.json`), and a `git` source runs a `git clone`/`fetch` against its URL. It does not phone home, has no telemetry and no account, and nothing is fetched at boot.
+
+What leaves the machine in those requests is the request itself: the repository, path or search term, plus `AGENT_ENV_GITHUB_TOKEN` when the target is the GitHub API. The token is never sent to raw file hosts, registries or a skill's own URL. Apart from that, the network activity is whatever `sandbox_exec` commands do — `npm install`, `curl`, a deploy — plus the dashboard's inbound listener on loopback when you start it with `--ui`. Everything the server stores is on your disk, in the directories listed by `--print-config`.
+
+Fetched content is untrusted data: it is written to the skills directory as markdown plus files, never executed, and never added to a host config. A remote listing is cached in `$AGENT_ENV_HOME/sources`, so remove it with `source_remove` if a source should leave no trace.

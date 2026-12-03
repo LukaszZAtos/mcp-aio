@@ -20,9 +20,17 @@ src/
     engine.ts       headless browser: discovery, launch flags, dump-dom, screenshot, HTML -> text/links
   env/
     toolchain.ts    tool catalogue, version probes, required tools, install hints
+  sources/
+    types.ts        source kinds, catalog entries, MCP server records
+    github.ts       repository tree, raw reads, SKILL.md discovery, skill fetch
+    git.ts          shallow clone and update of any git remote, quoted argv only
+    index-catalog.ts one SKILL.md or a JSON index; skills.sh search and resolution
+    mcp.ts          MCP registry search, package/remote -> host-registration snippet
+    catalog.ts      dispatch per kind, cache policy, one-skill fetch
   store/
     memory.ts       MemoryStore: one JSON file per key, search, slug collisions, author/authors, per-key lock
-    skills.ts       SkillStore: one folder per skill, frontmatter parsing (author/authors), extra files, per-skill lock
+    skills.ts       SkillStore: one folder per skill, frontmatter parsing (author/authors, source/source_url), extra files, per-skill lock
+    sources.ts      SourceStore: source registry, defaults, cached listings, validation per kind
     traces.ts       TraceStore: append-only JSONL, serialised appends, retention, latency and token analysis, duplicate detection
     handovers.ts    HandoverStore: one JSON handover per session, locked merge on append
     tokens.ts       TokenStore: scoped tokens, SHA-256 at rest, verify/revoke
@@ -30,6 +38,7 @@ src/
   tools/
     memory.ts       memory_set/get/search/list/delete
     skills.ts       skill_create/list/read/delete
+    sources.ts      source_list/add/remove, skill_browse/import/sync, tool_search
     workspace.ts    fs_list/read/write/edit/grep/delete
     sandbox.ts      sandbox_exec/info/reset
     telemetry.ts    trace_record/query/analyze, usage_report, session ids
@@ -46,6 +55,7 @@ src/
     lock.ts         per-entry cross-process lock (atomic mkdir) for shared notes and skills
     context.ts      AgentContext: session id plus agent label, stamped on knowledge writes
     tokens.ts       output measurement: characters of tool text, estimated tokens (chars / 4)
+    http.ts         outbound fetch: timeout, size cap, status-specific hints
     exec.ts         spawn with timeout, process-group kill, output caps
     cmdline.ts      shared process runner: argv, timeouts, output caps, host environment
     docker.ts       Docker CLI runner (no shell), engine probe, hints
@@ -92,7 +102,7 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 3. Construct the six stores (directories already created).
 4. Build `McpServer` with `name`, `version` and `instructions` (the manual summary).
 5. Wrap `registerTool` for tracing, mint a session id and record `session-start`.
-6. Register 37 tools, 3 resources, 1 prompt.
+6. Register 44 tools, 3 resources, 1 prompt.
 7. Connect `StdioServerTransport`, print one line to stderr.
 8. On SIGINT/SIGTERM: record `session-end`, flush the trace queue, close the server, exit 0.
 
@@ -111,6 +121,8 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 **JSONL for traces.** One line per event appends in O(1) with no rewrite and no index; a killed process can lose at most a partial last line, which the reader skips. Appends go through a promise queue so two tools finishing together cannot interleave a line. Retention is enforced on read, which keeps writes cheap.
 
 **Hashed tokens in one JSON file.** A token is `aenv_<id>_<secret>`; the store keeps the id, label, scopes, a SHA-256 of the whole token, `uses` and `lastUsedAt`. Verification hashes the presented token and compares in constant time, so the file on disk is useless to an attacker. There is no session table and no cookie: every request presents the token, which is what a local console needs.
+
+**Remote catalogs are cached; an imported skill is copied.** A listing lives in `sources/<id>.json` for an hour, and a `git` source is a shallow clone under `sources/git/<id>`. An import copies the files into the skills directory and records the provenance in the frontmatter, so the library keeps working with the network down, and a later sync can still tell an update from a local edit.
 
 **Handovers keyed by session.** The session id is the filename, so a handover can be updated in place without deciding which one is current; `mode: "append"` merges lists and summary so a later, longer context can extend the note instead of replacing it.
 
@@ -142,9 +154,13 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 | Docker CLI instead of an SDK | Needs the CLI on PATH and its output format to stay stable | The user already has Docker; a CLI wrapper adds no dependency, inherits `DOCKER_HOST`, contexts and rootless setups, and works with `podman` |
 | Registry of apps in one JSON file | Docker remains the source of truth, so the file can drift | The console needs a URL, a name and an env file path that the container itself does not store; labels make the containers findable if the file is lost |
 | No caching | Re-reads after a write | Correct across sessions and external edits, which is the point of memory |
+| Remote listings cached for an hour | A source can be stale until the cache expires | Browsing a 20-skill repository otherwise costs 20 requests on every call; `refresh: true` and `max_age_minutes` make the trade explicit |
+| Imports are copies, not links | A pull is needed to pick up an upstream change | The library works offline, a local edit stays local, and the provenance in the frontmatter makes the difference visible |
 
 ## Extending
 
 To add a tool: create the handler in `src/tools/<group>.ts` using `server.registerTool(name, { title, description, inputSchema, annotations }, handler)`, add it to `TOOL_GROUPS` in `src/tools/env.ts`, call it from `index.ts`, and add a check to `scripts/smoke.mjs`. Tracing comes for free — the wrapper installed at boot covers every tool registered afterwards.
+
+To add a source kind: one module in `src/sources/` that returns `CatalogEntry[]` and one skill, plus a case in `src/sources/catalog.ts` and the dispatch in `src/store/sources.ts` for validation.
 
 To add an endpoint: a route in `src/ui/server.ts` (one `if` block, a scope check, a store call), the matching view in `src/ui/page.ts` and a check in the smoke suite.

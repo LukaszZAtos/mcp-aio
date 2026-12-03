@@ -32,6 +32,16 @@ Everything is an environment variable. Nothing else is read: no config file, no 
 | `AGENT_ENV_BROWSER_DIR` | `$AGENT_ENV_HOME/browser` | path | Where a screenshot goes when the tool call does not name a `path`. |
 | `AGENT_ENV_BROWSER_TIMEOUT_MS` | `30000` | 5000–120000 | How long one render or screenshot may take. |
 | `AGENT_ENV_REQUIRED_TOOLS` | `node` | comma list | Tools that must be available for `env_check` and `--check` to report `ok`. `browser` means the browser tools. Example: `node,npm,git,browser,docker`. |
+| `AGENT_ENV_SOURCES_FILE` | `$AGENT_ENV_HOME/sources.json` | path | Source registry: kind, target, path, ref, last sync and last error. |
+| `AGENT_ENV_SOURCES_CACHE_DIR` | `$AGENT_ENV_HOME/sources` | path | Cached listings (one JSON per source) and shallow git clones. |
+| `AGENT_ENV_GITHUB_API` | `https://api.github.com` | URL | GitHub API base; point it at GitHub Enterprise or a mirror. |
+| `AGENT_ENV_GITHUB_RAW` | `https://raw.githubusercontent.com` | URL | GitHub raw base, used for `SKILL.md` and the skill's files. |
+| `AGENT_ENV_GITHUB_TOKEN` | unset | string | Sent to the GitHub API only. Raises the limit from 60 to 5000 requests an hour and reaches private repositories. |
+| `AGENT_ENV_SKILLS_SH_API` | `https://skills.sh/api` | URL | skills.sh search base used by the `skills-sh` source kind. |
+| `AGENT_ENV_MCP_REGISTRY` | `https://registry.modelcontextprotocol.io` | URL | MCP registry base used by `tool_search`. |
+| `AGENT_ENV_FETCH_TIMEOUT_MS` | `30000` | 2000–120000 | Timeout for one outbound catalog request; a git clone gets three times this. |
+| `AGENT_ENV_SOURCE_MAX_SKILLS` | `200` | 1–2000 | How many skills one source may list. |
+| `AGENT_ENV_SOURCE_MAX_FILES` | `20` | 0–200 | How many extra files one imported skill may bring (200 KB each, 2 MB per skill). |
 
 The browser subprocess inherits `LD_LIBRARY_PATH`, `FONTCONFIG_PATH`, `FONTCONFIG_FILE`, `XDG_DATA_DIRS`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` from the host, which is what makes a no-root Chromium work: unpack its libraries, export `LD_LIBRARY_PATH`, and the server passes it on.
 
@@ -89,6 +99,9 @@ $AGENT_ENV_HOME/
   apps.json                     # hosted apps: image, ports, URL, environment variable names
   apps/preview.env              # environment for one app, mode 0600
   tokens.json                    # {version, tokens: [{id, label, role, scopes, prefix, hash, …}]}
+  sources.json                   # {version, sources: [{id, kind, target, path, ref, lastSyncAt, lastError}]}
+  sources/anthropics-skills.json # cached listing of one source, refreshed after 60 minutes
+  sources/git/acme-gitlab/repo/  # shallow clone of a git source, updated on each refresh
 ```
 
 `$AGENT_ENV_WORKSPACE_DIR` is your code, untouched otherwise. The sandbox never writes into the workspace unless a command asks it to with an explicit path.
@@ -124,6 +137,15 @@ updated: 2026-01-01T00:00:00.000Z
 ```
 
 Extra files passed to `skill_create` are written next to `SKILL.md` and listed by `skill_read`.
+
+An imported skill carries two more fields, written by `skill_import` / `skill_sync` and returned by `skill_list` and `skill_read`:
+
+```markdown
+source: github:anthropics/skills/skills/pdf@main
+source_url: https://github.com/anthropics/skills/tree/main/skills/pdf
+```
+
+`source` is the provenance: re-importing the same value replaces the skill, anything else needs `overwrite: true`. See [Imported skills and tools](sources.md).
 
 ### Trace event format
 
