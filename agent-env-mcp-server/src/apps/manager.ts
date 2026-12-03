@@ -396,7 +396,20 @@ export class AppsManager {
         : await this.docker(['compose', '--project-name', record.project, '--file', record.composeFile ?? 'compose.yaml', action], 60_000)
     if (outcome.code !== 0) throw new Error(`docker ${action} failed: ${failureText(outcome)}`)
     const status = await this.status(record)
-    const updated = (await this.store.patch(record.name, { status, lastError: status === 'running' ? null : record.lastError })) ?? record
+    const patch: Partial<Pick<AppRecord, 'status' | 'lastError' | 'url' | 'port'>> = {
+      status,
+      lastError: status === 'running' ? null : record.lastError,
+    }
+    // A host port Docker picked is assigned when the container starts, so a
+    // start can move it. Re-read it, or the reported URL is a dead link.
+    if (status === 'running') {
+      const current = await this.currentPort(record)
+      if (current) {
+        patch.port = current
+        patch.url = this.url(record.bind, current.host)
+      }
+    }
+    const updated = (await this.store.patch(record.name, patch)) ?? record
     return { app: view(updated), output: [outcome.stdout, outcome.stderr].filter(Boolean).join('\n').trim() }
   }
 
@@ -432,6 +445,12 @@ export class AppsManager {
       throw new Error(`No app named "${slug}".${known}`)
     }
     return record
+  }
+
+  private async currentPort(record: AppRecord): Promise<{ container: number; host: number | null } | null> {
+    if (record.mode === 'compose') return this.composePort(record)
+    if (!record.port) return null
+    return { container: record.port.container, host: await this.publishedPort(record.container, record.port.container) }
   }
 
   private async composePort(record: AppRecord): Promise<{ container: number; host: number } | null> {

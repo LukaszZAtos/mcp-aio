@@ -19,6 +19,15 @@ npm run verify:hosting -- --docs-only   # only re-read the docs: no Docker, no c
 npm run verify:hosting -- --keep        # keep the temporary home and print where it is
 ```
 
+The image the fixtures use is `nginx:alpine` by default, and it is used as the base of the Dockerfile and as the `image` for the mounted and compose apps. A runner that cannot reach a registry, or cannot extract registry images at all, can point the same checks at its own image:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `VERIFY_IMAGE` | `nginx:alpine` | image for the build, the read-only mount and the compose project |
+| `VERIFY_WEBROOT` | `/usr/share/nginx/html` | directory inside that image the page is copied to and mounted at |
+
+If the image is already on the machine it is used as it is, without a pull; otherwise Docker pulls it.
+
 | Exit code | Meaning |
 | --- | --- |
 | `0` | every check passed: the documented behaviour is what this machine does |
@@ -31,7 +40,7 @@ npm run verify:hosting -- --keep        # keep the temporary home and print wher
 
 - Creates a temporary `AGENT_ENV_HOME` and workspace under the OS temp directory — real memory, skills and apps are never read or written — and starts the built server over stdio as `AGENT_ENV_AGENT_LABEL=verify-hosting`. `AGENT_ENV_PUBLIC_HOST` is set to `verify.local` so the `0.0.0.0` URL can be checked.
 - Writes a two-line Dockerfile, a static page, a compose file and a folder without a Dockerfile.
-- Pulls `nginx:alpine` once (network needed), builds one image, brings one compose project up.
+- Uses the fixture image (`nginx:alpine`, or `VERIFY_IMAGE`): builds one image from it, runs it with a read-only mount, and brings one compose project up. An image that is already present is used without a pull.
 - Lets Docker pick its host ports; the single pinned port is taken from the OS first, so it cannot collide with something already running.
 - Removes every app it created, the compose project and the temporary home in a `finally`, so a failed check still cleans up. `--keep` leaves the folder for inspection.
 
@@ -43,12 +52,32 @@ npm run verify:hosting -- --keep        # keep the temporary home and print wher
 | A container port alone (`port: "3000"` in the guide) publishes a Docker-chosen host port, `host:container` pins the host port, no port means `url: null`, `bind: "0.0.0.0"` builds the URL from `AGENT_ENV_PUBLIC_HOST` | [Ports and the URL](apps.md#ports-and-the-url) |
 | `health_path` reports the real status — `200` ok, `404` not ok — and a failing health check leaves the container running | [Ports and the URL](apps.md#ports-and-the-url) |
 | Env vars reach the container from a `0600` file while `apps.json` keeps only their names; a read-only workspace mount is what gets served | [Environment, data and mounts](apps.md#environment-data-and-mounts) |
-| `app_logs` shows the requests that were made; `stop` makes the URL stop answering, `start` answers on the same URL, `restart` comes back; `unless-stopped` and the `agent-env.managed=1`/`agent-env.app=<name>` labels are on the real container; a container removed by hand reads `missing` | [Managing](apps.md#managing), [The registry](apps.md#the-registry) |
-| A compose file comes up as `agent-env-<name>`, its URL is the port the file publishes, and stop/start/remove work through the same calls | [Compose](apps.md#compose) |
+| `app_logs` shows the requests that were made; `stop` makes the URL stop answering, and `start`/`restart` answer on the URL `app_control` returns (Docker assigns a new unpinned host port); `unless-stopped` and the `agent-env.managed=1`/`agent-env.app=<name>` labels are on the real container; a container removed by hand reads `missing` | [Managing](apps.md#managing), [The registry](apps.md#the-registry) |
+| A compose file comes up as `agent-env-<name>`, its URL is the port the file publishes, and stop/start/remove work through the same calls, with `start` reporting the URL it answers on then | [Compose](apps.md#compose) |
 | `apps.json` has the documented fields and `app_remove` cleans up, leaving no `agent-env-verify-*` container behind | [The registry](apps.md#the-registry) |
 | An invalid port, a project path escaping the workspace and a folder without a Dockerfile are refused before Docker runs | [Tool reference](tools.md#app_deploy) |
 
 Every line printed carries the `docs/…md#anchor` it was checked against, so a pass says which paragraph is now verified on this machine.
+
+## Verified on
+
+The green run behind this page was made on 2026-12-03 in a sandboxed VM with no Docker installed and no root, so the daemon was brought up by hand first:
+
+| What | Value |
+| --- | --- |
+| Docker Engine | 27.4.0, static `dockerd` and `docker` from download.docker.com, storage driver `vfs` |
+| containerd / runc | 1.7.24 / 1.2.2 |
+| Docker Compose | v2.29.7 (CLI plugin) |
+| Kernel and namespaces | Ubuntu 24.04 userspace on kernel `4.19.0-gvisor`; one unprivileged user namespace (login user → root) with private mount and network namespaces, `iptables` disabled, ports published by Docker's userland proxy |
+| Result | `58 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 9/9; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
+
+Before the suite ran, `docker run --rm hello-world` succeeded on that daemon, so the engine was proven before the checks started. Three things the kernel forces had to be worked around in the daemon's setup, and none of them touched the server:
+
+- its cgroup v1 tree is mounted read-only and it has no cgroup namespace, so `runc` cannot create cgroups: the daemon ran with a small `runc` adapter that pre-creates the cgroup files it writes (in a private `tmpfs` over `/sys/fs/cgroup`) and removes them again on delete;
+- `devpts` cannot be mounted `newinstance`, and `devpts`/`mqueue` mounts inside a container fail, so that adapter replaces them with `tmpfs`;
+- only one uid/gid is mapped, and images with other owners (nginx's `/etc/shadow` is group `42`, busybox's `/home` is `65534`) cannot be extracted at all (`lchown … invalid argument`). The run therefore used `VERIFY_IMAGE=agent-env-verify-base:local` with `VERIFY_WEBROOT=/www`: a 1 MB image built from `scratch` around a static file server. Every assertion ran as written — only the fixture image differs from the `nginx:alpine` default.
+
+A normal machine needs none of this: install Docker, `npm run build`, `npm run verify:hosting`.
 
 ## Reading a failure
 
@@ -71,6 +100,7 @@ The check reads `docs/apps.md`, `docs/tools.md` and this page before it runs Doc
 ## Limits
 
 - Needs the Docker CLI on `PATH` (or `AGENT_ENV_DOCKER`, including values like `"sudo docker"` or `"podman"`) and a POSIX shell for the `docker` calls it makes directly, so Linux, macOS or WSL — not a native Windows shell.
-- Pulls `nginx:alpine` once, so the first run needs network and about 20 MB.
+- With the default image, the first run needs network for about 20 MB of `nginx:alpine`; with `VERIFY_IMAGE` set to a local image, no registry is contacted.
+- A daemon whose user namespace maps a single uid cannot extract images that contain other owners; build one from `scratch` (as the run above did) and pass it as `VERIFY_IMAGE`.
 - Publishes on loopback only: TLS, domains and reverse proxies are out of scope because the server does not do them ([What it does not do](apps.md#what-it-does-not-do)).
 - It checks the tool calls, not the console's **Apps** tab or `/api/apps`; those read the same registry the checks write, and the dashboard itself is covered by `npm test`.

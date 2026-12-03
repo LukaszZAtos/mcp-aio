@@ -174,7 +174,7 @@ Returns: JSON {app, logs}. Logs are the container's stdout and stderr together, 
 
 Args:
   - name (string): the app name.
-  - action ("start" | "stop" | "restart"): what to do. A stopped app keeps its environment file and volumes, so start brings it back unchanged.
+  - action ("start" | "stop" | "restart"): what to do. A stopped app keeps its environment file and volumes, so start brings it back unchanged. A host port Docker picked is assigned at start, so the returned app carries the port and URL it has now.
 
 Returns: JSON {app, output}. app.status is re-read from Docker after the action.`,
       inputSchema: z.object({

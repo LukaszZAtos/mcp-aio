@@ -570,7 +570,7 @@ R: no · D: no · I: yes · O: yes
 | `name` | string, 1–60 | yes |
 | `action` | `"start"` \| `"stop"` \| `"restart"` | yes |
 
-Returns `{app, output}` with the status re-read afterwards. The container, its environment file and its volumes are kept.
+Returns `{app, output}` with the status re-read afterwards. The container, its environment file and its volumes are kept. A host port Docker picked is assigned at start, so `app.url` and `app.port` are re-read after `start` and `restart`.
 
 ### `app_remove`
 

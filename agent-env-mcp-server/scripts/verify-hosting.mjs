@@ -49,7 +49,7 @@ const DOC_CLAIMS = [
   { doc: 'apps.md#quick-start', phrases: ['`project` is resolved inside `AGENT_ENV_WORKSPACE_DIR`', 'needs a `Dockerfile`'] },
   {
     doc: 'apps.md#ports-and-the-url',
-    phrases: ['Docker picks a free host port', 'AGENT_ENV_PUBLIC_HOST', 'nothing is published', 'does not delete a running container'],
+    phrases: ['Docker picks a free host port', 'AGENT_ENV_PUBLIC_HOST', 'nothing is published', 'does not delete a running container', 'can change after'],
   },
   {
     doc: 'apps.md#environment-data-and-mounts',
@@ -200,14 +200,32 @@ async function call(name, args = {}) {
 }
 
 const MARKER = 'agent-env hosting check'
+// The image the fixtures run. The default is the documented example; a runner
+// that cannot use registry images (air-gapped, or a sandbox whose uid mapping
+// cannot extract them) can point both at a small local image that serves files
+// from VERIFY_WEBROOT and logs requests.
+const baseImage = process.env.VERIFY_IMAGE?.trim() || 'nginx:alpine'
+const webRoot = process.env.VERIFY_WEBROOT?.trim() || '/usr/share/nginx/html'
 
 async function prepareWorkspace(workspace) {
   await mkdir(join(workspace, 'site'), { recursive: true })
   await writeFile(join(workspace, 'site', 'index.html'), `<!doctype html><title>verify</title><h1>${MARKER}</h1>\n`, 'utf8')
-  await writeFile(join(workspace, 'site', 'Dockerfile'), 'FROM nginx:alpine\nCOPY index.html /usr/share/nginx/html/index.html\n', 'utf8')
+  await writeFile(join(workspace, 'site', 'Dockerfile'), `FROM ${baseImage}\nCOPY index.html ${webRoot}/index.html\n`, 'utf8')
   await mkdir(join(workspace, 'empty'), { recursive: true })
   await writeFile(join(workspace, 'empty', 'README.md'), 'No Dockerfile here.\n', 'utf8')
-  await writeFile(join(workspace, 'compose.yaml'), 'services:\n  web:\n    image: nginx:alpine\n    ports:\n      - "80"\n', 'utf8')
+  await writeFile(
+    join(workspace, 'compose.yaml'),
+    `services:\n  web:\n    image: ${baseImage}\n    ports:\n      - "80"\n    volumes:\n      - ./site:${webRoot}:ro\n`,
+    'utf8',
+  )
+}
+
+async function readJson(file) {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'))
+  } catch {
+    return null
+  }
 }
 
 async function cleanup() {
@@ -241,8 +259,10 @@ async function main() {
     return results.failed ? 1 : 0
   }
 
-  const engine = dockerTry(['info', '--format', '{{.ServerVersion}}'], 30_000)
-  if (!engine.ok) {
+  // `docker info --format` exits 0 even when no daemon answers, so the gate asks
+  // for the server version, which the CLI only prints when it reached one.
+  const engine = dockerTry(['version', '--format', '{{.Server.Version}}'], 30_000)
+  if (!engine.ok || !engine.out) {
     console.log('skip Docker is not reachable — this check needs a daemon, so nothing was run.\n')
     console.log(`  The Docker CLI (${dockerBin}) answered:\n  ${short(engine.out, 400)}\n`)
     console.log('  Start the engine (Docker Desktop, or `sudo systemctl start docker`), make sure this user can use it,')
@@ -262,10 +282,21 @@ async function main() {
   const composeAvailable = compose.ok
   if (!composeAvailable) skip('compose project checks', 'apps.md#compose', 'the docker compose plugin is not installed')
 
+  // An image that is already on the machine is used as it is: pulling it would
+  // need a registry and could replace what the runner prepared.
+  const localImage = dockerTry(['image', 'inspect', '--format', '{{.Id}}', baseImage], 30_000)
+  const imagePull = !localImage.ok
+  check(
+    `the fixture image is ${imagePull ? 'pulled from the registry' : 'already on this machine'}`,
+    'apps.md#ports-and-the-url',
+    true,
+    null,
+  )
+
   home = await mkdtemp(join(tmpdir(), 'agent-env-hosting-'))
   const workspace = join(home, 'workspace')
   await prepareWorkspace(workspace)
-  console.log(`\nTemporary home: ${home}\nDocker CLI: ${dockerBin}\n`)
+  console.log(`\nTemporary home: ${home}\nDocker CLI: ${dockerBin}\nFixture image: ${baseImage} (webroot ${webRoot})\n`)
 
   transport = new StdioClientTransport({
     command: process.execPath,
@@ -362,22 +393,44 @@ async function main() {
   check('a stopped app stops answering on its URL', 'apps.md#managing', down.status === null, `${down.status} ${down.error ?? ''}`)
   const started = await call('app_control', { name: 'verify-site', action: 'start' })
   check('app_control starts it again', 'apps.md#managing', !started.isError && started.json?.app?.status === 'running', started.text)
-  const back = await waitForHttp(siteUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
-  check('the started app answers on the same URL', 'apps.md#managing', back.status === 200, `${back.status} ${back.error ?? ''}`)
+  // Docker assigns an unpinned host port at start, so the URL to open is the
+  // one the control result reports, not the one the deploy returned.
+  const startedUrl = started.json?.app?.url ?? ''
+  check(
+    'app_control reports the URL the app has now',
+    'apps.md#ports-and-the-url',
+    /^http:\/\/127\.0\.0\.1:\d+$/.test(startedUrl),
+    `${JSON.stringify(startedUrl)} ${JSON.stringify(stopped.json?.app?.url)}`,
+  )
+  const back = await waitForHttp(startedUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
+  check('the started app answers on the URL app_control returned', 'apps.md#managing', back.status === 200, `${back.status} ${back.error ?? ''}`)
+  const listedAfterStart = await call('app_list')
+  const afterStartUrl = listedAfterStart.json?.apps?.find((app) => app.name === 'verify-site')?.url
+  check('app_list reports the same current URL', 'apps.md#managing', afterStartUrl === startedUrl, `${JSON.stringify(afterStartUrl)} vs ${JSON.stringify(startedUrl)}`)
   const restarted = await call('app_control', { name: 'verify-site', action: 'restart' })
   check('app_control restarts it', 'apps.md#managing', !restarted.isError && restarted.json?.app?.status === 'running', restarted.text)
-  const afterRestart = await waitForHttp(siteUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
-  check('the restarted app answers again', 'apps.md#managing', afterRestart.status === 200, `${afterRestart.status} ${afterRestart.error ?? ''}`)
+  const restartedUrl = restarted.json?.app?.url ?? ''
+  const afterRestart = await waitForHttp(restartedUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
+  check(
+    'the restarted app answers on the URL app_control returned',
+    'apps.md#managing',
+    afterRestart.status === 200,
+    `${JSON.stringify(restartedUrl)} ${afterRestart.status} ${afterRestart.error ?? ''}`,
+  )
 
   // 6. The registry has the documented fields, and nothing else is required.
-  const registry = JSON.parse(await readFile(join(home, 'apps.json'), 'utf8'))
-  const siteRecord = registry.apps?.find((app) => app.name === 'verify-site')
+  const registry = await readJson(join(home, 'apps.json'))
+  const siteRecord = registry?.apps?.find((app) => app.name === 'verify-site')
   const documentedFields = ['name', 'mode', 'image', 'container', 'url', 'bind', 'port', 'envFile', 'envNames', 'mounts', 'restartPolicy', 'status', 'lastError']
   check(
-    'apps.json holds the documented fields for the app',
+    'apps.json holds the documented fields for the app, with its current URL',
     'apps.md#the-registry',
-    registry.version === 1 && siteRecord && documentedFields.every((field) => field in siteRecord) && siteRecord.url === siteUrl,
-    JSON.stringify(siteRecord ?? {}),
+    registry.version === 1 &&
+      siteRecord &&
+      documentedFields.every((field) => field in siteRecord) &&
+      siteRecord.url === restartedUrl &&
+      siteRecord.port?.host === Number(new URL(restartedUrl).port),
+    registry ? JSON.stringify(siteRecord ?? {}) : `no registry at ${join(home, 'apps.json')}`,
   )
 
   // 7. A container deleted by hand reads `missing`, and app_remove clears it.
@@ -394,10 +447,11 @@ async function main() {
   created.add('verify-mounted')
   const mounted = await call('app_deploy', {
     name: 'verify-mounted',
-    image: 'nginx:alpine',
+    image: baseImage,
     port: `${pinnedPort}:80`,
+    pull: imagePull,
     env: { VERIFY_TOKEN: 'verify-env-value-not-in-registry' },
-    binds: [{ source: 'site', target: '/usr/share/nginx/html', readonly: true }],
+    binds: [{ source: 'site', target: webRoot, readonly: true }],
   })
   check(
     'an existing image runs with the pinned host port',
@@ -421,8 +475,8 @@ async function main() {
   if (process.platform === 'win32') skip('the env file is 0600', 'apps.md#environment-data-and-mounts', 'POSIX file modes do not exist on Windows')
   else check('the env file is written 0600', 'apps.md#environment-data-and-mounts', (envMode & 0o777) === 0o600, (envMode & 0o777).toString(8))
 
-  const envRegistry = JSON.parse(await readFile(join(home, 'apps.json'), 'utf8'))
-  const envRecord = envRegistry.apps?.find((app) => app.name === 'verify-mounted')
+  const envRegistry = await readJson(join(home, 'apps.json'))
+  const envRecord = envRegistry?.apps?.find((app) => app.name === 'verify-mounted')
   check(
     'the registry records env names and never their values',
     'apps.md#environment-data-and-mounts',
@@ -438,7 +492,7 @@ async function main() {
   )
 
   // 9. bind: "0.0.0.0" puts AGENT_ENV_PUBLIC_HOST in the URL.
-  const exposed = await call('app_deploy', { name: 'verify-mounted', image: 'nginx:alpine', port: '80', bind: '0.0.0.0', pull: false })
+  const exposed = await call('app_deploy', { name: 'verify-mounted', image: baseImage, port: '80', bind: '0.0.0.0', pull: false })
   const exposedUrl = exposed.json?.url ?? ''
   check(
     'bind 0.0.0.0 builds the URL from AGENT_ENV_PUBLIC_HOST',
@@ -451,7 +505,7 @@ async function main() {
 
   // 10. No port: running, url null.
   created.add('verify-noport')
-  const noPort = await call('app_deploy', { name: 'verify-noport', image: 'nginx:alpine', pull: false })
+  const noPort = await call('app_deploy', { name: 'verify-noport', image: baseImage, pull: false })
   check(
     'no port means a running app with no URL',
     'apps.md#ports-and-the-url',
@@ -463,7 +517,7 @@ async function main() {
   created.add('verify-health')
   const badHealth = await call('app_deploy', {
     name: 'verify-health',
-    image: 'nginx:alpine',
+    image: baseImage,
     port: '80',
     health_path: '/missing',
     wait_ms: 10_000,
@@ -498,7 +552,7 @@ async function main() {
         /^http:\/\/127\.0\.0\.1:\d+$/.test(stack.json?.url ?? ''),
       stack.text,
     )
-    const stackPage = await waitForHttp(stack.json?.url, (answer) => answer.status === 200 && /Welcome to nginx/i.test(answer.body))
+    const stackPage = await waitForHttp(stack.json?.url, (answer) => answer.status === 200 && answer.body.includes(MARKER))
     check('the URL is the port the compose file publishes', 'apps.md#compose', stackPage.status === 200, `${stackPage.status} ${stackPage.error ?? ''}`)
     const composePs = dockerTry(
       ['ps', '--filter', 'label=com.docker.compose.project=agent-env-verify-stack', '--format', '{{.Names}}'],
@@ -509,7 +563,9 @@ async function main() {
     check('a compose project stops through the same call', 'apps.md#compose', !stackStopped.isError && stackStopped.json?.app?.status === 'stopped', stackStopped.text)
     const stackStarted = await call('app_control', { name: 'verify-stack', action: 'start' })
     check('and starts again', 'apps.md#compose', !stackStarted.isError && stackStarted.json?.app?.status === 'running', stackStarted.text)
-    const stackBack = await waitForHttp(stack.json?.url, (answer) => answer.status === 200, 25_000)
+    const stackStartedUrl = stackStarted.json?.app?.url ?? ''
+    check('a compose start reports the URL it answers on now', 'apps.md#compose', /^http:\/\/127\.0\.0\.1:\d+$/.test(stackStartedUrl), stackStartedUrl)
+    const stackBack = await waitForHttp(stackStartedUrl, (answer) => answer.status === 200, 25_000)
     check('the compose URL answers after the restart', 'apps.md#compose', stackBack.status === 200, `${stackBack.status} ${stackBack.error ?? ''}`)
     const stackRemoved = await call('app_remove', { name: 'verify-stack', confirm: true, volumes: true })
     created.delete('verify-stack')
