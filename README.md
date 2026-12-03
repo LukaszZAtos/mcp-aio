@@ -58,3 +58,4 @@ troubleshooting.
 
 `deploy.json` already points at the build output. After `bun run build`, deploy
 it with the `sites_deploy` tool (or the Sites API) from this directory.
+# mcp-aio
