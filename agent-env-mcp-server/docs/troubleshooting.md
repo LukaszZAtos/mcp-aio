@@ -202,7 +202,7 @@ A cached listing keeps answering while a source is down; `refresh: true` forces 
 
 ```sh
 npm run typecheck
-npm test        # build + 179 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge, imports and the first-run path
+npm test        # build + 260 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge, imports and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory.

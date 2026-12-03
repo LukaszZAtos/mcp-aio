@@ -251,7 +251,10 @@ ul.plain li { margin-bottom: 3px; }
     return Math.round(n / 1000) + 'k';
   }
 
-  function plural(count, word) { return count + ' ' + word + (Number(count) === 1 ? '' : 's'); }
+  function plural(count, word) {
+    if (Number(count) === 1) return count + ' ' + word;
+    return count + ' ' + (/[^aeiou]y$/.test(word) ? word.slice(0, -1) + 'ies' : word + 's');
+  }
 
   function shortId(id) { return id ? String(id).slice(0, 10) : '—'; }
 
@@ -920,11 +923,19 @@ ul.plain li { margin-bottom: 3px; }
       (browse.cached ? ' · cached ' + esc(fmtTime(browse.fetchedAt)) : ' · fetched now') + '</div>';
     if (state.sourceImport) {
       var imported = state.sourceImport;
-      html += '<section class="reveal" style="margin:10px 0"><div><b>Imported ' + esc(imported.skill.name) + '</b> <span class="dim">' + esc(imported.status) + '</span></div>' +
-        '<div class="mono-small">source: ' + esc(imported.skill.source || '—') + '</div>' +
-        '<div class="mono-small">source_url: ' + esc(imported.skill.sourceUrl || '—') + '</div>' +
-        '<div class="mono-small">files: ' + esc((imported.skill.files || []).join(', ') || '(none)') + '</div>' +
-        '<button type="button" class="primary" data-action="show-skill" data-name="' + esc(imported.skill.slug) + '">open in Skills</button></section>';
+      if (imported.error) {
+        html += '<section class="card bad" style="margin:10px 0"><div><b>Could not import ' + esc(imported.name || 'that skill') + '</b></div>' +
+          '<div class="mono-small">' + esc(imported.error) + '</div>' +
+          (imported.conflict
+            ? '<button type="button" class="primary" data-action="import-skill" data-source="' + esc(imported.source) + '" data-name="' + esc(imported.name) + '" data-path="' + esc(imported.path) + '" data-overwrite="1">replace it</button>'
+            : '') + '</section>';
+      } else {
+        html += '<section class="reveal" style="margin:10px 0"><div><b>Imported ' + esc(imported.skill.name) + '</b> <span class="dim">' + esc(imported.status) + '</span></div>' +
+          '<div class="mono-small">source: ' + esc(imported.skill.source || '—') + '</div>' +
+          '<div class="mono-small">source_url: ' + esc(imported.skill.sourceUrl || '—') + '</div>' +
+          '<div class="mono-small">files: ' + esc((imported.skill.files || []).join(', ') || '(none)') + '</div>' +
+          '<button type="button" class="primary" data-action="show-skill" data-name="' + esc(imported.skill.slug) + '">open in Skills</button></section>';
+      }
     }
     html += '<input id="source-filter" placeholder="filter these skills" autocomplete="off" style="margin:8px 0">';
     html += '<table><thead><tr><th>skill</th><th class="narrow-hide">description</th><th>files</th><th></th></tr></thead><tbody id="source-entries">';
@@ -1056,10 +1067,28 @@ ul.plain li { margin-bottom: 3px; }
       var importSource = target.getAttribute('data-source');
       var importName = target.getAttribute('data-name');
       var importPath = target.getAttribute('data-path');
+      var importOverwrite = target.getAttribute('data-overwrite') === '1';
       target.disabled = true;
-      api('/api/sources/' + encodeURIComponent(importSource) + '/import', { method: 'POST', body: { name: importName, path: importPath } })
+      api('/api/sources/' + encodeURIComponent(importSource) + '/import', {
+        method: 'POST',
+        body: { name: importName, path: importPath, overwrite: importOverwrite }
+      })
         .then(function (result) { state.sourceImport = result; toast('Imported ' + result.skill.name); render(); })
-        .catch(function (error) { toast(error.message, true); target.disabled = false; });
+        .catch(function (error) {
+          // Kept on the page, not only in the toast: the reason stays readable
+          // and a conflict offers the one action that resolves it. The API
+          // names its flag in the message; here the button is that flag.
+          var conflict = /already exists/.test(error.message);
+          state.sourceImport = {
+            name: importName,
+            path: importPath,
+            source: importSource,
+            conflict: conflict,
+            error: conflict ? error.message.replace(/\s*Pass overwrite to replace it\.?$/, '') : error.message
+          };
+          toast(error.message, true);
+          render();
+        });
       return;
     }
     if (action === 'show-skill') {

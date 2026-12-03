@@ -801,6 +801,53 @@ async function sourcesChecks() {
           extra.isFile(),
         `${importedUi.status} ${importedJson?.skill?.source}`,
       )
+
+      // A skill that came from somewhere else is a message with one way
+      // forward - the console renders it and offers replace, which is the same
+      // call with overwrite.
+      const skillFile = join(sourceHome, 'skills', 'pdf', 'SKILL.md')
+      await writeFile(skillFile, (await readFile(skillFile, 'utf8')).replace(/^source:.*$/m, 'source: written-elsewhere'))
+      const conflict = await fetch(`${base}/api/sources/anthropics-skills/import`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'pdf' }),
+      })
+      const conflictJson = await conflict.json()
+      check(
+        'a conflicting import answers 409 with the reason and the way out',
+        conflict.status === 409 && /already exists/.test(conflictJson.error) && /overwrite/.test(conflictJson.error),
+        `${conflict.status} ${conflictJson.error}`,
+      )
+
+      const replaced = await fetch(`${base}/api/sources/anthropics-skills/import`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'pdf', overwrite: true }),
+      })
+      const replacedJson = await replaced.json()
+      check(
+        'replace rewrites the skill from the source',
+        replaced.status === 200 &&
+          replacedJson.status === 'updated' &&
+          String(replacedJson.skill?.source).startsWith('github:'),
+        `${replaced.status} ${replacedJson?.status} ${replacedJson?.skill?.source}`,
+      )
+
+      // The page is the only consumer of these response fields; a removed one
+      // would render "undefined" instead of failing a request.
+      const pageHtml = await (await fetch(`${base}/`)).text()
+      check(
+        'the page reads the fields the browse response has and none that were removed',
+        pageHtml.includes('browse.count') &&
+          pageHtml.includes('browse.source || browse.id') &&
+          pageHtml.includes('imported.error') &&
+          pageHtml.includes('data-overwrite="1"') &&
+          pageHtml.includes('id="source-filter"') &&
+          pageHtml.includes('data-entry=') &&
+          !pageHtml.includes('browse.total') &&
+          !pageHtml.includes('browse.truncated'),
+        'page.ts field references',
+      )
     } finally {
       await stopChild(ui)
     }

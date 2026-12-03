@@ -119,6 +119,8 @@ The **Sources** tab does the same two steps with a mouse, against the same HTTP 
 2. Press **browse** on a source. GitHub, git and URL sources list everything they hold; `skills.sh` needs a search term in the box above the table.
 3. Filter the listing, then press **import** next to a skill. The panel shows the status, `source`, `source_url` and the files that came with it, and **open in Skills** jumps to the new folder.
 
+A skill that already exists from another origin — or was written here — is not replaced. The panel says why and offers **replace it**, which repeats the import with `overwrite`; nothing is overwritten until that button is pressed. Any other failure (a source that cannot be read, a name that is no longer in the catalog) stays in the same panel as the reason, so a failed import never looks like a button that did nothing.
+
 The panel is a thin client for `POST /api/sources/{id}/browse` and `POST /api/sources/{id}/import`. Browsing needs `memory:read` (it caches the listing), importing needs `admin` - an agent token can read the catalog but not write to the skill library.
 
 ## Keep them up to date
