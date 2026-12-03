@@ -1131,6 +1131,135 @@ async function browserChecks() {
   }
 }
 
+/** A local page, a JSON endpoint, a binary body and a 404: everything web_fetch must classify. */
+async function setupWebFixture() {
+  const server = createServer((req, res) => {
+    if (req.url === '/page') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(
+        '<!doctype html><html><head><title>Fetched &amp; parsed</title><style>.x{color:red}</style></head><body>' +
+          '<script>shouldNotAppear()</script><h1>Reading the web</h1><p>Plain text with &amp; an entity.</p>' +
+          '<ul><li>first item</li><li>second item</li></ul>' +
+          '<a href="/docs/guide">Guide</a> <a href="https://example.com/x">Example</a> <a href="#top">Top</a>' +
+          '</body></html>',
+      )
+      return
+    }
+    if (req.url === '/data') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true, items: [1, 2] }))
+      return
+    }
+    if (req.url === '/image') {
+      res.writeHead(200, { 'content-type': 'image/png' })
+      res.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+      return
+    }
+    res.writeHead(404, { 'content-type': 'text/html' })
+    res.end('<html><head><title>Missing</title></head><body><p>No such page</p></body></html>')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${server.address().port}`
+  return { base, close: () => new Promise((resolve) => server.close(resolve)) }
+}
+
+/** Reading a page without a browser: the cheap default for docs, APIs and error pages. */
+async function webChecks() {
+  const fixture = await setupWebFixture()
+  const alt = await openAlt({})
+  try {
+    const page = await alt.call('web_fetch', { url: `${fixture.base}/page` })
+    check(
+      'web_fetch turns an HTML page into text with its title',
+      !page.isError && page.json?.title === 'Fetched & parsed' && page.json?.text?.includes('Reading the web'),
+      page.text.slice(0, 400),
+    )
+    check(
+      'web_fetch drops scripts and styles and decodes entities',
+      !page.isError && !page.json?.text?.includes('shouldNotAppear') && !page.json?.text?.includes('color:red') && page.json?.text?.includes('Plain text with & an entity.'),
+      page.json?.text?.slice(0, 300),
+    )
+    const hrefs = (page.json?.links ?? []).map((link) => link.href)
+    check(
+      'web_fetch returns absolute links and skips fragments',
+      hrefs.includes(`${fixture.base}/docs/guide`) && hrefs.includes('https://example.com/x') && !hrefs.some((url) => url.endsWith('#top')),
+      hrefs.join(', '),
+    )
+
+    const data = await alt.call('web_fetch', { url: `${fixture.base}/data`, max_links: 0 })
+    check('web_fetch pretty-prints a JSON answer', !data.isError && data.json?.text?.includes('"items": ['), data.text.slice(0, 300))
+
+    const missing = await alt.call('web_fetch', { url: `${fixture.base}/nope` })
+    check(
+      'web_fetch returns a 404 body and marks it not ok',
+      !missing.isError && missing.json?.ok === false && missing.json?.status === 404 && missing.json?.text?.includes('No such page'),
+      missing.text.slice(0, 300),
+    )
+
+    const binary = await alt.call('web_fetch', { url: `${fixture.base}/image` })
+    check('web_fetch refuses a binary body with a reason', binary.isError && binary.text.includes('image/png'), binary.text.slice(0, 200))
+
+    const scheme = await alt.call('web_fetch', { url: 'file:///etc/passwd' })
+    check('web_fetch refuses a non-http scheme', scheme.isError && /http:\/\/ and https:\/\//.test(scheme.text), scheme.text.slice(0, 200))
+  } finally {
+    await alt.close()
+    await fixture.close()
+  }
+}
+
+/** The shared plan: it has to survive the session, be filterable and stay one file. */
+async function tasksChecks() {
+  const alt = await openAlt({})
+  try {
+    const first = await alt.call('task_add', { title: 'Write the plan', note: 'three steps' })
+    check(
+      'task_add puts a task on the shared plan',
+      !first.isError && first.json?.status === 'created' && first.json?.counts?.open === 1,
+      first.text.slice(0, 250),
+    )
+
+    const second = await alt.call('task_add', { title: 'Ship it', status: 'doing' })
+    const listed = await alt.call('task_list', {})
+    check(
+      'task_list counts the work by status',
+      listed.json?.counts?.total === 2 && listed.json?.counts?.open === 2 && listed.json?.counts?.doing === 1,
+      listed.text.slice(0, 300),
+    )
+
+    const filtered = await alt.call('task_list', { status: 'todo' })
+    check(
+      'task_list filters by status',
+      filtered.json?.count === 1 && filtered.json?.tasks?.[0]?.title === 'Write the plan',
+      filtered.text.slice(0, 250),
+    )
+
+    const moved = await alt.call('task_update', { id: first.json?.task?.id, status: 'done', note: '' })
+    check(
+      'task_update moves a task and reports what changed',
+      !moved.isError && moved.json?.task?.status === 'done' && moved.json?.changed?.includes('status') && moved.json?.counts?.open === 1,
+      moved.text.slice(0, 300),
+    )
+
+    const missing = await alt.call('task_update', { id: 't_nope', status: 'done' })
+    check('task_update on a miss lists the open ids', missing.isError && missing.text.includes('Open tasks'), missing.text.slice(0, 250))
+
+    const badStatus = await alt.call('task_update', { id: first.json?.task?.id, status: 'blocked' })
+    check('task_update rejects an unknown status', badStatus.isError, badStatus.text.slice(0, 200))
+
+    const removed = await alt.call('task_remove', { id: second.json?.task?.id })
+    check('task_remove drops a task', !removed.isError && removed.json?.removed === true && removed.json?.counts?.total === 1, removed.text.slice(0, 250))
+
+    const stored = JSON.parse(await readFile(join(home, 'tasks.json'), 'utf8'))
+    check(
+      'the plan is one readable JSON file',
+      stored.version === 1 && Array.isArray(stored.tasks) && stored.tasks.length === 1 && stored.tasks[0].title === 'Write the plan',
+      JSON.stringify(stored).slice(0, 250),
+    )
+  } finally {
+    await alt.close()
+  }
+}
+
 async function dashboardChecks() {
   uiProcess = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
     cwd: dirname(serverEntry),
@@ -1272,6 +1401,34 @@ async function dashboardChecks() {
   const adminStart = await fetch(`${base}/api/apps/dashboard-app/start`, { method: 'POST', headers: adminHeaders })
   const startedApp = await adminStart.json()
   check('the console can start it again', adminStart.status === 200 && startedApp.app?.status === 'running', JSON.stringify(startedApp).slice(0, 200))
+
+  // --- tasks over http ---
+  const tasksResponse = await fetch(`${base}/api/tasks`, { headers: adminHeaders })
+  const tasksJson = await tasksResponse.json()
+  check(
+    'the console lists the shared plan',
+    tasksResponse.status === 200 && tasksJson?.counts?.total >= 1 && Array.isArray(tasksJson.tasks) && tasksJson.file?.endsWith('tasks.json'),
+    JSON.stringify(tasksJson?.counts),
+  )
+
+  const planTask = tasksJson.tasks?.[0]
+  const movedTask = await fetch(`${base}/api/tasks/${encodeURIComponent(planTask.id)}`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'done' }),
+  })
+  const movedTaskJson = await movedTask.json()
+  check('an admin moves a task from the console', movedTask.status === 200 && movedTaskJson.task?.status === 'done', JSON.stringify(movedTaskJson).slice(0, 250))
+
+  const anonymousTasks = await fetch(`${base}/api/tasks`)
+  check('the tasks API needs a token', anonymousTasks.status === 401, String(anonymousTasks.status))
+
+  const agentMovedTask = await fetch(`${base}/api/tasks/${encodeURIComponent(planTask.id)}`, {
+    method: 'POST',
+    headers: agentHeaders,
+    body: JSON.stringify({ status: 'todo' }),
+  })
+  check('an agent token cannot move a task from the console', agentMovedTask.status === 403, String(agentMovedTask.status))
 }
 
 try {
@@ -1281,7 +1438,7 @@ try {
   const names = tools.map((tool) => tool.name)
   check(
     'tools listed, including the browser and the toolchain check',
-    names.length >= 37 && names.includes('browser_open') && names.includes('browser_screenshot') && names.includes('env_check') && names.includes('usage_report'),
+    names.length >= 48 && names.includes('browser_open') && names.includes('browser_screenshot') && names.includes('env_check') && names.includes('usage_report') && names.includes('web_fetch') && names.includes('task_add'),
     `got ${names.length}: ${names.join(', ')}`,
   )
   for (const expected of [
@@ -1305,6 +1462,11 @@ try {
     'app_control',
     'app_remove',
     'env_overview',
+    'web_fetch',
+    'task_add',
+    'task_update',
+    'task_list',
+    'task_remove',
   ]) {
     check(`tool ${expected} present`, names.includes(expected))
   }
@@ -1502,6 +1664,8 @@ try {
   await browserChecks()
   await sharedKnowledgeChecks()
   await sourcesChecks()
+  await webChecks()
+  await tasksChecks()
   await tokenChecks()
   await dashboardChecks()
 } catch (error) {

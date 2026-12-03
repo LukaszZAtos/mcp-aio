@@ -12,6 +12,7 @@ import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
 import type { SourceStore } from '../store/sources.js'
+import { TASK_STATUSES, type TaskStatus, type TaskStore } from '../store/tasks.js'
 import { hasScope, type Scope, type TokenRecord, type TokenStore } from '../store/tokens.js'
 import type { TraceStatus, TraceStore } from '../store/traces.js'
 import { TOOL_GROUPS } from '../tools/env.js'
@@ -25,6 +26,7 @@ export interface UiContext {
   memory: MemoryStore
   skills: SkillStore
   sources: SourceStore
+  tasks: TaskStore
   appStore: AppStore
   apps: AppsManager
 }
@@ -166,7 +168,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
 
   async function overview(): Promise<unknown> {
     // Cached app records only: the live engine probe belongs to /api/apps.
-    const [memories, skills, handoverList, tokenList, traceSummary, hostedApps, sourceList] = await Promise.all([
+    const [memories, skills, handoverList, tokenList, traceSummary, hostedApps, sourceList, taskCounts] = await Promise.all([
       context.memory.list(),
       context.skills.list(),
       context.handovers.list(500),
@@ -174,6 +176,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
       context.traces.summary(),
       context.appStore.list(),
       context.sources.list(),
+      context.tasks.counts(),
     ])
     const analysis = await context.traces.analyze({ limit: config.traceRetention }, new Set(handoverList.map((item) => item.sessionId)))
     const latest = handoverList[0]
@@ -187,6 +190,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
         skills: config.skillsDir,
         traces: config.tracesDir,
         handovers: config.handoversDir,
+        tasks: config.tasksFile,
         tokens: config.tokensFile,
         sandbox: config.sandboxDir,
         workspace: config.workspaceDir,
@@ -217,6 +221,8 @@ export async function startUi(context: UiContext, options: { host: string; port:
         apps: hostedApps.length,
         runningApps: hostedApps.filter((app) => app.status === 'running').length,
         sources: sourceList.length,
+        tasks: taskCounts.total,
+        openTasks: taskCounts.open,
       },
       toolGroups: TOOL_GROUPS,
       ...(latest
@@ -628,6 +634,49 @@ export async function startUi(context: UiContext, options: { host: string; port:
           }
           return
         }
+      }
+    }
+
+    if (path === '/api/tasks' || path.startsWith('/api/tasks/')) {
+      const taskId = path.startsWith('/api/tasks/') ? decodeURIComponent(path.slice('/api/tasks/'.length)) : ''
+
+      if (method === 'GET' && !taskId) {
+        requireScope(record, 'memory:read')
+        const statusParam = url.searchParams.get('status')
+        const status = TASK_STATUSES.includes(statusParam as TaskStatus) ? (statusParam as TaskStatus) : undefined
+        const all = await context.tasks.list({ limit: 500 })
+        const matched = await context.tasks.list({
+          ...(status ? { status } : {}),
+          ...(url.searchParams.get('query') ? { query: url.searchParams.get('query')! } : {}),
+          limit: Math.min(500, Math.max(1, Number.parseInt(url.searchParams.get('limit') ?? '200', 10) || 200)),
+        })
+        sendJson(res, 200, {
+          count: matched.length,
+          counts: {
+            total: all.length,
+            todo: all.filter((task) => task.status === 'todo').length,
+            doing: all.filter((task) => task.status === 'doing').length,
+            done: all.filter((task) => task.status === 'done').length,
+            dropped: all.filter((task) => task.status === 'dropped').length,
+            open: all.filter((task) => task.status === 'todo' || task.status === 'doing').length,
+          },
+          tasks: matched,
+          file: config.tasksFile,
+        })
+        return
+      }
+
+      if (taskId && method === 'POST') {
+        requireScope(record, 'admin')
+        const body = await readBody(req)
+        const status = str(body, 'status', 20)
+        if (!status || !TASK_STATUSES.includes(status as TaskStatus)) {
+          throw new HttpError(400, `Provide "status": one of ${TASK_STATUSES.join(', ')}.`)
+        }
+        const updated = await context.tasks.update(taskId, { status: status as TaskStatus, agent: `dashboard:${record.label}` })
+        if (!updated) throw new HttpError(404, `No task with id "${taskId}".`)
+        sendJson(res, 200, { task: updated.task, before: updated.before, counts: await context.tasks.counts() })
+        return
       }
     }
 

@@ -6,6 +6,7 @@ import { walk } from './lib/fsx.js'
 import type { HandoverStore } from './store/handovers.js'
 import type { MemoryStore } from './store/memory.js'
 import type { SkillStore } from './store/skills.js'
+import type { TaskStore } from './store/tasks.js'
 import type { TraceStore } from './store/traces.js'
 
 /** Builds the opening context an agent would otherwise have to assemble by hand. */
@@ -16,6 +17,7 @@ export function registerPrompts(
   skills: SkillStore,
   handovers: HandoverStore,
   traces: TraceStore,
+  tasks: TaskStore,
 ): void {
   server.registerPrompt(
     'briefing',
@@ -33,6 +35,8 @@ export function registerPrompts(
       const allSkills = await skills.list()
       const workspace = await walk(config.workspaceDir, { limit: 40, depth: 1 })
       const recentHandovers = await handovers.list(3)
+      const taskCounts = await tasks.counts()
+      const openTasks = (await tasks.list({ limit: 100 })).filter((task) => task.status === 'todo' || task.status === 'doing').slice(0, 12)
       const traceSummary = await traces.summary()
       const keyword = (args.focus ?? args.goal ?? '').trim()
       const relevant = keyword ? await memory.search({ query: keyword, limit: 8, offset: 0 }) : { hits: [], total: 0 }
@@ -47,6 +51,12 @@ export function registerPrompts(
         `- skills: ${config.skillsDir} (${allSkills.length} skills)`,
         `- workspace: ${config.workspaceDir}`,
         `- sandbox: ${config.sandboxDir} (shell: ${config.shell}, timeout: ${config.commandTimeoutMs} ms)`,
+        '',
+        '## Plan',
+        taskCounts.total === 0
+          ? '- empty; put the first step on it with task_add'
+          : `${taskCounts.open} open of ${taskCounts.total} (${taskCounts.doing} in progress)`,
+        openTasks.length > 0 ? openTasks.map((task) => `- [${task.status}] ${task.id} ${task.title}`).join('\n') : '',
         '',
         '## Skills',
         allSkills.length > 0

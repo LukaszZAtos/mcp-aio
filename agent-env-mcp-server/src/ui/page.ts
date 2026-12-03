@@ -100,6 +100,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:hover { filter: brightness(1.08); color: #04120c; }
 button.danger:hover { border-color: var(--bad); color: var(--bad); }
 button.ghost { background: transparent; }
+td select { min-width: 96px; }
+select { background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 12px; }
+select:disabled { opacity: 0.6; }
 input, select, textarea {
   font: inherit; background: var(--panel-2); color: var(--text);
   border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 10px; width: 100%;
@@ -178,7 +181,8 @@ ul.plain li { margin-bottom: 3px; }
   <button type="button" data-view="apps">Apps</button>
   <button type="button" data-view="traces">Traces</button>
   <button type="button" data-view="analysis">Analysis</button>
-  <button type="button" data-view="handovers">Handovers</button>
+      <button type="button" data-view="handovers">Handovers</button>
+    <button type="button" data-view="tasks">Tasks</button>
   <button type="button" data-view="tokens">Tokens</button>
   <button type="button" data-view="memory">Memory</button>
   <button type="button" data-view="skills">Skills</button>
@@ -377,6 +381,7 @@ ul.plain li { margin-bottom: 3px; }
         kpi('Memory notes', counts.memory, 'one JSON file per key') +
         kpi('Skills', counts.skills, 'SKILL.md folders') +
         kpi('Handovers', counts.handovers, counts.handoverCoverage + ' of ' + counts.sessions + ' sessions covered') +
+        kpi('Open tasks', counts.openTasks, counts.tasks + ' on the shared plan') +
         kpi('API tokens', counts.tokens, counts.activeTokens + ' active') +
         kpi('Context (est.)', fmtTokens(counts.contextTokens), fmtTokens(counts.contextAverageTokens) + ' per call') +
         kpi('Hosted apps', counts.apps, counts.runningApps + ' running in Docker') +
@@ -654,6 +659,41 @@ ul.plain li { margin-bottom: 3px; }
     });
   }
 
+  var TASK_STATUSES = ['todo', 'doing', 'done', 'dropped'];
+
+  views.tasks = function () {
+    return api('/api/tasks').then(function (data) {
+      var counts = data.counts;
+      var html = '<h2>Tasks · ' + esc(plural(counts.open, 'open task')) + '</h2><div class="cards">' +
+        kpi('Open', counts.open, counts.doing + ' in progress') +
+        kpi('Done', counts.done, counts.total + ' on the plan') +
+        kpi('Dropped', counts.dropped, 'kept as a record') +
+        '</div><section class="card"><h3>Plan</h3>' +
+        '<div class="dim" style="margin-bottom:8px">One list every agent reads and writes: <b>task_add</b>, <b>task_update</b>, <b>task_list</b>, <b>task_remove</b>. It is a plain file, <span class="mono-small">' + esc(data.file) + '</span>.</div>';
+      if (!data.count) {
+        html += '<div class="muted-box">No tasks yet. An agent puts the first step on the plan with <b>task_add</b>.</div>';
+      } else {
+        html += '<table><thead><tr><th>task</th><th class="medium-hide">agent</th><th></th></tr></thead><tbody>';
+        data.tasks.forEach(function (task) {
+          var pill = task.status === 'done' ? 'ok' : (task.status === 'doing' ? 'warn' : (task.status === 'dropped' ? 'bad' : ''));
+          html += '<tr><td><span class="pill ' + pill + '">' + esc(task.status) + '</span> <b>' + esc(task.title) + '</b>' +
+            (task.note ? '<div class="mono-small">' + esc(task.note) + '</div>' : '') +
+            '<div class="mono-small dim">' + esc(fmtTime(task.updatedAt)) + '</div></td>' +
+            '<td class="medium-hide mono-small">' + esc(task.agent) + '</td>' +
+            '<td>' + (can('admin')
+              ? '<select data-action="set-task" data-id="' + esc(task.id) + '" aria-label="status of ' + esc(task.title) + '">' +
+                TASK_STATUSES.map(function (status) {
+                  return '<option value="' + esc(status) + '"' + (status === task.status ? ' selected' : '') + '>' + esc(status) + '</option>';
+                }).join('') + '</select>'
+              : '<span class="dim mono-small">' + esc(task.status) + '</span>') + '</td></tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</section>';
+      el('main').innerHTML = html;
+    });
+  };
+
   views.tokens = function () {
     if (!can('admin')) {
       el('main').innerHTML = '<h2>Tokens</h2><div class="card muted-box">This token is not an admin token, so it cannot manage tokens.</div>';
@@ -863,6 +903,16 @@ ul.plain li { margin-bottom: 3px; }
     });
   };
 
+  document.addEventListener('change', function (event) {
+    var select = event.target;
+    if (!select || !select.matches || !select.matches('select[data-action="set-task"]')) return;
+    var taskId = select.getAttribute('data-id');
+    select.disabled = true;
+    api('/api/tasks/' + encodeURIComponent(taskId), { method: 'POST', body: { status: select.value } })
+      .then(function (result) { toast('Task ' + result.task.status); render(); })
+      .catch(function (error) { toast(error.message, true); select.disabled = false; });
+  });
+
   document.addEventListener('click', function (event) {
     var target = event.target.closest ? event.target.closest('[data-view],[data-action]') : null;
     if (!target) return;
@@ -939,6 +989,7 @@ ul.plain li { margin-bottom: 3px; }
       render();
       return;
     }
+    if (action === 'set-task') return;
     if (action === 'open-handover') { openHandover(target.getAttribute('data-id')); return; }
     if (action === 'open-memory') { openMemory(target.getAttribute('data-key')); return; }
     if (action === 'open-skill') { openSkill(target.getAttribute('data-name')); return; }

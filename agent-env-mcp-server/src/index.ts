@@ -18,6 +18,7 @@ import { HandoverStore } from './store/handovers.js'
 import { MemoryStore } from './store/memory.js'
 import { SkillStore } from './store/skills.js'
 import { SourceStore, defaultSources } from './store/sources.js'
+import { TaskStore } from './store/tasks.js'
 import { SCOPES, TokenStore, type Scope } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { registerAppTools } from './tools/apps.js'
@@ -28,8 +29,10 @@ import { registerMemoryTools } from './tools/memory.js'
 import { registerSandboxTools } from './tools/sandbox.js'
 import { registerSkillTools } from './tools/skills.js'
 import { registerSourceTools } from './tools/sources.js'
+import { registerTaskTools } from './tools/tasks.js'
 import { newSessionId, registerTraceTools } from './tools/telemetry.js'
 import { registerTokenTools } from './tools/tokens.js'
+import { registerWebTools } from './tools/web.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
 import { startUi } from './ui/server.js'
 
@@ -72,6 +75,13 @@ Browser: browser_open loads a page in a headless Chromium-family browser and
          PNG. AGENT_ENV_BROWSER picks the executable (auto-detected otherwise).
          env_check (and --check) reports every tool this machine can run.
 
+Web:     web_fetch reads any http(s) page as text - title, text and links - with
+         no browser and no install. Use browser_open for pages that need
+         JavaScript; web_fetch is the cheap default for docs and APIs.
+
+Tasks:   task_add, task_update, task_list and task_remove keep one shared plan
+         that survives the context window; the console shows it in its Tasks tab.
+
 Environment:
   AGENT_ENV_HOME                  root for everything this server owns (default ./.agent-env)
   AGENT_ENV_MEMORY_DIR            memory notes (default $AGENT_ENV_HOME/memory)
@@ -79,6 +89,7 @@ Environment:
   AGENT_ENV_SANDBOX_DIR           command sandbox (default $AGENT_ENV_HOME/sandbox)
   AGENT_ENV_TRACES_DIR            trace log (default $AGENT_ENV_HOME/traces)
   AGENT_ENV_HANDOVERS_DIR         session handovers (default $AGENT_ENV_HOME/handovers)
+  AGENT_ENV_TASKS_FILE            the shared task plan (default $AGENT_ENV_HOME/tasks.json)
   AGENT_ENV_TOKENS_FILE           token store (default $AGENT_ENV_HOME/tokens.json)
   AGENT_ENV_TRACE_RETENTION       trace events kept (default 5000)
   AGENT_ENV_WORKSPACE_DIR         project the fs_* tools work on (default: current directory)
@@ -106,14 +117,15 @@ Environment:
   AGENT_ENV_GITHUB_TOKEN          raises the GitHub API limit from 60 to 5000 requests an hour
   AGENT_ENV_SKILLS_SH_API         skills.sh search base (default https://skills.sh/api)
   AGENT_ENV_MCP_REGISTRY          MCP registry base (default https://registry.modelcontextprotocol.io)
-  AGENT_ENV_FETCH_TIMEOUT_MS      timeout for one catalog request, 2000-120000 (default 30000)
+  AGENT_ENV_FETCH_TIMEOUT_MS      timeout for one catalog or web_fetch request, 2000-120000 (default 30000)
+  AGENT_ENV_WEB_MAX_BYTES         bytes web_fetch reads from one page, 10000-20000000 (default 2000000)
   AGENT_ENV_SOURCE_MAX_SKILLS     skills listed per source, 1-2000 (default 200)
   AGENT_ENV_SOURCE_MAX_FILES      extra files imported per skill, 0-200 (default 20)
 
 Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (4),
        handover_* (3), token_* (3), app_* (5), browser_* (2), source_* (3),
-       skill_browse, skill_import, skill_sync, tool_search, env_overview,
-       env_check. 44 in total.
+       task_* (4), skill_browse, skill_import, skill_sync, tool_search,
+       web_fetch, env_overview, env_check. 49 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -167,7 +179,8 @@ function openStores() {
   const appStore = new AppStore(config.appsFile)
   const apps = new AppsManager(config, appStore)
   const sources = new SourceStore(config.sourcesFile, config.sourcesCacheDir, defaultSources(config))
-  return { memory, skills, handovers, traces, tokens, appStore, apps, sources }
+  const tasks = new TaskStore(config.tasksFile)
+  return { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks }
 }
 
 async function prepareHome(): Promise<void> {
@@ -213,6 +226,7 @@ async function runUi(flags: Map<string, string>): Promise<void> {
     stores.tokens.init(),
     stores.appStore.init(),
     stores.sources.init(),
+    stores.tasks.init(),
   ])
 
   const port = parseIntFlag(flags.get('port'), config.uiPort, 0, 65_535)
@@ -361,7 +375,7 @@ async function runCheck(flags: Map<string, string>): Promise<number> {
 
 async function serveMcp(): Promise<void> {
   await prepareHome()
-  const { memory, skills, handovers, traces, tokens, appStore, apps, sources } = openStores()
+  const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks } = openStores()
   await Promise.all([
     memory.init(),
     skills.init(),
@@ -370,6 +384,7 @@ async function serveMcp(): Promise<void> {
     tokens.init(),
     appStore.init(),
     sources.init(),
+    tasks.init(),
   ])
 
   const sessionId = newSessionId()
@@ -393,6 +408,8 @@ async function serveMcp(): Promise<void> {
   registerMemoryTools(server, memory, config, context)
   registerSkillTools(server, skills, config, context)
   registerSourceTools(server, sources, skills, config, context)
+  registerTaskTools(server, tasks, traces, context)
+  registerWebTools(server, config)
   registerWorkspaceTools(server, config)
   registerSandboxTools(server, config)
   registerTraceTools(server, traces, context, handovers)
@@ -400,9 +417,9 @@ async function serveMcp(): Promise<void> {
   registerTokenTools(server, tokens, config)
   registerAppTools(server, apps)
   registerBrowserTools(server, config)
-  registerEnvTools(server, config, memory, skills, traces, handovers, apps, sources)
+  registerEnvTools(server, config, memory, skills, traces, handovers, apps, sources, tasks)
   registerResources(server, config, memory, skills)
-  registerPrompts(server, config, memory, skills, handovers, traces)
+  registerPrompts(server, config, memory, skills, handovers, traces, tasks)
 
   const transport = new StdioServerTransport()
   await server.connect(transport)

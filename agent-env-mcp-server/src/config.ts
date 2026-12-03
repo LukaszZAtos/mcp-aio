@@ -42,6 +42,8 @@ export const config = {
   tracesDir: envPath('AGENT_ENV_TRACES_DIR', join(home, 'traces')),
   /** One JSON handover per session. */
   handoversDir: envPath('AGENT_ENV_HANDOVERS_DIR', join(home, 'handovers')),
+  /** One shared task plan, read and written by every agent. */
+  tasksFile: envPath('AGENT_ENV_TASKS_FILE', join(home, 'tasks.json')),
   /** Token metadata; secrets are stored only as SHA-256 hashes. */
   tokensFile: envPath('AGENT_ENV_TOKENS_FILE', join(home, 'tokens.json')),
   /** How many trace events are kept in the log. */
@@ -80,6 +82,8 @@ export const config = {
   mcpRegistry: (process.env.AGENT_ENV_MCP_REGISTRY?.trim() || 'https://registry.modelcontextprotocol.io').replace(/\/+$/, ''),
   /** Timeout for one outbound catalog request. git clones get three times this. */
   fetchTimeoutMs: envInt('AGENT_ENV_FETCH_TIMEOUT_MS', 30_000, 2_000, 120_000),
+  /** How much of one fetched page web_fetch reads from the socket. */
+  webMaxBytes: envInt('AGENT_ENV_WEB_MAX_BYTES', 2_000_000, 10_000, 20_000_000),
   /** How many skills one source may list, and how many extra files one skill may bring. */
   sourceMaxSkills: envInt('AGENT_ENV_SOURCE_MAX_SKILLS', 200, 1, 2_000),
   sourceMaxFiles: envInt('AGENT_ENV_SOURCE_MAX_FILES', 20, 0, 200),

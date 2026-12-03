@@ -11,6 +11,7 @@ import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
 import type { SourceStore } from '../store/sources.js'
+import type { TaskStore } from '../store/tasks.js'
 import type { TraceStore } from '../store/traces.js'
 
 export const TOOL_GROUPS = [
@@ -24,6 +25,8 @@ export const TOOL_GROUPS = [
   { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },
   { group: 'apps', tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'] },
   { group: 'browser', tools: ['browser_open', 'browser_screenshot'] },
+  { group: 'web', tools: ['web_fetch'] },
+  { group: 'tasks', tools: ['task_add', 'task_update', 'task_list', 'task_remove'] },
   { group: 'environment', tools: ['env_overview', 'env_check'] },
 ]
 
@@ -36,6 +39,7 @@ export function registerEnvTools(
   handovers: HandoverStore,
   apps: AppsManager,
   sources: SourceStore,
+  tasks: TaskStore,
 ): void {
   server.registerTool(
     'env_overview',
@@ -59,6 +63,8 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
         const hosted = await apps.list()
         const sourceList = await sources.list()
         const sourceInfo = await sources.catalogInfo()
+        const taskCounts = await tasks.counts()
+        const openTasks = (await tasks.list({ limit: 200 })).filter((task) => task.status === 'todo' || task.status === 'doing').slice(0, 10)
         const browser = await browserInfo(config.browserBin, Math.min(config.browserTimeoutMs, 15_000))
         const workspaceEntries = await walk(config.workspaceDir, { limit: 40, depth: 1 })
         const sandboxEntries = await walk(config.sandboxDir, { limit: 40, depth: 2 })
@@ -70,6 +76,7 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             skills: config.skillsDir,
             sandbox: config.sandboxDir,
             workspace: config.workspaceDir,
+            tasks: config.tasksFile,
           },
           memory: {
             count: memories.length,
@@ -106,6 +113,11 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             docker: { command: config.dockerBin, available: hosted.engine.available, version: hosted.engine.serverVersion },
             hosted: hosted.apps.slice(0, 10).map((app) => ({ name: app.name, status: app.status, url: app.url })),
           },
+          tasks: {
+            counts: taskCounts,
+            open: openTasks.map((task) => ({ id: task.id, title: task.title, status: task.status, agent: task.agent })),
+            hint: 'task_list reads the whole plan; task_update moves one task; the dashboard shows it in the Tasks tab.',
+          },
           traces: { events: traceSummary.events, sessions: traceSummary.sessions, errors: traceSummary.errors, lastAt: traceSummary.lastAt },
           handovers: {
             count: (await handovers.list(500)).length,
@@ -129,6 +141,7 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             max_output_chars: config.maxOutputChars,
             unsafe_commands_allowed: config.allowUnsafeCommands,
             trace_retention: config.traceRetention,
+            web_max_bytes: config.webMaxBytes,
             agent_label: config.agentLabel,
             dashboard: `agent-env-mcp --ui (default http://${config.uiHost}:${config.uiPort})`,
           },
