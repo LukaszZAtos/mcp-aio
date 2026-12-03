@@ -1,6 +1,6 @@
 # agent-env MCP server
 
-An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **headless browser** with **browser-free page reading**, an **encrypted secret store** with authenticated HTTP calls, a **shared task plan**, a **session trace log**, **handovers** and **Docker hosting** for the apps it builds — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents. Every tool result is measured for estimated token cost, and `usage_report` turns that record into cheaper next calls.
+An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **headless browser** with **browser-free page reading**, an **encrypted secret store** with authenticated HTTP calls, a **shared task plan**, a **session trace log**, **handovers**, **Docker hosting** for the apps it builds and **Cloudflare Pages** for the static sites it publishes — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents. Every tool result is measured for estimated token cost, and `usage_report` turns that record into cheaper next calls.
 
 Skills and MCP tool servers can also be imported on demand — from GitHub repositories, any git remote, a JSON catalog, the skills.sh search catalog and the official MCP registry — so a procedure or a capability that already exists somewhere is one call away instead of a new integration.
 
@@ -43,6 +43,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 | Handovers | `handover_save`, `handover_list`, `handover_read` | The note one session leaves for the next: done, next, blockers, artifacts. |
 | Tokens | `token_create`, `token_list`, `token_revoke` | Scoped tokens for the dashboard API; secrets are stored hashed and shown once. |
 | Apps | `app_deploy`, `app_list`, `app_logs`, `app_control`, `app_remove` | Host a web app or anything else in Docker: build a Dockerfile, run an image or a compose file, publish a port and get a URL. |
+| Pages | `pages_deploy`, `pages_list`, `pages_remove` | Publish a built static site to Cloudflare Pages with its Direct Upload API: `https://<project>.pages.dev`, project list, delete. No wrangler, no Git repository. |
 | Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. Works without root — unpack the libraries, see [Browsing pages](docs/browser.md#running-without-root). |
 | Web | `web_fetch` | Read any page as text without a browser: title, text, absolute links, HTTP status. The cheap default for docs and APIs; `browser_open` is for pages that need JavaScript. |
 | Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. It survives the context window and shows up on the console's Tasks tab. |
@@ -52,7 +53,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](docs/sharing.md).
 
-53 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+56 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -88,6 +89,7 @@ Copy the `token` line into the page's Connect form; it stays in that tab's `sess
 | Secrets | stored names, descriptions, lengths and ages, with a form to add one and a delete button | store and delete (`admin`), values always masked |
 | Tokens | who holds a token, what it may do, when it was last used — and a form to mint or revoke |
 | Apps | Docker engine state and every hosted app: status, URL, image, ports, logs, start/stop/remove |
+| Pages | every Cloudflare Pages project on the account, its latest deployment and the folder a deploy from this home came from; publish a built folder or delete a project, with the API token never shown |
 | Memory / Skills | the library, with delete |
 | Sources | the skill and tool catalogs, with a panel that browses a source and imports a skill without an agent |
 
@@ -113,9 +115,10 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Sharing knowledge](docs/sharing.md) | One store for several agents: attribution, concurrent writes, shared folders, git |
 | [Imported skills and tools](docs/sources.md) | Source registry: browse, import, re-sync, provenance, MCP tool search, air-gapped catalogs |
 | [Hosting apps](docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
+| [Cloudflare Pages](docs/pages.md) | Publishing a static site: credentials, the Direct Upload flow, limits, what the tests prove |
 | [Verifying hosting](docs/hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
-| [Tool reference](docs/tools.md) | All 53 tools: arguments, returns, errors |
+| [Tool reference](docs/tools.md) | All 56 tools: arguments, returns, errors |
 | [Context budget](docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
 | [Resources and prompts](docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](docs/security.md) | What is contained, what is not |

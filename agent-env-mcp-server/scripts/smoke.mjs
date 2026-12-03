@@ -439,6 +439,440 @@ async function appsChecks() {
 }
 
 /**
+ * Cloudflare Pages is reached over HTTP, so the tests put a small API in front
+ * of the server and read what the request bodies actually contain. That proves
+ * the upload shapes (BLAKE3 keys, upload token, manifest) without a Cloudflare
+ * account; nothing leaves this machine.
+ */
+async function setupFakeCloudflareApi() {
+  const calls = []
+  const projects = new Map()
+  const deployments = new Map()
+  let sequence = 0
+  projects.set('git-site', { name: 'git-site', subdomain: 'git-site.pages.dev', production_branch: 'main', source: { type: 'github' } })
+
+  const reply = (res, status, result) => {
+    res.writeHead(status, { 'content-type': 'application/json' })
+    res.end(JSON.stringify(result === undefined ? { success: true, result: null, errors: [], messages: [] } : { success: true, result, errors: [], messages: [] }))
+  }
+  const fail = (res, status, code, message) => {
+    res.writeHead(status, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ success: false, result: null, errors: [{ code, message }], messages: [] }))
+  }
+
+  const server = createServer(async (req, res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const raw = Buffer.concat(chunks).toString('utf8')
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    const path = url.pathname
+    calls.push({ method: req.method, path, search: url.search, auth: req.headers.authorization ?? '', contentType: String(req.headers['content-type'] ?? ''), raw })
+
+    if (path === '/client/v4/accounts/acct_smoke/pages/projects' && req.method === 'GET') {
+      return reply(res, 200, [...projects.values()])
+    }
+    if (path === '/client/v4/accounts/acct_smoke/pages/projects' && req.method === 'POST') {
+      const body = JSON.parse(raw)
+      const project = { name: body.name, subdomain: `${body.name}.pages.dev`, production_branch: body.production_branch, created_on: '2026-12-03T00:00:00Z' }
+      projects.set(body.name, project)
+      return reply(res, 200, project)
+    }
+    if (path === '/client/v4/pages/assets/check-missing' && req.method === 'POST') {
+      if (req.headers.authorization !== 'Bearer fake-upload-jwt') return fail(res, 401, 10000, 'Invalid upload token')
+      const body = JSON.parse(raw)
+      return reply(res, 200, body.hashes)
+    }
+    if (path === '/client/v4/pages/assets/upload' && req.method === 'POST') {
+      if (req.headers.authorization !== 'Bearer fake-upload-jwt') return fail(res, 401, 10000, 'Invalid upload token')
+      if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return fail(res, 400, 10000, 'Assets must be JSON')
+      const body = JSON.parse(raw)
+      if (!Array.isArray(body) || body.some((entry) => typeof entry?.key !== 'string' || typeof entry?.value !== 'string' || entry?.base64 !== true)) {
+        return fail(res, 400, 10000, 'Asset payload must be [{key, value, metadata, base64: true}]')
+      }
+      return reply(res, 200)
+    }
+    if (path === '/client/v4/pages/assets/upsert-hashes' && req.method === 'POST') {
+      if (req.headers.authorization !== 'Bearer fake-upload-jwt') return fail(res, 401, 10000, 'Invalid upload token')
+      return reply(res, 200)
+    }
+
+    const projectPath = /^\/client\/v4\/accounts\/acct_smoke\/pages\/projects\/([^/]+)$/.exec(path)
+    if (projectPath) {
+      const name = decodeURIComponent(projectPath[1])
+      const project = projects.get(name)
+      if (req.method === 'GET') {
+        if (!project) return fail(res, 404, 8000007, 'Project not found')
+        return reply(res, 200, project)
+      }
+      if (req.method === 'DELETE') {
+        if (!project) return fail(res, 404, 8000007, 'Project not found')
+        projects.delete(name)
+        return reply(res, 200, { id: `proj_${name}` })
+      }
+    }
+
+    const tokenPath = /^\/client\/v4\/accounts\/acct_smoke\/pages\/projects\/([^/]+)\/upload-token$/.exec(path)
+    if (tokenPath && req.method === 'GET') {
+      return reply(res, 200, { jwt: 'fake-upload-jwt' })
+    }
+
+    const deploymentsPath = /^\/client\/v4\/accounts\/acct_smoke\/pages\/projects\/([^/]+)\/deployments$/.exec(path)
+    if (deploymentsPath && req.method === 'POST') {
+      const name = decodeURIComponent(deploymentsPath[1])
+      if (name === 'broken') return fail(res, 400, 8000000, 'Invalid manifest')
+      if (!projects.has(name)) return fail(res, 404, 8000007, 'Project not found')
+      sequence += 1
+      const manifestText = /name="manifest"\r\n\r\n([\s\S]*?)\r\n--/.exec(raw)?.[1] ?? '{}'
+      const manifest = JSON.parse(manifestText)
+      const deployment = {
+        id: `dep_${sequence}`,
+        url: `https://abcdef${sequence}.${name}.pages.dev`,
+        environment: 'production',
+        aliases: [`https://${name}.pages.dev`],
+        latest_stage: { name: 'deploy', status: 'success' },
+        project_name: name,
+        production_branch: projects.get(name)?.production_branch ?? 'main',
+        created_on: '2026-12-03T00:00:00Z',
+      }
+      deployments.set(`${name}/${deployment.id}`, deployment)
+      projects.set(name, { ...projects.get(name), latest_deployment: deployment })
+      return reply(res, 200, deployment)
+    }
+
+    const deploymentPath = /^\/client\/v4\/accounts\/acct_smoke\/pages\/projects\/([^/]+)\/deployments\/([^/]+)$/.exec(path)
+    if (deploymentPath && req.method === 'GET') {
+      const deployment = deployments.get(`${decodeURIComponent(deploymentPath[1])}/${deploymentPath[2]}`)
+      if (!deployment) return fail(res, 404, 8000009, 'Deployment not found')
+      return reply(res, 200, deployment)
+    }
+
+    return fail(res, 404, 7000, `No route for ${req.method} ${path}`)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${server.address().port}`
+  return { base, calls, close: () => new Promise((resolve) => server.close(resolve)) }
+}
+
+/** One form-data field of a raw multipart body, as a string; file parts carry their own headers. */
+function multipartField(raw, name) {
+  const match = new RegExp(`name="${name}"[^\\r\\n]*\\r\\n(?:[^\\r\\n]+\\r\\n)*\\r\\n([\\s\\S]*?)\\r\\n--`).exec(raw)
+  return match ? match[1] : null
+}
+
+/**
+ * What a Cloudflare Pages deploy must get right: the asset key, the three
+ * request kinds, the manifest, the files it refuses, and a token that never
+ * appears in an answer.
+ */
+async function pagesChecks() {
+  const fake = await setupFakeCloudflareApi()
+  const token = 'cf-smoke-token-0123456789abcdef'
+  const site = join(workspace, 'site')
+  await mkdir(join(site, 'assets'), { recursive: true })
+  await writeFile(join(site, 'index.html'), '<h1>Hello Pages</h1>\n')
+  await writeFile(join(site, 'assets', 'app.js'), 'console.log("pages")\n')
+  await writeFile(join(site, 'copy-a.txt'), 'identical content\n')
+  await writeFile(join(site, 'copy-b.txt'), 'identical content\n')
+  await writeFile(join(site, '_redirects'), '/old /new 301\n')
+  await writeFile(join(site, '_headers'), '/*\n  X-Frame-Options: DENY\n')
+  await writeFile(join(site, '_routes.json'), '{"version":1,"include":["/*"]}\n')
+  await mkdir(join(site, 'node_modules'), { recursive: true })
+  await writeFile(join(site, 'node_modules', 'skip.js'), 'ignored\n')
+  await writeFile(join(site, '.DS_Store'), 'junk\n')
+  await mkdir(join(workspace, 'empty-site'), { recursive: true })
+  await mkdir(join(workspace, 'function-site'), { recursive: true })
+  await writeFile(join(workspace, 'function-site', 'index.html'), 'hi\n')
+  await writeFile(join(workspace, 'function-site', '_worker.js'), 'export default { fetch() {} }\n')
+
+  const env = {
+    AGENT_ENV_CLOUDFLARE_API: `${fake.base}/client/v4`,
+    AGENT_ENV_CLOUDFLARE_ACCOUNT_ID: 'acct_smoke',
+    AGENT_ENV_CLOUDFLARE_TOKEN: token,
+  }
+
+  try {
+    const { assetHash, blake3Hex } = await import(new URL('../dist/pages/cloudflare.js', import.meta.url).href)
+    check(
+      'the Pages asset key is BLAKE3 of base64 + extension, 32 hex characters',
+      blake3Hex('') === 'af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262' &&
+        assetHash(Buffer.from('x'), 'index.html') === blake3Hex(`${Buffer.from('x').toString('base64')}html`).slice(0, 32),
+      blake3Hex(''),
+    )
+
+    const noCredentials = await callWithEnv(
+      { AGENT_ENV_CLOUDFLARE_API: `${fake.base}/client/v4`, AGENT_ENV_CLOUDFLARE_TOKEN: '', AGENT_ENV_CLOUDFLARE_ACCOUNT_ID: '' },
+      'pages_deploy',
+      { directory: 'site' },
+    )
+    check(
+      'pages_deploy names the missing Cloudflare token and how to set it',
+      noCredentials.isError && noCredentials.text.includes('AGENT_ENV_CLOUDFLARE_TOKEN') && noCredentials.text.includes('secret_set'),
+      noCredentials.text.slice(0, 240),
+    )
+
+    const alt = await openAlt(env)
+    try {
+      const deployed = await alt.call('pages_deploy', { directory: 'site', project: 'Smoke Site', commit_message: 'smoke deploy' })
+      check(
+        'pages_deploy uploads a folder and returns the pages.dev URL',
+        !deployed.isError &&
+          deployed.json?.project === 'smoke-site' &&
+          deployed.json?.url === 'https://smoke-site.pages.dev' &&
+          deployed.json?.deploymentUrl === 'https://abcdef1.smoke-site.pages.dev' &&
+          deployed.json?.projectCreated === true &&
+          deployed.json?.environment === 'production' &&
+          deployed.json?.alias === 'https://smoke-site.pages.dev' &&
+          deployed.json?.files === 4 &&
+          deployed.json?.uploaded === 3 &&
+          deployed.json?.cached === 0 &&
+          deployed.json?.stage === 'deploy' &&
+          deployed.json?.stageStatus === 'success' &&
+          deployed.json?.warning === null,
+        deployed.text.slice(0, 400),
+      )
+      check(
+        'a Pages deploy never echoes the API token',
+        !deployed.text.includes(token) && !serverLog.join('').includes(token),
+        deployed.text.slice(0, 200),
+      )
+      check(
+        'build leftovers and skipped files are reported, not uploaded',
+        (deployed.json?.skipped ?? []).includes('node_modules/') &&
+          (deployed.json?.skipped ?? []).includes('.DS_Store') &&
+          (deployed.json?.skipped ?? []).some((entry) => String(entry).startsWith('_routes.json')) &&
+          !(deployed.json?.skipped ?? []).includes('index.html'),
+        JSON.stringify(deployed.json?.skipped),
+      )
+
+      const created = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/pages/projects'))
+      check(
+        'a missing project is created on the branch that was asked for',
+        Boolean(created) && JSON.parse(created.raw).name === 'smoke-site' && JSON.parse(created.raw).production_branch === 'main',
+        created?.raw?.slice(0, 200),
+      )
+
+      const tokenCall = fake.calls.find((call) => call.method === 'GET' && call.path.endsWith('/upload-token'))
+      const uploads = fake.calls.filter((call) => call.path === '/client/v4/pages/assets/upload')
+      const hashes = fake.calls.find((call) => call.path === '/client/v4/pages/assets/upsert-hashes')
+      const missingCall = fake.calls.find((call) => call.path === '/client/v4/pages/assets/check-missing')
+      check(
+        'assets go up with the short-lived upload token, as JSON, after a cache check',
+        Boolean(tokenCall) &&
+          tokenCall.auth === `Bearer ${token}` &&
+          uploads.length === 1 &&
+          uploads.every((call) => call.auth === 'Bearer fake-upload-jwt') &&
+          uploads.every((call) => call.contentType.startsWith('application/json')) &&
+          fake.calls.indexOf(missingCall) < fake.calls.indexOf(uploads[0] ?? missingCall) &&
+          JSON.parse(missingCall?.raw ?? '{}').hashes?.length === 3,
+        `${uploads.length} upload(s), auth ${uploads[0]?.auth ?? 'none'}, cache check ${missingCall ? 'yes' : 'no'}`,
+      )
+      const uploadedAssets = JSON.parse(uploads[0]?.raw ?? '[]')
+      check(
+        'the asset batch carries base64 bytes and a content type per key, and identical files go up once',
+        uploadedAssets.length === 3 &&
+          uploadedAssets.every((asset) => asset.base64 === true && typeof asset.metadata?.contentType === 'string') &&
+          uploadedAssets.find((asset) => asset.key === assetHash(Buffer.from('<h1>Hello Pages</h1>\n'), 'index.html'))?.value ===
+            Buffer.from('<h1>Hello Pages</h1>\n').toString('base64') &&
+          uploadedAssets.find((asset) => asset.key === assetHash(Buffer.from('<h1>Hello Pages</h1>\n'), 'index.html'))?.metadata?.contentType === 'text/html' &&
+          !uploadedAssets.some((asset) => asset.key === assetHash(Buffer.from('/old /new 301\n'), '_redirects')) &&
+          JSON.parse(hashes?.raw ?? '{}').hashes?.length === 4,
+        uploads[0]?.raw?.slice(0, 400),
+      )
+
+      const deploymentCall = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/deployments'))
+      const manifest = JSON.parse(multipartField(deploymentCall?.raw ?? '', 'manifest') ?? '{}')
+      check(
+        'the deployment manifest maps absolute paths to their asset keys',
+        manifest['/index.html'] === assetHash(Buffer.from('<h1>Hello Pages</h1>\n'), 'index.html') &&
+          Boolean(manifest['/assets/app.js']) &&
+          Boolean(manifest['/copy-a.txt']) &&
+          Boolean(manifest['/copy-b.txt']) &&
+          !('/_redirects' in manifest) &&
+          !('/node_modules/skip.js' in manifest),
+        JSON.stringify(manifest).slice(0, 300),
+      )
+      check(
+        'the deployment carries the branch, _headers and _redirects, and drops _routes.json without a worker',
+        multipartField(deploymentCall?.raw ?? '', 'branch') === 'main' &&
+          multipartField(deploymentCall?.raw ?? '', 'commit_message') === 'smoke deploy' &&
+          (multipartField(deploymentCall?.raw ?? '', '_redirects') ?? '').includes('/old /new 301') &&
+          (multipartField(deploymentCall?.raw ?? '', '_headers') ?? '').includes('X-Frame-Options') &&
+          multipartField(deploymentCall?.raw ?? '', '_routes.json') === null &&
+          !deploymentCall?.raw.includes('_worker'),
+        (deploymentCall?.raw ?? '').slice(0, 400),
+      )
+
+      const listed = await alt.call('pages_list')
+      const listCall = fake.calls.find((call) => call.method === 'GET' && call.path.endsWith('/pages/projects'))
+      check(
+        'the project list asks for the page size Cloudflare allows',
+        listCall?.search === '?page=1&per_page=10',
+        listCall?.search,
+      )
+      check(
+        'pages_list reads the account and marks the folder this home deployed',
+        !listed.isError &&
+          listed.json?.count === 2 &&
+          listed.json?.projects?.find((project) => project.project === 'smoke-site')?.url === 'https://smoke-site.pages.dev' &&
+          listed.json?.projects?.find((project) => project.project === 'smoke-site')?.latestDeployment?.id === 'dep_1' &&
+          listed.json?.projects?.find((project) => project.project === 'smoke-site')?.latestDeployment?.stage === 'deploy' &&
+          listed.json?.projects?.find((project) => project.project === 'smoke-site')?.latestDeployment?.status === 'success' &&
+          listed.json?.projects?.find((project) => project.project === 'smoke-site')?.deployedFrom?.directory === site,
+        listed.text.slice(0, 300),
+      )
+
+      const again = await alt.call('pages_deploy', { directory: 'site', project: 'smoke-site' })
+      const creates = fake.calls.filter((call) => call.method === 'POST' && call.path.endsWith('/pages/projects')).length
+      check(
+        'a second deploy reuses the project instead of creating it again',
+        !again.isError && again.json?.projectCreated === false && again.json?.deploymentId === 'dep_2' && creates === 1,
+        again.text.slice(0, 240),
+      )
+
+      const outside = await alt.call('pages_deploy', { directory: '../outside' })
+      check('a folder outside the workspace is refused', outside.isError && /escapes/.test(outside.text), outside.text.slice(0, 180))
+
+      const empty = await alt.call('pages_deploy', { directory: 'empty-site' })
+      check('an empty folder is refused with what to do', empty.isError && /no files to upload/.test(empty.text), empty.text.slice(0, 220))
+
+      const worker = await alt.call('pages_deploy', { directory: 'function-site' })
+      check('a Pages Function is refused instead of silently dropped', worker.isError && /Pages Function/.test(worker.text), worker.text.slice(0, 220))
+
+      const gitProject = await alt.call('pages_deploy', { directory: 'site', project: 'git-site' })
+      check(
+        'a Git-connected project is refused with the reason Cloudflare gives',
+        gitProject.isError && /Git repository/.test(gitProject.text),
+        gitProject.text.slice(0, 240),
+      )
+
+      const broken = await alt.call('pages_deploy', { directory: 'site', project: 'broken' })
+      check(
+        'a Cloudflare error carries its status, code and message',
+        broken.isError && broken.text.includes('400') && broken.text.includes('8000000') && broken.text.includes('Invalid manifest'),
+        broken.text.slice(0, 240),
+      )
+
+      const tooMany = await callWithEnv({ ...env, AGENT_ENV_PAGES_MAX_FILES: '2' }, 'pages_deploy', { directory: 'site', project: 'smoke-site' })
+      check(
+        'the file ceiling names AGENT_ENV_PAGES_MAX_FILES',
+        tooMany.isError && tooMany.text.includes('AGENT_ENV_PAGES_MAX_FILES'),
+        tooMany.text.slice(0, 220),
+      )
+
+      const unconfirmed = await alt.call('pages_remove', { project: 'smoke-site', confirm: false })
+      check('pages_remove needs confirm: true', unconfirmed.isError && /confirm/.test(unconfirmed.text), unconfirmed.text.slice(0, 160))
+
+      const removed = await alt.call('pages_remove', { project: 'smoke-site', confirm: true })
+      check(
+        'pages_remove deletes the project and clears the local record',
+        !removed.isError && removed.json?.removed === true && removed.json?.alreadyGone === false,
+        removed.text.slice(0, 200),
+      )
+      const afterRemove = await alt.call('pages_list')
+      check(
+        'a removed project is gone from both the account and the registry',
+        !afterRemove.isError &&
+          !(afterRemove.json?.projects ?? []).some((project) => project.project === 'smoke-site') &&
+          (afterRemove.json?.projects ?? []).every((project) => project.deployedFrom === null),
+        afterRemove.text.slice(0, 240),
+      )
+    } finally {
+      await alt.close()
+    }
+
+    // The same deploy with the token and account id in the encrypted store:
+    // the environment is empty, so this proves the secret path and that the
+    // value stays out of the answer.
+    await call('secret_set', { name: 'cloudflare-api-token', value: token, description: 'Cloudflare Pages token' })
+    await call('secret_set', { name: 'cloudflare-account-id', value: 'acct_smoke', description: 'Cloudflare account' })
+    const secretEnv = { AGENT_ENV_CLOUDFLARE_API: `${fake.base}/client/v4`, AGENT_ENV_CLOUDFLARE_TOKEN: '', AGENT_ENV_CLOUDFLARE_ACCOUNT_ID: '' }
+    const secretDeploy = await callWithEnv(secretEnv, 'pages_deploy', { directory: 'site', project: 'secret-site' })
+    check(
+      'pages_deploy reads the token and account id from the encrypted store',
+      !secretDeploy.isError && secretDeploy.json?.url === 'https://secret-site.pages.dev' && !secretDeploy.text.includes(token),
+      secretDeploy.text.slice(0, 260),
+    )
+    await call('secret_remove', { name: 'cloudflare-api-token' })
+    await call('secret_remove', { name: 'cloudflare-account-id' })
+
+    // The dashboard's Pages tab goes through the same client over HTTP: a
+    // console deploy, the list with its source folder, and a delete.
+    const uiToken = 'pages-ui-token'
+    const ui = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
+      cwd: dirname(serverEntry),
+      env: {
+        ...process.env,
+        AGENT_ENV_HOME: home,
+        AGENT_ENV_WORKSPACE_DIR: workspace,
+        AGENT_ENV_UI_TOKEN: uiToken,
+        AGENT_ENV_CLOUDFLARE_API: `${fake.base}/client/v4`,
+        AGENT_ENV_CLOUDFLARE_ACCOUNT_ID: 'acct_smoke',
+        AGENT_ENV_CLOUDFLARE_TOKEN: token,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const uiOut = collectOutput(ui)
+    try {
+      const base = (await waitForMatch(uiOut, /(http:\/\/127\.0\.0\.1:\d+)/))[1]
+      const headers = { authorization: `Bearer ${uiToken}`, 'content-type': 'application/json' }
+
+      const unauthenticated = await fetch(`${base}/api/pages`)
+      check('the dashboard Pages API refuses a request without a token', unauthenticated.status === 401, String(unauthenticated.status))
+
+      const dashboard = await (await fetch(base)).text()
+      check(
+        'the dashboard ships a Pages tab with the deploy form',
+        dashboard.includes('data-view="pages"') && dashboard.includes('Publish a built folder') && dashboard.includes('pages-deploy'),
+        'the tab or its form is missing',
+      )
+
+      const consoleDeploy = await fetch(`${base}/api/pages/deploy`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ directory: 'site', project: 'ui-site', commit_message: 'from the console' }),
+      })
+      const consoleBody = await consoleDeploy.json()
+      const consoleText = JSON.stringify(consoleBody)
+      check(
+        'a deploy from the dashboard uses the same client and returns the URL',
+        consoleDeploy.status === 200 && consoleBody.url === 'https://ui-site.pages.dev' && consoleBody.stageStatus === 'success',
+        consoleText.slice(0, 300),
+      )
+      check('a dashboard deploy never returns the API token', !consoleText.includes(token), consoleText.slice(0, 200))
+
+      const consoleList = await (await fetch(`${base}/api/pages`, { headers })).json()
+      const consoleListText = JSON.stringify(consoleList)
+      check(
+        'the dashboard lists the project with the folder it came from',
+        consoleList.projects.some((project) => project.project === 'ui-site' && project.deployedFrom && project.deployedFrom.directory === site),
+        consoleListText.slice(0, 300),
+      )
+      check('the dashboard list never returns the API token', !consoleListText.includes(token), consoleListText.slice(0, 200))
+
+      const dashboardTrace = await (await fetch(`${base}/api/traces?limit=200`, { headers })).text()
+      check('the API token is absent from the dashboard trace log', !dashboardTrace.includes(token), dashboardTrace.slice(0, 200))
+
+      const missingDirectory = await fetch(`${base}/api/pages/deploy`, { method: 'POST', headers, body: JSON.stringify({ project: 'no-directory' }) })
+      const missingBody = await missingDirectory.json()
+      check(
+        'the dashboard refuses a deploy without a directory and names the field',
+        missingDirectory.status === 400 && String(missingBody.error ?? '').includes('directory'),
+        String(missingDirectory.status),
+      )
+
+      const consoleDelete = await fetch(`${base}/api/pages/ui-site`, { method: 'DELETE', headers })
+      check('the dashboard deletes a Pages project', consoleDelete.status === 200 && (await consoleDelete.json()).removed === true, String(consoleDelete.status))
+      const afterConsoleDelete = await (await fetch(`${base}/api/pages`, { headers })).json()
+      check('the deleted project is gone from the dashboard list', !afterConsoleDelete.projects.some((project) => project.project === 'ui-site'), JSON.stringify(afterConsoleDelete).slice(0, 200))
+    } finally {
+      await stopChild(ui)
+    }
+  } finally {
+    await fake.close()
+  }
+}
+
+/**
  * A second MCP server process: same home, its own session and agent label.
  * That is exactly how two agents share the knowledge store.
  */
@@ -2083,6 +2517,9 @@ try {
     'app_logs',
     'app_control',
     'app_remove',
+    'pages_deploy',
+    'pages_list',
+    'pages_remove',
     'env_overview',
     'web_fetch',
     'task_add',
@@ -2287,6 +2724,7 @@ try {
   await cliPipeChecks()
   await firstRunChecks()
   await appsChecks()
+  await pagesChecks()
   await browserChecks()
   await sharedKnowledgeChecks()
   await sourcesChecks()

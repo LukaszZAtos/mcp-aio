@@ -179,6 +179,7 @@ ul.plain li { margin-bottom: 3px; }
 <nav id="tabs" class="tabs hidden">
   <button type="button" data-view="overview">Overview</button>
   <button type="button" data-view="apps">Apps</button>
+  <button type="button" data-view="pages">Pages</button>
   <button type="button" data-view="traces">Traces</button>
   <button type="button" data-view="analysis">Analysis</button>
       <button type="button" data-view="handovers">Handovers</button>
@@ -212,7 +213,8 @@ ul.plain li { margin-bottom: 3px; }
     sourceBrowse: null,
     sourceImport: null,
     sourceQuery: '',
-    appLogs: null
+    appLogs: null,
+    pagesNotice: null
   };
 
   function el(id) { return document.getElementById(id); }
@@ -501,6 +503,52 @@ ul.plain li { margin-bottom: 3px; }
           '<div style="display:flex;gap:6px"><button type="button" data-action="app-logs" data-name="' + esc(state.appLogs.name) + '">refresh</button>' +
           '<button type="button" class="ghost" data-action="close-app-logs">close</button></div></div>' +
           '<pre>' + esc(state.appLogs.text) + '</pre></section>';
+      }
+
+      paint(renderId, html);
+    });
+  };
+
+  views.pages = function (renderId) {
+    return api('/api/pages').then(function (data) {
+      var html = '<h2>Cloudflare Pages</h2>';
+
+      html += '<section class="card"><h3>Publish a built folder</h3>' +
+        '<div class="dim" style="margin-bottom:8px">Uploads the folder with Cloudflare\'s Direct Upload API and returns <code>https://&lt;project&gt;.pages.dev</code>. Build it first: the folder must hold <code>index.html</code>. The API token and account id come from <code>AGENT_ENV_CLOUDFLARE_*</code> or the encrypted secret store; neither is shown or logged here.</div>';
+      if (can('apps:write')) {
+        html += '<div class="toolbar">' +
+          '<input id="pages-directory" placeholder="folder, e.g. dist" autocomplete="off">' +
+          '<input id="pages-project" placeholder="project (folder name)" autocomplete="off">' +
+          '<input id="pages-branch" placeholder="branch (main)" autocomplete="off">' +
+          '<button type="button" class="primary" data-action="pages-deploy">deploy</button>' +
+          '</div>';
+      } else {
+        html += '<div class="dim">A token with the <code>apps:write</code> scope can publish and delete.</div>';
+      }
+      if (state.pagesNotice) {
+        html += '<p class="' + (state.pagesNotice.kind === 'error' ? 'error' : 'dim') + '" style="margin:8px 0 0">' + esc(state.pagesNotice.text) + '</p>';
+      }
+      html += '</section>';
+
+      if (!data.projects || !data.projects.length) {
+        html += '<div class="card muted-box">No Pages project on this account yet. Publish a folder above, or let an agent call <b>pages_deploy</b>; the project appears here.</div>';
+      } else {
+        html += '<section class="card"><table><thead><tr><th>project</th><th>url</th><th>latest deployment</th><th class="medium-hide">deployed from</th><th class="medium-hide">updated</th><th></th></tr></thead><tbody>';
+        data.projects.forEach(function (project) {
+          var latest = project.latestDeployment;
+          var pill = latest && latest.status
+            ? '<span class="pill ' + (latest.status === 'success' ? 'ok' : (latest.status === 'failure' ? 'bad' : 'warn')) + '">' + esc(latest.status) + '</span>'
+            : '<span class="pill">no deployment</span>';
+          html += '<tr><td><b>' + esc(project.project) + '</b>' +
+            (project.deployedFrom ? ' <span class="tag">this server</span>' : '') + '</td>' +
+            '<td><a href="' + esc(project.url) + '" target="_blank" rel="noreferrer">' + esc(project.url) + '</a></td>' +
+            '<td>' + pill + (latest && latest.stage ? ' <span class="mono-small">' + esc(latest.stage) + '</span>' : '') +
+            (latest && latest.url ? '<div class="mono-small"><a href="' + esc(latest.url) + '" target="_blank" rel="noreferrer">' + esc(latest.url) + '</a></div>' : '') + '</td>' +
+            '<td class="mono-small medium-hide">' + (project.deployedFrom ? esc(project.deployedFrom.directory) : '<span class="dim">not from this home</span>') + '</td>' +
+            '<td class="mono-small medium-hide">' + esc(fmtTime(project.deployedFrom ? project.deployedFrom.updatedAt : project.createdAt)) + '</td>' +
+            '<td>' + (!can('apps:write') ? '' : '<button type="button" class="danger" data-action="pages-remove" data-project="' + esc(project.project) + '">delete</button>') + '</td></tr>';
+        });
+        html += '</tbody></table></section>';
       }
 
       paint(renderId, html);
@@ -1051,6 +1099,32 @@ ul.plain li { margin-bottom: 3px; }
         toast(step === 'start' ? 'App started' : 'App stopped');
         render();
       }).catch(function (error) { toast(error.message, true); });
+      return;
+    }
+    if (action === 'pages-deploy') {
+      var pagesDirectory = el('pages-directory') ? el('pages-directory').value.trim() : '';
+      if (!pagesDirectory) { toast('Name the folder to publish', true); return; }
+      var pagesProject = el('pages-project') ? el('pages-project').value.trim() : '';
+      var pagesBranch = el('pages-branch') ? el('pages-branch').value.trim() : '';
+      target.disabled = true;
+      state.pagesNotice = { kind: 'dim', text: 'Uploading ' + pagesDirectory + ' to Cloudflare…' };
+      render();
+      api('/api/pages/deploy', { method: 'POST', body: { directory: pagesDirectory, project: pagesProject, branch: pagesBranch } })
+        .then(function (result) {
+          state.pagesNotice = { kind: 'ok', text: 'Published ' + result.url + ' · ' + plural(result.files, 'file') + ' · ' + result.stage + ': ' + result.stageStatus };
+          toast('Published ' + result.url);
+          render();
+        })
+        .catch(function (error) { state.pagesNotice = { kind: 'error', text: error.message }; render(); });
+      return;
+    }
+    if (action === 'pages-remove') {
+      var pagesProjectName = target.getAttribute('data-project');
+      if (!confirm('Delete Pages project "' + pagesProjectName + '"? Its pages.dev address stops answering. The files in the workspace stay.')) return;
+      target.disabled = true;
+      api('/api/pages/' + encodeURIComponent(pagesProjectName), { method: 'DELETE' })
+        .then(function () { state.pagesNotice = { kind: 'ok', text: 'Deleted ' + pagesProjectName }; toast('Project deleted'); render(); })
+        .catch(function (error) { state.pagesNotice = { kind: 'error', text: error.message }; render(); });
       return;
     }
     if (action === 'browse-source') {

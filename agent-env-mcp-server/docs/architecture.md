@@ -62,7 +62,7 @@ src/
     guard.ts        destructive-command patterns
     result.ts       ok/okJson/fail, output capping
     tracing.ts      registerTool wrapper: duration, status, redacted arguments, output size and estimated tokens
-scripts/smoke.mjs   spawns the built server and the dashboard, checks both end to end, with a stand-in Docker CLI and browser
+scripts/smoke.mjs   spawns the built server and the dashboard, checks both end to end, with a stand-in Docker CLI, browser and Cloudflare API
 ```
 
 ## Request flow
@@ -102,7 +102,7 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 3. Construct the six stores (directories already created).
 4. Build `McpServer` with `name`, `version` and `instructions` (the manual summary).
 5. Wrap `registerTool` for tracing, mint a session id and record `session-start`.
-6. Register 53 tools, 3 resources, 1 prompt.
+6. Register 56 tools, 3 resources, 1 prompt.
 7. Connect `StdioServerTransport`, print one line to stderr.
 8. On SIGINT/SIGTERM: record `session-end`, flush the trace queue, close the server, exit 0.
 

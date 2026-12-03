@@ -1,6 +1,6 @@
 # Tool reference
 
-53 tools in fifteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+56 tools in sixteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -498,7 +498,7 @@ Returns `{revoked: true, id, label, revokedAt}`. The next request with that toke
 
 ## Apps (Docker)
 
-Hosting is the only group that reaches outside the machine's own files: it runs the Docker CLI. Check the engine with `app_list` before blaming a deploy. Full guide: [Hosting apps](apps.md).
+These tools run the Docker CLI. Check the engine with `app_list` before blaming a deploy. Full guide: [Hosting apps](apps.md).
 
 ### `app_deploy`
 
@@ -583,6 +583,73 @@ R: no · D: yes · I: yes · O: yes
 | `volumes` | boolean | no | `false` |
 
 Removes the container (or `docker compose down`) and the registry entry, and deletes the env file. Returns `{removed: true, app, output}`. Named volumes survive unless `volumes: true`.
+
+---
+
+## Pages (Cloudflare)
+
+Static hosting on Cloudflare's network: the same files, served for anyone while this machine is off. `pages_deploy` uploads a built folder and returns `https://<project>.pages.dev`; `app_deploy` is for anything that needs a container. The dashboard's **Pages** tab does the same three calls over HTTP with an `apps:read`/`apps:write` token. Credentials, the upload flow and what is tested: [Cloudflare Pages](pages.md).
+
+### `pages_deploy`
+
+R: no · D: no · I: no · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `directory` | string, 1–500 | yes | |
+| `project` | string, 1–80 | no | the folder name, lowercased, digits and dashes |
+| `branch` | string, 1–100 | no | `main` |
+| `commit_message` | string, ≤384 | no | |
+| `wait_ms` | int 0–120000 | no | `15000` |
+
+Reads every regular file under `directory` (resolved inside the workspace), creates the Pages project when it does not exist, uploads the files, and creates a deployment:
+
+```json
+{
+  "project": "my-site",
+  "url": "https://my-site.pages.dev",
+  "deployment_url": "https://1a2b3c4d.my-site.pages.dev",
+  "deployment_id": "b1f2…",
+  "alias": "https://my-site.pages.dev",
+  "environment": "production",
+  "branch": "main",
+  "project_created": true,
+  "files": 42,
+  "uploaded": 39,
+  "cached": 0,
+  "bytes": 1843200,
+  "skipped": ["node_modules/"],
+  "stage": "deploy",
+  "stage_status": "success",
+  "warning": null
+}
+```
+
+- `url` is the stable project address; `deployment_url` is this deployment; `alias` is Cloudflare's own `*.pages.dev` alias when it reports one. `environment` is `production` on the project's production branch and `preview` otherwise.
+- `files` counts paths, `uploaded` counts the distinct contents sent and `cached` the distinct contents Cloudflare already had — identical files are sent once.
+- Assets go up as Cloudflare's Direct Upload expects: a `check-missing` call, then a JSON batch of `{key, value: base64, metadata: {contentType}, base64: true}`, then the hash list. `_headers` and `_redirects` at the folder root are sent as configuration fields, not as assets; `_routes.json` is ignored because Cloudflare applies it only with a Pages Function bundle. A `_worker.js` is refused: this tool publishes static files and does not bundle a Pages Function.
+- `stage` and `stage_status` are Cloudflare's `latest_stage` name and state; a deployment that has not reached `success` when `wait_ms` ends comes back with a `warning`.
+- Symlinks, `node_modules/`, `.git/`, `.wrangler/`, `functions/` and `.DS_Store` are skipped and listed. A file over 25 MiB, more than `AGENT_ENV_PAGES_MAX_FILES` files (default 2000) or more than 100 MiB in total is refused before anything is uploaded.
+- Credentials: `AGENT_ENV_CLOUDFLARE_TOKEN` / `AGENT_ENV_CLOUDFLARE_ACCOUNT_ID`, or the encrypted secrets `cloudflare-api-token` / `cloudflare-account-id`. The token needs **Cloudflare Pages: Edit**. Neither value is returned, traced or logged.
+
+Errors: a missing token or account id (named, with how to set it); a folder outside the workspace, missing or empty; a `_worker.js`; the file or size ceiling; a project connected to a Git repository; any non-2xx answer from Cloudflare, with its status, code and message.
+
+### `pages_list`
+
+R: yes · D: no · I: yes · O: yes — no arguments.
+
+Returns `{count, projects: [{project, url, createdAt, latestDeployment: {id, url, environment, stage, status, createdAt} | null, deployedFrom: {directory, updatedAt} | null}]}`. The list is read from Cloudflare, so projects made elsewhere appear too; it is paged at 10 entries per request (Cloudflare's maximum), so an account with more projects still lists every one. `deployedFrom` is filled only for a project this home deployed, from `AGENT_ENV_PAGES_FILE`. `latestDeployment.stage` and `.status` are Cloudflare's `latest_stage` name and state.
+
+### `pages_remove`
+
+R: no · D: yes · I: yes · O: yes
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `project` | string, 1–80 | yes |
+| `confirm` | boolean | yes (must be `true`) |
+
+Deletes the Pages project — its `pages.dev` address stops answering — and clears the local record. Returns `{removed: true, project, alreadyGone}`; `alreadyGone: true` means Cloudflare no longer had it. Files in the workspace are not touched.
 
 ---
 

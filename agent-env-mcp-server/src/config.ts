@@ -66,6 +66,16 @@ export const config = {
   appsDir: envPath('AGENT_ENV_APPS_DIR', join(home, 'apps')),
   /** A build or pull may take much longer than a shell command. */
   dockerTimeoutMs: envInt('AGENT_ENV_DOCKER_TIMEOUT_MS', 120_000, 5_000, 900_000),
+  /** Cloudflare Pages: the registry of projects deployed from here. */
+  pagesFile: envPath('AGENT_ENV_PAGES_FILE', join(home, 'pages.json')),
+  /** Cloudflare API base, token and account id for pages_*; neither value is written here. */
+  cloudflareApi: (process.env.AGENT_ENV_CLOUDFLARE_API?.trim() || 'https://api.cloudflare.com/client/v4').replace(/\/+$/, ''),
+  cloudflareToken: process.env.AGENT_ENV_CLOUDFLARE_TOKEN?.trim() || '',
+  cloudflareAccountId: process.env.AGENT_ENV_CLOUDFLARE_ACCOUNT_ID?.trim() || '',
+  /** One Cloudflare API call, including an asset upload. */
+  pagesTimeoutMs: envInt('AGENT_ENV_PAGES_TIMEOUT_MS', 120_000, 5_000, 600_000),
+  /** How many files one pages_deploy will read; Cloudflare accepts 20000. */
+  pagesMaxFiles: envInt('AGENT_ENV_PAGES_MAX_FILES', 2_000, 1, 20_000),
   /** Hostname written into the URL of an app published on 0.0.0.0. */
   publicHost: process.env.AGENT_ENV_PUBLIC_HOST?.trim() || 'localhost',
   /** Browser CLI for browser_open/browser_screenshot; empty means auto-detect. */

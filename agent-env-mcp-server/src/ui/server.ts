@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
+import type { CloudflarePages } from '../pages/cloudflare.js'
 import { checkToolchain } from '../env/toolchain.js'
 import { HttpError as UpstreamHttpError } from '../lib/http.js'
 import { redactText } from '../lib/redact.js'
@@ -33,6 +34,7 @@ export interface UiContext {
   secrets: SecretStore
   appStore: AppStore
   apps: AppsManager
+  pages: CloudflarePages
 }
 
 export interface UiServer {
@@ -499,6 +501,41 @@ export async function startUi(context: UiContext, options: { host: string; port:
         const volumes = url.searchParams.get('volumes') === 'true'
         const removed = await context.apps.remove(name, { volumes })
         sendJson(res, 200, { removed: true, app: removed.app, output: removed.output })
+        return
+      }
+    }
+
+    if (path === '/api/pages' || path.startsWith('/api/pages/')) {
+      if (method === 'GET' && path === '/api/pages') {
+        requireScope(record, 'apps:read')
+        sendJson(res, 200, await context.pages.list())
+        return
+      }
+      if (method === 'POST' && path === '/api/pages/deploy') {
+        requireScope(record, 'apps:write')
+        const body = await readBody(req)
+        const directory = str(body, 'directory', 500)
+        if (!directory) throw new HttpError(400, '"directory" is required: the folder in the workspace that holds the built site.')
+        const project = str(body, 'project', 80)
+        const branch = str(body, 'branch', 100)
+        const commitMessage = str(body, 'commit_message', 384)
+        sendJson(
+          res,
+          200,
+          await context.pages.deploy({
+            directory,
+            ...(project ? { project } : {}),
+            ...(branch ? { branch } : {}),
+            ...(commitMessage ? { commitMessage } : {}),
+          }),
+        )
+        return
+      }
+      if (method === 'DELETE' && path.startsWith('/api/pages/')) {
+        requireScope(record, 'apps:write')
+        const project = decodeURIComponent(path.slice('/api/pages/'.length))
+        if (!project || project.includes('/')) throw new HttpError(404, `No route for ${method} ${path}.`)
+        sendJson(res, 200, await context.pages.remove(project, true))
         return
       }
     }

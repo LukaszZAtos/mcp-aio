@@ -2,16 +2,16 @@
 
 **An MCP server that gives a coding agent a place to work — and a console for the human watching it.**
 
-`agent-env` gives an agent durable **memory**, reusable **skills**, **file tools** over a project, a **shell sandbox**, a **headless browser**, an **encrypted secret store**, a **shared task plan**, a **trace log**, **handovers** between sessions and **Docker hosting** for the apps it builds. A local **dashboard** shows the same data to you: live traces, analysis, the plan, hosted apps, and scoped tokens for other agents.
+`agent-env` gives an agent durable **memory**, reusable **skills**, **file tools** over a project, a **shell sandbox**, a **headless browser**, an **encrypted secret store**, a **shared task plan**, a **trace log**, **handovers** between sessions, **Docker hosting** for the apps it builds and **Cloudflare Pages** for the static sites it publishes. A local **dashboard** shows the same data to you: live traces, analysis, the plan, hosted apps, Cloudflare Pages projects, and scoped tokens for other agents.
 
 One process speaks MCP to the agent over stdio. A second, optional process serves the dashboard on loopback. Everything the server owns is a plain file on disk, so you can read it, diff it, back it up or delete it with normal tools.
 
-- **53 tools in 15 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md).
+- **56 tools in 16 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md).
 - **Shared, not per-session.** Two agents pointed at the same data folder read and write the same memory, skills, plan and handovers, with attribution and locked appends.
 - **Measured context.** Every tool result records its size and estimated token cost; `usage_report` turns that into cheaper next calls.
 - **Secrets stay inside.** API keys are encrypted with AES-256-GCM at rest, and one filtered exit (`src/lib/outbound.ts`) replaces stored values with `«redacted:name»` in every result, resource, prompt, trace and API response.
-- **Hosting with a real URL.** `app_deploy` builds a Dockerfile, runs an image or brings up a compose project, publishes a port and reports the URL it answers on, with logs and start/stop/remove.
-- **Verified, not just compiled.** 276 end-to-end checks over stdio and HTTP, plus a separate real-Docker check for every hosting promise.
+- **Hosting with a real URL.** `app_deploy` builds a Dockerfile, runs an image or brings up a compose project, publishes a port and reports the URL it answers on, with logs and start/stop/remove. `pages_deploy` puts a built static site on Cloudflare Pages at `https://<project>.pages.dev` with the Direct Upload API — no wrangler, no Git repository.
+- **Verified, not just compiled.** 312 end-to-end checks over stdio and HTTP, plus a separate real-Docker check for every hosting promise.
 
 ## Requirements
 
@@ -106,9 +106,10 @@ The full documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-ser
 | --- | --- |
 | [Getting started](agent-env-mcp-server/docs/getting-started.md) | Install, register, first session, first handover |
 | [Configuration](agent-env-mcp-server/docs/configuration.md) | Every environment variable, the on-disk layout, multiple projects |
-| [Tool reference](agent-env-mcp-server/docs/tools.md) | All 53 tools: arguments, returns, errors, annotations |
+| [Tool reference](agent-env-mcp-server/docs/tools.md) | All 56 tools: arguments, returns, errors, annotations |
 | [Dashboard](agent-env-mcp-server/docs/dashboard.md) | The console, tokens and scopes, traces, the HTTP API |
 | [Hosting apps](agent-env-mcp-server/docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
+| [Cloudflare Pages](agent-env-mcp-server/docs/pages.md) | Publish a static site: credentials, the Direct Upload flow, limits, what the tests prove |
 | [Verifying hosting](agent-env-mcp-server/docs/hosting.md) | The real-Docker check and what each result proves |
 | [Sharing knowledge](agent-env-mcp-server/docs/sharing.md) | One store for several agents: attribution, concurrent writes, git |
 | [Imported skills and tools](agent-env-mcp-server/docs/sources.md) | Source registry, imports, provenance, MCP tool search |

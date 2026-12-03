@@ -13,10 +13,12 @@ import { installOutboundRedaction } from './lib/outbound.js'
 import { installStderrRedaction } from './lib/redact.js'
 import { installToolTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
+import { CloudflarePages } from './pages/cloudflare.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { AppStore } from './store/apps.js'
 import { HandoverStore } from './store/handovers.js'
+import { PagesStore } from './store/pages.js'
 import { MemoryStore } from './store/memory.js'
 import { SkillStore } from './store/skills.js'
 import { SecretStore } from './store/secrets.js'
@@ -26,6 +28,7 @@ import { SCOPES, TokenStore, type Scope } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { registerAppTools } from './tools/apps.js'
 import { registerBrowserTools } from './tools/browser.js'
+import { registerPagesTools } from './tools/pages.js'
 import { registerEnvTools } from './tools/env.js'
 import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
@@ -75,6 +78,12 @@ Hosting: app_deploy builds a Dockerfile or runs an image or compose file, publis
          a port and returns the URL; app_list, app_logs, app_control, app_remove
          manage it. Needs Docker; AGENT_ENV_DOCKER picks the CLI.
 
+Pages:   pages_deploy uploads a built static folder to Cloudflare Pages and returns
+         https://<project>.pages.dev; pages_list reads every project on the account
+         and pages_remove deletes one. Needs a Cloudflare API token with Pages: Edit
+         (AGENT_ENV_CLOUDFLARE_TOKEN or the secret cloudflare-api-token) and the
+         account id (AGENT_ENV_CLOUDFLARE_ACCOUNT_ID or cloudflare-account-id).
+
 Browser: browser_open loads a page in a headless Chromium-family browser and
          returns its rendered text, links and status; browser_screenshot writes a
          PNG. AGENT_ENV_BROWSER picks the executable (auto-detected otherwise).
@@ -121,6 +130,14 @@ Environment:
   AGENT_ENV_APPS_DIR              env files written for apps (default $AGENT_ENV_HOME/apps)
   AGENT_ENV_DOCKER_TIMEOUT_MS     build/pull timeout, 5000-900000 (default 120000)
   AGENT_ENV_PUBLIC_HOST           hostname in the URL of an app bound to 0.0.0.0 (default localhost)
+  AGENT_ENV_CLOUDFLARE_TOKEN      API token for pages_* (Pages: Edit); unset means the
+                                  secret "cloudflare-api-token"
+  AGENT_ENV_CLOUDFLARE_ACCOUNT_ID Cloudflare account id for pages_*; unset means the
+                                  secret "cloudflare-account-id"
+  AGENT_ENV_CLOUDFLARE_API        Cloudflare API base (default https://api.cloudflare.com/client/v4)
+  AGENT_ENV_PAGES_FILE            registry of Pages projects deployed here (default $AGENT_ENV_HOME/pages.json)
+  AGENT_ENV_PAGES_TIMEOUT_MS      timeout for one Cloudflare call, 5000-600000 (default 120000)
+  AGENT_ENV_PAGES_MAX_FILES       most files one pages_deploy reads, 1-20000 (default 2000)
   AGENT_ENV_BROWSER               browser CLI for browser_* (default: auto-detect chromium/chrome/edge/brave)
   AGENT_ENV_BROWSER_DIR           default screenshot folder (default $AGENT_ENV_HOME/browser)
   AGENT_ENV_BROWSER_TIMEOUT_MS    page render timeout, 5000-120000 (default 30000)
@@ -138,9 +155,10 @@ Environment:
   AGENT_ENV_SOURCE_MAX_FILES      extra files imported per skill, 0-200 (default 20)
 
 Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (4),
-       handover_* (3), token_* (3), app_* (5), browser_* (2), source_* (3),
-       task_* (4), secret_* (3), skill_browse, skill_import, skill_sync,
-       tool_search, web_fetch, http_request, env_overview, env_check. 53 in total.
+       handover_* (3), token_* (3), app_* (5), pages_* (3), browser_* (2),
+       source_* (3), task_* (4), secret_* (3), skill_browse, skill_import,
+       skill_sync, tool_search, web_fetch, http_request, env_overview, env_check.
+       56 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -196,7 +214,8 @@ function openStores() {
   const sources = new SourceStore(config.sourcesFile, config.sourcesCacheDir, defaultSources(config))
   const tasks = new TaskStore(config.tasksFile)
   const secrets = new SecretStore(config.secretsFile, config.secretKey)
-  return { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets }
+  const pages = new CloudflarePages(config, new PagesStore(config.pagesFile), secrets)
+  return { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets, pages }
 }
 
 async function prepareHome(): Promise<void> {
@@ -243,6 +262,7 @@ async function runUi(flags: Map<string, string>): Promise<void> {
     stores.appStore.init(),
     stores.sources.init(),
     stores.tasks.init(),
+    stores.pages.init(),
     stores.secrets.init(),
   ])
 
@@ -392,7 +412,7 @@ async function runCheck(flags: Map<string, string>): Promise<number> {
 
 async function serveMcp(): Promise<void> {
   await prepareHome()
-  const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets } = openStores()
+  const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets, pages } = openStores()
   await Promise.all([
     memory.init(),
     skills.init(),
@@ -402,6 +422,7 @@ async function serveMcp(): Promise<void> {
     appStore.init(),
     sources.init(),
     tasks.init(),
+    pages.init(),
     // Loads the key and feeds the redaction filter before any tool can run.
     secrets.init(),
   ])
@@ -437,6 +458,7 @@ async function serveMcp(): Promise<void> {
   registerHandoverTools(server, handovers, traces, context)
   registerTokenTools(server, tokens, config)
   registerAppTools(server, apps)
+  registerPagesTools(server, pages)
   registerBrowserTools(server, config)
   registerEnvTools(server, config, memory, skills, traces, handovers, apps, sources, tasks, secrets)
   registerResources(server, config, memory, skills)

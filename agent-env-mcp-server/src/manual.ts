@@ -1,8 +1,8 @@
-export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools, a command sandbox, a headless browser, Docker hosting for the apps you build, a session trace log and handovers. Memory, skills, the task plan and handovers are shared by every agent using this environment, and each write records the agent label that made it. web_fetch reads a page as text without a browser, and secret_set / http_request keep an API key encrypted and spend it on a request without the value ever reaching the transcript. Every tool result is measured for estimated token cost, and usage_report turns that history into advice. Start with env_overview and handover_list, check what the machine can run with env_check when a tool is missing, recall with memory_search, look for a matching skill with skill_list before improvising, browse a source with skill_browse when the procedure probably exists in a public library, find an MCP server with tool_search before integrating a service by hand, save what is worth keeping with memory_set or skill_create, look at what you built with browser_open or browser_screenshot, host it with app_deploy (it returns a URL), and finish the session with handover_save (done, next, blockers) so the next context can continue.`
+export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools, a command sandbox, a headless browser, Docker hosting for the apps you build, Cloudflare Pages for a static site, a session trace log and handovers. Memory, skills, the task plan and handovers are shared by every agent using this environment, and each write records the agent label that made it. web_fetch reads a page as text without a browser, and secret_set / http_request keep an API key encrypted and spend it on a request without the value ever reaching the transcript. Every tool result is measured for estimated token cost, and usage_report turns that history into advice. Start with env_overview and handover_list, check what the machine can run with env_check when a tool is missing, recall with memory_search, look for a matching skill with skill_list before improvising, browse a source with skill_browse when the procedure probably exists in a public library, find an MCP server with tool_search before integrating a service by hand, save what is worth keeping with memory_set or skill_create, look at what you built with browser_open or browser_screenshot, host it with app_deploy (it returns a URL) or publish a static site with pages_deploy, and finish the session with handover_save (done, next, blockers) so the next context can continue.`
 
 export const MANUAL = `# agent-env manual
 
-Eight things live here: **memory**, **skills**, **file tools**, a **sandbox**, a **headless browser** with **page reading**, the **task plan**, **Docker hosting** and the **session record** (traces plus handovers). Everything is plain files on disk, so a human can read, back up or delete it with normal tools.
+Nine things live here: **memory**, **skills**, **file tools**, a **sandbox**, a **headless browser** with **page reading**, the **task plan**, **Docker hosting**, **Cloudflare Pages publishing** and the **session record** (traces plus handovers). Everything is plain files on disk, so a human can read, back up or delete it with normal tools.
 
 ## Roots
 
@@ -17,6 +17,7 @@ Eight things live here: **memory**, **skills**, **file tools**, a **sandbox**, a
 | tasks | the shared plan: todo, doing, done, dropped | \`task_*\` |
 | secrets | API keys encrypted at rest, listed by name and length only | \`secret_*\`, \`http_request\` |
 | apps | registry of hosted containers, plus their env files | \`app_*\` |
+| pages | registry of Cloudflare Pages projects deployed from this home | \`pages_*\` |
 
 Run \`env_overview\` to print the exact paths and limits for this installation.
 
@@ -154,6 +155,17 @@ Then \`app_list\` (status re-read from Docker), \`app_logs\` (first stop when a 
 - The engine must answer. \`app_list\` reports \`available: false\` with the reason and the fix; relay that instead of retrying.
 
 The same apps are on the **Apps** tab of the console (\`agent-env-mcp --ui\`), where a human can read logs and stop them.
+
+## Publishing a static site to Cloudflare Pages
+
+\`pages_deploy {directory: "dist"}\` uploads a built static site and returns \`https://<project>.pages.dev\`, which answers for anyone without this machine staying on. Use it for HTML, CSS and JS; \`app_deploy\` is for anything that needs a container.
+
+- Credentials: a Cloudflare API token with **Cloudflare Pages: Edit** and the account id. Set them in the host environment (\`AGENT_ENV_CLOUDFLARE_TOKEN\`, \`AGENT_ENV_CLOUDFLARE_ACCOUNT_ID\`) or store them once with \`secret_set {name: "cloudflare-api-token"}\` and \`{name: "cloudflare-account-id"}\`. No tool returns either value.
+- Build first with \`sandbox_exec\` (for example \`npm run build\`), then point \`directory\` at the output. An \`index.html\` at its root is what \`/\` serves.
+- \`project\` defaults to the folder name, normalized to lowercase letters, digits and dashes. A deploy on the project's production branch (set when the project is created, \`branch\`, default \`main\`) is a production deployment; a deploy on another branch is a preview.
+- The upload is Cloudflare's Direct Upload flow: BLAKE3 asset keys, \`upload-token\`, the assets, the hash list, then the deployment manifest. \`_redirects\`, \`_headers\` and \`_routes.json\` at the root travel as configuration fields; a \`_worker.js\` (Pages Functions) is refused, so this stays a static publisher.
+- Skipped and listed in \`skipped\`: symlinks, \`node_modules/\`, \`.git/\`, \`.wrangler/\`, \`functions/\` and \`.DS_Store\`. A file over 25 MiB, more than \`AGENT_ENV_PAGES_MAX_FILES\` files (default 2000), or a project connected to a Git repository is an error naming the reason.
+- \`pages_list\` reads the account from Cloudflare and marks the projects this home deployed; \`pages_remove {project, confirm: true}\` deletes a project and its \`pages.dev\` address. Neither touches the files in the workspace.
 
 ## Traces and handovers
 

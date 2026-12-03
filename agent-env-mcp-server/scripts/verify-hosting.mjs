@@ -59,6 +59,27 @@ const DOC_CLAIMS = [
   { doc: 'apps.md#compose', phrases: ['The project name is fixed', 'first published TCP port'] },
   { doc: 'apps.md#the-registry', phrases: ['agent-env.managed=1', 'agent-env.app=<name>'] },
   { doc: 'tools.md#app_deploy', phrases: ['`health_path`', '`restart_policy`', '`env` | object: name → value'] },
+  {
+    doc: 'pages.md#credentials',
+    phrases: ['Cloudflare Pages: Edit', 'cloudflare-api-token', 'cloudflare-account-id'],
+  },
+  {
+    doc: 'pages.md#what-is-uploaded',
+    phrases: ['`_worker.js` at the root', '25 MiB', 'node_modules/'],
+  },
+  {
+    doc: 'pages.md#the-upload-itself',
+    phrases: ['pages/assets/upload', 'pages/assets/upsert-hashes', 'blake3( base64(file bytes) + extension-without-the-dot ).hex().slice(0, 32)'],
+  },
+  {
+    doc: 'pages.md#managing-projects',
+    phrases: ["The dashboard's **Pages** tab", 'POST /api/pages/deploy', 'apps:write'],
+  },
+  {
+    doc: 'pages.md#what-was-tested',
+    phrases: ['BLAKE3 empty-input vector', 'stand-in for the API', 'GET /api/pages'],
+  },
+  { doc: 'tools.md#pages_deploy', phrases: ['`directory`', 'Cloudflare Pages: Edit', 'pages.dev'] },
   { doc: 'hosting.md', phrases: ['scripts/verify-hosting.mjs', '--docs-only', 'Docker is not reachable, so nothing ran'] },
 ]
 

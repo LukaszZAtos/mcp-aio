@@ -13,7 +13,9 @@
     "skills",
     "sandbox",
     "browser",
-    "docker"
+    "docker",
+    "cloudflare",
+    "cloudflare-pages"
   ],
   "bin": { "agent-env-mcp": "dist/index.js" },
   "main": "dist/index.js",
@@ -39,6 +41,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
