@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
+import type { CloudflareDns } from '../dns/cloudflare.js'
 import type { CloudflarePages } from '../pages/cloudflare.js'
 import { checkToolchain } from '../env/toolchain.js'
 import { HttpError as UpstreamHttpError } from '../lib/http.js'
@@ -35,6 +36,7 @@ export interface UiContext {
   appStore: AppStore
   apps: AppsManager
   pages: CloudflarePages
+  dns: CloudflareDns
 }
 
 export interface UiServer {
@@ -574,6 +576,63 @@ export async function startUi(context: UiContext, options: { host: string; port:
       if (method === 'DELETE' && pagesProject && !pagesAction) {
         requireScope(record, 'apps:write')
         sendJson(res, 200, await context.pages.remove(pagesProject, true))
+        return
+      }
+    }
+
+    if (path === '/api/dns/zones' || path.startsWith('/api/dns/zones/')) {
+      if (method === 'GET' && path === '/api/dns/zones') {
+        requireScope(record, 'dns:read')
+        sendJson(res, 200, await context.dns.zones())
+        return
+      }
+      const dnsParts = path.startsWith('/api/dns/zones/') ? path.slice('/api/dns/zones/'.length).split('/').map((part) => decodeURIComponent(part)) : []
+      const [dnsZone, dnsAction, dnsRecordId] = dnsParts
+      if (method === 'GET' && dnsZone && dnsAction === 'records' && !dnsRecordId) {
+        requireScope(record, 'dns:read')
+        const name = url.searchParams.get('name') ?? ''
+        const type = url.searchParams.get('type') ?? ''
+        const limit = Math.min(500, Math.max(1, Number.parseInt(url.searchParams.get('limit') ?? '200', 10) || 200))
+        sendJson(
+          res,
+          200,
+          await context.dns.records({ zone: dnsZone, ...(name ? { name } : {}), ...(type ? { type } : {}), limit }),
+        )
+        return
+      }
+      if (method === 'POST' && dnsZone && dnsAction === 'records' && !dnsRecordId) {
+        requireScope(record, 'dns:write')
+        const body = await readBody(req)
+        const type = str(body, 'type', 20)
+        const name = str(body, 'name', 255)
+        const content = str(body, 'content', 2048)
+        if (!type || !name || !content) throw new HttpError(400, 'Provide "type", "name" and "content" for the record.')
+        const ttl = num(body, 'ttl')
+        const priority = num(body, 'priority')
+        const proxied = body.proxied === undefined ? undefined : body.proxied === true
+        const comment = str(body, 'comment', 100)
+        sendJson(
+          res,
+          200,
+          await context.dns.create({
+            zone: dnsZone,
+            type,
+            name,
+            content,
+            ...(ttl !== undefined ? { ttl } : {}),
+            ...(priority !== undefined ? { priority } : {}),
+            ...(proxied !== undefined ? { proxied } : {}),
+            ...(comment ? { comment } : {}),
+          }),
+        )
+        return
+      }
+      if (method === 'DELETE' && dnsZone && dnsAction === 'records' && dnsRecordId) {
+        requireScope(record, 'dns:write')
+        if (url.searchParams.get('confirm') !== 'true') {
+          throw new HttpError(400, 'Pass ?confirm=true — deleting a record stops whatever it points at from resolving.')
+        }
+        sendJson(res, 200, await context.dns.remove(dnsZone, dnsRecordId, true))
         return
       }
     }

@@ -1,6 +1,6 @@
 # agent-env documentation
 
-`agent-env` is one MCP server that gives an AI agent a place to work: durable **memory**, reusable **skills**, **file tools** over a project, a **command sandbox**, a **headless browser**, a **trace log of every session**, **handovers** between sessions, **Docker hosting** for the apps it builds and **Cloudflare Pages** for the static sites it publishes. A local **dashboard** shows the same data to the human, and mints scoped tokens for other agents.
+`agent-env` is one MCP server that gives an AI agent a place to work: durable **memory**, reusable **skills**, **file tools** over a project, a **command sandbox**, a **headless browser**, a **trace log of every session**, **handovers** between sessions, **Docker hosting** for the apps it builds, **Cloudflare Pages** for the static sites it publishes and **Cloudflare DNS** to put them on a custom hostname. A local **dashboard** shows the same data to the human, and mints scoped tokens for other agents.
 
 Everything is plain files on disk, so a human can read, back up, diff or delete any of it with normal tools.
 
@@ -15,9 +15,10 @@ Start here:
 | [Imported skills and tools](sources.md) | Pull skills from GitHub, git, JSON catalogs and skills.sh, and find MCP tool servers with a registration snippet |
 | [Hosting apps](apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
 | [Cloudflare Pages](pages.md) | Publish a built static site to Cloudflare Pages, read a project's deployments, roll a bad publish back and attach a custom domain: credentials, the upload flow, limits, what is tested |
+| [Cloudflare DNS](dns.md) | The zones a token can see, reading records, creating the CNAME a Pages custom domain needs, deleting one, the console tab, errors and limits |
 | [Verifying hosting](hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
-| [Tool reference](tools.md) | All 61 tools: arguments, returns, errors, annotations |
+| [Tool reference](tools.md) | All 65 tools: arguments, returns, errors, annotations |
 | [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |

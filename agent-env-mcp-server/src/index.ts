@@ -5,6 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
 import { AppsManager } from './apps/manager.js'
 import { config } from './config.js'
+import { CloudflareDns } from './dns/cloudflare.js'
 import { checkToolchain } from './env/toolchain.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
 import { engineInfo } from './lib/docker.js'
@@ -28,6 +29,7 @@ import { SCOPES, TokenStore, type Scope } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { registerAppTools } from './tools/apps.js'
 import { registerBrowserTools } from './tools/browser.js'
+import { registerDnsTools } from './tools/dns.js'
 import { registerPagesTools } from './tools/pages.js'
 import { registerEnvTools } from './tools/env.js'
 import { registerHandoverTools } from './tools/handovers.js'
@@ -84,6 +86,11 @@ Pages:   pages_deploy uploads a built static folder to Cloudflare Pages and retu
          (AGENT_ENV_CLOUDFLARE_TOKEN or the secret cloudflare-api-token) and the
          account id (AGENT_ENV_CLOUDFLARE_ACCOUNT_ID or cloudflare-account-id).
 
+DNS:     dns_zones lists the zones on the account; dns_records reads a zone's
+         records; dns_record_create adds one (the CNAME a Pages custom domain
+         needs) and dns_record_delete removes one with confirm: true. The same
+         token is used, with the Zone: Read and DNS: Edit permissions.
+
 Browser: browser_open loads a page in a headless Chromium-family browser and
          returns its rendered text, links and status; browser_screenshot writes a
          PNG. AGENT_ENV_BROWSER picks the executable (auto-detected otherwise).
@@ -130,8 +137,9 @@ Environment:
   AGENT_ENV_APPS_DIR              env files written for apps (default $AGENT_ENV_HOME/apps)
   AGENT_ENV_DOCKER_TIMEOUT_MS     build/pull timeout, 5000-900000 (default 120000)
   AGENT_ENV_PUBLIC_HOST           hostname in the URL of an app bound to 0.0.0.0 (default localhost)
-  AGENT_ENV_CLOUDFLARE_TOKEN      API token for pages_* (Pages: Edit); unset means the
-                                  secret "cloudflare-api-token"
+  AGENT_ENV_CLOUDFLARE_TOKEN      API token for pages_* and dns_* (Pages: Edit; Zone: Read
+                                  and DNS: Edit for dns_*); unset means the secret
+                                  "cloudflare-api-token"
   AGENT_ENV_CLOUDFLARE_ACCOUNT_ID Cloudflare account id for pages_*; unset means the
                                   secret "cloudflare-account-id"
   AGENT_ENV_CLOUDFLARE_API        Cloudflare API base (default https://api.cloudflare.com/client/v4)
@@ -155,10 +163,10 @@ Environment:
   AGENT_ENV_SOURCE_MAX_FILES      extra files imported per skill, 0-200 (default 20)
 
 Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (4),
-       handover_* (3), token_* (3), app_* (5), pages_* (3), browser_* (2),
+       handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (4), browser_* (2),
        source_* (3), task_* (4), secret_* (3), skill_browse, skill_import,
        skill_sync, tool_search, web_fetch, http_request, env_overview, env_check.
-       56 in total.
+       65 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -215,7 +223,8 @@ function openStores() {
   const tasks = new TaskStore(config.tasksFile)
   const secrets = new SecretStore(config.secretsFile, config.secretKey)
   const pages = new CloudflarePages(config, new PagesStore(config.pagesFile), secrets)
-  return { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets, pages }
+  const dns = new CloudflareDns(config, secrets)
+  return { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets, pages, dns }
 }
 
 async function prepareHome(): Promise<void> {
@@ -412,7 +421,7 @@ async function runCheck(flags: Map<string, string>): Promise<number> {
 
 async function serveMcp(): Promise<void> {
   await prepareHome()
-  const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets, pages } = openStores()
+  const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets, pages, dns } = openStores()
   await Promise.all([
     memory.init(),
     skills.init(),
@@ -459,6 +468,7 @@ async function serveMcp(): Promise<void> {
   registerTokenTools(server, tokens, config)
   registerAppTools(server, apps)
   registerPagesTools(server, pages)
+  registerDnsTools(server, dns)
   registerBrowserTools(server, config)
   registerEnvTools(server, config, memory, skills, traces, handovers, apps, sources, tasks, secrets)
   registerResources(server, config, memory, skills)

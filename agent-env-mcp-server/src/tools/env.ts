@@ -26,6 +26,7 @@ export const TOOL_GROUPS = [
   { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },
   { group: 'apps', tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'] },
   { group: 'pages', tools: ['pages_deploy', 'pages_list', 'pages_deployments', 'pages_rollback', 'pages_domains', 'pages_domain_add', 'pages_domain_remove', 'pages_remove'] },
+  { group: 'dns', tools: ['dns_zones', 'dns_records', 'dns_record_create', 'dns_record_delete'] },
   { group: 'browser', tools: ['browser_open', 'browser_screenshot'] },
   { group: 'web', tools: ['web_fetch'] },
   { group: 'http', tools: ['http_request'] },

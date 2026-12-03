@@ -84,6 +84,15 @@ const DOC_CLAIMS = [
     phrases: ['pages-domains-get-domains', 'pages-domains-add-domain', 'pages-domains-delete-domain'],
   },
   {
+    doc: 'dns.md#creating-a-record',
+    phrases: ['dns-records-for-a-zone-create-dns-record', 'CNAME', 'pages.dev'],
+  },
+  {
+    doc: 'dns.md#what-was-tested',
+    phrases: ['zones-get', 'dns-records-for-a-zone-delete-dns-record', 'before any request'],
+  },
+  { doc: 'tools.md#dns_record_delete', phrases: ['`record_id`', '`confirm`'] },
+  {
     doc: 'pages.md#what-was-tested',
     phrases: ['BLAKE3 empty-input vector', 'stand-in for the API', 'GET /api/pages'],
   },

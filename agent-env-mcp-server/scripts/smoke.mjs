@@ -449,6 +449,55 @@ async function setupFakeCloudflareApi() {
   const projects = new Map()
   const deployments = new Map()
   const domains = new Map()
+  const zones = new Map([
+    [
+      'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+      {
+        id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+        name: 'example.com',
+        status: 'active',
+        type: 'full',
+        paused: false,
+        plan: { id: 'free', name: 'Free Website' },
+        account: { id: 'acct_smoke', name: 'Smoke Account' },
+        name_servers: ['ada.ns.cloudflare.com', 'bob.ns.cloudflare.com'],
+        created_on: '2026-01-02T00:00:00Z',
+        modified_on: '2026-01-02T00:00:00Z',
+      },
+    ],
+    [
+      '0f1e2d3c4b5a69788796a5b4c3d2e1f0',
+      {
+        id: '0f1e2d3c4b5a69788796a5b4c3d2e1f0',
+        name: 'other.test',
+        status: 'pending',
+        type: 'full',
+        paused: false,
+        plan: { id: 'free', name: 'Free Website' },
+        account: { id: 'acct_smoke', name: 'Smoke Account' },
+        name_servers: ['carl.ns.cloudflare.com', 'dora.ns.cloudflare.com'],
+        created_on: '2026-02-02T00:00:00Z',
+      },
+    ],
+  ])
+  const records = new Map([
+    [
+      'a1b2c3d4e5f60718293a4b5c6d7e8f90/ffeeddccbbaa99887766554433221100',
+      {
+        id: 'ffeeddccbbaa99887766554433221100',
+        type: 'CNAME',
+        name: 'www.example.com',
+        content: 'example.com',
+        proxied: false,
+        proxiable: true,
+        ttl: 1,
+        comment: null,
+        tags: [],
+        created_on: '2026-01-02T00:00:00Z',
+        modified_on: '2026-01-02T00:00:00Z',
+      },
+    ],
+  ])
   let sequence = 0
   projects.set('git-site', { name: 'git-site', subdomain: 'git-site.pages.dev', production_branch: 'main', source: { type: 'github' } })
 
@@ -631,6 +680,63 @@ async function setupFakeCloudflareApi() {
       const deployment = deployments.get(`${decodeURIComponent(deploymentPath[1])}/${deploymentPath[2]}`)
       if (!deployment) return fail(res, 404, 8000009, 'Deployment not found')
       return reply(res, 200, deployment)
+    }
+
+    if (path === '/client/v4/zones' && req.method === 'GET') {
+      const name = url.searchParams.get('name')
+      const rows = [...zones.values()].filter((zone) => !name || zone.name === name)
+      return reply(res, 200, rows)
+    }
+
+    const zoneDetail = /^\/client\/v4\/zones\/([0-9a-z]+)$/.exec(path)
+    if (zoneDetail && req.method === 'GET') {
+      const zone = zones.get(zoneDetail[1])
+      if (!zone) return fail(res, 404, 1049, 'Zone not found')
+      return reply(res, 200, zone)
+    }
+
+    const zoneRecords = /^\/client\/v4\/zones\/([0-9a-z]+)\/dns_records$/.exec(path)
+    if (zoneRecords) {
+      const zone = zones.get(zoneRecords[1])
+      if (!zone) return fail(res, 404, 1049, 'Zone not found')
+      if (req.method === 'GET') {
+        const name = url.searchParams.get('name')
+        const type = url.searchParams.get('type')
+        const rows = [...records.entries()]
+          .filter(([key]) => key.startsWith(`${zone.id}/`))
+          .map(([, record]) => record)
+          .filter((record) => (!name || record.name === name) && (!type || record.type === type))
+        return reply(res, 200, rows)
+      }
+      if (req.method === 'POST') {
+        const body = JSON.parse(raw)
+        sequence += 1
+        const record = {
+          id: `rec_${sequence}`,
+          type: body.type,
+          name: body.name,
+          content: body.content,
+          proxied: body.proxied === true,
+          proxiable: true,
+          ttl: body.ttl ?? 1,
+          priority: body.priority,
+          comment: body.comment ?? null,
+          tags: [],
+          created_on: '2026-12-03T00:00:00Z',
+          modified_on: '2026-12-03T00:00:00Z',
+        }
+        records.set(`${zone.id}/${record.id}`, record)
+        return reply(res, 200, record)
+      }
+    }
+
+    const zoneRecord = /^\/client\/v4\/zones\/([0-9a-z]+)\/dns_records\/([^/]+)$/.exec(path)
+    if (zoneRecord && req.method === 'DELETE') {
+      const zone = zones.get(zoneRecord[1])
+      if (!zone) return fail(res, 404, 1049, 'Zone not found')
+      const recordId = decodeURIComponent(zoneRecord[2])
+      if (!records.delete(`${zone.id}/${recordId}`)) return fail(res, 404, 81044, 'Record not found')
+      return reply(res, 200, { id: recordId })
     }
 
     return fail(res, 404, 7000, `No route for ${req.method} ${path}`)
@@ -1140,6 +1246,251 @@ async function pagesChecks() {
       check('the deleted project is gone from the dashboard list', !afterConsoleDelete.projects.some((project) => project.project === 'ui-site'), JSON.stringify(afterConsoleDelete).slice(0, 200))
     } finally {
       await stopChild(ui)
+    }
+  } finally {
+    await fake.close()
+  }
+}
+
+/**
+ * Cloudflare DNS: the zone lookup, the record shapes, the guards that run
+ * before a request, and the console routes over the same client. The fake API
+ * above records every call, so a refusal can be proved to have sent nothing.
+ */
+async function dnsChecks() {
+  const fake = await setupFakeCloudflareApi()
+  const token = 'cf-dns-token-0123456789abcdef'
+  const zoneId = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+  const env = {
+    AGENT_ENV_CLOUDFLARE_API: `${fake.base}/client/v4`,
+    AGENT_ENV_CLOUDFLARE_ACCOUNT_ID: 'acct_smoke',
+    AGENT_ENV_CLOUDFLARE_TOKEN: token,
+  }
+  const recordPosts = () => fake.calls.filter((entry) => entry.method === 'POST' && entry.path.endsWith('/dns_records')).length
+  const recordDeletes = () => fake.calls.filter((entry) => entry.method === 'DELETE' && entry.path.includes('/dns_records/')).length
+
+  try {
+    const missing = await callWithEnv({ ...env, AGENT_ENV_CLOUDFLARE_TOKEN: '' }, 'dns_zones', {})
+    check(
+      'dns_zones names the missing token and the DNS permissions it needs',
+      missing.isError && missing.text.includes('AGENT_ENV_CLOUDFLARE_TOKEN') && /Zone: Read/.test(missing.text) && /DNS: Edit/.test(missing.text),
+      missing.text.slice(0, 260),
+    )
+
+    const alt = await openAlt(env)
+    try {
+      const zones = await alt.call('dns_zones', {})
+      const zonesCall = fake.calls.find((entry) => entry.method === 'GET' && entry.path === '/client/v4/zones')
+      check(
+        'dns_zones lists the account zones with their ids, state and nameservers',
+        !zones.isError &&
+          zones.json?.count === 2 &&
+          zones.json?.zones?.[0]?.id === zoneId &&
+          zones.json?.zones?.[0]?.name === 'example.com' &&
+          zones.json?.zones?.[0]?.status === 'active' &&
+          zones.json?.zones?.[0]?.plan === 'Free Website' &&
+          zones.json?.zones?.[0]?.nameServers?.length === 2 &&
+          zonesCall?.search.includes('account.id=acct_smoke'),
+        zones.text.slice(0, 400),
+      )
+      check('a zone list never echoes the API token', !zones.text.includes(token), zones.text.slice(0, 200))
+
+      const listed = await alt.call('dns_records', { zone: 'https://Example.com/' })
+      check(
+        'dns_records resolves a zone name and returns its records',
+        !listed.isError &&
+          listed.json?.zone?.name === 'example.com' &&
+          listed.json?.count === 1 &&
+          listed.json?.records?.[0]?.id === 'ffeeddccbbaa99887766554433221100' &&
+          listed.json?.records?.[0]?.type === 'CNAME' &&
+          listed.json?.records?.[0]?.name === 'www.example.com' &&
+          listed.json?.records?.[0]?.ttl === 1 &&
+          listed.json?.truncated === false,
+        listed.text.slice(0, 400),
+      )
+      check('a record list never echoes the API token', !listed.text.includes(token), listed.text.slice(0, 200))
+
+      const filtered = await alt.call('dns_records', { zone: 'example.com', type: 'TXT', name: '@' })
+      const filterCall = [...fake.calls].reverse().find((entry) => entry.method === 'GET' && entry.path.endsWith('/dns_records'))
+      check(
+        'dns_records sends the type and the complete name as filters',
+        !filtered.isError &&
+          filtered.json?.count === 0 &&
+          filterCall?.search.includes('type=TXT') &&
+          filterCall?.search.includes(`name=${encodeURIComponent('example.com')}`),
+        `${filtered.text.slice(0, 200)} | ${filterCall?.search}`,
+      )
+
+      const callsBefore = fake.calls.filter((entry) => entry.path.endsWith('/dns_records')).length
+      const unknown = await alt.call('dns_records', { zone: 'missing.test' })
+      check(
+        'an unknown zone names dns_zones and reads no records',
+        unknown.isError && /dns_zones/.test(unknown.text) && fake.calls.filter((entry) => entry.path.endsWith('/dns_records')).length === callsBefore,
+        unknown.text.slice(0, 260),
+      )
+
+      const created = await alt.call('dns_record_create', { zone: 'example.com', type: 'cname', name: 'docs', content: 'Smoke-Site.pages.dev' })
+      const createCall = fake.calls.find((entry) => entry.method === 'POST' && entry.path.endsWith('/dns_records'))
+      const createBody = JSON.parse(createCall?.raw ?? '{}')
+      check(
+        'dns_record_create completes a label with the zone name and normalizes the target',
+        !created.isError &&
+          created.json?.record?.name === 'docs.example.com' &&
+          created.json?.record?.type === 'CNAME' &&
+          created.json?.record?.content === 'smoke-site.pages.dev' &&
+          created.json?.record?.ttl === 1 &&
+          created.json?.created === true &&
+          /pages_domains/.test(String(created.json?.warning ?? '')) &&
+          createBody.type === 'CNAME' &&
+          createBody.name === 'docs.example.com' &&
+          createBody.ttl === 1 &&
+          !('proxied' in createBody),
+        `${created.text.slice(0, 300)} | ${createCall?.raw?.slice(0, 200)}`,
+      )
+      check('a record create never echoes the API token', !created.text.includes(token), created.text.slice(0, 200))
+
+      const apex = await alt.call('dns_record_create', { zone: 'example.com', type: 'TXT', name: '@', content: 'verify-me' })
+      check(
+        '"@" creates the record at the zone apex',
+        !apex.isError && apex.json?.record?.name === 'example.com' && apex.json?.record?.type === 'TXT' && apex.json?.warning === null,
+        apex.text.slice(0, 260),
+      )
+
+      let posts = recordPosts()
+      const srv = await alt.call('dns_record_create', { zone: 'example.com', type: 'SRV', name: '_sip._tcp', content: '10 60 5060 sip.example.com' })
+      check(
+        'a record type with a data map is refused before any request',
+        srv.isError && /SRV/.test(srv.text) && recordPosts() === posts,
+        srv.text.slice(0, 260),
+      )
+      posts = recordPosts()
+      const badIp = await alt.call('dns_record_create', { zone: 'example.com', type: 'A', name: 'api', content: 'not-an-ip' })
+      check('an A record with a non-address is refused before any request', badIp.isError && /IPv4/.test(badIp.text) && recordPosts() === posts, badIp.text.slice(0, 220))
+      posts = recordPosts()
+      const noPriority = await alt.call('dns_record_create', { zone: 'example.com', type: 'MX', name: '@', content: 'mail.example.com' })
+      check('an MX record without priority is refused before any request', noPriority.isError && /priority/.test(noPriority.text) && recordPosts() === posts, noPriority.text.slice(0, 220))
+      posts = recordPosts()
+      const proxiedTxt = await alt.call('dns_record_create', { zone: 'example.com', type: 'TXT', name: 'status', content: 'ok', proxied: true })
+      check('proxying a TXT record is refused before any request', proxiedTxt.isError && /proxied/.test(proxiedTxt.text) && recordPosts() === posts, proxiedTxt.text.slice(0, 240))
+      posts = recordPosts()
+      const badTtl = await alt.call('dns_record_create', { zone: 'example.com', type: 'TXT', name: 'short', content: 'ok', ttl: 30 })
+      check('a TTL of 30 is refused before any request', badTtl.isError && /ttl/.test(badTtl.text) && recordPosts() === posts, badTtl.text.slice(0, 220))
+      posts = recordPosts()
+      const outsideZone = await alt.call('dns_record_create', { zone: 'example.com', type: 'CNAME', name: 'www.other.test', content: 'example.com' })
+      check('a record name outside the zone is refused before any request', outsideZone.isError && /not inside the zone/.test(outsideZone.text) && recordPosts() === posts, outsideZone.text.slice(0, 240))
+
+      const createdId = created.json?.record?.id
+      const unconfirmed = await alt.call('dns_record_delete', { zone: 'example.com', record_id: createdId, confirm: false })
+      check(
+        'dns_record_delete needs confirm: true before any request',
+        unconfirmed.isError && /confirm/.test(unconfirmed.text) && recordDeletes() === 0,
+        unconfirmed.text.slice(0, 200),
+      )
+
+      const removed = await alt.call('dns_record_delete', { zone: zoneId, record_id: createdId, confirm: true })
+      check(
+        'dns_record_delete removes the record and accepts a zone id',
+        !removed.isError &&
+          removed.json?.removed === true &&
+          removed.json?.zone?.name === 'example.com' &&
+          removed.json?.alreadyGone === false &&
+          fake.calls.some((entry) => entry.method === 'DELETE' && entry.path === `/client/v4/zones/${zoneId}/dns_records/${createdId}`),
+        removed.text.slice(0, 260),
+      )
+      const removedAgain = await alt.call('dns_record_delete', { zone: 'example.com', record_id: createdId, confirm: true })
+      check('deleting a record Cloudflare no longer has succeeds with alreadyGone', !removedAgain.isError && removedAgain.json?.alreadyGone === true, removedAgain.text.slice(0, 220))
+
+      const afterDelete = await alt.call('dns_records', { zone: 'example.com' })
+      check(
+        'the deleted record is gone from the zone',
+        !afterDelete.isError && !(afterDelete.json?.records ?? []).some((record) => record.id === createdId) && afterDelete.json?.count === 2,
+        afterDelete.text.slice(0, 260),
+      )
+
+      // The console tab goes through the same client over HTTP.
+      const uiToken = 'dns-ui-token'
+      const ui = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
+        cwd: dirname(serverEntry),
+        env: { ...process.env, AGENT_ENV_HOME: home, AGENT_ENV_WORKSPACE_DIR: workspace, AGENT_ENV_UI_TOKEN: uiToken, ...env },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      const uiOut = collectOutput(ui)
+      try {
+        const base = (await waitForMatch(uiOut, /(http:\/\/127\.0\.0\.1:\d+)/))[1]
+        const headers = { authorization: `Bearer ${uiToken}`, 'content-type': 'application/json' }
+
+        const unauthenticated = await fetch(`${base}/api/dns/zones`)
+        check('the dashboard DNS API refuses a request without a token', unauthenticated.status === 401, String(unauthenticated.status))
+
+        const dashboard = await (await fetch(base)).text()
+        check(
+          'the dashboard ships a DNS tab with the record form',
+          dashboard.includes('data-view="dns"') && dashboard.includes('add record') && dashboard.includes('dns-record-add'),
+          'the tab or its form is missing',
+        )
+
+        const consoleZones = await (await fetch(`${base}/api/dns/zones`, { headers })).json()
+        check('the dashboard lists the zones', consoleZones.count === 2 && consoleZones.zones[0].name === 'example.com', JSON.stringify(consoleZones).slice(0, 240))
+
+        const consoleRecords = await (await fetch(`${base}/api/dns/zones/example.com/records`, { headers })).json()
+        check('the dashboard reads a zone\'s records', consoleRecords.count === 2 && Array.isArray(consoleRecords.records), JSON.stringify(consoleRecords).slice(0, 240))
+
+        const missingFields = await fetch(`${base}/api/dns/zones/example.com/records`, { method: 'POST', headers, body: JSON.stringify({ type: 'TXT', name: 'x' }) })
+        const missingBody = await missingFields.json()
+        check(
+          'the dashboard refuses a record without content and names the fields',
+          missingFields.status === 400 && /content/.test(String(missingBody.error ?? '')),
+          String(missingFields.status),
+        )
+
+        const consoleCreate = await fetch(`${base}/api/dns/zones/example.com/records`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ type: 'CNAME', name: 'status', content: 'status.pages.dev' }),
+        })
+        const consoleCreateBody = await consoleCreate.json()
+        const consoleCreateText = JSON.stringify(consoleCreateBody)
+        check(
+          'the dashboard creates a record through the same client',
+          consoleCreate.status === 200 && consoleCreateBody.record?.name === 'status.example.com' && consoleCreateBody.record?.type === 'CNAME',
+          consoleCreateText.slice(0, 260),
+        )
+        check('a dashboard record create never returns the API token', !consoleCreateText.includes(token), consoleCreateText.slice(0, 200))
+
+        const refusedDelete = await fetch(`${base}/api/dns/zones/example.com/records/${consoleCreateBody.record?.id}`, { method: 'DELETE', headers })
+        check('the dashboard refuses a record delete without ?confirm=true', refusedDelete.status === 400, String(refusedDelete.status))
+
+        const consoleDelete = await fetch(`${base}/api/dns/zones/example.com/records/${consoleCreateBody.record?.id}?confirm=true`, { method: 'DELETE', headers })
+        const consoleDeleteBody = await consoleDelete.json()
+        check(
+          'the dashboard deletes a record',
+          consoleDelete.status === 200 && consoleDeleteBody.removed === true && consoleDeleteBody.alreadyGone === false,
+          JSON.stringify(consoleDeleteBody).slice(0, 240),
+        )
+
+        const minted = await fetch(`${base}/api/tokens`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ label: 'dns-reader', scopes: ['dns:read'] }),
+        })
+        const mintedBody = await minted.json()
+        const readOnly = { authorization: `Bearer ${mintedBody.token}`, 'content-type': 'application/json' }
+        const allowedRead = await fetch(`${base}/api/dns/zones/example.com/records`, { headers: readOnly })
+        const refusedWrite = await fetch(`${base}/api/dns/zones/example.com/records`, {
+          method: 'POST',
+          headers: readOnly,
+          body: JSON.stringify({ type: 'TXT', name: 'blocked', content: 'no' }),
+        })
+        check(
+          'a token with dns:read can read records and cannot create one',
+          minted.status === 201 && allowedRead.status === 200 && refusedWrite.status === 403,
+          `${minted.status}/${allowedRead.status}/${refusedWrite.status}`,
+        )
+      } finally {
+        await stopChild(ui)
+      }
+    } finally {
+      await alt.close()
     }
   } finally {
     await fake.close()
@@ -2999,6 +3350,7 @@ try {
   await firstRunChecks()
   await appsChecks()
   await pagesChecks()
+  await dnsChecks()
   await browserChecks()
   await sharedKnowledgeChecks()
   await sourcesChecks()

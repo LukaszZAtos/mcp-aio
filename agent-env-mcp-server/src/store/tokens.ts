@@ -3,7 +3,7 @@ import { dirname } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 
-export const SCOPES = ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read', 'apps:read', 'apps:write', 'admin'] as const
+export const SCOPES = ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read', 'apps:read', 'apps:write', 'dns:read', 'dns:write', 'admin'] as const
 
 export type Scope = (typeof SCOPES)[number]
 
@@ -15,6 +15,8 @@ export const DEFAULT_AGENT_SCOPES: Scope[] = [
   'memory:read',
   'apps:read',
   'apps:write',
+  'dns:read',
+  'dns:write',
 ]
 
 export interface TokenRecord {

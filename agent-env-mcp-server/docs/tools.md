@@ -1,6 +1,6 @@
 # Tool reference
 
-61 tools in sixteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+65 tools in seventeen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -765,6 +765,78 @@ R: no · D: yes · I: yes · O: yes
 Deletes the Pages project — its `pages.dev` address stops answering — and clears the local record. Returns `{removed: true, project, alreadyGone}`; `alreadyGone: true` means Cloudflare no longer had it. Files in the workspace are not touched.
 
 ---
+
+## DNS
+
+Four tools for Cloudflare DNS: the CNAME a Pages custom domain needs, and the records around it. Full guide, credentials and limits: [Cloudflare DNS](dns.md).
+
+### `dns_zones`
+
+List the zones this Cloudflare token can see. R: yes · D: no · I: yes · O: yes
+
+No arguments.
+
+Returns `{count, zones: [{id, name, status, type, paused, plan, account, nameServers, createdAt, modifiedAt}], hint}`. `status` is Cloudflare's zone state (`active`, `pending`, `moved`, `initializing`); `nameServers` are the ones the registrar must point at. The list is filtered to `AGENT_ENV_CLOUDFLARE_ACCOUNT_ID` and paged at the 50 Cloudflare allows. A domain whose DNS is hosted elsewhere is not a zone here, and `hint` says so.
+
+Errors: a missing token or account id; a non-2xx answer with its status and code — `403` means the token lacks **Zone: Read**.
+
+### `dns_records`
+
+Read a zone's records, optionally for one name or type. R: yes · D: no · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `zone` | string, 1–255 | yes | |
+| `name` | string, 1–255 | no | every name |
+| `type` | string, 1–20 | no | every type |
+| `limit` | number, 1–500 | no | `200` |
+
+`zone` is a domain name or a 32-character zone id. `name` accepts `@` for the apex, a label (`www`, completed with the zone) or a full name; underscores are allowed, because certificate validation records need them.
+
+Returns `{zone: {id, name}, count, records: [{id, type, name, content, proxied, proxiable, ttl, priority, comment, tags, createdAt, modifiedAt}], truncated}`. `ttl: 1` is automatic; a record with a structured `data` map comes back with `content: null`.
+
+Reads through `GET /zones/{zone_id}/dns_records` (`dns-records-for-a-zone-list-dns-records`), 100 records per Cloudflare page.
+
+Errors: an unknown zone (the message names `dns_zones`); an invalid name; a missing token or account id; any non-2xx answer.
+
+### `dns_record_create`
+
+Create one DNS record — most often the CNAME a Pages custom domain needs. R: no · D: no · I: no · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `zone` | string, 1–255 | yes | |
+| `type` | `A` \| `AAAA` \| `CNAME` \| `TXT` \| `MX` \| `NS` \| `PTR` | yes | |
+| `name` | string, 1–255 | yes | |
+| `content` | string, 1–2048 | yes | |
+| `ttl` | number | no | `1` (automatic), else 60–86400 |
+| `proxied` | boolean | no | unset; A, AAAA, CNAME only |
+| `priority` | number, 0–65535 | MX only | |
+| `comment` | string, ≤100 | no | |
+
+Returns `{zone, created: true, record, warning}` through `POST /zones/{zone_id}/dns_records` (`dns-records-for-a-zone-create-dns-record`). `warning` reminds that a Pages hostname is live only once `pages_domains` reports `active`.
+
+Every value that can be checked locally is checked **before** the request: the type list (a `data`-map type is refused by name), `@`/label/full-name rules, IPv4 for A, IPv6 for AAAA, a hostname for CNAME/NS/PTR/MX, the TTL rule, MX priority, and `proxied` only on A/AAAA/CNAME.
+
+No confirmation: it creates and replaces nothing. Cloudflare's own rules (a CNAME beside an A/AAAA on the same name, a second CNAME, a shared NS) come back with their status and code.
+
+Errors: any rule above, an unknown zone, a missing token or account id, any non-2xx answer.
+
+### `dns_record_delete`
+
+Delete one record by id. R: no · D: yes · I: yes · O: yes
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `zone` | string, 1–255 | yes |
+| `record_id` | string, 1–64 | yes |
+| `confirm` | boolean | yes — `true` |
+
+Without `confirm: true` nothing is sent. Returns `{removed: true, zone, recordId, alreadyGone}` through `DELETE /zones/{zone_id}/dns_records/{dns_record_id}` (`dns-records-for-a-zone-delete-dns-record`); `alreadyGone: true` means Cloudflare no longer had it, which is still a success.
+
+Removing the CNAME behind a Pages custom domain takes that hostname off the internet while the domain stays attached; detach it as well with `pages_domain_remove`.
+
+Errors: no `confirm`; an id that cannot be a record id; an unknown zone; a missing token or account id; any non-2xx answer other than `404`.
 
 ## Browser
 

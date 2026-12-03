@@ -51,6 +51,7 @@ The console reads the files directly, so it shows the state of a session that is
 | Tokens | every issued token with scopes, uses, last use, expiry and state | create agent or admin tokens, copy a new secret once, revoke |
 | Apps | the Docker engine (ready, or the error and the fix) and every hosted app with status, URL, image, ports | read logs, start/stop, remove |
 | Pages | every Cloudflare Pages project on the account: stable URL, latest deployment and stage, the workspace folder a deploy from this home came from, and each project's deployment history and custom domains | publish a built folder, read a project's deployment history, roll production back to an earlier deployment, attach or detach a custom domain, delete a project — every removal behind a confirmation, and no token or account id is ever rendered |
+| DNS | the Cloudflare zones this token can read, and the records of the selected zone with type, name, content, TTL and proxy state | add a record (the seven content types, with TTL and the proxied flag) and delete one behind a confirmation; no token or account id is ever rendered |
 | Memory | all notes with tags, size, preview, author and the agents that contributed | read, delete |
 | Skills | the library with descriptions, file counts, the agents that wrote and revised each skill, and which ones were imported | read instructions, delete |
 | Sources | the source registry: kind, target, cached entry count, age of the listing and the last error, plus a catalog panel | browse a source and import a skill with its files and provenance (`admin` needed to import); a failed import keeps its reason in the panel, and a conflict offers **replace it** |
@@ -68,6 +69,8 @@ A token looks like `aenv_<id>_<32 hex chars>`. Scopes:
 | `memory:read` | read memory notes, skills, the task plan and secret metadata (names, descriptions, lengths — never values) |
 | `apps:read` | list hosted apps, read their logs, and list the Cloudflare Pages projects and their deployments |
 | `apps:write` | start, stop, restart and remove a hosted app, and publish, roll back, attach or detach a domain, or delete a Pages project |
+| `dns:read` | list Cloudflare zones and read a zone's DNS records |
+| `dns:write` | create and delete DNS records in a zone |
 | `admin` | everything, including creating and revoking tokens, deleting notes, skills and handovers, importing skills, moving tasks and storing or deleting secrets |
 
 Create one from the console, or headless:
@@ -191,6 +194,10 @@ Everything the page does is a JSON call, so the same operations work from a scri
 | POST | `/api/pages/{project}/domains` | `apps:write` | attach a hostname; body `{domain}` |
 | DELETE | `/api/pages/{project}/domains/{domain}?confirm=true` | `apps:write` | detach a hostname from the project |
 | DELETE | `/api/pages/{project}` | `apps:write` | delete a Pages project and its record |
+| GET | `/api/dns/zones` | `dns:read` | the zones on the account, with state and nameservers |
+| GET | `/api/dns/zones/{zone}/records?name=&type=&limit=` | `dns:read` | a zone's records, `limit` at most 500 |
+| POST | `/api/dns/zones/{zone}/records` | `dns:write` | create a record; body `{type, name, content, ttl?, proxied?, priority?, comment?}` |
+| DELETE | `/api/dns/zones/{zone}/records/{id}?confirm=true` | `dns:write` | delete a record |
 
 ```sh
 TOKEN=aenv_1a2b3c4d_5e6f...   # from --token-create

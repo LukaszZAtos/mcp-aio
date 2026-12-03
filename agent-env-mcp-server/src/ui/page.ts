@@ -180,6 +180,7 @@ ul.plain li { margin-bottom: 3px; }
   <button type="button" data-view="overview">Overview</button>
   <button type="button" data-view="apps">Apps</button>
   <button type="button" data-view="pages">Pages</button>
+  <button type="button" data-view="dns">DNS</button>
   <button type="button" data-view="traces">Traces</button>
   <button type="button" data-view="analysis">Analysis</button>
       <button type="button" data-view="handovers">Handovers</button>
@@ -216,7 +217,9 @@ ul.plain li { margin-bottom: 3px; }
     appLogs: null,
     pagesNotice: null,
     pagesHistory: null,
-    pagesDomains: null
+    pagesDomains: null,
+    dnsZone: '',
+    dnsNotice: null
   };
 
   function el(id) { return document.getElementById(id); }
@@ -624,6 +627,70 @@ ul.plain li { margin-bottom: 3px; }
       }
 
       paint(renderId, html);
+    });
+  };
+
+  views.dns = function (renderId) {
+    return api('/api/dns/zones').then(function (data) {
+      var zones = data.zones || [];
+      var active = state.dnsZone;
+      if (active && !zones.some(function (zone) { return zone.name === active; })) active = '';
+      if (!active && zones.length) active = zones[0].name;
+      state.dnsZone = active;
+      var recordsRequest = active
+        ? api('/api/dns/zones/' + encodeURIComponent(active) + '/records?limit=200')
+        : Promise.resolve({ records: [], count: 0 });
+      return recordsRequest.then(function (records) {
+        var html = '<h2>DNS</h2>';
+        html += '<section class="card"><h3>Zones on this Cloudflare account</h3>';
+        if (!zones.length) {
+          html += '<div class="dim">No zone this token can read. A domain whose DNS is hosted elsewhere is not a zone here: create the Pages CNAME at that provider — <b>pages_domain_add</b> names it in <code>dnsSetup</code>.</div>';
+        } else {
+          html += '<div class="toolbar"><select id="dns-zone">' + zones.map(function (zone) {
+            return '<option value="' + esc(zone.name) + '"' + (zone.name === active ? ' selected' : '') + '>' + esc(zone.name) + (zone.status ? ' · ' + esc(zone.status) : '') + '</option>';
+          }).join('') + '</select>' +
+            '<button type="button" data-action="dns-zone">show records</button>' +
+            '<span class="dim">' + esc(plural(zones.length, 'zone')) + ' · Cloudflare serves their DNS</span></div>';
+        }
+        if (state.dnsNotice) {
+          html += '<p class="' + (state.dnsNotice.kind === 'error' ? 'error' : 'dim') + '" style="margin:8px 0 0">' + esc(state.dnsNotice.text) + '</p>';
+        }
+        html += '</section>';
+
+        if (active) {
+          var rows = records.records || [];
+          html += '<section class="card"><h3>Records · ' + esc(active) + '</h3>';
+          if (can('dns:write')) {
+            html += '<div class="toolbar">' +
+              '<select id="dns-type"><option>A</option><option>AAAA</option><option selected>CNAME</option><option>TXT</option><option>MX</option><option>NS</option><option>PTR</option></select>' +
+              '<input id="dns-name" placeholder="@ or www" autocomplete="off">' +
+              '<input id="dns-content" placeholder="value, e.g. my-site.pages.dev" autocomplete="off">' +
+              '<input id="dns-ttl" placeholder="ttl (1 = auto)" autocomplete="off" size="10">' +
+              '<label class="dim"><input type="checkbox" id="dns-proxied"> proxied</label>' +
+              '<button type="button" class="primary" data-action="dns-record-add" data-zone="' + esc(active) + '">add record</button></div>' +
+              '<div class="dim" style="margin-bottom:8px">A Pages custom domain needs the CNAME <b>pages_domain_add</b> names: <code>www</code> → <code>&lt;project&gt;.pages.dev</code>. A proxied CNAME is fine.</div>';
+          } else {
+            html += '<div class="dim">A token with the <code>dns:write</code> scope can add and delete records.</div>';
+          }
+          if (!rows.length) {
+            html += '<div class="dim">No record in this zone.</div>';
+          } else {
+            html += '<table><thead><tr><th>type</th><th>name</th><th>content</th><th class="medium-hide">ttl</th><th class="medium-hide">proxy</th><th></th></tr></thead><tbody>';
+            rows.forEach(function (record) {
+              html += '<tr><td><span class="pill">' + esc(record.type) + '</span></td>' +
+                '<td class="mono-small">' + esc(record.name) + '</td>' +
+                '<td class="mono-small">' + esc(record.content === null ? '—' : record.content) +
+                  (record.priority !== null ? ' <span class="tag">priority ' + esc(record.priority) + '</span>' : '') + '</td>' +
+                '<td class="mono-small medium-hide">' + esc(record.ttl === 1 ? 'auto' : record.ttl) + '</td>' +
+                '<td class="medium-hide">' + (record.proxied ? '<span class="pill ok">proxied</span>' : '<span class="pill">dns only</span>') + '</td>' +
+                '<td>' + (!can('dns:write') ? '' : '<button type="button" class="danger" data-action="dns-record-remove" data-zone="' + esc(active) + '" data-record="' + esc(record.id) + '" data-name="' + esc(record.name) + '">delete</button>') + '</td></tr>';
+            });
+            html += '</tbody></table>';
+          }
+          html += '</section>';
+        }
+        paint(renderId, html);
+      });
     });
   };
 
@@ -1273,6 +1340,47 @@ ul.plain li { margin-bottom: 3px; }
       api('/api/pages/' + encodeURIComponent(pagesProjectName), { method: 'DELETE' })
         .then(function () { state.pagesNotice = { kind: 'ok', text: 'Deleted ' + pagesProjectName }; toast('Project deleted'); render(); })
         .catch(function (error) { state.pagesNotice = { kind: 'error', text: error.message }; render(); });
+      return;
+    }
+    if (action === 'dns-zone') {
+      state.dnsZone = el('dns-zone') ? el('dns-zone').value : '';
+      render();
+      return;
+    }
+    if (action === 'dns-record-add') {
+      var dnsZoneName = target.getAttribute('data-zone');
+      var dnsType = el('dns-type') ? el('dns-type').value : 'CNAME';
+      var dnsName = el('dns-name') ? el('dns-name').value.trim() : '';
+      var dnsContent = el('dns-content') ? el('dns-content').value.trim() : '';
+      var dnsTtl = el('dns-ttl') ? el('dns-ttl').value.trim() : '';
+      var dnsProxied = el('dns-proxied') ? el('dns-proxied').checked : false;
+      if (!dnsName || !dnsContent) { toast('Give the record a name and a value', true); return; }
+      var dnsBody = { type: dnsType, name: dnsName, content: dnsContent };
+      if (dnsTtl) dnsBody.ttl = Number(dnsTtl);
+      if (dnsProxied) dnsBody.proxied = true;
+      target.disabled = true;
+      api('/api/dns/zones/' + encodeURIComponent(dnsZoneName) + '/records', { method: 'POST', body: dnsBody })
+        .then(function (result) {
+          state.dnsNotice = { kind: 'ok', text: 'Added ' + result.record.type + ' ' + result.record.name + ' → ' + result.record.content };
+          toast('Record added');
+          render();
+        })
+        .catch(function (error) { state.dnsNotice = { kind: 'error', text: error.message }; render(); });
+      return;
+    }
+    if (action === 'dns-record-remove') {
+      var removeZone = target.getAttribute('data-zone');
+      var removeRecord = target.getAttribute('data-record');
+      var removeName = target.getAttribute('data-name');
+      if (!confirm('Delete the DNS record ' + removeName + '? Whatever it points at stops resolving.')) return;
+      target.disabled = true;
+      api('/api/dns/zones/' + encodeURIComponent(removeZone) + '/records/' + encodeURIComponent(removeRecord) + '?confirm=true', { method: 'DELETE' })
+        .then(function (result) {
+          state.dnsNotice = { kind: 'ok', text: 'Deleted ' + removeName + (result.alreadyGone ? ' (already gone)' : '') };
+          toast('Record deleted');
+          render();
+        })
+        .catch(function (error) { state.dnsNotice = { kind: 'error', text: error.message }; render(); });
       return;
     }
     if (action === 'browse-source') {

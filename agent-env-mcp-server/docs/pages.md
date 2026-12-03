@@ -187,6 +187,8 @@ A project answers on `<project>.pages.dev` from the first deploy. Serving it on 
 
 **`pages_domain_remove {project, domain, confirm: true}`** detaches the hostname through `DELETE …/domains/{domain_name}` (`pages-domains-delete-domain`). The project keeps its `pages.dev` address, deployments and files; only that hostname stops serving it. `alreadyGone: true` means Cloudflare no longer had the domain attached, which is still a success.
 
+When the hostname is not in a zone on this account, the CNAME `dnsSetup` names can be created from the same token with [`dns_record_create`](dns.md#creating-a-record) — `{zone: "example.com", type: "CNAME", name: "www", content: "<project>.pages.dev"}` — and read back with `dns_records`. A hostname in a zone that is not on the account still has to be pointed at the Pages target at its own DNS provider.
+
 Adding is a create and needs no confirmation; detaching changes what a public hostname serves, so it requires `confirm: true` in the tool and `?confirm=true` on the console's route. Both use the same credentials and the same masking as every other Pages call: the API token and account id never appear in a result, a trace or a log line. In the console, **domains** on a project row lists the hostnames, shows the state and the TXT record to create, and offers **detach** behind a confirmation.
 
 ## Errors
@@ -225,6 +227,8 @@ Cloudflare was not contacted by this repository's test suite: it has no account.
 - that `pages_domains` starts empty, reports an attached domain with its state, `zoneTag` and TXT validation record, and stops reporting it once detached;
 - that `pages_domain_add` normalizes `https://WWW.Example.com/` to `www.example.com`, names the CNAME to create when Cloudflare does not manage the zone, refuses a value that is not a hostname before any request, and never returns the token;
 - that `pages_domain_remove` requires `confirm: true` before any request, detaches the domain, reports `alreadyGone` on a second call, and leaves the project and its deployments alone.
+
+The CNAME it names is created by the DNS tools, covered separately in [Cloudflare DNS](dns.md#what-was-tested).
 
 The custom-domain shapes follow Cloudflare's OpenAPI operations `pages-domains-get-domains`, `pages-domains-add-domain`, `pages-domains-get-domain` and `pages-domains-delete-domain`: list paged at 25, add with a JSON `{name}`, delete with an empty result. A real domain cannot be activated without an account (Cloudflare has to issue the certificate and see the DNS record), so this repository proves the requests and the state it reports, not a live certificate.
 
