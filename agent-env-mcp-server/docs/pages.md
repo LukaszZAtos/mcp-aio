@@ -156,6 +156,39 @@ The result is `{project, url, deployment_url, deployment_id, rolled_back_to, env
 
 Both tools need the same credentials as `pages_deploy`, and the token is masked exactly the same way. In the console, **history** on a project row lists the deployments and offers **roll back** on every older successful production deployment.
 
+## Custom domains
+
+A project answers on `<project>.pages.dev` from the first deploy. Serving it on your own hostname is a separate, explicit step — and the one most often missing between "it is published" and "it is live". Three tools cover it.
+
+**`pages_domains {project}`** reads the attached domains through `GET …/pages/projects/{project}/domains` (`pages-domains-get-domains`), paged at the 25 Cloudflare allows per page:
+
+```json
+{
+  "project": "my-site",
+  "count": 1,
+  "domains": [
+    {
+      "id": "dom_1",
+      "name": "www.example.com",
+      "status": "pending",
+      "createdAt": "2026-12-03T00:00:00Z",
+      "certificateAuthority": "lets_encrypt",
+      "zoneTag": null,
+      "validation": { "status": "pending", "method": "txt", "txtName": "_cf-custom-hostname.www.example.com", "txtValue": "…", "errorMessage": null },
+      "verification": { "status": "pending", "errorMessage": null }
+    }
+  ]
+}
+```
+
+`status` is Cloudflare's domain state: `initializing`, `pending`, `active`, `deactivated`, `blocked` or `error`. A domain serves only once it is `active`. `zoneTag` is present when the hostname belongs to a zone on this Cloudflare account, which means Cloudflare manages its DNS; otherwise `validation.txt_name` / `txt_value` name the TXT record the certificate authority is waiting for.
+
+**`pages_domain_add {project, domain}`** attaches a hostname through `POST …/domains` (`pages-domains-add-domain`) with `{"name": "<hostname>"}`. The hostname is trimmed, lowercased and a scheme, path or trailing dot is dropped, so `https://WWW.Example.com/` becomes `www.example.com`; anything that is not a hostname is refused before a request is made. When Cloudflare manages the zone, the DNS record and certificate are handled and `dnsSetup` is `null`; otherwise the result carries `dnsSetup: {type: "CNAME", name, target}`, where `target` is the project's `pages.dev` host, and a `warning` that repeats it until the domain is `active`.
+
+**`pages_domain_remove {project, domain, confirm: true}`** detaches the hostname through `DELETE …/domains/{domain_name}` (`pages-domains-delete-domain`). The project keeps its `pages.dev` address, deployments and files; only that hostname stops serving it. `alreadyGone: true` means Cloudflare no longer had the domain attached, which is still a success.
+
+Adding is a create and needs no confirmation; detaching changes what a public hostname serves, so it requires `confirm: true` in the tool and `?confirm=true` on the console's route. Both use the same credentials and the same masking as every other Pages call: the API token and account id never appear in a result, a trace or a log line. In the console, **domains** on a project row lists the hostnames, shows the state and the TXT record to create, and offers **detach** behind a confirmation.
+
 ## Errors
 
 | Message | Cause and next step |
@@ -168,6 +201,8 @@ Both tools need the same credentials as `pages_deploy`, and the token is masked 
 | `No folder at …` / `holds no files to upload` | `directory` is wrong or the build wrote nothing |
 | `escapes …` | The path left the workspace |
 | `_worker.js is a Pages Function` | Remove it, or deploy that project with wrangler |
+| `"…" is not a hostname` | Pass the bare domain — `www.example.com`, no scheme, port or path |
+| `Cloudflare answered 409 …` on a domain | That hostname is already attached to this or another project |
 
 ## What was tested
 
@@ -186,7 +221,12 @@ Cloudflare was not contacted by this repository's test suite: it has no account.
 - that `pages_list` reports the account's projects — paged at the 10 entries Cloudflare allows — and the folder behind the local one, and that `pages_remove` clears both the project and the record;
 - that `pages_deployments` reads the history newest first, asks for Cloudflare's page size of 10, and reports each deployment's id, short id, environment, stage, status and commit label;
 - that `pages_rollback` posts to `…/deployments/{id}/rollback` for the deployment it chose, defaults to the previous successful production deployment, restores an explicit id as given, refuses without `confirm: true` before any request, names the project when there is nothing earlier to restore, and surfaces Cloudflare's `404`/`8000009` for an unknown id;
-- that the dashboard's Pages tab exists, and that `GET /api/pages`, `POST /api/pages/deploy`, `GET /api/pages/{project}/deployments`, `POST /api/pages/{project}/rollback` and `DELETE /api/pages/{project}` perform the same operations over HTTP, with the token absent from every response and from the trace log, a missing `directory` answered with a 400 that names the field, and an unconfirmed rollback answered with a 400.
+- that the dashboard's Pages tab exists, and that `GET /api/pages`, `POST /api/pages/deploy`, `GET /api/pages/{project}/deployments`, `POST /api/pages/{project}/rollback`, `GET /api/pages/{project}/domains`, `POST /api/pages/{project}/domains`, `DELETE /api/pages/{project}/domains/{domain}` and `DELETE /api/pages/{project}` perform the same operations over HTTP, with the token absent from every response and from the trace log, a missing `directory` answered with a 400 that names the field, an unconfirmed rollback and an unconfirmed detach each answered with a 400;
+- that `pages_domains` starts empty, reports an attached domain with its state, `zoneTag` and TXT validation record, and stops reporting it once detached;
+- that `pages_domain_add` normalizes `https://WWW.Example.com/` to `www.example.com`, names the CNAME to create when Cloudflare does not manage the zone, refuses a value that is not a hostname before any request, and never returns the token;
+- that `pages_domain_remove` requires `confirm: true` before any request, detaches the domain, reports `alreadyGone` on a second call, and leaves the project and its deployments alone.
+
+The custom-domain shapes follow Cloudflare's OpenAPI operations `pages-domains-get-domains`, `pages-domains-add-domain`, `pages-domains-get-domain` and `pages-domains-delete-domain`: list paged at 25, add with a JSON `{name}`, delete with an empty result. A real domain cannot be activated without an account (Cloudflare has to issue the certificate and see the DNS record), so this repository proves the requests and the state it reports, not a live certificate.
 
 The request shapes follow wrangler's Direct Upload implementation, whose key formula and endpoint list are quoted in [the wrangler source](https://github.com/cloudflare/workers-sdk) and in the Cloudflare API reference for [Create a Pages deployment](https://developers.cloudflare.com/api/resources/pages/subresources/projects/subresources/deployments/methods/create/). The first deploy against a real account is therefore the one thing this repository cannot show you; if it fails, the status and Cloudflare's error code are in the result.
 
@@ -194,5 +234,6 @@ The request shapes follow wrangler's Direct Upload implementation, whose key for
 
 - The token is read per call and kept in memory. It is not written to `pages.json`, a trace, a log line or any result.
 - A token or account id kept in the secret store is redacted from every surface (`«redacted:cloudflare-api-token»`), because that is what the store does to every stored value.
-- `pages_deploy`, `pages_rollback` and `pages_remove` reach the network and change state: an agent with these tools can publish, roll back and delete sites. Give the API token only the permissions the account needs, and review a deploy the way you would review `git push`.
+- `pages_deploy`, `pages_rollback`, `pages_domain_add`, `pages_domain_remove` and `pages_remove` reach the network and change state: an agent with these tools can publish, roll back, attach or detach hostnames and delete sites. Give the API token only the permissions the account needs, and review a deploy the way you would review `git push`.
+- Attaching a domain makes the project reachable at that hostname for anyone. The API token needs **Cloudflare Pages: Edit**; when the zone is on the same account, Cloudflare edits its DNS, so the token's Zone permissions on that account matter too.
 - The files read are the folder you name, inside the workspace. Nothing else is uploaded.

@@ -124,6 +124,19 @@ export function truncateCommitMessage(message: string): string {
   return new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, MAX_COMMIT_MESSAGE_BYTES)).replace(/\uFFFD$/, '')
 }
 
+export function normalizeDomain(raw: string): string {
+  const name = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split('/')[0]!
+    .replace(/\.$/, '')
+  if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(name)) {
+    throw new Error(`"${raw}" is not a hostname. Pass the bare domain, e.g. "www.example.com" — no scheme, port or path.`)
+  }
+  return name
+}
+
 export function normalizeProject(raw: string): string {
   const slug = raw
     .trim()
@@ -221,6 +234,39 @@ export interface PagesDeploymentsResult {
   deployments: PagesDeploymentView[]
 }
 
+export interface PagesDomainView {
+  id: string | null
+  name: string
+  status: string | null
+  createdAt: string | null
+  certificateAuthority: string | null
+  /** Set when the domain is a zone on this Cloudflare account, so DNS is handled for it. */
+  zoneTag: string | null
+  validation: {
+    status: string | null
+    method: string | null
+    txtName: string | null
+    txtValue: string | null
+    errorMessage: string | null
+  } | null
+  verification: { status: string | null; errorMessage: string | null } | null
+}
+
+export interface PagesDomainsResult {
+  project: string
+  count: number
+  domains: PagesDomainView[]
+}
+
+export interface AddPagesDomainResult {
+  project: string
+  added: true
+  domain: PagesDomainView
+  /** What still has to exist in DNS, when Cloudflare does not manage the zone itself. */
+  dnsSetup: { type: 'CNAME'; name: string; target: string } | null
+  warning: string | null
+}
+
 export interface RollbackPagesInput {
   project: string
   deploymentId?: string
@@ -237,6 +283,18 @@ export interface RollbackPagesResult {
   stage: string
   stageStatus: string
   warning: string | null
+}
+
+interface DomainResponse {
+  id?: string
+  domain_id?: string
+  name?: string
+  status?: string
+  created_on?: string
+  certificate_authority?: string
+  zone_tag?: string
+  validation_data?: { status?: string; method?: string; txt_name?: string; txt_value?: string; error_message?: string }
+  verification_data?: { status?: string; error_message?: string }
 }
 
 interface DeploymentResponse {
@@ -766,6 +824,99 @@ export class CloudflarePages {
           ? null
           : `Cloudflare reports ${stage}: ${stageStatus}. ${url} may still serve the newer deployment; read pages_deployments for the live state.`,
     }
+  }
+
+  private domainView(domain: DomainResponse): PagesDomainView | null {
+    const name = typeof domain.name === 'string' ? domain.name : ''
+    if (!name) return null
+    const validation = domain.validation_data ?? null
+    const verification = domain.verification_data ?? null
+    return {
+      id: typeof domain.id === 'string' ? domain.id : (typeof domain.domain_id === 'string' ? domain.domain_id : null),
+      name,
+      status: typeof domain.status === 'string' ? domain.status : null,
+      createdAt: typeof domain.created_on === 'string' ? domain.created_on : null,
+      certificateAuthority: typeof domain.certificate_authority === 'string' ? domain.certificate_authority : null,
+      zoneTag: typeof domain.zone_tag === 'string' ? domain.zone_tag : null,
+      validation: validation
+        ? {
+            status: typeof validation.status === 'string' ? validation.status : null,
+            method: typeof validation.method === 'string' ? validation.method : null,
+            txtName: typeof validation.txt_name === 'string' ? validation.txt_name : null,
+            txtValue: typeof validation.txt_value === 'string' ? validation.txt_value : null,
+            errorMessage: typeof validation.error_message === 'string' ? validation.error_message : null,
+          }
+        : null,
+      verification: verification
+        ? {
+            status: typeof verification.status === 'string' ? verification.status : null,
+            errorMessage: typeof verification.error_message === 'string' ? verification.error_message : null,
+          }
+        : null,
+    }
+  }
+
+  /** `GET …/domains`: `pages-domains-get-domains`, paged at the 25 Cloudflare allows. */
+  async domains(project: string): Promise<PagesDomainsResult> {
+    const { token, accountId } = await this.credentials()
+    const name = normalizeProject(project)
+    const domains: PagesDomainView[] = []
+    for (let page = 1; page <= 10; page += 1) {
+      const batch = (await this.request(`${this.projectPath(accountId, name)}/domains?page=${page}&per_page=25`, { token })) as unknown
+      if (!Array.isArray(batch) || batch.length === 0) break
+      for (const entry of batch as DomainResponse[]) {
+        const view = this.domainView(entry)
+        if (view) domains.push(view)
+      }
+      if (batch.length < 25) break
+    }
+    return { project: name, count: domains.length, domains }
+  }
+
+  /** `POST …/domains` with `{name}`: `pages-domains-add-domain`. */
+  async addDomain(project: string, domain: string): Promise<AddPagesDomainResult> {
+    const { token, accountId } = await this.credentials()
+    const name = normalizeProject(project)
+    const hostname = normalizeDomain(domain)
+    const created = (await this.request(`${this.projectPath(accountId, name)}/domains`, {
+      token,
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: hostname }),
+    })) as DomainResponse | null
+    const view = created ? this.domainView(created) : null
+    if (!view) throw new Error('Cloudflare accepted the domain but returned no record for it, so the result cannot be reported. Retry pages_domain_add.')
+    // A zone on this account is wired up by Cloudflare; any other hostname needs
+    // a CNAME before the certificate can be issued, so say exactly what to add.
+    const dnsSetup = view.zoneTag ? null : { type: 'CNAME' as const, name: hostname, target: `${name}.pages.dev` }
+    return {
+      project: name,
+      added: true,
+      domain: view,
+      dnsSetup,
+      warning:
+        view.status === 'active'
+          ? null
+          : `Cloudflare reports ${view.status ?? 'an unknown status'} for ${hostname}. ${
+              dnsSetup ? `Point ${dnsSetup.type} ${dnsSetup.name} at ${dnsSetup.target}, then read pages_domains until it is active.` : 'Read pages_domains until it is active.'
+            }`,
+    }
+  }
+
+  /** `DELETE …/domains/{domain_name}`: `pages-domains-delete-domain`, result null. */
+  async removeDomain(project: string, domain: string, confirm: boolean): Promise<{ removed: true; project: string; domain: string; alreadyGone: boolean }> {
+    if (!confirm) throw new Error('Pass confirm: true to remove the custom domain; the hostname stops serving this project.')
+    const { token, accountId } = await this.credentials()
+    const name = normalizeProject(project)
+    const hostname = normalizeDomain(domain)
+    let alreadyGone = false
+    try {
+      await this.request(`${this.projectPath(accountId, name)}/domains/${encodeURIComponent(hostname)}`, { token, method: 'DELETE' })
+    } catch (error) {
+      if (error instanceof CloudflareError && error.status === 404) alreadyGone = true
+      else throw error
+    }
+    return { removed: true, project: name, domain: hostname, alreadyGone }
   }
 
   async remove(project: string, confirm: boolean): Promise<{ removed: true; project: string; alreadyGone: boolean }> {

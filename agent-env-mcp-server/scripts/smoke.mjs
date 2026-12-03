@@ -448,6 +448,7 @@ async function setupFakeCloudflareApi() {
   const calls = []
   const projects = new Map()
   const deployments = new Map()
+  const domains = new Map()
   let sequence = 0
   projects.set('git-site', { name: 'git-site', subdomain: 'git-site.pages.dev', production_branch: 'main', source: { type: 'github' } })
 
@@ -554,6 +555,50 @@ async function setupFakeCloudflareApi() {
       deployments.set(`${name}/${deployment.id}`, deployment)
       projects.set(name, { ...projects.get(name), latest_deployment: deployment })
       return reply(res, 200, deployment)
+    }
+
+    const domainsPath = /^\/client\/v4\/accounts\/acct_smoke\/pages\/projects\/([^/]+)\/domains$/.exec(path)
+    if (domainsPath) {
+      const name = decodeURIComponent(domainsPath[1])
+      if (!projects.has(name)) return fail(res, 404, 8000007, 'Project not found')
+      if (req.method === 'GET') {
+        const rows = [...domains.entries()]
+          .filter(([key]) => key.startsWith(`${name}/`))
+          .map(([, domain]) => domain)
+        return reply(res, 200, rows)
+      }
+      if (req.method === 'POST') {
+        const body = JSON.parse(raw)
+        const hostname = String(body.name ?? '').toLowerCase()
+        if (!hostname) return fail(res, 400, 8000000, 'A domain name is required')
+        if (domains.has(`${name}/${hostname}`)) return fail(res, 409, 8000017, `Domain ${hostname} is already attached to this project`)
+        sequence += 1
+        const domain = {
+          id: `dom_${sequence}`,
+          domain_id: `dom_${sequence}`,
+          name: hostname,
+          status: 'pending',
+          created_on: '2026-12-03T00:00:00Z',
+          validation_data: {
+            status: 'pending',
+            method: 'txt',
+            txt_name: `_cf-custom-hostname.${hostname}`,
+            txt_value: 'verify-me',
+          },
+          verification_data: { status: 'pending' },
+        }
+        domains.set(`${name}/${hostname}`, domain)
+        return reply(res, 200, domain)
+      }
+    }
+
+    const domainPath = /^\/client\/v4\/accounts\/acct_smoke\/pages\/projects\/([^/]+)\/domains\/([^/]+)$/.exec(path)
+    if (domainPath && req.method === 'DELETE') {
+      const name = decodeURIComponent(domainPath[1])
+      const hostname = decodeURIComponent(domainPath[2])
+      if (!projects.has(name)) return fail(res, 404, 8000007, 'Project not found')
+      if (!domains.delete(`${name}/${hostname}`)) return fail(res, 404, 8000017, 'Domain not found on this project')
+      return reply(res, 200)
     }
 
     const rollbackPath = /^\/client\/v4\/accounts\/acct_smoke\/pages\/projects\/([^/]+)\/deployments\/([^/]+)\/rollback$/.exec(path)
@@ -860,6 +905,72 @@ async function pagesChecks() {
         nothingToRollBack.text.slice(0, 260),
       )
 
+      const noDomains = await alt.call('pages_domains', { project: 'smoke-site' })
+      check(
+        'pages_domains starts empty for a fresh project',
+        !noDomains.isError && noDomains.json?.count === 0 && Array.isArray(noDomains.json?.domains),
+        noDomains.text.slice(0, 200),
+      )
+
+      const attached = await alt.call('pages_domain_add', { project: 'smoke-site', domain: 'https://WWW.Example.com/' })
+      check(
+        'pages_domain_add normalizes the hostname, attaches it and names the CNAME to create',
+        !attached.isError &&
+          attached.json?.added === true &&
+          attached.json?.domain?.name === 'www.example.com' &&
+          attached.json?.domain?.status === 'pending' &&
+          attached.json?.dnsSetup?.type === 'CNAME' &&
+          attached.json?.dnsSetup?.name === 'www.example.com' &&
+          attached.json?.dnsSetup?.target === 'smoke-site.pages.dev' &&
+          /CNAME www\.example\.com/.test(String(attached.json?.warning ?? '')),
+        attached.text.slice(0, 400),
+      )
+      check('a domain add never echoes the API token', !attached.text.includes(token), attached.text.slice(0, 200))
+
+      const badDomain = await alt.call('pages_domain_add', { project: 'smoke-site', domain: 'not a host' })
+      const domainPosts = () => fake.calls.filter((call) => call.method === 'POST' && /\/domains$/.test(call.path)).length
+      check(
+        'an invalid hostname is refused before any request',
+        badDomain.isError && /not a hostname/.test(badDomain.text) && domainPosts() === 1,
+        badDomain.text.slice(0, 240),
+      )
+
+      const listedDomains = await alt.call('pages_domains', { project: 'smoke-site' })
+      check(
+        'pages_domains reports the attached domain with its validation record',
+        !listedDomains.isError &&
+          listedDomains.json?.count === 1 &&
+          listedDomains.json?.domains?.[0]?.name === 'www.example.com' &&
+          listedDomains.json?.domains?.[0]?.validation?.method === 'txt' &&
+          listedDomains.json?.domains?.[0]?.validation?.txtName === '_cf-custom-hostname.www.example.com' &&
+          listedDomains.json?.domains?.[0]?.zoneTag === null,
+        listedDomains.text.slice(0, 300),
+      )
+
+      const unconfirmedDetach = await alt.call('pages_domain_remove', { project: 'smoke-site', domain: 'www.example.com', confirm: false })
+      check(
+        'pages_domain_remove needs confirm: true before any request',
+        unconfirmedDetach.isError &&
+          /confirm/.test(unconfirmedDetach.text) &&
+          !fake.calls.some((call) => call.method === 'DELETE' && call.path.includes('/domains/')),
+        unconfirmedDetach.text.slice(0, 200),
+      )
+
+      const detached = await alt.call('pages_domain_remove', { project: 'smoke-site', domain: 'www.example.com', confirm: true })
+      check(
+        'pages_domain_remove detaches the domain without touching the project',
+        !detached.isError && detached.json?.removed === true && detached.json?.alreadyGone === false && detached.json?.domain === 'www.example.com',
+        detached.text.slice(0, 200),
+      )
+      const detachedAgain = await alt.call('pages_domain_remove', { project: 'smoke-site', domain: 'www.example.com', confirm: true })
+      check(
+        'removing an already-gone domain succeeds with alreadyGone',
+        !detachedAgain.isError && detachedAgain.json?.alreadyGone === true,
+        detachedAgain.text.slice(0, 200),
+      )
+      const afterDetach = await alt.call('pages_domains', { project: 'smoke-site' })
+      check('a detached domain is gone from the project', !afterDetach.isError && afterDetach.json?.count === 0, afterDetach.text.slice(0, 200))
+
       const unconfirmed = await alt.call('pages_remove', { project: 'smoke-site', confirm: false })
       check('pages_remove needs confirm: true', unconfirmed.isError && /confirm/.test(unconfirmed.text), unconfirmed.text.slice(0, 160))
 
@@ -972,6 +1083,36 @@ async function pagesChecks() {
         consoleRollbackText.slice(0, 300),
       )
       check('a dashboard rollback never returns the API token', !consoleRollbackText.includes(token), consoleRollbackText.slice(0, 200))
+
+      const consoleDomains = await (await fetch(`${base}/api/pages/ui-site/domains`, { headers })).json()
+      check('the dashboard reads a project\'s custom domains', consoleDomains.count === 0 && Array.isArray(consoleDomains.domains), JSON.stringify(consoleDomains).slice(0, 200))
+
+      const consoleDomainAdd = await fetch(`${base}/api/pages/ui-site/domains`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ domain: 'www.ui-example.com' }),
+      })
+      const consoleDomainBody = await consoleDomainAdd.json()
+      const consoleDomainText = JSON.stringify(consoleDomainBody)
+      check(
+        'the dashboard attaches a custom domain through the same client',
+        consoleDomainAdd.status === 200 && consoleDomainBody.domain?.name === 'www.ui-example.com' && consoleDomainBody.dnsSetup?.target === 'ui-site.pages.dev',
+        consoleDomainText.slice(0, 300),
+      )
+      check('a dashboard domain add never returns the API token', !consoleDomainText.includes(token), consoleDomainText.slice(0, 200))
+
+      const refusedDetach = await fetch(`${base}/api/pages/ui-site/domains/www.ui-example.com`, { method: 'DELETE', headers })
+      check('the dashboard refuses a detach without ?confirm=true', refusedDetach.status === 400, String(refusedDetach.status))
+
+      const consoleDetach = await fetch(`${base}/api/pages/ui-site/domains/www.ui-example.com?confirm=true`, { method: 'DELETE', headers })
+      const consoleDetachBody = await consoleDetach.json()
+      check(
+        'the dashboard detaches a custom domain',
+        consoleDetach.status === 200 && consoleDetachBody.removed === true && consoleDetachBody.domain === 'www.ui-example.com',
+        JSON.stringify(consoleDetachBody).slice(0, 200),
+      )
+      const afterConsoleDetach = await (await fetch(`${base}/api/pages/ui-site/domains`, { headers })).json()
+      check('the detached domain is gone from the dashboard list', afterConsoleDetach.count === 0, JSON.stringify(afterConsoleDetach).slice(0, 200))
 
       const consoleList = await (await fetch(`${base}/api/pages`, { headers })).json()
       const consoleListText = JSON.stringify(consoleList)

@@ -215,7 +215,8 @@ ul.plain li { margin-bottom: 3px; }
     sourceQuery: '',
     appLogs: null,
     pagesNotice: null,
-    pagesHistory: null
+    pagesHistory: null,
+    pagesDomains: null
   };
 
   function el(id) { return document.getElementById(id); }
@@ -548,6 +549,7 @@ ul.plain li { margin-bottom: 3px; }
             '<td class="mono-small medium-hide">' + (project.deployedFrom ? esc(project.deployedFrom.directory) : '<span class="dim">not from this home</span>') + '</td>' +
             '<td class="mono-small medium-hide">' + esc(fmtTime(project.deployedFrom ? project.deployedFrom.updatedAt : project.createdAt)) + '</td>' +
             '<td><button type="button" data-action="pages-history" data-project="' + esc(project.project) + '">history</button> ' +
+            '<button type="button" data-action="pages-domains" data-project="' + esc(project.project) + '">domains</button> ' +
             (!can('apps:write') ? '' : '<button type="button" class="danger" data-action="pages-remove" data-project="' + esc(project.project) + '">delete</button>') + '</td></tr>';
         });
         html += '</tbody></table></section>';
@@ -580,6 +582,41 @@ ul.plain li { margin-bottom: 3px; }
               '<td>' + deploymentStatus + '</td>' +
               '<td class="mono-small medium-hide">' + esc(deployment.commitMessage || '—') + '</td>' +
               '<td>' + (canRollBack ? '<button type="button" data-action="pages-rollback" data-project="' + esc(historyProject.project) + '" data-deployment="' + esc(deployment.id) + '">roll back</button>' : '') + '</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+        html += '</section>';
+      }
+
+      if (state.pagesDomains) {
+        var domainsState = state.pagesDomains;
+        html += '<section class="card"><h3>Custom domains · ' + esc(domainsState.project) + '</h3>';
+        if (can('apps:write')) {
+          html += '<div class="toolbar">' +
+            '<input id="pages-domain" placeholder="www.example.com" autocomplete="off">' +
+            '<button type="button" class="primary" data-action="pages-domain-add" data-project="' + esc(domainsState.project) + '">attach</button>' +
+            '<span class="dim">A hostname in a zone on this Cloudflare account is wired up automatically; any other one needs the CNAME the result names.</span></div>';
+        }
+        if (domainsState.error) {
+          html += '<p class="error">' + esc(domainsState.error) + '</p>';
+        } else if (domainsState.loading) {
+          html += '<div class="dim">Reading the domains…</div>';
+        } else if (!domainsState.domains.length) {
+          html += '<div class="dim">No custom domain on this project yet. It keeps answering on its pages.dev address.</div>';
+        } else {
+          html += '<table><thead><tr><th>domain</th><th>status</th><th class="medium-hide">DNS</th><th class="medium-hide">created</th><th></th></tr></thead><tbody>';
+          domainsState.domains.forEach(function (domain) {
+            var domainStatus = domain.status
+              ? '<span class="pill ' + (domain.status === 'active' ? 'ok' : (domain.status === 'error' || domain.status === 'blocked' ? 'bad' : 'warn')) + '">' + esc(domain.status) + '</span>'
+              : '<span class="pill">—</span>';
+            var dnsHint = domain.validation && domain.validation.txtName
+              ? 'TXT ' + domain.validation.txtName
+              : (domain.zoneTag ? 'automatic (zone here)' : '—');
+            html += '<tr><td><b>' + esc(domain.name) + '</b></td>' +
+              '<td>' + domainStatus + '</td>' +
+              '<td class="mono-small medium-hide">' + esc(dnsHint) + '</td>' +
+              '<td class="mono-small medium-hide">' + esc(fmtTime(domain.createdAt)) + '</td>' +
+              '<td>' + (!can('apps:write') ? '' : '<button type="button" class="danger" data-action="pages-domain-remove" data-project="' + esc(domainsState.project) + '" data-domain="' + esc(domain.name) + '">detach</button>') + '</td></tr>';
           });
           html += '</tbody></table>';
         }
@@ -1160,6 +1197,55 @@ ul.plain li { margin-bottom: 3px; }
       api('/api/pages/' + encodeURIComponent(historyName) + '/deployments')
         .then(function (data) { state.pagesHistory = { project: data.project, deployments: data.deployments || [] }; render(); })
         .catch(function (error) { state.pagesHistory = { project: historyName, deployments: [], error: error.message }; render(); });
+      return;
+    }
+    if (action === 'pages-domains') {
+      var domainsName = target.getAttribute('data-project');
+      state.pagesDomains = { project: domainsName, domains: [], loading: true };
+      render();
+      api('/api/pages/' + encodeURIComponent(domainsName) + '/domains')
+        .then(function (data) { state.pagesDomains = { project: data.project, domains: data.domains || [] }; render(); })
+        .catch(function (error) { state.pagesDomains = { project: domainsName, domains: [], error: error.message }; render(); });
+      return;
+    }
+    if (action === 'pages-domain-add') {
+      var addProject = target.getAttribute('data-project');
+      var domainInput = el('pages-domain') ? el('pages-domain').value.trim() : '';
+      if (!domainInput) { toast('Name the hostname to attach', true); return; }
+      target.disabled = true;
+      api('/api/pages/' + encodeURIComponent(addProject) + '/domains', { method: 'POST', body: { domain: domainInput } })
+        .then(function (result) {
+          state.pagesNotice = {
+            kind: 'ok',
+            text: 'Attached ' + result.domain.name + ' · ' + (result.domain.status || 'pending') +
+              (result.dnsSetup ? ' · add CNAME ' + result.dnsSetup.name + ' → ' + result.dnsSetup.target : ' · DNS is handled here')
+          };
+          toast('Domain attached');
+          state.pagesDomains = { project: addProject, domains: [], loading: true };
+          render();
+          api('/api/pages/' + encodeURIComponent(addProject) + '/domains')
+            .then(function (data) { state.pagesDomains = { project: data.project, domains: data.domains || [] }; render(); })
+            .catch(function (error) { state.pagesDomains = { project: addProject, domains: [], error: error.message }; render(); });
+        })
+        .catch(function (error) { state.pagesNotice = { kind: 'error', text: error.message }; render(); });
+      return;
+    }
+    if (action === 'pages-domain-remove') {
+      var detachProject = target.getAttribute('data-project');
+      var detachDomain = target.getAttribute('data-domain');
+      if (!confirm('Detach "' + detachDomain + '" from "' + detachProject + '"? The hostname stops serving this project; its pages.dev address keeps working.')) return;
+      target.disabled = true;
+      api('/api/pages/' + encodeURIComponent(detachProject) + '/domains/' + encodeURIComponent(detachDomain) + '?confirm=true', { method: 'DELETE' })
+        .then(function () {
+          state.pagesNotice = { kind: 'ok', text: 'Detached ' + detachDomain };
+          toast('Domain detached');
+          state.pagesDomains = { project: detachProject, domains: [], loading: true };
+          render();
+          api('/api/pages/' + encodeURIComponent(detachProject) + '/domains')
+            .then(function (data) { state.pagesDomains = { project: data.project, domains: data.domains || [] }; render(); })
+            .catch(function (error) { state.pagesDomains = { project: detachProject, domains: [], error: error.message }; render(); });
+        })
+        .catch(function (error) { state.pagesNotice = { kind: 'error', text: error.message }; render(); });
       return;
     }
     if (action === 'pages-rollback') {

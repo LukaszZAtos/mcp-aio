@@ -150,6 +150,100 @@ Errors: confirm missing or false; no earlier successful production deployment to
   )
 
   server.registerTool(
+    'pages_domains',
+    {
+      title: 'List a Pages project\'s custom domains',
+      description: `Read the custom domains attached to a Cloudflare Pages project and whether each one is serving yet.
+
+Args:
+  - project (string): the Pages project name, as pages_list shows it.
+
+Returns: JSON {project, count, domains: [{id, name, status, createdAt, certificateAuthority, zoneTag, validation: {status, method, txtName, txtValue, errorMessage} | null, verification: {status, errorMessage} | null}]}.
+status is Cloudflare's domain state: initializing, pending, active, deactivated, blocked or error. zoneTag is set when the domain belongs to a zone on this Cloudflare account (DNS and the certificate are handled for it); otherwise validation.txt_name/txt_value describe the TXT record Cloudflare is waiting for while the certificate is issued.
+
+Errors: a missing token or account id; an unknown project or any non-2xx answer from Cloudflare, with its status and code.`,
+      inputSchema: z.object({
+        project: z.string().min(1).max(80).describe('Pages project name'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        return okJson(await pages.domains(args.project))
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'pages_domain_add',
+    {
+      title: 'Attach a custom domain to a Pages project',
+      description: `Serve a Cloudflare Pages project on your own hostname instead of (or as well as) \`<project>.pages.dev\`. The project keeps its pages.dev address; the domain is added to it.
+
+Args:
+  - project (string): the Pages project name.
+  - domain (string): the bare hostname, e.g. "www.example.com". No scheme, port or path.
+
+Returns: JSON {project, added: true, domain: {id, name, status, createdAt, certificateAuthority, zoneTag, validation, verification}, dnsSetup: {type: "CNAME", name, target} | null, warning}.
+When the hostname is a zone on this Cloudflare account, Cloudflare creates the DNS record itself and dnsSetup is null. Otherwise dnsSetup names the CNAME to add (the project's pages.dev host) before the certificate can be issued, and warning repeats it. A domain is not serving until status is "active": poll pages_domains.
+
+Errors: an invalid hostname (with the expected shape); a project connected to Git is fine to attach to; a missing token or account id; any non-2xx answer from Cloudflare (for example a domain already attached to another project), with its status and code.`,
+      inputSchema: z.object({
+        project: z.string().min(1).max(80).describe('Pages project name'),
+        domain: z.string().min(3).max(253).describe('Bare hostname, e.g. www.example.com'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        const result = await pages.addDomain(args.project, args.domain)
+        return okJson({
+          ...result,
+          hint: `Read it with pages_domains {project: "${result.project}"} · remove it with pages_domain_remove {project: "${result.project}", domain: "${result.domain.name}", confirm: true}`,
+        })
+      } catch (error) {
+        return fail(
+          describeError(error),
+          'Pass the bare hostname (www.example.com), and make sure it is not already attached to another Pages project.',
+        )
+      }
+    },
+  )
+
+  server.registerTool(
+    'pages_domain_remove',
+    {
+      title: 'Remove a custom domain from a Pages project',
+      description: `Detach a custom domain from a Cloudflare Pages project. The hostname stops serving that project; the project's pages.dev address keeps working, and the files in the workspace are not touched.
+
+Args:
+  - project (string): the Pages project name.
+  - domain (string): the hostname, as pages_domains shows it.
+  - confirm (boolean): must be true.
+
+Returns: JSON {removed: true, project, domain, alreadyGone}. alreadyGone is true when Cloudflare no longer had the domain attached, which is still a success.
+
+Errors: confirm missing or false; an invalid hostname; a missing token or account id; any non-2xx answer other than 404.`,
+      inputSchema: z.object({
+        project: z.string().min(1).max(80).describe('Pages project name'),
+        domain: z.string().min(3).max(253).describe('Hostname to detach'),
+        confirm: z.boolean().describe('Must be true'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      if (!args.confirm) return fail('Pass confirm: true to remove the custom domain: the hostname stops serving this project.')
+      try {
+        return okJson(await pages.removeDomain(args.project, args.domain, args.confirm))
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
     'pages_remove',
     {
       title: 'Delete a Cloudflare Pages project',

@@ -1,6 +1,6 @@
 # Tool reference
 
-58 tools in sixteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+61 tools in sixteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -588,7 +588,7 @@ Removes the container (or `docker compose down`) and the registry entry, and del
 
 ## Pages (Cloudflare)
 
-Static hosting on Cloudflare's network: the same files, served for anyone while this machine is off. `pages_deploy` uploads a built folder and returns `https://<project>.pages.dev`; `app_deploy` is for anything that needs a container. The dashboard's **Pages** tab does the same calls over HTTP with an `apps:read`/`apps:write` token, including the deployment history and rollback. Credentials, the upload flow and what is tested: [Cloudflare Pages](pages.md).
+Static hosting on Cloudflare's network: the same files, served for anyone while this machine is off. `pages_deploy` uploads a built folder and returns `https://<project>.pages.dev`; `app_deploy` is for anything that needs a container. The dashboard's **Pages** tab does the same calls over HTTP with an `apps:read`/`apps:write` token, including the deployment history, rollback and custom domains. Credentials, the upload flow and what is tested: [Cloudflare Pages](pages.md).
 
 ### `pages_deploy`
 
@@ -690,6 +690,68 @@ Moves production back through `POST …/deployments/{deployment_id}/rollback`, w
 Returns `{project, url, deployment_url, deployment_id, rolled_back_to, environment, stage, stage_status, warning}`. `rolled_back_to` is the deployment restored, `deployment_id` the new deployment Cloudflare recorded for it. The newer deployment stays in the history, so rolling forward is another `pages_rollback`. `warning` is set when the stage has not reached `success` within `wait_ms`.
 
 Errors: `confirm` missing or false; no earlier successful production deployment (with what to do); an unknown deployment id; a missing token or account id; any non-2xx answer from Cloudflare.
+
+### `pages_domains`
+
+R: yes · D: no · I: yes · O: yes
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `project` | string, 1–80 | yes |
+
+Reads the project's custom domains through `GET …/domains` (`pages-domains-get-domains`), paged at Cloudflare's 25 per page:
+
+```json
+{
+  "project": "my-site",
+  "count": 1,
+  "domains": [
+    {
+      "id": "dom_1",
+      "name": "www.example.com",
+      "status": "pending",
+      "createdAt": "2026-12-03T00:00:00Z",
+      "certificateAuthority": "lets_encrypt",
+      "zoneTag": null,
+      "validation": { "status": "pending", "method": "txt", "txtName": "_cf-custom-hostname.www.example.com", "txtValue": "…", "errorMessage": null },
+      "verification": { "status": "pending", "errorMessage": null }
+    }
+  ]
+}
+```
+
+`status` is `initializing`, `pending`, `active`, `deactivated`, `blocked` or `error`; a domain serves only when it is `active`. `zoneTag` means the hostname is a zone on this account, so Cloudflare manages its DNS; otherwise `validation.txt_name`/`txt_value` is the TXT record to create.
+
+Errors: a missing token or account id, an unknown project, any non-2xx answer from Cloudflare.
+
+### `pages_domain_add`
+
+R: no · D: no · I: no · O: yes
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `project` | string, 1–80 | yes |
+| `domain` | string, 3–253 | yes |
+
+Attaches a hostname through `POST …/domains` (`pages-domains-add-domain`) with a JSON `{name}`. The value is trimmed, lowercased and stripped of a scheme, path or trailing dot; a value that is not a hostname is refused before a request is made.
+
+Returns `{project, added: true, domain, dnsSetup, warning}`. `dnsSetup` is `null` when Cloudflare manages the zone (DNS and the certificate are automatic), or `{type: "CNAME", name, target}` with the project's `pages.dev` host when the record has to be created elsewhere. `warning` repeats it until the domain is `active`. Adding needs no confirmation — it creates, it does not remove.
+
+Errors: an invalid hostname; a domain already attached (Cloudflare's `409`); a missing token or account id; any non-2xx answer from Cloudflare.
+
+### `pages_domain_remove`
+
+R: no · D: yes · I: yes · O: yes
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `project` | string, 1–80 | yes |
+| `domain` | string, 3–253 | yes |
+| `confirm` | boolean | yes (must be `true`) |
+
+Detaches the hostname through `DELETE …/domains/{domain_name}` (`pages-domains-delete-domain`), whose result is empty. The project keeps its `pages.dev` address, deployments and files; only that hostname stops serving it. Returns `{removed: true, project, domain, alreadyGone}`; `alreadyGone: true` means Cloudflare no longer had it attached.
+
+Errors: `confirm` missing or false; an invalid hostname; a missing token or account id; any non-2xx answer other than 404.
 
 ### `pages_remove`
 

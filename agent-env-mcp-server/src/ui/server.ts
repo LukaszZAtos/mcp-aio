@@ -531,14 +531,14 @@ export async function startUi(context: UiContext, options: { host: string; port:
         )
         return
       }
-      const pagesRest = path.startsWith('/api/pages/') ? path.slice('/api/pages/'.length) : ''
-      const [pagesProject, pagesAction] = pagesRest.split('/').map((part) => decodeURIComponent(part))
-      if (method === 'GET' && pagesProject && pagesAction === 'deployments') {
+      const pagesParts = path.startsWith('/api/pages/') ? path.slice('/api/pages/'.length).split('/').map((part) => decodeURIComponent(part)) : []
+      const [pagesProject, pagesAction, pagesDomain] = pagesParts
+      if (method === 'GET' && pagesProject && pagesAction === 'deployments' && !pagesDomain) {
         requireScope(record, 'apps:read')
         sendJson(res, 200, await context.pages.deployments(pagesProject))
         return
       }
-      if (method === 'POST' && pagesProject && pagesAction === 'rollback') {
+      if (method === 'POST' && pagesProject && pagesAction === 'rollback' && !pagesDomain) {
         requireScope(record, 'apps:write')
         const body = await readBody(req)
         if (body.confirm !== true) throw new HttpError(400, 'Pass "confirm": true — a rollback changes what production serves.')
@@ -550,11 +550,30 @@ export async function startUi(context: UiContext, options: { host: string; port:
         )
         return
       }
-      if (method === 'DELETE' && path.startsWith('/api/pages/')) {
+      if (method === 'GET' && pagesProject && pagesAction === 'domains' && !pagesDomain) {
+        requireScope(record, 'apps:read')
+        sendJson(res, 200, await context.pages.domains(pagesProject))
+        return
+      }
+      if (method === 'POST' && pagesProject && pagesAction === 'domains' && !pagesDomain) {
         requireScope(record, 'apps:write')
-        const project = decodeURIComponent(path.slice('/api/pages/'.length))
-        if (!project || project.includes('/')) throw new HttpError(404, `No route for ${method} ${path}.`)
-        sendJson(res, 200, await context.pages.remove(project, true))
+        const body = await readBody(req)
+        const domain = str(body, 'domain', 253)
+        if (!domain) throw new HttpError(400, '"domain" is required: the bare hostname to attach, e.g. www.example.com.')
+        sendJson(res, 200, await context.pages.addDomain(pagesProject, domain))
+        return
+      }
+      if (method === 'DELETE' && pagesProject && pagesAction === 'domains' && pagesDomain) {
+        requireScope(record, 'apps:write')
+        if (url.searchParams.get('confirm') !== 'true') {
+          throw new HttpError(400, 'Pass ?confirm=true — removing a domain stops the hostname serving this project.')
+        }
+        sendJson(res, 200, await context.pages.removeDomain(pagesProject, pagesDomain, true))
+        return
+      }
+      if (method === 'DELETE' && pagesProject && !pagesAction) {
+        requireScope(record, 'apps:write')
+        sendJson(res, 200, await context.pages.remove(pagesProject, true))
         return
       }
     }
