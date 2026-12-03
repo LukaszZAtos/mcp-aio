@@ -9,6 +9,24 @@ import { measureResult } from './tokens.js'
 
 const SECRET_KEY = /token|secret|password|passphrase|apikey|api_key|authorization/i
 
+/**
+ * A tool that was cancelled returns `{cancelled: true, hint}`, which is a
+ * successful result for the protocol. The trace records the hint anyway, so a
+ * cancelled call still says what it left behind after the client has gone.
+ */
+function cancelledNote(result: unknown): string | null {
+  const content = (result as { content?: { type?: string; text?: string }[] } | undefined)?.content
+  const text = content?.find((block) => block.type === 'text')?.text
+  if (!text) return null
+  try {
+    const parsed = JSON.parse(text) as { cancelled?: unknown; hint?: unknown }
+    if (parsed.cancelled !== true) return null
+    return typeof parsed.hint === 'string' && parsed.hint ? parsed.hint : 'The client cancelled this call.'
+  } catch {
+    return null
+  }
+}
+
 /** A short, secret-free rendering of a call's arguments for the trace log. */
 export function summarizeArgs(args: unknown): string {
   if (args === undefined || args === null || typeof args !== 'object') return ''
@@ -83,6 +101,7 @@ export function installToolTracing(
           (await runWithRequestContext(context, async () => handler(...callArgs))) as { isError?: boolean; content?: unknown } | undefined,
         )
         const measured = measureResult(result)
+        const cancelled = cancelledNote(result)
         traces.record({
           sessionId,
           agent,
@@ -93,6 +112,7 @@ export function installToolTracing(
           args: summarizeArgs(callArgs[0]),
           outputChars: measured.chars,
           tokens: measured.tokens,
+          ...(cancelled ? { error: `cancelled: ${cancelled}` } : {}),
         })
         return result
       } catch (error) {

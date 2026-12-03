@@ -8,6 +8,22 @@ Every result is measured: the trace records its characters and an estimated toke
 
 Annotations in the tables: **R** read-only, **D** destructive, **I** idempotent, **O** open-world (touches things outside the server's own data).
 
+## Cancellation and progress
+
+When the host cancels a call (Ctrl+C, its own timeout, a closed connection), the server stops the work instead of letting it run on after the agent has moved away. The SDK passes the cancellation as an abort signal; the server keeps it in a per-call context so a child process, a Docker command, an upload loop or a page load can observe it.
+
+| Tool | What is stopped |
+| --- | --- |
+| `sandbox_exec` | The whole process group: SIGTERM, then SIGKILL after 2 s. |
+| `app_deploy` | The Docker CLI or build is killed; a container started for this call is removed with `docker rm -f`, and a compose project this call brought up is taken down. |
+| `pages_deploy`, `pages_rollback` | The in-flight Cloudflare request is aborted and the upload loop stops between batches. |
+| `browser_open`, `browser_screenshot` | The browser process group is killed and its private profile is removed. |
+| `web_fetch`, `http_request` | The connection is closed. |
+
+The tool reports `cancelled: true` and a `hint` naming what, if anything, was left behind: an unfinished image build or a named volume on this machine, or on Cloudflare a deployment and uploaded assets that already exist (check `pages_deployments` before publishing again). A host that aborts its own request may see its abort error instead of the result — the SDK rejects the caller at once — but the trace records the same hint under the call.
+
+Normal success and error paths are unchanged, and a second cancellation is harmless: the kill and the cleanup are guarded and the result is produced once. If the client supplied `_meta.progressToken`, a long call also sends `notifications/progress`: `started`, then a heartbeat every 5 s, so a host can show activity instead of an apparent hang.
+
 ---
 
 ## Memory
@@ -636,6 +652,8 @@ Reads every regular file under `directory` (resolved inside the workspace), crea
 
 Errors: a missing token or account id (named, with how to set it); a folder outside the workspace, missing or empty; a `_worker.js`; the file or size ceiling; a project connected to a Git repository; any non-2xx answer from Cloudflare, with its status, code and message.
 
+Cancellation: the in-flight request is aborted and the upload loop stops between batches. The result is `cancelled: true` with a hint; assets already uploaded stay in the project cache and a deployment may already exist on Cloudflare, so check `pages_deployments` before publishing again. See [Cancellation and progress](#cancellation-and-progress).
+
 ### `pages_list`
 
 R: yes · D: no · I: yes · O: yes — no arguments.
@@ -901,6 +919,8 @@ Loads the page in a real browser (`--headless`, private profile, `--dump-dom`), 
 - `include_html: true` adds the rendered HTML, capped at 50000 characters or `AGENT_ENV_MAX_OUTPUT_CHARS`, whichever is smaller.
 
 Errors: no browser found (names the install command and `AGENT_ENV_BROWSER`); a render that times out; a URL that is not http(s).
+
+Cancellation: the browser process group is killed and its private profile removed, and the result is `cancelled: true` with a hint. Nothing of the page load is left running. See [Cancellation and progress](#cancellation-and-progress).
 
 ### `browser_screenshot`
 

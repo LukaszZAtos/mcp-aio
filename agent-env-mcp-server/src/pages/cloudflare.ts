@@ -4,6 +4,7 @@ import { basename, extname, join } from 'node:path'
 
 import type { Config } from '../config.js'
 import { resolveInside } from '../lib/fsx.js'
+import { abortableSignal, OperationCancelled, requestCancelled, throwIfCancelled } from '../lib/request.js'
 import type { SecretStore } from '../store/secrets.js'
 import type { PagesRecord, PagesStore } from '../store/pages.js'
 
@@ -431,9 +432,14 @@ export class CloudflarePages {
         headers: { authorization: `Bearer ${options.token}`, ...(options.headers ?? {}) },
         ...(options.body !== undefined ? { body: options.body } : {}),
         redirect: 'follow',
-        signal: AbortSignal.timeout(this.config.pagesTimeoutMs),
+        signal: abortableSignal(this.config.pagesTimeoutMs),
       })
     } catch (error) {
+      if (requestCancelled()) {
+        throw new OperationCancelled(
+          'The Pages deployment was cancelled. Files already uploaded stay in the project cache and a deployment may have been created remotely; check pages_deployments before publishing again.',
+        )
+      }
       const name = (error as Error).name
       if (name === 'TimeoutError' || name === 'AbortError') {
         throw new Error(`Cloudflare did not answer ${method} ${path} within ${this.config.pagesTimeoutMs} ms.`)
@@ -528,6 +534,9 @@ export class CloudflarePages {
     let uploaded = 0
     let index = 0
     while (index < queue.length) {
+      throwIfCancelled(
+        'The upload was cancelled between batches. Files already uploaded stay in the project cache, but no deployment was created for this call; check pages_deployments before publishing again.',
+      )
       const batch: PagesFileEntry[] = []
       let batchBytes = 0
       while (index < queue.length && batch.length < MAX_UPLOAD_BATCH_FILES) {
@@ -574,7 +583,10 @@ export class CloudflarePages {
     }
 
     const history = await this.store.get(project)
+    throwIfCancelled('The deployment was cancelled before it started; nothing was uploaded and no project was changed by this call.')
     const ensured = await this.ensureProject(token, accountId, project, branch)
+    throwIfCancelled('The deployment was cancelled right after the project lookup; no files of this call were uploaded.')
+
 
     // Cloudflare returns the short-lived upload JWT from a GET, not a POST.
     const uploadToken = (await this.request(`${this.projectPath(accountId, project)}/upload-token`, { token })) as { jwt?: string } | null
@@ -582,6 +594,9 @@ export class CloudflarePages {
       throw new Error('Cloudflare returned no upload token for the project, so nothing was uploaded. Check that the API token has the "Cloudflare Pages: Edit" permission.')
     }
     const uploaded = await this.uploadAssets(uploadToken.jwt, collected.files)
+    throwIfCancelled(
+      'The upload was cancelled before the deployment was created. Assets already sent stay in the project cache; no deployment of this call exists, so the live site is unchanged.',
+    )
     // wrangler sends every path's hash, duplicates included, so a key already
     // known to the cache is confirmed either way.
     await this.request('/pages/assets/upsert-hashes', {
@@ -613,10 +628,14 @@ export class CloudflarePages {
     while (waitMs > 0 && Date.now() < deadline) {
       const status = String(current?.latest_stage?.status ?? '')
       if (status === 'success' || status === 'failure') break
+      throwIfCancelled(
+        `The deployment exists remotely (${deploymentId}) but this call was cancelled while waiting for its stage. Check pages_deployments before publishing again; Cloudflare continues the upload on its side.`,
+      )
       await new Promise((resolve) => setTimeout(resolve, 1_000))
       try {
         current = (await this.request(`${this.projectPath(accountId, project)}/deployments/${deploymentId}`, { token })) as DeploymentResponse
-      } catch {
+      } catch (error) {
+        if (error instanceof OperationCancelled) throw error
         break
       }
     }
@@ -789,10 +808,14 @@ export class CloudflarePages {
     while (waitMs > 0 && Date.now() < deadline) {
       const status = String(current?.latest_stage?.status ?? '')
       if (status === 'success' || status === 'failure') break
+      throwIfCancelled(
+        `The deployment exists remotely (${deploymentId}) but this call was cancelled while waiting for its stage. Check pages_deployments before publishing again; Cloudflare continues the upload on its side.`,
+      )
       await new Promise((resolve) => setTimeout(resolve, 1_000))
       try {
         current = (await this.request(`${this.projectPath(accountId, project)}/deployments/${deploymentId}`, { token })) as DeploymentResponse
-      } catch {
+      } catch (error) {
+        if (error instanceof OperationCancelled) throw error
         break
       }
     }

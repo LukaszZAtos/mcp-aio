@@ -5,7 +5,7 @@
  * first category of failure.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -161,6 +161,15 @@ const shot = args.find((arg) => arg.startsWith('--screenshot='))
 if (shot) {
   writeFileSync(shot.slice('--screenshot='.length), Buffer.from('89504e470d0a1a0a', 'hex'))
   process.exit(0)
+}
+
+const target = args[args.length - 1] || ''
+if (target.includes('hang')) {
+  const profileArg = args.find((arg) => arg.startsWith('--user-data-dir='))
+  const profile = profileArg ? profileArg.slice('--user-data-dir='.length) : dir
+  writeFileSync(join(profile, 'pid.txt'), String(process.pid))
+  setInterval(() => {}, 1000)
+  await new Promise(() => {})
 }
 
 if (args.includes('--dump-dom')) {
@@ -499,6 +508,7 @@ async function setupFakeCloudflareApi() {
     ],
   ])
   let sequence = 0
+  let delayMs = 0
   projects.set('git-site', { name: 'git-site', subdomain: 'git-site.pages.dev', production_branch: 'main', source: { type: 'github' } })
 
   const reply = (res, status, result) => {
@@ -517,6 +527,7 @@ async function setupFakeCloudflareApi() {
     const url = new URL(req.url ?? '/', 'http://localhost')
     const path = url.pathname
     calls.push({ method: req.method, path, search: url.search, auth: req.headers.authorization ?? '', contentType: String(req.headers['content-type'] ?? ''), raw })
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs))
 
     if (path === '/client/v4/accounts/acct_smoke/pages/projects' && req.method === 'GET') {
       return reply(res, 200, [...projects.values()])
@@ -759,7 +770,7 @@ async function setupFakeCloudflareApi() {
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${server.address().port}`
-  return { base, calls, close: () => new Promise((resolve) => server.close(resolve)) }
+  return { base, calls, close: () => new Promise((resolve) => server.close(resolve)), setDelay: (ms) => { delayMs = ms } }
 }
 
 /** One form-data field of a raw multipart body, as a string; file parts carry their own headers. */
@@ -1109,6 +1120,42 @@ async function pagesChecks() {
           !(afterRemove.json?.projects ?? []).some((project) => project.project === 'smoke-site') &&
           (afterRemove.json?.projects ?? []).every((project) => project.deployedFrom === null),
         afterRemove.text.slice(0, 240),
+      )
+
+      // A host cancels a deploy mid-upload: the call must end quickly, say what
+      // may remain remotely, and stop asking Cloudflare for more.
+      fake.setDelay(600)
+      const abortDeploy = new AbortController()
+      const deployStarted = Date.now()
+      const pendingDeploy = alt.client
+        .callTool({ name: 'pages_deploy', arguments: { directory: 'site', project: 'cancel-site', wait_ms: 0 } }, { signal: abortDeploy.signal })
+        .then((result) => ({ result }))
+        .catch((error) => ({ error }))
+      setTimeout(() => abortDeploy.abort(), 900)
+      const settledDeploy = await pendingDeploy
+      const deployElapsed = Date.now() - deployStarted
+      const deployText = (settledDeploy.result?.content ?? [])
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('\n')
+      let deployJson = null
+      try {
+        deployJson = JSON.parse(deployText)
+      } catch {
+        deployJson = null
+      }
+      fake.setDelay(0)
+      const callsAtCancel = fake.calls.length
+      await new Promise((resolve) => setTimeout(resolve, 1_500))
+      // The SDK aborts the caller locally, so the server-side result is read
+      // from the trace it wrote: the error text carries the hint.
+      const cancelTrace = await alt.call('trace_query', { tool: 'pages_deploy', limit: 5 })
+      const cancelledEvent = (cancelTrace.json?.events ?? []).find((event) => event.tool === 'pages_deploy' && /cancelled/i.test(String(event.error ?? '')))
+      check(
+        'a cancelled pages_deploy returns quickly, records what may remain, and stops calling Cloudflare',
+        (('error' in settledDeploy || deployJson?.cancelled === true) && deployElapsed < 10_000 && fake.calls.length === callsAtCancel) &&
+          /pages_deployments/i.test(String(cancelledEvent?.error ?? '')),
+        `elapsed=${deployElapsed} calls=${fake.calls.length - callsAtCancel} trace=${String(cancelledEvent?.error ?? '').slice(0, 160)} ${deployText.slice(0, 140)}`,
       )
     } finally {
       await alt.close()
@@ -2461,6 +2508,54 @@ async function browserChecks() {
     check('browser_open refuses non-http URLs', badScheme.isError && /http/.test(badScheme.text), badScheme.text.slice(0, 200))
     const badSchemeShot = await call('browser_screenshot', { url: 'ftp://example.com/x.png' })
     check('browser_screenshot refuses non-http URLs', badSchemeShot.isError, badSchemeShot.text.slice(0, 200))
+
+    // A cancelled page load must stop the browser process, not leave it behind.
+    const hangAbort = new AbortController()
+    const hangStarted = Date.now()
+    const pendingHang = client
+      .callTool({ name: 'browser_open', arguments: { url: `${pageUrl}?hang=1`, wait_ms: 0 } }, { signal: hangAbort.signal })
+      .then((result) => ({ result }))
+      .catch((error) => ({ error }))
+    let browserPid = 0
+    for (let attempt = 0; attempt < 40 && browserPid === 0; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      for (const profile of (await readdir(tmpdir())).filter((name) => name.startsWith('agent-env-browser-'))) {
+        const pidText = await readFile(join(tmpdir(), profile, 'pid.txt'), 'utf8').catch(() => '')
+        if (/^\d+$/.test(pidText.trim())) browserPid = Number(pidText.trim())
+      }
+    }
+    hangAbort.abort()
+    const settledHang = await pendingHang
+    const hangElapsed = Date.now() - hangStarted
+    const hangText = (settledHang.result?.content ?? [])
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text)
+      .join('\n')
+    let hangJson = null
+    try {
+      hangJson = JSON.parse(hangText)
+    } catch {
+      hangJson = null
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1_200))
+    let browserAlive = true
+    try {
+      if (!browserPid) throw new Error('no pid')
+      process.kill(browserPid, 0)
+    } catch {
+      browserAlive = false
+    }
+    const browserTrace = await call('trace_query', { tool: 'browser_open', limit: 5 })
+    const browserEvent = (browserTrace.json?.events ?? []).find((event) => event.tool === 'browser_open' && /cancelled/i.test(String(event.error ?? '')))
+    check(
+      'cancelling browser_open kills the browser process and records the cancellation',
+      browserPid > 0 &&
+        !browserAlive &&
+        ('error' in settledHang || hangJson?.cancelled === true) &&
+        hangElapsed < 10_000 &&
+        /process group|nothing is left/i.test(String(browserEvent?.error ?? '')),
+      `pid=${browserPid} alive=${browserAlive} elapsed=${hangElapsed} trace=${String(browserEvent?.error ?? '').slice(0, 160)} ${'error' in settledHang ? settledHang.error?.name : ''}`,
+    )
 
     const checked = await call('env_check')
     check(

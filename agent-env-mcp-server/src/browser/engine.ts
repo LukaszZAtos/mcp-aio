@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { firstLine, hostEnv, parseCommandLine, runExecutable, type ExecResult } from '../lib/cmdline.js'
 import { pathExists } from '../lib/fsx.js'
+import { OperationCancelled } from '../lib/request.js'
 
 /**
  * Headless pages without a driver library: a Chromium-family browser is
@@ -182,6 +183,7 @@ async function withProfile<T>(fn: (profile: string) => Promise<T>): Promise<T> {
 }
 
 function failure(info: BrowserInfo, outcome: ExecResult, timeoutMs: number): BrowserError {
+  if (outcome.cancelled) return new BrowserError('The browser was stopped because the call was cancelled.', 'Nothing is left running; open the page again if you still need it.')
   if (outcome.spawnError) {
     return new BrowserError(`Could not start "${info.command}": ${outcome.spawnError}.`, BROWSER_HINT)
   }
@@ -229,12 +231,13 @@ export async function renderPage(info: BrowserInfo, options: RenderOptions): Pro
       ),
     )
     last = outcome
+    if (outcome.cancelled) throw new OperationCancelled('The browser was stopped when the call was cancelled: its process group is gone and the private profile was removed. Nothing is left running.')
     if (outcome.spawnError || outcome.timedOut) throw failure(info, outcome, options.timeoutMs)
     if (outcome.code === 0 && outcome.stdout.trim().length > 0) {
       return { html: outcome.stdout, stderr: outcome.stderr, headless: mode }
     }
   }
-  throw failure(info, last ?? { argv: [], code: null, stdout: '', stderr: '', timedOut: false, durationMs: 0, spawnError: null }, options.timeoutMs)
+  throw failure(info, last ?? { argv: [], code: null, stdout: '', stderr: '', timedOut: false, cancelled: false, durationMs: 0, spawnError: null }, options.timeoutMs)
 }
 
 export interface ScreenshotOptions extends RenderOptions {
@@ -256,10 +259,11 @@ export async function captureScreenshot(info: BrowserInfo, options: ScreenshotOp
       ),
     )
     last = outcome
+    if (outcome.cancelled) throw new OperationCancelled('The browser was stopped when the call was cancelled: its process group is gone and the private profile was removed. Nothing is left running.')
     if (outcome.spawnError || outcome.timedOut) throw failure(info, outcome, options.timeoutMs)
     if (outcome.code === 0 && (await pathExists(options.path))) return { headless: mode, stderr: outcome.stderr }
   }
-  throw failure(info, last ?? { argv: [], code: null, stdout: '', stderr: '', timedOut: false, durationMs: 0, spawnError: null }, options.timeoutMs)
+  throw failure(info, last ?? { argv: [], code: null, stdout: '', stderr: '', timedOut: false, cancelled: false, durationMs: 0, spawnError: null }, options.timeoutMs)
 }
 
 const ENTITIES: Record<string, string> = {

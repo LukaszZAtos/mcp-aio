@@ -60,6 +60,10 @@ const DOC_CLAIMS = [
   { doc: 'apps.md#the-registry', phrases: ['agent-env.managed=1', 'agent-env.app=<name>'] },
   { doc: 'tools.md#app_deploy', phrases: ['`health_path`', '`restart_policy`', '`env` | object: name → value'] },
   {
+    doc: 'tools.md#cancellation-and-progress',
+    phrases: ['cancelled: true', '`app_deploy`', '`pages_deploy`', '`browser_open`', 'process group'],
+  },
+  {
     doc: 'pages.md#credentials',
     phrases: ['Cloudflare Pages: Edit', 'cloudflare-api-token', 'cloudflare-account-id'],
   },
@@ -405,6 +409,52 @@ async function main() {
     /app_logs name="verify-site"/.test(site.json?.hint ?? '') && /app_control name="verify-site"/.test(site.json?.hint ?? ''),
     site.json?.hint,
   )
+
+  // Cancelling a deploy must remove the container it started, not leave it
+  // running: the health check below is slow enough to cancel mid-flight.
+  {
+    const abortDeploy = new AbortController()
+    const startedAt = Date.now()
+    const pending = client
+      .callTool(
+        {
+          name: 'app_deploy',
+          // Nothing listens on container port 81, so the health check keeps
+          // polling and the cancellation lands in the middle of the deploy.
+          arguments: { name: 'verify-cancel', image: baseImage, port: '81:81', health_path: '/', wait_ms: 60_000, pull: false },
+        },
+        { signal: abortDeploy.signal },
+      )
+      .then((result) => ({ result }))
+      .catch((error) => ({ error }))
+    setTimeout(() => abortDeploy.abort(), 2_500)
+    const settled = await pending
+    const elapsed = Date.now() - startedAt
+    const text = (settled.result?.content ?? [])
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text)
+      .join('\n')
+    let json = null
+    try {
+      json = JSON.parse(text)
+    } catch {
+      json = null
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000))
+    let containerGone = true
+    try {
+      execSync(`${dockerBin} inspect agent-env-verify-cancel`, { stdio: 'ignore' })
+      containerGone = false
+    } catch {
+      containerGone = true
+    }
+    check(
+      'cancelling app_deploy removes the container it started',
+      'tools.md#cancellation-and-progress',
+      ('error' in settled || json?.cancelled === true) && elapsed < 15_000 && containerGone,
+      `elapsed=${elapsed} gone=${containerGone} ${text.slice(0, 200)} ${'error' in settled ? settled.error?.name : ''}`,
+    )
+  }
 
   const served = await waitForHttp(siteUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
   check('the URL serves the page the image was built from', 'apps.md#quick-start', served.status === 200, `${served.status} ${served.error ?? ''}`)

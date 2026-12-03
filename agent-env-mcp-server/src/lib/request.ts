@@ -40,3 +40,32 @@ export function requestCancelled(): boolean {
 export function reportProgress(progress: number, total?: number, message?: string): void {
   storage.getStore()?.progress(progress, total, message)
 }
+
+/**
+ * Thrown when the host cancelled the call. Tools turn it into a `cancelled`
+ * result with a hint that says what, if anything, is left behind.
+ */
+export class OperationCancelled extends Error {
+  constructor(readonly hint: string) {
+    // The message is the hint: the trace log records the error text, so a
+    // cancelled call still explains what it left behind after the client is gone.
+    super(hint)
+    this.name = 'OperationCancelled'
+  }
+}
+
+/** Stops a long loop between steps once the client has cancelled the call. */
+export function throwIfCancelled(hint: string): void {
+  if (requestCancelled()) throw new OperationCancelled(hint)
+}
+
+/**
+ * A timeout that also fires when the call is cancelled. `fetch` and the CLI
+ * runner use it so an in-flight request or process stops at once, not when its
+ * own timeout would have expired.
+ */
+export function abortableSignal(timeoutMs: number): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs)
+  const signal = requestSignal()
+  return signal ? AbortSignal.any([timeout, signal]) : timeout
+}

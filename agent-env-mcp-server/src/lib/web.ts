@@ -4,6 +4,8 @@
  * needs JavaScript, a login or clicks belongs to browser_open instead.
  */
 
+import { OperationCancelled, requestCancelled, requestSignal } from './request.js'
+
 export interface PageLink {
   text: string
   href: string
@@ -279,6 +281,12 @@ export async function sendRequest(rawUrl: string, options: SendRequestOptions): 
   const started = Date.now()
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), options.timeoutMs)
+  const cancelSignal = requestSignal()
+  const onCancel = () => controller.abort()
+  if (cancelSignal) {
+    if (cancelSignal.aborted) controller.abort()
+    else cancelSignal.addEventListener('abort', onCancel, { once: true })
+  }
   let response: Response
   try {
     response = await fetch(parsed.toString(), {
@@ -293,11 +301,13 @@ export async function sendRequest(rawUrl: string, options: SendRequestOptions): 
       ...(options.body !== undefined && method !== 'GET' && method !== 'HEAD' ? { body: options.body } : {}),
     })
   } catch (error) {
+    if (requestCancelled()) throw new OperationCancelled('The request was cancelled; the connection was closed and nothing is left running.')
     if (controller.signal.aborted) throw new Error(`No answer within ${options.timeoutMs} ms; raise timeout_ms or check the host.`)
     const cause = (error as { cause?: { code?: string; message?: string } }).cause
     throw new Error(`Could not reach ${parsed.host}: ${cause?.code ?? cause?.message ?? (error as Error).message}`)
   } finally {
     clearTimeout(timer)
+    cancelSignal?.removeEventListener('abort', onCancel)
   }
 
   const contentType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''

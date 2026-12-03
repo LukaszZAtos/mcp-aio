@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import type { Config } from '../config.js'
 import { engineInfo, firstLine, parseCommandLine, runDocker, type DockerOutcome, type EngineInfo } from '../lib/docker.js'
 import { ensureDir, pathExists, resolveInside, slugify } from '../lib/fsx.js'
+import { abortableSignal, OperationCancelled, requestCancelled, throwIfCancelled } from '../lib/request.js'
 import type { AppMode, AppRecord, AppStatus, AppStore } from '../store/apps.js'
 
 export interface BindMount {
@@ -127,8 +128,28 @@ export class AppsManager {
     return engineInfo(this.config.dockerBin, this.config.dockerTimeoutMs)
   }
 
-  private docker(args: string[], timeoutMs = this.config.dockerTimeoutMs): Promise<DockerOutcome> {
-    return runDocker(this.config.dockerBin, args, timeoutMs)
+  private docker(args: string[], timeoutMs = this.config.dockerTimeoutMs, options: { ignoreCancellation?: boolean } = {}): Promise<DockerOutcome> {
+    return runDocker(this.config.dockerBin, args, timeoutMs, options)
+  }
+
+  /**
+   * Best-effort cleanup that must run although the call is already cancelled.
+   * Killing the CLI can race the daemon, which may still be creating the
+   * container, so it is retried briefly instead of assuming the first
+   * `rm -f` found it.
+   */
+  private async removeContainerForCancellation(container: string): Promise<void> {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const outcome = await this.docker(['rm', '--force', container], 30_000, { ignoreCancellation: true }).catch(() => null)
+      if (outcome && (outcome.code === 0 || /no such container/i.test(outcome.stderr))) return
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+  }
+
+  private async removeComposeForCancellation(project: string, file: string): Promise<void> {
+    await this.docker(['compose', '--project-name', project, '--file', file, 'down', '--remove-orphans'], 60_000, {
+      ignoreCancellation: true,
+    }).catch(() => undefined)
   }
 
   private requireEngine(engine: EngineInfo): void {
@@ -262,10 +283,17 @@ export class AppsManager {
       record.composeFile = composeFile
       record.directory = dirname(composeFile)
       if (existing) await this.removeCompose(existing, false)
+      throwIfCancelled('The deployment was cancelled before anything started; no container of this call is left running.')
       const up = await this.docker(
         ['compose', '--project-name', record.project, '--file', composeFile, 'up', '--detach', ...(input.build ? ['--build'] : [])],
         this.config.dockerTimeoutMs,
       )
+      if (up.cancelled) {
+        await this.removeComposeForCancellation(record.project!, composeFile)
+        throw new OperationCancelled(
+          'The compose deployment was cancelled: its containers and network were removed. Images it built and named volumes are left on this machine; remove them with docker if you do not need them.',
+        )
+      }
       if (up.code !== 0) throw new Error(`docker compose up failed: ${failureText(up)}`)
       record.image = `${record.project} (compose)`
     } else {
@@ -284,6 +312,11 @@ export class AppsManager {
           ['build', '--file', dockerfile, '--tag', record.image, '--label', 'agent-env.managed=1', '--label', `agent-env.app=${name}`, directory],
           this.config.dockerTimeoutMs,
         )
+        if (build.cancelled) {
+          throw new OperationCancelled(
+            'The build was cancelled and the docker CLI stopped, but Docker may finish the image build on its own. No container was started for this call; the unfinished image tag may remain.',
+          )
+        }
         if (build.code !== 0) {
           record.status = 'error'
           record.lastError = firstLine(build.stderr, 'build failed')
@@ -295,6 +328,7 @@ export class AppsManager {
         record.image = input.image
         if (input.pull !== false) {
           const pull = await this.docker(['pull', record.image], this.config.dockerTimeoutMs)
+          if (pull.cancelled) throw new OperationCancelled('The image pull was cancelled; no container was started for this call.')
           if (pull.code !== 0) throw new Error(`docker pull ${record.image} failed: ${failureText(pull)}`)
         }
       }
@@ -311,7 +345,14 @@ export class AppsManager {
       if (input.cpus !== undefined) args.push('--cpus', String(input.cpus))
       args.push(record.image, ...command)
 
+      throwIfCancelled('The deployment was cancelled before the container started; nothing of this call is left running.')
       const run = await this.docker(args)
+      if (run.cancelled) {
+        await this.removeContainerForCancellation(record.container!)
+        throw new OperationCancelled(
+          'The deployment was cancelled while docker run was working: the container started for this call was removed. The image remains on this machine.',
+        )
+      }
       if (run.code !== 0) {
         record.status = 'error'
         record.lastError = firstLine(run.stderr, 'run failed')
@@ -334,16 +375,35 @@ export class AppsManager {
       }
     }
 
+    if (requestCancelled()) {
+      if (mode === 'compose') await this.removeComposeForCancellation(record.project!, record.composeFile!)
+      else await this.removeContainerForCancellation(record.container!)
+      throw new OperationCancelled(
+        'The deployment was cancelled after it started: its container was removed, so nothing from this call is left running. The image and any named volumes remain on this machine.',
+      )
+    }
+
     const status = await this.status(record)
     record.status = status
     if (status !== 'running') {
       const logs = await this.readLogs(record, 20)
       record.lastError = firstLine(logs, `container is ${status}`)
     }
+    throwIfCancelled('The deployment was cancelled before its record was saved.')
     await this.store.saveRecord(record)
 
     const health = record.url
-      ? await waitForHttp(`${record.url}${input.healthPath ?? ''}`, input.waitMs ?? 0)
+      ? await waitForHttp(`${record.url}${input.healthPath ?? ''}`, input.waitMs ?? 0).catch(async (error: unknown) => {
+          if (error instanceof OperationCancelled) {
+            if (mode === 'compose') await this.removeComposeForCancellation(record.project!, record.composeFile!)
+            else await this.removeContainerForCancellation(record.container!)
+            await this.store.remove(record.name).catch(() => undefined)
+            throw new OperationCancelled(
+              'The deployment was cancelled while it was waiting to answer: the container started for this call was removed. The image and any named volumes remain on this machine.',
+            )
+          }
+          throw error
+        })
       : { checked: false, ok: false, status: null, waitedMs: 0, error: null }
     const logs = status === 'running' ? '' : await this.readLogs(record, 40)
 
@@ -517,8 +577,9 @@ async function waitForHttp(url: string, waitMs: number): Promise<DeployResult['h
   const startedAt = Date.now()
   let lastError: string | null = null
   while (Date.now() - startedAt < waitMs) {
+    throwIfCancelled('The health check was cancelled; the container it was waiting for has been removed.')
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(2_000) })
+      const response = await fetch(url, { signal: abortableSignal(2_000) })
       if (response.status < 500) {
         return { checked: true, ok: response.status < 400, status: response.status, waitedMs: Date.now() - startedAt, error: null }
       }

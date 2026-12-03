@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { CloudflarePages } from '../pages/cloudflare.js'
+import { OperationCancelled } from '../lib/request.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 
 export function registerPagesTools(server: McpServer, pages: CloudflarePages): void {
@@ -50,6 +51,7 @@ Errors: a missing token or account id; a folder outside the workspace, missing o
           hint: `Open ${result.url} · list every project with pages_list · history and rollback with pages_deployments and pages_rollback · delete it with pages_remove {project: "${result.project}", confirm: true}`,
         })
       } catch (error) {
+        if (error instanceof OperationCancelled) return okJson({ cancelled: true, project: args.project ?? null, hint: error.hint })
         return fail(
           describeError(error),
           'Build the site first (sandbox_exec), point directory at the folder with index.html, and set the token and account id named in the error.',
@@ -144,6 +146,7 @@ Errors: confirm missing or false; no earlier successful production deployment to
           hint: `Open ${result.url} · history with pages_deployments {project: "${result.project}"} · publish again with pages_deploy`,
         })
       } catch (error) {
+        if (error instanceof OperationCancelled) return okJson({ cancelled: true, project: args.project, hint: error.hint })
         return fail(describeError(error), 'List the deployments with pages_deployments and pass deployment_id of one whose status is success.')
       }
     },

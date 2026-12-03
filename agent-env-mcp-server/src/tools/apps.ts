@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { AppsManager } from '../apps/manager.js'
+import { OperationCancelled } from '../lib/request.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 
 const PORT_HELP = 'A port to publish: "3000" lets Docker pick the host port, "8080:3000" pins it.'
@@ -111,6 +112,7 @@ Docker must be installed and running: check with app_list, which reports the eng
             : { hint: `The container is ${result.app.status}. Read the logs above, fix the cause, then deploy again.` }),
         })
       } catch (error) {
+        if (error instanceof OperationCancelled) return okJson({ cancelled: true, name: args.name, hint: error.hint })
         return fail(describeError(error), 'Run app_list first: it reports whether the Docker engine answers, and what is already hosted.')
       }
     },

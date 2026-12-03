@@ -278,7 +278,10 @@ Run it when a session feels slow, before reporting on progress, or when deciding
           },
           budget,
           trend,
-          byTool: scoped.tools.slice(0, 10).map((tool) => ({
+          // Ranked by tokens, because this report exists to show what costs
+          // context: a tool with few calls but a huge output must not fall off
+          // the list behind twenty cheap ones.
+          byTool: [...scoped.tools].sort((a, b) => b.tokens - a.tokens || b.calls - a.calls).slice(0, 10).map((tool) => ({
             tool: tool.tool,
             calls: tool.calls,
             tokens: tool.tokens,

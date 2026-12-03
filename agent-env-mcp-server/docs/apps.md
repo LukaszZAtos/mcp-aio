@@ -87,6 +87,8 @@ Once the URL exists, look at it: `browser_open` returns the rendered title, text
 
 Status values: `running`, `stopped` (exists but not running), `missing` (the container is gone, for example after `docker rm` by hand), `unknown` (the engine did not answer). `app_list` re-reads each status from Docker, so the number on screen is the number now.
 
+If the host cancels `app_deploy`, the Docker command is stopped and the container (or compose project) that call started is removed, so a cancelled deploy does not leave a service running. The result is `cancelled: true` with a hint; the image and any named volumes remain on the machine. What each tool stops: [Cancellation and progress](tools.md#cancellation-and-progress).
+
 ```sh
 app_list
 app_logs name="preview" tail=200

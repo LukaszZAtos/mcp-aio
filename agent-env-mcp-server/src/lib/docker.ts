@@ -11,12 +11,18 @@ export type DockerOutcome = ExecResult
 
 const OUTPUT_CAP = 400_000
 
-export function runDocker(bin: string, args: string[], timeoutMs: number): Promise<DockerOutcome> {
+export interface DockerRunOptions {
+  signal?: AbortSignal
+  /** For `rm -f` cleanup after the call was cancelled. */
+  ignoreCancellation?: boolean
+}
+
+export function runDocker(bin: string, args: string[], timeoutMs: number, options: DockerRunOptions = {}): Promise<DockerOutcome> {
   const argv = [...parseCommandLine(bin), ...args]
   if (!argv[0]) {
-    return Promise.resolve({ argv, code: null, stdout: '', stderr: '', timedOut: false, durationMs: 0, spawnError: 'AGENT_ENV_DOCKER is empty' })
+    return Promise.resolve({ argv, code: null, stdout: '', stderr: '', timedOut: false, cancelled: false, durationMs: 0, spawnError: 'AGENT_ENV_DOCKER is empty' })
   }
-  return runExecutable(argv, { timeoutMs, env: hostEnv(), outputCap: OUTPUT_CAP })
+  return runExecutable(argv, { timeoutMs, env: hostEnv(), outputCap: OUTPUT_CAP, ...options })
 }
 
 export interface EngineInfo {

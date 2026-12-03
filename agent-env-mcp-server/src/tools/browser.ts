@@ -15,6 +15,7 @@ import {
 } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { ensureDir, PathError, resolveInside, slugify } from '../lib/fsx.js'
+import { abortableSignal, OperationCancelled } from '../lib/request.js'
 import { capText, describeError, fail, okJson } from '../lib/result.js'
 
 interface HttpProbe {
@@ -34,7 +35,7 @@ async function probeHttp(url: string): Promise<HttpProbe> {
     const response = await fetch(url, {
       redirect: 'follow',
       headers: { 'user-agent': 'agent-env/browser_open' },
-      signal: AbortSignal.timeout(10_000),
+      signal: abortableSignal(10_000),
     })
     await response.body?.cancel()
     return { status: response.status, contentType: response.headers.get('content-type'), finalUrl: response.url, error: null }
@@ -112,6 +113,7 @@ Limits: it loads the page once and reads it; there is no click, typing or sessio
           browser: { command: info.command, version: info.version, headless: rendered.headless },
         })
       } catch (error) {
+        if (error instanceof OperationCancelled) return okJson({ cancelled: true, url, hint: error.hint })
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error))
       }
@@ -194,6 +196,7 @@ Errors: no browser (install it or set AGENT_ENV_BROWSER), a path outside the wor
           browser: { command: info.command, version: info.version, headless: shot.headless },
         })
       } catch (error) {
+        if (error instanceof OperationCancelled) return okJson({ cancelled: true, url, path: target, hint: error.hint })
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error), 'Check that the folder is writable and the URL answers.')
       }

@@ -191,6 +191,10 @@ When the hostname is not in a zone on this account, the CNAME `dnsSetup` names c
 
 Adding is a create and needs no confirmation; detaching changes what a public hostname serves, so it requires `confirm: true` in the tool and `?confirm=true` on the console's route. Both use the same credentials and the same masking as every other Pages call: the API token and account id never appear in a result, a trace or a log line. In the console, **domains** on a project row lists the hostnames, shows the state and the TXT record to create, and offers **detach** behind a confirmation.
 
+## Cancellation
+
+A cancelled `pages_deploy` or `pages_rollback` aborts the in-flight Cloudflare request and stops between upload batches. The call returns `cancelled: true` with a hint. Uploaded assets stay in the project cache, and a deployment may already exist on Cloudflare: run `pages_deployments` before publishing again, because Cloudflare continues what it already accepted even after this machine stops waiting. Details: [Cancellation and progress](tools.md#cancellation-and-progress).
+
 ## Errors
 
 | Message | Cause and next step |

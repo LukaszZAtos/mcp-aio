@@ -69,7 +69,9 @@ The green run behind this page was made on 2026-12-03 in a sandboxed VM with no 
 | containerd / runc | 1.7.24 / 1.2.2 |
 | Docker Compose | v2.29.7 (CLI plugin) |
 | Kernel and namespaces | Ubuntu 24.04 userspace on kernel `4.19.0-gvisor`; one unprivileged user namespace (login user → root) with private mount and network namespaces, `iptables` disabled, ports published by Docker's userland proxy |
-| Result | `72 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 22/22; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
+| Result | `74 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 23/23; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
+
+One of those checks cancels an `app_deploy` in the middle of its health check and then asks Docker for the container: it must be gone, and the call must have ended in seconds rather than after `wait_ms`. See [Cancellation](tools.md#cancellation-and-progress).
 
 Before the suite ran, `docker run --rm hello-world` succeeded on that daemon, so the engine was proven before the checks started. Three things the kernel forces had to be worked around in the daemon's setup, and none of them touched the server:
 

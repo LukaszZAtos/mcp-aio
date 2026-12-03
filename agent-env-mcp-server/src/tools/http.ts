@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
+import { OperationCancelled } from '../lib/request.js'
 import { capText, describeError, fail, okJson } from '../lib/result.js'
 import { HTTP_METHODS, htmlToText, sendRequest } from '../lib/web.js'
 import type { SecretStore } from '../store/secrets.js'
@@ -140,6 +141,7 @@ Only what the request was given is resolved: nothing is written to disk and no s
           ...(response.ok ? {} : { hint: `The server answered ${response.status}; the body above is its response, not a failure of the request.` }),
         })
       } catch (error) {
+        if (error instanceof OperationCancelled) return okJson({ cancelled: true, url: args.url, hint: error.hint })
         return fail(describeError(error))
       }
     },
