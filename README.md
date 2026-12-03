@@ -1,61 +1,163 @@
-# Retro terminal
+# agent-env
 
-Phosphor: a product site for a coding agent, drawn as one orange CRT tube.
-The home screen is a working terminal: arrow keys walk five selling points
-(each with its own ASCII illustration), and the prompt runs commands (`help`,
-`pricing`, `docs`, `about`, `changelog`, `examples`, `color`, `fx`, `open`,
-`shortcuts`, `signal`, `clear`) or "plans" any app you describe. Also docs
-with guides, pricing with a billing toggle and sign-up, a changelog with
-filters, a keyboard-shortcut overlay (`?`), a 404 and a style guide.
+**An MCP server that gives a coding agent a place to work — and a console for the human watching it.**
 
-## Run it
+`agent-env` gives an agent durable **memory**, reusable **skills**, **file tools** over a project, a **shell sandbox**, a **headless browser**, an **encrypted secret store**, a **shared task plan**, a **trace log**, **handovers** between sessions and **Docker hosting** for the apps it builds. A local **dashboard** shows the same data to you: live traces, analysis, the plan, hosted apps, and scoped tokens for other agents.
 
-```sh
-bun install
-bun run dev        # Vite + the Worker in workerd
-bun run build      # dist/client (assets) + dist/retro_terminal/index.js (Worker)
-```
+One process speaks MCP to the agent over stdio. A second, optional process serves the dashboard on loopback. Everything the server owns is a plain file on disk, so you can read it, diff it, back it up or delete it with normal tools.
 
-## Edit it
+- **53 tools in 15 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md).
+- **Shared, not per-session.** Two agents pointed at the same data folder read and write the same memory, skills, plan and handovers, with attribution and locked appends.
+- **Measured context.** Every tool result records its size and estimated token cost; `usage_report` turns that into cheaper next calls.
+- **Secrets stay inside.** API keys are encrypted with AES-256-GCM at rest, and one filtered exit (`src/lib/outbound.ts`) replaces stored values with `«redacted:name»` in every result, resource, prompt, trace and API response.
+- **Hosting with a real URL.** `app_deploy` builds a Dockerfile, runs an image or brings up a compose project, publishes a port and reports the URL it answers on, with logs and start/stop/remove.
+- **Verified, not just compiled.** 276 end-to-end checks over stdio and HTTP, plus a separate real-Docker check for every hosting promise.
 
-- `src/content.ts` holds every string, price, guide, release and shortcut. Start there.
-- `src/styles.css` holds the tokens. Each phosphor (orange, amber, green) is one
-  block of `--ph*` variables keyed by `data-phosphor`; add a block to add a colour.
-  `--ph-faint` is for rules only, never text.
-- `src/lib/commands.tsx` is the demo shell behind the prompt; `src/lib/ascii.ts`
-  rasterises the illustrations from simple shapes.
-- `src/components/*` are the design-system parts; `/styleguide` renders all of
-  them in every state (also linked from the footer).
-- `src/worker/index.ts`: `GET /api/health`, and `POST /api/signup` which
-  validates and acknowledges. Connect it to your email provider or a D1 table.
-- Saved in localStorage: colour, effects, billing period, the prompt session
-  and the sign-up confirmation.
+## Requirements
 
-Images: the site uses no photographs; every picture is ASCII art or SVG. If you
-add photography, route it through one constant in `src/content.ts`.
+- **Node.js 20 or newer** and npm — enough for the server and the dashboard.
+- A POSIX shell (`bash`), or `powershell.exe` on Windows.
+- An MCP host: Claude Code, Claude Desktop, Cursor, VS Code with Copilot agent mode, or your own client.
+- Optional: Docker with a running daemon for `app_*`; a Chromium-family browser for `browser_*`.
 
-Motion: scanline drift, flicker (dips of 4% at most), the signal packet and the
-typing reveal are decoration. `F` turns them off, and `prefers-reduced-motion`
-keeps them off.
+## Quickstart
 
-## Agent environment (MCP)
+### The dashboard, from a source checkout
 
-`agent-env-mcp-server/` is a separate package: an MCP server that gives a
-coding agent durable memory, reusable skills, workspace file tools and a
-command sandbox. It does not affect the site build.
+The console needs no MCP host, no Docker and no browser:
 
 ```sh
-cd agent-env-mcp-server && npm install && npm run setup
+cd agent-env-mcp-server
+npm ci
+npm run build
+
+mkdir -p .agent-env
+node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex')+'\n')" > .agent-env/ui-token
+chmod 600 .agent-env/ui-token
+
+AGENT_ENV_UI_TOKEN="$(cat .agent-env/ui-token)" node dist/index.js --ui
 ```
 
-`npm run setup` builds it, runs the end-to-end test, then prints ready-to-paste
-registration for Claude Code, Claude Desktop, Cursor and VS Code. The full
-documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-server/docs/README.md)
-— getting started, configuration, tool reference, security, architecture and
-troubleshooting.
+Open <http://127.0.0.1:4319> and paste the token into the **Connect** gate. The token lives in the environment, never on disk; the file only keeps it between restarts. `.agent-env/` is ignored by git. `--host 0.0.0.0` and `--port` are there for a preview, port-forward or reverse proxy.
 
-## Deploy with Freebuff Sites
+### Install the package and register it with your host
 
-`deploy.json` already points at the build output. After `bun run build`, deploy
-it with the `sites_deploy` tool (or the Sites API) from this directory.
-# mcp-aio
+```sh
+cd agent-env-mcp-server
+npm install
+npm pack                                    # -> agent-env-mcp-server-0.1.0.tgz
+
+mkdir -p /opt/agent-env && cd /opt/agent-env
+npm init -y
+npm install /path/to/agent-env-mcp-server-0.1.0.tgz
+
+./node_modules/.bin/agent-env-mcp --check              # browser, Docker and toolchains: ready or missing
+./node_modules/.bin/agent-env-mcp --print-host-config all
+```
+
+`--print-host-config` writes ready-to-paste registration for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, with `AGENT_ENV_HOME` and `AGENT_ENV_WORKSPACE_DIR` resolved to absolute paths. The installed copy runs from its own `node_modules` and never reaches back into this repository.
+
+To run the build from this checkout instead, this repository ships a [`.mcp.json`](.mcp.json) that points at `agent-env-mcp-server/dist/index.js`.
+
+## What is inside
+
+| Group | Tools | What it is for |
+| --- | --- | --- |
+| Memory | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable notes with tags, search, append mode and per-write attribution; survives restarts. |
+| Skills | `skill_create`, `skill_list`, `skill_read`, `skill_delete` | Named procedures stored as `SKILL.md` plus optional template files. |
+| Sources | `source_list`, `source_add`, `source_remove`, `skill_browse`, `skill_import`, `skill_sync`, `tool_search` | Browse a GitHub repo, git remote, JSON index or skills.sh; import a skill with provenance, re-sync it later, find MCP servers with a host-registration snippet. |
+| Files | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete` | Workspace-scoped file work: line numbers, targeted replace, regex search that skips binaries and `node_modules`. |
+| Sandbox | `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Run a shell line with a timeout, a minimal environment and output caps. |
+| Traces | `trace_record`, `trace_query`, `trace_analyze`, `usage_report` | Every call is traced automatically with its size and estimated tokens; analysis and cheaper next calls. |
+| Handovers | `handover_save`, `handover_list`, `handover_read` | The note one session leaves for the next: done, next, blockers, artifacts. |
+| Tokens | `token_create`, `token_list`, `token_revoke` | Scoped dashboard tokens; stored hashed and shown once. |
+| Apps | `app_deploy`, `app_list`, `app_logs`, `app_control`, `app_remove` | Docker hosting: build, run, compose, publish a port, logs, start/stop/remove. |
+| Browser | `browser_open`, `browser_screenshot` | Headless Chromium-family page: rendered text, title, links, HTTP status, or a PNG. |
+| Web | `web_fetch` | Any page as text without a browser — the cheap default for docs and APIs. |
+| Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. |
+| Secrets | `secret_set`, `secret_list`, `secret_remove` | Encrypted API keys, listed by name and length only. |
+| HTTP | `http_request` | Any method with `{{secret:name}}` resolved in headers or body inside the process. |
+| Environment | `env_overview`, `env_check` | "Where am I, what do I have, what are the limits" and "what can this machine actually run". |
+
+Resources: `agentenv://manual`, `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, secret names (never values), the newest handovers, relevant memories and skills, the workspace top level and the working rules.
+
+## The dashboard
+
+`node dist/index.js --ui` serves the console at `http://127.0.0.1:4319`. With no data yet it creates `AGENT_ENV_HOME` (default `./.agent-env`) and prints one admin token, once. It reads the same files the MCP server writes, so it works while a session is running:
+
+- **Overview** — sessions, calls, failures, notes, skills, handovers, tokens, and where everything lives.
+- **Traces** — what ran, when, in which session, how long, and whether it failed; live every 5 s.
+- **Analysis** — error rate, p50/p95, the slowest tool, failure hotspots, a daily timeline, sessions with no handover.
+- **Handovers, Tasks, Memory, Skills, Sources** — the state itself, with the actions the token's scope allows.
+- **Apps** — Docker engine state and every hosted app: status, URL, image, ports, logs, start/stop/remove.
+- **Secrets and Tokens** — names and metadata only; values and token secrets are never shown again.
+
+The same data is a JSON API with scoped bearer tokens (`traces:read`, `apps:write`, `memory:read`, `admin`, …).
+
+```sh
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4319/api/analysis
+```
+
+## Documentation
+
+The full documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-server/docs/README.md), and the short version is the [package README](agent-env-mcp-server/README.md).
+
+| Document | Read it for |
+| --- | --- |
+| [Getting started](agent-env-mcp-server/docs/getting-started.md) | Install, register, first session, first handover |
+| [Configuration](agent-env-mcp-server/docs/configuration.md) | Every environment variable, the on-disk layout, multiple projects |
+| [Tool reference](agent-env-mcp-server/docs/tools.md) | All 53 tools: arguments, returns, errors, annotations |
+| [Dashboard](agent-env-mcp-server/docs/dashboard.md) | The console, tokens and scopes, traces, the HTTP API |
+| [Hosting apps](agent-env-mcp-server/docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
+| [Verifying hosting](agent-env-mcp-server/docs/hosting.md) | The real-Docker check and what each result proves |
+| [Sharing knowledge](agent-env-mcp-server/docs/sharing.md) | One store for several agents: attribution, concurrent writes, git |
+| [Imported skills and tools](agent-env-mcp-server/docs/sources.md) | Source registry, imports, provenance, MCP tool search |
+| [Browsing pages](agent-env-mcp-server/docs/browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
+| [Context budget](agent-env-mcp-server/docs/context-budget.md) | What a result costs in tokens and how to spend less |
+| [Security](agent-env-mcp-server/docs/security.md) | What is contained, what is not |
+| [Integrations](agent-env-mcp-server/docs/integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
+| [Architecture](agent-env-mcp-server/docs/architecture.md) | Modules, storage formats, trade-offs |
+| [Troubleshooting](agent-env-mcp-server/docs/troubleshooting.md) | Symptom → cause → fix |
+
+## Repository layout
+
+```
+agent-env-mcp-server/    the product: TypeScript source, docs, tests, the packed package
+  src/                   MCP server, stores, tools, Docker hosting, dashboard
+  docs/                  every document linked above
+  scripts/smoke.mjs      end-to-end suite over stdio and HTTP
+  scripts/verify-hosting.mjs  the same hosting path against a real Docker daemon
+src/, public/, index.html    Phosphor, a Vite + React product site kept in this repository
+deploy.json              deployment manifest for that site
+```
+
+The MCP server is self-contained under `agent-env-mcp-server/` and does not depend on the site build.
+
+## Verification
+
+From `agent-env-mcp-server/`:
+
+```sh
+npm test               # build + 276 end-to-end checks over stdio, HTTP and a stand-in Docker CLI
+npm run verify:hosting # real Docker: build, URL, health, logs, stop/start, compose, cleanup
+npm run setup          # test, then print host registration snippets
+```
+
+`npm test` starts the built server, exercises every tool group, the resources and the prompt, then starts the dashboard on a free port and checks its page, auth and API — against a temporary home, so it never touches real data. `AGENT_ENV_MCP_BIN=<path to installed dist/index.js> npm run smoke` runs the same suite against an installed copy.
+
+`npm run verify:hosting` is the half the stand-in cannot prove: a real build, a real published port, a real HTTP answer, real logs. It exits `0` when every documented promise held, `1` when one failed (the line names the doc anchor), and `2` when no Docker daemon is reachable — the honest skip, not a failure. `--docs-only` re-reads the documentation without Docker; `--keep` leaves the temporary folder for inspection.
+
+## Security
+
+- **Path containment.** Every path is relative and resolved inside its root; absolute paths and `..` escapes are refused, and listings never follow symlinks.
+- **Atomic writes.** Notes, handovers, tokens and files are written to a temp sibling and renamed.
+- **One filter, every way out.** Secret values are replaced with `«redacted:name»` in tool results, resources, prompts, listings, traces, logs and API responses; binary payloads are passed through because they are not text.
+- **Dashboard tokens.** SHA-256 at rest, shown once, compared in constant time, scoped per endpoint; the console binds to loopback by default.
+- **The sandbox is a directory, not a container.** A command that walks the filesystem can, within your user's permissions — run the server as a user with only the access an agent should have.
+- **Docker hosting is Docker.** `app_deploy` runs the Docker CLI, so it can do what the socket allows. Every argument is validated before it reaches Docker, and there is no shell in the path.
+
+Details and limits: [Security](agent-env-mcp-server/docs/security.md).
+
+## License
+
+[MIT](agent-env-mcp-server/LICENSE)
