@@ -50,7 +50,7 @@ The console reads the files directly, so it shows the state of a session that is
 | Secrets | stored names with description, length, author and age, the file, its mode and whether the key comes from `AGENT_ENV_SECRET_KEY` or a generated file. No value is ever rendered | store a secret (the input is a password field and never comes back), delete one (`admin`) |
 | Tokens | every issued token with scopes, uses, last use, expiry and state | create agent or admin tokens, copy a new secret once, revoke |
 | Apps | the Docker engine (ready, or the error and the fix) and every hosted app with status, URL, image, ports | read logs, start/stop, remove |
-| Pages | every Cloudflare Pages project on the account: stable URL, latest deployment and stage, and the workspace folder a deploy from this home came from | publish a built folder, delete a project behind a confirmation — no token or account id is ever rendered |
+| Pages | every Cloudflare Pages project on the account: stable URL, latest deployment and stage, and the workspace folder a deploy from this home came from | publish a built folder, read a project's deployment history, roll production back to an earlier deployment, delete a project — each change behind a confirmation, and no token or account id is ever rendered |
 | Memory | all notes with tags, size, preview, author and the agents that contributed | read, delete |
 | Skills | the library with descriptions, file counts, the agents that wrote and revised each skill, and which ones were imported | read instructions, delete |
 | Sources | the source registry: kind, target, cached entry count, age of the listing and the last error, plus a catalog panel | browse a source and import a skill with its files and provenance (`admin` needed to import); a failed import keeps its reason in the panel, and a conflict offers **replace it** |
@@ -66,8 +66,8 @@ A token looks like `aenv_<id>_<32 hex chars>`. Scopes:
 | `handovers:read` | list and read handovers |
 | `handovers:write` | create or update handovers |
 | `memory:read` | read memory notes, skills, the task plan and secret metadata (names, descriptions, lengths — never values) |
-| `apps:read` | list hosted apps, read their logs, and list the Cloudflare Pages projects |
-| `apps:write` | start, stop, restart and remove a hosted app, and publish or delete a Pages project |
+| `apps:read` | list hosted apps, read their logs, and list the Cloudflare Pages projects and their deployments |
+| `apps:write` | start, stop, restart and remove a hosted app, and publish, roll back or delete a Pages project |
 | `admin` | everything, including creating and revoking tokens, deleting notes, skills and handovers, importing skills, moving tasks and storing or deleting secrets |
 
 Create one from the console, or headless:
@@ -185,6 +185,8 @@ Everything the page does is a JSON call, so the same operations work from a scri
 | DELETE | `/api/apps/{name}?volumes=true` | `apps:write` | remove the app |
 | GET | `/api/pages` | `apps:read` | Cloudflare Pages projects with their latest deployment and the folder this home deployed |
 | POST | `/api/pages/deploy` | `apps:write` | publish a built folder; body `{directory, project?, branch?, commit_message?}` |
+| GET | `/api/pages/{project}/deployments` | `apps:read` | the project's newest 10 deployments, newest first |
+| POST | `/api/pages/{project}/rollback` | `apps:write` | restore an earlier deployment; body `{deployment_id?, confirm: true}` |
 | DELETE | `/api/pages/{project}` | `apps:write` | delete a Pages project and its record |
 
 ```sh

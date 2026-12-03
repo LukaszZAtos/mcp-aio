@@ -531,6 +531,25 @@ export async function startUi(context: UiContext, options: { host: string; port:
         )
         return
       }
+      const pagesRest = path.startsWith('/api/pages/') ? path.slice('/api/pages/'.length) : ''
+      const [pagesProject, pagesAction] = pagesRest.split('/').map((part) => decodeURIComponent(part))
+      if (method === 'GET' && pagesProject && pagesAction === 'deployments') {
+        requireScope(record, 'apps:read')
+        sendJson(res, 200, await context.pages.deployments(pagesProject))
+        return
+      }
+      if (method === 'POST' && pagesProject && pagesAction === 'rollback') {
+        requireScope(record, 'apps:write')
+        const body = await readBody(req)
+        if (body.confirm !== true) throw new HttpError(400, 'Pass "confirm": true — a rollback changes what production serves.')
+        const deploymentId = str(body, 'deployment_id', 120)
+        sendJson(
+          res,
+          200,
+          await context.pages.rollback({ project: pagesProject, ...(deploymentId ? { deploymentId } : {}) }),
+        )
+        return
+      }
       if (method === 'DELETE' && path.startsWith('/api/pages/')) {
         requireScope(record, 'apps:write')
         const project = decodeURIComponent(path.slice('/api/pages/'.length))

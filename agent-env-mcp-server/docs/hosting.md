@@ -69,7 +69,7 @@ The green run behind this page was made on 2026-12-03 in a sandboxed VM with no 
 | containerd / runc | 1.7.24 / 1.2.2 |
 | Docker Compose | v2.29.7 (CLI plugin) |
 | Kernel and namespaces | Ubuntu 24.04 userspace on kernel `4.19.0-gvisor`; one unprivileged user namespace (login user → root) with private mount and network namespaces, `iptables` disabled, ports published by Docker's userland proxy |
-| Result | `65 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 15/15; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
+| Result | `66 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 16/16; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
 
 Before the suite ran, `docker run --rm hello-world` succeeded on that daemon, so the engine was proven before the checks started. Three things the kernel forces had to be worked around in the daemon's setup, and none of them touched the server:
 

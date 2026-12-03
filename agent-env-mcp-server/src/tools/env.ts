@@ -25,7 +25,7 @@ export const TOOL_GROUPS = [
   { group: 'handovers', tools: ['handover_save', 'handover_list', 'handover_read'] },
   { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },
   { group: 'apps', tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'] },
-  { group: 'pages', tools: ['pages_deploy', 'pages_list', 'pages_remove'] },
+  { group: 'pages', tools: ['pages_deploy', 'pages_list', 'pages_deployments', 'pages_rollback', 'pages_remove'] },
   { group: 'browser', tools: ['browser_open', 'browser_screenshot'] },
   { group: 'web', tools: ['web_fetch'] },
   { group: 'http', tools: ['http_request'] },

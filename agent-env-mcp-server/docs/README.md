@@ -14,10 +14,10 @@ Start here:
 | [Sharing knowledge](sharing.md) | One knowledge store for several agents: attribution, concurrent writes, shared folders, git |
 | [Imported skills and tools](sources.md) | Pull skills from GitHub, git, JSON catalogs and skills.sh, and find MCP tool servers with a registration snippet |
 | [Hosting apps](apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
-| [Cloudflare Pages](pages.md) | Publish a built static site to Cloudflare Pages: credentials, the upload flow, limits, what is tested |
+| [Cloudflare Pages](pages.md) | Publish a built static site to Cloudflare Pages, read a project's deployments and roll a bad publish back: credentials, the upload flow, limits, what is tested |
 | [Verifying hosting](hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
-| [Tool reference](tools.md) | All 56 tools: arguments, returns, errors, annotations |
+| [Tool reference](tools.md) | All 58 tools: arguments, returns, errors, annotations |
 | [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |

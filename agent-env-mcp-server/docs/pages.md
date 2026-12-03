@@ -119,8 +119,42 @@ The manifest maps absolute paths to keys, e.g. `{"/index.html": "e5e943…", "/a
 
 - `pages_list` reads the account from Cloudflare — projects created in the dashboard or by another machine appear too — and marks the ones this home deployed with the workspace folder they came from, read from `AGENT_ENV_PAGES_FILE` (default `$AGENT_ENV_HOME/pages.json`).
 - `pages_remove {project, confirm: true}` deletes the project and its `pages.dev` address. `alreadyGone: true` means Cloudflare no longer had it; the local record is cleared either way. The files in the workspace are never touched.
-- The dashboard's **Pages** tab (`agent-env-mcp --ui`) is the same three calls through the same client: a deploy form, the project list with the folder each local deploy came from, and a delete button behind a confirmation. The API token and account id are never rendered, returned or traced; a deploy from the console goes through `POST /api/pages/deploy` (scope `apps:write`), the list through `GET /api/pages` (`apps:read`) and the delete through `DELETE /api/pages/{project}` (`apps:write`).
+- The dashboard's **Pages** tab (`agent-env-mcp --ui`) is the same calls through the same client: a deploy form, the project list with the folder each local deploy came from, a history panel per project, a rollback button behind a confirmation, and a delete button behind a confirmation. The API token and account id are never rendered, returned or traced; a deploy from the console goes through `POST /api/pages/deploy` (scope `apps:write`), the list through `GET /api/pages` (`apps:read`), the history through `GET /api/pages/{project}/deployments` (`apps:read`), the rollback through `POST /api/pages/{project}/rollback` (`apps:write`) and the delete through `DELETE /api/pages/{project}` (`apps:write`).
 - A project connected to a Git repository is refused: Cloudflare does not accept Direct Upload deployments for those. Use the dashboard's Git integration for it, or pick another project name.
+
+## Deployments and rollback
+
+A published site is not finished work until a bad publish can be undone. Two tools cover the other half of a deploy.
+
+**`pages_deployments {project}`** reads the newest deployments through `GET /accounts/{account}/pages/projects/{project}/deployments?page=1&per_page=10` — the endpoint `pages-deployment-get-deployments` in Cloudflare's OpenAPI schema. It returns at most 10, newest first:
+
+```json
+{
+  "project": "my-site",
+  "count": 2,
+  "deployments": [
+    {
+      "id": "f64788e9-…",
+      "shortId": "f64788e9",
+      "url": "https://1a2b3c4d.my-site.pages.dev",
+      "environment": "production",
+      "createdAt": "2026-12-03T00:00:00Z",
+      "stage": "deploy",
+      "status": "success",
+      "commitMessage": "fix the footer",
+      "isSkipped": false
+    }
+  ]
+}
+```
+
+`commitMessage` is `deployment_trigger.metadata.commit_message`, cut to 200 characters for the result; `isSkipped` is Cloudflare's `is_skipped`, true for a deployment it did not build. `stage` and `status` come from `latest_stage`, as everywhere else.
+
+**`pages_rollback {project, deployment_id?, confirm: true, wait_ms?}`** moves production back through `POST …/deployments/{deployment_id}/rollback` (`pages-deployment-rollback-deployment`), with no request body — the deployment id is the whole request. Without `deployment_id` it lists the production deployments, skips the one currently live, and restores the newest one whose `latest_stage.status` is `success` and which was not skipped: that is what "undo the last publish" means. Cloudflare validates the target itself, so an id that does not exist comes back as its own `404` (`8000009`).
+
+The result is `{project, url, deployment_url, deployment_id, rolled_back_to, environment, stage, stage_status, warning}`. `rolled_back_to` is the deployment that was restored; `deployment_id` is the new deployment Cloudflare recorded for it. The site keeps its URL, the newer deployment stays in the history, and rolling forward again is another `pages_rollback`. Confirmation is required because this changes what production serves; the files in the workspace are never touched.
+
+Both tools need the same credentials as `pages_deploy`, and the token is masked exactly the same way. In the console, **history** on a project row lists the deployments and offers **roll back** on every older successful production deployment.
 
 ## Errors
 
@@ -150,7 +184,9 @@ Cloudflare was not contacted by this repository's test suite: it has no account.
 - that `_worker.js`, an empty folder, a path outside the workspace, a Git-connected project, a Cloudflare `400` with its code, and the file ceiling are each refused with their reason;
 - that the token is absent from every result and from the server's stderr, including when it is read from the encrypted store;
 - that `pages_list` reports the account's projects — paged at the 10 entries Cloudflare allows — and the folder behind the local one, and that `pages_remove` clears both the project and the record;
-- that the dashboard's Pages tab exists, and that `GET /api/pages`, `POST /api/pages/deploy` and `DELETE /api/pages/{project}` perform the same three operations over HTTP, with the token absent from every response and from the trace log, and a missing `directory` answered with a 400 that names the field.
+- that `pages_deployments` reads the history newest first, asks for Cloudflare's page size of 10, and reports each deployment's id, short id, environment, stage, status and commit label;
+- that `pages_rollback` posts to `…/deployments/{id}/rollback` for the deployment it chose, defaults to the previous successful production deployment, restores an explicit id as given, refuses without `confirm: true` before any request, names the project when there is nothing earlier to restore, and surfaces Cloudflare's `404`/`8000009` for an unknown id;
+- that the dashboard's Pages tab exists, and that `GET /api/pages`, `POST /api/pages/deploy`, `GET /api/pages/{project}/deployments`, `POST /api/pages/{project}/rollback` and `DELETE /api/pages/{project}` perform the same operations over HTTP, with the token absent from every response and from the trace log, a missing `directory` answered with a 400 that names the field, and an unconfirmed rollback answered with a 400.
 
 The request shapes follow wrangler's Direct Upload implementation, whose key formula and endpoint list are quoted in [the wrangler source](https://github.com/cloudflare/workers-sdk) and in the Cloudflare API reference for [Create a Pages deployment](https://developers.cloudflare.com/api/resources/pages/subresources/projects/subresources/deployments/methods/create/). The first deploy against a real account is therefore the one thing this repository cannot show you; if it fails, the status and Cloudflare's error code are in the result.
 
@@ -158,5 +194,5 @@ The request shapes follow wrangler's Direct Upload implementation, whose key for
 
 - The token is read per call and kept in memory. It is not written to `pages.json`, a trace, a log line or any result.
 - A token or account id kept in the secret store is redacted from every surface (`«redacted:cloudflare-api-token»`), because that is what the store does to every stored value.
-- `pages_deploy` and `pages_remove` reach the network and change state: an agent with these tools can publish and delete sites. Give the API token only the permissions the account needs, and review a deploy the way you would review `git push`.
+- `pages_deploy`, `pages_rollback` and `pages_remove` reach the network and change state: an agent with these tools can publish, roll back and delete sites. Give the API token only the permissions the account needs, and review a deploy the way you would review `git push`.
 - The files read are the folder you name, inside the workspace. Nothing else is uploaded.

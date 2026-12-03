@@ -1,6 +1,6 @@
 # Tool reference
 
-56 tools in sixteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+58 tools in sixteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -588,7 +588,7 @@ Removes the container (or `docker compose down`) and the registry entry, and del
 
 ## Pages (Cloudflare)
 
-Static hosting on Cloudflare's network: the same files, served for anyone while this machine is off. `pages_deploy` uploads a built folder and returns `https://<project>.pages.dev`; `app_deploy` is for anything that needs a container. The dashboard's **Pages** tab does the same three calls over HTTP with an `apps:read`/`apps:write` token. Credentials, the upload flow and what is tested: [Cloudflare Pages](pages.md).
+Static hosting on Cloudflare's network: the same files, served for anyone while this machine is off. `pages_deploy` uploads a built folder and returns `https://<project>.pages.dev`; `app_deploy` is for anything that needs a container. The dashboard's **Pages** tab does the same calls over HTTP with an `apps:read`/`apps:write` token, including the deployment history and rollback. Credentials, the upload flow and what is tested: [Cloudflare Pages](pages.md).
 
 ### `pages_deploy`
 
@@ -639,6 +639,57 @@ Errors: a missing token or account id (named, with how to set it); a folder outs
 R: yes · D: no · I: yes · O: yes — no arguments.
 
 Returns `{count, projects: [{project, url, createdAt, latestDeployment: {id, url, environment, stage, status, createdAt} | null, deployedFrom: {directory, updatedAt} | null}]}`. The list is read from Cloudflare, so projects made elsewhere appear too; it is paged at 10 entries per request (Cloudflare's maximum), so an account with more projects still lists every one. `deployedFrom` is filled only for a project this home deployed, from `AGENT_ENV_PAGES_FILE`. `latestDeployment.stage` and `.status` are Cloudflare's `latest_stage` name and state.
+
+### `pages_deployments`
+
+R: yes · D: no · I: yes · O: yes
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `project` | string, 1–80 | yes |
+
+Reads the newest deployments of one project through `GET …/deployments?page=1&per_page=10` — at most 10, newest first:
+
+```json
+{
+  "project": "my-site",
+  "count": 2,
+  "deployments": [
+    {
+      "id": "f64788e9-…",
+      "shortId": "f64788e9",
+      "url": "https://1a2b3c4d.my-site.pages.dev",
+      "environment": "production",
+      "createdAt": "2026-12-03T00:00:00Z",
+      "stage": "deploy",
+      "status": "success",
+      "commitMessage": "fix the footer",
+      "isSkipped": false
+    }
+  ]
+}
+```
+
+`commitMessage` is `deployment_trigger.metadata.commit_message`, cut to 200 characters; `isSkipped` is Cloudflare's `is_skipped`. Use it to find the id for `pages_rollback`, or to see why a site serves an older build.
+
+Errors: a missing token or account id, an unknown project, any non-2xx answer from Cloudflare.
+
+### `pages_rollback`
+
+R: no · D: yes · I: no · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `project` | string, 1–80 | yes | |
+| `deployment_id` | string, 1–120 | no | the previous successful production deployment |
+| `confirm` | boolean | yes (must be `true`) | |
+| `wait_ms` | int 0–120000 | no | `15000` |
+
+Moves production back through `POST …/deployments/{deployment_id}/rollback`, which takes no body. Without `deployment_id` it restores the newest successful production deployment other than the one currently live; Cloudflare validates an explicit id and answers `404` (`8000009`) for one it does not have.
+
+Returns `{project, url, deployment_url, deployment_id, rolled_back_to, environment, stage, stage_status, warning}`. `rolled_back_to` is the deployment restored, `deployment_id` the new deployment Cloudflare recorded for it. The newer deployment stays in the history, so rolling forward is another `pages_rollback`. `warning` is set when the stage has not reached `success` within `wait_ms`.
+
+Errors: `confirm` missing or false; no earlier successful production deployment (with what to do); an unknown deployment id; a missing token or account id; any non-2xx answer from Cloudflare.
 
 ### `pages_remove`
 

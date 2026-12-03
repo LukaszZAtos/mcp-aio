@@ -59,7 +59,7 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (139 files, ~288 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
+`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (139 files, ~294 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
 
 ## 4. Install it in a clean folder
 
@@ -207,6 +207,6 @@ Plain JSON and Markdown. Back it up with `tar`, read it with `cat`, delete it wi
 - [Dashboard](dashboard.md) — the console, tokens, traces, handovers and the HTTP API
 - [Configuration](configuration.md) — every variable and how to keep one memory across several projects
 - [Hosting apps](apps.md) — Docker: build, run, compose, logs, cleanup
-- [Tool reference](tools.md) — the full contract of each of the 56 tools
+- [Tool reference](tools.md) — the full contract of each of the 58 tools
 - [Imported skills and tools](sources.md) — pull a skill from a public repository, or find an MCP server to register
 - [Security](security.md) — read this before pointing the sandbox at anything important

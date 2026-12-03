@@ -6,12 +6,12 @@
 
 One process speaks MCP to the agent over stdio. A second, optional process serves the dashboard on loopback. Everything the server owns is a plain file on disk, so you can read it, diff it, back it up or delete it with normal tools.
 
-- **56 tools in 16 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md).
+- **58 tools in 16 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md).
 - **Shared, not per-session.** Two agents pointed at the same data folder read and write the same memory, skills, plan and handovers, with attribution and locked appends.
 - **Measured context.** Every tool result records its size and estimated token cost; `usage_report` turns that into cheaper next calls.
 - **Secrets stay inside.** API keys are encrypted with AES-256-GCM at rest, and one filtered exit (`src/lib/outbound.ts`) replaces stored values with `«redacted:name»` in every result, resource, prompt, trace and API response.
-- **Hosting with a real URL.** `app_deploy` builds a Dockerfile, runs an image or brings up a compose project, publishes a port and reports the URL it answers on, with logs and start/stop/remove. `pages_deploy` puts a built static site on Cloudflare Pages at `https://<project>.pages.dev` with the Direct Upload API — no wrangler, no Git repository.
-- **Verified, not just compiled.** 312 end-to-end checks over stdio and HTTP, plus a separate real-Docker check for every hosting promise.
+- **Hosting with a real URL.** `app_deploy` builds a Dockerfile, runs an image or brings up a compose project, publishes a port and reports the URL it answers on, with logs and start/stop/remove. `pages_deploy` puts a built static site on Cloudflare Pages at `https://<project>.pages.dev` with the Direct Upload API — no wrangler, no Git repository — and `pages_rollback` restores an earlier deployment when a publish goes wrong.
+- **Verified, not just compiled.** 324 end-to-end checks over stdio and HTTP, plus a separate real-Docker check for every hosting promise.
 
 ## Requirements
 
@@ -72,6 +72,7 @@ To run the build from this checkout instead, this repository ships a [`.mcp.json
 | Handovers | `handover_save`, `handover_list`, `handover_read` | The note one session leaves for the next: done, next, blockers, artifacts. |
 | Tokens | `token_create`, `token_list`, `token_revoke` | Scoped dashboard tokens; stored hashed and shown once. |
 | Apps | `app_deploy`, `app_list`, `app_logs`, `app_control`, `app_remove` | Docker hosting: build, run, compose, publish a port, logs, start/stop/remove. |
+| Pages | `pages_deploy`, `pages_list`, `pages_deployments`, `pages_rollback`, `pages_remove` | Cloudflare Pages: publish a built static site, list projects, read a project's deployments, roll a bad publish back, delete a project. |
 | Browser | `browser_open`, `browser_screenshot` | Headless Chromium-family page: rendered text, title, links, HTTP status, or a PNG. |
 | Web | `web_fetch` | Any page as text without a browser — the cheap default for docs and APIs. |
 | Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. |
@@ -90,6 +91,7 @@ Resources: `agentenv://manual`, `agentenv://memory/{key}`, `agentenv://skills/{n
 - **Analysis** — error rate, p50/p95, the slowest tool, failure hotspots, a daily timeline, sessions with no handover.
 - **Handovers, Tasks, Memory, Skills, Sources** — the state itself, with the actions the token's scope allows.
 - **Apps** — Docker engine state and every hosted app: status, URL, image, ports, logs, start/stop/remove.
+- **Pages** — every Cloudflare Pages project, its deployment history and the folder it came from; publish, roll back, delete.
 - **Secrets and Tokens** — names and metadata only; values and token secrets are never shown again.
 
 The same data is a JSON API with scoped bearer tokens (`traces:read`, `apps:write`, `memory:read`, `admin`, …).
@@ -106,10 +108,10 @@ The full documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-ser
 | --- | --- |
 | [Getting started](agent-env-mcp-server/docs/getting-started.md) | Install, register, first session, first handover |
 | [Configuration](agent-env-mcp-server/docs/configuration.md) | Every environment variable, the on-disk layout, multiple projects |
-| [Tool reference](agent-env-mcp-server/docs/tools.md) | All 56 tools: arguments, returns, errors, annotations |
+| [Tool reference](agent-env-mcp-server/docs/tools.md) | All 58 tools: arguments, returns, errors, annotations |
 | [Dashboard](agent-env-mcp-server/docs/dashboard.md) | The console, tokens and scopes, traces, the HTTP API |
 | [Hosting apps](agent-env-mcp-server/docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
-| [Cloudflare Pages](agent-env-mcp-server/docs/pages.md) | Publish a static site: credentials, the Direct Upload flow, limits, what the tests prove |
+| [Cloudflare Pages](agent-env-mcp-server/docs/pages.md) | Publish a static site, read its deployments and roll a bad publish back: credentials, the Direct Upload flow, limits, what the tests prove |
 | [Verifying hosting](agent-env-mcp-server/docs/hosting.md) | The real-Docker check and what each result proves |
 | [Sharing knowledge](agent-env-mcp-server/docs/sharing.md) | One store for several agents: attribution, concurrent writes, git |
 | [Imported skills and tools](agent-env-mcp-server/docs/sources.md) | Source registry, imports, provenance, MCP tool search |

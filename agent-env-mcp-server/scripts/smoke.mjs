@@ -517,6 +517,17 @@ async function setupFakeCloudflareApi() {
     }
 
     const deploymentsPath = /^\/client\/v4\/accounts\/acct_smoke\/pages\/projects\/([^/]+)\/deployments$/.exec(path)
+    if (deploymentsPath && req.method === 'GET') {
+      const name = decodeURIComponent(deploymentsPath[1])
+      if (!projects.has(name)) return fail(res, 404, 8000007, 'Project not found')
+      const environment = url.searchParams.get('env')
+      const rows = [...deployments.entries()]
+        .filter(([key]) => key.startsWith(`${name}/`))
+        .map(([, deployment]) => deployment)
+        .filter((deployment) => !environment || deployment.environment === environment)
+        .sort((a, b) => String(b.created_on).localeCompare(String(a.created_on)))
+      return reply(res, 200, rows)
+    }
     if (deploymentsPath && req.method === 'POST') {
       const name = decodeURIComponent(deploymentsPath[1])
       if (name === 'broken') return fail(res, 400, 8000000, 'Invalid manifest')
@@ -526,13 +537,44 @@ async function setupFakeCloudflareApi() {
       const manifest = JSON.parse(manifestText)
       const deployment = {
         id: `dep_${sequence}`,
+        short_id: `dep${String(sequence).padStart(5, '0')}`,
         url: `https://abcdef${sequence}.${name}.pages.dev`,
         environment: 'production',
         aliases: [`https://${name}.pages.dev`],
         latest_stage: { name: 'deploy', status: 'success' },
         project_name: name,
         production_branch: projects.get(name)?.production_branch ?? 'main',
-        created_on: '2026-12-03T00:00:00Z',
+        created_on: `2026-12-03T00:0${Math.min(sequence, 9)}:00Z`,
+        is_skipped: false,
+        deployment_trigger: {
+          type: 'ad_hoc',
+          metadata: { branch: 'main', commit_hash: '', commit_message: multipartField(raw, 'commit_message') ?? '', commit_dirty: false },
+        },
+      }
+      deployments.set(`${name}/${deployment.id}`, deployment)
+      projects.set(name, { ...projects.get(name), latest_deployment: deployment })
+      return reply(res, 200, deployment)
+    }
+
+    const rollbackPath = /^\/client\/v4\/accounts\/acct_smoke\/pages\/projects\/([^/]+)\/deployments\/([^/]+)\/rollback$/.exec(path)
+    if (rollbackPath && req.method === 'POST') {
+      const name = decodeURIComponent(rollbackPath[1])
+      const targetId = rollbackPath[2]
+      if (!projects.has(name)) return fail(res, 404, 8000007, 'Project not found')
+      const target = deployments.get(`${name}/${targetId}`)
+      if (!target) return fail(res, 404, 8000009, 'Deployment not found')
+      sequence += 1
+      const deployment = {
+        id: `dep_${sequence}`,
+        short_id: `dep${String(sequence).padStart(5, '0')}`,
+        url: `https://rolled${sequence}.${name}.pages.dev`,
+        environment: 'production',
+        aliases: [`https://${name}.pages.dev`],
+        latest_stage: { name: 'deploy', status: 'success' },
+        project_name: name,
+        created_on: `2026-12-03T00:1${Math.min(sequence, 9)}:00Z`,
+        is_skipped: false,
+        deployment_trigger: { type: 'ad_hoc', metadata: { branch: 'main', commit_hash: '', commit_message: `Rollback to ${targetId}`, commit_dirty: false } },
       }
       deployments.set(`${name}/${deployment.id}`, deployment)
       projects.set(name, { ...projects.get(name), latest_deployment: deployment })
@@ -759,6 +801,65 @@ async function pagesChecks() {
         tooMany.text.slice(0, 220),
       )
 
+      const history = await alt.call('pages_deployments', { project: 'smoke-site' })
+      const historyCall = fake.calls.find((call) => call.method === 'GET' && call.path.endsWith('/deployments'))
+      check(
+        'pages_deployments reads the newest deployments with their commit labels',
+        !history.isError &&
+          history.json?.project === 'smoke-site' &&
+          history.json?.count === 2 &&
+          history.json?.deployments?.[0]?.id === 'dep_2' &&
+          history.json?.deployments?.[0]?.shortId === 'dep00002' &&
+          history.json?.deployments?.[1]?.commitMessage === 'smoke deploy' &&
+          history.json?.deployments?.every((entry) => entry.environment === 'production' && entry.status === 'success' && entry.isSkipped === false) &&
+          historyCall?.search === '?page=1&per_page=10',
+        history.text.slice(0, 400),
+      )
+
+      const unconfirmedRollback = await alt.call('pages_rollback', { project: 'smoke-site', confirm: false })
+      check(
+        'pages_rollback needs confirm: true before it touches production',
+        unconfirmedRollback.isError && /confirm/.test(unconfirmedRollback.text) && !fake.calls.some((call) => call.path.endsWith('/rollback')),
+        unconfirmedRollback.text.slice(0, 200),
+      )
+
+      const rolled = await alt.call('pages_rollback', { project: 'smoke-site', confirm: true })
+      const rollbackCall = fake.calls.find((call) => call.method === 'POST' && call.path.endsWith('/rollback'))
+      check(
+        'pages_rollback restores the previous successful deployment',
+        !rolled.isError &&
+          rolled.json?.rolledBackTo === 'dep_1' &&
+          rolled.json?.deploymentId === 'dep_3' &&
+          rolled.json?.url === 'https://smoke-site.pages.dev' &&
+          rolled.json?.stage === 'deploy' &&
+          rolled.json?.stageStatus === 'success' &&
+          rolled.json?.warning === null &&
+          rollbackCall?.path === '/client/v4/accounts/acct_smoke/pages/projects/smoke-site/deployments/dep_1/rollback',
+        rolled.text.slice(0, 300),
+      )
+      check('a rollback never echoes the API token', !rolled.text.includes(token), rolled.text.slice(0, 200))
+
+      const explicitRollback = await alt.call('pages_rollback', { project: 'smoke-site', deployment_id: 'dep_2', confirm: true })
+      check(
+        'pages_rollback restores an explicit deployment id',
+        !explicitRollback.isError && explicitRollback.json?.rolledBackTo === 'dep_2' && explicitRollback.json?.deploymentId === 'dep_4',
+        explicitRollback.text.slice(0, 240),
+      )
+
+      const unknownDeployment = await alt.call('pages_rollback', { project: 'smoke-site', deployment_id: 'dep_missing', confirm: true })
+      check(
+        'an unknown deployment id carries Cloudflare’s 404 and code',
+        unknownDeployment.isError && unknownDeployment.text.includes('404') && unknownDeployment.text.includes('8000009'),
+        unknownDeployment.text.slice(0, 240),
+      )
+
+      const nothingToRollBack = await alt.call('pages_rollback', { project: 'git-site', confirm: true })
+      check(
+        'a project with no earlier deployment is refused instead of guessing',
+        nothingToRollBack.isError && /No earlier successful production deployment/.test(nothingToRollBack.text),
+        nothingToRollBack.text.slice(0, 260),
+      )
+
       const unconfirmed = await alt.call('pages_remove', { project: 'smoke-site', confirm: false })
       check('pages_remove needs confirm: true', unconfirmed.isError && /confirm/.test(unconfirmed.text), unconfirmed.text.slice(0, 160))
 
@@ -839,6 +940,38 @@ async function pagesChecks() {
         consoleText.slice(0, 300),
       )
       check('a dashboard deploy never returns the API token', !consoleText.includes(token), consoleText.slice(0, 200))
+
+      const secondConsoleDeploy = await fetch(`${base}/api/pages/deploy`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ directory: 'site', project: 'ui-site', commit_message: 'console rollback target' }),
+      })
+      check('a second console deploy lands in the same project', secondConsoleDeploy.status === 200, String(secondConsoleDeploy.status))
+
+      const consoleHistory = await (await fetch(`${base}/api/pages/ui-site/deployments`, { headers })).json()
+      check(
+        'the dashboard reads a project\'s deployment history',
+        consoleHistory.count === 2 && Array.isArray(consoleHistory.deployments) && consoleHistory.deployments[0].id !== consoleHistory.deployments[1].id,
+        JSON.stringify(consoleHistory).slice(0, 300),
+      )
+      const olderDeployment = consoleHistory.deployments[1].id
+
+      const consoleRollbackRefused = await fetch(`${base}/api/pages/ui-site/rollback`, { method: 'POST', headers, body: JSON.stringify({ deployment_id: olderDeployment }) })
+      check('the dashboard refuses a rollback without confirm: true', consoleRollbackRefused.status === 400, String(consoleRollbackRefused.status))
+
+      const consoleRollback = await fetch(`${base}/api/pages/ui-site/rollback`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ deployment_id: olderDeployment, confirm: true }),
+      })
+      const consoleRollbackBody = await consoleRollback.json()
+      const consoleRollbackText = JSON.stringify(consoleRollbackBody)
+      check(
+        'the dashboard rolls production back to a chosen deployment',
+        consoleRollback.status === 200 && consoleRollbackBody.rolledBackTo === olderDeployment && consoleRollbackBody.stageStatus === 'success',
+        consoleRollbackText.slice(0, 300),
+      )
+      check('a dashboard rollback never returns the API token', !consoleRollbackText.includes(token), consoleRollbackText.slice(0, 200))
 
       const consoleList = await (await fetch(`${base}/api/pages`, { headers })).json()
       const consoleListText = JSON.stringify(consoleList)

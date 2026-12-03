@@ -203,11 +203,51 @@ export interface PagesListResult {
   projects: PagesProjectView[]
 }
 
+export interface PagesDeploymentView {
+  id: string
+  shortId: string | null
+  url: string | null
+  environment: string | null
+  createdAt: string | null
+  stage: string | null
+  status: string | null
+  commitMessage: string | null
+  isSkipped: boolean
+}
+
+export interface PagesDeploymentsResult {
+  project: string
+  count: number
+  deployments: PagesDeploymentView[]
+}
+
+export interface RollbackPagesInput {
+  project: string
+  deploymentId?: string
+  waitMs?: number
+}
+
+export interface RollbackPagesResult {
+  project: string
+  url: string
+  deploymentUrl: string
+  deploymentId: string
+  rolledBackTo: string
+  environment: string
+  stage: string
+  stageStatus: string
+  warning: string | null
+}
+
 interface DeploymentResponse {
   id?: string
+  short_id?: string
   url?: string
   environment?: string
   aliases?: string[]
+  created_on?: string
+  is_skipped?: boolean
+  deployment_trigger?: { metadata?: { commit_message?: string } }
   latest_stage?: { name?: string; status?: string }
   project_name?: string
   production_branch?: string
@@ -606,6 +646,126 @@ export class CloudflarePages {
       })
       .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
     return { count: projects.length, projects }
+  }
+
+  /**
+   * `GET …/deployments` (OpenAPI `pages-deployment-get-deployments`): newest
+   * first. Cloudflare pages this endpoint without a documented maximum, so the
+   * same 10 that the project list allows is asked for: enough for a history
+   * view and for picking the previous deployment.
+   */
+  private async deploymentList(
+    token: string,
+    accountId: string,
+    project: string,
+    environment?: 'production' | 'preview',
+  ): Promise<(DeploymentResponse & { id: string })[]> {
+    const query = new URLSearchParams({ page: '1', per_page: '10' })
+    if (environment) query.set('env', environment)
+    const rows = (await this.request(`${this.projectPath(accountId, project)}/deployments?${query.toString()}`, { token })) as unknown
+    if (!Array.isArray(rows)) return []
+    return (rows as DeploymentResponse[])
+      .filter((row): row is DeploymentResponse & { id: string } => typeof row?.id === 'string')
+      .sort((a, b) => String(b.created_on ?? '').localeCompare(String(a.created_on ?? '')))
+  }
+
+  async deployments(project: string): Promise<PagesDeploymentsResult> {
+    const { token, accountId } = await this.credentials()
+    const name = normalizeProject(project)
+    const rows = await this.deploymentList(token, accountId, name)
+    return {
+      project: name,
+      count: rows.length,
+      deployments: rows.map((row) => {
+        const stage = row.latest_stage ?? null
+        const metadata = row.deployment_trigger?.metadata ?? null
+        return {
+          id: row.id,
+          shortId: typeof row.short_id === 'string' ? row.short_id : null,
+          url: typeof row.url === 'string' ? row.url : null,
+          environment: typeof row.environment === 'string' ? row.environment : null,
+          createdAt: typeof row.created_on === 'string' ? row.created_on : null,
+          stage: typeof stage?.name === 'string' ? stage.name : null,
+          status: typeof stage?.status === 'string' ? stage.status : null,
+          commitMessage: typeof metadata?.commit_message === 'string' && metadata.commit_message ? metadata.commit_message.slice(0, 200) : null,
+          isSkipped: row.is_skipped === true,
+        }
+      }),
+    }
+  }
+
+  /**
+   * `POST …/deployments/{deployment_id}/rollback` (OpenAPI
+   * `pages-deployment-rollback-deployment`): production moves back to an
+   * earlier successful deployment. Without an id the newest successful
+   * production deployment other than the current one is chosen; Cloudflare
+   * still validates the target, so an unknown id comes back as its own 404.
+   */
+  async rollback(input: RollbackPagesInput): Promise<RollbackPagesResult> {
+    const { token, accountId } = await this.credentials()
+    const project = normalizeProject(input.project)
+    const projectInfo = (await this.request(this.projectPath(accountId, project), { token })) as { subdomain?: string } | null
+    const url = `https://${typeof projectInfo?.subdomain === 'string' && projectInfo.subdomain ? projectInfo.subdomain : `${project}.pages.dev`}`
+
+    let target = input.deploymentId?.trim() || ''
+    if (!target) {
+      const history = await this.deploymentList(token, accountId, project, 'production')
+      const previous = history.slice(1).find((row) => row.latest_stage?.status === 'success' && row.is_skipped !== true)
+      if (!previous) {
+        throw new Error(
+          `No earlier successful production deployment of "${project}" to roll back to. Publish one with pages_deploy, or pass deployment_id of a deployment that pages_deployments lists.`,
+        )
+      }
+      target = previous.id
+    }
+
+    const response = (await this.request(`${this.projectPath(accountId, project)}/deployments/${encodeURIComponent(target)}/rollback`, {
+      token,
+      method: 'POST',
+    })) as DeploymentResponse | null
+    const deploymentId = typeof response?.id === 'string' && response.id ? response.id : target
+
+    const waitMs = input.waitMs ?? 15_000
+    let current: DeploymentResponse | null = response
+    const deadline = Date.now() + waitMs
+    while (waitMs > 0 && Date.now() < deadline) {
+      const status = String(current?.latest_stage?.status ?? '')
+      if (status === 'success' || status === 'failure') break
+      await new Promise((resolve) => setTimeout(resolve, 1_000))
+      try {
+        current = (await this.request(`${this.projectPath(accountId, project)}/deployments/${deploymentId}`, { token })) as DeploymentResponse
+      } catch {
+        break
+      }
+    }
+
+    const stage = String(current?.latest_stage?.name ?? 'deploy')
+    const stageStatus = String(current?.latest_stage?.status ?? 'unknown')
+    const deploymentUrl = typeof current?.url === 'string' && current.url ? current.url : url
+    const record = await this.store.get(project)
+    if (record) {
+      await this.store.saveRecord({
+        ...record,
+        deploymentId,
+        deploymentUrl,
+        environment: 'production',
+        updatedAt: new Date().toISOString(),
+      })
+    }
+    return {
+      project,
+      url,
+      deploymentUrl,
+      deploymentId,
+      rolledBackTo: target,
+      environment: 'production',
+      stage,
+      stageStatus,
+      warning:
+        stageStatus === 'success'
+          ? null
+          : `Cloudflare reports ${stage}: ${stageStatus}. ${url} may still serve the newer deployment; read pages_deployments for the live state.`,
+    }
   }
 
   async remove(project: string, confirm: boolean): Promise<{ removed: true; project: string; alreadyGone: boolean }> {

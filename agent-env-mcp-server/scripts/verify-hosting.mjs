@@ -76,6 +76,10 @@ const DOC_CLAIMS = [
     phrases: ["The dashboard's **Pages** tab", 'POST /api/pages/deploy', 'apps:write'],
   },
   {
+    doc: 'pages.md#deployments-and-rollback',
+    phrases: ['pages-deployment-get-deployments', 'POST …/deployments/{deployment_id}/rollback', 'rolled_back_to'],
+  },
+  {
     doc: 'pages.md#what-was-tested',
     phrases: ['BLAKE3 empty-input vector', 'stand-in for the API', 'GET /api/pages'],
   },

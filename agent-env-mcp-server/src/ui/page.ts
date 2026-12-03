@@ -214,7 +214,8 @@ ul.plain li { margin-bottom: 3px; }
     sourceImport: null,
     sourceQuery: '',
     appLogs: null,
-    pagesNotice: null
+    pagesNotice: null,
+    pagesHistory: null
   };
 
   function el(id) { return document.getElementById(id); }
@@ -546,9 +547,43 @@ ul.plain li { margin-bottom: 3px; }
             (latest && latest.url ? '<div class="mono-small"><a href="' + esc(latest.url) + '" target="_blank" rel="noreferrer">' + esc(latest.url) + '</a></div>' : '') + '</td>' +
             '<td class="mono-small medium-hide">' + (project.deployedFrom ? esc(project.deployedFrom.directory) : '<span class="dim">not from this home</span>') + '</td>' +
             '<td class="mono-small medium-hide">' + esc(fmtTime(project.deployedFrom ? project.deployedFrom.updatedAt : project.createdAt)) + '</td>' +
-            '<td>' + (!can('apps:write') ? '' : '<button type="button" class="danger" data-action="pages-remove" data-project="' + esc(project.project) + '">delete</button>') + '</td></tr>';
+            '<td><button type="button" data-action="pages-history" data-project="' + esc(project.project) + '">history</button> ' +
+            (!can('apps:write') ? '' : '<button type="button" class="danger" data-action="pages-remove" data-project="' + esc(project.project) + '">delete</button>') + '</td></tr>';
         });
         html += '</tbody></table></section>';
+      }
+
+      if (state.pagesHistory) {
+        var historyProject = state.pagesHistory;
+        html += '<section class="card"><h3>Deployments · ' + esc(historyProject.project) + '</h3>';
+        if (historyProject.error) {
+          html += '<p class="error">' + esc(historyProject.error) + '</p>';
+        } else if (historyProject.loading) {
+          html += '<div class="dim">Reading the deployment history…</div>';
+        } else if (!historyProject.deployments.length) {
+          html += '<div class="dim">No deployment on this project yet.</div>';
+        } else {
+          html += '<div class="dim" style="margin-bottom:8px">Newest first, 10 at a time. <b>Roll back</b> moves production to that deployment; the newer one stays in the list.</div>';
+          html += '<table><thead><tr><th>deployment</th><th>created</th><th>environment</th><th>status</th><th class="medium-hide">commit</th><th></th></tr></thead><tbody>';
+          historyProject.deployments.forEach(function (deployment, index) {
+            var deploymentStatus = deployment.status
+              ? '<span class="pill ' + (deployment.status === 'success' ? 'ok' : (deployment.status === 'failure' ? 'bad' : 'warn')) + '">' + esc(deployment.status) + '</span>'
+              : '<span class="pill">—</span>';
+            var canRollBack = can('apps:write') && index > 0 && deployment.status === 'success' && deployment.environment === 'production';
+            html += '<tr><td class="mono-small">' +
+              (deployment.url
+                ? '<a href="' + esc(deployment.url) + '" target="_blank" rel="noreferrer">' + esc(deployment.shortId || deployment.id) + '</a>'
+                : esc(deployment.shortId || deployment.id)) +
+              (deployment.isSkipped ? ' <span class="tag">skipped</span>' : '') + '</td>' +
+              '<td class="mono-small">' + esc(fmtTime(deployment.createdAt)) + '</td>' +
+              '<td class="mono-small">' + esc(deployment.environment || '—') + '</td>' +
+              '<td>' + deploymentStatus + '</td>' +
+              '<td class="mono-small medium-hide">' + esc(deployment.commitMessage || '—') + '</td>' +
+              '<td>' + (canRollBack ? '<button type="button" data-action="pages-rollback" data-project="' + esc(historyProject.project) + '" data-deployment="' + esc(deployment.id) + '">roll back</button>' : '') + '</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+        html += '</section>';
       }
 
       paint(renderId, html);
@@ -1114,6 +1149,33 @@ ul.plain li { margin-bottom: 3px; }
           state.pagesNotice = { kind: 'ok', text: 'Published ' + result.url + ' · ' + plural(result.files, 'file') + ' · ' + result.stage + ': ' + result.stageStatus };
           toast('Published ' + result.url);
           render();
+        })
+        .catch(function (error) { state.pagesNotice = { kind: 'error', text: error.message }; render(); });
+      return;
+    }
+    if (action === 'pages-history') {
+      var historyName = target.getAttribute('data-project');
+      state.pagesHistory = { project: historyName, deployments: [], loading: true };
+      render();
+      api('/api/pages/' + encodeURIComponent(historyName) + '/deployments')
+        .then(function (data) { state.pagesHistory = { project: data.project, deployments: data.deployments || [] }; render(); })
+        .catch(function (error) { state.pagesHistory = { project: historyName, deployments: [], error: error.message }; render(); });
+      return;
+    }
+    if (action === 'pages-rollback') {
+      var rollbackProject = target.getAttribute('data-project');
+      var rollbackTarget = target.getAttribute('data-deployment');
+      if (!confirm('Roll production of "' + rollbackProject + '" back to ' + rollbackTarget + '? Visitors get that deployment again; the newer one stays in the history.')) return;
+      target.disabled = true;
+      api('/api/pages/' + encodeURIComponent(rollbackProject) + '/rollback', { method: 'POST', body: { deployment_id: rollbackTarget, confirm: true } })
+        .then(function (result) {
+          state.pagesNotice = { kind: 'ok', text: 'Rolled back to ' + result.rolledBackTo + ' · ' + result.stage + ': ' + result.stageStatus };
+          toast('Rolled back to ' + result.rolledBackTo);
+          state.pagesHistory = { project: rollbackProject, deployments: [], loading: true };
+          render();
+          api('/api/pages/' + encodeURIComponent(rollbackProject) + '/deployments')
+            .then(function (data) { state.pagesHistory = { project: data.project, deployments: data.deployments || [] }; render(); })
+            .catch(function (error) { state.pagesHistory = { project: rollbackProject, deployments: [], error: error.message }; render(); });
         })
         .catch(function (error) { state.pagesNotice = { kind: 'error', text: error.message }; render(); });
       return;

@@ -47,7 +47,7 @@ Errors: a missing token or account id; a folder outside the workspace, missing o
         })
         return okJson({
           ...result,
-          hint: `Open ${result.url} · list every project with pages_list · delete it with pages_remove {project: "${result.project}", confirm: true}`,
+          hint: `Open ${result.url} · list every project with pages_list · history and rollback with pages_deployments and pages_rollback · delete it with pages_remove {project: "${result.project}", confirm: true}`,
         })
       } catch (error) {
         return fail(
@@ -78,6 +78,73 @@ Errors: a missing token or account id, or a non-2xx answer from Cloudflare. Noth
         return okJson(await pages.list())
       } catch (error) {
         return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'pages_deployments',
+    {
+      title: 'List a Pages project\'s deployments',
+      description: `Read the newest deployments of one Cloudflare Pages project: what was published, when, on which environment, how it ended, and the commit label it carries. Use it to find the deployment to roll back to, or to explain why a site serves an old version.
+
+Args:
+  - project (string): the Pages project name, as pages_list shows it.
+
+Returns: JSON {project, count, deployments: [{id, shortId, url, environment, createdAt, stage, status, commitMessage, isSkipped}]}, newest first, at most 10 (the page size Cloudflare allows). commitMessage is deployment_trigger.metadata.commit_message, truncated to 200 characters for the result; isSkipped marks a deployment Cloudflare skipped (for example a commit message that asks it not to build).
+
+Errors: a missing token or account id; an unknown project or any non-2xx answer from Cloudflare, with its status and code.`,
+      inputSchema: z.object({
+        project: z.string().min(1).max(80).describe('Pages project name'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        return okJson(await pages.deployments(args.project))
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'pages_rollback',
+    {
+      title: 'Roll a Pages project back to an earlier deployment',
+      description: `Move production back to an earlier successful deployment of a Cloudflare Pages project. This is the undo for a bad publish: the site keeps its URL and serves the older files again within seconds. The files in the workspace are not touched, and the newer deployment stays in the history, so rolling forward again is another pages_rollback.
+
+Args:
+  - project (string): the Pages project name.
+  - deployment_id (string): the deployment to restore. Default: the newest successful production deployment other than the one currently live, which is what "undo the last publish" means. pages_deployments lists the ids.
+  - confirm (boolean): must be true. This changes what production serves.
+  - wait_ms (number): 0-120000, how long to wait for the rollback stage. Default 15000.
+
+Returns: JSON {project, url, deployment_url, deployment_id, rolled_back_to, environment, stage, stage_status, warning}. rolled_back_to is the deployment that was restored; deployment_id is the deployment Cloudflare created for it. warning is null when the stage reached success.
+
+Errors: confirm missing or false; no earlier successful production deployment to restore; an unknown deployment id (Cloudflare's 404, with its code); a missing token or account id; any other non-2xx answer.`,
+      inputSchema: z.object({
+        project: z.string().min(1).max(80).describe('Pages project name'),
+        deployment_id: z.string().min(1).max(120).optional().describe('Deployment to restore; defaults to the previous successful production deployment'),
+        confirm: z.boolean().describe('Must be true'),
+        wait_ms: z.number().int().min(0).max(120_000).optional().describe('How long to wait for the rollback stage'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      if (!args.confirm) return fail('Pass confirm: true to roll the Pages project back: it changes what production serves.')
+      try {
+        const result = await pages.rollback({
+          project: args.project,
+          ...(args.deployment_id ? { deploymentId: args.deployment_id } : {}),
+          ...(args.wait_ms !== undefined ? { waitMs: args.wait_ms } : {}),
+        })
+        return okJson({
+          ...result,
+          hint: `Open ${result.url} · history with pages_deployments {project: "${result.project}"} · publish again with pages_deploy`,
+        })
+      } catch (error) {
+        return fail(describeError(error), 'List the deployments with pages_deployments and pass deployment_id of one whose status is success.')
       }
     },
   )
