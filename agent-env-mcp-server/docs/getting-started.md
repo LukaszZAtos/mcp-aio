@@ -59,13 +59,13 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (130 files, ~260 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
+`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (132 files, ~264 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
 
 ## 4. Install it in a clean folder
 
 ```sh
-mkdir -p /opt/agent-env
-cd /opt/agent-env
+mkdir -p "$HOME/agent-env"
+cd "$HOME/agent-env"
 npm init -y
 npm install /path/to/agent-env-mcp-server-0.1.0.tgz
 ```
@@ -75,7 +75,7 @@ The tarball brings its own runtime dependencies (`@modelcontextprotocol/server`,
 ## 5. Check the installed package
 
 ```sh
-cd /opt/agent-env
+cd "$HOME/agent-env"
 ./node_modules/.bin/agent-env-mcp --version
 ./node_modules/.bin/agent-env-mcp --help
 ./node_modules/.bin/agent-env-mcp --check
@@ -85,7 +85,7 @@ cd /opt/agent-env
 ./node_modules/.bin/agent-env-mcp --token-list
 ```
 
-Expected: `agent-env 0.1.0`, the usage text, a `--check` report naming the browser, Docker and every toolchain it found (`result ok` when `AGENT_ENV_REQUIRED_TOOLS` are present), the resolved roots (pointing at `/opt/agent-env/.agent-env`), registration snippets for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, and one token shown once (then listed by id and prefix, never by secret).
+Expected: `agent-env 0.1.0`, the usage text, a `--check` report naming the browser, Docker and every toolchain it found (`result ok` when `AGENT_ENV_REQUIRED_TOOLS` are present), the resolved roots (pointing at `$HOME/agent-env/.agent-env`), registration snippets for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, and one token shown once (then listed by id and prefix, never by secret).
 
 `--check` is also available to the agent as `env_check`, which returns the same list as JSON with an install hint per missing tool. Add `--json` for machine-readable output, and set `AGENT_ENV_REQUIRED_TOOLS=node,npm,git,browser` to make it fail when one of those is absent.
 
@@ -101,14 +101,14 @@ npm test        # build + 276 end-to-end checks over stdio, HTTP, Docker hosting
 `npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
 
 ```sh
-AGENT_ENV_MCP_BIN=/opt/agent-env/node_modules/agent-env-mcp-server/dist/index.js \
+AGENT_ENV_MCP_BIN="$HOME/agent-env/node_modules/agent-env-mcp-server/dist/index.js" \
   node scripts/smoke.mjs
 ```
 
 ## 6. Start the dashboard
 
 ```sh
-cd /opt/agent-env
+cd "$HOME/agent-env"
 ./node_modules/.bin/agent-env-mcp --ui
 ```
 
@@ -132,7 +132,7 @@ The server needs two things: where your project lives, and where it keeps its ow
 | Variable | Default | Set it to |
 | --- | --- | --- |
 | `AGENT_ENV_WORKSPACE_DIR` | current directory | the project the agent should edit |
-| `AGENT_ENV_HOME` | `./.agent-env` | a stable data folder, e.g. `/opt/agent-env/data` |
+| `AGENT_ENV_HOME` | `./.agent-env` | a stable data folder, e.g. `$HOME/agent-env/data` |
 
 Most people want `AGENT_ENV_HOME` outside the project (so it survives `git clean`) and `AGENT_ENV_WORKSPACE_DIR` on the project. `--print-host-config` writes both into the snippet it prints, resolved to absolute paths.
 
@@ -151,7 +151,7 @@ Print the exact snippet for yours:
 Claude Code, in one line:
 
 ```sh
-claude mcp add agent-env -- node /opt/agent-env/node_modules/agent-env-mcp-server/dist/index.js
+claude mcp add agent-env -- node "$HOME/agent-env/node_modules/agent-env-mcp-server/dist/index.js"
 ```
 
 Then restart the host (or reload its window) and check that `agent-env` appears in its MCP server list. Details per host: [Integrations](integrations.md).

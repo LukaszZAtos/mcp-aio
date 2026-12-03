@@ -182,7 +182,7 @@ Then use `"command": "agent-env-mcp"` with no `args` in any config above.
 A local install works too, without touching the global prefix:
 
 ```sh
-mkdir -p /opt/agent-env && cd /opt/agent-env
+mkdir -p "$HOME/agent-env" && cd "$HOME/agent-env"
 npm init -y
 npm install /path/to/agent-env-mcp-server-0.1.0.tgz
 ./node_modules/.bin/agent-env-mcp --version
