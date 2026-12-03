@@ -627,6 +627,34 @@ export async function startUi(context: UiContext, options: { host: string; port:
         )
         return
       }
+      if (method === 'PATCH' && dnsZone && dnsAction === 'records' && dnsRecordId) {
+        requireScope(record, 'dns:write')
+        const body = await readBody(req)
+        if (body.confirm !== true) throw new HttpError(400, 'Pass "confirm": true — changing a record changes what it answers with.')
+        const type = str(body, 'type', 20)
+        const name = str(body, 'name', 255)
+        const content = str(body, 'content', 2048)
+        const ttl = num(body, 'ttl')
+        const priority = num(body, 'priority')
+        const proxied = body.proxied === undefined ? undefined : body.proxied === true
+        const comment = str(body, 'comment', 100)
+        sendJson(
+          res,
+          200,
+          await context.dns.update({
+            zone: dnsZone,
+            recordId: dnsRecordId,
+            ...(type !== undefined ? { type } : {}),
+            ...(name !== undefined ? { name } : {}),
+            ...(content !== undefined ? { content } : {}),
+            ...(ttl !== undefined ? { ttl } : {}),
+            ...(proxied !== undefined ? { proxied } : {}),
+            ...(priority !== undefined ? { priority } : {}),
+            ...(comment !== undefined ? { comment } : {}),
+          }),
+        )
+        return
+      }
       if (method === 'DELETE' && dnsZone && dnsAction === 'records' && dnsRecordId) {
         requireScope(record, 'dns:write')
         if (url.searchParams.get('confirm') !== 'true') {

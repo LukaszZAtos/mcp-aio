@@ -97,6 +97,27 @@ export interface CreateDnsRecordResult {
   warning: string | null
 }
 
+export interface UpdateDnsRecordInput {
+  zone: string
+  recordId: string
+  type?: string
+  name?: string
+  content?: string
+  ttl?: number
+  proxied?: boolean
+  priority?: number
+  comment?: string
+}
+
+export interface UpdateDnsRecordResult {
+  zone: { id: string; name: string }
+  updated: true
+  record: DnsRecordView
+  /** The fields that were sent, so the caller sees what the PATCH changed. */
+  changed: string[]
+  warning: string | null
+}
+
 export interface RemoveDnsRecordResult {
   removed: true
   zone: { id: string; name: string }
@@ -177,6 +198,21 @@ export function recordContent(type: DnsRecordType, raw: string): string {
   if (type === 'AAAA' && isIP(content) !== 6) throw new Error(`An AAAA record needs an IPv6 address as its content; got "${raw}".`)
   if (type === 'CNAME' || type === 'NS' || type === 'PTR' || type === 'MX') return hostnameTarget(content, type)
   return content
+}
+
+function ttlOrThrow(ttl: number): number {
+  if (ttl !== 1 && (ttl < 60 || ttl > 86_400)) {
+    throw new Error('ttl must be 1 (automatic) or between 60 and 86400 seconds.')
+  }
+  return ttl
+}
+
+function recordIdOrThrow(raw: string): string {
+  const id = raw.trim()
+  if (!/^[0-9a-f]{32}$/i.test(id) && !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
+    throw new Error(`"${raw}" is not a DNS record id. dns_records lists the ids of the zone.`)
+  }
+  return id
 }
 
 function normalizeType(raw: string): DnsRecordType {
@@ -366,10 +402,7 @@ export class CloudflareDns {
     const type = normalizeType(input.type)
     const name = normalizeRecordName(input.name, zone.name)
     const content = recordContent(type, input.content)
-    const ttl = input.ttl ?? 1
-    if (ttl !== 1 && (ttl < 60 || ttl > 86_400)) {
-      throw new Error('ttl must be 1 (automatic) or between 60 and 86400 seconds.')
-    }
+    const ttl = ttlOrThrow(input.ttl ?? 1)
     if (input.proxied === true && !['A', 'AAAA', 'CNAME'].includes(type)) {
       throw new Error(`Only A, AAAA and CNAME records can be proxied by Cloudflare; a ${type} record cannot. Leave proxied unset.`)
     }
@@ -397,13 +430,113 @@ export class CloudflareDns {
     }
   }
 
+  /**
+   * `PATCH /zones/{zone_id}/dns_records/{dns_record_id}`
+   * (`dns-records-for-a-zone-patch-dns-record`). Only the fields that were
+   * asked for are sent, so an untouched TTL or proxy flag keeps its value. The
+   * type, name and content rules are the same as `create`; when the type is
+   * being changed without a new content, the existing value is validated
+   * against the new type rather than sent blind.
+   */
+  async update(input: UpdateDnsRecordInput): Promise<UpdateDnsRecordResult> {
+    const { token, accountId } = await this.credentials()
+    const zone = await this.resolveZone(token, accountId, input.zone)
+    const id = recordIdOrThrow(input.recordId)
+
+    // Everything that does not depend on the record's current type is checked
+    // before the read, exactly as create checks before its write.
+    const requestedType = input.type !== undefined ? normalizeType(input.type) : undefined
+    const requestedName = input.name !== undefined ? normalizeRecordName(input.name, zone.name) : undefined
+    const requestedTtl = input.ttl !== undefined ? ttlOrThrow(input.ttl) : undefined
+    if (input.priority !== undefined && (input.priority < 0 || input.priority > 65_535)) {
+      throw new Error('priority must be between 0 and 65535.')
+    }
+    if (requestedType !== undefined && input.content !== undefined) recordContent(requestedType, input.content)
+    if (requestedType !== undefined && input.proxied === true && !['A', 'AAAA', 'CNAME'].includes(requestedType)) {
+      throw new Error(`Only A, AAAA and CNAME records can be proxied by Cloudflare; a ${requestedType} record cannot. Leave proxied unset.`)
+    }
+
+    const existingRaw = (await this.request(`/zones/${zone.id}/dns_records/${encodeURIComponent(id)}`, { token })) as RecordResponse | null
+    const existing = existingRaw ? this.recordView(existingRaw) : null
+    if (!existing) {
+      throw new Error(`Cloudflare returned no record for the id "${id}" in ${zone.name}. dns_records lists the ids of the zone.`)
+    }
+
+    let type: DnsRecordType
+    if (requestedType !== undefined) type = requestedType
+    else if ((DNS_RECORD_TYPES as readonly string[]).includes(existing.type)) type = existing.type as DnsRecordType
+    else {
+      throw new Error(
+        `"${existing.name}" is a ${existing.type} record, and this tool edits ${DNS_RECORD_TYPES.join(', ')}. Pass type with one of them (and its content), or edit that record in the Cloudflare dashboard.`,
+      )
+    }
+
+    const name = requestedName ?? existing.name
+    const content = recordContent(type, input.content !== undefined ? input.content : (existing.content ?? ''))
+    if (input.proxied === true && !['A', 'AAAA', 'CNAME'].includes(type)) {
+      throw new Error(`Only A, AAAA and CNAME records can be proxied by Cloudflare; a ${type} record cannot. Leave proxied unset.`)
+    }
+    if (input.type !== undefined && type === 'MX' && input.priority === undefined) {
+      throw new Error('Changing a record to MX needs priority (0-65535); lower is preferred.')
+    }
+
+    const body: Record<string, unknown> = {}
+    const changed: string[] = []
+    if (input.type !== undefined) {
+      body.type = type
+      changed.push('type')
+    }
+    if (input.name !== undefined) {
+      body.name = name
+      changed.push('name')
+    }
+    if (input.content !== undefined) {
+      body.content = content
+      changed.push('content')
+    }
+    if (input.ttl !== undefined) {
+      body.ttl = requestedTtl
+      changed.push('ttl')
+    }
+    if (input.proxied !== undefined) {
+      body.proxied = input.proxied
+      changed.push('proxied')
+    }
+    if (input.priority !== undefined) {
+      body.priority = input.priority
+      changed.push('priority')
+    }
+    if (input.comment !== undefined) {
+      body.comment = input.comment.trim().slice(0, 100)
+      changed.push('comment')
+    }
+    if (changed.length === 0) {
+      throw new Error('Nothing to update: pass at least one of type, name, content, ttl, proxied, priority or comment.')
+    }
+
+    const updated = (await this.request(`/zones/${zone.id}/dns_records/${encodeURIComponent(id)}`, {
+      token,
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    })) as RecordResponse | null
+    const record = updated ? this.recordView(updated) : null
+    if (!record) throw new Error('Cloudflare accepted the change but returned no record for it, so the result cannot be reported. Read it back with dns_records.')
+    return {
+      zone,
+      updated: true,
+      record,
+      changed,
+      warning:
+        record.type === 'CNAME' && (record.content ?? '').endsWith('.pages.dev')
+          ? 'A Pages custom domain becomes active once its certificate is issued; read pages_domains {project} until it reports active.'
+          : null,
+    }
+  }
+
   /** `DELETE /zones/{zone_id}/dns_records/{dns_record_id}` (`…-delete-dns-record`). */
   async remove(zoneReference: string, recordId: string, confirm: boolean): Promise<RemoveDnsRecordResult> {
     if (!confirm) throw new Error('Pass confirm: true to delete the DNS record; whatever it points at stops resolving.')
-    const id = recordId.trim()
-    if (!/^[0-9a-f]{32}$/i.test(id) && !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
-      throw new Error(`"${recordId}" is not a DNS record id. dns_records lists the ids of the zone.`)
-    }
+    const id = recordIdOrThrow(recordId)
     const { token, accountId } = await this.credentials()
     const zone = await this.resolveZone(token, accountId, zoneReference)
     let alreadyGone = false

@@ -18,7 +18,7 @@ Start here:
 | [Cloudflare DNS](dns.md) | The zones a token can see, reading records, creating the CNAME a Pages custom domain needs, deleting one, the console tab, errors and limits |
 | [Verifying hosting](hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
-| [Tool reference](tools.md) | All 65 tools: arguments, returns, errors, annotations |
+| [Tool reference](tools.md) | All 66 tools: arguments, returns, errors, annotations |
 | [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |

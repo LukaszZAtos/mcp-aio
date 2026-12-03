@@ -731,12 +731,28 @@ async function setupFakeCloudflareApi() {
     }
 
     const zoneRecord = /^\/client\/v4\/zones\/([0-9a-z]+)\/dns_records\/([^/]+)$/.exec(path)
-    if (zoneRecord && req.method === 'DELETE') {
+    if (zoneRecord) {
       const zone = zones.get(zoneRecord[1])
       if (!zone) return fail(res, 404, 1049, 'Zone not found')
       const recordId = decodeURIComponent(zoneRecord[2])
-      if (!records.delete(`${zone.id}/${recordId}`)) return fail(res, 404, 81044, 'Record not found')
-      return reply(res, 200, { id: recordId })
+      const key = `${zone.id}/${recordId}`
+      if (req.method === 'GET') {
+        const record = records.get(key)
+        if (!record) return fail(res, 404, 81044, 'Record not found')
+        return reply(res, 200, record)
+      }
+      if (req.method === 'PATCH') {
+        const record = records.get(key)
+        if (!record) return fail(res, 404, 81044, 'Record not found')
+        const body = JSON.parse(raw)
+        const updated = { ...record, ...body, modified_on: '2026-12-03T00:10:00Z' }
+        records.set(key, updated)
+        return reply(res, 200, updated)
+      }
+      if (req.method === 'DELETE') {
+        if (!records.delete(key)) return fail(res, 404, 81044, 'Record not found')
+        return reply(res, 200, { id: recordId })
+      }
     }
 
     return fail(res, 404, 7000, `No route for ${req.method} ${path}`)
@@ -1356,6 +1372,68 @@ async function dnsChecks() {
         apex.text.slice(0, 260),
       )
 
+      const seedId = 'ffeeddccbbaa99887766554433221100'
+      const patchCalls = () => fake.calls.filter((entry) => entry.method === 'PATCH' && entry.path.includes('/dns_records/')).length
+
+      const unconfirmedUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, content: 'origin.example.com', confirm: false })
+      check(
+        'dns_record_update needs confirm: true before any write',
+        unconfirmedUpdate.isError && /confirm/.test(unconfirmedUpdate.text) && patchCalls() === 0,
+        unconfirmedUpdate.text.slice(0, 200),
+      )
+
+      const updated = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, content: 'Origin.Example.com.', comment: 'moved', confirm: true })
+      const updateCall = fake.calls.find((entry) => entry.method === 'PATCH')
+      const updateBody = JSON.parse(updateCall?.raw ?? '{}')
+      check(
+        'dns_record_update PATCHes the record path with only the fields it was given',
+        !updated.isError &&
+          updateCall?.path === `/client/v4/zones/${zoneId}/dns_records/${seedId}` &&
+          updateBody.content === 'origin.example.com' &&
+          updateBody.comment === 'moved' &&
+          !('name' in updateBody) &&
+          !('type' in updateBody) &&
+          !('ttl' in updateBody) &&
+          updated.json?.updated === true &&
+          updated.json?.changed?.join(',') === 'content,comment' &&
+          updated.json?.record?.content === 'origin.example.com',
+        `${updated.text.slice(0, 320)} | ${updateCall?.raw?.slice(0, 220)}`,
+      )
+
+      const renamed = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, name: 'api', ttl: 3600, proxied: true, confirm: true })
+      const renameCall = [...fake.calls].reverse().find((entry) => entry.method === 'PATCH')
+      const renameBody = JSON.parse(renameCall?.raw ?? '{}')
+      check(
+        'dns_record_update completes a label and sends name, ttl and proxied',
+        !renamed.isError &&
+          renameBody.name === 'api.example.com' &&
+          renameBody.ttl === 3600 &&
+          renameBody.proxied === true &&
+          renamed.json?.record?.name === 'api.example.com' &&
+          renamed.json?.record?.ttl === 3600,
+        renamed.text.slice(0, 300),
+      )
+      check('a record update never echoes the API token', !renamed.text.includes(token) && !updated.text.includes(token), renamed.text.slice(0, 200))
+
+      const patches = patchCalls()
+      const badIpUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, type: 'A', content: 'not-an-ip', confirm: true })
+      check('an update to A with a non-address is refused before any write', badIpUpdate.isError && /IPv4/.test(badIpUpdate.text) && patchCalls() === patches, badIpUpdate.text.slice(0, 220))
+      const badTtlUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, ttl: 30, confirm: true })
+      check('an update with a TTL of 30 is refused before any write', badTtlUpdate.isError && /ttl/.test(badTtlUpdate.text) && patchCalls() === patches, badTtlUpdate.text.slice(0, 220))
+      const mxUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, type: 'MX', content: 'mail.example.com', confirm: true })
+      check('changing a record to MX without priority is refused before any write', mxUpdate.isError && /priority/.test(mxUpdate.text) && patchCalls() === patches, mxUpdate.text.slice(0, 240))
+      const txtUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: apex.json?.record?.id, proxied: true, confirm: true })
+      check('proxying an existing TXT record is refused before any write', txtUpdate.isError && /proxied/.test(txtUpdate.text) && patchCalls() === patches, txtUpdate.text.slice(0, 240))
+      const emptyUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, confirm: true })
+      check('an update without any field says there is nothing to change', emptyUpdate.isError && /Nothing to update/.test(emptyUpdate.text) && patchCalls() === patches, emptyUpdate.text.slice(0, 220))
+
+      const unknownRecordUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: 'ffffffffffffffffffffffffffffffff', content: 'example.com', confirm: true })
+      check(
+        'an unknown record id carries Cloudflare’s 404 and code',
+        unknownRecordUpdate.isError && unknownRecordUpdate.text.includes('404') && unknownRecordUpdate.text.includes('81044'),
+        unknownRecordUpdate.text.slice(0, 240),
+      )
+
       let posts = recordPosts()
       const srv = await alt.call('dns_record_create', { zone: 'example.com', type: 'SRV', name: '_sip._tcp', content: '10 60 5060 sip.example.com' })
       check(
@@ -1425,7 +1503,8 @@ async function dnsChecks() {
         const dashboard = await (await fetch(base)).text()
         check(
           'the dashboard ships a DNS tab with the record form',
-          dashboard.includes('data-view="dns"') && dashboard.includes('add record') && dashboard.includes('dns-record-add'),
+          dashboard.includes('data-view="dns"') && dashboard.includes('add record') && dashboard.includes('dns-record-add') &&
+            dashboard.includes('dns-record-edit') && dashboard.includes('dns-record-save'),
           'the tab or its form is missing',
         )
 
@@ -1457,6 +1536,27 @@ async function dnsChecks() {
         )
         check('a dashboard record create never returns the API token', !consoleCreateText.includes(token), consoleCreateText.slice(0, 200))
 
+        const refusedUpdate = await fetch(`${base}/api/dns/zones/example.com/records/${seedId}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ content: 'hijacked.example.com' }),
+        })
+        check('the dashboard refuses a record update without confirm: true', refusedUpdate.status === 400, String(refusedUpdate.status))
+
+        const consoleUpdate = await fetch(`${base}/api/dns/zones/example.com/records/${seedId}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ content: 'console.example.com', confirm: true }),
+        })
+        const consoleUpdateBody = await consoleUpdate.json()
+        const consoleUpdateText = JSON.stringify(consoleUpdateBody)
+        check(
+          'the dashboard edits a record through the same client',
+          consoleUpdate.status === 200 && consoleUpdateBody.record?.content === 'console.example.com' && consoleUpdateBody.changed?.includes('content'),
+          consoleUpdateText.slice(0, 260),
+        )
+        check('a dashboard record update never returns the API token', !consoleUpdateText.includes(token), consoleUpdateText.slice(0, 200))
+
         const refusedDelete = await fetch(`${base}/api/dns/zones/example.com/records/${consoleCreateBody.record?.id}`, { method: 'DELETE', headers })
         check('the dashboard refuses a record delete without ?confirm=true', refusedDelete.status === 400, String(refusedDelete.status))
 
@@ -1481,10 +1581,15 @@ async function dnsChecks() {
           headers: readOnly,
           body: JSON.stringify({ type: 'TXT', name: 'blocked', content: 'no' }),
         })
+        const refusedPatch = await fetch(`${base}/api/dns/zones/example.com/records/${seedId}`, {
+          method: 'PATCH',
+          headers: readOnly,
+          body: JSON.stringify({ content: 'nope.example.com', confirm: true }),
+        })
         check(
-          'a token with dns:read can read records and cannot create one',
-          minted.status === 201 && allowedRead.status === 200 && refusedWrite.status === 403,
-          `${minted.status}/${allowedRead.status}/${refusedWrite.status}`,
+          'a token with dns:read can read records and cannot create or edit one',
+          minted.status === 201 && allowedRead.status === 200 && refusedWrite.status === 403 && refusedPatch.status === 403,
+          `${minted.status}/${allowedRead.status}/${refusedWrite.status}/${refusedPatch.status}`,
         )
       } finally {
         await stopChild(ui)

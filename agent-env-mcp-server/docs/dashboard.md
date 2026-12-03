@@ -51,7 +51,7 @@ The console reads the files directly, so it shows the state of a session that is
 | Tokens | every issued token with scopes, uses, last use, expiry and state | create agent or admin tokens, copy a new secret once, revoke |
 | Apps | the Docker engine (ready, or the error and the fix) and every hosted app with status, URL, image, ports | read logs, start/stop, remove |
 | Pages | every Cloudflare Pages project on the account: stable URL, latest deployment and stage, the workspace folder a deploy from this home came from, and each project's deployment history and custom domains | publish a built folder, read a project's deployment history, roll production back to an earlier deployment, attach or detach a custom domain, delete a project — every removal behind a confirmation, and no token or account id is ever rendered |
-| DNS | the Cloudflare zones this token can read, and the records of the selected zone with type, name, content, TTL and proxy state | add a record (the seven content types, with TTL and the proxied flag) and delete one behind a confirmation; no token or account id is ever rendered |
+| DNS | the Cloudflare zones this token can read, and the records of the selected zone with type, name, content, TTL and proxy state | add a record (the seven content types, with TTL and the proxied flag), edit one in a form prefilled from the record, and delete one behind a confirmation; no token or account id is ever rendered |
 | Memory | all notes with tags, size, preview, author and the agents that contributed | read, delete |
 | Skills | the library with descriptions, file counts, the agents that wrote and revised each skill, and which ones were imported | read instructions, delete |
 | Sources | the source registry: kind, target, cached entry count, age of the listing and the last error, plus a catalog panel | browse a source and import a skill with its files and provenance (`admin` needed to import); a failed import keeps its reason in the panel, and a conflict offers **replace it** |
@@ -197,6 +197,7 @@ Everything the page does is a JSON call, so the same operations work from a scri
 | GET | `/api/dns/zones` | `dns:read` | the zones on the account, with state and nameservers |
 | GET | `/api/dns/zones/{zone}/records?name=&type=&limit=` | `dns:read` | a zone's records, `limit` at most 500 |
 | POST | `/api/dns/zones/{zone}/records` | `dns:write` | create a record; body `{type, name, content, ttl?, proxied?, priority?, comment?}` |
+| PATCH | `/api/dns/zones/{zone}/records/{id}` | `dns:write` | change a record; any of those fields plus `confirm: true` |
 | DELETE | `/api/dns/zones/{zone}/records/{id}?confirm=true` | `dns:write` | delete a record |
 
 ```sh

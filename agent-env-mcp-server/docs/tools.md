@@ -1,6 +1,6 @@
 # Tool reference
 
-65 tools in seventeen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+66 tools in seventeen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -768,7 +768,7 @@ Deletes the Pages project — its `pages.dev` address stops answering — and cl
 
 ## DNS
 
-Four tools for Cloudflare DNS: the CNAME a Pages custom domain needs, and the records around it. Full guide, credentials and limits: [Cloudflare DNS](dns.md).
+Five tools for Cloudflare DNS: the CNAME a Pages custom domain needs, changing a record when its target moves, and deleting one. Full guide, credentials and limits: [Cloudflare DNS](dns.md).
 
 ### `dns_zones`
 
@@ -821,6 +821,29 @@ Every value that can be checked locally is checked **before** the request: the t
 No confirmation: it creates and replaces nothing. Cloudflare's own rules (a CNAME beside an A/AAAA on the same name, a second CNAME, a shared NS) come back with their status and code.
 
 Errors: any rule above, an unknown zone, a missing token or account id, any non-2xx answer.
+
+### `dns_record_update`
+
+Change a record that already exists. R: no · D: yes · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `zone` | string, 1–255 | yes | |
+| `record_id` | string, 1–64 | yes | |
+| `confirm` | boolean | yes — `true` | |
+| `type` | `A` \| `AAAA` \| `CNAME` \| `TXT` \| `MX` \| `NS` \| `PTR` | no | unchanged |
+| `name` | string, 1–255 | no | unchanged |
+| `content` | string, 1–2048 | no | unchanged |
+| `ttl` | number | no | unchanged; `1` or 60–86400 |
+| `proxied` | boolean | no | unchanged; A, AAAA, CNAME only |
+| `priority` | number, 0–65535 | when the type changes to MX | unchanged |
+| `comment` | string, ≤100 | no | unchanged |
+
+Reads the record with `GET …/dns_records/{id}` (so it validates against the record's current type), then sends `PATCH /zones/{zone_id}/dns_records/{dns_record_id}` (`dns-records-for-a-zone-patch-dns-record`) with **only the fields you named**. Returns `{zone, updated: true, record, changed, warning}`; `changed` lists what was sent, so an omitted TTL or proxy flag is visibly untouched.
+
+Every rule from `dns_record_create` applies before the PATCH: the type list, `@`/label/full-name rules, IPv4/IPv6/hostname content, the TTL range, proxy only on A/AAAA/CNAME, and priority when the type becomes MX. Changing type without content validates the existing value against the new type. A structured type this tool does not edit is refused by name unless a supported `type` is passed. Without `confirm: true`, and with no field to change, nothing is sent.
+
+Errors: no `confirm`; nothing to change; any validation above; an unknown zone or record id (Cloudflare's `404`); a missing token or account id; any non-2xx answer.
 
 ### `dns_record_delete`
 

@@ -33,7 +33,7 @@ Everything is an environment variable. Nothing else is read: no config file and 
 | `AGENT_ENV_PUBLIC_HOST` | `localhost` | hostname | Host written into the URL of an app published with `bind: "0.0.0.0"`. |
 | `AGENT_ENV_PAGES_FILE` | `$AGENT_ENV_HOME/pages.json` | path | Registry of Cloudflare Pages projects deployed from here: project, folder, URL, deployment id. |
 | `AGENT_ENV_CLOUDFLARE_API` | `https://api.cloudflare.com/client/v4` | URL | Cloudflare API base used by `pages_*` and `dns_*`; point it at a proxy if your network needs one. |
-| `AGENT_ENV_CLOUDFLARE_TOKEN` | unset | string | API token with **Cloudflare Pages: Edit**, plus **Zone: Read** and **DNS: Edit** for `dns_*`. Unset means the encrypted secret `cloudflare-api-token`. Never written to disk. |
+| `AGENT_ENV_CLOUDFLARE_TOKEN` | unset | string | API token with **Cloudflare Pages: Edit**, plus **Zone: Read** and **DNS: Edit** to read, create, change and delete records with `dns_*`. Unset means the encrypted secret `cloudflare-api-token`. Never written to disk. |
 | `AGENT_ENV_CLOUDFLARE_ACCOUNT_ID` | unset | string | Cloudflare account id (the hex string in the dashboard URL). Unset means the encrypted secret `cloudflare-account-id`. Also scopes `dns_zones` to this account's zones. |
 | `AGENT_ENV_PAGES_TIMEOUT_MS` | `120000` | 5000–600000 | Timeout for one Cloudflare request, including an asset upload and a DNS call. |
 | `AGENT_ENV_PAGES_MAX_FILES` | `2000` | 1–20000 | How many files one `pages_deploy` reads; Cloudflare accepts 20000. |

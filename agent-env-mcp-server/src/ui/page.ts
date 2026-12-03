@@ -219,7 +219,9 @@ ul.plain li { margin-bottom: 3px; }
     pagesHistory: null,
     pagesDomains: null,
     dnsZone: '',
-    dnsNotice: null
+    dnsNotice: null,
+    dnsRecords: [],
+    dnsEdit: null
   };
 
   function el(id) { return document.getElementById(id); }
@@ -659,6 +661,7 @@ ul.plain li { margin-bottom: 3px; }
 
         if (active) {
           var rows = records.records || [];
+          state.dnsRecords = rows;
           html += '<section class="card"><h3>Records · ' + esc(active) + '</h3>';
           if (can('dns:write')) {
             html += '<div class="toolbar">' +
@@ -672,6 +675,30 @@ ul.plain li { margin-bottom: 3px; }
           } else {
             html += '<div class="dim">A token with the <code>dns:write</code> scope can add and delete records.</div>';
           }
+          if (state.dnsEdit) {
+            var editRecord = state.dnsEdit;
+            var editableTypes = ['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'NS', 'PTR'];
+            var typeKnown = editableTypes.indexOf(editRecord.type) >= 0;
+            html += '<div class="muted-box" style="margin:10px 0"><h3 style="margin:0 0 8px">Edit record · ' + esc(editRecord.name) + '</h3>';
+            if (!typeKnown) {
+              html += '<div class="dim">This is a ' + esc(editRecord.type) + ' record with a structured data map, which this form cannot change. Edit it in the Cloudflare dashboard.</div>' +
+                '<div class="toolbar"><button type="button" class="ghost" data-action="dns-record-cancel">cancel</button></div>';
+            } else {
+              html += '<div class="toolbar">' +
+                '<select id="dns-edit-type">' + editableTypes.map(function (t) {
+                  return '<option value="' + t + '"' + (t === editRecord.type ? ' selected' : '') + '>' + t + '</option>';
+                }).join('') + '</select>' +
+                '<input id="dns-edit-name" value="' + esc(editRecord.name) + '" autocomplete="off">' +
+                '<input id="dns-edit-content" value="' + esc(editRecord.content === null ? '' : editRecord.content) + '" autocomplete="off">' +
+                '<input id="dns-edit-ttl" value="' + esc(editRecord.ttl === null ? '' : editRecord.ttl) + '" size="8" placeholder="ttl" autocomplete="off">' +
+                '<input id="dns-edit-priority" value="' + esc(editRecord.priority === null ? '' : editRecord.priority) + '" size="8" placeholder="priority" autocomplete="off">' +
+                '<label class="dim"><input type="checkbox" id="dns-edit-proxied"' + (editRecord.proxied ? ' checked' : '') + '> proxied</label>' +
+                '<button type="button" class="primary" data-action="dns-record-save" data-zone="' + esc(active) + '" data-record="' + esc(editRecord.id) + '">save changes</button>' +
+                '<button type="button" class="ghost" data-action="dns-record-cancel">cancel</button></div>' +
+                '<div class="dim">Only the fields you send change; the record is read back from Cloudflare after the PATCH. Saving asks for confirmation.</div>';
+            }
+            html += '</div>';
+          }
           if (!rows.length) {
             html += '<div class="dim">No record in this zone.</div>';
           } else {
@@ -683,7 +710,9 @@ ul.plain li { margin-bottom: 3px; }
                   (record.priority !== null ? ' <span class="tag">priority ' + esc(record.priority) + '</span>' : '') + '</td>' +
                 '<td class="mono-small medium-hide">' + esc(record.ttl === 1 ? 'auto' : record.ttl) + '</td>' +
                 '<td class="medium-hide">' + (record.proxied ? '<span class="pill ok">proxied</span>' : '<span class="pill">dns only</span>') + '</td>' +
-                '<td>' + (!can('dns:write') ? '' : '<button type="button" class="danger" data-action="dns-record-remove" data-zone="' + esc(active) + '" data-record="' + esc(record.id) + '" data-name="' + esc(record.name) + '">delete</button>') + '</td></tr>';
+                '<td>' + (!can('dns:write') ? '' :
+                  '<button type="button" data-action="dns-record-edit" data-record="' + esc(record.id) + '">edit</button> ' +
+                  '<button type="button" class="danger" data-action="dns-record-remove" data-zone="' + esc(active) + '" data-record="' + esc(record.id) + '" data-name="' + esc(record.name) + '">delete</button>') + '</td></tr>';
             });
             html += '</tbody></table>';
           }
@@ -1345,6 +1374,51 @@ ul.plain li { margin-bottom: 3px; }
     if (action === 'dns-zone') {
       state.dnsZone = el('dns-zone') ? el('dns-zone').value : '';
       render();
+      return;
+    }
+    if (action === 'dns-record-edit') {
+      var editId = target.getAttribute('data-record');
+      var found = (state.dnsRecords || []).filter(function (record) { return record.id === editId; })[0] || null;
+      state.dnsEdit = found;
+      state.dnsNotice = null;
+      render();
+      return;
+    }
+    if (action === 'dns-record-cancel') {
+      state.dnsEdit = null;
+      render();
+      return;
+    }
+    if (action === 'dns-record-save') {
+      var saveZone = target.getAttribute('data-zone');
+      var saveId = target.getAttribute('data-record');
+      if (!state.dnsEdit) return;
+      var saveType = el('dns-edit-type') ? el('dns-edit-type').value : state.dnsEdit.type;
+      var saveName = el('dns-edit-name') ? el('dns-edit-name').value.trim() : '';
+      var saveContent = el('dns-edit-content') ? el('dns-edit-content').value.trim() : '';
+      var saveTtl = el('dns-edit-ttl') ? el('dns-edit-ttl').value.trim() : '';
+      var savePriority = el('dns-edit-priority') ? el('dns-edit-priority').value.trim() : '';
+      var saveProxied = el('dns-edit-proxied') ? el('dns-edit-proxied').checked : false;
+      if (!saveName || !saveContent) { toast('A record needs a name and a value', true); return; }
+      if (!confirm('Save ' + saveName + ' as ' + saveType + ' → ' + saveContent + '? Visitors resolve the new value once Cloudflare applies it.')) return;
+      var saveBody = { confirm: true, type: saveType, name: saveName, content: saveContent };
+      if (saveTtl) saveBody.ttl = Number(saveTtl);
+      if (savePriority) saveBody.priority = Number(savePriority);
+      if (saveProxied) saveBody.proxied = true;
+      else if (state.dnsEdit.proxied) saveBody.proxied = false;
+      target.disabled = true;
+      api('/api/dns/zones/' + encodeURIComponent(saveZone) + '/records/' + encodeURIComponent(saveId), { method: 'PATCH', body: saveBody })
+        .then(function (result) {
+          state.dnsNotice = {
+            kind: 'ok',
+            text: 'Updated ' + result.record.type + ' ' + result.record.name + ' → ' + result.record.content +
+              (result.changed && result.changed.length ? ' · changed ' + result.changed.join(', ') : '')
+          };
+          state.dnsEdit = null;
+          toast('Record updated');
+          render();
+        })
+        .catch(function (error) { state.dnsNotice = { kind: 'error', text: error.message }; render(); });
       return;
     }
     if (action === 'dns-record-add') {

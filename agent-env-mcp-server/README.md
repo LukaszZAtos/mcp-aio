@@ -1,6 +1,6 @@
 # agent-env MCP server
 
-An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **headless browser** with **browser-free page reading**, an **encrypted secret store** with authenticated HTTP calls, a **shared task plan**, a **session trace log**, **handovers**, **Docker hosting** for the apps it builds, **Cloudflare Pages** for the static sites it publishes and rolls back, and **Cloudflare DNS** for the CNAME that puts a site on a custom hostname — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents. Every tool result is measured for estimated token cost, and `usage_report` turns that record into cheaper next calls.
+An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **headless browser** with **browser-free page reading**, an **encrypted secret store** with authenticated HTTP calls, a **shared task plan**, a **session trace log**, **handovers**, **Docker hosting** for the apps it builds, **Cloudflare Pages** for the static sites it publishes and rolls back, and **Cloudflare DNS** for the CNAME that puts a site on a custom hostname, changed in place when the target moves — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents. Every tool result is measured for estimated token cost, and `usage_report` turns that record into cheaper next calls.
 
 Skills and MCP tool servers can also be imported on demand — from GitHub repositories, any git remote, a JSON catalog, the skills.sh search catalog and the official MCP registry — so a procedure or a capability that already exists somewhere is one call away instead of a new integration.
 
@@ -44,7 +44,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 | Tokens | `token_create`, `token_list`, `token_revoke` | Scoped tokens for the dashboard API; secrets are stored hashed and shown once. |
 | Apps | `app_deploy`, `app_list`, `app_logs`, `app_control`, `app_remove` | Host a web app or anything else in Docker: build a Dockerfile, run an image or a compose file, publish a port and get a URL. |
 | Pages | `pages_deploy`, `pages_list`, `pages_deployments`, `pages_rollback`, `pages_domains`, `pages_domain_add`, `pages_domain_remove`, `pages_remove` | Publish a built static site to Cloudflare Pages with its Direct Upload API: `https://<project>.pages.dev`, project list, deployment history, rollback of a bad publish, custom domains, delete. No wrangler, no Git repository. |
-| DNS | `dns_zones`, `dns_records`, `dns_record_create`, `dns_record_delete` | Cloudflare DNS on the same token: the zones the account holds, a zone's records, the CNAME a Pages custom domain needs, and deleting a record with `confirm: true`. |
+| DNS | `dns_zones`, `dns_records`, `dns_record_create`, `dns_record_update`, `dns_record_delete` | Cloudflare DNS on the same token: the zones the account holds, a zone's records, the CNAME a Pages custom domain needs, changing an existing record with `confirm: true`, and deleting one. |
 | Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. Works without root — unpack the libraries, see [Browsing pages](docs/browser.md#running-without-root). |
 | Web | `web_fetch` | Read any page as text without a browser: title, text, absolute links, HTTP status. The cheap default for docs and APIs; `browser_open` is for pages that need JavaScript. |
 | Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. It survives the context window and shows up on the console's Tasks tab. |
@@ -54,7 +54,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](docs/sharing.md).
 
-65 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+66 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -120,7 +120,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Cloudflare DNS](docs/dns.md) | Zones, records, creating the CNAME a Pages custom domain needs, deleting one: credentials, the console tab, limits, what the tests prove |
 | [Verifying hosting](docs/hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
-| [Tool reference](docs/tools.md) | All 65 tools: arguments, returns, errors |
+| [Tool reference](docs/tools.md) | All 66 tools: arguments, returns, errors |
 | [Context budget](docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
 | [Resources and prompts](docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](docs/security.md) | What is contained, what is not |
@@ -159,7 +159,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 369 end-to-end checks over stdio and HTTP
+npm test              # build + 382 end-to-end checks over stdio and HTTP
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help

@@ -6,12 +6,12 @@
 
 One process speaks MCP to the agent over stdio. A second, optional process serves the dashboard on loopback. Everything the server owns is a plain file on disk, so you can read it, diff it, back it up or delete it with normal tools.
 
-- **65 tools in 17 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md).
+- **66 tools in 17 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md).
 - **Shared, not per-session.** Two agents pointed at the same data folder read and write the same memory, skills, plan and handovers, with attribution and locked appends.
 - **Measured context.** Every tool result records its size and estimated token cost; `usage_report` turns that into cheaper next calls.
 - **Secrets stay inside.** API keys are encrypted with AES-256-GCM at rest, and one filtered exit (`src/lib/outbound.ts`) replaces stored values with `«redacted:name»` in every result, resource, prompt, trace and API response.
 - **Hosting with a real URL.** `app_deploy` builds a Dockerfile, runs an image or brings up a compose project, publishes a port and reports the URL it answers on, with logs and start/stop/remove. `pages_deploy` puts a built static site on Cloudflare Pages at `https://<project>.pages.dev` with the Direct Upload API — no wrangler, no Git repository — and `pages_rollback` restores an earlier deployment when a publish goes wrong, and `pages_domain_add` puts the project on your own hostname; `dns_zones` and `dns_record_create` create the CNAME that hostname needs when its DNS is on Cloudflare.
-- **Verified, not just compiled.** 369 end-to-end checks over stdio and HTTP, plus a separate real-Docker check for every hosting promise.
+- **Verified, not just compiled.** 382 end-to-end checks over stdio and HTTP, plus a separate real-Docker check for every hosting promise.
 
 ## Requirements
 
@@ -108,7 +108,7 @@ The full documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-ser
 | --- | --- |
 | [Getting started](agent-env-mcp-server/docs/getting-started.md) | Install, register, first session, first handover |
 | [Configuration](agent-env-mcp-server/docs/configuration.md) | Every environment variable, the on-disk layout, multiple projects |
-| [Tool reference](agent-env-mcp-server/docs/tools.md) | All 65 tools: arguments, returns, errors, annotations |
+| [Tool reference](agent-env-mcp-server/docs/tools.md) | All 66 tools: arguments, returns, errors, annotations |
 | [Cloudflare DNS](agent-env-mcp-server/docs/dns.md) | Zones, records, the CNAME a Pages domain needs, the console tab, limits |
 | [Dashboard](agent-env-mcp-server/docs/dashboard.md) | The console, tokens and scopes, traces, the HTTP API |
 | [Hosting apps](agent-env-mcp-server/docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
@@ -142,7 +142,7 @@ The MCP server is self-contained under `agent-env-mcp-server/` and does not depe
 From `agent-env-mcp-server/`:
 
 ```sh
-npm test               # build + 369 end-to-end checks over stdio, HTTP and stand-ins for Docker and Cloudflare
+npm test               # build + 382 end-to-end checks over stdio, HTTP and stand-ins for Docker and Cloudflare
 npm run verify:hosting # real Docker: build, URL, health, logs, stop/start, compose, cleanup
 npm run setup          # test, then print host registration snippets
 ```

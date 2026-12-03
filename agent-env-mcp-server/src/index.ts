@@ -88,8 +88,9 @@ Pages:   pages_deploy uploads a built static folder to Cloudflare Pages and retu
 
 DNS:     dns_zones lists the zones on the account; dns_records reads a zone's
          records; dns_record_create adds one (the CNAME a Pages custom domain
-         needs) and dns_record_delete removes one with confirm: true. The same
-         token is used, with the Zone: Read and DNS: Edit permissions.
+         needs), dns_record_update changes an existing one with confirm: true
+         and dns_record_delete removes one with confirm: true. The same token
+         is used, with the Zone: Read and DNS: Edit permissions.
 
 Browser: browser_open loads a page in a headless Chromium-family browser and
          returns its rendered text, links and status; browser_screenshot writes a
@@ -163,10 +164,10 @@ Environment:
   AGENT_ENV_SOURCE_MAX_FILES      extra files imported per skill, 0-200 (default 20)
 
 Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (4),
-       handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (4), browser_* (2),
+       handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (5), browser_* (2),
        source_* (3), task_* (4), secret_* (3), skill_browse, skill_import,
        skill_sync, tool_search, web_fetch, http_request, env_overview, env_check.
-       65 in total.
+       66 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 

@@ -133,6 +133,71 @@ Errors: an invalid type, name, content, ttl or priority (all checked before a re
   )
 
   server.registerTool(
+    'dns_record_update',
+    {
+      title: 'Change an existing DNS record',
+      description: `Change one field or several of a record that already exists — point a hostname somewhere else, change its TTL, turn the proxy on, or change its type.
+
+Args:
+  - zone (string): the zone's domain name or id from dns_zones.
+  - record_id (string): the record id, as dns_records shows it.
+  - confirm (boolean): must be true. This changes what the record answers with.
+  - type (string): a new type: A, AAAA, CNAME, TXT, MX, NS or PTR.
+  - name (string): a new name: "@" for the apex, a label ("www") completed with the zone, or a full name inside it.
+  - content (string): a new value; the same rules as dns_record_create (IPv4 for A, IPv6 for AAAA, a hostname for CNAME/NS/PTR/MX, text for TXT).
+  - ttl (number): 1 (automatic) or 60-86400 seconds.
+  - proxied (boolean): only A, AAAA and CNAME.
+  - priority (number): 0-65535, the MX preference. Required when type changes to MX.
+  - comment (string): up to 100 characters stored with the record.
+
+Returns: JSON {zone: {id, name}, updated: true, record, changed, warning}. changed lists the fields that were sent — an argument you leave out keeps its current value, so a TTL or proxy flag is never reset by accident. warning reminds that a Pages hostname is live only once pages_domains reports it.
+
+The tool reads the record first with GET …/dns_records/{id} so it can validate against the record's current type, then sends PATCH /zones/{zone_id}/dns_records/{dns_record_id} (Cloudflare's dns-records-for-a-zone-patch-dns-record) with only the fields you named. All the checks from dns_record_create run before any request: the type list, the name rules, the value for that type, the TTL range, proxy on A/AAAA/CNAME only, and priority on MX. A record of a type this tool does not edit (SRV, CAA, HTTPS, …) is refused by name unless you give it one of the supported types.
+
+A CNAME cannot share a name with an A/AAAA record and an NS record cannot share a name with anything; Cloudflare's own error comes back with its status and code.
+
+Credentials: the token needs "DNS: Edit" (and "Zone: Read") for the account. Neither the token nor the account id is ever returned.
+
+Errors: confirm missing or false; nothing to change; an invalid record id, type, name, content, ttl, priority or proxy flag (all before any request); an unknown zone or record; a missing token or account id; any non-2xx answer from Cloudflare.`,
+      inputSchema: z.object({
+        zone: z.string().min(1).max(255).describe('Zone domain name or id'),
+        record_id: z.string().min(1).max(64).describe('DNS record id from dns_records'),
+        confirm: z.boolean().describe('Must be true'),
+        type: z.string().min(1).max(20).optional().describe('New type: A, AAAA, CNAME, TXT, MX, NS or PTR'),
+        name: z.string().min(1).max(255).optional().describe('New name: "@", "www" or a full name'),
+        content: z.string().min(1).max(2048).optional().describe('New record value'),
+        ttl: z.number().int().min(1).max(86_400).optional().describe('1 for automatic, or 60-86400 seconds'),
+        proxied: z.boolean().optional().describe('Proxy through Cloudflare (A, AAAA, CNAME only)'),
+        priority: z.number().int().min(0).max(65_535).optional().describe('MX preference, lower is preferred'),
+        comment: z.string().max(100).optional().describe('Note stored with the record'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      if (!args.confirm) return fail('Pass confirm: true to change the DNS record: whatever it points at starts resolving differently.')
+      try {
+        const result = await dns.update({
+          zone: args.zone,
+          recordId: args.record_id,
+          ...(args.type !== undefined ? { type: args.type } : {}),
+          ...(args.name !== undefined ? { name: args.name } : {}),
+          ...(args.content !== undefined ? { content: args.content } : {}),
+          ...(args.ttl !== undefined ? { ttl: args.ttl } : {}),
+          ...(args.proxied !== undefined ? { proxied: args.proxied } : {}),
+          ...(args.priority !== undefined ? { priority: args.priority } : {}),
+          ...(args.comment !== undefined ? { comment: args.comment } : {}),
+        })
+        return okJson({
+          ...result,
+          hint: `Read it with dns_records {zone: "${result.zone.name}", name: "${result.record.name}"} · delete it with dns_record_delete {zone: "${result.zone.name}", record_id: "${result.record.id}", confirm: true}`,
+        })
+      } catch (error) {
+        return fail(describeError(error), 'Run dns_records for the record id and its current type, then pass only the fields to change.')
+      }
+    },
+  )
+
+  server.registerTool(
     'dns_record_delete',
     {
       title: 'Delete a DNS record from a Cloudflare zone',

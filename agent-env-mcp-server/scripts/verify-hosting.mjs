@@ -91,6 +91,11 @@ const DOC_CLAIMS = [
     doc: 'dns.md#what-was-tested',
     phrases: ['zones-get', 'dns-records-for-a-zone-delete-dns-record', 'before any request'],
   },
+  {
+    doc: 'dns.md#updating-a-record',
+    phrases: ['dns-records-for-a-zone-patch-dns-record', 'dns-records-for-a-zone-dns-record-details', 'only the fields you named'],
+  },
+  { doc: 'tools.md#dns_record_update', phrases: ['`record_id`', '`confirm`'] },
   { doc: 'tools.md#dns_record_delete', phrases: ['`record_id`', '`confirm`'] },
   {
     doc: 'pages.md#what-was-tested',

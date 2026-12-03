@@ -49,7 +49,7 @@ src/
     handovers.ts    handover_save/list/read
     tokens.ts       token_create/list/revoke
     apps.ts         app_deploy/list/logs/control/remove
-    dns.ts          dns_zones/records/record_create/record_delete
+    dns.ts          dns_zones/records/record_create/record_update/record_delete
     browser.ts      browser_open, browser_screenshot
     env.ts          env_overview, env_check, TOOL_GROUPS
   ui/
@@ -107,7 +107,7 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 3. Construct the six stores (directories already created).
 4. Build `McpServer` with `name`, `version` and `instructions` (the manual summary).
 5. Wrap `registerTool` for tracing, mint a session id and record `session-start`.
-6. Register 65 tools, 3 resources, 1 prompt.
+6. Register 66 tools, 3 resources, 1 prompt.
 7. Connect `StdioServerTransport`, print one line to stderr.
 8. On SIGINT/SIGTERM: record `session-end`, flush the trace queue, close the server, exit 0.
 

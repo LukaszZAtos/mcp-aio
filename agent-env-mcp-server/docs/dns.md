@@ -6,7 +6,7 @@
 "dnsSetup": { "type": "CNAME", "name": "www.example.com", "target": "my-site.pages.dev" }
 ```
 
-That left the last step to a human in a DNS panel. The four `dns_*` tools close it: an agent with the token can read the zones it can see, read a zone's records, create the CNAME and delete a record again.
+That left the last step to a human in a DNS panel. The five `dns_*` tools close it: an agent with the token can read the zones it can see, read a zone's records, create the CNAME, change an existing record when the target moves, and delete one again.
 
 They are ordinary Cloudflare DNS calls, not a second provider integration: the same account id and API token used for Pages, with two more permissions.
 
@@ -124,6 +124,25 @@ The Pages loop, end to end:
 
 Creating needs no `confirm`: it adds a record and replaces nothing. Cloudflare refuses a CNAME on a name that already has an A/AAAA record, a second CNAME on the same name, and an NS record shared with another type; its status and error code come back unchanged.
 
+## Updating a record
+
+`dns_record_update {zone, record_id, confirm: true, type?, name?, content?, ttl?, proxied?, priority?, comment?}` changes a record that already exists — point a hostname at a new Pages deployment, raise a TTL, switch the proxy on, or change the type.
+
+It reads the record first with `GET /zones/{zone_id}/dns_records/{dns_record_id}` (`dns-records-for-a-zone-dns-record-details`), so it can validate against the record's **current** type, then sends `PATCH /zones/{zone_id}/dns_records/{dns_record_id}` (`dns-records-for-a-zone-patch-dns-record`) with **only the fields you named**:
+
+```jsonc
+{"zone": "example.com", "record_id": "ffeedd…", "content": "my-site-2.pages.dev", "confirm": true}
+// PATCH body actually sent: {"content": "my-site-2.pages.dev"}
+```
+
+- A field you leave out keeps its current value. TTL, the proxy flag and an MX priority are never reset by accident, which is why the body is built from the arguments rather than from the whole record.
+- `changed` in the result lists the fields that were sent.
+- Every rule from `dns_record_create` applies: the type list, `@`/label/full-name rules, IPv4 for A, IPv6 for AAAA, a hostname for CNAME/NS/PTR/MX, the TTL range, proxy on A/AAAA/CNAME only, and priority on MX. A request with a bad value is refused before the PATCH; the read is the only call made.
+- Changing `type` without a new `content` validates the existing value against the new type instead of sending it blind; changing the type to MX requires `priority`, just as creating an MX does.
+- A record whose type is not one of the seven (SRV, CAA, HTTPS, …) is refused by name unless you pass a supported `type`; this tool does not invent a `data` map.
+- `confirm: true` is required: the record starts answering with the new value once Cloudflare applies it. Repeating the same call is idempotent — the same PATCH leaves the same state.
+- The result's `warning` reminds you that a Pages hostname becomes `active` only after Cloudflare issues its certificate.
+
 ## Deleting a record
 
 `dns_record_delete {zone, record_id, confirm: true}` calls `DELETE /zones/{zone_id}/dns_records/{dns_record_id}` (`dns-records-for-a-zone-delete-dns-record`).
@@ -138,17 +157,19 @@ Creating needs no `confirm`: it adds a record and replaces nothing. Cloudflare r
 The **DNS** tab lists the zones the token can read, lets you pick one, and shows its records with type, name, content, TTL and proxy state.
 
 - **add record** posts type, name, content, TTL and the proxied flag; the type list is the seven this client creates.
+- **edit** opens a form prefilled with the record's type, name, content, TTL, priority and proxy flag; **save changes** asks for confirmation and reports the new values. A structured record (SRV, CAA, …) shows why the form cannot change it instead of pretending it can.
 - **delete** asks for confirmation, then calls the route with `?confirm=true`.
-- A token needs `dns:read` to open the tab and `dns:write` to add or delete. Neither route ever renders the API token or the account id.
+- A token needs `dns:read` to open the tab and `dns:write` to add, edit or delete. No route ever renders the API token or the account id.
 
 | Method | Path | Scope |
 | --- | --- | --- |
 | GET | `/api/dns/zones` | `dns:read` |
 | GET | `/api/dns/zones/{zone}/records?name=&type=&limit=` | `dns:read` |
 | POST | `/api/dns/zones/{zone}/records` | `dns:write` |
+| PATCH | `/api/dns/zones/{zone}/records/{id}` | `dns:write` |
 | DELETE | `/api/dns/zones/{zone}/records/{id}?confirm=true` | `dns:write` |
 
-`POST` takes `{type, name, content, ttl?, proxied?, priority?, comment?}` and answers with the record Cloudflare stored. The delete route answers `400` without `?confirm=true`, before any Cloudflare call.
+`POST` takes `{type, name, content, ttl?, proxied?, priority?, comment?}` and answers with the record Cloudflare stored. `PATCH` takes the same fields, all optional, plus `confirm: true`, and answers `{zone, updated: true, record, changed, warning}`. The PATCH and DELETE routes answer `400` without their confirmation field, before any Cloudflare write.
 
 ## Errors
 
@@ -164,6 +185,9 @@ The **DNS** tab lists the zones the token can read, lets you pick one, and shows
 | `An MX record needs priority…` | Add `priority` (0–65535) |
 | `Only A, AAAA and CNAME records can be proxied…` | Leave `proxied` off for the other types |
 | `ttl must be 1 … or between 60 and 86400` | Use 1 for automatic |
+| `Nothing to update…` | Pass at least one of type, name, content, ttl, proxied, priority or comment |
+| `Changing a record to MX needs priority…` | Add `priority` (0–65535) with the new type |
+| `"…" is a SRV record, and this tool edits A, AAAA, CNAME, TXT, MX, NS, PTR` | Change the type to one of those and pass its content, or edit the record in the dashboard |
 | `"…" is not a DNS record id` | Copy the id from `dns_records` |
 | `Cloudflare answered 400 … 81044: Record not found` | Delete answers `alreadyGone` on a `404`; another `400` is Cloudflare's own rule, read its message |
 
@@ -177,17 +201,19 @@ No Cloudflare account is available to this repository, so no live record, certif
 - `dns_record_create` completes `docs` to `docs.example.com`, lowercases a CNAME target, creates `@` at the zone apex, sends `ttl: 1` and omits `proxied` when it was not asked for;
 - the SRV/data-map type, a non-IPv4 A record, an MX without priority, a proxied TXT record, a TTL of 30 and a name outside the zone are each refused **before any request** — the fake API's call count proves it;
 - `dns_record_delete` refuses without `confirm: true` before any request, deletes by id with the zone resolved from either a name or an id, and reports `alreadyGone` on a second call;
+- `dns_record_update` refuses without `confirm: true` before any write, sends `PATCH` to `/zones/{zone_id}/dns_records/{record_id}` with only the fields it was given (a content change does not carry name, type or TTL), completes a label to a full name and sends `ttl`/`proxied`, and reports them in `changed`;
+- an A type with a non-IPv4 value, a TTL of 30, an MX type change without priority, a proxy flag on an existing TXT record, a call with no field to change and an unknown record id are each refused or answered without a `PATCH` — the fake API's method count proves it, and the unknown id carries Cloudflare's `404`/`81044`;
 - the token never appears in a result;
-- the console's DNS tab and its four routes work over HTTP, the delete route answers `400` without `?confirm=true`, and a token minted with only `dns:read` can read records but gets `403` on a create.
+- the console's DNS tab (including its edit form) and its five routes work over HTTP, the update and delete routes answer `400` without their confirmation, and a token minted with only `dns:read` can read records but gets `403` on a create, an update and a delete.
 
 The request shapes follow Cloudflare's OpenAPI operations `zones-get`, `zones-zone-details`, `dns-records-for-a-zone-list-dns-records`, `dns-records-for-a-zone-create-dns-record` and `dns-records-for-a-zone-delete-dns-record`, including `per_page` limits (50 for zones, 1–5 000 000 for records, of which this client asks 100) and the `content`/`priority` fields on create.
 
-Not shown here: DNS propagation, a real certificate entering `active`, or the effect of a record on live traffic. Point a test domain at a zone, run `dns_record_create`, and read it back with `dig` if those matter.
+Not shown here: DNS propagation, a real certificate entering `active`, or the effect of a created or changed record on live traffic. Point a test domain at a zone, run `dns_record_create` or `dns_record_update`, and read it back with `dig` if those matter.
 
 ## Limits
 
 - **No zone lifecycle.** Creating a zone, changing nameservers, activation and DNSSEC belong to the Cloudflare dashboard and the registrar; these tools assume an active zone.
-- **No bulk edits.** One record per call. There is no batch, no zone import and no update-in-place: to change a value, delete the record and create it again with the same name, or edit it in the dashboard.
+- **No bulk edits.** There is no batch and no zone import. A record is changed in place with `dns_record_update`, but only for the seven content types; a structured record belongs in the Cloudflare dashboard.
 - **No structured record types.** SRV, CAA, HTTPS, SVCB, TLSA and the other `data`-map records are read-only here; create them in the Cloudflare dashboard.
 - **No propagation or certificate wait.** `dns_record_create` returns when Cloudflare has stored the record. Whether resolvers see it, and whether a Pages certificate has been issued, is answered by `dns_records` and `pages_domains` a moment later.
 - **The token is the limit.** It can only see and change the zones its permissions allow, on the account id it is paired with.
