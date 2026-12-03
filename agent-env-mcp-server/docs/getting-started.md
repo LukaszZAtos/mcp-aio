@@ -20,7 +20,7 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (84 files, ~154 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
+`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (113 files, ~215 kB): `dist/`, `docs/`, `README.md`, `LICENSE`, `mcp.example.json`.
 
 ## 3. Install it in a clean folder
 
@@ -56,7 +56,7 @@ Expected: `agent-env 0.1.0`, the usage text, a `--check` report naming the brows
 
 ```sh
 cd agent-env-mcp-server
-npm test        # build + 179 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge, imports and the first-run path
+npm test        # build + 183 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge, imports and the first-run path
 ```
 
 `npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
@@ -82,7 +82,9 @@ agent-env console 0.1.0
   token      aenv_1a2b3c4d_5e6f…
 ```
 
-The console reads the same files the MCP server writes, so it works while a session is running: overview, live traces, analysis, handovers, tokens, memory and skills. `--port 5000` moves it, `--host 0.0.0.0` exposes it (only behind your own proxy), and it lays out down to a phone-width window. Details: [Dashboard](dashboard.md).
+The console reads the same files the MCP server writes, so it works while a session is running: overview, live traces, analysis, handovers, tokens, memory, skills and sources. `--port 5000` moves it, `--host 0.0.0.0` exposes it (only behind your own proxy), and it lays out down to a phone-width window. Details: [Dashboard](dashboard.md).
+
+The **Sources** tab lists the skill and tool catalogs and can browse one and import a skill without an agent: press **browse** on `anthropics-skills`, then **import** next to a skill. That is the same path as the `skill_browse` and `skill_import` tools, and the imported folder records its `source` and `source_url`. Importing from the console needs an `admin` token; a scoped agent token can read a listing but not write to the library.
 
 ## 6. Point it at your project
 

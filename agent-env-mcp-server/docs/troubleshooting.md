@@ -180,6 +180,7 @@ That is the report, not a failure: `result ok` means every tool in `AGENT_ENV_RE
 | `No skill "…"` | Browse first: names come from the SKILL.md frontmatter, not from folder names. |
 | `"pdf" exists in 2 sources` | Pass `source`; the defaults overlap because skills.sh indexes the public repositories. |
 | `No folder named "…" with a SKILL.md` | A skills.sh entry whose repository does not keep the skill in a folder of that name. Add the repository as `github` with an explicit `path`. |
+| `403` when importing from the console | Importing writes into the skill library, so it needs an `admin` token; a scoped agent token can browse but not import. |
 
 A cached listing keeps answering while a source is down; `refresh: true` forces a live read, and `source_remove` clears the cache for that source.
 

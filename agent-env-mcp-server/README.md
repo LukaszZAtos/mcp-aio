@@ -61,6 +61,7 @@ Copy the `token` line into the page's Connect form; it stays in that tab's `sess
 | Tokens | who holds a token, what it may do, when it was last used — and a form to mint or revoke |
 | Apps | Docker engine state and every hosted app: status, URL, image, ports, logs, start/stop/remove |
 | Memory / Skills | the library, with delete |
+| Sources | the skill and tool catalogs, with a panel that browses a source and imports a skill without an agent |
 
 The same data is a JSON API, so a script or another agent can use it:
 
@@ -124,7 +125,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 179 end-to-end checks over stdio and HTTP
+npm test              # build + 183 end-to-end checks over stdio and HTTP
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
 ```

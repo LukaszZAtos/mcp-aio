@@ -49,7 +49,7 @@ The console reads the files directly, so it shows the state of a session that is
 | Apps | the Docker engine (ready, or the error and the fix) and every hosted app with status, URL, image, ports | read logs, start/stop, remove |
 | Memory | all notes with tags, size, preview, author and the agents that contributed | read, delete |
 | Skills | the library with descriptions, file counts, the agents that wrote and revised each skill, and which ones were imported | read instructions, delete |
-| Sources | the source registry: kind, target, folder, cached entry count, age of the listing and the last error | — (browsing and importing are agent tools) |
+| Sources | the source registry: kind, target, cached entry count, age of the listing and the last error, plus a catalog panel | browse a source and import a skill with its files and provenance (`admin` needed to import) |
 
 ## Tokens
 
@@ -156,6 +156,8 @@ Everything the page does is a JSON call, so the same operations work from a scri
 | DELETE | `/api/memory/{key}` | `admin` | delete |
 | GET | `/api/skills`, `/api/skills/{slug}` | `memory:read` | list, read |
 | GET | `/api/sources` | `memory:read` | source registry with cached listing age and last error |
+| POST | `/api/sources/{id}/browse` | `memory:read` | read a source's catalog (and cache it); body `{query, refresh}` |
+| POST | `/api/sources/{id}/import` | `admin` | import one skill with its files and provenance; body `{name, path, overwrite}` |
 | DELETE | `/api/skills/{slug}` | `admin` | delete |
 | GET | `/api/apps` | `apps:read` | engine state and hosted apps with live status |
 | GET | `/api/apps/{name}/logs?tail=` | `apps:read` | container output |

@@ -111,6 +111,16 @@ Pass source to choose one.
 
 Which is what happens with the defaults, because skills.sh indexes the public repositories. Pass `source` — or `path` when one repository holds two skills with the same name.
 
+## From the dashboard
+
+The **Sources** tab does the same two steps with a mouse, against the same HTTP API the tools use:
+
+1. Open **Sources**. The table lists every source with its kind, target and the age of its cached listing.
+2. Press **browse** on a source. GitHub, git and URL sources list everything they hold; `skills.sh` needs a search term in the box above the table.
+3. Filter the listing, then press **import** next to a skill. The panel shows the status, `source`, `source_url` and the files that came with it, and **open in Skills** jumps to the new folder.
+
+The panel is a thin client for `POST /api/sources/{id}/browse` and `POST /api/sources/{id}/import`. Browsing needs `memory:read` (it caches the listing), importing needs `admin` - an agent token can read the catalog but not write to the skill library.
+
 ## Keep them up to date
 
 `skill_sync` is the "pull the latest" call. It is safe to repeat:
@@ -188,7 +198,7 @@ source_url: https://github.com/anthropics/skills/tree/main/skills/pdf
 ---
 ```
 
-- `skill_list` and `skill_read` return `source` and `sourceUrl`, so the library always says which skills are local and which came from outside.
+- `skill_list`, `skill_read` and the Skills tab return `source` and `sourceUrl`, so the library always says which skills are local and which came from outside.
 - Re-importing the same skill from the same provenance updates it without a flag; that is what makes `skill_sync` a pull.
 - A local skill, or one from a different source, needs `overwrite: true`. A local edit is never replaced by a routine sync.
 - `source_remove` forgets the source and its cached listing; the skills it brought stay, because they are ordinary skill folders now.
