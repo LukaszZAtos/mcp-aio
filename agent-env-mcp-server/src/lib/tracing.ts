@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
+import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
 import { redactText, redactToolResult } from './redact.js'
 import { describeError } from './result.js'
@@ -33,13 +34,22 @@ interface PatchableServer {
  * recorded without touching the tool modules: name, duration, status and a
  * redacted argument summary. A tracing failure must never fail a tool call.
  */
-export function installToolTracing(server: McpServer, traces: TraceStore, sessionId: string, agent: string): void {
+export function installToolTracing(
+  server: McpServer,
+  traces: TraceStore,
+  sessionId: string,
+  agent: string,
+  secrets?: SecretStore,
+): void {
   const target = server as unknown as PatchableServer
   const original = target.registerTool.bind(server)
   target.registerTool = (name, config, handler) => {
     const traced = async (...callArgs: unknown[]) => {
       const startedAt = Date.now()
       try {
+        // A secret another process stored while this one runs must still be
+        // filtered here, before the handler can echo it back.
+        await secrets?.refreshRedactionIfChanged()
         // Every tool result leaves through the redaction filter: a secret echoed
         // by a test server, a shell command or a page cannot reach the transcript.
         const result = redactToolResult((await handler(...callArgs)) as { isError?: boolean; content?: unknown } | undefined)

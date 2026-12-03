@@ -86,13 +86,15 @@ What it does not do: it does not sandbox the image, scan it, pin digests, or lim
 
 **The value only exists in the process, and only in the request.** `http_request` takes `{{secret:name}}` in a header value or in the body, resolves it inside this process, sends the request, and returns the answer with the value replaced by `«redacted:name»`. An unknown name is an error that lists the stored names — never a silent empty string, because an unauthenticated request that looks successful is the worse failure.
 
-One filter does the redaction for every surface: MCP tool results, the JSONL trace log (arguments, errors and metadata are filtered before they are written), the server's stderr, and every dashboard API response (`sendJson`/`sendText` redact the serialised body). A secret echoed by a test server, printed by `sandbox_exec`, quoted in a page, or pasted into a trace note comes out as `«redacted:name»`. Values shorter than four characters are not registered for redaction — that is the practical floor of substring matching, so do not store a one-character secret and expect it to be hidden.
+One filter does the redaction for every surface: MCP tool results, the JSONL trace log (arguments, errors and metadata are filtered before they are written), the server's stderr, and every dashboard API response (`sendJson`/`sendText` redact the serialised body). A secret echoed by a test server, printed by `sandbox_exec`, quoted in a page, or pasted into a trace note comes out as `«redacted:name»`.
+
+That is a guarantee, not a best effort, because the store will not accept a value the filter cannot vouch for. `secret_set` refuses anything shorter than **8 characters** with an error that names the minimum, and the store and the filter read the same constant (`MIN_SECRET_LENGTH` in `src/lib/redact.ts`), so the two cannot drift apart. Eight is chosen from both ends: a match must be meaningful rather than a coincidence in ordinary prose, and no real credential is that short — a GitHub token is 40 characters, a Stripe key 32, an OpenAI key 51 and up. A store written before this rule may still hold a shorter value; the filter registers every stored value regardless of length, so the old one is still redacted and still usable, and only a new value is refused.
 
 What this does not do:
 
 - It does not stop an agent from writing a value into a file it controls: `fs_write` and `memory_set` store what they are given. The filter protects what the tools *return*, not what you choose to persist. Hand secrets to `secret_set`, not to a note.
 - It does not cover other processes. A second program reading `secrets.json` needs the key file too, but it can read both if it runs as you.
-- It does not redact from memory it never had: a secret added by another process while this one runs is picked up on the next store write or restart.
+- It does not redact from memory it never had *yet*: a secret added by another process while this one runs is picked up on this process's next tool call or dashboard request, which is the first moment it could appear in an answer. Nothing is ever served between those two points with a stale registry.
 - `AGENT_ENV_SECRET_KEY` is visible in the process environment (`/proc/<pid>/environ`, `--print-config` prints `[set]`, not the value). Use the generated key file unless a container needs the key injected.
 
 ## What is not guaranteed

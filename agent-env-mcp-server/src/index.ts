@@ -412,7 +412,7 @@ async function serveMcp(): Promise<void> {
   const server = new McpServer({ name: config.name, version: config.version }, { instructions: MANUAL_SUMMARY })
 
   // Install before registering: every tool call of every session lands in the trace log.
-  installToolTracing(server, traces, sessionId, agent)
+  installToolTracing(server, traces, sessionId, agent, secrets)
   traces.record({
     sessionId,
     agent,

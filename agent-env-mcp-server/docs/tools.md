@@ -832,11 +832,13 @@ R: no · D: no · I: no · O: no
 | Argument | Type | Required | Default |
 | --- | --- | --- | --- |
 | `name` | string 1–64, lowercase identifier | yes | |
-| `value` | string 1–20000 | yes | |
+| `value` | string 8–20000 | yes | |
 | `description` | string ≤500 | no | empty |
 | `overwrite` | boolean | no | `false` |
 
 Returns `{status: "created" | "updated", name, length, description, createdAt, updatedAt, keySource}` — no value, ever. Replacing an existing name without `overwrite: true` fails and reports the stored length and update time, so an overwrite cannot happen by accident.
+
+A value shorter than 8 characters is refused with an error naming the minimum. The store and the redaction filter share one constant, so every stored value is one the filter replaces; a store written before this rule keeps its short values usable and redacted, but a new one has to meet it.
 
 Names are `a-z`, `0-9`, `.`, `-` and `_`, up to 64 characters, e.g. `github-token`, `stripe.test_key`. The file is written under a lock, so two agents storing at once both land.
 
@@ -867,3 +869,4 @@ Returns `{removed: true, name, description, length}`. The file is rewritten, the
 - Key: `AGENT_ENV_SECRET_KEY` when set, otherwise a generated `<secrets file>.key` (mode `0600`) created once. The key is never written into the store, so a copy of the store alone reveals nothing.
 - The key derivation is `scrypt(keyMaterial, "agent-env/secrets/v1", 32)`.
 - Losing the key means the values are gone; there is no recovery path and no backdoor.
+- Minimum value length: 8 characters (`MIN_SECRET_LENGTH`, shared with the filter).

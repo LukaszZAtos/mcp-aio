@@ -12,7 +12,7 @@ import type { AppStore } from '../store/apps.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
-import { SecretNameError, type SecretStore } from '../store/secrets.js'
+import { SecretNameError, SecretValueError, type SecretStore } from '../store/secrets.js'
 import type { SourceStore } from '../store/sources.js'
 import { TASK_STATUSES, type TaskStatus, type TaskStore } from '../store/tasks.js'
 import { hasScope, type Scope, type TokenRecord, type TokenStore } from '../store/tokens.js'
@@ -289,6 +289,10 @@ export async function startUi(context: UiContext, options: { host: string; port:
     if (!path.startsWith('/api/')) {
       throw new HttpError(404, `No route for ${method} ${path}.`)
     }
+
+    // An agent may have stored a secret since the last request; this process
+    // must know every stored value before it renders a single response.
+    await context.secrets.refreshRedactionIfChanged()
 
     const record = await authenticate(req)
     if (!record) {
@@ -757,7 +761,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
             keySource: context.secrets.keySource,
           })
         } catch (error) {
-          if (error instanceof SecretNameError) throw new HttpError(400, error.message)
+          if (error instanceof SecretNameError || error instanceof SecretValueError) throw new HttpError(400, error.message)
           const message = describeError(error)
           throw new HttpError(/already exists/.test(message) ? 409 : 500, message)
         }

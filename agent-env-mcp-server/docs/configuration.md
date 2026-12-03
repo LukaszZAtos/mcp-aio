@@ -13,7 +13,7 @@ Everything is an environment variable. Nothing else is read: no config file, no 
 | `AGENT_ENV_TRACES_DIR` | `$AGENT_ENV_HOME/traces` | path | Trace log directory (`events.jsonl`). |
 | `AGENT_ENV_HANDOVERS_DIR` | `$AGENT_ENV_HOME/handovers` | path | One JSON handover per session. |
 | `AGENT_ENV_TASKS_FILE` | `$AGENT_ENV_HOME/tasks.json` | path | The shared task plan read and written by `task_*`, the console and the briefing. |
-| `AGENT_ENV_SECRETS_FILE` | `$AGENT_ENV_HOME/secrets.json` | path | Encrypted secrets (AES-256-GCM), mode `0600`. The key file sits beside it as `<file>.key`, never inside it. |
+| `AGENT_ENV_SECRETS_FILE` | `$AGENT_ENV_HOME/secrets.json` | path | Encrypted secrets (AES-256-GCM), mode `0600`. The key file sits beside it as `<file>.key`, never inside it. Values must be at least 8 characters — the minimum the redaction filter is trusted to catch; see [Security](security.md#secrets-and-authenticated-requests). |
 | `AGENT_ENV_SECRET_KEY` | unset | string | Key material for the secret store, for containers and CI. Unset means a key generated once at `<secrets file>.key` (mode `0600`). Losing it makes stored secrets unrecoverable; `--print-config` shows `[set]`. |
 | `AGENT_ENV_TOKENS_FILE` | `$AGENT_ENV_HOME/tokens.json` | path | Token metadata; only SHA-256 hashes are stored. |
 | `AGENT_ENV_TRACE_RETENTION` | `5000` | 100–100000 | How many trace events are kept; older ones are dropped on the next read. |

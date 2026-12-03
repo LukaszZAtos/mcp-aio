@@ -2,7 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { describeError, fail, okJson } from '../lib/result.js'
-import { SecretNameError, SecretStore, validateSecretName } from '../store/secrets.js'
+import { MIN_SECRET_LENGTH } from '../lib/redact.js'
+import { SecretNameError, SecretStore, SecretValueError, validateSecretName } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
 import type { TraceContext } from './telemetry.js'
 
@@ -15,7 +16,7 @@ export function registerSecretTools(server: McpServer, secrets: SecretStore, tra
 
 Args:
   - name (string): lowercase identifier, e.g. "github-token" or "stripe.test_key" (a-z, 0-9, dot, dash, underscore; up to 64).
-  - value (string): the secret itself, up to 20000 characters. It is never returned, listed, traced or logged.
+  - value (string): the secret itself, at least ${MIN_SECRET_LENGTH} and at most 20000 characters. It is never returned, listed, traced or logged. A shorter value is refused with an error naming the minimum: nothing shorter can be redacted reliably.
   - description (string): what it is for, so the next session knows what "stripe.test_key" means.
   - overwrite (boolean): default false. Replacing an existing name must be explicit; without it the call fails and names the existing length and update time.
 
@@ -60,6 +61,7 @@ Choice: encrypt, do not trust 0600 alone. A backup, a shared home or a copied fo
         })
       } catch (error) {
         if (error instanceof SecretNameError) return fail(error.message, 'Example: secret_set {name: "github-token", value: "…"}')
+        if (error instanceof SecretValueError) return fail(error.message, `Real API tokens are far longer; the minimum is ${MIN_SECRET_LENGTH} characters.`)
         return fail(describeError(error))
       }
     },

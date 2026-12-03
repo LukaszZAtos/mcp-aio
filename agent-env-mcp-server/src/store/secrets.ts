@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
-import { setRedactionSecrets } from '../lib/redact.js'
+import { MIN_SECRET_LENGTH, setRedactionSecrets } from '../lib/redact.js'
 
 /**
  * Secrets at rest. Values are AES-256-GCM ciphertext; the key comes from
@@ -52,6 +52,8 @@ export interface SetSecretInput {
 
 export class SecretNameError extends Error {}
 
+export class SecretValueError extends Error {}
+
 export function validateSecretName(name: string): string {
   const trimmed = name.trim().toLowerCase()
   if (!NAME_PATTERN.test(trimmed)) {
@@ -76,6 +78,7 @@ function meta(record: SecretRecord): SecretMeta {
 export class SecretStore {
   private readonly keyFile: string
   private key: Buffer | null = null
+  private signature: string | null = null
 
   constructor(
     private readonly file: string,
@@ -180,8 +183,30 @@ export class SecretStore {
     await chmod(dirname(this.file), 0o700).catch(() => undefined)
   }
 
+  /** A cheap fingerprint of the store, so a reader can tell it changed. */
+  private async fileSignature(): Promise<string | null> {
+    try {
+      const info = await stat(this.file)
+      return `${info.mtimeMs}:${info.size}`
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Another process may have written the store since this one started: a key
+   * added by an agent, a key removed from the console. Every surface that
+   * filters text calls this first, so the registry is never older than the
+   * last request or tool call — a value stored elsewhere cannot leak here.
+   */
+  async refreshRedactionIfChanged(): Promise<void> {
+    if ((await this.fileSignature()) === this.signature) return
+    await this.refreshRedaction()
+  }
+
   /** Feeds the in-process redaction filter: names and values, never written anywhere. */
   async refreshRedaction(): Promise<void> {
+    this.signature = await this.fileSignature()
     const records = await this.read()
     const entries: { name: string; value: string }[] = []
     for (const record of records) {
@@ -207,6 +232,12 @@ export class SecretStore {
     return (await this.read()).map(meta)
   }
 
+  /**
+   * A value stored before the minimum length existed is still returned and
+   * still redacted: the filter registers every stored value regardless of its
+   * length, so an old short secret can be used without leaking, and the next
+   * write of that name has to meet the current minimum.
+   */
   async get(name: string): Promise<string | null> {
     const wanted = name.trim().toLowerCase()
     const record = (await this.read()).find((item) => item.name === wanted)
@@ -217,8 +248,13 @@ export class SecretStore {
   async set(input: SetSecretInput): Promise<{ status: 'created' | 'updated'; secret: SecretMeta; previousDescription: string | null }> {
     const name = validateSecretName(input.name)
     const value = input.value
-    if (!value) throw new Error('A secret needs a value.')
-    if (value.length > 20_000) throw new Error('A secret value is limited to 20000 characters.')
+    if (!value) throw new SecretValueError('A secret needs a value.')
+    if (value.length < MIN_SECRET_LENGTH) {
+      throw new SecretValueError(
+        `A secret value must be at least ${MIN_SECRET_LENGTH} characters; "${name}" would be ${value.length}. Shorter values cannot be redacted reliably, so the store refuses them.`,
+      )
+    }
+    if (value.length > 20_000) throw new SecretValueError('A secret value is limited to 20000 characters.')
     await ensureDir(dirname(this.file))
     await this.loadKey()
     return withLock(join(dirname(this.file), '.locks'), 'secrets', async () => {

@@ -1336,6 +1336,66 @@ async function secretChecks() {
     const badName = await alt.call('secret_set', { name: 'Echo Token!', value: 'irrelevant' })
     check('a bad secret name is refused with the rule', badName.isError && /lowercase/.test(badName.text), badName.text.slice(0, 250))
 
+    const tooShort = await alt.call('secret_set', { name: 'short-token', value: '1234567' })
+    check(
+      'a value below the minimum is refused with the minimum in the message',
+      tooShort.isError && tooShort.text.includes('at least 8') && tooShort.text.includes('7') && !tooShort.text.includes('«redacted'),
+      tooShort.text.slice(0, 300),
+    )
+    const afterRefusal = await alt.call('secret_list')
+    check(
+      'a refused value stores nothing',
+      afterRefusal.json?.count === 1 && !afterRefusal.text.includes('short-token') && !afterRefusal.text.includes('1234567'),
+      afterRefusal.text.slice(0, 250),
+    )
+
+    const edgeValue = 'Edge8Key'
+    const edge = await alt.call('secret_set', { name: 'edge-token', value: edgeValue, description: 'exactly at the minimum' })
+    check(
+      'a value exactly at the minimum length is accepted and not echoed',
+      !edge.isError && edge.json?.status === 'created' && edge.json?.length === 8 && !edge.text.includes(edgeValue),
+      edge.text.slice(0, 250),
+    )
+    const edgeRequest = await alt.call('http_request', {
+      url: `${echo.base}/echo`,
+      headers: { authorization: `Bearer {{secret:edge-token}}`, 'x-min': '1' },
+      body: 'key={{secret:edge-token}}',
+    })
+    check(
+      'a minimum-length secret reaches the server as the real value',
+      echo.state.headers?.authorization === `Bearer ${edgeValue}` && echo.state.body.includes(edgeValue),
+      JSON.stringify({ auth: echo.state.headers?.authorization, body: echo.state.body }).slice(0, 250),
+    )
+    check(
+      'a minimum-length secret is redacted in the tool result',
+      !edgeRequest.isError && !edgeRequest.text.includes(edgeValue) && edgeRequest.text.includes('«redacted:edge-token»') && edgeRequest.json?.secrets?.includes('edge-token'),
+      edgeRequest.text.slice(0, 400),
+    )
+    const edgeListed = await alt.call('secret_list')
+    check(
+      'secret_list shows the minimum-length secret by name and length only',
+      edgeListed.json?.count === 2 && edgeListed.text.includes('edge-token') && !edgeListed.text.includes(edgeValue),
+      edgeListed.text.slice(0, 300),
+    )
+
+    const edgeShell = await alt.call('sandbox_exec', { command: `printf '%s' '${edgeValue}'` })
+    check(
+      'a minimum-length value printed by a shell is redacted in the result',
+      !edgeShell.isError && !edgeShell.text.includes(edgeValue) && edgeShell.text.includes('«redacted:edge-token»'),
+      edgeShell.text.slice(0, 300),
+    )
+
+    // An older store may hold a value the current rule would refuse: the filter
+    // registers every stored value, so it is still replaced rather than leaked.
+    const redactModule = await import(new URL('../dist/lib/redact.js', import.meta.url).href)
+    redactModule.setRedactionSecrets([{ name: 'legacy', value: 'ab' }])
+    const legacyText = redactModule.redactText('value ab and abba')
+    check(
+      'the filter replaces a legacy value shorter than the minimum',
+      legacyText === 'value «redacted:legacy» and «redacted:legacy»ba',
+      legacyText,
+    )
+
     const request = await alt.call('http_request', {
       url: `${echo.base}/echo`,
       headers: { authorization: `Bearer {{secret:echo-token}}`, 'x-plain': 'kept' },
@@ -1377,6 +1437,11 @@ async function secretChecks() {
     check(
       'the trace log never contains the value',
       !traceFile.includes(value) && traceFile.includes('«redacted:echo-token»'),
+      traceFile.slice(-400),
+    )
+    check(
+      'the trace log redacts the minimum-length value too',
+      !traceFile.includes(edgeValue) && traceFile.includes('«redacted:edge-token»'),
       traceFile.slice(-400),
     )
 
@@ -1648,6 +1713,70 @@ async function dashboardChecks() {
     'the traces API shows a redaction marker, not the value',
     tracesWithSecretText.includes('«redacted:ui-token»') && !tracesWithSecretText.includes(secretValue),
     tracesWithSecretText.slice(0, 300),
+  )
+
+  const minValue = 'Zx9Qw2Er'
+  const minSecret = await fetch(`${base}/api/secrets`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ name: 'api-min', value: minValue, description: 'exactly eight characters' }),
+  })
+  const minSecretJson = await minSecret.json()
+  check(
+    'the API accepts a value at the minimum length without echoing it',
+    minSecret.status === 201 && minSecretJson.length === 8 && !JSON.stringify(minSecretJson).includes(minValue),
+    JSON.stringify(minSecretJson).slice(0, 250),
+  )
+
+  const tooShortApi = await fetch(`${base}/api/secrets`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ name: 'api-short', value: 'abc123' }),
+  })
+  const tooShortApiText = await tooShortApi.text()
+  check(
+    'the API refuses a value below the minimum with the rule',
+    tooShortApi.status === 400 && /at least 8/.test(tooShortApiText) && !tooShortApiText.includes('abc123'),
+    `${tooShortApi.status} ${tooShortApiText.slice(0, 250)}`,
+  )
+
+  const postedMinTrace = await fetch(`${base}/api/traces`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ sessionId: 's_secrets', name: 'min-check', status: 'ok', note: minValue }),
+  })
+  check('a trace carrying the minimum-length value can be posted', postedMinTrace.status === 201, String(postedMinTrace.status))
+  const minTracesText = await (await fetch(`${base}/api/traces?limit=50`, { headers: adminHeaders })).text()
+  check(
+    'the traces API redacts a minimum-length value',
+    minTracesText.includes('«redacted:api-min»') && !minTracesText.includes(minValue),
+    minTracesText.slice(0, 300),
+  )
+  const minListed = await (await fetch(`${base}/api/secrets`, { headers: secretReaderHeaders })).text()
+  check(
+    'the secrets API lists the minimum-length secret without its value',
+    minListed.includes('api-min') && minListed.includes('exactly eight characters') && !minListed.includes(minValue),
+    minListed.slice(0, 300),
+  )
+  const deletedMin = await fetch(`${base}/api/secrets/api-min`, { method: 'DELETE', headers: adminHeaders })
+  check('the minimum-length secret can be deleted from the console', deletedMin.status === 200, String(deletedMin.status))
+
+  // A secret stored by another process after this server booted: the registry
+  // has to pick it up, or the note posted below would come back in the clear.
+  const externalValue = 'Ext3rnal9'
+  const external = await openAlt({ AGENT_ENV_HOME: home })
+  const externalCreated = await external.call('secret_set', { name: 'external-token', value: externalValue, description: 'stored by another process' })
+  await external.close()
+  const postedExternalTrace = await fetch(`${base}/api/traces`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ sessionId: 's_secrets', name: 'external-check', status: 'ok', note: externalValue }),
+  })
+  const externalTracesText = await (await fetch(`${base}/api/traces?limit=50`, { headers: adminHeaders })).text()
+  check(
+    'a secret stored by another process is redacted by the running console',
+    !externalCreated.isError && postedExternalTrace.status === 201 && externalTracesText.includes('«redacted:external-token»') && !externalTracesText.includes(externalValue),
+    externalTracesText.slice(0, 300),
   )
 
   const deletedSecret = await fetch(`${base}/api/secrets/ui-token`, { method: 'DELETE', headers: adminHeaders })

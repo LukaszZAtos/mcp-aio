@@ -24,7 +24,7 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 | Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. Works without root — unpack the libraries, see [Browsing pages](docs/browser.md#running-without-root). |
 | Web | `web_fetch` | Read any page as text without a browser: title, text, absolute links, HTTP status. The cheap default for docs and APIs; `browser_open` is for pages that need JavaScript. |
 | Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. It survives the context window and shows up on the console's Tasks tab. |
-| Secrets | `secret_set`, `secret_list`, `secret_remove` | API keys encrypted with AES-256-GCM at rest, listed by name and length only. A value never enters a transcript, trace, log or API response. |
+| Secrets | `secret_set`, `secret_list`, `secret_remove` | API keys encrypted with AES-256-GCM at rest, listed by name and length only. Values are at least 8 characters, the shortest the redaction filter is trusted to catch, and a value never enters a transcript, trace, log or API response. |
 | HTTP | `http_request` | One request of any method with `{{secret:name}}` resolved in headers or body inside this process; the answer comes back with the value replaced by `«redacted:name»`. |
 | Environment | `env_overview`, `env_check` | "Where am I, what do I have, what are the limits" and "what can this machine actually run". |
 
@@ -131,7 +131,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 238 end-to-end checks over stdio and HTTP
+npm test              # build + 254 end-to-end checks over stdio and HTTP
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
 ```
@@ -262,7 +262,7 @@ You get `env_overview` → `memory_set` → `handover_save`; the notes land in `
 - **Path containment.** Every path argument is relative and resolved inside its root; absolute paths and `../` escapes are refused with an explicit error. Listing and search never follow symlinks.
 - **Atomic writes.** Notes, handovers, tokens and files are written to a temp sibling and renamed, so a crash cannot leave a half-written record.
 - **No environment leakage.** Commands get `PATH`, `HOME` (inside the sandbox), `TMPDIR`, `TERM`, `LANG`, `AGENT_ENV_*` and whatever you pass in `env`. Host tokens are not forwarded.
-- **Traces redact secrets.** Argument summaries replace anything whose key looks like a token, secret or password; tool output is never stored.
+- **Traces redact secrets.** Argument summaries replace anything whose key looks like a token, secret or password; tool output is never stored. Stored secret values are replaced with `«redacted:name»` in every tool result, trace, log line and API response, and the store refuses values shorter than 8 characters so no stored value can be one the filter misses.
 - **Dashboard tokens.** Secrets are stored as SHA-256 hashes, shown once, compared in constant time, and scoped per endpoint; the console binds to loopback by default.
 - **Timeouts and guards.** The whole process group is killed when `timeout_ms` runs out, and host-destroying commands are refused unless `AGENT_ENV_ALLOW_UNSAFE_COMMANDS=1`.
 - **The sandbox is a directory, not a container.** A command that deliberately walks the filesystem still can, within your user's permissions. Run the server as a user with only the access you want an agent to have.

@@ -14,6 +14,17 @@ export interface RedactionEntry {
   value: string
 }
 
+/**
+ * The shortest value the secret store accepts, shared by the store and the
+ * filter so the two cannot disagree. Redaction itself replaces any stored
+ * value whatever its length; the floor exists because a 3-character string is
+ * as likely to be a fragment of ordinary prose as a credential, so replacing
+ * it everywhere would corrupt every result while protecting nothing — no real
+ * API key is that short. Refusing it at write time is the only honest option:
+ * the alternative is a stored value the filter cannot be trusted to catch.
+ */
+export const MIN_SECRET_LENGTH = 8
+
 let patterns: { needle: string; replacement: string }[] = []
 let known: RedactionEntry[] = []
 
@@ -21,7 +32,7 @@ let known: RedactionEntry[] = []
 function rebuild(entries: RedactionEntry[]): void {
   const unique = new Map<string, string>()
   for (const entry of entries) {
-    if (!entry.value || entry.value.length < 4) continue
+    if (!entry.value) continue
     unique.set(entry.value, entry.name)
   }
   const sorted = [...unique.entries()].sort((a, b) => b[0].length - a[0].length)
@@ -39,9 +50,14 @@ function rebuild(entries: RedactionEntry[]): void {
   }
 }
 
-/** Called at boot and after every write to the secret store. */
+/**
+ * Called at boot and after every write to the secret store. Every value is
+ * registered, including one shorter than MIN_SECRET_LENGTH that an older store
+ * may still hold: a value the store would now refuse is still redacted rather
+ * than silently leaking.
+ */
 export function setRedactionSecrets(entries: RedactionEntry[]): void {
-  known = entries.filter((entry) => entry.value.length >= 4)
+  known = entries.filter((entry) => entry.value.length > 0)
   rebuild(known)
 }
 

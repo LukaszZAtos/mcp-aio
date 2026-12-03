@@ -34,7 +34,7 @@ Run \`env_overview\` to print the exact paths and limits for this installation.
 10. **Close the session with a handover.** \`handover_save\` with what is done, what is next and what is blocked. The next session starts from it instead of from scratch, and the dashboard shows which sessions never wrote one.
 11. **Read the traces when something feels slow.** \`trace_analyze\` turns the recorded calls into error rates, p95 latencies and the tools that account for the failures.
 12. **Keep the plan on disk.** \`task_add\` the steps of a multi-step job when you start, move them with \`task_update\` as you go (\`doing\`, then \`done\` only when verified), and read \`task_list\` when you resume somebody's work. The list outlives the context window and the console shows it.
-13. **Use a key you cannot see.** \`secret_set\` stores an API token encrypted and returns only its length; \`http_request\` sends a request with \`{{secret:name}}\` in a header or the body, resolved in this process. The value comes back as \`«redacted:name»\` everywhere, including in shell output and traces, so never paste a secret into a note or a command.
+13. **Use a key you cannot see.** \`secret_set\` stores an API token encrypted and returns only its length (values are at least 8 characters, the shortest the redaction filter is trusted to catch); \`http_request\` sends a request with \`{{secret:name}}\` in a header or the body, resolved in this process. The value comes back as \`«redacted:name»\` everywhere, including in shell output and traces, so never paste a secret into a note or a command.
 14. **Watch what your context costs.** Every tool result is measured; \`usage_report\` says how many estimated output tokens this session spent, which tool dominates, which calls repeated identical arguments, and what to shrink next. Pass \`budget_tokens\` to get a remaining budget and a warning at 80%.
 
 ## Memory keys
@@ -103,6 +103,7 @@ The sandbox is a directory, not a container. A command that deliberately walks t
 
 \`secret_set\`, \`secret_list\` and \`secret_remove\` keep API keys in \`AGENT_ENV_SECRETS_FILE\` (default \`$AGENT_ENV_HOME/secrets.json\`, mode 0600) as AES-256-GCM ciphertext. The key is \`AGENT_ENV_SECRET_KEY\` or a generated \`secrets.json.key\` beside the store, never inside it, so a copy of the store alone reveals nothing.
 
+- \`secret_set\` refuses a value shorter than 8 characters with an error naming the minimum: the store and the filter share one constant, so no stored value can be one the filter misses. An older store may still hold a shorter value, and that value stays redacted because every stored value is registered.
 - \`secret_list\` returns names, descriptions, lengths and ages. There is no tool, endpoint or console view that returns a value; that is deliberate, and no flag turns it off.
 - \`http_request\` resolves \`{{secret:name}}\` in header values and in the body, sends the request, and replaces the value with \`«redacted:name»\` in what it returns. An unknown name is a hard error that lists the stored names.
 - One filter covers every surface: tool results, the trace log, the server's stderr and the dashboard API. A value echoed by a server, printed by \`sandbox_exec\` or quoted in a page comes out redacted.
