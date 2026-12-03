@@ -92,7 +92,7 @@ A domain whose DNS is hosted somewhere else is **not** a zone here. The tool say
 
 Supported types are the ones whose value is a single `content` string: **A, AAAA, CNAME, TXT, MX, NS, PTR**. A type that needs a structured `data` map is refused here by name, before a request, with a pointer to the dashboard — better than a payload Cloudflare would reject.
 
-Everything that can be checked locally is checked before the request:
+Everything that can be checked locally is checked before any HTTP request:
 
 | Field | Rule |
 | --- | --- |
@@ -137,7 +137,7 @@ It reads the record first with `GET /zones/{zone_id}/dns_records/{dns_record_id}
 
 - A field you leave out keeps its current value. TTL, the proxy flag and an MX priority are never reset by accident, which is why the body is built from the arguments rather than from the whole record.
 - `changed` in the result lists the fields that were sent.
-- Every rule from `dns_record_create` applies: the type list, `@`/label/full-name rules, IPv4 for A, IPv6 for AAAA, a hostname for CNAME/NS/PTR/MX, the TTL range, proxy on A/AAAA/CNAME only, and priority on MX. A request with a bad value is refused before the PATCH; the read is the only call made.
+- Every rule from `dns_record_create` applies: the type list, `@`/label/full-name rules, IPv4 for A, IPv6 for AAAA, a hostname for CNAME/NS/PTR/MX, the TTL range, proxy on A/AAAA/CNAME only, and priority on MX. A bad value causes no HTTP request at all — not even the read. When the type changes without a new content, the record is read and the existing value validated against the new type before the PATCH.
 - Changing `type` without a new `content` validates the existing value against the new type instead of sending it blind; changing the type to MX requires `priority`, just as creating an MX does.
 - A record whose type is not one of the seven (SRV, CAA, HTTPS, …) is refused by name unless you pass a supported `type`; this tool does not invent a `data` map.
 - `confirm: true` is required: the record starts answering with the new value once Cloudflare applies it. Repeating the same call is idempotent — the same PATCH leaves the same state.
@@ -199,10 +199,10 @@ No Cloudflare account is available to this repository, so no live record, certif
 - `dns_records` accepts a zone name (with a scheme and trailing slash stripped) and a 32-character zone id, sends `type` and the **complete** name as filters, and reports `ttl`, `proxied`, `proxiable` and `priority`;
 - an unknown zone is refused with a sentence naming `dns_zones`, and no record request follows;
 - `dns_record_create` completes `docs` to `docs.example.com`, lowercases a CNAME target, creates `@` at the zone apex, sends `ttl: 1` and omits `proxied` when it was not asked for;
-- the SRV/data-map type, a non-IPv4 A record, an MX without priority, a proxied TXT record, a TTL of 30 and a name outside the zone are each refused **before any request** — the fake API's call count proves it;
+- the SRV/data-map type, a non-IPv4 A record, an MX without priority, a proxied TXT record, a TTL of 30 and a name outside the zone are each refused **before any HTTP request** — the fake API's call count proves it; a name outside the zone is refused right after the zone lookup, before any write;
 - `dns_record_delete` refuses without `confirm: true` before any request, deletes by id with the zone resolved from either a name or an id, and reports `alreadyGone` on a second call;
 - `dns_record_update` refuses without `confirm: true` before any write, sends `PATCH` to `/zones/{zone_id}/dns_records/{record_id}` with only the fields it was given (a content change does not carry name, type or TTL), completes a label to a full name and sends `ttl`/`proxied`, and reports them in `changed`;
-- an A type with a non-IPv4 value, a TTL of 30, an MX type change without priority, a proxy flag on an existing TXT record, a call with no field to change and an unknown record id are each refused or answered without a `PATCH` — the fake API's method count proves it, and the unknown id carries Cloudflare's `404`/`81044`;
+- an A type with a non-IPv4 value, a TTL of 30, an MX type change without priority, a proxy flag on an existing TXT record, a call with no field to change and an unknown record id are each refused **without any HTTP request** (a type change without content is validated against the existing value after the read) — the fake API's call count proves it, and the unknown id carries Cloudflare's `404`/`81044`;
 - the token never appears in a result;
 - the console's DNS tab (including its edit form) and its five routes work over HTTP, the update and delete routes answer `400` without their confirmation, and a token minted with only `dns:read` can read records but gets `403` on a create, an update and a delete.
 

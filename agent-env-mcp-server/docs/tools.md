@@ -816,7 +816,7 @@ Create one DNS record — most often the CNAME a Pages custom domain needs. R: n
 
 Returns `{zone, created: true, record, warning}` through `POST /zones/{zone_id}/dns_records` (`dns-records-for-a-zone-create-dns-record`). `warning` reminds that a Pages hostname is live only once `pages_domains` reports `active`.
 
-Every value that can be checked locally is checked **before** the request: the type list (a `data`-map type is refused by name), `@`/label/full-name rules, IPv4 for A, IPv6 for AAAA, a hostname for CNAME/NS/PTR/MX, the TTL rule, MX priority, and `proxied` only on A/AAAA/CNAME.
+Every value that can be checked locally is checked **before any HTTP request**: the type list (a `data`-map type is refused by name), `@`/label/full-name rules, IPv4 for A, IPv6 for AAAA, a hostname for CNAME/NS/PTR/MX, the TTL rule, MX priority, and `proxied` only on A/AAAA/CNAME.
 
 No confirmation: it creates and replaces nothing. Cloudflare's own rules (a CNAME beside an A/AAAA on the same name, a second CNAME, a shared NS) come back with their status and code.
 
@@ -841,7 +841,7 @@ Change a record that already exists. R: no · D: yes · I: yes · O: yes
 
 Reads the record with `GET …/dns_records/{id}` (so it validates against the record's current type), then sends `PATCH /zones/{zone_id}/dns_records/{dns_record_id}` (`dns-records-for-a-zone-patch-dns-record`) with **only the fields you named**. Returns `{zone, updated: true, record, changed, warning}`; `changed` lists what was sent, so an omitted TTL or proxy flag is visibly untouched.
 
-Every rule from `dns_record_create` applies before the PATCH: the type list, `@`/label/full-name rules, IPv4/IPv6/hostname content, the TTL range, proxy only on A/AAAA/CNAME, and priority when the type becomes MX. Changing type without content validates the existing value against the new type. A structured type this tool does not edit is refused by name unless a supported `type` is passed. Without `confirm: true`, and with no field to change, nothing is sent.
+Every rule from `dns_record_create` applies before any HTTP request: the type list, `@`/label/full-name rules, IPv4/IPv6/hostname content, the TTL range, proxy only on A/AAAA/CNAME, and priority when the type becomes MX. Changing type without content validates the existing value against the new type. A structured type this tool does not edit is refused by name unless a supported `type` is passed. Without `confirm: true`, and with no field to change, nothing is sent.
 
 Errors: no `confirm`; nothing to change; any validation above; an unknown zone or record id (Cloudflare's `404`); a missing token or account id; any non-2xx answer.
 

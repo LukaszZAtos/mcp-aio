@@ -1375,10 +1375,11 @@ async function dnsChecks() {
       const seedId = 'ffeeddccbbaa99887766554433221100'
       const patchCalls = () => fake.calls.filter((entry) => entry.method === 'PATCH' && entry.path.includes('/dns_records/')).length
 
+      const httpBeforeUpdate = fake.calls.length
       const unconfirmedUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, content: 'origin.example.com', confirm: false })
       check(
-        'dns_record_update needs confirm: true before any write',
-        unconfirmedUpdate.isError && /confirm/.test(unconfirmedUpdate.text) && patchCalls() === 0,
+        'dns_record_update needs confirm: true, and sends no request at all',
+        unconfirmedUpdate.isError && /confirm/.test(unconfirmedUpdate.text) && fake.calls.length === httpBeforeUpdate,
         unconfirmedUpdate.text.slice(0, 200),
       )
 
@@ -1415,17 +1416,38 @@ async function dnsChecks() {
       )
       check('a record update never echoes the API token', !renamed.text.includes(token) && !updated.text.includes(token), renamed.text.slice(0, 200))
 
-      const patches = patchCalls()
+      // A bad value must not reach Cloudflare at all: these calls are counted
+      // against every request the fake API saw, not just the PATCH.
+      const httpBeforeBad = fake.calls.length
       const badIpUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, type: 'A', content: 'not-an-ip', confirm: true })
-      check('an update to A with a non-address is refused before any write', badIpUpdate.isError && /IPv4/.test(badIpUpdate.text) && patchCalls() === patches, badIpUpdate.text.slice(0, 220))
+      check('an update to A with a non-address sends no request', badIpUpdate.isError && /IPv4/.test(badIpUpdate.text) && fake.calls.length === httpBeforeBad, badIpUpdate.text.slice(0, 220))
       const badTtlUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, ttl: 30, confirm: true })
-      check('an update with a TTL of 30 is refused before any write', badTtlUpdate.isError && /ttl/.test(badTtlUpdate.text) && patchCalls() === patches, badTtlUpdate.text.slice(0, 220))
+      check('an update with a TTL of 30 sends no request', badTtlUpdate.isError && /ttl/.test(badTtlUpdate.text) && fake.calls.length === httpBeforeBad, badTtlUpdate.text.slice(0, 220))
       const mxUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, type: 'MX', content: 'mail.example.com', confirm: true })
-      check('changing a record to MX without priority is refused before any write', mxUpdate.isError && /priority/.test(mxUpdate.text) && patchCalls() === patches, mxUpdate.text.slice(0, 240))
-      const txtUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: apex.json?.record?.id, proxied: true, confirm: true })
-      check('proxying an existing TXT record is refused before any write', txtUpdate.isError && /proxied/.test(txtUpdate.text) && patchCalls() === patches, txtUpdate.text.slice(0, 240))
+      check('changing a record to MX without priority sends no request', mxUpdate.isError && /priority/.test(mxUpdate.text) && fake.calls.length === httpBeforeBad, mxUpdate.text.slice(0, 240))
+      const txtUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: apex.json?.record?.id, type: 'TXT', proxied: true, confirm: true })
+      check('proxying a TXT record sends no request', txtUpdate.isError && /proxied/.test(txtUpdate.text) && fake.calls.length === httpBeforeBad, txtUpdate.text.slice(0, 240))
+      const badNameUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, name: 'bad name', confirm: true })
+      check('an update with an invalid name sends no request', badNameUpdate.isError && /not a DNS record name/.test(badNameUpdate.text) && fake.calls.length === httpBeforeBad, badNameUpdate.text.slice(0, 240))
       const emptyUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, confirm: true })
-      check('an update without any field says there is nothing to change', emptyUpdate.isError && /Nothing to update/.test(emptyUpdate.text) && patchCalls() === patches, emptyUpdate.text.slice(0, 220))
+      check('an update without any field sends no request and says so', emptyUpdate.isError && /Nothing to update/.test(emptyUpdate.text) && fake.calls.length === httpBeforeBad, emptyUpdate.text.slice(0, 220))
+
+      const patchesBeforeTypeChange = patchCalls()
+      const typeChange = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, type: 'A', confirm: true })
+      check(
+        'a type change without content validates the current value against the new type',
+        typeChange.isError && /IPv4/.test(typeChange.text) && patchCalls() === patchesBeforeTypeChange,
+        typeChange.text.slice(0, 240),
+      )
+
+      const ttlOnly = await alt.call('dns_record_update', { zone: 'example.com', record_id: seedId, ttl: 300, confirm: true })
+      const ttlOnlyCall = [...fake.calls].reverse().find((entry) => entry.method === 'PATCH')
+      const ttlOnlyBody = JSON.parse(ttlOnlyCall?.raw ?? '{}')
+      check(
+        'a TTL-only update sends only ttl, leaving name, content and proxy alone',
+        !ttlOnly.isError && Object.keys(ttlOnlyBody).join(',') === 'ttl' && ttlOnlyBody.ttl === 300 && ttlOnly.json?.record?.ttl === 300,
+        `${ttlOnly.text.slice(0, 240)} | ${ttlOnlyCall?.raw?.slice(0, 160)}`,
+      )
 
       const unknownRecordUpdate = await alt.call('dns_record_update', { zone: 'example.com', record_id: 'ffffffffffffffffffffffffffffffff', content: 'example.com', confirm: true })
       check(
@@ -1434,28 +1456,29 @@ async function dnsChecks() {
         unknownRecordUpdate.text.slice(0, 240),
       )
 
-      let posts = recordPosts()
+      // Bad values are refused before any request reaches the fake API.
+      const httpBeforeCreate = fake.calls.length
       const srv = await alt.call('dns_record_create', { zone: 'example.com', type: 'SRV', name: '_sip._tcp', content: '10 60 5060 sip.example.com' })
       check(
         'a record type with a data map is refused before any request',
-        srv.isError && /SRV/.test(srv.text) && recordPosts() === posts,
+        srv.isError && /SRV/.test(srv.text) && fake.calls.length === httpBeforeCreate,
         srv.text.slice(0, 260),
       )
-      posts = recordPosts()
       const badIp = await alt.call('dns_record_create', { zone: 'example.com', type: 'A', name: 'api', content: 'not-an-ip' })
-      check('an A record with a non-address is refused before any request', badIp.isError && /IPv4/.test(badIp.text) && recordPosts() === posts, badIp.text.slice(0, 220))
-      posts = recordPosts()
+      check('an A record with a non-address is refused before any request', badIp.isError && /IPv4/.test(badIp.text) && fake.calls.length === httpBeforeCreate, badIp.text.slice(0, 220))
       const noPriority = await alt.call('dns_record_create', { zone: 'example.com', type: 'MX', name: '@', content: 'mail.example.com' })
-      check('an MX record without priority is refused before any request', noPriority.isError && /priority/.test(noPriority.text) && recordPosts() === posts, noPriority.text.slice(0, 220))
-      posts = recordPosts()
+      check('an MX record without priority is refused before any request', noPriority.isError && /priority/.test(noPriority.text) && fake.calls.length === httpBeforeCreate, noPriority.text.slice(0, 220))
       const proxiedTxt = await alt.call('dns_record_create', { zone: 'example.com', type: 'TXT', name: 'status', content: 'ok', proxied: true })
-      check('proxying a TXT record is refused before any request', proxiedTxt.isError && /proxied/.test(proxiedTxt.text) && recordPosts() === posts, proxiedTxt.text.slice(0, 240))
-      posts = recordPosts()
+      check('proxying a TXT record is refused before any request', proxiedTxt.isError && /proxied/.test(proxiedTxt.text) && fake.calls.length === httpBeforeCreate, proxiedTxt.text.slice(0, 240))
       const badTtl = await alt.call('dns_record_create', { zone: 'example.com', type: 'TXT', name: 'short', content: 'ok', ttl: 30 })
-      check('a TTL of 30 is refused before any request', badTtl.isError && /ttl/.test(badTtl.text) && recordPosts() === posts, badTtl.text.slice(0, 220))
-      posts = recordPosts()
+      check('a TTL of 30 is refused before any request', badTtl.isError && /ttl/.test(badTtl.text) && fake.calls.length === httpBeforeCreate, badTtl.text.slice(0, 220))
+      const postCountBeforeOutside = recordPosts()
       const outsideZone = await alt.call('dns_record_create', { zone: 'example.com', type: 'CNAME', name: 'www.other.test', content: 'example.com' })
-      check('a record name outside the zone is refused before any request', outsideZone.isError && /not inside the zone/.test(outsideZone.text) && recordPosts() === posts, outsideZone.text.slice(0, 240))
+      check(
+        'a record name outside the zone is refused after the zone lookup, before any write',
+        outsideZone.isError && /not inside the zone/.test(outsideZone.text) && recordPosts() === postCountBeforeOutside,
+        outsideZone.text.slice(0, 240),
+      )
 
       const createdId = created.json?.record?.id
       const unconfirmed = await alt.call('dns_record_delete', { zone: 'example.com', record_id: createdId, confirm: false })
@@ -1506,6 +1529,16 @@ async function dnsChecks() {
           dashboard.includes('data-view="dns"') && dashboard.includes('add record') && dashboard.includes('dns-record-add') &&
             dashboard.includes('dns-record-edit') && dashboard.includes('dns-record-save'),
           'the tab or its form is missing',
+        )
+        check(
+          'the edit form is prefilled from the record, confirms before saving and shows both outcomes',
+          dashboard.includes('state.dnsEdit = found') &&
+            dashboard.includes('esc(editRecord.name)') &&
+            dashboard.includes('esc(editRecord.content === null') &&
+            dashboard.includes("confirm('Save '") &&
+            dashboard.includes("state.dnsNotice = { kind: 'error'") &&
+            dashboard.includes("text: 'Updated ' + result.record.type"),
+          'a prefill, the confirmation or an outcome is missing',
         )
 
         const consoleZones = await (await fetch(`${base}/api/dns/zones`, { headers })).json()
@@ -1576,6 +1609,7 @@ async function dnsChecks() {
         const mintedBody = await minted.json()
         const readOnly = { authorization: `Bearer ${mintedBody.token}`, 'content-type': 'application/json' }
         const allowedRead = await fetch(`${base}/api/dns/zones/example.com/records`, { headers: readOnly })
+        const httpBeforeRefusals = fake.calls.length
         const refusedWrite = await fetch(`${base}/api/dns/zones/example.com/records`, {
           method: 'POST',
           headers: readOnly,
@@ -1586,10 +1620,16 @@ async function dnsChecks() {
           headers: readOnly,
           body: JSON.stringify({ content: 'nope.example.com', confirm: true }),
         })
+        const refusedDeleteWithRead = await fetch(`${base}/api/dns/zones/example.com/records/${seedId}?confirm=true`, { method: 'DELETE', headers: readOnly })
         check(
-          'a token with dns:read can read records and cannot create or edit one',
-          minted.status === 201 && allowedRead.status === 200 && refusedWrite.status === 403 && refusedPatch.status === 403,
-          `${minted.status}/${allowedRead.status}/${refusedWrite.status}/${refusedPatch.status}`,
+          'a token with dns:read can read records and none of its writes reaches Cloudflare',
+          minted.status === 201 &&
+            allowedRead.status === 200 &&
+            refusedWrite.status === 403 &&
+            refusedPatch.status === 403 &&
+            refusedDeleteWithRead.status === 403 &&
+            fake.calls.length === httpBeforeRefusals,
+          `${minted.status}/${allowedRead.status}/${refusedWrite.status}/${refusedPatch.status}/${refusedDeleteWithRead.status} and ${fake.calls.length - httpBeforeRefusals} outbound calls`,
         )
       } finally {
         await stopChild(ui)
@@ -1599,6 +1639,79 @@ async function dnsChecks() {
     }
   } finally {
     await fake.close()
+  }
+}
+
+/**
+ * The documents and the running server must agree. This reads the tool registry
+ * from the server itself and compares names and counts with docs/tools.md, both
+ * READMEs, the DNS guide and the pages that carry the scopes, so a new tool
+ * cannot ship with a stale section or count.
+ */
+async function documentationChecks() {
+  const alt = await openAlt()
+  try {
+    const listing = await alt.client.listTools()
+    const names = listing.tools.map((tool) => tool.name).sort()
+    const overview = await alt.call('env_overview', {})
+    const groups = overview.json?.tool_groups ?? []
+    const grouped = groups.flatMap((group) => group.tools ?? []).sort()
+    check(
+      'every registered tool is in exactly one group and no group names a missing tool',
+      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 66 && groups.length === 17,
+      `${names.length} tools, ${grouped.length} grouped, ${groups.length} groups`,
+    )
+
+    const toolsDoc = await readFile(join(here, 'docs', 'tools.md'), 'utf8')
+    const missingSections = names.filter((name) => !toolsDoc.includes('### `' + name + '`'))
+    check('docs/tools.md has a section for every registered tool', missingSections.length === 0, missingSections.join(', '))
+    check(
+      'docs/tools.md states the same tool count and group total',
+      toolsDoc.includes(`${names.length} tools in seventeen groups`),
+      toolsDoc.slice(0, 120),
+    )
+
+    const packageReadme = await readFile(join(here, 'README.md'), 'utf8')
+    const rootReadme = await readFile(join(here, '..', 'README.md'), 'utf8')
+    check(
+      'both READMEs state the same tool count as the server',
+      packageReadme.includes(`${names.length} tools.`) &&
+        packageReadme.includes(`All ${names.length} tools`) &&
+        rootReadme.includes(`${names.length} tools in ${groups.length} groups`) &&
+        rootReadme.includes(`All ${names.length} tools`),
+      `${names.length} tools in ${groups.length} groups`,
+    )
+
+    const dnsDoc = await readFile(join(here, 'docs', 'dns.md'), 'utf8')
+    const dnsTools = ['dns_zones', 'dns_records', 'dns_record_create', 'dns_record_update', 'dns_record_delete']
+    check(
+      'the DNS guide names every DNS tool, the PATCH operation and the no-request rule',
+      dnsTools.every((name) => dnsDoc.includes(name)) && dnsDoc.includes('dns-records-for-a-zone-patch-dns-record') && /no HTTP request/i.test(dnsDoc),
+      dnsTools.filter((name) => !dnsDoc.includes(name)).join(', '),
+    )
+
+    const dashboardDoc = await readFile(join(here, 'docs', 'dashboard.md'), 'utf8')
+    const configDoc = await readFile(join(here, 'docs', 'configuration.md'), 'utf8')
+    check(
+      'the DNS scopes and permissions are documented where they are kept',
+      dashboardDoc.includes('`dns:read`') &&
+        dashboardDoc.includes('`dns:write`') &&
+        configDoc.includes('**Zone: Read**') &&
+        configDoc.includes('**DNS: Edit**'),
+      'a scope or permission is missing',
+    )
+
+    const manual = await readFile(join(here, 'src', 'manual.ts'), 'utf8').catch(() => null)
+    const cli = await readFile(join(here, 'src', 'index.ts'), 'utf8').catch(() => null)
+    if (manual && cli) {
+      check(
+        'the MCP manual and the CLI help carry the same DNS scopes and tool count',
+        manual.includes('dns:read') && manual.includes('dns:write') && cli.includes(`${names.length} in total`),
+        `${names.length} in total`,
+      )
+    }
+  } finally {
+    await alt.close()
   }
 }
 
@@ -3456,6 +3569,7 @@ try {
   await appsChecks()
   await pagesChecks()
   await dnsChecks()
+  await documentationChecks()
   await browserChecks()
   await sharedKnowledgeChecks()
   await sourcesChecks()

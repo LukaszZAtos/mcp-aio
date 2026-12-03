@@ -165,6 +165,19 @@ function assertRecordName(name: string, raw: string): string {
   return name
 }
 
+/**
+ * The shape check that does not need the zone name, so a name like "bad name"
+ * is refused before a request is made. The zone containment check happens in
+ * `normalizeRecordName` once the zone is known.
+ */
+export function assertRecordNameShape(raw: string): void {
+  const name = raw.trim().toLowerCase().replace(/\.$/, '')
+  if (!name || name === '@') return
+  if (name.length > MAX_NAME_LENGTH || !/^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*$/.test(name)) {
+    throw new Error(`"${raw}" is not a DNS record name. Pass "@" for the zone apex, a label like "www", or a full name like "www.example.com".`)
+  }
+}
+
 /** Turns "@", a label or a full name into the complete name Cloudflare's API expects. */
 export function normalizeRecordName(raw: string, zoneName: string): string {
   const trimmed = raw.trim().toLowerCase().replace(/\.$/, '')
@@ -397,10 +410,10 @@ export class CloudflareDns {
 
   /** `POST /zones/{zone_id}/dns_records` (`dns-records-for-a-zone-create-dns-record`). */
   async create(input: CreateDnsRecordInput): Promise<CreateDnsRecordResult> {
-    const { token, accountId } = await this.credentials()
-    const zone = await this.resolveZone(token, accountId, input.zone)
+    // Everything that does not need the zone is checked first: a bad value must
+    // not cause a single HTTP request, let alone a write.
     const type = normalizeType(input.type)
-    const name = normalizeRecordName(input.name, zone.name)
+    assertRecordNameShape(input.name)
     const content = recordContent(type, input.content)
     const ttl = ttlOrThrow(input.ttl ?? 1)
     if (input.proxied === true && !['A', 'AAAA', 'CNAME'].includes(type)) {
@@ -412,6 +425,10 @@ export class CloudflareDns {
     if (input.priority !== undefined && (input.priority < 0 || input.priority > 65_535)) {
       throw new Error('priority must be between 0 and 65535.')
     }
+
+    const { token, accountId } = await this.credentials()
+    const zone = await this.resolveZone(token, accountId, input.zone)
+    const name = normalizeRecordName(input.name, zone.name)
     const body: Record<string, unknown> = { type, name, content, ttl }
     if (input.proxied !== undefined) body.proxied = input.proxied
     if (input.priority !== undefined) body.priority = input.priority
@@ -439,14 +456,12 @@ export class CloudflareDns {
    * against the new type rather than sent blind.
    */
   async update(input: UpdateDnsRecordInput): Promise<UpdateDnsRecordResult> {
-    const { token, accountId } = await this.credentials()
-    const zone = await this.resolveZone(token, accountId, input.zone)
+    // Id, type, name shape, TTL, priority, the proxy flag and — when the type
+    // is given — the content are checked before a single request, so a typo
+    // never reaches Cloudflare.
     const id = recordIdOrThrow(input.recordId)
-
-    // Everything that does not depend on the record's current type is checked
-    // before the read, exactly as create checks before its write.
     const requestedType = input.type !== undefined ? normalizeType(input.type) : undefined
-    const requestedName = input.name !== undefined ? normalizeRecordName(input.name, zone.name) : undefined
+    if (input.name !== undefined) assertRecordNameShape(input.name)
     const requestedTtl = input.ttl !== undefined ? ttlOrThrow(input.ttl) : undefined
     if (input.priority !== undefined && (input.priority < 0 || input.priority > 65_535)) {
       throw new Error('priority must be between 0 and 65535.')
@@ -455,6 +470,17 @@ export class CloudflareDns {
     if (requestedType !== undefined && input.proxied === true && !['A', 'AAAA', 'CNAME'].includes(requestedType)) {
       throw new Error(`Only A, AAAA and CNAME records can be proxied by Cloudflare; a ${requestedType} record cannot. Leave proxied unset.`)
     }
+    if (requestedType === 'MX' && input.priority === undefined) {
+      throw new Error('Changing a record to MX needs priority (0-65535); lower is preferred.')
+    }
+    const hasChange = (['type', 'name', 'content', 'ttl', 'proxied', 'priority', 'comment'] as const).some((field) => input[field] !== undefined)
+    if (!hasChange) {
+      throw new Error('Nothing to update: pass at least one of type, name, content, ttl, proxied, priority or comment.')
+    }
+
+    const { token, accountId } = await this.credentials()
+    const zone = await this.resolveZone(token, accountId, input.zone)
+    const requestedName = input.name !== undefined ? normalizeRecordName(input.name, zone.name) : undefined
 
     const existingRaw = (await this.request(`/zones/${zone.id}/dns_records/${encodeURIComponent(id)}`, { token })) as RecordResponse | null
     const existing = existingRaw ? this.recordView(existingRaw) : null
@@ -476,10 +502,6 @@ export class CloudflareDns {
     if (input.proxied === true && !['A', 'AAAA', 'CNAME'].includes(type)) {
       throw new Error(`Only A, AAAA and CNAME records can be proxied by Cloudflare; a ${type} record cannot. Leave proxied unset.`)
     }
-    if (input.type !== undefined && type === 'MX' && input.priority === undefined) {
-      throw new Error('Changing a record to MX needs priority (0-65535); lower is preferred.')
-    }
-
     const body: Record<string, unknown> = {}
     const changed: string[] = []
     if (input.type !== undefined) {
@@ -510,10 +532,6 @@ export class CloudflareDns {
       body.comment = input.comment.trim().slice(0, 100)
       changed.push('comment')
     }
-    if (changed.length === 0) {
-      throw new Error('Nothing to update: pass at least one of type, name, content, ttl, proxied, priority or comment.')
-    }
-
     const updated = (await this.request(`/zones/${zone.id}/dns_records/${encodeURIComponent(id)}`, {
       token,
       method: 'PATCH',
