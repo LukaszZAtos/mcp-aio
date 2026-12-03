@@ -26,7 +26,7 @@ The image the fixtures use is `nginx:alpine` by default, and it is used as the b
 | `VERIFY_IMAGE` | `nginx:alpine` | image for the build, the read-only mount and the compose project |
 | `VERIFY_WEBROOT` | `/usr/share/nginx/html` | directory inside that image the page is copied to and mounted at |
 
-If the image is already on the machine it is used as it is, without a pull; otherwise Docker pulls it.
+If the image is already on the machine it is used as it is, without a pull; otherwise Docker pulls it. Which of the two happened is printed as a `note` line, not as a check, because both paths are correct.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -57,7 +57,7 @@ If the image is already on the machine it is used as it is, without a pull; othe
 | `apps.json` has the documented fields and `app_remove` cleans up, leaving no `agent-env-verify-*` container behind | [The registry](apps.md#the-registry) |
 | An invalid port, a project path escaping the workspace and a folder without a Dockerfile are refused before Docker runs | [Tool reference](tools.md#app_deploy) |
 
-Every line printed carries the `docs/…md#anchor` it was checked against, so a pass says which paragraph is now verified on this machine.
+Every check line printed carries the `docs/…md#anchor` it was checked against, so a pass says which paragraph is now verified on this machine. The single `note` line (which image path the run took) carries that reference too, but it is not a check and has no `ok`/`FAIL`.
 
 ## Verified on
 
@@ -69,7 +69,7 @@ The green run behind this page was made on 2026-12-03 in a sandboxed VM with no 
 | containerd / runc | 1.7.24 / 1.2.2 |
 | Docker Compose | v2.29.7 (CLI plugin) |
 | Kernel and namespaces | Ubuntu 24.04 userspace on kernel `4.19.0-gvisor`; one unprivileged user namespace (login user → root) with private mount and network namespaces, `iptables` disabled, ports published by Docker's userland proxy |
-| Result | `58 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 9/9; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
+| Result | `57 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 9/9; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
 
 Before the suite ran, `docker run --rm hello-world` succeeded on that daemon, so the engine was proven before the checks started. Three things the kernel forces had to be worked around in the daemon's setup, and none of them touched the server:
 

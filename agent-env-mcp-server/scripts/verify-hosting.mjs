@@ -283,14 +283,12 @@ async function main() {
   if (!composeAvailable) skip('compose project checks', 'apps.md#compose', 'the docker compose plugin is not installed')
 
   // An image that is already on the machine is used as it is: pulling it would
-  // need a registry and could replace what the runner prepared.
+  // need a registry and could replace what the runner prepared. Either path is
+  // correct, so this is a note in the log, not a check that cannot fail.
   const localImage = dockerTry(['image', 'inspect', '--format', '{{.Id}}', baseImage], 30_000)
   const imagePull = !localImage.ok
-  check(
-    `the fixture image is ${imagePull ? 'pulled from the registry' : 'already on this machine'}`,
-    'apps.md#ports-and-the-url',
-    true,
-    null,
+  console.log(
+    `note the fixture image is ${imagePull ? 'pulled from the registry' : 'already on this machine'}  [apps.md#ports-and-the-url]`,
   )
 
   home = await mkdtemp(join(tmpdir(), 'agent-env-hosting-'))
