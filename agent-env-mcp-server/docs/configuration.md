@@ -12,6 +12,7 @@ Everything is an environment variable. Nothing else is read: no config file, no 
 | `AGENT_ENV_SANDBOX_DIR` | `$AGENT_ENV_HOME/sandbox` | path | Scratch space and the default `cwd` for `sandbox_exec`. |
 | `AGENT_ENV_TRACES_DIR` | `$AGENT_ENV_HOME/traces` | path | Trace log directory (`events.jsonl`). |
 | `AGENT_ENV_HANDOVERS_DIR` | `$AGENT_ENV_HOME/handovers` | path | One JSON handover per session. |
+| `AGENT_ENV_TASKS_FILE` | `$AGENT_ENV_HOME/tasks.json` | path | The shared task plan read and written by `task_*`, the console and the briefing. |
 | `AGENT_ENV_TOKENS_FILE` | `$AGENT_ENV_HOME/tokens.json` | path | Token metadata; only SHA-256 hashes are stored. |
 | `AGENT_ENV_TRACE_RETENTION` | `5000` | 100–100000 | How many trace events are kept; older ones are dropped on the next read. |
 | `AGENT_ENV_AGENT_LABEL` | `local` | string | Name written into every trace event and onto every memory and skill write (`author`, `authors`), e.g. `planner`, `laptop` or `ci`. Give each agent its own label. |
@@ -39,7 +40,8 @@ Everything is an environment variable. Nothing else is read: no config file, no 
 | `AGENT_ENV_GITHUB_TOKEN` | unset | string | Sent to the GitHub API only. Raises the limit from 60 to 5000 requests an hour and reaches private repositories. |
 | `AGENT_ENV_SKILLS_SH_API` | `https://skills.sh/api` | URL | skills.sh search base used by the `skills-sh` source kind. |
 | `AGENT_ENV_MCP_REGISTRY` | `https://registry.modelcontextprotocol.io` | URL | MCP registry base used by `tool_search`. |
-| `AGENT_ENV_FETCH_TIMEOUT_MS` | `30000` | 2000–120000 | Timeout for one outbound catalog request; a git clone gets three times this. |
+| `AGENT_ENV_FETCH_TIMEOUT_MS` | `30000` | 2000–120000 | Timeout for one outbound catalog or `web_fetch` request; a git clone gets three times this. |
+| `AGENT_ENV_WEB_MAX_BYTES` | `2000000` | 10000–20000000 | How much of one `web_fetch` page is read from the socket before the body is cut and `truncated` is set. |
 | `AGENT_ENV_SOURCE_MAX_SKILLS` | `200` | 1–2000 | How many skills one source may list. |
 | `AGENT_ENV_SOURCE_MAX_FILES` | `20` | 0–200 | How many extra files one imported skill may bring (200 KB each, 2 MB per skill). |
 

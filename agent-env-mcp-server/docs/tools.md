@@ -1,6 +1,6 @@
 # Tool reference
 
-44 tools in eleven groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+49 tools in thirteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -639,6 +639,46 @@ R: no · D: no · I: no · O: yes
 
 Returns `{url, path, workspace_path?, width, height, bytes, browser}`. `path` is resolved inside the workspace, so `docs/preview.png` lands in the project and `../..` is refused. The file is a real PNG.
 
+## Web (no browser)
+
+A plain HTTP GET reduced to what a reader needs. No browser, no install, a fraction of the context a rendered page costs. [Browsing pages](browser.md) covers the browser tools; reach for those only when JavaScript, a login or clicks are involved.
+
+### `web_fetch`
+
+R: yes · D: no · I: yes · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `url` | string, 4–2000 | yes | |
+| `max_chars` | int 500–200000 | no | `12000` |
+| `max_links` | int 0–200 | no | `40` |
+| `timeout_ms` | int 1000–120000 | no | `AGENT_ENV_FETCH_TIMEOUT_MS` |
+
+```json
+{
+  "url": "https://example.com/docs",
+  "final_url": "https://example.com/docs/",
+  "status": 200,
+  "ok": true,
+  "content_type": "text/html",
+  "title": "Docs",
+  "bytes": 18244,
+  "truncated": false,
+  "ms": 212,
+  "text_chars": 1024,
+  "text": "# Docs\n\nInstall it with npm.",
+  "links": [{"text": "Install", "href": "https://example.com/docs/install"}]
+}
+```
+
+- HTML becomes readable text: headings, `- ` list items, `| ` table cells, links inline as `label (href)`, entities decoded, scripts, styles and comments dropped.
+- `links` are absolute against `final_url`, in document order, de-duplicated, with fragments, `mailto:`, `tel:` and `javascript:` skipped.
+- A JSON answer comes back pretty-printed; any other text type is returned as-is.
+- `status` and `ok` are always reported: a 404 body comes back with `ok: false` and a `hint`, because the error page is often the answer.
+- Redirects are followed and `final_url` says where the read ended.
+
+Errors: a non-http(s) scheme or a malformed URL, a binary content type (image, PDF, zip), an unreachable host (the DNS or connection error is named) and a timeout. A thin result usually means the page needs JavaScript — the body is the shell, not the content; use `browser_open`. Downloaded files are `sandbox_exec` with `curl`.
+
 ## Environment
 
 ### `env_overview`
@@ -647,13 +687,14 @@ No arguments. One call to orient a session:
 
 ```json
 {
-  "roots": {"home": "...", "memory": "...", "skills": "...", "sandbox": "...", "workspace": "..."},
+  "roots": {"home": "...", "memory": "...", "skills": "...", "sandbox": "...", "workspace": "...", "tasks": "..."},
   "memory": {"count": 12, "recent": [{"key": "project/stack", "tags": ["project"], "author": "planner", "authors": ["planner", "reviewer"], "updatedAt": "..."}], "shared": "..."},
   "skills": {"count": 3, "names": ["release-checklist"], "shared": "..."},
   "workspace": {"top_level": ["src/", "package.json"], "truncated": false},
   "sandbox": {"files": 4, "size": "1.2 MB"},
   "traces": {"events": 214, "sessions": 3, "errors": 2, "lastAt": "2026-01-02T09:30:00.000Z"},
   "handovers": {"count": 2, "latest": [{"id": "s_mx6inl_9a1b2c", "sessionId": "s_mx6inl_9a1b2c", "title": "Dashboard and tokens", "updatedAt": "..."}]},
+  "tasks": {"counts": {"total": 3, "todo": 1, "doing": 1, "done": 1, "dropped": 0, "open": 2}, "open": [{"id": "t_mx7dvbb3f0a74d", "title": "Add the retry", "status": "doing", "agent": "planner"}], "hint": "..."},
   "apps": {"count": 1, "running": 1, "docker": {"command": "docker", "available": true, "version": "27.4.0"}, "hosted": [{"name": "preview", "status": "running", "url": "http://127.0.0.1:49153"}]},
   "capabilities": {"platform": {"os": "linux", "arch": "x64", "node": "v22.11.0"}, "browser": {"available": true, "command": "/usr/bin/chromium", "version": "Chromium 131.0.6778.85"}, "docker": {"available": true, "serverVersion": "27.4.0"}, "shell": "bash", "required_tools": ["node"]},
   "limits": {"shell": "bash", "command_timeout_ms": 30000, "max_output_chars": 20000, "unsafe_commands_allowed": false, "trace_retention": 5000, "agent_label": "local", "dashboard": "agent-env-mcp --ui (default http://127.0.0.1:4319)"},
@@ -690,3 +731,59 @@ Runs each tool with its version flag (about a second) and returns:
 - A `require` name outside the catalogue is probed too (`<name> --version`), so a project-specific tool can be checked with one call.
 - `ok` is true when every required tool is available. Missing optional tools are listed with an install hint but do not fail the call.
 - The same report is printed by `agent-env-mcp --check` (add `--json` for scripting).
+
+## Tasks (shared plan)
+
+One list for every agent. A session writes the plan down so the next context window, or another agent, can pick the work up without replaying the conversation. It is a single JSON file (`AGENT_ENV_TASKS_FILE`, default `$AGENT_ENV_HOME/tasks.json`), written under a lock so two sessions cannot lose a task, and the console's **Tasks** tab is the same list.
+
+Statuses: `todo`, `doing`, `done`, `dropped`. `open` means todo plus doing — the number to drive to zero before stopping.
+
+### `task_add`
+
+R: no · D: no · I: no · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `title` | string, 1–300 | yes | |
+| `note` | string ≤4000 | no | empty |
+| `status` | `todo` \| `doing` \| `done` \| `dropped` | no | `todo` |
+
+Returns `{status: "created", task, counts}` where `task` is `{id, title, status, note, agent, createdAt, updatedAt}` and `counts` is `{total, todo, doing, done, dropped, open}`. The id is stable for the life of the task.
+
+### `task_update`
+
+R: no · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `id` | string, 1–120 | yes | |
+| `status` | `todo` \| `doing` \| `done` \| `dropped` | no | unchanged |
+| `title` | string, 1–300 | no | unchanged |
+| `note` | string ≤4000 | no | unchanged (`""` clears it) |
+
+Returns `{status: "updated", task, changed, counts}`. `changed` names the fields that actually moved. A miss lists the ids that exist, so a retry needs no search.
+
+### `task_list`
+
+R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `status` | `todo` \| `doing` \| `done` \| `dropped` | no | all |
+| `query` | string ≤200 | no | |
+| `agent` | string ≤120 | no | |
+| `limit` | int 1–500 | no | `100` |
+
+Returns `{count, total, counts, tasks}`, oldest first. Start a resumed session here, next to `handover_list`.
+
+### `task_remove`
+
+R: no · D: yes · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `id` | string, 1–120 | yes | |
+
+Returns `{removed: true, id, title, counts}`. Prefer `status: "dropped"` when the reason is worth keeping; remove for a duplicate or a mistake.
+
+The console moves a task with `POST /api/tasks/{id}` and an `admin` token — an agent token can read the plan (`memory:read`) but not rewrite it from the browser.

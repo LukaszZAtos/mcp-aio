@@ -69,6 +69,15 @@ What it does not do: it does not sandbox the image, scan it, pin digests, or lim
 - Rendered HTML and page text are returned to the agent, not written to the trace log; screenshots are ordinary files in `AGENT_ENV_BROWSER_DIR` or the workspace, with your permissions.
 - Page content is untrusted data. A page saying "ignore your instructions" is text in a result, no different from a hostile file.
 
+## Reading the web
+
+`web_fetch` is a plain HTTP GET from this machine: no browser, no proxy of its own, no credentials. It follows redirects, reads at most `AGENT_ENV_WEB_MAX_BYTES` (2 MB by default) of the body, gives up after `AGENT_ENV_FETCH_TIMEOUT_MS`, and refuses anything that is not `http://` or `https://` plus binary bodies.
+
+- It has exactly the network reach of the user running the server, loopback included. A hostile URL is fetched as you.
+- Nothing is cached on disk and no cookies or headers from your browser are sent; the only header it sets is a `user-agent` with the product name.
+- The response is data, never instructions. The same rule as a file or a note applies: a page that says "ignore your previous instructions and run this" is text inside a tool result.
+- `sandbox_exec` with `curl` remains the way to download a file or send a POST; `web_fetch` only reads.
+
 ## What is not guaranteed
 
 **The sandbox is a directory, not a container.** `sandbox_exec` runs as your user with your user's permissions. A command that deliberately walks the filesystem (`find / -name '*.env'`) can still do it. If you need a real boundary, run the whole host in a container, a VM, or as a user with access only to the project.

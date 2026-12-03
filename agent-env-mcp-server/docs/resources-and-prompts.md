@@ -28,6 +28,7 @@ Arguments: `goal` (optional, ≤1000), `focus` (optional, ≤200).
 Produces a single user message containing:
 
 - the resolved roots and how many notes and skills exist
+- the plan: how many tasks are open and the first dozen of them, with their ids
 - the skill index (`name: description` for each)
 - the workspace top level
 - the three newest handovers with their next action
