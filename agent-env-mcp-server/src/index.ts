@@ -27,6 +27,7 @@ import { SourceStore, defaultSources } from './store/sources.js'
 import { TaskStore } from './store/tasks.js'
 import { SCOPES, TokenStore, type Scope } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
+import { registerAiTools } from './tools/ai.js'
 import { registerAppTools } from './tools/apps.js'
 import { registerBrowserTools } from './tools/browser.js'
 import { registerDnsTools } from './tools/dns.js'
@@ -167,7 +168,7 @@ Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (4),
        handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (5), browser_* (2),
        source_* (3), task_* (4), secret_* (3), skill_browse, skill_import,
        skill_sync, tool_search, web_fetch, http_request, env_overview, env_check.
-       66 in total.
+       69 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -462,6 +463,7 @@ async function serveMcp(): Promise<void> {
   registerSecretTools(server, secrets, traces, context)
   registerHttpTools(server, secrets, config)
   registerWebTools(server, config)
+  registerAiTools(server, config, secrets)
   registerWorkspaceTools(server, config)
   registerSandboxTools(server, config)
   registerTraceTools(server, traces, context, handovers)

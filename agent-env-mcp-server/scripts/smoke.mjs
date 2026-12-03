@@ -1705,7 +1705,7 @@ async function documentationChecks() {
     const grouped = groups.flatMap((group) => group.tools ?? []).sort()
     check(
       'every registered tool is in exactly one group and no group names a missing tool',
-      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 66 && groups.length === 17,
+      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 69 && groups.length === 18,
       `${names.length} tools, ${grouped.length} grouped, ${groups.length} groups`,
     )
 
@@ -1714,7 +1714,7 @@ async function documentationChecks() {
     check('docs/tools.md has a section for every registered tool', missingSections.length === 0, missingSections.join(', '))
     check(
       'docs/tools.md states the same tool count and group total',
-      toolsDoc.includes(`${names.length} tools in seventeen groups`),
+      toolsDoc.includes(`${names.length} tools in eighteen groups`),
       toolsDoc.slice(0, 120),
     )
 
@@ -1759,6 +1759,288 @@ async function documentationChecks() {
     }
   } finally {
     await alt.close()
+  }
+}
+
+/**
+ * Every AI provider shape, served locally: OpenAI-compatible, Anthropic's
+ * Messages, Gemini generateContent and Ollama. The requests are inspected, so
+ * the test proves headers, body shape, usage parsing and key handling rather
+ * than reaching a paid API.
+ */
+async function setupFakeAiApi() {
+  const calls = []
+  const keys = { openai: 'sk-openai-smoke-key', anthropic: 'sk-ant-smoke-key', google: 'g-smoke-key' }
+  const server = createServer(async (req, res) => {
+    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const raw = Buffer.concat(chunks).toString('utf8')
+    let body = null
+    try {
+      body = raw ? JSON.parse(raw) : null
+    } catch {
+      body = null
+    }
+    const call = {
+      path,
+      method: req.method,
+      authorization: req.headers.authorization ?? null,
+      apiKey: req.headers['x-api-key'] ?? null,
+      googleKey: req.headers['x-goog-api-key'] ?? null,
+      version: req.headers['anthropic-version'] ?? null,
+      body,
+    }
+    calls.push(call)
+    const reply = (status, payload) => {
+      res.writeHead(status, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(payload))
+    }
+
+    if (path.startsWith('/openai') || path.startsWith('/compat')) {
+      const acceptedKeys = [`Bearer ${keys.openai}`, 'Bearer sk-from-the-vault']
+      if (path.endsWith('/models') && req.method === 'GET') {
+        if (path.startsWith('/openai') && !acceptedKeys.includes(call.authorization)) {
+          return reply(401, { error: { message: 'Incorrect API key provided.' } })
+        }
+        return reply(200, { data: [{ id: 'gpt-smoke' }, { id: 'gpt-mini-smoke' }] })
+      }
+      if (path.endsWith('/chat/completions') && req.method === 'POST') {
+        if (path.startsWith('/openai') && !acceptedKeys.includes(call.authorization)) {
+          return reply(401, { error: { message: 'Incorrect API key provided.' } })
+        }
+        if (body?.model === 'missing-model') {
+          return reply(404, { error: { message: 'The model `missing-model` does not exist' } })
+        }
+        return reply(200, {
+          model: body?.model,
+          choices: [{ message: { role: 'assistant', content: `reply from ${body?.model}` }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 7, completion_tokens: 5, total_tokens: 12 },
+        })
+      }
+    }
+
+    if (path.startsWith('/anthropic')) {
+      if (call.apiKey !== keys.anthropic || !call.version) {
+        return reply(401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } })
+      }
+      if (path.endsWith('/models') && req.method === 'GET') {
+        return reply(200, { data: [{ id: 'claude-smoke', display_name: 'Claude Smoke' }] })
+      }
+      if (path.endsWith('/messages') && req.method === 'POST') {
+        if (body?.model === 'missing-model') {
+          return reply(404, { type: 'error', error: { type: 'not_found_error', message: 'model: missing-model' } })
+        }
+        return reply(200, {
+          id: 'msg_smoke',
+          model: body?.model,
+          content: [{ type: 'text', text: `reply from ${body?.model}` }],
+          stop_reason: 'end_turn',
+          usage: { input_tokens: 9, output_tokens: 4 },
+        })
+      }
+    }
+
+    if (path.startsWith('/google')) {
+      if (call.googleKey !== keys.google) {
+        return reply(403, { error: { code: 403, message: 'API key not valid. Please pass a valid API key.' } })
+      }
+      if (path === '/google/models' && req.method === 'GET') {
+        return reply(200, {
+          models: [
+            { name: 'models/gemini-smoke', displayName: 'Gemini Smoke', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/embedding-1', displayName: 'Embedding', supportedGenerationMethods: ['embedContent'] },
+          ],
+        })
+      }
+      const generate = /^\/google\/models\/([^/]+):generateContent$/.exec(path)
+      if (generate && req.method === 'POST') {
+        return reply(200, {
+          candidates: [{ content: { parts: [{ text: `reply from ${generate[1]}` }] }, finishReason: 'STOP' }],
+          usageMetadata: { promptTokenCount: 6, candidatesTokenCount: 3, totalTokenCount: 9 },
+        })
+      }
+    }
+
+    if (path.startsWith('/ollama')) {
+      if (path === '/ollama/api/tags' && req.method === 'GET') {
+        return reply(200, { models: [{ name: 'llama-smoke:latest', model: 'llama-smoke:latest' }] })
+      }
+      if (path === '/ollama/api/chat' && req.method === 'POST') {
+        return reply(200, {
+          model: body?.model,
+          message: { role: 'assistant', content: `reply from ${body?.model}` },
+          done_reason: 'stop',
+          prompt_eval_count: 8,
+          eval_count: 2,
+        })
+      }
+    }
+
+    return reply(404, { error: { message: `No fake AI route for ${req.method} ${path}` } })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return {
+    base: `http://127.0.0.1:${server.address().port}`,
+    keys,
+    calls,
+    close: () => new Promise((resolve) => server.close(resolve)),
+  }
+}
+
+/** The four inference shapes plus a gateway, against a local stand-in. */
+async function aiChecks() {
+  const fake = await setupFakeAiApi()
+  const env = {
+    AGENT_ENV_OPENAI_BASE_URL: `${fake.base}/openai`,
+    AGENT_ENV_ANTHROPIC_BASE_URL: `${fake.base}/anthropic`,
+    AGENT_ENV_GOOGLE_BASE_URL: `${fake.base}/google`,
+    AGENT_ENV_OLLAMA_BASE_URL: `${fake.base}/ollama`,
+    AGENT_ENV_OPENAI_API_KEY: fake.keys.openai,
+    AGENT_ENV_ANTHROPIC_API_KEY: fake.keys.anthropic,
+    AGENT_ENV_GOOGLE_API_KEY: fake.keys.google,
+    AGENT_ENV_AI_PROVIDER: 'ollama',
+    AGENT_ENV_AI_TIMEOUT_MS: '10000',
+  }
+  const alt = await openAlt(env)
+  try {
+    const providers = await alt.call('ai_providers', { base_url: `${fake.base}/compat` })
+    const names = (providers.json?.providers ?? []).map((provider) => provider.provider)
+    check(
+      'ai_providers lists all five shapes without any key value',
+      !providers.isError &&
+        names.join(',') === 'openai,anthropic,google,ollama,openai-compatible' &&
+        !providers.text.includes(fake.keys.openai) &&
+        !providers.text.includes(fake.keys.anthropic) &&
+        !providers.text.includes(fake.keys.google),
+      providers.text.slice(0, 260),
+    )
+    const openaiView = (providers.json?.providers ?? []).find((provider) => provider.provider === 'openai')
+    const ollamaView = (providers.json?.providers ?? []).find((provider) => provider.provider === 'ollama')
+    check(
+      'ai_providers names where each key comes from and marks Ollama as keyless',
+      openaiView?.key_configured === true && openaiView?.key_source === 'env' && openaiView?.key_variable === 'AGENT_ENV_OPENAI_API_KEY' && ollamaView?.key_required === false,
+      providers.text.slice(0, 260),
+    )
+    check('ai_providers honours AGENT_ENV_AI_PROVIDER as the default', providers.json?.default_provider === 'ollama', providers.text.slice(0, 160))
+
+    const openai = await alt.call('ai_chat', { provider: 'openai', model: 'gpt-smoke', system: 'Be brief', prompt: 'Hello' })
+    const openaiCall = fake.calls.findLast((entry) => entry.path === '/openai/chat/completions')
+    check(
+      'ai_chat sends OpenAI a bearer key, the system prompt and the model',
+      !openai.isError &&
+        openai.json?.text === 'reply from gpt-smoke' &&
+        openai.json?.usage?.total === 12 &&
+        openaiCall?.authorization === `Bearer ${fake.keys.openai}` &&
+        openaiCall?.body?.messages?.[0]?.role === 'system' &&
+        openaiCall?.body?.messages?.[1]?.content === 'Hello',
+      openai.text.slice(0, 260),
+    )
+
+    const anthropic = await alt.call('ai_chat', { provider: 'anthropic', model: 'claude-smoke', prompt: 'Hello', max_tokens: 64 })
+    const anthropicCall = fake.calls.findLast((entry) => entry.path === '/anthropic/messages')
+    check(
+      'ai_chat speaks Anthropic Messages with x-api-key, a version and max_tokens',
+      !anthropic.isError &&
+        anthropic.json?.text === 'reply from claude-smoke' &&
+        anthropic.json?.usage?.total === 13 &&
+        anthropicCall?.apiKey === fake.keys.anthropic &&
+        anthropicCall?.version === '2023-06-01' &&
+        anthropicCall?.body?.max_tokens === 64,
+      anthropic.text.slice(0, 260),
+    )
+
+    const google = await alt.call('ai_chat', { provider: 'google', model: 'gemini-smoke', system: 'Be terse', prompt: 'Hi', temperature: 0.2 })
+    const googleCall = fake.calls.findLast((entry) => entry.path === '/google/models/gemini-smoke:generateContent')
+    check(
+      'ai_chat sends Gemini contents, a systemInstruction and the key header',
+      !google.isError &&
+        google.json?.text === 'reply from gemini-smoke' &&
+        google.json?.usage?.total === 9 &&
+        googleCall?.googleKey === fake.keys.google &&
+        googleCall?.body?.systemInstruction?.parts?.[0]?.text === 'Be terse' &&
+        googleCall?.body?.contents?.[0]?.parts?.[0]?.text === 'Hi',
+      google.text.slice(0, 260),
+    )
+
+    const ollama = await alt.call('ai_chat', { model: 'llama-smoke', prompt: 'Hello' })
+    const ollamaCall = fake.calls.findLast((entry) => entry.path === '/ollama/api/chat')
+    check(
+      'ai_chat uses the ollama default, stream false and local counts',
+      !ollama.isError && ollama.json?.provider === 'ollama' && ollama.json?.text === 'reply from llama-smoke' && ollama.json?.usage?.total === 10 && ollamaCall?.body?.stream === false,
+      ollama.text.slice(0, 260),
+    )
+
+    const compatible = await alt.call('ai_chat', { provider: 'openai-compatible', model: 'router-model', prompt: 'Hello', base_url: `${fake.base}/compat` })
+    const compatibleCall = fake.calls.findLast((entry) => entry.path === '/compat/chat/completions')
+    check(
+      'an openai-compatible gateway works with base_url and no key',
+      !compatible.isError && compatible.json?.text === 'reply from router-model' && compatibleCall?.authorization === null,
+      compatible.text.slice(0, 260),
+    )
+
+    const openaiModels = await alt.call('ai_models', { provider: 'openai' })
+    check(
+      'ai_models reads OpenAI /models and caps the list',
+      !openaiModels.isError && openaiModels.json?.count === 2 && openaiModels.json?.models?.[0]?.id === 'gpt-smoke',
+      openaiModels.text.slice(0, 260),
+    )
+    const googleModels = await alt.call('ai_models', { provider: 'google', limit: 10 })
+    check(
+      'ai_models keeps only Gemini models that can generate content',
+      !googleModels.isError && googleModels.json?.count === 1 && googleModels.json?.models?.[0]?.id === 'gemini-smoke',
+      googleModels.text.slice(0, 260),
+    )
+    const ollamaModels = await alt.call('ai_models', { provider: 'ollama' })
+    check('ai_models reads Ollama /api/tags', !ollamaModels.isError && ollamaModels.json?.models?.[0]?.id === 'llama-smoke:latest', ollamaModels.text.slice(0, 200))
+
+    const requestsBefore = fake.calls.length
+    const noPrompt = await alt.call('ai_chat', { provider: 'openai', model: 'gpt-smoke' })
+    check(
+      'ai_chat refuses a call with neither prompt nor messages, and sends nothing',
+      noPrompt.isError && noPrompt.text.includes('prompt') && fake.calls.length === requestsBefore,
+      noPrompt.text.slice(0, 200),
+    )
+
+    const notFound = await alt.call('ai_chat', { provider: 'openai', model: 'missing-model', prompt: 'Hello' })
+    check(
+      'a provider 404 comes back as an error with the model hint and no key',
+      notFound.isError && notFound.text.includes('404') && notFound.text.includes('ai_models') && !notFound.text.includes(fake.keys.openai),
+      notFound.text.slice(0, 260),
+    )
+
+    const noKey = await callWithEnv(
+      { ...env, AGENT_ENV_OPENAI_API_KEY: '', OPENAI_API_KEY: '', AGENT_ENV_OPENAI_COMPATIBLE_API_KEY: '', OPENAI_COMPATIBLE_API_KEY: '' },
+      'ai_chat',
+      { provider: 'openai', model: 'gpt-smoke', prompt: 'Hello' },
+    )
+    check(
+      'a missing key fails before any request and names both places to put one',
+      noKey.isError && noKey.text.includes('AGENT_ENV_OPENAI_API_KEY') && noKey.text.includes('secret_set'),
+      noKey.text.slice(0, 240),
+    )
+
+    const stored = await call('secret_set', { name: 'openai-api-key', value: 'sk-from-the-vault', description: 'AI smoke key' })
+    const vaultCall = await callWithEnv(
+      { ...env, AGENT_ENV_OPENAI_API_KEY: '', OPENAI_API_KEY: '' },
+      'ai_chat',
+      { provider: 'openai', model: 'gpt-smoke', prompt: 'Hello from the vault' },
+    )
+    check(
+      'ai_chat falls back to the encrypted secret store and never returns the key',
+      !stored.isError && !vaultCall.isError && vaultCall.json?.text === 'reply from gpt-smoke' && !vaultCall.text.includes('sk-from-the-vault'),
+      vaultCall.text.slice(0, 240),
+    )
+
+    const noProvider = await callWithEnv({ ...env, AGENT_ENV_AI_PROVIDER: '' }, 'ai_chat', { model: 'gpt-smoke', prompt: 'Hello' })
+    check(
+      'without a provider or a default, ai_chat says how to choose one',
+      noProvider.isError && noProvider.text.includes('ai_providers'),
+      noProvider.text.slice(0, 200),
+    )
+  } finally {
+    await alt.close()
+    await fake.close()
   }
 }
 
@@ -3703,6 +3985,7 @@ try {
   await dnsChecks()
   await documentationChecks()
   await browserChecks()
+  await aiChecks()
   await sharedKnowledgeChecks()
   await sourcesChecks()
   await webChecks()

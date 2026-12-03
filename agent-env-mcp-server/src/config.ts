@@ -98,6 +98,16 @@ export const config = {
   fetchTimeoutMs: envInt('AGENT_ENV_FETCH_TIMEOUT_MS', 30_000, 2_000, 120_000),
   /** How much of one fetched page web_fetch reads from the socket. */
   webMaxBytes: envInt('AGENT_ENV_WEB_MAX_BYTES', 2_000_000, 10_000, 20_000_000),
+  /** AI inference: provider bases, the API version Anthropic expects, timeouts and defaults. */
+  openaiBaseUrl: (process.env.AGENT_ENV_OPENAI_BASE_URL?.trim() || 'https://api.openai.com/v1').replace(/\/+$/, ''),
+  anthropicBaseUrl: (process.env.AGENT_ENV_ANTHROPIC_BASE_URL?.trim() || 'https://api.anthropic.com/v1').replace(/\/+$/, ''),
+  googleBaseUrl: (process.env.AGENT_ENV_GOOGLE_BASE_URL?.trim() || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, ''),
+  ollamaBaseUrl: (process.env.AGENT_ENV_OLLAMA_BASE_URL?.trim() || 'http://127.0.0.1:11434').replace(/\/+$/, ''),
+  anthropicVersion: process.env.AGENT_ENV_ANTHROPIC_VERSION?.trim() || '2023-06-01',
+  aiTimeoutMs: envInt('AGENT_ENV_AI_TIMEOUT_MS', 120_000, 5_000, 600_000),
+  aiMaxTokens: envInt('AGENT_ENV_AI_MAX_TOKENS', 2_048, 1, 100_000),
+  /** Provider used when a call does not name one; empty means it must be named. */
+  aiDefaultProvider: process.env.AGENT_ENV_AI_PROVIDER?.trim() || '',
   /** How many skills one source may list, and how many extra files one skill may bring. */
   sourceMaxSkills: envInt('AGENT_ENV_SOURCE_MAX_SKILLS', 200, 1, 2_000),
   sourceMaxFiles: envInt('AGENT_ENV_SOURCE_MAX_FILES', 20, 0, 200),

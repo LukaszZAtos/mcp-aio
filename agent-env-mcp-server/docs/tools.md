@@ -1,6 +1,6 @@
 # Tool reference
 
-66 tools in seventeen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+69 tools in eighteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -18,7 +18,7 @@ When the host cancels a call (Ctrl+C, its own timeout, a closed connection), the
 | `app_deploy` | The Docker CLI or build is killed; a container started for this call is removed with `docker rm -f`, and a compose project this call brought up is taken down. |
 | `pages_deploy`, `pages_rollback` | The in-flight Cloudflare request is aborted and the upload loop stops between batches. |
 | `browser_open`, `browser_screenshot` | The browser process group is killed and its private profile is removed. |
-| `web_fetch`, `http_request` | The connection is closed. |
+| `web_fetch`, `http_request`, `ai_chat`, `ai_models` | The connection is closed. A provider may already have generated and billed tokens for a request it received. |
 
 The tool reports `cancelled: true` and a `hint` naming what, if anything, was left behind: an unfinished image build or a named volume on this machine, or on Cloudflare a deployment and uploaded assets that already exist (check `pages_deployments` before publishing again). A host that aborts its own request may see its abort error instead of the result — the SDK rejects the caller at once — but the trace records the same hint under the call.
 
@@ -1008,6 +1008,63 @@ Returns `{method, url, final_url, status, ok, content_type, bytes, truncated, ms
 - An unknown `{{secret:name}}` fails the call and names what is stored; nothing is sent.
 - The response body is capped by `max_bytes` and then by `max_chars` in both `text` and `body`.
 - Every occurrence of a stored value in the result is replaced with `«redacted:name»` — by the same filter that covers `sandbox_exec`, `web_fetch`, the trace log and the dashboard API.
+
+## AI inference
+
+One shape for four provider APIs plus every OpenAI-compatible gateway. Keys come from the environment or the encrypted secret store; `ai_providers` says which is configured without sending anything anywhere.
+
+| Provider | Base (`base_url` override) | Key | Endpoint used |
+| --- | --- | --- | --- |
+| `openai` | `AGENT_ENV_OPENAI_BASE_URL`, default `https://api.openai.com/v1` | `AGENT_ENV_OPENAI_API_KEY` or secret `openai-api-key` | `POST /chat/completions`, `GET /models` |
+| `anthropic` | `AGENT_ENV_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com/v1` | `AGENT_ENV_ANTHROPIC_API_KEY` or secret `anthropic-api-key` | `POST /messages`, `GET /models` |
+| `google` | `AGENT_ENV_GOOGLE_BASE_URL`, default `https://generativelanguage.googleapis.com/v1beta` | `AGENT_ENV_GOOGLE_API_KEY` (or `GEMINI_API_KEY`) or secret `google-api-key` | `POST /models/{model}:generateContent`, `GET /models` |
+| `ollama` | `AGENT_ENV_OLLAMA_BASE_URL`, default `http://127.0.0.1:11434` | none | `POST /api/chat`, `GET /api/tags` |
+| `openai-compatible` | required `base_url` per call, e.g. `https://openrouter.ai/api/v1` | optional `AGENT_ENV_OPENAI_COMPATIBLE_API_KEY` or secret `openai-compatible-api-key` | `POST /chat/completions`, `GET /models` |
+
+### `ai_providers`
+
+**R I** · Answers "which AI can I call from here?" without a network call: every provider, its base URL, whether a key is required and configured, and whether it came from an environment variable (named) or the secret store (named). Key values are never returned.
+
+Args:
+  - `base_url` (string): optional gateway root to display for the `openai-compatible` row.
+
+Returns: `{default_provider, providers: [{provider, label, base_url, key_required, key_configured, key_source, key_variable, secret_name, docs}], hint, checked_at}`.
+
+```json
+{"default_provider":"ollama","providers":[{"provider":"openai","label":"OpenAI","base_url":"https://api.openai.com/v1","key_required":true,"key_configured":true,"key_source":"env","key_variable":"AGENT_ENV_OPENAI_API_KEY","secret_name":"openai-api-key","docs":"https://platform.openai.com/docs/api-reference/chat"}]}
+```
+
+### `ai_models`
+
+**R O** · Asks one provider which model ids it currently offers, so a model is never guessed. Anthropic's list, Gemini's `generateContent` models only, Ollama's local tags, or `/models` for the OpenAI shape.
+
+Args:
+  - `provider` (`openai`, `anthropic`, `google`, `ollama`, `openai-compatible`): which API to ask.
+  - `base_url` (string): root override; required for `openai-compatible`.
+  - `limit` (number 1–200): how many ids to return. Default 50.
+
+Returns: `{provider, count, truncated, models: [{id, name}], docs}`.
+
+Errors: no key (names where to put one); the provider's status and message (401/403 key, 404 base URL, 429 quota); a base URL that is not http(s).
+
+### `ai_chat`
+
+**O** · One prompt or a short conversation to any provider, with the reply and its token usage. The request is stateless: send the history you want the model to see.
+
+Args:
+  - `provider`: optional only when `AGENT_ENV_AI_PROVIDER` names a default.
+  - `model` (string): required; an id from `ai_models`.
+  - `prompt` (string): one user message. Use `prompt` or `messages`.
+  - `messages` (array of `{role: "system"|"user"|"assistant", content}`): a conversation, oldest first, up to 200 messages.
+  - `system` (string): optional system prompt, placed before the conversation.
+  - `temperature` (number 0–2), `max_tokens` (number, default `AGENT_ENV_AI_MAX_TOKENS`, 2048).
+  - `base_url` (string): root override; required for `openai-compatible`.
+
+Returns: `{provider, model, text, finish_reason, usage: {input, output, total}, latency_ms, chars, hint?}`. An empty reply is returned as `text: ""` with a hint, not hidden.
+
+Errors: no key; no provider and no default; neither `prompt` nor `messages`; 401/403 (key), 404 (model or base URL), 429 (rate limit or quota), a timeout; the provider's own message is included. None of these contain the key.
+
+Cancellation: the HTTP request is aborted and the result is `cancelled: true`; the provider may still count tokens for a request it had received. See [Cancellation and progress](#cancellation-and-progress).
 
 ## Environment
 

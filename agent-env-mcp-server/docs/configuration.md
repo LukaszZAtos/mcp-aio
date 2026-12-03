@@ -50,6 +50,18 @@ Everything is an environment variable. Nothing else is read: no config file and 
 | `AGENT_ENV_MCP_REGISTRY` | `https://registry.modelcontextprotocol.io` | URL | MCP registry base used by `tool_search`. |
 | `AGENT_ENV_FETCH_TIMEOUT_MS` | `30000` | 2000–120000 | Timeout for one outbound catalog or `web_fetch` request; a git clone gets three times this. |
 | `AGENT_ENV_WEB_MAX_BYTES` | `2000000` | 10000–20000000 | How much of one `web_fetch` page is read from the socket before the body is cut and `truncated` is set. |
+| `AGENT_ENV_AI_PROVIDER` | *(empty)* | `openai`, `anthropic`, `google`, `ollama`, `openai-compatible` | Default provider for `ai_chat`; empty means each call names one. |
+| `AGENT_ENV_AI_TIMEOUT_MS` | `120000` | 5000–600000 | One inference request; a generation may take a minute. |
+| `AGENT_ENV_AI_MAX_TOKENS` | `2048` | 1–100000 | Reply ceiling when `ai_chat` omits `max_tokens`. |
+| `AGENT_ENV_OPENAI_BASE_URL` | `https://api.openai.com/v1` | http(s) URL | Root for the `openai` provider. |
+| `AGENT_ENV_ANTHROPIC_BASE_URL` | `https://api.anthropic.com/v1` | http(s) URL | Root for the `anthropic` provider. |
+| `AGENT_ENV_GOOGLE_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` | http(s) URL | Root for the `google` provider. |
+| `AGENT_ENV_OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | http(s) URL | Root for a local or remote Ollama. |
+| `AGENT_ENV_ANTHROPIC_VERSION` | `2023-06-01` | string | `anthropic-version` header. |
+| `AGENT_ENV_OPENAI_API_KEY` | *(empty)* | string | OpenAI key; also read from `OPENAI_API_KEY` or secret `openai-api-key`. |
+| `AGENT_ENV_ANTHROPIC_API_KEY` | *(empty)* | string | Anthropic key; also `ANTHROPIC_API_KEY` or secret `anthropic-api-key`. |
+| `AGENT_ENV_GOOGLE_API_KEY` | *(empty)* | string | Gemini key; also `GEMINI_API_KEY`, `GOOGLE_API_KEY` or secret `google-api-key`. |
+| `AGENT_ENV_OPENAI_COMPATIBLE_API_KEY` | *(empty)* | string | Optional gateway key; also secret `openai-compatible-api-key`. |
 | `AGENT_ENV_SOURCE_MAX_SKILLS` | `200` | 1–2000 | How many skills one source may list. |
 | `AGENT_ENV_SOURCE_MAX_FILES` | `20` | 0–200 | How many extra files one imported skill may bring (200 KB each, 2 MB per skill). |
 
