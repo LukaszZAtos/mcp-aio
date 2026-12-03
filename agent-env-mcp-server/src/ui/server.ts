@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
 import { checkToolchain } from '../env/toolchain.js'
+import { redactText } from '../lib/redact.js'
 import { describeError } from '../lib/result.js'
 import { loadCatalog } from '../sources/catalog.js'
 import { ImportConflictError, entryFor, importSkillEntry } from '../sources/import.js'
@@ -11,6 +12,7 @@ import type { AppStore } from '../store/apps.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
+import { SecretNameError, type SecretStore } from '../store/secrets.js'
 import type { SourceStore } from '../store/sources.js'
 import { TASK_STATUSES, type TaskStatus, type TaskStore } from '../store/tasks.js'
 import { hasScope, type Scope, type TokenRecord, type TokenStore } from '../store/tokens.js'
@@ -27,6 +29,7 @@ export interface UiContext {
   skills: SkillStore
   sources: SourceStore
   tasks: TaskStore
+  secrets: SecretStore
   appStore: AppStore
   apps: AppsManager
 }
@@ -55,7 +58,9 @@ function sameSecret(a: string, b: string): boolean {
 }
 
 function sendJson(res: ServerResponse, status: number, value: unknown): void {
-  const body = JSON.stringify(value, null, 2)
+  // Last line of defence: no stored secret value leaves through the API, even
+  // inside a trace line or a memory note that mentions it.
+  const body = redactText(JSON.stringify(value, null, 2))
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(body),
@@ -65,6 +70,7 @@ function sendJson(res: ServerResponse, status: number, value: unknown): void {
 }
 
 function sendText(res: ServerResponse, status: number, body: string, type: string): void {
+  body = redactText(body)
   res.writeHead(status, {
     'content-type': type,
     'content-length': Buffer.byteLength(body),
@@ -168,7 +174,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
 
   async function overview(): Promise<unknown> {
     // Cached app records only: the live engine probe belongs to /api/apps.
-    const [memories, skills, handoverList, tokenList, traceSummary, hostedApps, sourceList, taskCounts] = await Promise.all([
+    const [memories, skills, handoverList, tokenList, traceSummary, hostedApps, sourceList, taskCounts, secretNames] = await Promise.all([
       context.memory.list(),
       context.skills.list(),
       context.handovers.list(500),
@@ -177,6 +183,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
       context.appStore.list(),
       context.sources.list(),
       context.tasks.counts(),
+      context.secrets.names(),
     ])
     const analysis = await context.traces.analyze({ limit: config.traceRetention }, new Set(handoverList.map((item) => item.sessionId)))
     const latest = handoverList[0]
@@ -191,6 +198,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
         traces: config.tracesDir,
         handovers: config.handoversDir,
         tasks: config.tasksFile,
+        secrets: config.secretsFile,
         tokens: config.tokensFile,
         sandbox: config.sandboxDir,
         workspace: config.workspaceDir,
@@ -223,6 +231,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
         sources: sourceList.length,
         tasks: taskCounts.total,
         openTasks: taskCounts.open,
+        secrets: secretNames.length,
       },
       toolGroups: TOOL_GROUPS,
       ...(latest
@@ -640,6 +649,33 @@ export async function startUi(context: UiContext, options: { host: string; port:
     if (path === '/api/tasks' || path.startsWith('/api/tasks/')) {
       const taskId = path.startsWith('/api/tasks/') ? decodeURIComponent(path.slice('/api/tasks/'.length)) : ''
 
+      if (method === 'POST' && !taskId) {
+        requireScope(record, 'admin')
+        const body = await readBody(req)
+        const title = str(body, 'title', 300)
+        if (!title) throw new HttpError(400, 'Provide "title" — the task to add.')
+        const status = str(body, 'status', 20)
+        if (status && !TASK_STATUSES.includes(status as TaskStatus)) {
+          throw new HttpError(400, `"status" must be one of ${TASK_STATUSES.join(', ')}.`)
+        }
+        const task = await context.tasks.add({
+          title,
+          ...(str(body, 'note', 4000) !== undefined ? { note: str(body, 'note', 4000)! } : {}),
+          ...(status ? { status: status as TaskStatus } : {}),
+          agent: `dashboard:${record.label}`,
+        })
+        sendJson(res, 201, { status: 'created', task, counts: await context.tasks.counts() })
+        return
+      }
+
+      if (taskId && method === 'DELETE') {
+        requireScope(record, 'admin')
+        const removed = await context.tasks.remove(taskId)
+        if (!removed) throw new HttpError(404, `No task with id "${taskId}".`)
+        sendJson(res, 200, { removed: true, id: removed.id, title: removed.title, counts: await context.tasks.counts() })
+        return
+      }
+
       if (method === 'GET' && !taskId) {
         requireScope(record, 'memory:read')
         const statusParam = url.searchParams.get('status')
@@ -676,6 +712,66 @@ export async function startUi(context: UiContext, options: { host: string; port:
         const updated = await context.tasks.update(taskId, { status: status as TaskStatus, agent: `dashboard:${record.label}` })
         if (!updated) throw new HttpError(404, `No task with id "${taskId}".`)
         sendJson(res, 200, { task: updated.task, before: updated.before, counts: await context.tasks.counts() })
+        return
+      }
+    }
+
+    if (path === '/api/secrets' || path.startsWith('/api/secrets/')) {
+      const secretName = path.startsWith('/api/secrets/') ? decodeURIComponent(path.slice('/api/secrets/'.length)) : ''
+
+      if (method === 'GET' && !secretName) {
+        requireScope(record, 'memory:read')
+        const all = await context.secrets.list()
+        sendJson(res, 200, {
+          count: all.length,
+          file: config.secretsFile,
+          keySource: context.secrets.keySource,
+          mode: await context.secrets.mode(),
+          secrets: all,
+        })
+        return
+      }
+
+      if (method === 'POST' && !secretName) {
+        requireScope(record, 'admin')
+        const body = await readBody(req)
+        const name = str(body, 'name', 64)
+        const value = typeof body.value === 'string' ? body.value : ''
+        if (!name) throw new HttpError(400, 'Provide "name" — the identifier to store the value under.')
+        if (!value) throw new HttpError(400, 'Provide "value" — it is stored encrypted and never returned.')
+        try {
+          const saved = await context.secrets.set({
+            name,
+            value,
+            ...(str(body, 'description', 500) !== undefined ? { description: str(body, 'description', 500)! } : {}),
+            agent: `dashboard:${record.label}`,
+            overwrite: body.overwrite === true,
+          })
+          sendJson(res, saved.status === 'created' ? 201 : 200, {
+            status: saved.status,
+            name: saved.secret.name,
+            length: saved.secret.length,
+            description: saved.secret.description,
+            createdAt: saved.secret.createdAt,
+            updatedAt: saved.secret.updatedAt,
+            keySource: context.secrets.keySource,
+          })
+        } catch (error) {
+          if (error instanceof SecretNameError) throw new HttpError(400, error.message)
+          const message = describeError(error)
+          throw new HttpError(/already exists/.test(message) ? 409 : 500, message)
+        }
+        return
+      }
+
+      if (secretName && method === 'DELETE') {
+        requireScope(record, 'admin')
+        const removed = await context.secrets.remove(secretName)
+        if (!removed) {
+          const known = await context.secrets.names()
+          throw new HttpError(404, `No secret named "${secretName}". ${known.length > 0 ? `Stored: ${known.join(', ')}.` : 'None are stored.'}`)
+        }
+        sendJson(res, 200, { removed: true, name: removed.name, description: removed.description, length: removed.length })
         return
       }
     }

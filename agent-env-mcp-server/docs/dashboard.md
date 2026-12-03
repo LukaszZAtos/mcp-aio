@@ -41,11 +41,12 @@ The console reads the files directly, so it shows the state of a session that is
 
 | Tab | Shows | Actions |
 | --- | --- | --- |
-| Overview | sessions, calls, failures, p50/p95, the open tasks, memory, skills, handovers, API tokens, estimated context tokens, roots, limits, the toolchain (browser, Docker and every runtime), tool groups | — |
+| Overview | sessions, calls, failures, p50/p95, the open tasks, the stored secrets, memory, skills, handovers, API tokens, estimated context tokens, roots, limits, the toolchain (browser, Docker and every runtime), tool groups | — |
 | Traces | the newest events with time, session, tool, kind, status, duration and a detail column; filters by status and tool; refreshes every 5 s | — |
 | Analysis | plain-language findings, totals, per-tool calls/errors/latencies/tokens with a share bar, token-heavy calls, daily timeline, slowest calls, grouped failures, sessions without a handover | — |
 | Handovers | one entry per session, most recently updated first | read the full handover, delete |
-| Tasks | the shared plan with a status pill per task, its agent and the time it moved; open, in progress, done and dropped are counted above it | move a task to another status (`admin`) |
+| Tasks | the shared plan with a status pill per task, its agent and the time it moved; open, in progress, done and dropped are counted above it | add a task, move one to another status, remove one (`admin`) |
+| Secrets | stored names with description, length, author and age, the file, its mode and whether the key comes from `AGENT_ENV_SECRET_KEY` or a generated file. No value is ever rendered | store a secret (the input is a password field and never comes back), delete one (`admin`) |
 | Tokens | every issued token with scopes, uses, last use, expiry and state | create agent or admin tokens, copy a new secret once, revoke |
 | Apps | the Docker engine (ready, or the error and the fix) and every hosted app with status, URL, image, ports | read logs, start/stop, remove |
 | Memory | all notes with tags, size, preview, author and the agents that contributed | read, delete |
@@ -62,10 +63,10 @@ A token looks like `aenv_<id>_<32 hex chars>`. Scopes:
 | `traces:write` | POST trace events |
 | `handovers:read` | list and read handovers |
 | `handovers:write` | create or update handovers |
-| `memory:read` | read memory notes, skills and the task plan |
+| `memory:read` | read memory notes, skills, the task plan and secret metadata (names, descriptions, lengths — never values) |
 | `apps:read` | list hosted apps and read their logs |
 | `apps:write` | start, stop, restart and remove a hosted app |
-| `admin` | everything, including creating and revoking tokens, deleting notes, skills and handovers, importing skills and moving tasks |
+| `admin` | everything, including creating and revoking tokens, deleting notes, skills and handovers, importing skills, moving tasks and storing or deleting secrets |
 
 Create one from the console, or headless:
 
@@ -158,7 +159,12 @@ Everything the page does is a JSON call, so the same operations work from a scri
 | GET | `/api/skills`, `/api/skills/{slug}` | `memory:read` | list, read |
 | GET | `/api/sources` | `memory:read` | source registry with cached listing age and last error |
 | GET | `/api/tasks?status=&query=&limit=` | `memory:read` | the shared plan with counts per status and the file it lives in |
+| POST | `/api/tasks` | `admin` | add a task; body `{title, note?, status?}` |
 | POST | `/api/tasks/{id}` | `admin` | change a task's status; body `{status}` |
+| DELETE | `/api/tasks/{id}` | `admin` | remove a task |
+| GET | `/api/secrets` | `memory:read` | names, descriptions, lengths and ages — never a value |
+| POST | `/api/secrets` | `admin` | store a secret; body `{name, value, description?, overwrite?}`; the response has no value |
+| DELETE | `/api/secrets/{name}` | `admin` | delete a secret |
 | POST | `/api/sources/{id}/browse` | `memory:read` | read a source's catalog (and cache it); body `{query, refresh}` |
 | POST | `/api/sources/{id}/import` | `admin` | import one skill with its files and provenance; body `{name, path, overwrite}` |
 | DELETE | `/api/skills/{slug}` | `admin` | delete |

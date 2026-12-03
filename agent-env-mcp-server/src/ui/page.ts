@@ -186,7 +186,8 @@ ul.plain li { margin-bottom: 3px; }
   <button type="button" data-view="tokens">Tokens</button>
   <button type="button" data-view="memory">Memory</button>
   <button type="button" data-view="skills">Skills</button>
-  <button type="button" data-view="sources">Sources</button>
+      <button type="button" data-view="sources">Sources</button>
+    <button type="button" data-view="secrets">Secrets</button>
 </nav>
 
 <main id="main" class="hidden"></main>
@@ -343,13 +344,22 @@ ul.plain li { margin-bottom: 3px; }
     }
   }
 
+  var renderId = 0;
+
+  function paint(id, html) {
+    if (id !== renderId) return;
+    el('main').innerHTML = html;
+  }
+
   function render(quiet) {
     setActiveTab();
     if (!quiet) el('main').innerHTML = '<div class="card dim">Loading…</div>';
     var view = state.view;
     var run = views[view] || views.overview;
-    run().catch(function (error) {
+    var id = ++renderId;
+    run(id).catch(function (error) {
       if (error && error.message === 'unauthorized') return;
+      if (id !== renderId) return;
       el('main').innerHTML = '<div class="card bad">' + esc(error && error.message ? error.message : String(error)) + '</div>';
     });
     if (!quiet) startPolling();
@@ -368,7 +378,7 @@ ul.plain li { margin-bottom: 3px; }
       '<td class="mono-small medium-hide">' + esc(version || '—') + '</td></tr>';
   }
 
-  views.overview = function () {
+  views.overview = function (renderId) {
     return Promise.all([api('/api/overview'), api('/api/capabilities')]).then(function (results) {
       var data = results[0];
       var caps = results[1];
@@ -382,6 +392,7 @@ ul.plain li { margin-bottom: 3px; }
         kpi('Skills', counts.skills, 'SKILL.md folders') +
         kpi('Handovers', counts.handovers, counts.handoverCoverage + ' of ' + counts.sessions + ' sessions covered') +
         kpi('Open tasks', counts.openTasks, counts.tasks + ' on the shared plan') +
+        kpi('Secrets', counts.secrets, 'names only, values encrypted') +
         kpi('API tokens', counts.tokens, counts.activeTokens + ' active') +
         kpi('Context (est.)', fmtTokens(counts.contextTokens), fmtTokens(counts.contextAverageTokens) + ' per call') +
         kpi('Hosted apps', counts.apps, counts.runningApps + ' running in Docker') +
@@ -436,7 +447,7 @@ ul.plain li { margin-bottom: 3px; }
           '<div class="m mono-small">' + esc(data.latestHandover.sessionId) + ' · ' + esc(fmtTime(data.latestHandover.updatedAt)) + '</div></section>';
       }
 
-      el('main').innerHTML = html;
+      paint(renderId, html);
     });
   };
 
@@ -445,7 +456,7 @@ ul.plain li { margin-bottom: 3px; }
     return '<span class="pill ' + kind + '">' + esc(status) + '</span>';
   }
 
-  views.apps = function () {
+  views.apps = function (renderId) {
     return api('/api/apps').then(function (data) {
       var engine = data.engine;
       var html = '<h2>Apps</h2>';
@@ -490,11 +501,11 @@ ul.plain li { margin-bottom: 3px; }
           '<pre>' + esc(state.appLogs.text) + '</pre></section>';
       }
 
-      el('main').innerHTML = html;
+      paint(renderId, html);
     });
   };
 
-  views.traces = function () {
+  views.traces = function (renderId) {
     var query = '/api/traces?limit=150';
     if (state.traceStatus) query += '&status=' + encodeURIComponent(state.traceStatus);
     if (state.traceTool) query += '&tool=' + encodeURIComponent(state.traceTool);
@@ -522,7 +533,7 @@ ul.plain li { margin-bottom: 3px; }
         });
         html += '</tbody></table></section>';
       }
-      el('main').innerHTML = html;
+      paint(renderId, html);
       var statusSelect = el('trace-status');
       if (statusSelect) {
         statusSelect.value = state.traceStatus;
@@ -535,7 +546,7 @@ ul.plain li { margin-bottom: 3px; }
     });
   };
 
-  views.analysis = function () {
+  views.analysis = function (renderId) {
     return api('/api/analysis').then(function (data) {
       var totals = data.totals;
       var html = '<h2>Analysis</h2><section class="card"><h3>Findings</h3><ul class="insights">';
@@ -614,11 +625,11 @@ ul.plain li { margin-bottom: 3px; }
         html += '</section>';
       }
 
-      el('main').innerHTML = html;
+      paint(renderId, html);
     });
   };
 
-  views.handovers = function () {
+  views.handovers = function (renderId) {
     return api('/api/handovers').then(function (data) {
       var html = '<h2>Handovers</h2><div class="split"><section class="card"><h3>By session · ' + esc(plural(data.count, 'handover')) + '</h3><div class="list">';
       if (!data.count) {
@@ -633,7 +644,7 @@ ul.plain li { margin-bottom: 3px; }
           '<span class="tag">blockers ' + esc(item.counts.blockers) + '</span></div></button>';
       });
       html += '</div></section><section class="card" id="handover-detail"><h3>Detail</h3><div class="dim">Select a handover.</div></section></div>';
-      el('main').innerHTML = html;
+      paint(renderId, html);
       if (state.handoverId) openHandover(state.handoverId);
     });
   };
@@ -661,7 +672,7 @@ ul.plain li { margin-bottom: 3px; }
 
   var TASK_STATUSES = ['todo', 'doing', 'done', 'dropped'];
 
-  views.tasks = function () {
+  views.tasks = function (renderId) {
     return api('/api/tasks').then(function (data) {
       var counts = data.counts;
       var html = '<h2>Tasks · ' + esc(plural(counts.open, 'open task')) + '</h2><div class="cards">' +
@@ -670,6 +681,12 @@ ul.plain li { margin-bottom: 3px; }
         kpi('Dropped', counts.dropped, 'kept as a record') +
         '</div><section class="card"><h3>Plan</h3>' +
         '<div class="dim" style="margin-bottom:8px">One list every agent reads and writes: <b>task_add</b>, <b>task_update</b>, <b>task_list</b>, <b>task_remove</b>. It is a plain file, <span class="mono-small">' + esc(data.file) + '</span>.</div>';
+      if (can('admin')) {
+        html += '<form id="new-task-form" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
+          '<input id="new-task-title" placeholder="what needs doing" style="flex:2;min-width:170px" />' +
+          '<input id="new-task-note" placeholder="note (optional)" style="flex:1;min-width:120px" />' +
+          '<button type="submit" class="primary">add task</button></form>';
+      }
       if (!data.count) {
         html += '<div class="muted-box">No tasks yet. An agent puts the first step on the plan with <b>task_add</b>.</div>';
       } else {
@@ -685,16 +702,81 @@ ul.plain li { margin-bottom: 3px; }
                 TASK_STATUSES.map(function (status) {
                   return '<option value="' + esc(status) + '"' + (status === task.status ? ' selected' : '') + '>' + esc(status) + '</option>';
                 }).join('') + '</select>'
-              : '<span class="dim mono-small">' + esc(task.status) + '</span>') + '</td></tr>';
+              : '<span class="dim mono-small">' + esc(task.status) + '</span>') +
+              (can('admin') ? ' <button type="button" class="danger" data-action="delete-task" data-id="' + esc(task.id) + '" aria-label="remove task">×</button>' : '') + '</td></tr>';
         });
         html += '</tbody></table>';
       }
       html += '</section>';
-      el('main').innerHTML = html;
+      paint(renderId, html);
+      var taskForm = el('new-task-form');
+      if (taskForm) {
+        taskForm.addEventListener('submit', function (event) {
+          event.preventDefault();
+          api('/api/tasks', { method: 'POST', body: { title: el('new-task-title').value.trim(), note: el('new-task-note').value.trim() } })
+            .then(function (result) { toast('Task added'); render(); })
+            .catch(function (error) { toast(error.message, true); });
+        });
+      }
     });
   };
 
-  views.tokens = function () {
+  views.secrets = function (renderId) {
+    return api('/api/secrets').then(function (data) {
+      var html = '<h2>Secrets · ' + esc(plural(data.count, 'secret')) + '</h2><div class="split"><section class="card"><h3>Stored</h3>' +
+        '<div class="dim" style="margin-bottom:8px">Encrypted with AES-256-GCM; the key is ' +
+        (data.keySource === 'env' ? '<b>AGENT_ENV_SECRET_KEY</b>' : 'a generated file next to the store') +
+        '. A value is never shown here, to an agent or in a log: <b>http_request</b> spends it through <span class="mono-small">{{secret:name}}</span>.</div>' +
+        '<div class="mono-small dim" style="margin-bottom:8px">' + esc(data.file) + ' · mode ' + esc(data.mode) + '</div>';
+      if (!data.count) {
+        html += '<div class="muted-box">No secrets yet. Add the first one on the right; its value never comes back.</div>';
+      } else {
+        html += '<table><thead><tr><th>name</th><th class="medium-hide">length</th><th></th></tr></thead><tbody>';
+        data.secrets.forEach(function (secret) {
+          html += '<tr><td><b>' + esc(secret.name) + '</b>' +
+            (secret.description ? '<div class="mono-small">' + esc(secret.description) + '</div>' : '') +
+            '<div class="mono-small dim">' + esc(fmtTime(secret.updatedAt)) + ' · ' + esc(secret.author) + '</div></td>' +
+            '<td class="medium-hide mono-small">' + esc(secret.length) + ' chars</td>' +
+            '<td>' + (can('admin')
+              ? '<button type="button" class="danger" data-action="delete-secret" data-name="' + esc(secret.name) + '">delete</button>'
+              : '<span class="dim mono-small">admin</span>') + '</td></tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</section><section class="card"><h3>Add a secret</h3>' +
+        (can('admin')
+          ? '<form id="new-secret-form">' +
+            '<label class="dim mono-small">name</label><input id="new-secret-name" placeholder="github-token" style="width:100%;margin:4px 0 10px" />' +
+            '<label class="dim mono-small">value</label><input id="new-secret-value" type="password" autocomplete="off" placeholder="paste it once; it is not shown again" style="width:100%;margin:4px 0 10px" />' +
+            '<label class="dim mono-small">description</label><input id="new-secret-desc" placeholder="what it is for" style="width:100%;margin:4px 0 10px" />' +
+            '<label class="mono-small"><input id="new-secret-overwrite" type="checkbox" /> replace an existing name</label>' +
+            '<div style="margin-top:10px"><button type="submit" class="primary">store secret</button></div></form>'
+          : '<div class="muted-box">Storing and deleting needs an <b>admin</b> token; this one can read the list.</div>') +
+        '</section></div>';
+      paint(renderId, html);
+      var form = el('new-secret-form');
+      if (form) {
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          api('/api/secrets', {
+            method: 'POST',
+            body: {
+              name: el('new-secret-name').value.trim(),
+              value: el('new-secret-value').value,
+              description: el('new-secret-desc').value.trim(),
+              overwrite: el('new-secret-overwrite').checked
+            }
+          }).then(function (result) {
+            el('new-secret-value').value = '';
+            toast('Secret ' + result.name + ' ' + result.status);
+            render();
+          }).catch(function (error) { toast(error.message, true); });
+        });
+      }
+    });
+  };
+
+  views.tokens = function (renderId) {
     if (!can('admin')) {
       el('main').innerHTML = '<h2>Tokens</h2><div class="card muted-box">This token is not an admin token, so it cannot manage tokens.</div>';
       return Promise.resolve();
@@ -735,7 +817,7 @@ ul.plain li { margin-bottom: 3px; }
           '<td>' + (token.revokedAt ? '' : '<button type="button" class="danger" data-action="revoke-token" data-id="' + esc(token.id) + '">revoke</button>') + '</td></tr>';
       });
       html += '</tbody></table></section></div>';
-      el('main').innerHTML = html;
+      paint(renderId, html);
 
       var form = el('create-token-form');
       if (form) {
@@ -759,7 +841,7 @@ ul.plain li { margin-bottom: 3px; }
     });
   };
 
-  views.memory = function () {
+  views.memory = function (renderId) {
     return api('/api/memory').then(function (data) {
       var html = '<h2>Memory · ' + esc(plural(data.count, 'note')) + '</h2><div class="split"><section class="card"><h3>Notes</h3><div class="list">';
       if (!data.count) html += '<div class="muted-box">No notes yet.</div>';
@@ -773,7 +855,7 @@ ul.plain li { margin-bottom: 3px; }
           '<div class="m">' + esc(item.preview || '') + '</div></button>';
       });
       html += '</div></section><section class="card" id="memory-detail"><h3>Detail</h3><div class="dim">Select a note.</div></section></div>';
-      el('main').innerHTML = html;
+      paint(renderId, html);
       if (state.memoryKey) openMemory(state.memoryKey);
     });
   };
@@ -792,7 +874,7 @@ ul.plain li { margin-bottom: 3px; }
     }).catch(function (error) { toast(error.message, true); });
   }
 
-  views.skills = function () {
+  views.skills = function (renderId) {
     return api('/api/skills').then(function (data) {
       var html = '<h2>Skills · ' + esc(data.count) + '</h2><div class="split"><section class="card"><h3>Library</h3><div class="list">';
       if (!data.count) html += '<div class="muted-box">No skills yet. An agent creates one with <b>skill_create</b>.</div>';
@@ -805,7 +887,7 @@ ul.plain li { margin-bottom: 3px; }
           (skill.source ? ' <span class="tag">imported</span>' : '') + '</div></button>';
       });
       html += '</div></section><section class="card" id="skill-detail"><h3>Detail</h3><div class="dim">Select a skill.</div></section></div>';
-      el('main').innerHTML = html;
+      paint(renderId, html);
       if (state.skillName) openSkill(state.skillName);
     });
   };
@@ -862,7 +944,7 @@ ul.plain li { margin-bottom: 3px; }
     return html;
   }
 
-  views.sources = function () {
+  views.sources = function (renderId) {
     return api('/api/sources').then(function (data) {
       var html = '<h2>Sources · ' + esc(plural(data.count, 'source')) + '</h2>' +
         '<div class="card dim" style="margin-bottom:12px">Browse a source and import a skill right here. An agent does the same with <b>skill_browse</b>, <b>skill_import</b> and <b>skill_sync</b>, and finds MCP tool servers with <b>tool_search</b>. Cache: <span class="mono-small">' + esc(data.cacheDir) + '</span></div>';
@@ -884,7 +966,7 @@ ul.plain li { margin-bottom: 3px; }
       });
       html += '</tbody></table><div class="dim mono-small" style="margin-top:8px">A github source takes "owner/repo"; add one with source_add.</div></section>';
       html += '<section class="card" id="source-panel">' + sourcePanel() + '</section></div>';
-      el('main').innerHTML = html;
+      paint(renderId, html);
 
       var query = el('source-query');
       if (query) {
@@ -990,6 +1072,22 @@ ul.plain li { margin-bottom: 3px; }
       return;
     }
     if (action === 'set-task') return;
+    if (action === 'delete-task') {
+      var deleteTaskId = target.getAttribute('data-id');
+      if (!confirm('Remove this task from the plan?')) return;
+      api('/api/tasks/' + encodeURIComponent(deleteTaskId), { method: 'DELETE' })
+        .then(function () { toast('Task removed'); render(); })
+        .catch(function (error) { toast(error.message, true); });
+      return;
+    }
+    if (action === 'delete-secret') {
+      var secretName = target.getAttribute('data-name');
+      if (!confirm('Delete secret "' + secretName + '"? The value is gone and http_request can no longer use it.')) return;
+      api('/api/secrets/' + encodeURIComponent(secretName), { method: 'DELETE' })
+        .then(function () { toast('Secret deleted'); render(); })
+        .catch(function (error) { toast(error.message, true); });
+      return;
+    }
     if (action === 'open-handover') { openHandover(target.getAttribute('data-id')); return; }
     if (action === 'open-memory') { openMemory(target.getAttribute('data-key')); return; }
     if (action === 'open-skill') { openSkill(target.getAttribute('data-name')); return; }

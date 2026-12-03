@@ -1,6 +1,6 @@
 # agent-env MCP server
 
-An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **headless browser** with **browser-free page reading**, a **shared task plan**, a **session trace log**, **handovers** and **Docker hosting** for the apps it builds — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents. Every tool result is measured for estimated token cost, and `usage_report` turns that record into cheaper next calls.
+An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **headless browser** with **browser-free page reading**, an **encrypted secret store** with authenticated HTTP calls, a **shared task plan**, a **session trace log**, **handovers** and **Docker hosting** for the apps it builds — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents. Every tool result is measured for estimated token cost, and `usage_report` turns that record into cheaper next calls.
 
 Skills and MCP tool servers can also be imported on demand — from GitHub repositories, any git remote, a JSON catalog, the skills.sh search catalog and the official MCP registry — so a procedure or a capability that already exists somewhere is one call away instead of a new integration.
 
@@ -24,11 +24,13 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 | Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. Works without root — unpack the libraries, see [Browsing pages](docs/browser.md#running-without-root). |
 | Web | `web_fetch` | Read any page as text without a browser: title, text, absolute links, HTTP status. The cheap default for docs and APIs; `browser_open` is for pages that need JavaScript. |
 | Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. It survives the context window and shows up on the console's Tasks tab. |
+| Secrets | `secret_set`, `secret_list`, `secret_remove` | API keys encrypted with AES-256-GCM at rest, listed by name and length only. A value never enters a transcript, trace, log or API response. |
+| HTTP | `http_request` | One request of any method with `{{secret:name}}` resolved in headers or body inside this process; the answer comes back with the value replaced by `«redacted:name»`. |
 | Environment | `env_overview`, `env_check` | "Where am I, what do I have, what are the limits" and "what can this machine actually run". |
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](docs/sharing.md).
 
-49 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+53 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -60,7 +62,8 @@ Copy the `token` line into the page's Connect form; it stays in that tab's `sess
 | Traces | what ran, when, in which session, how long, and whether it failed — live, every 5 s |
 | Analysis | error rate, p50/p95, the slowest tool, the failure hotspots, a daily timeline, and which sessions never wrote a handover |
 | Handovers | what the last session promised to do next |
-| Tasks | the shared plan: open, in progress, done, dropped, with one click to move a task (`admin`) |
+| Tasks | the shared plan: open, in progress, done, dropped, with one click to move a task and a form to add or remove one (`admin`) |
+| Secrets | stored names, descriptions, lengths and ages, with a form to add one and a delete button | store and delete (`admin`), values always masked |
 | Tokens | who holds a token, what it may do, when it was last used — and a form to mint or revoke |
 | Apps | Docker engine state and every hosted app: status, URL, image, ports, logs, start/stop/remove |
 | Memory / Skills | the library, with delete |
@@ -76,7 +79,7 @@ curl -s -X POST http://127.0.0.1:4319/api/traces \
   -d '{"sessionId":"ci-1042","name":"npm test","status":"ok","durationMs":4213}'
 ```
 
-Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `memory:read`, `apps:read`, `apps:write`, `admin`. Full detail: [Dashboard](docs/dashboard.md).
+Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `memory:read` (memory, skills, tasks, secret names), `apps:read`, `apps:write`, `admin`. Full detail: [Dashboard](docs/dashboard.md).
 
 ## Documentation
 
@@ -89,7 +92,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Imported skills and tools](docs/sources.md) | Source registry: browse, import, re-sync, provenance, MCP tool search, air-gapped catalogs |
 | [Hosting apps](docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
 | [Browsing pages](docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
-| [Tool reference](docs/tools.md) | All 49 tools: arguments, returns, errors |
+| [Tool reference](docs/tools.md) | All 53 tools: arguments, returns, errors |
 | [Context budget](docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
 | [Resources and prompts](docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](docs/security.md) | What is contained, what is not |
@@ -128,7 +131,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 207 end-to-end checks over stdio and HTTP
+npm test              # build + 238 end-to-end checks over stdio and HTTP
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
 ```

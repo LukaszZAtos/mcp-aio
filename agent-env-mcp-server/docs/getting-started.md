@@ -56,7 +56,7 @@ Expected: `agent-env 0.1.0`, the usage text, a `--check` report naming the brows
 
 ```sh
 cd agent-env-mcp-server
-npm test        # build + 207 end-to-end checks over stdio, HTTP, Docker hosting, the browser, web_fetch, the plan, shared knowledge, imports and the first-run path
+npm test        # build + 238 end-to-end checks over stdio, HTTP, Docker hosting, the browser, web_fetch, secrets and redaction, the plan, shared knowledge, imports and the first-run path
 ```
 
 `npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
@@ -135,11 +135,13 @@ Then walk through the loop this server exists for:
    → `sandbox_exec {command: "npm test", workdir: "workspace"}`
 6. **Read the source of truth.** "Fetch the migration guide and follow it."
    → `web_fetch {url: "https://…"}` returns the title, the text and absolute links without a browser, so a docs page or a JSON API costs a fraction of a rendered page. `browser_open` stays the tool for pages that need JavaScript or a login.
-7. **Keep the plan.** "Put the rest of the job on the plan."
+7. **Use a key without seeing it.** "Store this API token and call the endpoint with it."
+   → `secret_set {name: "demo-key", value: "…"}` returns only the length; `http_request {url, headers: {authorization: "Bearer {{secret:demo-key}}"}}` sends the real value and prints `«redacted:demo-key»` where the answer echoes it. `secret_list` shows the name, never the value.
+8. **Keep the plan.** "Put the rest of the job on the plan."
    → `task_add {title, note}` and `task_update {id, status: "doing"}` keep one list across context windows; `task_list` opens with the counts, and the console's **Tasks** tab shows the same list.
-8. **Host what you built.** "Run it in Docker on port 3000 and give me the URL."
+9. **Host what you built.** "Run it in Docker on port 3000 and give me the URL."
    → `app_deploy {name: "preview", project: "webapp", port: "3000"}` returns `url`, `status` and the container name; `app_list`, `app_logs` and `app_control` manage it, and the URL appears on the console's **Apps** tab. Needs a running Docker daemon; see [Hosting apps](apps.md).
-9. **Close the loop.** "Before you stop, write a handover."
+10. **Close the loop.** "Before you stop, write a handover."
    → `handover_save {title, summary, done, next, blockers}`; the next session opens with it, and the dashboard shows it next to the traces of every call that produced it.
 
 ## 9. Where the data lands
@@ -154,6 +156,8 @@ With the defaults, after those steps:
   traces/events.jsonl            # every tool call, one JSON line each
   handovers/s_mx6inl_9a1b2c.json # the session handover
   tasks.json                     # the shared plan
+  secrets.json                   # AES-256-GCM ciphertext, mode 0600
+  secrets.json.key               # the generated key, mode 0600, never inside secrets.json
   tokens.json                    # hashes and scopes, never the secrets
 ```
 
@@ -164,6 +168,6 @@ Plain JSON and Markdown. Back it up with `tar`, read it with `cat`, delete it wi
 - [Dashboard](dashboard.md) — the console, tokens, traces, handovers and the HTTP API
 - [Configuration](configuration.md) — every variable and how to keep one memory across several projects
 - [Hosting apps](apps.md) — Docker: build, run, compose, logs, cleanup
-- [Tool reference](tools.md) — the full contract of each of the 49 tools
+- [Tool reference](tools.md) — the full contract of each of the 53 tools
 - [Imported skills and tools](sources.md) — pull a skill from a public repository, or find an MCP server to register
 - [Security](security.md) — read this before pointing the sandbox at anything important

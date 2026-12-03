@@ -3,6 +3,16 @@ import { appendFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { redactText } from '../lib/redact.js'
+
+/** Trace metadata is a flat object of strings and numbers; strings are filtered. */
+function redactMeta(meta: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(meta)) {
+    out[key] = typeof value === 'string' ? redactText(value) : value
+  }
+  return out
+}
 
 export type TraceKind = 'session-start' | 'session-end' | 'tool' | 'custom'
 export type TraceStatus = 'ok' | 'error'
@@ -158,9 +168,9 @@ export class TraceStore {
       ...(input.durationMs !== undefined ? { durationMs: Math.max(0, Math.round(input.durationMs)) } : {}),
       ...(input.outputChars !== undefined ? { outputChars: Math.max(0, Math.round(input.outputChars)) } : {}),
       ...(input.tokens !== undefined ? { tokens: Math.max(0, Math.round(input.tokens)) } : {}),
-      ...(input.args ? { args: input.args.slice(0, 600) } : {}),
-      ...(input.error ? { error: input.error.slice(0, 600) } : {}),
-      ...(input.meta ? { meta: input.meta } : {}),
+      ...(input.args ? { args: redactText(input.args).slice(0, 600) } : {}),
+      ...(input.error ? { error: redactText(input.error).slice(0, 600) } : {}),
+      ...(input.meta ? { meta: redactMeta(input.meta) } : {}),
     }
     this.queue = this.queue
       .then(() => appendFile(this.file, `${JSON.stringify(event)}\n`, 'utf8'))

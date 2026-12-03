@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { TraceStore } from '../store/traces.js'
+import { redactText, redactToolResult } from './redact.js'
 import { describeError } from './result.js'
 import { measureResult } from './tokens.js'
 
@@ -16,7 +17,8 @@ export function summarizeArgs(args: unknown): string {
       return value
     })
     if (!json) return ''
-    return json.length > 400 ? `${json.slice(0, 400)}…` : json
+    const redacted = redactText(json)
+    return redacted.length > 400 ? `${redacted.slice(0, 400)}…` : redacted
   } catch {
     return '[unserialisable arguments]'
   }
@@ -38,7 +40,9 @@ export function installToolTracing(server: McpServer, traces: TraceStore, sessio
     const traced = async (...callArgs: unknown[]) => {
       const startedAt = Date.now()
       try {
-        const result = (await handler(...callArgs)) as { isError?: boolean } | undefined
+        // Every tool result leaves through the redaction filter: a secret echoed
+        // by a test server, a shell command or a page cannot reach the transcript.
+        const result = redactToolResult((await handler(...callArgs)) as { isError?: boolean; content?: unknown } | undefined)
         const measured = measureResult(result)
         traces.record({
           sessionId,

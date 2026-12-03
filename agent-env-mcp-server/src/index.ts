@@ -9,6 +9,7 @@ import { checkToolchain } from './env/toolchain.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
 import { engineInfo } from './lib/docker.js'
 import { ensureDir } from './lib/fsx.js'
+import { installStderrRedaction } from './lib/redact.js'
 import { installToolTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import { registerPrompts } from './prompts.js'
@@ -17,6 +18,7 @@ import { AppStore } from './store/apps.js'
 import { HandoverStore } from './store/handovers.js'
 import { MemoryStore } from './store/memory.js'
 import { SkillStore } from './store/skills.js'
+import { SecretStore } from './store/secrets.js'
 import { SourceStore, defaultSources } from './store/sources.js'
 import { TaskStore } from './store/tasks.js'
 import { SCOPES, TokenStore, type Scope } from './store/tokens.js'
@@ -28,6 +30,8 @@ import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
 import { registerSandboxTools } from './tools/sandbox.js'
 import { registerSkillTools } from './tools/skills.js'
+import { registerHttpTools } from './tools/http.js'
+import { registerSecretTools } from './tools/secrets.js'
 import { registerSourceTools } from './tools/sources.js'
 import { registerTaskTools } from './tools/tasks.js'
 import { newSessionId, registerTraceTools } from './tools/telemetry.js'
@@ -82,6 +86,13 @@ Web:     web_fetch reads any http(s) page as text - title, text and links - with
 Tasks:   task_add, task_update, task_list and task_remove keep one shared plan
          that survives the context window; the console shows it in its Tasks tab.
 
+Secrets: secret_set, secret_list and secret_remove keep API keys encrypted in
+         $AGENT_ENV_HOME/secrets.json (AES-256-GCM; the key comes from
+         AGENT_ENV_SECRET_KEY or from a generated secrets.json.key beside it).
+         http_request sends a request with {{secret:name}} placeholders resolved
+         in-process; a stored value is replaced with «redacted:name» in every
+         tool result, trace line, server log and API response.
+
 Environment:
   AGENT_ENV_HOME                  root for everything this server owns (default ./.agent-env)
   AGENT_ENV_MEMORY_DIR            memory notes (default $AGENT_ENV_HOME/memory)
@@ -90,6 +101,9 @@ Environment:
   AGENT_ENV_TRACES_DIR            trace log (default $AGENT_ENV_HOME/traces)
   AGENT_ENV_HANDOVERS_DIR         session handovers (default $AGENT_ENV_HOME/handovers)
   AGENT_ENV_TASKS_FILE            the shared task plan (default $AGENT_ENV_HOME/tasks.json)
+  AGENT_ENV_SECRETS_FILE          encrypted secrets (default $AGENT_ENV_HOME/secrets.json)
+  AGENT_ENV_SECRET_KEY            key material for the secret store; unset means
+                                  a generated secrets.json.key (mode 0600)
   AGENT_ENV_TOKENS_FILE           token store (default $AGENT_ENV_HOME/tokens.json)
   AGENT_ENV_TRACE_RETENTION       trace events kept (default 5000)
   AGENT_ENV_WORKSPACE_DIR         project the fs_* tools work on (default: current directory)
@@ -124,8 +138,8 @@ Environment:
 
 Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (4),
        handover_* (3), token_* (3), app_* (5), browser_* (2), source_* (3),
-       task_* (4), skill_browse, skill_import, skill_sync, tool_search,
-       web_fetch, env_overview, env_check. 49 in total.
+       task_* (4), secret_* (3), skill_browse, skill_import, skill_sync,
+       tool_search, web_fetch, http_request, env_overview, env_check. 53 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -180,7 +194,8 @@ function openStores() {
   const apps = new AppsManager(config, appStore)
   const sources = new SourceStore(config.sourcesFile, config.sourcesCacheDir, defaultSources(config))
   const tasks = new TaskStore(config.tasksFile)
-  return { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks }
+  const secrets = new SecretStore(config.secretsFile, config.secretKey)
+  return { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets }
 }
 
 async function prepareHome(): Promise<void> {
@@ -227,6 +242,7 @@ async function runUi(flags: Map<string, string>): Promise<void> {
     stores.appStore.init(),
     stores.sources.init(),
     stores.tasks.init(),
+    stores.secrets.init(),
   ])
 
   const port = parseIntFlag(flags.get('port'), config.uiPort, 0, 65_535)
@@ -375,7 +391,7 @@ async function runCheck(flags: Map<string, string>): Promise<number> {
 
 async function serveMcp(): Promise<void> {
   await prepareHome()
-  const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks } = openStores()
+  const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets } = openStores()
   await Promise.all([
     memory.init(),
     skills.init(),
@@ -385,6 +401,8 @@ async function serveMcp(): Promise<void> {
     appStore.init(),
     sources.init(),
     tasks.init(),
+    // Loads the key and feeds the redaction filter before any tool can run.
+    secrets.init(),
   ])
 
   const sessionId = newSessionId()
@@ -409,6 +427,8 @@ async function serveMcp(): Promise<void> {
   registerSkillTools(server, skills, config, context)
   registerSourceTools(server, sources, skills, config, context)
   registerTaskTools(server, tasks, traces, context)
+  registerSecretTools(server, secrets, traces, context)
+  registerHttpTools(server, secrets, config)
   registerWebTools(server, config)
   registerWorkspaceTools(server, config)
   registerSandboxTools(server, config)
@@ -417,9 +437,9 @@ async function serveMcp(): Promise<void> {
   registerTokenTools(server, tokens, config)
   registerAppTools(server, apps)
   registerBrowserTools(server, config)
-  registerEnvTools(server, config, memory, skills, traces, handovers, apps, sources, tasks)
+  registerEnvTools(server, config, memory, skills, traces, handovers, apps, sources, tasks, secrets)
   registerResources(server, config, memory, skills)
-  registerPrompts(server, config, memory, skills, handovers, traces, tasks)
+  registerPrompts(server, config, memory, skills, handovers, traces, tasks, secrets)
 
   const transport = new StdioServerTransport()
   await server.connect(transport)
@@ -451,6 +471,8 @@ async function serveMcp(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+  // Everything the server prints from here on is filtered for stored secrets.
+  installStderrRedaction()
   const { flags } = parseArgs(process.argv.slice(2))
 
   if (flags.has('help') || flags.has('h')) {
@@ -467,7 +489,7 @@ async function bootstrap(): Promise<void> {
   }
   if (flags.has('print-config')) {
     // The fixed UI token is a secret; print only whether one is configured.
-    process.stdout.write(`${JSON.stringify({ ...config, uiToken: config.uiToken ? '[set]' : '' }, null, 2)}\n`)
+    process.stdout.write(`${JSON.stringify({ ...config, uiToken: config.uiToken ? '[set]' : '', secretKey: config.secretKey ? '[set]' : '' }, null, 2)}\n`)
     return
   }
   if (flags.has('print-host-config')) {

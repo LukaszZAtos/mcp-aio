@@ -44,6 +44,10 @@ export const config = {
   handoversDir: envPath('AGENT_ENV_HANDOVERS_DIR', join(home, 'handovers')),
   /** One shared task plan, read and written by every agent. */
   tasksFile: envPath('AGENT_ENV_TASKS_FILE', join(home, 'tasks.json')),
+  /** Encrypted secrets; the key file lives beside it, never inside it. */
+  secretsFile: envPath('AGENT_ENV_SECRETS_FILE', join(home, 'secrets.json')),
+  /** Key material for the secret store; empty means the generated key file. */
+  secretKey: process.env.AGENT_ENV_SECRET_KEY?.trim() || '',
   /** Token metadata; secrets are stored only as SHA-256 hashes. */
   tokensFile: envPath('AGENT_ENV_TOKENS_FILE', join(home, 'tokens.json')),
   /** How many trace events are kept in the log. */

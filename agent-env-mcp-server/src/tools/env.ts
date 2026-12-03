@@ -10,6 +10,7 @@ import { describeError, fail, okJson } from '../lib/result.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
+import type { SecretStore } from '../store/secrets.js'
 import type { SourceStore } from '../store/sources.js'
 import type { TaskStore } from '../store/tasks.js'
 import type { TraceStore } from '../store/traces.js'
@@ -26,7 +27,9 @@ export const TOOL_GROUPS = [
   { group: 'apps', tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'] },
   { group: 'browser', tools: ['browser_open', 'browser_screenshot'] },
   { group: 'web', tools: ['web_fetch'] },
+  { group: 'http', tools: ['http_request'] },
   { group: 'tasks', tools: ['task_add', 'task_update', 'task_list', 'task_remove'] },
+  { group: 'secrets', tools: ['secret_set', 'secret_list', 'secret_remove'] },
   { group: 'environment', tools: ['env_overview', 'env_check'] },
 ]
 
@@ -40,6 +43,7 @@ export function registerEnvTools(
   apps: AppsManager,
   sources: SourceStore,
   tasks: TaskStore,
+  secrets: SecretStore,
 ): void {
   server.registerTool(
     'env_overview',
@@ -49,7 +53,7 @@ export function registerEnvTools(
 
 Args: none.
 
-Returns: JSON with every root path, how many memories and skills exist (with the memory keys and skill names), a short workspace listing, the sandbox size, the active limits and the tool groups.
+Returns: JSON with every root path, how many memories, skills, tasks and secrets exist (with their names, never secret values), a short workspace listing, the sandbox size, the active limits and the tool groups.
 Follow up with memory_search, skill_read or fs_list to go deeper.`,
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -64,6 +68,7 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
         const sourceList = await sources.list()
         const sourceInfo = await sources.catalogInfo()
         const taskCounts = await tasks.counts()
+        const secretNames = await secrets.names()
         const openTasks = (await tasks.list({ limit: 200 })).filter((task) => task.status === 'todo' || task.status === 'doing').slice(0, 10)
         const browser = await browserInfo(config.browserBin, Math.min(config.browserTimeoutMs, 15_000))
         const workspaceEntries = await walk(config.workspaceDir, { limit: 40, depth: 1 })
@@ -77,6 +82,7 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             sandbox: config.sandboxDir,
             workspace: config.workspaceDir,
             tasks: config.tasksFile,
+            secrets: config.secretsFile,
           },
           memory: {
             count: memories.length,
@@ -117,6 +123,12 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             counts: taskCounts,
             open: openTasks.map((task) => ({ id: task.id, title: task.title, status: task.status, agent: task.agent })),
             hint: 'task_list reads the whole plan; task_update moves one task; the dashboard shows it in the Tasks tab.',
+          },
+          secrets: {
+            count: secretNames.length,
+            names: secretNames,
+            keySource: secrets.keySource,
+            hint: 'Names only: values are never returned. http_request resolves {{secret:name}} in headers and body; secret_list shows descriptions and ages.',
           },
           traces: { events: traceSummary.events, sessions: traceSummary.sessions, errors: traceSummary.errors, lastAt: traceSummary.lastAt },
           handovers: {

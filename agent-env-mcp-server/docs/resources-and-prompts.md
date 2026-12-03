@@ -29,6 +29,7 @@ Produces a single user message containing:
 
 - the resolved roots and how many notes and skills exist
 - the plan: how many tasks are open and the first dozen of them, with their ids
+- the secrets: how many are stored and their names, never a value, plus how to spend one (`{{secret:name}}` in `http_request`)
 - the skill index (`name: description` for each)
 - the workspace top level
 - the three newest handovers with their next action

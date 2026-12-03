@@ -140,6 +140,30 @@ function looksBinary(contentType: string): boolean {
   return /^(image|audio|video|font)\//i.test(contentType) || /application\/(pdf|zip|octet-stream|gzip)/i.test(contentType)
 }
 
+export interface RawResponse {
+  url: string
+  finalUrl: string
+  status: number
+  ok: boolean
+  contentType: string
+  buffer: Buffer
+  truncated: boolean
+  ms: number
+  headers: Headers
+}
+
+export interface SendRequestOptions {
+  method?: string
+  headers?: Record<string, string>
+  body?: string
+  maxBytes: number
+  timeoutMs: number
+  accept?: string
+  userAgent?: string
+}
+
+export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
+
 /** Reads at most `maxBytes` of the body, so a huge page cannot flood the context. */
 async function readBody(response: Response, maxBytes: number): Promise<{ buffer: Buffer; truncated: boolean }> {
   if (!response.body) {
@@ -184,33 +208,18 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions): Prom
     throw new Error(`Only http:// and https:// can be fetched; "${parsed.protocol}" is not supported. Use fs_read for local files.`)
   }
 
-  const started = Date.now()
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs)
-  let response: Response
-  try {
-    response = await fetch(parsed.toString(), {
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: {
-        'user-agent': options.userAgent ?? 'agent-env (MCP server; +https://github.com/agent-env)',
-        accept: 'text/html,application/json,text/plain;q=0.9,*/*;q=0.5',
-      },
-    })
-  } catch (error) {
-    if (controller.signal.aborted) throw new Error(`No answer within ${options.timeoutMs} ms; raise timeout_ms or check the host.`)
-    const cause = (error as { cause?: { code?: string; message?: string } }).cause
-    throw new Error(`Could not reach ${parsed.host}: ${cause?.code ?? cause?.message ?? (error as Error).message}`)
-  } finally {
-    clearTimeout(timer)
-  }
-
-  const contentType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
+  const response = await sendRequest(parsed.toString(), {
+    maxBytes: options.maxBytes,
+    timeoutMs: options.timeoutMs,
+    ...(options.userAgent ? { userAgent: options.userAgent } : {}),
+  })
+  const contentType = response.contentType
   if (looksBinary(contentType)) {
     throw new Error(`That URL is ${contentType}, not text. Use browser_screenshot for an image, or sandbox_exec with curl to download it.`)
   }
 
-  const { buffer, truncated } = await readBody(response, options.maxBytes)
+  const buffer = response.buffer
+  const truncated = response.truncated
   const raw = buffer.toString('utf8')
   const isHtml = contentType === 'text/html' || contentType === 'application/xhtml+xml' || (!contentType && /<html|<body/i.test(raw.slice(0, 500)))
   const isJson = contentType === 'application/json' || contentType.endsWith('+json')
@@ -234,7 +243,7 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions): Prom
 
   return {
     url: parsed.toString(),
-    finalUrl: response.url || parsed.toString(),
+    finalUrl: response.finalUrl,
     status: response.status,
     ok: response.ok,
     contentType: contentType || 'unknown',
@@ -243,6 +252,65 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions): Prom
     links,
     bytes: buffer.length,
     truncated,
+    ms: response.ms,
+  }
+}
+
+/**
+ * One HTTP request of any method, with the same caps and error messages as
+ * fetchPage. Bodies stay bytes here: the caller decides how to read them.
+ */
+export async function sendRequest(rawUrl: string, options: SendRequestOptions): Promise<RawResponse> {
+  const url = rawUrl.trim()
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new Error(`"${rawUrl}" is not a URL. Pass an absolute http:// or https:// address.`)
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Only http:// and https:// can be requested; "${parsed.protocol}" is not supported.`)
+  }
+  const method = (options.method ?? 'GET').toUpperCase()
+  if (!(HTTP_METHODS as readonly string[]).includes(method)) {
+    throw new Error(`Unsupported method "${method}"; use one of ${HTTP_METHODS.join(', ')}.`)
+  }
+
+  const started = Date.now()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs)
+  let response: Response
+  try {
+    response = await fetch(parsed.toString(), {
+      method,
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'user-agent': options.userAgent ?? 'agent-env (MCP server; +https://github.com/agent-env)',
+        accept: options.accept ?? 'text/html,application/json,text/plain;q=0.9,*/*;q=0.5',
+        ...(options.headers ?? {}),
+      },
+      ...(options.body !== undefined && method !== 'GET' && method !== 'HEAD' ? { body: options.body } : {}),
+    })
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error(`No answer within ${options.timeoutMs} ms; raise timeout_ms or check the host.`)
+    const cause = (error as { cause?: { code?: string; message?: string } }).cause
+    throw new Error(`Could not reach ${parsed.host}: ${cause?.code ?? cause?.message ?? (error as Error).message}`)
+  } finally {
+    clearTimeout(timer)
+  }
+
+  const contentType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
+  const { buffer, truncated } = await readBody(response, options.maxBytes)
+  return {
+    url: parsed.toString(),
+    finalUrl: response.url || parsed.toString(),
+    status: response.status,
+    ok: response.ok,
+    contentType,
+    buffer,
+    truncated,
     ms: Date.now() - started,
+    headers: response.headers,
   }
 }

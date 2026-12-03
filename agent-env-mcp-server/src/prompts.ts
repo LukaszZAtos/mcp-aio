@@ -6,6 +6,7 @@ import { walk } from './lib/fsx.js'
 import type { HandoverStore } from './store/handovers.js'
 import type { MemoryStore } from './store/memory.js'
 import type { SkillStore } from './store/skills.js'
+import type { SecretStore } from './store/secrets.js'
 import type { TaskStore } from './store/tasks.js'
 import type { TraceStore } from './store/traces.js'
 
@@ -18,6 +19,7 @@ export function registerPrompts(
   handovers: HandoverStore,
   traces: TraceStore,
   tasks: TaskStore,
+  secrets: SecretStore,
 ): void {
   server.registerPrompt(
     'briefing',
@@ -36,6 +38,7 @@ export function registerPrompts(
       const workspace = await walk(config.workspaceDir, { limit: 40, depth: 1 })
       const recentHandovers = await handovers.list(3)
       const taskCounts = await tasks.counts()
+      const secretNames = await secrets.names()
       const openTasks = (await tasks.list({ limit: 100 })).filter((task) => task.status === 'todo' || task.status === 'doing').slice(0, 12)
       const traceSummary = await traces.summary()
       const keyword = (args.focus ?? args.goal ?? '').trim()
@@ -57,6 +60,11 @@ export function registerPrompts(
           ? '- empty; put the first step on it with task_add'
           : `${taskCounts.open} open of ${taskCounts.total} (${taskCounts.doing} in progress)`,
         openTasks.length > 0 ? openTasks.map((task) => `- [${task.status}] ${task.id} ${task.title}`).join('\n') : '',
+        '',
+        '## Secrets',
+        secretNames.length > 0
+          ? `${secretNames.length} stored (names only): ${secretNames.join(', ')} - use them as {{secret:name}} in http_request headers or body`
+          : '- none stored; secret_set keeps an API key out of the transcript, http_request spends it',
         '',
         '## Skills',
         allSkills.length > 0

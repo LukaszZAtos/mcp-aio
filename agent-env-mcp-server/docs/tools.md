@@ -1,6 +1,6 @@
 # Tool reference
 
-49 tools in thirteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+53 tools in fifteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -679,6 +679,39 @@ R: yes · D: no · I: yes · O: yes
 
 Errors: a non-http(s) scheme or a malformed URL, a binary content type (image, PDF, zip), an unreachable host (the DNS or connection error is named) and a timeout. A thin result usually means the page needs JavaScript — the body is the shell, not the content; use `browser_open`. Downloaded files are `sandbox_exec` with `curl`.
 
+## HTTP with a stored secret
+
+### `http_request`
+
+R: no · D: no · I: no · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `method` | `GET` \| `POST` \| `PUT` \| `PATCH` \| `DELETE` \| `HEAD` \| `OPTIONS` | no | `GET`, or `POST` when a body is given |
+| `url` | string, 4–2000 | yes | |
+| `headers` | object, name → value ≤8000 | no | |
+| `body` | string ≤200000 | no | |
+| `json` | object | no | |
+| `timeout_ms` | int 1000–120000 | no | `AGENT_ENV_FETCH_TIMEOUT_MS` |
+| `max_bytes` | int 1000–`AGENT_ENV_WEB_MAX_BYTES` | no | `AGENT_ENV_WEB_MAX_BYTES` |
+| `max_chars` | int 500–200000 | no | `12000` |
+
+Any header value or the body may contain `{{secret:name}}`:
+
+```json
+{"method": "POST", "url": "https://api.example.com/v1/chat",
+ "headers": {"authorization": "Bearer {{secret:example-key}}"},
+ "json": {"model": "demo", "prompt": "hi"}}
+```
+
+Returns `{method, url, final_url, status, ok, content_type, bytes, truncated, ms, text, body, text_chars, secrets, request, response_headers}`. `secrets` lists the names used (never values); `text` is the readable form when the answer is HTML, `body` the raw response. A non-2xx is reported through `status`/`ok` with the body intact, plus a hint.
+
+- `body` and `json` are mutually exclusive; `json` also sets `content-type: application/json` unless you set one.
+- HEAD, GET and OPTIONS never send a body, even if one is passed.
+- An unknown `{{secret:name}}` fails the call and names what is stored; nothing is sent.
+- The response body is capped by `max_bytes` and then by `max_chars` in both `text` and `body`.
+- Every occurrence of a stored value in the result is replaced with `«redacted:name»` — by the same filter that covers `sandbox_exec`, `web_fetch`, the trace log and the dashboard API.
+
 ## Environment
 
 ### `env_overview`
@@ -786,4 +819,51 @@ R: no · D: yes · I: yes · O: no
 
 Returns `{removed: true, id, title, counts}`. Prefer `status: "dropped"` when the reason is worth keeping; remove for a duplicate or a mistake.
 
-The console moves a task with `POST /api/tasks/{id}` and an `admin` token — an agent token can read the plan (`memory:read`) but not rewrite it from the browser.
+The console moves a task with `POST /api/tasks/{id}`, adds one with `POST /api/tasks` and removes one with `DELETE /api/tasks/{id}`, all with an `admin` token — an agent token can read the plan (`memory:read`) but not rewrite it from the browser.
+
+## Secrets
+
+API keys the agent can use but never see. Values are encrypted at rest and replaced with `«redacted:name»` wherever they would otherwise surface; `http_request` is the way to spend one. Details and limits: [Security](security.md#secrets-and-authenticated-requests) (in the package: `docs/security.md`).
+
+### `secret_set`
+
+R: no · D: no · I: no · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `name` | string 1–64, lowercase identifier | yes | |
+| `value` | string 1–20000 | yes | |
+| `description` | string ≤500 | no | empty |
+| `overwrite` | boolean | no | `false` |
+
+Returns `{status: "created" | "updated", name, length, description, createdAt, updatedAt, keySource}` — no value, ever. Replacing an existing name without `overwrite: true` fails and reports the stored length and update time, so an overwrite cannot happen by accident.
+
+Names are `a-z`, `0-9`, `.`, `-` and `_`, up to 64 characters, e.g. `github-token`, `stripe.test_key`. The file is written under a lock, so two agents storing at once both land.
+
+### `secret_list`
+
+R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `query` | string ≤200 | no | |
+
+Returns `{count, total, file, keySource, mode, secrets: [{name, description, length, author, createdAt, updatedAt}]}`. `mode` is the file mode (`600`). There is no way to read a value through this tool.
+
+### `secret_remove`
+
+R: no · D: yes · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `name` | string 1–64 | yes | |
+
+Returns `{removed: true, name, description, length}`. The file is rewritten, the key stays, and the redaction filter forgets the value immediately. An unknown name lists what is stored.
+
+### Storage and encryption
+
+- File: `AGENT_ENV_SECRETS_FILE`, default `$AGENT_ENV_HOME/secrets.json`, mode `0600`; the directory is set to `0700`.
+- Cipher: AES-256-GCM, random 96-bit IV per record, auth tag stored beside the ciphertext, AAD `agent-env/secrets/v1`.
+- Key: `AGENT_ENV_SECRET_KEY` when set, otherwise a generated `<secrets file>.key` (mode `0600`) created once. The key is never written into the store, so a copy of the store alone reveals nothing.
+- The key derivation is `scrypt(keyMaterial, "agent-env/secrets/v1", 32)`.
+- Losing the key means the values are gone; there is no recovery path and no backdoor.

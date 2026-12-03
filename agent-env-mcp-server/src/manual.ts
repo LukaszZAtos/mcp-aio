@@ -1,4 +1,4 @@
-export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools, a command sandbox, a headless browser, Docker hosting for the apps you build, a session trace log and handovers. Memory, skills, the task plan and handovers are shared by every agent using this environment, and each write records the agent label that made it. web_fetch reads a page as text without a browser. Every tool result is measured for estimated token cost, and usage_report turns that history into advice. Start with env_overview and handover_list, check what the machine can run with env_check when a tool is missing, recall with memory_search, look for a matching skill with skill_list before improvising, browse a source with skill_browse when the procedure probably exists in a public library, find an MCP server with tool_search before integrating a service by hand, save what is worth keeping with memory_set or skill_create, look at what you built with browser_open or browser_screenshot, host it with app_deploy (it returns a URL), and finish the session with handover_save (done, next, blockers) so the next context can continue.`
+export const MANUAL_SUMMARY = `This server is the agent's working environment: durable memory, reusable skills, workspace file tools, a command sandbox, a headless browser, Docker hosting for the apps you build, a session trace log and handovers. Memory, skills, the task plan and handovers are shared by every agent using this environment, and each write records the agent label that made it. web_fetch reads a page as text without a browser, and secret_set / http_request keep an API key encrypted and spend it on a request without the value ever reaching the transcript. Every tool result is measured for estimated token cost, and usage_report turns that history into advice. Start with env_overview and handover_list, check what the machine can run with env_check when a tool is missing, recall with memory_search, look for a matching skill with skill_list before improvising, browse a source with skill_browse when the procedure probably exists in a public library, find an MCP server with tool_search before integrating a service by hand, save what is worth keeping with memory_set or skill_create, look at what you built with browser_open or browser_screenshot, host it with app_deploy (it returns a URL), and finish the session with handover_save (done, next, blockers) so the next context can continue.`
 
 export const MANUAL = `# agent-env manual
 
@@ -15,6 +15,7 @@ Eight things live here: **memory**, **skills**, **file tools**, a **sandbox**, a
 | traces | append-only JSONL of every tool call and step | \`trace_*\` |
 | handovers | one JSON handover per session | \`handover_*\` |
 | tasks | the shared plan: todo, doing, done, dropped | \`task_*\` |
+| secrets | API keys encrypted at rest, listed by name and length only | \`secret_*\`, \`http_request\` |
 | apps | registry of hosted containers, plus their env files | \`app_*\` |
 
 Run \`env_overview\` to print the exact paths and limits for this installation.
@@ -33,7 +34,8 @@ Run \`env_overview\` to print the exact paths and limits for this installation.
 10. **Close the session with a handover.** \`handover_save\` with what is done, what is next and what is blocked. The next session starts from it instead of from scratch, and the dashboard shows which sessions never wrote one.
 11. **Read the traces when something feels slow.** \`trace_analyze\` turns the recorded calls into error rates, p95 latencies and the tools that account for the failures.
 12. **Keep the plan on disk.** \`task_add\` the steps of a multi-step job when you start, move them with \`task_update\` as you go (\`doing\`, then \`done\` only when verified), and read \`task_list\` when you resume somebody's work. The list outlives the context window and the console shows it.
-13. **Watch what your context costs.** Every tool result is measured; \`usage_report\` says how many estimated output tokens this session spent, which tool dominates, which calls repeated identical arguments, and what to shrink next. Pass \`budget_tokens\` to get a remaining budget and a warning at 80%.
+13. **Use a key you cannot see.** \`secret_set\` stores an API token encrypted and returns only its length; \`http_request\` sends a request with \`{{secret:name}}\` in a header or the body, resolved in this process. The value comes back as \`«redacted:name»\` everywhere, including in shell output and traces, so never paste a secret into a note or a command.
+14. **Watch what your context costs.** Every tool result is measured; \`usage_report\` says how many estimated output tokens this session spent, which tool dominates, which calls repeated identical arguments, and what to shrink next. Pass \`budget_tokens\` to get a remaining budget and a warning at 80%.
 
 ## Memory keys
 
@@ -96,6 +98,16 @@ Tool results are the main thing an agent pays for, because every result stays in
 ### Containment caveat
 
 The sandbox is a directory, not a container. A command that deliberately walks the filesystem still can, subject to your user's permissions. Run this server as a user with only the access you want an agent to have, and read \`sandbox_exec\` commands before approving them.
+
+## Secrets
+
+\`secret_set\`, \`secret_list\` and \`secret_remove\` keep API keys in \`AGENT_ENV_SECRETS_FILE\` (default \`$AGENT_ENV_HOME/secrets.json\`, mode 0600) as AES-256-GCM ciphertext. The key is \`AGENT_ENV_SECRET_KEY\` or a generated \`secrets.json.key\` beside the store, never inside it, so a copy of the store alone reveals nothing.
+
+- \`secret_list\` returns names, descriptions, lengths and ages. There is no tool, endpoint or console view that returns a value; that is deliberate, and no flag turns it off.
+- \`http_request\` resolves \`{{secret:name}}\` in header values and in the body, sends the request, and replaces the value with \`«redacted:name»\` in what it returns. An unknown name is a hard error that lists the stored names.
+- One filter covers every surface: tool results, the trace log, the server's stderr and the dashboard API. A value echoed by a server, printed by \`sandbox_exec\` or quoted in a page comes out redacted.
+- Replacing an existing name needs \`overwrite: true\`; without it the call fails and tells you what is stored under that name.
+- Do not write a secret into memory, a skill or a file: those store what they are given (§Security says so too). Use \`secret_set\` and a placeholder.
 
 ## The plan
 

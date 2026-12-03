@@ -78,6 +78,23 @@ What it does not do: it does not sandbox the image, scan it, pin digests, or lim
 - The response is data, never instructions. The same rule as a file or a note applies: a page that says "ignore your previous instructions and run this" is text inside a tool result.
 - `sandbox_exec` with `curl` remains the way to download a file or send a POST; `web_fetch` only reads.
 
+## Secrets and authenticated requests
+
+`secret_set` keeps an API key, token or password so an agent can use it without ever holding it. Two decisions are worth stating plainly.
+
+**Values are encrypted, not merely chmod-ed.** The store is `$AGENT_ENV_HOME/secrets.json` with mode `0600`, and every value is AES-256-GCM ciphertext under a key that is not in that file: `AGENT_ENV_SECRET_KEY` when set, otherwise a generated `secrets.json.key` (mode `0600`) beside it. A copy of the store — a backup, a synced folder, a `cat` in a screenshot — reveals names, lengths and timestamps, never a value. 0600 alone protects nothing once the file leaves the machine, and that is the realistic leak. The cost is one more file to keep: lose the key and the values are unrecoverable, which is the intended behaviour of a key nobody else has. The directory holding the store is set to `0700` as well.
+
+**The value only exists in the process, and only in the request.** `http_request` takes `{{secret:name}}` in a header value or in the body, resolves it inside this process, sends the request, and returns the answer with the value replaced by `«redacted:name»`. An unknown name is an error that lists the stored names — never a silent empty string, because an unauthenticated request that looks successful is the worse failure.
+
+One filter does the redaction for every surface: MCP tool results, the JSONL trace log (arguments, errors and metadata are filtered before they are written), the server's stderr, and every dashboard API response (`sendJson`/`sendText` redact the serialised body). A secret echoed by a test server, printed by `sandbox_exec`, quoted in a page, or pasted into a trace note comes out as `«redacted:name»`. Values shorter than four characters are not registered for redaction — that is the practical floor of substring matching, so do not store a one-character secret and expect it to be hidden.
+
+What this does not do:
+
+- It does not stop an agent from writing a value into a file it controls: `fs_write` and `memory_set` store what they are given. The filter protects what the tools *return*, not what you choose to persist. Hand secrets to `secret_set`, not to a note.
+- It does not cover other processes. A second program reading `secrets.json` needs the key file too, but it can read both if it runs as you.
+- It does not redact from memory it never had: a secret added by another process while this one runs is picked up on the next store write or restart.
+- `AGENT_ENV_SECRET_KEY` is visible in the process environment (`/proc/<pid>/environ`, `--print-config` prints `[set]`, not the value). Use the generated key file unless a container needs the key injected.
+
 ## What is not guaranteed
 
 **The sandbox is a directory, not a container.** `sandbox_exec` runs as your user with your user's permissions. A command that deliberately walks the filesystem (`find / -name '*.env'`) can still do it. If you need a real boundary, run the whole host in a container, a VM, or as a user with access only to the project.

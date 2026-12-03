@@ -1260,6 +1260,146 @@ async function tasksChecks() {
   }
 }
 
+/** Records what a request actually carried, so a test can prove the real value arrived. */
+async function setupEchoServer() {
+  const state = { count: 0, headers: null, body: '' }
+  const server = createServer((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => {
+      body += chunk
+    })
+    req.on('end', () => {
+      state.count += 1
+      state.headers = req.headers
+      state.body = body
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true, seen_authorization: req.headers.authorization ?? null, seen_body: body }))
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return { base: `http://127.0.0.1:${server.address().port}`, state, close: () => new Promise((resolve) => server.close(resolve)) }
+}
+
+/** Encrypted at rest, spent through a placeholder, invisible in every result. */
+async function secretChecks() {
+  const echo = await setupEchoServer()
+  const secretHome = await mkdtemp(join(tmpdir(), 'agent-env-secrets-'))
+  const value = 'sk-live-SMOKE-9f3a7c1e'
+  const alt = await openAlt({ AGENT_ENV_HOME: secretHome })
+  try {
+    const created = await alt.call('secret_set', { name: 'echo-token', value, description: 'echo test key' })
+    check(
+      'secret_set stores a secret and returns only its length',
+      !created.isError && created.json?.status === 'created' && created.json?.length === value.length && !created.text.includes(value),
+      created.text.slice(0, 300),
+    )
+
+    const raw = await readFile(join(secretHome, 'secrets.json'), 'utf8')
+    check(
+      'the store holds ciphertext, not the value',
+      !raw.includes(value) && raw.includes('"ciphertext"') && raw.includes('"tag"') && raw.includes('aes'),
+      raw.slice(0, 200),
+    )
+
+    const fileMode = (await stat(join(secretHome, 'secrets.json'))).mode & 0o777
+    const keyMode = (await stat(join(secretHome, 'secrets.json.key'))).mode & 0o777
+    const homeMode = (await stat(secretHome)).mode & 0o777
+    check(
+      'the store, its key and the directory are private',
+      fileMode === 0o600 && keyMode === 0o600 && homeMode === 0o700,
+      `${fileMode.toString(8)}/${keyMode.toString(8)}/${homeMode.toString(8)}`,
+    )
+
+    const listed = await alt.call('secret_list')
+    check(
+      'secret_list shows name, description and length, never the value',
+      !listed.isError &&
+        listed.json?.count === 1 &&
+        listed.json.secrets[0].name === 'echo-token' &&
+        listed.json.secrets[0].description === 'echo test key' &&
+        !listed.text.includes(value) &&
+        !listed.text.includes('ciphertext'),
+      listed.text.slice(0, 300),
+    )
+    check(
+      'secret_list reports the generated key and the file mode',
+      listed.json?.mode === '600' && listed.json?.keySource === 'file',
+      JSON.stringify({ mode: listed.json?.mode, keySource: listed.json?.keySource }),
+    )
+
+    const duplicate = await alt.call('secret_set', { name: 'echo-token', value: 'another-value-1234' })
+    check('replacing a secret must be explicit', duplicate.isError && duplicate.text.includes('overwrite'), duplicate.text.slice(0, 250))
+
+    const replaced = await alt.call('secret_set', { name: 'echo-token', value, overwrite: true })
+    check('an explicit overwrite is reported as updated', !replaced.isError && replaced.json?.status === 'updated', replaced.text.slice(0, 200))
+
+    const badName = await alt.call('secret_set', { name: 'Echo Token!', value: 'irrelevant' })
+    check('a bad secret name is refused with the rule', badName.isError && /lowercase/.test(badName.text), badName.text.slice(0, 250))
+
+    const request = await alt.call('http_request', {
+      url: `${echo.base}/echo`,
+      headers: { authorization: `Bearer {{secret:echo-token}}`, 'x-plain': 'kept' },
+      json: { model: 'demo', key: '{{secret:echo-token}}' },
+    })
+    check(
+      'http_request sends the real value to the server',
+      echo.state.headers?.authorization === `Bearer ${value}` && echo.state.body.includes(value) && echo.state.headers?.['x-plain'] === 'kept',
+      JSON.stringify({ auth: echo.state.headers?.authorization, body: echo.state.body }).slice(0, 250),
+    )
+    check(
+      'the tool result replaces the value with a redaction marker',
+      !request.isError && !request.text.includes(value) && request.text.includes('«redacted:echo-token»') && request.json?.secrets?.includes('echo-token'),
+      request.text.slice(0, 400),
+    )
+    check(
+      'http_request reports status, type and timing like web_fetch',
+      request.json?.status === 200 && request.json?.ok === true && typeof request.json?.ms === 'number' && request.json?.content_type === 'application/json' && typeof request.json?.body === 'string',
+      JSON.stringify({ status: request.json?.status, ok: request.json?.ok, ms: request.json?.ms }).slice(0, 200),
+    )
+
+    const before = echo.state.count
+    const missing = await alt.call('http_request', { url: `${echo.base}/echo`, headers: { authorization: 'Bearer {{secret:nope}}' } })
+    check(
+      'an unknown placeholder fails and lists the stored names',
+      missing.isError && missing.text.includes('{{secret:nope}}') && missing.text.includes('echo-token') && echo.state.count === before,
+      missing.text.slice(0, 300),
+    )
+
+    const shell = await alt.call('sandbox_exec', { command: `printf '%s' '${value}'` })
+    check(
+      'a value printed by a shell command is redacted in the result',
+      !shell.isError && !shell.text.includes(value) && shell.text.includes('«redacted:echo-token»'),
+      shell.text.slice(0, 300),
+    )
+
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    const traceFile = await readFile(join(secretHome, 'traces', 'events.jsonl'), 'utf8')
+    check(
+      'the trace log never contains the value',
+      !traceFile.includes(value) && traceFile.includes('«redacted:echo-token»'),
+      traceFile.slice(-400),
+    )
+
+    const removed = await alt.call('secret_remove', { name: 'echo-token' })
+    check(
+      'secret_remove deletes it',
+      !removed.isError && removed.json?.removed === true && removed.json?.length === value.length,
+      removed.text.slice(0, 200),
+    )
+
+    const afterRemove = await alt.call('http_request', { url: `${echo.base}/echo`, headers: { authorization: 'Bearer {{secret:echo-token}}' } })
+    check(
+      'a removed secret can no longer be spent',
+      afterRemove.isError && afterRemove.text.includes('{{secret:echo-token}}'),
+      afterRemove.text.slice(0, 250),
+    )
+  } finally {
+    await alt.close()
+    await echo.close()
+    await rm(secretHome, { recursive: true, force: true })
+  }
+}
+
 async function dashboardChecks() {
   uiProcess = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
     cwd: dirname(serverEntry),
@@ -1429,6 +1569,89 @@ async function dashboardChecks() {
     body: JSON.stringify({ status: 'todo' }),
   })
   check('an agent token cannot move a task from the console', agentMovedTask.status === 403, String(agentMovedTask.status))
+
+  const addedTask = await fetch(`${base}/api/tasks`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ title: 'Added from the console', note: 'ui check' }),
+  })
+  const addedTaskJson = await addedTask.json()
+  check(
+    'an admin adds a task from the console',
+    addedTask.status === 201 && addedTaskJson.task?.title === 'Added from the console' && addedTaskJson.counts?.open >= 1,
+    JSON.stringify(addedTaskJson).slice(0, 250),
+  )
+
+  const agentAddsTask = await fetch(`${base}/api/tasks`, { method: 'POST', headers: agentHeaders, body: JSON.stringify({ title: 'nope' }) })
+  check('an agent token cannot add a task from the console', agentAddsTask.status === 403, String(agentAddsTask.status))
+
+  const removedTask = await fetch(`${base}/api/tasks/${encodeURIComponent(addedTaskJson.task?.id)}`, { method: 'DELETE', headers: adminHeaders })
+  const removedTaskJson = await removedTask.json()
+  check(
+    'an admin removes a task from the console',
+    removedTask.status === 200 && removedTaskJson.removed === true && removedTaskJson.title === 'Added from the console',
+    JSON.stringify(removedTaskJson).slice(0, 250),
+  )
+
+  // --- secrets over http ---
+  const secretValue = 'sk-live-HTTP-5e1d9b73'
+  const anonSecrets = await fetch(`${base}/api/secrets`)
+  check('the secrets API needs a token', anonSecrets.status === 401, String(anonSecrets.status))
+
+  const readerMinted = await fetch(`${base}/api/tokens`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ label: 'smoke-reader', scopes: ['memory:read'], expiresInDays: 1 }),
+  }).then((response) => response.json())
+  const secretReaderHeaders = { authorization: `Bearer ${readerMinted.token}`, 'content-type': 'application/json' }
+
+  const agentCreatesSecret = await fetch(`${base}/api/secrets`, {
+    method: 'POST',
+    headers: agentHeaders,
+    body: JSON.stringify({ name: 'ui-token', value: secretValue }),
+  })
+  check('an agent token cannot store a secret', agentCreatesSecret.status === 403, String(agentCreatesSecret.status))
+
+  const createdSecret = await fetch(`${base}/api/secrets`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ name: 'ui-token', value: secretValue, description: 'from the console' }),
+  })
+  const createdSecretJson = await createdSecret.json()
+  check(
+    'an admin stores a secret from the console without echoing it',
+    createdSecret.status === 201 && createdSecretJson.length === secretValue.length && !JSON.stringify(createdSecretJson).includes(secretValue),
+    JSON.stringify(createdSecretJson).slice(0, 250),
+  )
+
+  const listedSecrets = await fetch(`${base}/api/secrets`, { headers: secretReaderHeaders })
+  const listedSecretsText = await listedSecrets.text()
+  check(
+    'memory:read lists secret metadata, never a value',
+    listedSecrets.status === 200 && listedSecretsText.includes('ui-token') && listedSecretsText.includes('from the console') && !listedSecretsText.includes(secretValue),
+    listedSecretsText.slice(0, 300),
+  )
+
+  const deleteAsAgent = await fetch(`${base}/api/secrets/ui-token`, { method: 'DELETE', headers: agentHeaders })
+  check('an agent token cannot delete a secret', deleteAsAgent.status === 403, String(deleteAsAgent.status))
+
+  const postedSecretTrace = await fetch(`${base}/api/traces`, {
+    method: 'POST',
+    headers: agentHeaders,
+    body: JSON.stringify({ sessionId: 's_secrets', name: 'leak-check', status: 'ok', note: secretValue }),
+  })
+  check('a trace carrying the value can be posted', postedSecretTrace.status === 201, String(postedSecretTrace.status))
+
+  const tracesWithSecret = await fetch(`${base}/api/traces?limit=50`, { headers: adminHeaders })
+  const tracesWithSecretText = await tracesWithSecret.text()
+  check(
+    'the traces API shows a redaction marker, not the value',
+    tracesWithSecretText.includes('«redacted:ui-token»') && !tracesWithSecretText.includes(secretValue),
+    tracesWithSecretText.slice(0, 300),
+  )
+
+  const deletedSecret = await fetch(`${base}/api/secrets/ui-token`, { method: 'DELETE', headers: adminHeaders })
+  check('an admin deletes a secret from the console', deletedSecret.status === 200, String(deletedSecret.status))
 }
 
 try {
@@ -1438,7 +1661,7 @@ try {
   const names = tools.map((tool) => tool.name)
   check(
     'tools listed, including the browser and the toolchain check',
-    names.length >= 48 && names.includes('browser_open') && names.includes('browser_screenshot') && names.includes('env_check') && names.includes('usage_report') && names.includes('web_fetch') && names.includes('task_add'),
+    names.length >= 52 && names.includes('browser_open') && names.includes('browser_screenshot') && names.includes('env_check') && names.includes('usage_report') && names.includes('web_fetch') && names.includes('task_add'),
     `got ${names.length}: ${names.join(', ')}`,
   )
   for (const expected of [
@@ -1467,6 +1690,10 @@ try {
     'task_update',
     'task_list',
     'task_remove',
+    'secret_set',
+    'secret_list',
+    'secret_remove',
+    'http_request',
   ]) {
     check(`tool ${expected} present`, names.includes(expected))
   }
@@ -1666,6 +1893,7 @@ try {
   await sourcesChecks()
   await webChecks()
   await tasksChecks()
+  await secretChecks()
   await tokenChecks()
   await dashboardChecks()
 } catch (error) {
