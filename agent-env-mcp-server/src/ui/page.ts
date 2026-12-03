@@ -209,7 +209,6 @@ ul.plain li { margin-bottom: 3px; }
     tokenReveal: null,
     memoryKey: '',
     skillName: '',
-    sourceId: '',
     sourceBrowse: null,
     sourceImport: null,
     sourceQuery: '',
@@ -915,11 +914,10 @@ ul.plain li { margin-bottom: 3px; }
     }
     if (browse.loading) return '<h3>Catalog · ' + esc(browse.id) + '</h3><div class="dim">Reading ' + esc(browse.id) + ' …</div>';
     if (browse.error) return '<h3>Catalog · ' + esc(browse.id) + '</h3><div class="card bad">' + esc(browse.error) + '</div>';
-    var id = browse.source ? browse.source.id : browse.id;
+    var id = browse.source || browse.id;
     var html = '<h3>Catalog · ' + esc(id) + '</h3>';
-    html += '<div class="mono-small">' + esc(plural(browse.total, 'skill')) +
-      (browse.cached ? ' · cached ' + esc(fmtTime(browse.fetchedAt)) : ' · fetched now') +
-      (browse.truncated ? ' · showing ' + esc(browse.count) : '') + '</div>';
+    html += '<div class="mono-small">' + esc(plural(browse.count, 'skill')) +
+      (browse.cached ? ' · cached ' + esc(fmtTime(browse.fetchedAt)) : ' · fetched now') + '</div>';
     if (state.sourceImport) {
       var imported = state.sourceImport;
       html += '<section class="reveal" style="margin:10px 0"><div><b>Imported ' + esc(imported.skill.name) + '</b> <span class="dim">' + esc(imported.status) + '</span></div>' +

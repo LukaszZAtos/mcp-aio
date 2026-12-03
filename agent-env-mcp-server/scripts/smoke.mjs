@@ -759,8 +759,30 @@ async function sourcesChecks() {
       const browsedJson = await browsed.json()
       check(
         'the console browses a source over http',
-        browsed.status === 200 && browsedJson.skills?.some((skill) => skill.name === 'pdf') && browsedJson.count >= 2,
+        browsed.status === 200 &&
+          browsedJson.source === 'anthropics-skills' &&
+          browsedJson.count === browsedJson.skills.length &&
+          browsedJson.skills?.some((skill) => skill.name === 'pdf'),
         JSON.stringify(browsedJson).slice(0, 260),
+      )
+
+      const registry = await fetch(`${base}/api/sources/mcp-registry/browse`, { method: 'POST', headers, body: '{}' })
+      const registryJson = await registry.json()
+      check(
+        'the skills routes refuse the tool registry with one message and a hint',
+        registry.status === 400 && /tool registry/.test(registryJson.error) && /tool_search/.test(registryJson.error),
+        `${registry.status} ${registryJson.error}`,
+      )
+
+      const missingSource = await fetch(`${base}/api/sources/nope/browse`, { method: 'POST', headers, body: '{}' })
+      check('an unknown source id is a 404', missingSource.status === 404, `status ${missingSource.status}`)
+
+      const noQuery = await fetch(`${base}/api/sources/skills-sh/browse`, { method: 'POST', headers, body: '{}' })
+      const noQueryJson = await noQuery.json()
+      check(
+        'the search catalog asks for a query over http too',
+        noQuery.status === 400 && /query/.test(noQueryJson.error),
+        `${noQuery.status} ${noQueryJson.error}`,
       )
 
       const importedUi = await fetch(`${base}/api/sources/anthropics-skills/import`, {

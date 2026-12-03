@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
 import { checkToolchain } from '../env/toolchain.js'
+import { HttpError as UpstreamHttpError } from '../lib/http.js'
 import { redactText } from '../lib/redact.js'
 import { describeError } from '../lib/result.js'
 import { loadCatalog } from '../sources/catalog.js'
@@ -554,41 +555,36 @@ export async function startUi(context: UiContext, options: { host: string; port:
         return
       }
 
-      if (sourceId) {
+      // Browsing and importing share the source lookup, its scope and the one
+      // refusal that applies to both; only the body and the write differ.
+      if (sourceId && method === 'POST' && (action === 'browse' || action === 'import')) {
+        requireScope(record, action === 'browse' ? 'memory:read' : 'admin')
         const source = await context.sources.get(sourceId)
         if (!source) throw new HttpError(404, `No source "${sourceId}".`)
+        if (source.kind === 'mcp') {
+          throw new HttpError(400, `"${source.id}" is a tool registry: browse it with tool_search, it has no skills.`)
+        }
+        const body = await readBody(req)
 
-        if (action === 'browse' && (method === 'POST' || method === 'GET')) {
-          requireScope(record, 'memory:read')
-          if (source.kind === 'mcp') {
-            throw new HttpError(400, `"${source.id}" is a tool registry, not a skill catalog. Use tool_search.`)
-          }
-          const body = method === 'POST' ? await readBody(req) : {}
-          const query = str(body, 'query', 200) ?? (url.searchParams.get('query') ?? '').slice(0, 200)
+        if (action === 'browse') {
+          const query = str(body, 'query', 200) ?? ''
           if (source.kind === 'skills-sh' && !query) {
             throw new HttpError(400, 'The skills.sh catalog is a search service: pass a query.')
           }
           let result
           try {
-            result = await loadCatalog({
-              source,
-              store: context.sources,
-              config,
-              query,
-              refresh: body.refresh === true,
-            })
+            result = await loadCatalog({ source, store: context.sources, config, query, refresh: body.refresh === true })
           } catch (error) {
             throw new HttpError(502, describeError(error))
           }
-          const limit = Math.min(200, Math.max(1, Math.round(num(body, 'limit') ?? 100)))
-          const entries = result.catalog.entries.slice(0, limit)
+          // The catalog is already capped at AGENT_ENV_SOURCE_MAX_SKILLS when it
+          // is built, so the console shows all of it and filters in the browser.
+          const entries = result.catalog.entries
           sendJson(res, 200, {
-            source: { id: source.id, kind: source.kind, label: source.label, target: source.target, path: source.path, ref: source.ref },
+            source: source.id,
             cached: result.cached,
             fetchedAt: result.catalog.fetchedAt,
-            total: result.catalog.entries.length,
             count: entries.length,
-            truncated: result.catalog.entries.length > entries.length,
             skills: entries.map((entry) => ({
               name: entry.name,
               description: entry.description,
@@ -601,52 +597,46 @@ export async function startUi(context: UiContext, options: { host: string; port:
           return
         }
 
-        if (action === 'import' && method === 'POST') {
-          requireScope(record, 'admin')
-          if (source.kind === 'mcp') throw new HttpError(400, `"${source.id}" is a tool registry: it has no skills to import.`)
-          const body = await readBody(req)
-          const name = str(body, 'name', 120)
-          if (!name) throw new HttpError(400, 'Provide "name" — the skill to import.')
-          const path = str(body, 'path', 1000)
-          let catalog
-          try {
-            catalog = await loadCatalog({ source, store: context.sources, config })
-          } catch (error) {
-            throw new HttpError(502, describeError(error))
-          }
-          const entry = entryFor(catalog.catalog.entries, name, path)
-          if (!entry) throw new HttpError(404, `No skill "${name}" in "${source.id}". Browse the source first.`)
-          try {
-            const imported = await importSkillEntry({
-              source,
-              entry,
-              skills: context.skills,
-              config,
-              agent: `dashboard:${record.label}`,
-              overwrite: body.overwrite === true,
-            })
-            sendJson(res, imported.status === 'created' ? 201 : 200, {
-              status: imported.status,
-              skill: {
-                name: imported.record.name,
-                slug: imported.record.slug,
-                description: imported.record.description,
-                source: imported.record.source,
-                sourceUrl: imported.record.sourceUrl,
-                files: imported.record.files,
-              },
-              provenance: imported.provenance,
-              ref: imported.ref,
-              skippedFiles: imported.skippedFiles,
-            })
-          } catch (error) {
-            if (error instanceof ImportConflictError) {
-              throw new HttpError(409, `${error.message} Pass overwrite to replace it.`)
-            }
-            throw error
-          }
-          return
+        const name = str(body, 'name', 120)
+        if (!name) throw new HttpError(400, 'Provide "name" — the skill to import.')
+        const entryPath = str(body, 'path', 1000)
+        let catalog
+        try {
+          catalog = await loadCatalog({ source, store: context.sources, config })
+        } catch (error) {
+          throw new HttpError(502, describeError(error))
         }
+        const entry = entryFor(catalog.catalog.entries, name, entryPath)
+        if (!entry) throw new HttpError(404, `No skill "${name}" in "${source.id}". Browse the source first.`)
+        try {
+          const imported = await importSkillEntry({
+            source,
+            entry,
+            skills: context.skills,
+            config,
+            agent: `dashboard:${record.label}`,
+            overwrite: body.overwrite === true,
+          })
+          sendJson(res, imported.status === 'created' ? 201 : 200, {
+            status: imported.status,
+            skill: {
+              name: imported.record.name,
+              slug: imported.record.slug,
+              description: imported.record.description,
+              source: imported.record.source,
+              sourceUrl: imported.record.sourceUrl,
+              files: imported.record.files,
+            },
+            provenance: imported.provenance,
+            ref: imported.ref,
+            skippedFiles: imported.skippedFiles,
+          })
+        } catch (error) {
+          if (error instanceof ImportConflictError) throw new HttpError(409, `${error.message} Pass overwrite to replace it.`)
+          if (error instanceof UpstreamHttpError) throw new HttpError(502, describeError(error))
+          throw error
+        }
+        return
       }
     }
 

@@ -62,17 +62,15 @@ export async function importSkillEntry(input: {
   }
 }
 
-/** Picks the entry a name refers to, refusing an ambiguous match instead of guessing. */
+/**
+ * Picks the entry a name refers to: an exact name wins over a folder name, and
+ * `path` (which the console sends with every import) settles a repeated name.
+ */
 export function entryFor(entries: CatalogEntry[], name: string, path?: string): CatalogEntry | null {
   const wanted = name.trim().toLowerCase()
   const matches = entries.filter((entry) => {
     if (path && entry.path !== path) return false
     return entry.name.trim().toLowerCase() === wanted || entry.path.split('/').pop()?.toLowerCase() === wanted
   })
-  if (matches.length === 1) return matches[0]!
-  if (matches.length > 1) {
-    const exact = matches.find((entry) => entry.name.trim().toLowerCase() === wanted)
-    if (exact) return exact
-  }
-  return matches[0] ?? null
+  return matches.find((entry) => entry.name.trim().toLowerCase() === wanted) ?? matches[0] ?? null
 }
