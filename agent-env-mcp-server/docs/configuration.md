@@ -1,6 +1,6 @@
 # Configuration
 
-Everything is an environment variable. Nothing else is read: no config file, no flags, no defaults file in the repository.
+Everything is an environment variable. Nothing else is read: no config file and no defaults file in the repository. The console is the one exception: `--host` and `--port` override `AGENT_ENV_UI_HOST` and `AGENT_ENV_UI_PORT` for that run.
 
 ## Variables
 
@@ -46,6 +46,8 @@ Everything is an environment variable. Nothing else is read: no config file, no 
 | `AGENT_ENV_WEB_MAX_BYTES` | `2000000` | 10000–20000000 | How much of one `web_fetch` page is read from the socket before the body is cut and `truncated` is set. |
 | `AGENT_ENV_SOURCE_MAX_SKILLS` | `200` | 1–2000 | How many skills one source may list. |
 | `AGENT_ENV_SOURCE_MAX_FILES` | `20` | 0–200 | How many extra files one imported skill may bring (200 KB each, 2 MB per skill). |
+
+The dashboard's fixed token comes from `AGENT_ENV_UI_TOKEN` (not written to the token store) or from the one-time print of `--ui`. A local convention is to keep the value in `.agent-env/ui-token`, mode `0600`, and pass it per run: `AGENT_ENV_UI_TOKEN="$(cat .agent-env/ui-token)" node dist/index.js --ui`. The server does not read that file itself.
 
 The browser subprocess inherits `LD_LIBRARY_PATH`, `FONTCONFIG_PATH`, `FONTCONFIG_FILE`, `XDG_DATA_DIRS`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` from the host, which is what makes a no-root Chromium work: unpack its libraries, export `LD_LIBRARY_PATH`, and the server passes it on.
 

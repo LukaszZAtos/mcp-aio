@@ -4,7 +4,7 @@
  * resources, the prompt and the dashboard HTTP API. Exits non-zero on the
  * first category of failure.
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -1534,6 +1534,183 @@ async function secretChecks() {
   }
 }
 
+/**
+ * stderr is written synchronously, so its refresh has to be synchronous too.
+ * The child loads the store, another process stores a value, and only then does
+ * the child log it: a registry read once at boot lets the line out in the clear.
+ */
+async function stderrChannelCheck() {
+  const dir = await mkdtemp(join(tmpdir(), 'agent-env-stderr-'))
+  const storeFile = join(dir, 'secrets.json')
+  const redactUrl = new URL('../dist/lib/redact.js', import.meta.url).href
+  const storeUrl = new URL('../dist/store/secrets.js', import.meta.url).href
+  const writer = [
+    `const { SecretStore } = await import(${JSON.stringify(storeUrl)})`,
+    `const store = new SecretStore(${JSON.stringify(storeFile)}, '')`,
+    'await store.init()',
+    `await store.set({ name: 'stderr-key', value: 'Stderr9X', agent: 'other' })`,
+  ].join('\n')
+  const probe = join(dir, 'probe.mjs')
+  await writeFile(
+    probe,
+    [
+      `const { SecretStore } = await import(${JSON.stringify(storeUrl)})`,
+      `const { installStderrRedaction } = await import(${JSON.stringify(redactUrl)})`,
+      `import { spawnSync } from 'node:child_process'`,
+      `const store = new SecretStore(${JSON.stringify(storeFile)}, '')`,
+      'await store.init()',
+      `spawnSync(process.execPath, ['--input-type=module', '-e', ${JSON.stringify(writer)}], { stdio: 'ignore' })`,
+      'installStderrRedaction()',
+      'process.stderr.write(`log line with Stderr9X inside\\n`)',
+    ].join('\n'),
+    'utf8',
+  )
+  const run = spawnSync(process.execPath, [probe], { encoding: 'utf8' })
+  check(
+    'stderr is filtered with a registry refreshed after another process wrote',
+    String(run.stderr ?? '').includes('«redacted:stderr-key»') && !String(run.stderr ?? '').includes('Stderr9X'),
+    String(run.stderr ?? run.stdout ?? '').slice(0, 300),
+  )
+  await rm(dir, { recursive: true, force: true })
+}
+
+/**
+ * Every surface the server answers on: a tool result, stderr, the trace log,
+ * the dashboard API, a resource read, a prompt, and the metadata of both
+ * listings. Each is filtered by the same registry, including a value a second
+ * process stored after this one booted.
+ */
+async function channelChecks() {
+  const value = 'Chan9KeyZ'
+  const stored = await call('secret_set', { name: 'channel-key', value, description: 'channel probe' })
+  check(
+    'the channel probe secret is stored without its value',
+    !stored.isError && stored.json?.length === value.length && !stored.text.includes(value),
+    stored.text.slice(0, 250),
+  )
+
+  await call('memory_set', { key: 'channels/note', value: `the key is ${value} here` })
+  const noteRead = await client.readResource({ uri: `agentenv://memory/${encodeURIComponent('channels/note')}` })
+  const noteText = noteRead.contents.map((part) => String(part.text ?? '')).join('\n')
+  check(
+    'resources/read redacts a stored secret',
+    noteText.includes('«redacted:channel-key»') && !noteText.includes(value),
+    noteText.slice(0, 300),
+  )
+
+  const skill = await call('skill_create', {
+    name: 'Channel probe',
+    description: `uses ${value} before the call`,
+    instructions: `Step one: use ${value}, never print it.`,
+  })
+  const slug = skill.json?.skill?.slug ?? 'channel-probe'
+  const skillRead = await client.readResource({ uri: `agentenv://skills/${encodeURIComponent(slug)}` })
+  const skillText = skillRead.contents.map((part) => String(part.text ?? '')).join('\n')
+  check(
+    'resources/read redacts a stored secret inside a skill',
+    !skill.isError && skillText.includes('«redacted:channel-key»') && !skillText.includes(value),
+    skillText.slice(0, 300),
+  )
+
+  const listed = JSON.stringify(await client.listResources())
+  check(
+    'resources/list redacts a secret in a description',
+    listed.includes('«redacted:channel-key»') && !listed.includes(value),
+    listed.slice(0, 400),
+  )
+
+  const briefing = JSON.stringify(await client.getPrompt({ name: 'briefing', arguments: { focus: 'channels' } }))
+  check(
+    'prompts/get redacts a stored secret',
+    briefing.includes('«redacted:channel-key»') && !briefing.includes(value),
+    briefing.slice(0, 400),
+  )
+
+  const traceWrite = await call('trace_record', { name: 'channel-check', status: 'ok', note: `note ${value}` })
+  const traceRead = await call('trace_query', { limit: 50 })
+  check(
+    'the trace log redacts a stored secret',
+    !traceWrite.isError && traceRead.text.includes('«redacted:channel-key»') && !traceRead.text.includes(value),
+    traceRead.text.slice(0, 300),
+  )
+
+  // The listings carry metadata this server writes itself. A secret that
+  // collides with that text proves the listing is filtered rather than trusted.
+  const collide = await call('secret_set', { name: 'collide', value: 'briefing', description: 'collides with the prompt name' })
+  const promptList = JSON.stringify(await client.listPrompts())
+  check(
+    'prompts/list metadata is filtered like every other channel',
+    !collide.isError && promptList.includes('«redacted:collide»') && !promptList.includes('briefing'),
+    promptList.slice(0, 300),
+  )
+  await call('secret_remove', { name: 'collide' })
+  const promptListAgain = JSON.stringify(await client.listPrompts())
+  check('removing the colliding secret restores the prompt metadata', promptListAgain.includes('briefing'), promptListAgain.slice(0, 200))
+
+  // A second process stores the value and the note after this one booted, so
+  // only a refreshed registry can stop the reads below from returning it.
+  const other = await openAlt()
+  // Distinct from the dashboard's own external probe: two names for one value
+  // would make the marker below ambiguous.
+  const externalValue = 'Outs1deK'
+  const externalSecret = await other.call('secret_set', { name: 'external-key', value: externalValue, description: 'another process' })
+  const externalNote = await other.call('memory_set', { key: 'channels/external', value: `the key is ${externalValue} here` })
+  const externalSkill = await other.call('skill_create', {
+    name: 'External probe',
+    description: `uses ${externalValue} before the call`,
+    instructions: `Step one: use ${externalValue}, never print it.`,
+  })
+  await other.close()
+
+  const externalRead = await client.readResource({ uri: `agentenv://memory/${encodeURIComponent('channels/external')}` })
+  const externalText = externalRead.contents.map((part) => String(part.text ?? '')).join('\n')
+  check(
+    'resources/read picks up a secret another process stored',
+    !externalSecret.isError && !externalNote.isError && externalText.includes('«redacted:external-key»') && !externalText.includes(externalValue),
+    externalText.slice(0, 300),
+  )
+
+  const externalList = JSON.stringify(await client.listResources())
+  check(
+    'resources/list picks up a secret another process stored',
+    !externalSkill.isError && externalList.includes('«redacted:external-key»') && !externalList.includes(externalValue),
+    externalList.slice(0, 400),
+  )
+
+  const externalBriefing = JSON.stringify(await client.getPrompt({ name: 'briefing', arguments: { focus: 'external' } }))
+  check(
+    'prompts/get picks up a secret another process stored',
+    externalBriefing.includes('«redacted:external-key»') && !externalBriefing.includes(externalValue),
+    externalBriefing.slice(0, 400),
+  )
+
+  const externalTool = await call('memory_get', { key: 'channels/external' })
+  check(
+    'a tool result picks up a secret another process stored',
+    externalTool.text.includes('«redacted:external-key»') && !externalTool.text.includes(externalValue),
+    externalTool.text.slice(0, 300),
+  )
+
+  const externalTraceWrite = await call('trace_record', { name: 'external-check', status: 'ok', note: `note ${externalValue}` })
+  const externalTraceRead = await call('trace_query', { limit: 50 })
+  check(
+    'the trace log picks up a secret another process stored',
+    !externalTraceWrite.isError &&
+      externalTraceRead.text.includes('«redacted:external-key»') &&
+      !externalTraceRead.text.includes(externalValue),
+    externalTraceRead.text.slice(0, 300),
+  )
+
+  const stderrText = serverLog.join('')
+  check(
+    'nothing reaches the server stderr in the clear',
+    stderrText.includes('ready |') && !stderrText.includes(value) && !stderrText.includes(externalValue),
+    stderrText.slice(0, 300),
+  )
+
+  await stderrChannelCheck()
+}
+
 async function dashboardChecks() {
   uiProcess = spawn(process.execPath, [serverEntry, '--ui', '--port', '0'], {
     cwd: dirname(serverEntry),
@@ -1835,6 +2012,7 @@ async function dashboardChecks() {
   const externalValue = 'Ext3rnal9'
   const external = await openAlt({ AGENT_ENV_HOME: home })
   const externalCreated = await external.call('secret_set', { name: 'external-token', value: externalValue, description: 'stored by another process' })
+  const externalNote = await external.call('memory_set', { key: 'channels/api', value: `the key is ${externalValue} here` })
   await external.close()
   const postedExternalTrace = await fetch(`${base}/api/traces`, {
     method: 'POST',
@@ -1846,6 +2024,14 @@ async function dashboardChecks() {
     'a secret stored by another process is redacted by the running console',
     !externalCreated.isError && postedExternalTrace.status === 201 && externalTracesText.includes('«redacted:external-token»') && !externalTracesText.includes(externalValue),
     externalTracesText.slice(0, 300),
+  )
+
+  const apiNote = await fetch(`${base}/api/memory/${encodeURIComponent('channels/api')}`, { headers: adminHeaders })
+  const apiNoteText = await apiNote.text()
+  check(
+    'the dashboard API redacts a secret another process stored',
+    !externalNote.isError && apiNote.status === 200 && apiNoteText.includes('«redacted:external-token»') && !apiNoteText.includes(externalValue),
+    apiNoteText.slice(0, 300),
   )
 
   const deletedSecret = await fetch(`${base}/api/secrets/ui-token`, { method: 'DELETE', headers: adminHeaders })
@@ -2094,6 +2280,7 @@ try {
   await secretChecks()
   await tokenChecks()
   await dashboardChecks()
+  await channelChecks()
 } catch (error) {
   failures.push(`FAIL harness threw: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)
 } finally {

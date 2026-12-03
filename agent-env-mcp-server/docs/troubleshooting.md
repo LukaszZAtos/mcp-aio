@@ -86,6 +86,21 @@ The process user cannot touch that path. Fix ownership of the data directory (`c
 - The page loads but Tokens says "not an admin token": you signed in with an agent token. Agent tokens cannot create or revoke tokens by design.
 - A tab says 403: the token is missing that scope. Create one with `--scopes …` including it.
 
+## The page loads but every tab says 401 after the URL or port changed
+
+`sessionStorage` is per origin, and the console keeps its token there. `localhost:4319`, `127.0.0.1:4319`, a different `--port` and a proxy hostname are different origins: paste the token again on the new one.
+
+To stop depending on the one-time print, keep a fixed admin token in a file and pass it at start:
+
+```sh
+mkdir -p .agent-env
+node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex')+'\n')" > .agent-env/ui-token
+chmod 600 .agent-env/ui-token
+AGENT_ENV_UI_TOKEN="$(cat .agent-env/ui-token)" node dist/index.js --ui --host 0.0.0.0 --port 3000
+```
+
+`AGENT_ENV_UI_TOKEN` is what authenticates; `.agent-env/ui-token` is only where the value is kept (mode `0600`, ignored by git). The server never reads that file. If the console is behind a dev preview or reverse proxy, open the proxy's origin and paste the token there.
+
 ## The first start printed no token
 
 The `token` line appears **only** when `$AGENT_ENV_HOME/tokens.json` has no active admin token. A second start of the same home prints `admin  already stored (create one with --role admin if lost)` and no secret — that is the documented behaviour, not a failure. Two ways forward:
@@ -202,7 +217,7 @@ A cached listing keeps answering while a source is down; `refresh: true` forces 
 
 ```sh
 npm run typecheck
-npm test        # build + 260 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge, imports and the first-run path
+npm test        # build + 276 end-to-end checks over stdio, HTTP, Docker hosting, the browser, shared knowledge, imports and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory, and it drives Docker hosting through a stand-in CLI, so it needs no daemon. To check hosting against a real engine — build, URL, logs, stop/start, compose — run `npm run verify:hosting` on a machine with Docker; without one it exits `2` and changes nothing. Each line names the paragraph it was checked against: see [Verifying Docker hosting](hosting.md).

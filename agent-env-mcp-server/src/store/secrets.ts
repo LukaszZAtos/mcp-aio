@@ -1,10 +1,11 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto'
+import { readFileSync, statSync } from 'node:fs'
 import { chmod, readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
-import { MIN_SECRET_LENGTH, setRedactionSecrets } from '../lib/redact.js'
+import { MIN_SECRET_LENGTH, setRedactionSecrets, setStderrRefresh } from '../lib/redact.js'
 
 /**
  * Secrets at rest. Values are AES-256-GCM ciphertext; the key comes from
@@ -64,6 +65,27 @@ export function validateSecretName(name: string): string {
   return trimmed
 }
 
+/** One parser for the async and the synchronous reader, so they cannot disagree. */
+function parseRecords(raw: string): SecretRecord[] {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    const records = Array.isArray((parsed as Partial<SecretFile>)?.secrets) ? (parsed as SecretFile).secrets : []
+    return records
+      .filter((record): record is SecretRecord => typeof record?.name === 'string' && typeof record?.ciphertext === 'string')
+      .map((record) => ({
+        ...record,
+        description: typeof record.description === 'string' ? record.description : '',
+        length: typeof record.length === 'number' ? record.length : 0,
+        author: typeof record.author === 'string' ? record.author : 'unknown',
+        createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date(0).toISOString(),
+        updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date(0).toISOString(),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  } catch {
+    return []
+  }
+}
+
 function meta(record: SecretRecord): SecretMeta {
   return {
     name: record.name,
@@ -101,6 +123,9 @@ export class SecretStore {
     await chmod(dirname(this.file), 0o700).catch(() => undefined)
     await this.loadKey()
     await this.refreshRedaction()
+    // stderr is a synchronous sink: it gets the synchronous refresh, installed
+    // once here because this is where the key that decrypts the store lives.
+    setStderrRefresh(() => this.refreshRedactionSyncIfChanged())
   }
 
   get keySource(): 'env' | 'file' {
@@ -157,23 +182,7 @@ export class SecretStore {
   private async read(): Promise<SecretRecord[]> {
     const raw = await readTextFile(this.file)
     if (raw === null) return []
-    try {
-      const parsed: unknown = JSON.parse(raw)
-      const records = Array.isArray((parsed as Partial<SecretFile>)?.secrets) ? (parsed as SecretFile).secrets : []
-      return records
-        .filter((record): record is SecretRecord => typeof record?.name === 'string' && typeof record?.ciphertext === 'string')
-        .map((record) => ({
-          ...record,
-          description: typeof record.description === 'string' ? record.description : '',
-          length: typeof record.length === 'number' ? record.length : 0,
-          author: typeof record.author === 'string' ? record.author : 'unknown',
-          createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date(0).toISOString(),
-          updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date(0).toISOString(),
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name))
-    } catch {
-      return []
-    }
+    return parseRecords(raw)
   }
 
   private async write(records: SecretRecord[]): Promise<void> {
@@ -202,6 +211,36 @@ export class SecretStore {
   async refreshRedactionIfChanged(): Promise<void> {
     if ((await this.fileSignature()) === this.signature) return
     await this.refreshRedaction()
+  }
+
+  /** The same check for a synchronous sink (stderr), which cannot await. */
+  refreshRedactionSyncIfChanged(): void {
+    if (!this.key) return
+    let signature: string | null
+    try {
+      const info = statSync(this.file)
+      signature = `${info.mtimeMs}:${info.size}`
+    } catch {
+      signature = null
+    }
+    if (signature === this.signature) return
+    let raw: string | null = null
+    try {
+      raw = readFileSync(this.file, 'utf8')
+    } catch {
+      raw = null
+    }
+    const entries: { name: string; value: string }[] = []
+    for (const record of raw ? parseRecords(raw) : []) {
+      try {
+        entries.push({ name: record.name, value: this.decrypt(record) })
+      } catch {
+        // Encrypted with a different key: unreadable here, and unreadable to
+        // anyone without that key.
+      }
+    }
+    setRedactionSecrets(entries)
+    this.signature = signature
   }
 
   /** Feeds the in-process redaction filter: names and values, never written anywhere. */
@@ -248,7 +287,6 @@ export class SecretStore {
   async set(input: SetSecretInput): Promise<{ status: 'created' | 'updated'; secret: SecretMeta; previousDescription: string | null }> {
     const name = validateSecretName(input.name)
     const value = input.value
-    if (!value) throw new SecretValueError('A secret needs a value.')
     if (value.length < MIN_SECRET_LENGTH) {
       throw new SecretValueError(
         `A secret value must be at least ${MIN_SECRET_LENGTH} characters; "${name}" would be ${value.length}. Shorter values cannot be redacted reliably, so the store refuses them.`,

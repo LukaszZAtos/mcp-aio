@@ -8,6 +8,28 @@ One process for the agent (stdio), one for you (HTTP on loopback). Everything is
 
 Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026-07-28 spec, over stdio.
 
+## Quickstart from a source checkout
+
+Node.js 20 or newer and npm are the only prerequisites for the console. From this folder:
+
+```sh
+npm ci                     # installs exactly what package-lock.json records
+npm run build              # tsc -> dist/
+
+mkdir -p .agent-env
+node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex')+'\n')" \
+  > .agent-env/ui-token    # fixed dashboard admin token, never committed
+chmod 600 .agent-env/ui-token
+
+AGENT_ENV_UI_TOKEN="$(cat .agent-env/ui-token)" node dist/index.js --ui
+```
+
+Open `http://127.0.0.1:4319`. The page starts on the **Connect** gate: paste the token you wrote to `.agent-env/ui-token` (`.agent-env/` is ignored by git). You then land on Overview, which calls `/api/me`, `/api/overview` and `/api/capabilities` on that origin.
+
+`AGENT_ENV_UI_TOKEN` is read from the environment, not from the file — the file is only where you keep it. Without the variable, a first start with no admin token in `./.agent-env/tokens.json` prints one token once; copy it then, because only its hash is stored. `--host` and `--port` override `AGENT_ENV_UI_HOST` and `AGENT_ENV_UI_PORT` for that run; `--host 0.0.0.0` is what a dev preview, port-forward or reverse proxy needs.
+
+A session token lives in the tab's `sessionStorage`, which is per origin: `localhost:4319`, `127.0.0.1:4319` and a proxy hostname each need the token pasted once. Behind a proxy, open the proxy's origin; the page's API calls are relative, so they follow it. More: [Getting started](docs/getting-started.md#2-quickstart-from-this-checkout) and [Dashboard](docs/dashboard.md#first-start-from-nothing).
+
 ## What is inside
 
 | Group | Tools | What it is for |
@@ -24,7 +46,7 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 | Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. Works without root — unpack the libraries, see [Browsing pages](docs/browser.md#running-without-root). |
 | Web | `web_fetch` | Read any page as text without a browser: title, text, absolute links, HTTP status. The cheap default for docs and APIs; `browser_open` is for pages that need JavaScript. |
 | Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. It survives the context window and shows up on the console's Tasks tab. |
-| Secrets | `secret_set`, `secret_list`, `secret_remove` | API keys encrypted with AES-256-GCM at rest, listed by name and length only. Values are at least 8 characters, the shortest the redaction filter is trusted to catch, and a value never enters a transcript, trace, log or API response. |
+| Secrets | `secret_set`, `secret_list`, `secret_remove` | API keys encrypted with AES-256-GCM at rest, listed by name and length only. Values are at least 8 characters, the shortest the redaction filter is trusted to catch. Every string the server returns — tool result, resource, prompt, listing metadata, trace, log line, API response — has a stored value replaced with `«redacted:name»`; binary payloads such as screenshots are not text and are passed through unchanged. |
 | HTTP | `http_request` | One request of any method with `{{secret:name}}` resolved in headers or body inside this process; the answer comes back with the value replaced by `«redacted:name»`. |
 | Environment | `env_overview`, `env_check` | "Where am I, what do I have, what are the limits" and "what can this machine actually run". |
 
@@ -54,7 +76,7 @@ agent-env console 0.1.0
   stop       Ctrl+C
 ```
 
-Copy the `token` line into the page's Connect form; it stays in that tab's `sessionStorage`. Only its SHA-256 is stored, so a later start does not print it again — if you missed it, mint another admin token with `node dist/index.js --token-create "dashboard" --role admin` (or delete `$AGENT_ENV_HOME/tokens.json` to reset every token).
+Copy the `token` line into the page's Connect form; it stays in that tab's `sessionStorage`. Only its SHA-256 is stored, so a later start does not print it again — if you missed it, mint another admin token with `node dist/index.js --token-create "dashboard" --role admin` (or delete `$AGENT_ENV_HOME/tokens.json` to reset every token). For a token that survives restarts without the one-time print, use the [quickstart](#quickstart-from-a-source-checkout); `sessionStorage` is per origin, so a proxy hostname needs the token pasted again there.
 
 | Tab | What it answers |
 | --- | --- |
@@ -132,7 +154,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 260 end-to-end checks over stdio and HTTP
+npm test              # build + 276 end-to-end checks over stdio and HTTP
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
@@ -264,7 +286,7 @@ You get `env_overview` → `memory_set` → `handover_save`; the notes land in `
 - **Path containment.** Every path argument is relative and resolved inside its root; absolute paths and `../` escapes are refused with an explicit error. Listing and search never follow symlinks.
 - **Atomic writes.** Notes, handovers, tokens and files are written to a temp sibling and renamed, so a crash cannot leave a half-written record.
 - **No environment leakage.** Commands get `PATH`, `HOME` (inside the sandbox), `TMPDIR`, `TERM`, `LANG`, `AGENT_ENV_*` and whatever you pass in `env`. Host tokens are not forwarded.
-- **Traces redact secrets.** Argument summaries replace anything whose key looks like a token, secret or password; tool output is never stored. Stored secret values are replaced with `«redacted:name»` in every tool result, trace, log line and API response, and the store refuses values shorter than 8 characters so no stored value can be one the filter misses.
+- **One filter, every way out.** Stored secret values are replaced with `«redacted:name»` in tool results, `resources/read` contents, prompt text, the titles and descriptions of both listings, the trace log, every log line and every dashboard API response; MCP has a single filtered door (`src/lib/outbound.ts`), so a new channel cannot bypass it. The registry is refreshed from the store before each of those, including after another process wrote it. Argument summaries also replace anything whose key looks like a token, secret or password; tool output is never stored. The store refuses values shorter than 8 characters so no stored value can be one the filter misses — that floor is a heuristic, and binary payloads (screenshots, blobs) are not text and pass through.
 - **Dashboard tokens.** Secrets are stored as SHA-256 hashes, shown once, compared in constant time, and scoped per endpoint; the console binds to loopback by default.
 - **Timeouts and guards.** The whole process group is killed when `timeout_ms` runs out, and host-destroying commands are refused unless `AGENT_ENV_ALLOW_UNSAFE_COMMANDS=1`.
 - **The sandbox is a directory, not a container.** A command that deliberately walks the filesystem still can, within your user's permissions. Run the server as a user with only the access you want an agent to have.

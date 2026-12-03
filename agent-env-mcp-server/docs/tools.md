@@ -840,6 +840,8 @@ Returns `{status: "created" | "updated", name, length, description, createdAt, u
 
 A value shorter than 8 characters is refused with an error naming the minimum. The store and the redaction filter share one constant, so every stored value is one the filter replaces; a store written before this rule keeps its short values usable and redacted, but a new one has to meet it.
 
+The published JSON Schema says `minLength: 1` for `value`. That is deliberate and it is not the rule: the schema describes what the transport carries, while the 8-character floor belongs to the store, the only writer. A client that pre-validates against `minLength` therefore does not get a value past the store — it gets the sentence above, from `secret_set`, instead of a protocol error, which keeps the error readable and keeps one place (the store) that can decide.
+
 Names are `a-z`, `0-9`, `.`, `-` and `_`, up to 64 characters, e.g. `github-token`, `stripe.test_key`. The file is written under a lock, so two agents storing at once both land.
 
 ### `secret_list`

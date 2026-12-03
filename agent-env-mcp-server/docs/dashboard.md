@@ -28,6 +28,7 @@ agent-env console 0.1.0
 
 3. Open the URL and paste the `token` value into the Connect form. The page keeps it in `sessionStorage` for that tab and sends it as `Authorization: Bearer …` on every request.
 4. You land on Overview with every count at zero. That is the expected state: start an MCP session or POST to `/api/traces`, and the numbers fill in. `http://127.0.0.1:4319/#token=…` fills the form in for you.
+5. Behind a dev preview, port-forward or reverse proxy, start with `--host 0.0.0.0` so the proxy can reach the port and open the proxy's origin. The page calls `/api/*` relatively, so it works there unchanged, but `sessionStorage` is per origin: paste the token again on the proxy hostname (and again on `localhost` or a different `--port`). A reload keeps it; a new origin does not. If the preview forwards only one reserved port, pass it with `--port` — the default is 4319.
 
 Only the SHA-256 hash reaches `$AGENT_ENV_HOME/tokens.json`. A later start does not print the token again — that is what "shown once" means:
 
@@ -87,7 +88,16 @@ For containers and CI, `AGENT_ENV_UI_TOKEN` sets one fixed admin token without w
 AGENT_ENV_UI_TOKEN="$(cat /run/secrets/agent-env-ui)" node dist/index.js --ui --host 0.0.0.0
 ```
 
-Set it, use it, and keep it out of the repository. Binding anywhere other than loopback puts a token-gated console on the network — do that only behind your own proxy or on a trusted network.
+For a local checkout the same mechanism uses a file in the data folder, mode `0600` and ignored by git:
+
+```sh
+mkdir -p .agent-env
+node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex')+'\n')" > .agent-env/ui-token
+chmod 600 .agent-env/ui-token
+AGENT_ENV_UI_TOKEN="$(cat .agent-env/ui-token)" node dist/index.js --ui
+```
+
+The server does not read `.agent-env/ui-token`; the shell passes its contents in the variable. With it set, the banner says `admin  AGENT_ENV_UI_TOKEN`, `--print-config` shows `"uiToken": "[set]"`, and no admin token is written to `tokens.json` for that run. Set it, use it, and keep it out of the repository. Binding anywhere other than loopback puts a token-gated console on the network — do that only behind your own proxy or on a trusted network.
 
 ## Traces
 

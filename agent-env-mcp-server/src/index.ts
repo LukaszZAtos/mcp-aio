@@ -9,6 +9,7 @@ import { checkToolchain } from './env/toolchain.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
 import { engineInfo } from './lib/docker.js'
 import { ensureDir } from './lib/fsx.js'
+import { installOutboundRedaction } from './lib/outbound.js'
 import { installStderrRedaction } from './lib/redact.js'
 import { installToolTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
@@ -442,6 +443,10 @@ async function serveMcp(): Promise<void> {
   registerPrompts(server, config, memory, skills, handovers, traces, tasks, secrets)
 
   const transport = new StdioServerTransport()
+  // One door for everything the server answers with: tool results, resource
+  // reads, prompts and the metadata of both listings are filtered here, with
+  // the registry refreshed before each message.
+  installOutboundRedaction(transport, secrets)
   await server.connect(transport)
 
   // stdout carries the protocol; diagnostics go to stderr.

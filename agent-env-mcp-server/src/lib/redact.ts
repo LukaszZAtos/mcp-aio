@@ -32,7 +32,6 @@ let known: RedactionEntry[] = []
 function rebuild(entries: RedactionEntry[]): void {
   const unique = new Map<string, string>()
   for (const entry of entries) {
-    if (!entry.value) continue
     unique.set(entry.value, entry.name)
   }
   const sorted = [...unique.entries()].sort((a, b) => b[0].length - a[0].length)
@@ -84,6 +83,28 @@ export interface RedactableResult {
   [key: string]: unknown
 }
 
+/**
+ * Applies the filter to every string inside one outbound protocol message: a
+ * tool result, a resource read and its contents, a prompt, the metadata of a
+ * resources/list or prompts/list answer, a notification. Serialising and
+ * re-parsing would do the same work more slowly, so the message is walked and
+ * rebuilt instead.
+ */
+export function redactMessage<T>(value: T): T {
+  if (patterns.length === 0) return value
+  if (typeof value === 'string') return redactText(value) as unknown as T
+  if (Array.isArray(value)) return value.map((item) => redactMessage(item)) as unknown as T
+  if (value !== null && typeof value === 'object') {
+    // Binary payloads (a screenshot blob) are not text and cannot hold a
+    // readable value; leave them byte-identical rather than re-encoding them.
+    if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return value
+    const out: Record<string, unknown> = {}
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = redactMessage(item)
+    return out as T
+  }
+  return value
+}
+
 /** Applies redaction to every text block of an MCP tool result. */
 export function redactToolResult<T extends RedactableResult | undefined>(result: T): T {
   if (!result || !Array.isArray(result.content)) return result
@@ -94,14 +115,31 @@ export function redactToolResult<T extends RedactableResult | undefined>(result:
 }
 
 /**
+ * stderr is written synchronously, so a refresh that awaited a file read could
+ * never run before the line. The secret store installs its synchronous twin
+ * here, which stats the store and re-registers only when it changed.
+ */
+let stderrRefresh: (() => void) | null = null
+
+export function setStderrRefresh(refresh: (() => void) | null): void {
+  stderrRefresh = refresh
+}
+
+/**
  * Wraps process.stderr.write once at boot: every log line the server prints is
- * filtered, including the ones written by libraries.
+ * filtered, including the ones written by libraries, with the registry brought
+ * up to date first so a value stored by another process cannot slip through.
  */
 export function installStderrRedaction(): void {
   const stream = process.stderr as NodeJS.WriteStream & { __agentEnvRedacted?: boolean }
   if (stream.__agentEnvRedacted) return
   const original = stream.write.bind(stream)
   stream.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
+    try {
+      stderrRefresh?.()
+    } catch {
+      // A failed refresh keeps the previous registry; it must never drop a line.
+    }
     if (typeof chunk === 'string') return original(redactText(chunk), ...(rest as []))
     if (chunk instanceof Uint8Array) return original(Buffer.from(redactText(Buffer.from(chunk).toString('utf8'))), ...(rest as []))
     return original(chunk as string, ...(rest as []))
