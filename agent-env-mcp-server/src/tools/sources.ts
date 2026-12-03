@@ -207,6 +207,10 @@ Then skill_import {name, source}.`,
         const reports: Record<string, unknown>[] = []
         const found: (CatalogEntry & { source: string })[] = []
         for (const source of candidates) {
+          if (source.kind === 'skills-sh' && !args.query) {
+            reports.push({ id: source.id, kind: source.kind, skipped: 'search service: pass a query to search it' })
+            continue
+          }
           try {
             const result = await loadCatalog({
               source,
@@ -410,6 +414,10 @@ Returns: JSON {dryRun, sources: [{id, matched, error?}], imported: [...], update
         const reports: Record<string, unknown>[] = []
 
         for (const source of targets) {
+          if (source.kind === 'skills-sh' && !args.query) {
+            reports.push({ id: source.id, matched: 0, skipped: 'search service: pass a query to sync from it' })
+            continue
+          }
           try {
             const result = await loadCatalog({ source, store: sources, config, refresh: args.refresh })
             const entries = result.catalog.entries.filter((entry) => matches(entry, args.query ?? '')).slice(0, args.limit)

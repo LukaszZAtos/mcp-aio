@@ -604,6 +604,15 @@ async function sourcesChecks() {
     const again = await alt.call('skill_browse', { source: 'anthropics-skills' })
     check('the listing is cached after the first fetch', again.json?.sources?.[0]?.cached === true, JSON.stringify(again.json?.sources))
 
+    const allSources = await alt.call('skill_browse', {})
+    check(
+      'browsing every source skips the search service instead of erroring',
+      !allSources.isError &&
+        allSources.json?.sources?.some((source) => source.id === 'skills-sh' && String(source.skipped).includes('query')) &&
+        allSources.json?.skills?.some((skill) => skill.name === 'pdf'),
+      allSources.text.slice(0, 300),
+    )
+
     const ambiguous = await alt.call('skill_import', { name: 'pdf' })
     check(
       'a name offered by two sources is refused with both named',

@@ -180,7 +180,7 @@ R: yes · D: no · I: yes · O: yes
 | `refresh` | boolean | no | `false` |
 | `max_age_minutes` | int 0–10080 | no | `60` |
 
-Returns `{count, totalMatches, truncated?, query, sources: [{id, kind, cached, fetchedAt, count, matched, error?}], skills: [{source, name, description, path, url, provenance, files}]}`. A source that cannot be reached is reported in its own entry instead of failing the call. `skills-sh` requires a query.
+Returns `{count, totalMatches, truncated?, query, sources: [{id, kind, cached, fetchedAt, count, matched, error?}], skills: [{source, name, description, path, url, provenance, files}]}`. A source that cannot be reached is reported in its own entry instead of failing the call, and `skills-sh` without a query is marked `skipped` rather than failing - it is a search service, so it needs one.
 
 ### `skill_import`
 
