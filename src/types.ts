@@ -13,6 +13,7 @@ export type NavSection =
   | 'database'
   | 'automations'
   | 'skills'
+  | 'training'
   | 'reflections'
   | 'health'
   | 'heatmap'
@@ -1732,9 +1733,162 @@ export interface SandboxDetailResponse {
   executions: SandboxExecutionRecord[]
 }
 
+export interface InferenceLatencySample {
+  id: string
+  ts: string
+  providerId: string
+  providerName: string
+  apiFormat: InferenceApiFormat
+  model: string
+  endpointKey: string
+  tokensPerSec: number
+  latencyMs: number
+  ttftMs: number
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  status: 'ok' | 'error'
+  source: 'live_completion' | 'provider_test' | 'dojo_run' | 'active_probe' | 'baseline_telemetry'
+  errorExcerpt: string | null
+}
 
+export interface EndpointLatencySeriesSummary {
+  endpointKey: string
+  providerId: string
+  providerName: string
+  apiFormat: InferenceApiFormat
+  model: string
+  configured: boolean
+  color: string
+  samplesCount: number
+  successRatePct: number
+  avgTokensPerSec: number
+  peakTokensPerSec: number
+  p50TokensPerSec: number
+  p95TokensPerSec: number
+  avgLatencyMs: number
+  p50LatencyMs: number
+  p95LatencyMs: number
+  avgTtftMs: number
+  lastSampleAt: string | null
+  samples: InferenceLatencySample[]
+}
 
+export interface InferenceLatencyMonitorResponse {
+  generatedAt: string
+  totals: {
+    endpointsCount: number
+    totalSamples: number
+    overallAvgTokensPerSec: number
+    overallPeakTokensPerSec: number
+    overallP50LatencyMs: number
+    overallP95LatencyMs: number
+    overallSuccessRatePct: number
+  }
+  endpoints: EndpointLatencySeriesSummary[]
+  recentSamples: InferenceLatencySample[]
+}
 
+export type ParameterTweakKey =
+  | 'maxSteps'
+  | 'maxTokenBudget'
+  | 'maxDurationMs'
+  | 'allowedToolGroups'
+  | 'skillVersion'
+  | 'model'
+  | 'providerId'
 
+export interface ParameterTweakDiff {
+  param: ParameterTweakKey
+  label: string
+  beforeValue: string
+  afterValue: string
+  deltaSummary: string
+  rationale: string
+}
 
+export interface AgentParameterConfig {
+  skillSlug: string
+  skillVersion: string
+  providerId: string
+  model: string
+  maxSteps: number
+  maxTokenBudget: number
+  maxDurationMs: number
+  allowedToolGroups: string[]
+}
 
+export interface SkillEvolutionCheckpoint {
+  id: string
+  sessionId: string
+  skillSlug: string
+  skillName: string
+  title: string
+  failureCategory:
+    | 'budget_steps_exceeded'
+    | 'budget_tokens_exceeded'
+    | 'timeout_exceeded'
+    | 'missing_tool_group'
+    | 'tool_argument_error'
+    | 'hallucinated_path'
+    | 'policy_rejection'
+  failedRunId: string | null
+  failedRunStatus: 'failed' | 'timed_out' | 'cancelled'
+  failureSymptom: string
+  rootCauseAnalysis: string
+  recoveryRunId: string | null
+  recoveryRunStatus: 'succeeded' | 'running' | 'queued' | 'pending_verification'
+  fromSkillVersion: string
+  toSkillVersion: string
+  beforeParams: AgentParameterConfig
+  afterParams: AgentParameterConfig
+  parameterTweaks: ParameterTweakDiff[]
+  reflectionId: string | null
+  snapshotId: string | null
+  metricsBefore: {
+    successRatePct: number
+    avgTokensUsed: number
+    avgDurationMs: number
+    toolErrorsCount: number
+  }
+  metricsAfter: {
+    successRatePct: number
+    avgTokensUsed: number
+    avgDurationMs: number
+    toolErrorsCount: number
+  }
+  successRateLiftPct: number
+  tokenReductionPct: number
+  author: string
+  createdAt: string
+}
+
+export interface TrainingSessionSummary {
+  skillSlug: string
+  skillName: string
+  checkpointsCount: number
+  initialVersion: string
+  latestVersion: string
+  initialSuccessRatePct: number
+  currentSuccessRatePct: number
+  netSuccessRateLiftPct: number
+  avgTokenReductionPct: number
+  dominantFailureCategory: SkillEvolutionCheckpoint['failureCategory']
+  tweakedParameters: ParameterTweakKey[]
+  lastCheckpointAt: string
+  checkpoints: SkillEvolutionCheckpoint[]
+}
+
+export interface TrainingSessionsOverviewResponse {
+  generatedAt: string
+  totals: {
+    totalSessions: number
+    totalCheckpoints: number
+    avgSuccessRateLiftPct: number
+    avgTokenReductionPct: number
+    verifiedRecoveriesCount: number
+    parameterTweakCounts: Record<ParameterTweakKey, number>
+  }
+  sessions: TrainingSessionSummary[]
+  checkpoints: SkillEvolutionCheckpoint[]
+}

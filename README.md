@@ -12,7 +12,7 @@ Platforma łączy trzy ścieżki dostępu na jednym wspólnym, atomowym magazyni
 ## Spis treści
 
 1. [Architektura systemu](#1-architektura-systemu)
-2. [Kluczowe moduły platformy (21 sekcji operacyjnych)](#2-kluczowe-moduły-platformy-21-sekcji-operacyjnych)
+2. [Kluczowe moduły platformy (23 sekcje operacyjne)](#2-kluczowe-moduły-platformy-23-sekcje-operacyjne)
 3. [Katalog narzędzi MCP (ponad 125 narzędzi w 26 grupach)](#3-katalog-narzędzi-mcp-ponad-125-narzędzi-w-26-grupach)
 4. [Wielodostawcowy Router AI (Multi-Provider Inference)](#4-wielodostawcowy-router-ai-multi-provider-inference)
 5. [Model bezpieczeństwa i separacja decyzji AI od wykonania](#5-model-bezpieczeństwa-i-separacja-decyzji-ai-od-wykonania)
@@ -63,7 +63,7 @@ Platforma łączy trzy ścieżki dostępu na jednym wspólnym, atomowym magazyni
 
 ---
 
-### 2. Kluczowe moduły platformy (22 sekcje operacyjne)
+### 2. Kluczowe moduły platformy (23 sekcje operacyjne)
 
 1. **Przegląd (`OverviewView`)** — metryki środowiska w czasie rzeczywistym, aktywne procesy, oczekujące wnioski o zatwierdzenie, otwarte zadania i gotowe snippety podłączenia MCP.
 2. **Poligon i Runner (`DojoRunsView`)** — uruchamianie jednoagentowych zadań z przypiętą wersją skilla (`v1`, `v2`…), wyborem grup narzędzi MCP, limitem kroków i budżetem tokenów, ochroną przed duplikatami (`idempotencyKey`), banerem automatycznych punktów kontrolnych Ed25519 oraz bezpośrednim Testerem Narzędzi MCP.
@@ -71,7 +71,7 @@ Platforma łączy trzy ścieżki dostępu na jednym wspólnym, atomowym magazyni
    - wykrywanie duplikatów wywołań z identycznymi argumentami, pętli błędów (`retry_loop`), wąskich gardeł latencji oraz powtarzalnych n-gramów wywołań narzędzi między sesjami;
    - jednoklikowe wydzielanie powtarzalnych sekwencji do nowego lub zrefaktoryzowanego pliku `SKILL.md` z automatycznym powiązaniem w Grafie Pamięci;
    - nakładka **Estymatora Kosztów Zadania** wyliczająca przed uruchomieniem zapotrzebowanie na tokeny i koszt USD w trzech wariantach (`Oczekiwany p50`, `Konserwatywny p90`, `Sufit maxSteps`) oraz porównująca stawki 6 modeli AI.
-4. **Współpraca Agentów na Żywo (`AgentCollaborationView`)** — współdzielona sesja serwerowa dwóch wyspecjalizowanych agentów (**Agent Alpha** i **Agent Beta**), wymieniających rozumowanie, wywołania narzędzi MCP oraz wpisy w pamięci roboczej, z obsługą Bramki Zgód i wskazówkami operatora wstrzykiwanych w trakcie trwania sesji.
+4. **Współpraca Agentów na Żywo (`AgentCollaborationView`)** — współdzielona sesja serwerowa dwóch wyspecjalizowanych agentów (**Agent Alpha** i **Agent Beta**), wymieniających rozumowanie, wywołania narzędzi MCP oraz wpisy w pamięci roboczej, z obsługą Bramki Zgód i wskazówkami operatora wstrzykiwanymi w trakcie trwania sesji.
 5. **Agent Timeline Debugger (`AgentTimelineDebuggerView`)** — poklatkowy debugger osi czasu dowolnej sesji lub uruchomienia; pozwala przewijać klatki wykonania (`<input type="range">` oraz auto-odtwarzanie), rekonstruując dokładny stan pamięci roboczej (`memorySnapshot` z oznaczeniem kluczy dodanych/usuniętych w danym kroku), historię wyjść narzędzi oraz powiązane raporty refleksji, z bezpośrednim przejściem do widoku **Timeline Mode** w Grafie Pamięci.
 6. **Mapa Ciepła Wydajności D3.js (`PerformanceHeatmapView`)** — macierzowa wizualizacja **D3.js** (`scaleBand`, `scaleLinear`, ciągłe interpolatory barw) agregująca latencje (`avg`, `p50`, `p95`, `max`), wskaźniki błędów oraz złożony **Indeks Hotspotu** w przekroju skilli agentowych i 5 etapów przepływu logiki (`Orientacja`, `Pamięć i Graf`, `Eksploracja I/O`, `Wykonanie i Mutacje`, `Nadzór i Ewolucja`) lub konkretnych narzędzi MCP, z bocznym inspektorem dowodowym śladów.
 7. **Batch Runner (`BatchRunnerView`)** — kolejkowanie wielu zadań agentowych powiązanych acyklicznym grafem zależności (DAG), walidacja cykli (algorytm Kahna), równoległe wykonywanie fal (`waves`) z kontrolą współbieżności oraz przekazywanie wyników zadań nadrzędnych przez szablony `{{task.<key>.output}}`.
@@ -83,18 +83,19 @@ Platforma łączy trzy ścieżki dostępu na jednym wspólnym, atomowym magazyni
    - wersjonowane procedury `SKILL.md` z porównywarką zmian linii (LCS diff), audytowalnym rollbackiem oraz importem z zewnętrznych repozytoriów;
    - **Semantyczna wyszukiwarka skilli** oparta na podobieństwie cosinusowym wektorów (`gemini-embedding-2` lub deterministyczny lokalny silnik wektorowy z analizą pojęć i n-gramów znakowych);
    - deterministyczne zestawy ewaluacyjne (`EvalSuite`) weryfikujące asercje (`tool_called`, `no_tool_errors`, `output_contains`, `file_exists`, `max_tokens`).
-11. **Health Dashboard (`AgentHealthView`)** — 30-dniowa analityka kondycji poszczególnych agentów: współczynnik powodzenia, częstotliwość błędów, latencja p95 oraz statystyki wykorzystania skilli.
-12. **Refleksja i Ślady (`ReflectionsTracesView`)** — analiza strukturalna sesji z rygorystycznym rozdzieleniem surowych dowodów (`evidence`), obserwacji i hipotezy przyczynowej (`rootCauseHypothesis`) oraz zatwierdzaniem proponowanych łatek skilli.
-13. **Graf Pamięci z Trybem Osi Czasu (`GraphMemoryView`)** — relacyjny graf wiedzy D3.js łączący notatki pamięci, skille, ślady wykonania, sesje, zadania i ewaluacje wraz z wyszukiwarką pełnotekstową oraz przełącznikiem **Timeline Mode** zintegrowanym z `AgentTimelineDebuggerView` (umożliwiającym poklatkowe filtrowanie węzłów i krawędzi grafu według wybranej sesji debuggera lub globalnej osi czasu).
-14. **Dostawcy AI (`InferenceProvidersView`)** — konfiguracja i testowanie połączeń z modelami Gemini, OpenAI, Anthropic, OpenRouter, Nous Research, UnoRouter, Mistral, DeepSeek, Groq, xAI oraz lokalnym Ollama / vLLM.
-15. **Workflows i RAG (`WorkflowsRagView`)** — lokalny hybrydowy indeks RAG po kodzie projektu (z wykluczeniem plików `.env` i sekretów, zwracający cytowania z numerami linii) oraz wielokrokowe przepływy łączące narzędzia MCP, prompty AI i uruchomienia agentowe.
-16. **Prompty i Procesy (`PromptsProcessesView`)** — studio szablonów promptów udostępnianych natywnie przez protokół MCP (`prompts/list`, `prompts/get`) oraz menedżer nadzorowanych procesów tła z buforem logów.
-17. **Katalog i Mostek MCP (`McpCatalogBridgeView`)** — pełny rejestr narzędzi i zasobów MCP (`resources/list`) oraz mostek federacyjny łączący zewnętrzne serwery MCP (`Streamable HTTP`, `SSE`, `stdio`) z wstrzykiwaniem poświadczeń z zaszyfrowanego magazynu sekretów.
-18. **Git i Repozytorium (`GitControlView`)** — inspekcja statusu, diffów, historii commitów oraz zarządzanie gałęziami z poziomu UI i narzędzi `git_*`.
-19. **Baza SQLite (`SqliteDatabaseView`)** — wbudowany silnik relacyjnych baz SQLite (`node:sqlite`) z inspektorem schematów, parametryzowanymi zapytaniami i blokadą niebezpiecznych poleceń (`ATTACH DATABASE`, wielokrotne instrukcje).
-20. **Automatyzacje i CDP (`AutomationsBrowserView`)** — harmonogram zadań cyklicznych (`cron_*`), przychodzące webhooki uwierzytelniane tokenem `X-Webhook-Token` oraz interaktywne sesje przeglądarki Chromium przez protokół Chrome DevTools Protocol (`browser_*`).
-21. **Przestrzeń, Zadania i Auto-Snapshoty Ed25519 (`WorkspaceTasksView`)** — bezpieczny eksplorator plików projektu, tablica zadań, dokumenty przekazania zmiany (`handovers`) oraz zakładka **Auto-Snapshotów Ed25519** zapisująca podpisane kryptograficznie punkty kontrolne Grafu Pamięci i Skilli po osiągnięciu kamieni milowych w Dojo (`dojo_run_succeeded`, `eval_suite_passed`, `skill_evolved`, `collab_resolved`), z weryfikacją integralności i bezpiecznym przywracaniem stanu.
-22. **Cloudflare Pages oraz Dostęp i Sekrety (`CloudflarePagesView`, `AccessSecretsView`)** — bezpośrednie wdrożenia Direct Upload na Cloudflare Pages, zarządzanie tokenami dostępowymi `aenv_*` oraz szyfrowany sejf sekretów.
+11. **Sesje Treningowe i Punkty Kontrolne Ewolucji (`TrainingSessionsView`)** — śledzenie historycznych punktów kontrolnych `skill-evolution-checkpoints`, dokumentujących jak konkretne parametry agenta (`maxSteps`, `maxTokenBudget`, `maxDurationMs`, `allowedToolGroups`, `skillVersion`, `model`, `providerId`) oraz instrukcje `SKILL.md` były dostrajane po nieudanych przebiegach Dojo, z wykresem trajektorii D3.js pokazującym wzrost skuteczności (`+%`) oraz redukcję zużycia tokenów (`-%`).
+12. **Health Dashboard (`AgentHealthView`)** — 30-dniowa analityka kondycji poszczególnych agentów: współczynnik powodzenia, częstotliwość błędów, latencja p95 oraz statystyki wykorzystania skilli.
+13. **Refleksja i Ślady (`ReflectionsTracesView`)** — analiza strukturalna sesji z rygorystycznym rozdzieleniem surowych dowodów (`evidence`), obserwacji i hipotezy przyczynowej (`rootCauseHypothesis`) oraz zatwierdzaniem proponowanych łatek skilli.
+14. **Graf Pamięci z Trybem Osi Czasu (`GraphMemoryView`)** — relacyjny graf wiedzy D3.js łączący notatki pamięci, skille, ślady wykonania, sesje, zadania i ewaluacje wraz z wyszukiwarką pełnotekstową oraz przełącznikiem **Timeline Mode** zintegrowanym z `AgentTimelineDebuggerView` (umożliwiającym poklatkowe filtrowanie węzłów i krawędzi grafu według wybranej sesji debuggera lub globalnej osi czasu).
+15. **Dostawcy AI i Monitor Latencji D3.js (`InferenceProvidersView`)** — konfiguracja i testowanie połączeń z modelami Gemini, OpenAI, Anthropic, OpenRouter, Nous Research, UnoRouter, Mistral, DeepSeek, Groq, xAI oraz lokalnym Ollama / vLLM, wzbogacona o działający w czasie rzeczywistym **Monitor Latencji i Przepustowości D3.js** (wykresy liniowe `tok/s`, `latencyMs` p50/p95 oraz `ttftMs` dla wszystkich skonfigurowanych endpointów modeli wraz z aktywną sondą benchmarkową).
+16. **Workflows i RAG (`WorkflowsRagView`)** — lokalny hybrydowy indeks RAG po kodzie projektu (z wykluczeniem plików `.env` i sekretów, zwracający cytowania z numerami linii) oraz wielokrokowe przepływy łączące narzędzia MCP, prompty AI i uruchomienia agentowe.
+17. **Prompty i Procesy (`PromptsProcessesView`)** — studio szablonów promptów udostępnianych natywnie przez protokół MCP (`prompts/list`, `prompts/get`) oraz menedżer nadzorowanych procesów tła z buforem logów.
+18. **Katalog i Mostek MCP (`McpCatalogBridgeView`)** — pełny rejestr narzędzi i zasobów MCP (`resources/list`) oraz mostek federacyjny łączący zewnętrzne serwery MCP (`Streamable HTTP`, `SSE`, `stdio`) z wstrzykiwaniem poświadczeń z zaszyfrowanego magazynu sekretów.
+19. **Git i Repozytorium (`GitControlView`)** — inspekcja statusu, diffów, historii commitów oraz zarządzanie gałęziami z poziomu UI i narzędzi `git_*`.
+20. **Baza SQLite (`SqliteDatabaseView`)** — wbudowany silnik relacyjnych baz SQLite (`node:sqlite`) z inspektorem schematów, parametryzowanymi zapytaniami i blokadą niebezpiecznych poleceń (`ATTACH DATABASE`, wielokrotne instrukcje).
+21. **Automatyzacje i CDP (`AutomationsBrowserView`)** — harmonogram zadań cyklicznych (`cron_*`), przychodzące webhooki uwierzytelniane tokenem `X-Webhook-Token` oraz interaktywne sesje przeglądarki Chromium przez protokół Chrome DevTools Protocol (`browser_*`).
+22. **Przestrzeń, Zadania i Auto-Snapshoty Ed25519 (`WorkspaceTasksView`)** — bezpieczny eksplorator plików projektu, tablica zadań, dokumenty przekazania zmiany (`handovers`) oraz zakładka **Auto-Snapshotów Ed25519** zapisująca podpisane kryptograficznie punkty kontrolne Grafu Pamięci i Skilli po osiągnięciu kamieni milowych w Dojo (`dojo_run_succeeded`, `eval_suite_passed`, `skill_evolved`, `collab_resolved`), z weryfikacją integralności i bezpiecznym przywracaniem stanu.
+23. **Cloudflare Pages oraz Dostęp i Sekrety (`CloudflarePagesView`, `AccessSecretsView`)** — bezpośrednie wdrożenia Direct Upload na Cloudflare Pages, zarządzanie tokenami dostępowymi `aenv_*` oraz szyfrowany sejf sekretów.
 
 ---
 
@@ -262,14 +263,17 @@ Wszystkie endpointy administracyjne i operacyjne (poza `/api/health`, `/api/auth
   - `GET /api/runs`, `POST /api/runs`, `GET /api/runs/:id`, `POST /api/runs/:id/cancel`
   - `GET /api/batches`, `POST /api/batches`, `GET /api/batches/:id`, `POST /api/batches/:id/cancel`
   - `GET /api/collaborations`, `POST /api/collaborations`, `GET /api/collaborations/:id`, `POST /api/collaborations/:id/message`, `POST /api/collaborations/:id/cancel`
-- **Profilowanie, Koszty, Mapa Ciepła, Oś Czasu, Snapshoty i Zdrowie Agentów**:
+- **Profilowanie, Koszty, Sesje Treningowe, Monitor Latencji, Mapa Ciepła, Oś Czasu, Snapshoty i Zdrowie Agentów**:
   - `GET /api/profiler/report`, `POST /api/profiler/apply`, `POST /api/profiler/estimate-cost`
+  - `GET /api/training/sessions`, `GET /api/training/checkpoints/:id/diff`, `POST /api/training/checkpoints`
+  - `GET /api/inference/latency-monitor`, `POST /api/inference/latency-monitor/probe`
   - `GET /api/analytics/performance-heatmap`
   - `GET /api/snapshots`, `POST /api/snapshots`, `PUT /api/snapshots/config`, `GET /api/snapshots/:id`, `POST /api/snapshots/:id/verify`, `POST /api/snapshots/:id/restore`
   - `GET /api/timeline/sessions`, `GET /api/timeline/sessions/:id`
   - `GET /api/agents/health`, `GET /api/traces`, `GET /api/reflections`, `POST /api/reflections/generate`
-- **Polityki Bezpieczeństwa i Symulator What-If**:
+- **Polityki Bezpieczeństwa, Symulator What-If i Izolowane Sandboxy**:
   - `GET /api/policies`, `PUT /api/policies/:id`, `POST /api/policies/simulate`, `POST /api/approvals/:id/decide`
+  - `GET /api/sandboxes`, `POST /api/sandboxes`, `GET /api/sandboxes/:id`, `POST /api/sandboxes/:id/run`, `POST /api/sandboxes/:id/files`, `GET /api/sandboxes/:id/files/read`
 - **Wiedza, Skille, Ewaluacje, RAG i Workflows**:
   - `GET /api/skills`, `POST /api/skills`, `GET /api/skills/:slug/diff`, `POST /api/skills/:slug/rollback`, `POST /api/skills/semantic-search`, `POST /api/skills/reindex-vectors`
   - `GET /api/evals`, `POST /api/evals/suites`, `POST /api/evals/suites/:id/run`
@@ -290,14 +294,16 @@ Wszystkie endpointy administracyjne i operacyjne (poza `/api/health`, `/api/auth
 mcp-aio/
 ├── server.ts                          # Główny serwer HTTP Express, brama /mcp, SSE oraz REST API
 ├── src/
-│   ├── App.tsx                        # Powłoka nawigacyjna Konsoli Operatora (20 sekcji, Light/Dark)
+│   ├── App.tsx                        # Powłoka nawigacyjna Konsoli Operatora (23 sekcje, Light/Dark)
 │   ├── types.ts                       # Kontrakty TypeScript współdzielone przez UI i warstwę API
 │   ├── components/
 │   │   ├── AuthGate.tsx               # Logowanie i inicjalizacja hasła operatora
 │   │   └── AgentProfiler.tsx          # Profiler wzorców wykonania + nakładka Estymatora Kosztów
-│   ├── views/                         # Widoki domenowe (Poligon, Współpraca, Timeline, Bramka Zgód itd.)
+│   ├── views/                         # Widoki domenowe (Poligon, Sesje Treningowe, Dostawcy AI z D3 Latency Monitor, Sandboxy itd.)
 │   └── server/
 │       ├── ai-engine.ts               # AgentRunnerManager, ewaluator asercji, refleksje i hub SSE
+│       ├── training-sessions.ts       # Magazyn i korelator punktów kontrolnych skill-evolution-checkpoints
+│       ├── latency-monitor.ts         # Telemetria przepustowości tok/s, TTFT i latencji p50/p95 endpointów AI
 │       ├── batch-runner.ts            # Orkiestrator równoległych fal DAG w Poligonie
 │       ├── collab-runner.ts           # Orkiestrator współdzielonych sesji dwóch agentów (Alpha + Beta)
 │       ├── timeline-debugger.ts       # Rekonstrukcja osi czasu i migawek pamięci krok po kroku

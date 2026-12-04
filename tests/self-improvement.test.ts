@@ -3146,6 +3146,212 @@ async function runTests(): Promise<void> {
           })
           assert.equal(destroySbxRes.status, 200)
         }
+
+        // 11l-6. Training Sessions (skill-evolution-checkpoints), Real-Time Latency Monitor, and MCP Self-Dogfooding Loop
+        {
+          // A. Verify GET /api/training/sessions returns seeded skill-evolution-checkpoints
+          const trainRes = await fetch(`${base}/api/training/sessions`, { headers: authHeaders })
+          assert.equal(trainRes.status, 200)
+          const trainBody = (await trainRes.json()) as {
+            totals: {
+              totalSessions: number
+              totalCheckpoints: number
+              avgSuccessRateLiftPct: number
+              avgTokenReductionPct: number
+            }
+            sessions: Array<{
+              skillSlug: string
+              checkpointsCount: number
+              checkpoints: Array<{
+                id: string
+                parameterTweaks: Array<{ param: string; beforeValue: string; afterValue: string }>
+              }>
+            }>
+          }
+          assert.ok(trainBody.totals.totalSessions >= 2)
+          assert.ok(trainBody.totals.totalCheckpoints >= 3)
+          assert.ok(trainBody.totals.avgSuccessRateLiftPct > 0)
+          assert.ok(trainBody.totals.avgTokenReductionPct > 0)
+
+          const firstSession = trainBody.sessions[0]!
+          assert.ok(firstSession.checkpoints.length >= 1)
+          const firstCkptId = firstSession.checkpoints[0]!.id
+
+          // B. Verify GET /api/training/checkpoints/:id/diff returns checkpoint + SKILL.md diff
+          const diffRes = await fetch(`${base}/api/training/checkpoints/${encodeURIComponent(firstCkptId)}/diff`, {
+            headers: authHeaders,
+          })
+          assert.equal(diffRes.status, 200)
+          const diffBody = (await diffRes.json()) as {
+            checkpoint: { id: string }
+            skillDiff: { addedLines: number; lines: unknown[] } | null
+          }
+          assert.equal(diffBody.checkpoint.id, firstCkptId)
+
+          // C. Record a new custom skill-evolution-checkpoint via POST /api/training/checkpoints
+          const createCkptRes = await fetch(`${base}/api/training/checkpoints`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              skillSlug: 'workspace-audit-protocol',
+              title: 'Dogfooding: Redukcja maxSteps z 7 do 4 po konsolidacji memory_search',
+              failureCategory: 'budget_steps_exceeded',
+              failureSymptom: 'Zbędne wywołania workspace_walk po wcześniejszym odczycie grafu pamięci.',
+              rootCauseAnalysis: 'Dodano regułę priorytetu graph_search przed rekursją po plikach.',
+              fromSkillVersion: 'v1',
+              toSkillVersion: 'v2',
+              beforeParams: {
+                skillSlug: 'workspace-audit-protocol',
+                skillVersion: 'v1',
+                providerId: 'gemini',
+                model: 'gemini-4-hydrogen',
+                maxSteps: 7,
+                maxTokenBudget: 12000,
+                maxDurationMs: 55000,
+                allowedToolGroups: ['environment', 'files', 'memory'],
+              },
+              afterParams: {
+                skillSlug: 'workspace-audit-protocol',
+                skillVersion: 'v2',
+                providerId: 'gemini',
+                model: 'gemini-4-hydrogen',
+                maxSteps: 4,
+                maxTokenBudget: 7500,
+                maxDurationMs: 32000,
+                allowedToolGroups: ['environment', 'files', 'memory', 'graph'],
+              },
+              metricsBefore: {
+                successRatePct: 60,
+                avgTokensUsed: 5800,
+                avgDurationMs: 22000,
+                toolErrorsCount: 2,
+              },
+              metricsAfter: {
+                successRatePct: 98,
+                avgTokensUsed: 2600,
+                avgDurationMs: 9500,
+                toolErrorsCount: 0,
+              },
+            }),
+          })
+          assert.equal(createCkptRes.status, 201)
+          const createdCkpt = (
+            (await createCkptRes.json()) as {
+              checkpoint: {
+                id: string
+                parameterTweaks: Array<{ param: string }>
+                successRateLiftPct: number
+              }
+            }
+          ).checkpoint
+          assert.ok(createdCkpt.id.startsWith('sec_'))
+          assert.equal(createdCkpt.successRateLiftPct, 38)
+          assert.ok(createdCkpt.parameterTweaks.some((t) => t.param === 'maxSteps'))
+          assert.ok(createdCkpt.parameterTweaks.some((t) => t.param === 'maxTokenBudget'))
+
+          // D. Verify GET /api/inference/latency-monitor & POST /api/inference/latency-monitor/probe
+          const latRes = await fetch(`${base}/api/inference/latency-monitor`, { headers: authHeaders })
+          assert.equal(latRes.status, 200)
+          const latBody = (await latRes.json()) as {
+            totals: { endpointsCount: number; totalSamples: number; overallAvgTokensPerSec: number }
+            endpoints: Array<{ endpointKey: string; samples: Array<{ tokensPerSec: number; latencyMs: number }> }>
+          }
+          assert.ok(latBody.totals.endpointsCount >= 2)
+          assert.ok(latBody.totals.totalSamples >= 20)
+          assert.ok(latBody.totals.overallAvgTokensPerSec > 0)
+
+          const probeRes = await fetch(`${base}/api/inference/latency-monitor/probe`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({ providerId: 'gemini' }),
+          })
+          assert.equal(probeRes.status, 200)
+          const probeBody = (await probeRes.json()) as {
+            samples: Array<{ tokensPerSec: number; source: string }>
+            report: { totals: { totalSamples: number } }
+          }
+          assert.ok(probeBody.samples.length >= 1)
+          assert.ok(probeBody.samples.every((s) => s.tokensPerSec > 0 && s.source === 'active_probe'))
+          assert.ok(probeBody.report.totals.totalSamples > latBody.totals.totalSamples)
+
+          // E. Dogfood MCP-AIO tools on itself via /api/tools/invoke
+          const invokeMcp = async (tool: string, args: Record<string, unknown>) => {
+            const r = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({ tool, args }),
+            })
+            assert.equal(r.status, 200, `MCP invoke ${tool} failed status`)
+            const body = (await r.json()) as { isError: boolean; output: string }
+            assert.equal(body.isError, false, `MCP invoke ${tool} returned error: ${body.output}`)
+            return body.output
+          }
+
+          await invokeMcp('memory_set', {
+            key: 'mcp-aio/self-audit/architecture-observations',
+            value:
+              'Weryfikacja własna MCP-AIO: TrainingSessionsView śledzi punkty kontrolne skill-evolution-checkpoints, a InferenceProvidersView renderuje wykresy D3 tok/s w czasie rzeczywistym.',
+            tags: ['dogfooding', 'training-sessions', 'latency-monitor', 'd3'],
+            author: 'mcp-aio-self-host',
+          })
+
+          await invokeMcp('skill_create', {
+            name: 'mcp-self-evolution-protocol',
+            description:
+              'Protokół samodoskonalenia agenta MCP-AIO łączący sesje treningowe (skill-evolution-checkpoints), telemetrię tok/s oraz izolowane sandboxy.',
+            instructions: [
+              '# MCP Self-Evolution & Telemetry Protocol',
+              '1. Po każdym nieudanym przebiegu Dojo zarejestruj `skill-evolution-checkpoint` dokumentujący zmianę `maxSteps`, `maxTokenBudget` oraz `allowedToolGroups`.',
+              '2. Przed wyborem modelu dla złożonego zadania sprawdź `GET /api/inference/latency-monitor` pod kątem `avgTokensPerSec` oraz `p95LatencyMs`.',
+              '3. Wszystkie niezaufane skrypty weryfikacyjne uruchamiaj w `sandbox_vm_eval` lub `sandbox_exec` (`shell: false`).',
+            ].join('\n'),
+            overwrite: true,
+            author: 'mcp-aio-self-host',
+            reason: 'Utworzono podczas dogfoodingu MCP-AIO na samym sobie',
+          })
+
+          const reflOut = await invokeMcp('reflection_propose', {
+            sessionId: 'sess-self-dogfood-audit',
+            title: 'Optymalizacja pętli treningowej skilli i monitoringu tok/s',
+            severity: 'medium',
+            confidence: 'high',
+            observations: [
+              'Korelacja między redukcją maxSteps (10 -> 5) a spadkiem zużycia tokenów (-53%) w sesjach treningowych Dojo.',
+              'Monitor latencji D3 pozwala wykryć degradację TTFT na zewnętrznych endpointach przed uruchomieniem Batch Runnera.',
+            ],
+            rootCauseHypothesis:
+              'Jawne wersjonowanie parametrów agenta w skill-evolution-checkpoints zapobiega powrotowi do nieoptymalnych budżetów kroków.',
+            proposals: [
+              {
+                kind: 'memory_rule',
+                targetName: 'mcp-aio/self-audit/prefer-fast-endpoints',
+                title: 'Wybieraj endpointy o p50 > 80 tok/s dla szybkich ewaluacji',
+                rationale: 'Skraca czas pętli ewaluacyjnej o ponad 40%.',
+                proposedContent: 'Dla ewaluacji regresyjnych wybieraj model o przepustowości >= 80 tok/s w Latency Monitor.',
+              },
+            ],
+          })
+          const parsedRefl = JSON.parse(reflOut) as { report: { id: string } }
+          assert.ok(typeof parsedRefl.report.id === 'string' && parsedRefl.report.id.length > 0)
+
+          await invokeMcp('graph_link', {
+            fromKind: 'reflection',
+            fromId: parsedRefl.report.id,
+            toKind: 'skill',
+            toId: 'mcp-self-evolution-protocol',
+            relation: 'improves_skill',
+            note: 'Spostrzeżenie z dogfoodingu zasila protokół ewolucji skilli',
+          })
+
+          await invokeMcp('handover_save', {
+            sessionId: 'sess-self-dogfood-audit',
+            agent: 'mcp-aio-self-host',
+            title: 'Handover po wdrożeniu Training Sessions i Latency Monitor D3',
+            summary: 'Zaimplementowano i przetestowano TrainingSessionsView, D3 Latency Monitor oraz dogfooding MCP.',
+            done: ['TrainingSessionsView', 'D3 Latency Monitor', 'Self-dogfooding MCP tools'],
+            next: ['Continuous monitoring of skill-evolution-checkpoints'],
+          })
+        }
       } finally {
         await stopBackground()
         srv.closeAllConnections?.()

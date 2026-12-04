@@ -10,6 +10,7 @@ import {
   FolderLock,
   GitBranch,
   Globe,
+  GraduationCap,
   HeartPulse,
   History,
   KeyRound,
@@ -60,6 +61,7 @@ import { ReflectionsTracesView } from './views/ReflectionsTracesView'
 import { SecureSandboxesView } from './views/SecureSandboxesView'
 import { SkillsEvalsView } from './views/SkillsEvalsView'
 import { SqliteDatabaseView } from './views/SqliteDatabaseView'
+import { TrainingSessionsView } from './views/TrainingSessionsView'
 import { WorkflowsRagView } from './views/WorkflowsRagView'
 import { WorkspaceTasksView } from './views/WorkspaceTasksView'
 
@@ -86,7 +88,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'git', label: 'Git i Repozytorium', icon: GitBranch, primaryActionLabel: 'Przestrzeń robocza', primaryActionTarget: 'workspace' },
   { id: 'database', label: 'Baza SQLite', icon: Database, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
   { id: 'automations', label: 'Automatyzacje i CDP', icon: Clock, primaryActionLabel: 'Poligon AI', primaryActionTarget: 'dojo' },
-  { id: 'skills', label: 'Skille i Ewaluacje', icon: Sparkles, primaryActionLabel: 'Mapa Ciepła (D3)', primaryActionTarget: 'heatmap' },
+  { id: 'skills', label: 'Skille i Ewaluacje', icon: Sparkles, primaryActionLabel: 'Sesje Treningowe', primaryActionTarget: 'training' },
+  { id: 'training', label: 'Sesje Treningowe', icon: GraduationCap, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'heatmap', label: 'Mapa Ciepła (D3)', icon: Flame, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'health', label: 'Health Dashboard', icon: HeartPulse, primaryActionLabel: 'Mapa Ciepła (D3)', primaryActionTarget: 'heatmap' },
   { id: 'reflections', label: 'Refleksja i Ślady', icon: Activity, primaryActionLabel: 'Skille i Ewaluacje', primaryActionTarget: 'skills' },
@@ -463,6 +466,9 @@ export default function App() {
           {section === 'automations' && <AutomationsBrowserView refreshSignal={refreshSignal} />}
           {section === 'skills' && (
             <SkillsEvalsView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+          )}
+          {section === 'training' && (
+            <TrainingSessionsView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
           {section === 'health' && (
             <AgentHealthView refreshSignal={refreshSignal} onNavigate={handleNavigate} />

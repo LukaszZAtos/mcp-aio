@@ -50,9 +50,11 @@ import { BatchRunnerManager } from './src/server/batch-runner.js'
 import { CollaborationRunnerManager } from './src/server/collab-runner.js'
 import { buildGraphSnapshot, searchMemoryGraph } from './src/server/graph-search.js'
 import { buildPerformanceHeatmapReport } from './src/server/performance-heatmap.js'
+import { InferenceLatencyMonitorStore } from './src/server/latency-monitor.js'
 import { seedInitialWorkspaceIfEmpty } from './src/server/seed.js'
 import { reindexAllSkillVectors, semanticSearchSkills } from './src/server/skill-semantic.js'
 import { buildAgentTimelineDetail, listTimelineSessions } from './src/server/timeline-debugger.js'
+import { TrainingSessionStore } from './src/server/training-sessions.js'
 import { ALL_AUTO_MILESTONES } from './agent-env-mcp-server/src/store/snapshots.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -110,6 +112,8 @@ export async function createMcpAioApp(
   const collabStore = new CollaborationStore(join(stores.config.home, 'collaborations.json'))
   await collabStore.init()
   const collabRunner = new CollaborationRunnerManager(stores, collabStore, hub)
+  const trainingSessions = new TrainingSessionStore(stores)
+  const latencyMonitor = new InferenceLatencyMonitorStore(stores)
 
   const operatorAuthFile = join(stores.config.home, 'operator-auth.json')
   const authLockDir = join(stores.config.home, '.locks')
@@ -2982,11 +2986,25 @@ export async function createMcpAioApp(
 
   app.post('/api/inference/providers/:id/test', requireScope('admin'), async (req, res) => {
     try {
+      const prov = await stores.inference.get(req.params.id!)
       const result = await testInferenceProvider(
         stores.inference,
         req.params.id!,
         Math.min(stores.config.inferenceTimeoutMs, 30_000),
       )
+      await latencyMonitor
+        .recordSample({
+          providerId: result.providerId,
+          providerName: result.providerName,
+          apiFormat: prov?.apiFormat ?? 'openai-compatible',
+          model: result.model,
+          durationMs: result.latencyMs,
+          totalTokens: result.ok ? 48 : 0,
+          status: result.ok ? 'ok' : 'error',
+          source: 'provider_test',
+          errorExcerpt: result.error,
+        })
+        .catch(() => undefined)
       hub.publish('inference_updated', { action: 'tested', providerId: result.providerId, ok: result.ok })
       sendRedactedJson(res, 200, { result })
     } catch (error) {
@@ -3019,14 +3037,59 @@ export async function createMcpAioApp(
         allowLoopback: stores.inference.allowLoopback,
         timeoutMs: stores.config.inferenceTimeoutMs,
       })
+      const durationMs = Date.now() - started
+      await latencyMonitor
+        .recordSample({
+          providerId: resolved.provider.id,
+          providerName: resolved.provider.name,
+          apiFormat: resolved.provider.apiFormat,
+          model: chosenModel,
+          durationMs,
+          totalTokens: turn.usageTokens,
+          status: 'ok',
+          source: 'live_completion',
+        })
+        .catch(() => undefined)
+      hub.publish('inference_updated', { action: 'completed', providerId: resolved.provider.id, model: chosenModel })
       sendRedactedJson(res, 200, {
         providerId: resolved.provider.id,
         providerName: resolved.provider.name,
         model: chosenModel,
-        durationMs: Date.now() - started,
+        durationMs,
         usageTokens: turn.usageTokens,
         text: turn.text,
       })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/inference/latency-monitor', requireScope('traces:read'), async (req, res) => {
+    try {
+      const limitRaw = Number.parseInt(String(req.query.limit ?? '25'), 10)
+      const limit = Number.isFinite(limitRaw) ? limitRaw : 25
+      const report = await latencyMonitor.getMonitorReport(limit)
+      sendRedactedJson(res, 200, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/inference/latency-monitor/probe', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      providerId: z.string().max(80).nullable().optional(),
+      model: z.string().max(160).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowe parametry sondy latencji.' })
+      return
+    }
+    try {
+      const samples = await latencyMonitor.runEndpointProbe(parsed.data)
+      const report = await latencyMonitor.getMonitorReport(25)
+      hub.publish('inference_updated', { action: 'latency_probed', count: samples.length })
+      sendRedactedJson(res, 200, { samples, report })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
@@ -3564,6 +3627,106 @@ export async function createMcpAioApp(
     }
   })
 
+  // --- Training Sessions & Skill Evolution Checkpoints ---
+  app.get('/api/training/sessions', requireScope('traces:read'), async (req, res) => {
+    try {
+      const skillSlug = typeof req.query.skill === 'string' && req.query.skill.trim() ? req.query.skill.trim() : undefined
+      const overview = await trainingSessions.buildOverview(skillSlug)
+      sendRedactedJson(res, 200, overview)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/training/checkpoints/:id/diff', requireScope('traces:read'), async (req, res) => {
+    try {
+      const detail = await trainingSessions.getCheckpointSkillDiff(req.params.id!)
+      if (!detail) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono punktu kontrolnego ewolucji skilla.' })
+        return
+      }
+      sendRedactedJson(res, 200, detail)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/training/checkpoints', requireScope('admin'), async (req, res) => {
+    const paramConfigSchema = z.object({
+      skillSlug: z.string().min(1).max(100),
+      skillVersion: z.string().min(1).max(32).default('v1'),
+      providerId: z.string().min(1).max(60).default('gemini'),
+      model: z.string().min(1).max(120).default('gemini-4-hydrogen'),
+      maxSteps: z.number().int().min(1).max(25).default(6),
+      maxTokenBudget: z.number().int().min(500).max(200_000).default(8000),
+      maxDurationMs: z.number().int().min(5000).max(300_000).default(45_000),
+      allowedToolGroups: z.array(z.string().min(1).max(40)).min(1).max(26),
+    })
+
+    const schema = z.object({
+      skillSlug: z.string().min(1).max(100),
+      title: z.string().min(2).max(200),
+      sessionId: z.string().max(80).optional(),
+      failureCategory: z
+        .enum([
+          'budget_steps_exceeded',
+          'budget_tokens_exceeded',
+          'timeout_exceeded',
+          'missing_tool_group',
+          'tool_argument_error',
+          'hallucinated_path',
+          'policy_rejection',
+        ])
+        .default('budget_steps_exceeded'),
+      failedRunId: z.string().max(80).nullable().optional(),
+      failedRunStatus: z.enum(['failed', 'timed_out', 'cancelled']).default('failed'),
+      failureSymptom: z.string().min(2).max(1000),
+      rootCauseAnalysis: z.string().min(2).max(1000),
+      recoveryRunId: z.string().max(80).nullable().optional(),
+      recoveryRunStatus: z.enum(['succeeded', 'running', 'queued', 'pending_verification']).default('succeeded'),
+      fromSkillVersion: z.string().max(32).optional(),
+      toSkillVersion: z.string().max(32).optional(),
+      beforeParams: paramConfigSchema,
+      afterParams: paramConfigSchema,
+      metricsBefore: z
+        .object({
+          successRatePct: z.number().min(0).max(100),
+          avgTokensUsed: z.number().min(0),
+          avgDurationMs: z.number().min(0),
+          toolErrorsCount: z.number().int().min(0),
+        })
+        .optional(),
+      metricsAfter: z
+        .object({
+          successRatePct: z.number().min(0).max(100),
+          avgTokensUsed: z.number().min(0),
+          avgDurationMs: z.number().min(0),
+          toolErrorsCount: z.number().int().min(0),
+        })
+        .optional(),
+      reflectionId: z.string().max(80).nullable().optional(),
+      snapshotId: z.string().max(80).nullable().optional(),
+    })
+
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane punktu ewolucji skilla.' })
+      return
+    }
+
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const checkpoint = await trainingSessions.recordCheckpoint({
+        ...parsed.data,
+        author: caller.label,
+      })
+      hub.publish('training_updated', { action: 'checkpoint_recorded', checkpointId: checkpoint.id })
+      sendRedactedJson(res, 201, { checkpoint })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'Nieznany endpoint API.' })
   })
@@ -3577,7 +3740,7 @@ export async function createMcpAioApp(
     ])
   }
 
-  return { app, stores, runner, batchRunner, hub, stopBackground }
+  return { app, stores, runner, batchRunner, trainingSessions, latencyMonitor, hub, stopBackground }
 }
 
 async function startServer() {

@@ -1,21 +1,29 @@
+import * as d3 from 'd3'
 import {
+  Activity,
   CheckCircle2,
   Cpu,
   Edit3,
+  Gauge,
   KeyRound,
   Play,
   Plus,
+  Radio,
   RefreshCw,
   Send,
   Star,
   Trash2,
   XCircle,
+  Zap,
 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
+  EndpointLatencySeriesSummary,
   InferenceApiFormat,
+  InferenceLatencyMonitorResponse,
+  InferenceLatencySample,
   InferenceProviderPreset,
   InferenceProvidersResponse,
   InferenceProviderView,
@@ -28,11 +36,24 @@ interface InferenceProvidersViewProps {
   onNavigate: (section: NavSection, entityId?: string) => void
 }
 
+type LatencyChartMetric = 'tokensPerSec' | 'latencyMs' | 'ttftMs'
+
 export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceProvidersViewProps) {
   const [data, setData] = useState<InferenceProvidersResponse | null>(null)
+  const [monitor, setMonitor] = useState<InferenceLatencyMonitorResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
+
+  // Real-time D3 Latency Monitor controls
+  const [chartMetric, setChartMetric] = useState<LatencyChartMetric>('tokensPerSec')
+  const [hiddenEndpoints, setHiddenEndpoints] = useState<Record<string, boolean>>({})
+  const [hoveredSample, setHoveredSample] = useState<{
+    endpoint: EndpointLatencySeriesSummary
+    sample: InferenceLatencySample
+  } | null>(null)
+  const [probingLatency, setProbingLatency] = useState(false)
+  const [autoMonitorEnabled, setAutoMonitorEnabled] = useState(false)
 
   // Add / Edit form state (external providers only)
   const [showForm, setShowForm] = useState(false)
@@ -71,8 +92,12 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
   const loadData = useCallback(async () => {
     try {
-      const res = await apiRequest<InferenceProvidersResponse>('/api/inference/providers')
+      const [res, monRes] = await Promise.all([
+        apiRequest<InferenceProvidersResponse>('/api/inference/providers'),
+        apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor'),
+      ])
       setData(res)
+      setMonitor(monRes)
       setError(null)
       setPlayProviderId((prev) => prev || res.defaultProviderId || res.providers[0]?.id || '')
     } catch (err) {
@@ -86,6 +111,46 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     void loadData()
   }, [loadData, refreshSignal])
 
+  const handleRunLatencyProbe = useCallback(async (silent = false) => {
+    setProbingLatency(true)
+    if (!silent) {
+      setError(null)
+    }
+    try {
+      const res = await apiRequest<{
+        samples: InferenceLatencySample[]
+        report: InferenceLatencyMonitorResponse
+      }>('/api/inference/latency-monitor/probe', {
+        method: 'POST',
+        body: {},
+      })
+      setMonitor(res.report)
+      if (!silent) {
+        const avgTok =
+          res.samples.length > 0
+            ? (res.samples.reduce((sum, s) => sum + s.tokensPerSec, 0) / res.samples.length).toFixed(1)
+            : '0.0'
+        setFeedback(
+          `Sonda benchmarkowa zakończona: zmierzono ${res.samples.length} endpoint(ów) modeli (średnio ${avgTok} tok/s).`,
+        )
+      }
+    } catch (err) {
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Nie udało się uruchomić sondy latencji.')
+      }
+    } finally {
+      setProbingLatency(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!autoMonitorEnabled) return
+    const timer = window.setInterval(() => {
+      void handleRunLatencyProbe(true)
+    }, 5000)
+    return () => window.clearInterval(timer)
+  }, [autoMonitorEnabled, handleRunLatencyProbe])
+
   const externalPresets = useMemo(
     () => (data?.presets ?? []).filter((p) => p.apiFormat !== 'gemini'),
     [data?.presets],
@@ -96,6 +161,139 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     [data?.providers, playProviderId],
   )
 
+  const visibleEndpoints = useMemo(
+    () => (monitor?.endpoints ?? []).filter((ep) => !hiddenEndpoints[ep.endpointKey]),
+    [monitor?.endpoints, hiddenEndpoints],
+  )
+
+  const fastestEndpoint = useMemo(() => {
+    const eps = monitor?.endpoints ?? []
+    if (eps.length === 0) return null
+    return [...eps].sort((a, b) => b.avgTokensPerSec - a.avgTokensPerSec)[0] ?? null
+  }, [monitor?.endpoints])
+
+  // D3 Line & Area Chart Geometry Calculation
+  const d3ChartLayout = useMemo(() => {
+    const width = 880
+    const height = 270
+    const margin = { top: 18, right: 24, bottom: 32, left: 56 }
+    const innerWidth = width - margin.left - margin.right
+    const innerHeight = height - margin.top - margin.bottom
+
+    const allPoints: Array<{
+      endpoint: EndpointLatencySeriesSummary
+      sample: InferenceLatencySample
+      date: Date
+      value: number
+    }> = []
+
+    for (const ep of visibleEndpoints) {
+      for (const s of ep.samples) {
+        const d = new Date(s.ts)
+        if (Number.isNaN(d.getTime())) continue
+        const rawVal =
+          chartMetric === 'tokensPerSec'
+            ? s.tokensPerSec
+            : chartMetric === 'latencyMs'
+              ? s.latencyMs
+              : s.ttftMs
+        allPoints.push({
+          endpoint: ep,
+          sample: s,
+          date: d,
+          value: Math.max(0, rawVal),
+        })
+      }
+    }
+
+    if (allPoints.length === 0) {
+      return null
+    }
+
+    const timeExtent = d3.extent(allPoints, (p) => p.date) as [Date, Date]
+    const minTime = timeExtent[0] ?? new Date(Date.now() - 60_000)
+    const maxTime =
+      timeExtent[1] && timeExtent[1].getTime() > minTime.getTime()
+        ? timeExtent[1]
+        : new Date(minTime.getTime() + 60_000)
+
+    const maxVal = d3.max(allPoints, (p) => p.value) ?? 100
+    const yUpper = maxVal <= 0 ? 100 : maxVal * 1.15
+
+    const xScale = d3.scaleTime().domain([minTime, maxTime]).range([0, innerWidth])
+    const yScale = d3.scaleLinear().domain([0, yUpper]).nice().range([innerHeight, 0])
+
+    const lineGen = d3
+      .line<{ date: Date; value: number }>()
+      .x((d) => xScale(d.date))
+      .y((d) => yScale(d.value))
+      .curve(d3.curveMonotoneX)
+
+    const areaGen = d3
+      .area<{ date: Date; value: number }>()
+      .x((d) => xScale(d.date))
+      .y0(innerHeight)
+      .y1((d) => yScale(d.value))
+      .curve(d3.curveMonotoneX)
+
+    const series = visibleEndpoints.map((ep, idx) => {
+      const pts = ep.samples
+        .map((s) => {
+          const date = new Date(s.ts)
+          const value =
+            chartMetric === 'tokensPerSec'
+              ? s.tokensPerSec
+              : chartMetric === 'latencyMs'
+                ? s.latencyMs
+                : s.ttftMs
+          return { sample: s, date, value: Math.max(0, value) }
+        })
+        .filter((p) => !Number.isNaN(p.date.getTime()))
+        .sort((a, b) => a.date.getTime() - b.date.getTime())
+
+      return {
+        endpoint: ep,
+        isPrimary: idx === 0,
+        pathD: lineGen(pts) ?? '',
+        areaD: areaGen(pts) ?? '',
+        points: pts.map((p) => ({
+          ...p,
+          cx: xScale(p.date),
+          cy: yScale(p.value),
+        })),
+      }
+    })
+
+    const yTicks = yScale.ticks(5).map((val) => ({
+      value: val,
+      y: yScale(val),
+    }))
+
+    const xTicks = xScale.ticks(6).map((date) => ({
+      date,
+      x: xScale(date),
+      label: date.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    }))
+
+    return {
+      width,
+      height,
+      margin,
+      innerWidth,
+      innerHeight,
+      yTicks,
+      xTicks,
+      series,
+    }
+  }, [visibleEndpoints, chartMetric])
+
+  function toggleEndpointVisibility(endpointKey: string) {
+    setHiddenEndpoints((prev) => ({
+      ...prev,
+      [endpointKey]: !prev[endpointKey],
+    }))
+  }
+
   function openPresetForm(preset: InferenceProviderPreset) {
     setEditingId(null)
     setPresetId(preset.presetId)
@@ -103,7 +301,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     setApiFormat(preset.apiFormat === 'anthropic' ? 'anthropic' : 'openai-compatible')
     setBaseUrl(preset.baseUrl)
     setDefaultModel(preset.defaultModel)
-    setModelsText(preset.suggestedModels.join(', '))
+    setModelsText(Array.isArray(preset.suggestedModels) ? preset.suggestedModels.join(', ') : '')
     setSecretName(preset.defaultSecretName)
     setApiKeyInput('')
     setEnvVarName(preset.defaultEnvVar)
@@ -122,7 +320,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     setApiFormat(provider.apiFormat === 'anthropic' ? 'anthropic' : 'openai-compatible')
     setBaseUrl(provider.baseUrl)
     setDefaultModel(provider.defaultModel)
-    setModelsText(provider.models.join(', '))
+    setModelsText(Array.isArray(provider.models) ? provider.models.join(', ') : '')
     setSecretName(provider.secretName ?? '')
     setApiKeyInput('')
     setEnvVarName(provider.envVarName ?? '')
@@ -322,12 +520,21 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         },
       })
       setPlayOutput(res)
+      await loadData()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Błąd wywołania modelu AI.')
     } finally {
       setPlayRunning(false)
     }
   }
+
+  const metricUnit = chartMetric === 'tokensPerSec' ? 'tok/s' : 'ms'
+  const metricLabel =
+    chartMetric === 'tokensPerSec'
+      ? 'Przepustowość generowania (tokeny / sek)'
+      : chartMetric === 'latencyMs'
+        ? 'Całkowita latencja odpowiedzi (ms)'
+        : 'Time-To-First-Token / TTFT (ms)'
 
   return (
     <div className="space-y-6">
@@ -337,10 +544,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           <div className="space-y-1">
             <h2 className="text-base font-semibold flex items-center gap-2">
               <Cpu className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              Router API Inferencji AI (Multi-Provider)
+              Router API Inferencji AI &amp; Monitor Przepustowości (D3.js)
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400 max-w-2xl">
-              Podpinaj dowolne API modeli językowych: OpenRouter, Nous Research, UnoRouter, Mistral AI, Anthropic, OpenAI, Groq, DeepSeek, Together AI, xAI lub własny endpoint OpenAI-compatible. Wszystkie klucze zewnętrzne są szyfrowane w Skarbcu MCP-AIO i wstrzykiwane wyłącznie po stronie serwera.
+              Podpinaj dowolne API modeli językowych: OpenRouter, Nous Research, UnoRouter, Mistral AI, Anthropic, OpenAI, Groq, DeepSeek, Together AI, xAI lub własny endpoint OpenAI-compatible i monitoruj w czasie rzeczywistym wydajność <code className="font-mono">tok/s</code> oraz latencję <code className="font-mono">p50/p95</code>.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -403,6 +610,386 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             Ukryj
           </button>
         </div>
+      )}
+
+      {/* Real-Time D3.js Latency & Token-per-Second Monitor Dashboard */}
+      {monitor && (
+        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Gauge className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <h3 className="text-sm font-semibold">
+                  Monitor Latencji i Przepustowości w Czasie Rzeczywistym (D3.js Line Chart)
+                </h3>
+                {autoMonitorEnabled && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    <Radio className="w-3 h-3 animate-pulse" /> LIVE 5s
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Porównanie wydajności <span className="font-mono">tokeny/sekundę (tok/s)</span>, czasu pierwszego tokenu (<span className="font-mono">TTFT</span>) oraz całkowitego opóźnienia odpowiedzi dla wszystkich skonfigurowanych endpointów modeli.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-700 overflow-hidden text-xs">
+                <button
+                  type="button"
+                  onClick={() => setChartMetric('tokensPerSec')}
+                  className={`px-2.5 py-1.5 font-medium cursor-pointer ${
+                    chartMetric === 'tokensPerSec'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-50 dark:bg-[#0B0F17] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  Przepustowość (tok/s)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMetric('latencyMs')}
+                  className={`px-2.5 py-1.5 font-medium border-l border-slate-300 dark:border-slate-700 cursor-pointer ${
+                    chartMetric === 'latencyMs'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-50 dark:bg-[#0B0F17] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  Latencja E2E (ms)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMetric('ttftMs')}
+                  className={`px-2.5 py-1.5 font-medium border-l border-slate-300 dark:border-slate-700 cursor-pointer ${
+                    chartMetric === 'ttftMs'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-50 dark:bg-[#0B0F17] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  TTFT (ms)
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={probingLatency}
+                onClick={() => void handleRunLatencyProbe(false)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                {probingLatency ? 'Sondowanie…' : 'Sonda Benchmarkowa'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAutoMonitorEnabled((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
+                  autoMonitorEnabled
+                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                {autoMonitorEnabled ? 'Auto-Monitor: WŁ.' : 'Auto-Monitor (5s)'}
+              </button>
+            </div>
+          </div>
+
+          {/* KPI Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                Średnia przepustowość (wszystkie endpointy)
+              </span>
+              <span className="text-lg font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+                {monitor.totals.overallAvgTokensPerSec.toFixed(1)} tok/s
+              </span>
+              <span className="text-[11px] font-mono text-slate-500 block">
+                Szczyt: {monitor.totals.overallPeakTokensPerSec.toFixed(1)} tok/s
+              </span>
+            </div>
+
+            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                Najszybszy endpoint modelu
+              </span>
+              <span className="text-sm font-semibold font-mono truncate block">
+                {fastestEndpoint ? `${fastestEndpoint.providerName} (${fastestEndpoint.model})` : '—'}
+              </span>
+              <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 block">
+                {fastestEndpoint ? `${fastestEndpoint.avgTokensPerSec.toFixed(1)} tok/s (śr.)` : '—'}
+              </span>
+            </div>
+
+            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                Latencja odpowiedzi p50 / p95
+              </span>
+              <span className="text-lg font-bold font-mono tabular-nums">
+                {monitor.totals.overallP50LatencyMs} ms
+              </span>
+              <span className="text-[11px] font-mono text-slate-500 block">
+                p95: {monitor.totals.overallP95LatencyMs} ms
+              </span>
+            </div>
+
+            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                Skuteczność i próbki telemetryczne
+              </span>
+              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                {monitor.totals.overallSuccessRatePct}%
+              </span>
+              <span className="text-[11px] font-mono text-slate-500 block">
+                {monitor.totals.totalSamples} pomiarów · {monitor.totals.endpointsCount} modeli
+              </span>
+            </div>
+          </div>
+
+          {/* Endpoint Filter Legend */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2">
+              {monitor.endpoints.map((ep) => {
+                const hidden = Boolean(hiddenEndpoints[ep.endpointKey])
+                const latestSample = ep.samples[ep.samples.length - 1]
+                const latestTok = latestSample?.tokensPerSec ?? ep.avgTokensPerSec
+                return (
+                  <button
+                    key={ep.endpointKey}
+                    type="button"
+                    onClick={() => toggleEndpointVisibility(ep.endpointKey)}
+                    className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-mono border transition-opacity cursor-pointer ${
+                      hidden
+                        ? 'opacity-40 border-slate-300 dark:border-slate-800 bg-slate-100 dark:bg-slate-900'
+                        : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0F17]'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: ep.color }}
+                    />
+                    <span className="font-semibold">{ep.providerName}</span>
+                    <span className="text-slate-500">({ep.model})</span>
+                    <span className="font-semibold text-blue-600 dark:text-blue-400">
+                      {latestTok.toFixed(1)} tok/s
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+            <span className="text-[11px] font-mono text-slate-500">
+              Oś Y: {metricLabel}
+            </span>
+          </div>
+
+          {/* D3.js Multi-Series Line Chart SVG */}
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] p-3">
+            {d3ChartLayout ? (
+              <div className="space-y-2">
+                <svg
+                  viewBox={`0 0 ${d3ChartLayout.width} ${d3ChartLayout.height}`}
+                  className="w-full h-64 overflow-visible select-none"
+                  role="img"
+                  aria-label={`Wykres D3 wydajności modeli AI: ${metricLabel}`}
+                >
+                  <g transform={`translate(${d3ChartLayout.margin.left}, ${d3ChartLayout.margin.top})`}>
+                    {/* Horizontal Y gridlines & labels */}
+                    {d3ChartLayout.yTicks.map((tick) => (
+                      <g key={tick.value} transform={`translate(0, ${tick.y})`}>
+                        <line
+                          x1={0}
+                          x2={d3ChartLayout.innerWidth}
+                          y1={0}
+                          y2={0}
+                          stroke="currentColor"
+                          className="text-slate-200 dark:text-slate-800"
+                          strokeDasharray="3 3"
+                        />
+                        <text
+                          x={-8}
+                          y={4}
+                          textAnchor="end"
+                          className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono"
+                        >
+                          {Math.round(tick.value)} {metricUnit}
+                        </text>
+                      </g>
+                    ))}
+
+                    {/* Vertical X time ticks */}
+                    {d3ChartLayout.xTicks.map((tick, idx) => (
+                      <g key={idx} transform={`translate(${tick.x}, ${d3ChartLayout.innerHeight})`}>
+                        <line
+                          x1={0}
+                          x2={0}
+                          y1={0}
+                          y2={5}
+                          stroke="currentColor"
+                          className="text-slate-300 dark:text-slate-700"
+                        />
+                        <text
+                          x={0}
+                          y={18}
+                          textAnchor="middle"
+                          className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono"
+                        >
+                          {tick.label}
+                        </text>
+                      </g>
+                    ))}
+
+                    {/* Subtle area fill for fastest/primary endpoint */}
+                    {d3ChartLayout.series.map((s) =>
+                      s.isPrimary ? (
+                        <path
+                          key={`area-${s.endpoint.endpointKey}`}
+                          d={s.areaD}
+                          fill={s.endpoint.color}
+                          fillOpacity={0.08}
+                        />
+                      ) : null,
+                    )}
+
+                    {/* D3 Line Paths */}
+                    {d3ChartLayout.series.map((s) => (
+                      <path
+                        key={`line-${s.endpoint.endpointKey}`}
+                        d={s.pathD}
+                        fill="none"
+                        stroke={s.endpoint.color}
+                        strokeWidth={s.isPrimary ? 2.5 : 1.9}
+                      />
+                    ))}
+
+                    {/* Interactive Sample Data Points */}
+                    {d3ChartLayout.series.map((s) =>
+                      s.points.map((pt) => {
+                        const isHovered = hoveredSample?.sample.id === pt.sample.id
+                        return (
+                          <circle
+                            key={pt.sample.id}
+                            cx={pt.cx}
+                            cy={pt.cy}
+                            r={isHovered ? 5.5 : 3.4}
+                            fill={pt.sample.status === 'error' ? '#ef4444' : s.endpoint.color}
+                            stroke="#0B0F17"
+                            strokeWidth={1.5}
+                            className="cursor-pointer transition-transform"
+                            onMouseEnter={() =>
+                              setHoveredSample({
+                                endpoint: s.endpoint,
+                                sample: pt.sample,
+                              })
+                            }
+                          >
+                            <title>
+                              {`${s.endpoint.providerName} (${s.endpoint.model}) — ${pt.sample.tokensPerSec} tok/s | ${pt.sample.latencyMs} ms | TTFT ${pt.sample.ttftMs} ms`}
+                            </title>
+                          </circle>
+                        )
+                      }),
+                    )}
+                  </g>
+                </svg>
+
+                {/* Hover Inspector Strip */}
+                <div className="px-3 py-2 rounded bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  {hoveredSample ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: hoveredSample.endpoint.color }}
+                        />
+                        <span className="font-semibold">
+                          {hoveredSample.endpoint.providerName} ({hoveredSample.endpoint.model})
+                        </span>
+                        <span className="text-slate-400">·</span>
+                        <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                          {hoveredSample.sample.tokensPerSec.toFixed(1)} tok/s
+                        </span>
+                        <span className="text-slate-400">·</span>
+                        <span>Latencja: {hoveredSample.sample.latencyMs} ms</span>
+                        <span className="text-slate-400">·</span>
+                        <span>TTFT: {hoveredSample.sample.ttftMs} ms</span>
+                        <span className="text-slate-400">·</span>
+                        <span>
+                          Tokeny: {hoveredSample.sample.promptTokens} in / {hoveredSample.sample.completionTokens} out
+                        </span>
+                      </div>
+                      <span className="text-slate-500">
+                        {formatTimestamp(hoveredSample.sample.ts)} · {hoveredSample.sample.source}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-slate-500">
+                      Najedź kursorem na punkt pomiarowy na wykresie D3, aby odczytać dokładny profil TTFT, tok/s i rozmiar wygenerowanego okna tokenów.
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 py-8 text-center">
+                Brak widocznych serii na wykresie. Włącz przynajmniej jeden endpoint modelu powyżej.
+              </p>
+            )}
+          </div>
+
+          {/* Per-Endpoint Telemetry Comparison Table */}
+          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] text-[11px] font-mono text-slate-500">
+                  <th className="py-2.5 px-3">Endpoint Modelu</th>
+                  <th className="py-2.5 px-3 text-right">Aktualnie (tok/s)</th>
+                  <th className="py-2.5 px-3 text-right">Średnio / p95 (tok/s)</th>
+                  <th className="py-2.5 px-3 text-right">Latencja p50 / p95</th>
+                  <th className="py-2.5 px-3 text-right">Śr. TTFT</th>
+                  <th className="py-2.5 px-3 text-right">Skuteczność</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800 font-mono">
+                {monitor.endpoints.map((ep) => {
+                  const latestSample = ep.samples[ep.samples.length - 1]
+                  const latestTok = latestSample?.tokensPerSec ?? ep.avgTokensPerSec
+                  return (
+                    <tr key={ep.endpointKey} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: ep.color }}
+                          />
+                          <span className="font-sans font-semibold text-slate-900 dark:text-slate-100">
+                            {ep.providerName}
+                          </span>
+                          <span className="text-slate-500">{ep.model}</span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-semibold text-blue-600 dark:text-blue-400 tabular-nums">
+                        {latestTok.toFixed(1)} tok/s
+                      </td>
+                      <td className="py-2.5 px-3 text-right tabular-nums">
+                        {ep.avgTokensPerSec.toFixed(1)} / {ep.p95TokensPerSec.toFixed(1)} tok/s
+                      </td>
+                      <td className="py-2.5 px-3 text-right tabular-nums">
+                        {ep.p50LatencyMs} ms / {ep.p95LatencyMs} ms
+                      </td>
+                      <td className="py-2.5 px-3 text-right tabular-nums text-slate-500">
+                        {ep.avgTtftMs} ms
+                      </td>
+                      <td className="py-2.5 px-3 text-right tabular-nums">
+                        <span className={ep.successRatePct >= 95 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
+                          {ep.successRatePct}% ({ep.samplesCount} próbek)
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       {/* Add / Edit External Provider Form */}
@@ -779,7 +1366,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           <div className="space-y-1">
             <h3 className="text-sm font-semibold">Szybki test modelu (Serwerowy proxy inferencji)</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Wyślij testowe zapytanie przez wybrany endpoint API. Ten sam router obsługuje Poligon Agentowy, Refleksję oraz narzędzie MCP <code className="font-mono">ai_complete</code>.
+              Wyślij testowe zapytanie przez wybrany endpoint API. Każdy pomiar automatycznie zasila wykres D3 Monitora Latencji.
             </p>
           </div>
 

@@ -42,6 +42,7 @@ export interface RealtimeEvent {
     | 'collab_updated'
     | 'snapshot_created'
     | 'sandboxes_updated'
+    | 'training_updated'
     | 'heartbeat'
   ts: string
   payload: Record<string, unknown>
