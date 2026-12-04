@@ -69,6 +69,18 @@ export interface DeployResult {
   built: boolean
 }
 
+interface LiveApp {
+  status: AppStatus
+  /** The host port Docker has for the recorded container port, when it is known. */
+  port: { container: number; host: number } | null
+}
+
+interface ComposeService {
+  State?: string
+  Status?: string
+  Publishers?: { PublishedPort?: number; TargetPort?: number; Protocol?: string }[]
+}
+
 const NAME_LIMIT = 40
 const PORT_PATTERN = /^(\d{1,5}:)?(\d{1,5})(\/(tcp|udp))?$/
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -163,20 +175,8 @@ export class AppsManager {
     const records = await this.store.list()
     const apps: AppView[] = []
     for (const record of records) {
-      const status = engine.available ? await this.status(record) : 'unknown'
-      const patch: Partial<Pick<AppRecord, 'status' | 'port' | 'url'>> = {}
-      if (status !== record.status) patch.status = status
-      // A host port Docker picked is assigned when the container starts, so a
-      // restart made outside this server moves it. Re-read it here, or the
-      // listing keeps a URL that stopped answering (docs/apps.md).
-      if (status === 'running') {
-        const current = await this.currentPort(record)
-        if (current && current.host !== null) {
-          const url = this.url(record.bind, current.host)
-          if (current.container !== record.port?.container || current.host !== record.port?.host) patch.port = current
-          if (url !== record.url) patch.url = url
-        }
-      }
+      const live = engine.available ? await this.live(record) : null
+      const patch = live ? this.refresh(record, live) : {}
       if (Object.keys(patch).length > 0) {
         await this.store.patch(record.name, patch)
         Object.assign(record, patch)
@@ -186,24 +186,45 @@ export class AppsManager {
     return { engine, apps }
   }
 
-  async status(record: AppRecord): Promise<AppStatus> {
-    if (record.mode === 'container') {
-      const outcome = await this.docker(['inspect', '--format', '{{.State.Status}}', record.container], 20_000)
-      if (outcome.spawnError) return 'unknown'
-      if (outcome.code !== 0) return /no such/i.test(outcome.stderr) ? 'missing' : 'unknown'
-      return statusFromInspect(outcome.stdout)
+  /**
+   * One Docker read answers both halves of an app's live state: the status the
+   * registry shows and the host port Docker has now. A host port Docker picked
+   * is assigned when the container starts, so a restart made outside this server
+   * moves it; a second CLI call for the port would only repeat the first answer.
+   */
+  private async live(record: AppRecord): Promise<LiveApp> {
+    if (record.mode === 'compose') {
+      const services = await this.composeServices(record)
+      if (!services) return { status: 'unknown', port: null }
+      const status = composeStatus(services)
+      return { status, port: status === 'running' ? composePublishedPort(services) : null }
     }
-    const outcome = await this.docker(
-      ['compose', '--project-name', record.project, '--file', record.composeFile ?? 'compose.yaml', 'ps', '--all', '--format', 'json'],
-      30_000,
-    )
-    if (outcome.spawnError) return 'unknown'
-    if (outcome.code !== 0) return 'unknown'
-    const services = parseJsonList(outcome.stdout) as { State?: string; Status?: string }[]
-    if (services.length === 0) return 'missing'
-    const states = services.map((service) => String(service.State ?? service.Status ?? '').toLowerCase())
-    if (states.some((state) => state.startsWith('running') || state.startsWith('up'))) return 'running'
-    return 'stopped'
+    // `docker inspect` reports the status and the published mapping at once;
+    // `docker port` alone cannot also say whether the container runs.
+    const outcome = await this.docker(['inspect', '--format', '{{.State.Status}}\t{{json .NetworkSettings.Ports}}', record.container], 20_000)
+    if (outcome.spawnError) return { status: 'unknown', port: null }
+    if (outcome.code !== 0) return { status: /no such/i.test(outcome.stderr) ? 'missing' : 'unknown', port: null }
+    const [state = '', ports = ''] = outcome.stdout.trim().split('\t')
+    const status = statusFromInspect(state)
+    return { status, port: status === 'running' ? publishedFromInspect(ports, record.port?.container) : null }
+  }
+
+  /** The fields a registry entry stores when Docker moved the status or the port. */
+  private refresh(record: AppRecord, live: LiveApp): Partial<Pick<AppRecord, 'status' | 'port' | 'url'>> {
+    const patch: Partial<Pick<AppRecord, 'status' | 'port' | 'url'>> = {}
+    if (live.status !== record.status) patch.status = live.status
+    // Re-read the port on every running app, or the listing keeps a URL that
+    // stopped answering (docs/apps.md).
+    if (live.port) {
+      if (live.port.container !== record.port?.container || live.port.host !== record.port.host) patch.port = live.port
+      const url = this.url(record.bind, live.port.host)
+      if (url !== record.url) patch.url = url
+    }
+    return patch
+  }
+
+  async status(record: AppRecord): Promise<AppStatus> {
+    return (await this.live(record)).status
   }
 
   private async publishedPort(container: string, containerPort: number): Promise<number | null> {
@@ -476,20 +497,10 @@ export class AppsManager {
         ? await this.docker([action, record.container], 60_000)
         : await this.docker(['compose', '--project-name', record.project, '--file', record.composeFile ?? 'compose.yaml', action], 60_000)
     if (outcome.code !== 0) throw new Error(`docker ${action} failed: ${failureText(outcome)}`)
-    const status = await this.status(record)
-    const patch: Partial<Pick<AppRecord, 'status' | 'lastError' | 'url' | 'port'>> = {
-      status,
-      lastError: status === 'running' ? null : record.lastError,
-    }
-    // A host port Docker picked is assigned when the container starts, so a
-    // start can move it. Re-read it, or the reported URL is a dead link.
-    if (status === 'running') {
-      const current = await this.currentPort(record)
-      if (current) {
-        patch.port = current
-        patch.url = this.url(record.bind, current.host)
-      }
-    }
+    // A start can move the host port Docker picked, so the same read also
+    // refreshes the URL a caller gets back.
+    const live = await this.live(record)
+    const patch = { ...this.refresh(record, live), lastError: live.status === 'running' ? null : record.lastError }
     const updated = (await this.store.patch(record.name, patch)) ?? record
     return { app: view(updated), output: [outcome.stdout, outcome.stderr].filter(Boolean).join('\n').trim() }
   }
@@ -528,28 +539,52 @@ export class AppsManager {
     return record
   }
 
-  private async currentPort(record: AppRecord): Promise<{ container: number; host: number | null } | null> {
-    if (record.mode === 'compose') return this.composePort(record)
-    if (!record.port) return null
-    return { container: record.port.container, host: await this.publishedPort(record.container, record.port.container) }
+  private async composeServices(record: AppRecord): Promise<ComposeService[] | null> {
+    const outcome = await this.docker(
+      ['compose', '--project-name', record.project, '--file', record.composeFile ?? 'compose.yaml', 'ps', '--all', '--format', 'json'],
+      30_000,
+    )
+    if (outcome.spawnError || outcome.code !== 0) return null
+    return parseJsonList(outcome.stdout) as ComposeService[]
   }
 
   private async composePort(record: AppRecord): Promise<{ container: number; host: number } | null> {
-    const outcome = await this.docker(
-      ['compose', '--project-name', record.project, '--file', record.composeFile ?? 'compose.yaml', 'ps', '--format', 'json'],
-      30_000,
-    )
-    if (outcome.code !== 0) return null
-    const services = parseJsonList(outcome.stdout) as { Publishers?: { PublishedPort?: number; TargetPort?: number; Protocol?: string }[] }[]
-    for (const service of services) {
-      for (const publisher of service.Publishers ?? []) {
-        const host = Number(publisher.PublishedPort ?? 0)
-        const container = Number(publisher.TargetPort ?? 0)
-        if (host > 0 && container > 0 && (publisher.Protocol ?? 'tcp') === 'tcp') return { container, host }
-      }
+    const services = await this.composeServices(record)
+    return services ? composePublishedPort(services) : null
+  }
+}
+
+function composeStatus(services: ComposeService[]): AppStatus {
+  if (services.length === 0) return 'missing'
+  const states = services.map((service) => String(service.State ?? service.Status ?? '').toLowerCase())
+  return states.some((state) => state.startsWith('running') || state.startsWith('up')) ? 'running' : 'stopped'
+}
+
+function composePublishedPort(services: ComposeService[]): { container: number; host: number } | null {
+  for (const service of services) {
+    for (const publisher of service.Publishers ?? []) {
+      const host = Number(publisher.PublishedPort ?? 0)
+      const container = Number(publisher.TargetPort ?? 0)
+      if (host > 0 && container > 0 && (publisher.Protocol ?? 'tcp') === 'tcp') return { container, host }
     }
+  }
+  return null
+}
+
+/** The `HostPort` Docker published for one container port, from `docker inspect`. */
+function publishedFromInspect(ports: string, containerPort: number | undefined): { container: number; host: number } | null {
+  if (containerPort === undefined) return null
+  let published: Record<string, { HostPort?: string }[] | null>
+  try {
+    published = JSON.parse(ports) as Record<string, { HostPort?: string }[] | null>
+  } catch {
     return null
   }
+  for (const binding of published?.[`${containerPort}/tcp`] ?? []) {
+    const host = Number.parseInt(String(binding?.HostPort ?? ''), 10)
+    if (Number.isInteger(host) && host > 0) return { container: containerPort, host }
+  }
+  return null
 }
 
 function requireAbsoluteTarget(value: string, label: string): string {

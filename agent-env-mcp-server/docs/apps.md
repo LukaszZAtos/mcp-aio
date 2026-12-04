@@ -61,7 +61,7 @@ What comes back:
 
 - `bind: "127.0.0.1"` (default) keeps the port on this machine only.
 - `bind: "0.0.0.0"` publishes on every interface and the returned URL uses `AGENT_ENV_PUBLIC_HOST` (default `localhost`), so the link is useful to someone else on the network.
-- Auto-picked ports come from `docker port`, not from guessing, so the URL always matches what Docker did.
+- Auto-picked ports are read back from Docker rather than guessed — `docker port` at deploy time, `docker inspect` in `app_list` and `app_control` — so the URL always matches what Docker did.
 - Docker assigns that host port when the container starts, so a port you did not pin can change after `app_control start` or `restart`: `app_control` and `app_list` report the URL that answers now. Pin `host:container` when a link has to survive a restart.
 
 `health_path` (for example `/health`) plus `wait_ms` makes the deploy poll `http://…/health` until it answers below 500 or the wait runs out. The result says whether it was checked and what happened; a failed health check does not delete a running container, it just reports it.

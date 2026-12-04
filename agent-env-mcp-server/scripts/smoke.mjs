@@ -91,10 +91,21 @@ if (command === 'run') {
 }
 if (command === 'inspect') {
   const name = args[args.length - 1]
-  if (state.containers[name] === 'running') { process.stdout.write('running\n'); process.exit(0) }
-  if (state.containers[name]) { process.stdout.write('stopped\n'); process.exit(0) }
-  process.stderr.write('Error: No such object: ' + name + '\n')
-  process.exit(1)
+  const status = state.containers[name]
+  if (!status) {
+    process.stderr.write('Error: No such object: ' + name + '\n')
+    process.exit(1)
+  }
+  const format = valueAfter('--format') ?? ''
+  if (format.includes('.NetworkSettings.Ports')) {
+    // One inspect answers both halves of the app_list refresh, as Docker's does.
+    const entry = state.ports[name]
+    const ports = entry ? { [entry.container + '/tcp']: [{ HostIp: '127.0.0.1', HostPort: String(entry.host) }] } : {}
+    process.stdout.write((status === 'running' ? 'running' : 'stopped') + '\t' + JSON.stringify(ports) + '\n')
+    process.exit(0)
+  }
+  process.stdout.write((status === 'running' ? 'running' : 'stopped') + '\n')
+  process.exit(0)
 }
 if (command === 'port') {
   const entry = state.ports[args[1]]
