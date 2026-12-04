@@ -3053,6 +3053,31 @@ async function browserChecks() {
 }
 
 /**
+ * The part of the group that does not depend on which engine answers: the
+ * argument contract every browser call shares. Both paths run it once, so a
+ * stand-in run and a live run prove the same non-rendering behaviour, and a
+ * regression there fails whichever engine the machine has.
+ */
+async function sharedBrowserChecks(pageUrl) {
+  const defaultShot = await call('browser_screenshot', { url: pageUrl })
+  check(
+    'a screenshot without a path lands in AGENT_ENV_HOME',
+    !defaultShot.isError && defaultShot.json?.path?.startsWith(join(home, 'browser', 'screenshots')),
+    defaultShot.text.slice(0, 300),
+  )
+
+  const badScheme = await call('browser_open', { url: 'file:///etc/passwd' })
+  check('browser_open refuses non-http URLs', badScheme.isError && /http/.test(badScheme.text), badScheme.text.slice(0, 200))
+
+  const noBrowser = await callWithEnv({ AGENT_ENV_BROWSER: 'agent-env-no-such-browser' }, 'browser_open', { url: pageUrl })
+  check(
+    'browser_open explains how to install a missing browser',
+    noBrowser.isError && /AGENT_ENV_BROWSER/.test(noBrowser.text) && /apt-get|playwright/.test(noBrowser.text),
+    noBrowser.text.slice(0, 400),
+  )
+}
+
+/**
  * The same group against a real binary. Only a real engine can prove that the
  * page was rendered: the title, the text and the link below are written by an
  * inline script, so a stand-in that echoes its own markup fails these checks.
@@ -3114,16 +3139,6 @@ async function liveBrowserChecks() {
       `${shot.text.slice(0, 200)} png=${png?.length ?? 0} ${pngWidth}x${pngHeight}`,
     )
 
-    const defaultShot = await call('browser_screenshot', { url: pageUrl })
-    check(
-      'a screenshot without a path lands in AGENT_ENV_HOME',
-      !defaultShot.isError && defaultShot.json?.path?.startsWith(join(home, 'browser', 'screenshots')),
-      defaultShot.text.slice(0, 300),
-    )
-
-    const badScheme = await call('browser_open', { url: 'file:///etc/passwd' })
-    check('browser_open refuses non-http URLs', badScheme.isError && /http/.test(badScheme.text), badScheme.text.slice(0, 200))
-
     const checked = await call('env_check')
     check(
       'env_check reports the real browser and the node runtime',
@@ -3135,12 +3150,7 @@ async function liveBrowserChecks() {
       checked.text.slice(0, 400),
     )
 
-    const noBrowser = await callWithEnv({ AGENT_ENV_BROWSER: 'agent-env-no-such-browser' }, 'browser_open', { url: pageUrl })
-    check(
-      'browser_open explains how to install a missing browser',
-      noBrowser.isError && /AGENT_ENV_BROWSER/.test(noBrowser.text) && /apt-get|playwright/.test(noBrowser.text),
-      noBrowser.text.slice(0, 400),
-    )
+    await sharedBrowserChecks(pageUrl)
     liveChecksRan = true
   } finally {
     await new Promise((resolve) => page.close(resolve))
@@ -3211,15 +3221,6 @@ async function standInBrowserChecks() {
     const shotCalls = await readFile(join(fakeBrowser.dir, 'calls.log'), 'utf8')
     check('the screenshot uses the requested viewport', shotCalls.includes('--screenshot=') && shotCalls.includes('--window-size=800,600'), shotCalls.split('\n').slice(-2).join('\n').slice(0, 300))
 
-    const defaultShot = await call('browser_screenshot', { url: pageUrl })
-    check(
-      'a screenshot without a path lands in AGENT_ENV_HOME',
-      !defaultShot.isError && defaultShot.json?.path?.startsWith(join(home, 'browser', 'screenshots')),
-      defaultShot.text.slice(0, 300),
-    )
-
-    const badScheme = await call('browser_open', { url: 'file:///etc/passwd' })
-    check('browser_open refuses non-http URLs', badScheme.isError && /http/.test(badScheme.text), badScheme.text.slice(0, 200))
     const badSchemeShot = await call('browser_screenshot', { url: 'ftp://example.com/x.png' })
     check('browser_screenshot refuses non-http URLs', badSchemeShot.isError, badSchemeShot.text.slice(0, 200))
 
@@ -3290,12 +3291,7 @@ async function standInBrowserChecks() {
       strict.text.slice(0, 400),
     )
 
-    const noBrowser = await callWithEnv({ AGENT_ENV_BROWSER: 'agent-env-no-such-browser' }, 'browser_open', { url: pageUrl })
-    check(
-      'browser_open explains how to install a missing browser',
-      noBrowser.isError && /AGENT_ENV_BROWSER/.test(noBrowser.text) && /apt-get|playwright/.test(noBrowser.text),
-      noBrowser.text.slice(0, 400),
-    )
+    await sharedBrowserChecks(pageUrl)
   } finally {
     await new Promise((resolve) => page.close(resolve))
   }
