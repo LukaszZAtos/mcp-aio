@@ -190,6 +190,8 @@ It then opens a page whose title, text and only link are written by an inline sc
 
 That job does not take a green suite on trust. It fails if the installed binary is missing, it exports `AGENT_ENV_BROWSER` in one step and proves in the next one that the value survived the step boundary, and it runs the suite with `SMOKE_REQUIRE_REAL_BROWSER=1`. With that variable set the suite exits non-zero when `AGENT_ENV_BROWSER` is empty or when the live checks never ran, so a run that quietly fell back to the stand-in cannot pass; the step then greps the live checks' own lines out of the log, which is the evidence in the job output. `npm test` without either variable is unchanged and still green on a machine with no browser.
 
+The second red case is easy to leave unexercised: a run that names a browser always reaches the live checks, so the gate's "live checks never ran" line only fires when the suite dies before the browser group. `npm test` therefore also runs `scripts/smoke-gate.test.mjs`, which starts the suite in a child process whose server cannot come up (`AGENT_ENV_MCP_BIN` points nowhere). The browser group is never entered, and the run must still exit 1 with that exact line; the same broken run without `SMOKE_REQUIRE_REAL_BROWSER` must print no gate line, which proves the message comes from the gate and not from the failed start.
+
 ## Troubleshooting
 
 **`No Chromium-family browser was found on PATH`** — install one from the table, or set `AGENT_ENV_BROWSER`. `--check` prints the install command for the platform.

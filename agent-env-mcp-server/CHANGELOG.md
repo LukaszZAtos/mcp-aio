@@ -6,6 +6,12 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A test for the second red case of the `SMOKE_REQUIRE_REAL_BROWSER` gate: a
+  run that named a browser still fails when the live checks never ran
+  (`scripts/smoke-gate.test.mjs`, run by `npm test`).
+
 ## [0.1.0] - 2026-12-04
 
 First release. One stdio MCP server for the agent, one optional loopback HTTP
