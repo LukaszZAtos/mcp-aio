@@ -104,7 +104,12 @@ jobs:
 
   browser:
     name: Real Chromium
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 ships dependency manifests only up to Ubuntu 24.04, and
+    # `install --with-deps` on the 26.04 image fails with "Playwright does not
+    # support chromium on ubuntu26.04-x64" before it downloads anything. Pin the
+    # image this pin was verified on; bump PLAYWRIGHT_VERSION instead when that
+    # image goes away.
+    runs-on: ubuntu-24.04
     env:
       # One pin for the install and the cache key: bumping it here downloads a
       # fresh Chromium and stops reusing an entry that holds an older build.
