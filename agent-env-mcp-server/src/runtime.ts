@@ -26,6 +26,7 @@ import { PromptStore } from './store/prompts.js'
 import { RagStore } from './store/rag.js'
 import { ReflectionStore } from './store/reflections.js'
 import { RunStore } from './store/runs.js'
+import { SandboxStore } from './store/sandboxes.js'
 import { SecretStore } from './store/secrets.js'
 import { SkillStore } from './store/skills.js'
 import { SnapshotStore } from './store/snapshots.js'
@@ -92,6 +93,7 @@ export interface UnifiedStores {
   evals: EvalStore
   runs: RunStore
   snapshots: SnapshotStore
+  sandboxes: SandboxStore
 }
 
 export async function prepareAgentHome(cfg: Config = config): Promise<void> {
@@ -131,6 +133,7 @@ export async function createUnifiedStores(
   const evals = new EvalStore(cfg.evalsFile)
   const runs = new RunStore(cfg.runsFile)
   const snapshots = new SnapshotStore(cfg.snapshotsDir ?? `${cfg.home}/snapshots`, cfg.secretKey)
+  const sandboxes = new SandboxStore(cfg)
   const pagesStore = new CloudflarePagesStore(cfg.pagesDeploymentsFile)
   const pages = new CloudflarePagesService(cfg, secrets, pagesStore)
   const git = new GitService(cfg)
@@ -168,6 +171,7 @@ export async function createUnifiedStores(
     evals.init(),
     runs.init(),
     snapshots.init(),
+    sandboxes.init(),
   ])
 
   return {
@@ -200,6 +204,7 @@ export async function createUnifiedStores(
     evals,
     runs,
     snapshots,
+    sandboxes,
   }
 }
 
@@ -345,7 +350,7 @@ export function buildMcpServerInstance(
   registerPromptTools(server, stores.prompts, context)
   registerProcessTools(server, stores.processes)
   registerAutomationTools(server, stores.automations, context)
-  registerSandboxTools(server, stores.config)
+  registerSandboxTools(server, stores.config, stores.sandboxes, context)
   registerTraceTools(server, stores.traces, context, stores.handovers)
   registerHandoverTools(server, stores.handovers, stores.traces, context)
   registerTokenTools(server, stores.tokens, stores.config)

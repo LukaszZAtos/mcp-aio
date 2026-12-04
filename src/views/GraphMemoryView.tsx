@@ -1,9 +1,27 @@
-import { Crosshair, Link2, Loader2, Plus, Search, Trash2, X } from 'lucide-react'
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Crosshair,
+  History,
+  Link2,
+  Loader2,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  Search,
+  SkipBack,
+  SkipForward,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { D3FactSkillGraph, type GraphDiagramMode } from '../components/D3FactSkillGraph'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
+  AgentTimelineSessionDetail,
   GraphEntityKind,
   GraphFullTextHit,
   GraphFullTextSearchResponse,
@@ -11,10 +29,16 @@ import type {
   KnowledgeEdge,
   KnowledgeNode,
   MemoryRecord,
+  NavSection,
+  TimelineFrame,
+  TimelineMemoryEntrySnapshot,
+  TimelineSessionSummary,
 } from '../types'
 
 interface GraphMemoryViewProps {
+  initialSessionId?: string | null
   refreshSignal: number
+  onNavigate?: (section: NavSection, entityId?: string) => void
 }
 
 const KIND_COLOR: Record<GraphEntityKind, string> = {
@@ -53,11 +77,29 @@ const SEARCH_KIND_ORDER: GraphEntityKind[] = [
   'session',
 ]
 
+const FRAME_KIND_LABEL: Record<TimelineFrame['kind'], string> = {
+  session_start: 'Start sesji',
+  thought: 'Rozumowanie',
+  tool_call: 'Wywołanie narzędzia',
+  approval_wait: 'Oczekiwanie na zgodę',
+  tool_result: 'Wynik narzędzia',
+  error: 'Błąd wykonania',
+  final_answer: 'Odpowiedź końcowa',
+  reflection: 'Raport refleksji',
+  session_end: 'Koniec sesji',
+}
+
 function normalizeMatchText(value: string): string {
   return value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+}
+
+function parseSafeTimeMs(iso: string | null | undefined): number | null {
+  if (!iso) return null
+  const ms = Date.parse(iso)
+  return Number.isFinite(ms) ? ms : null
 }
 
 function renderHighlightedText(text: string, terms: string[]): ReactNode {
@@ -72,7 +114,6 @@ function renderHighlightedText(text: string, terms: string[]): ReactNode {
 
   if (normalizedTerms.length === 0) return text
 
-  // Build normalized string with index mapping back to original characters
   const origChars = Array.from(text)
   const normPieces: string[] = []
   const normToOrig: number[] = []
@@ -138,13 +179,33 @@ function renderHighlightedText(text: string, terms: string[]): ReactNode {
   return out
 }
 
-export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
+export function GraphMemoryView({
+  initialSessionId = null,
+  refreshSignal,
+  onNavigate,
+}: GraphMemoryViewProps) {
   const [nodes, setNodes] = useState<KnowledgeNode[]>([])
   const [edges, setEdges] = useState<KnowledgeEdge[]>([])
   const [memories, setMemories] = useState<MemoryRecord[]>([])
   const [selectedRef, setSelectedRef] = useState<string | null>(null)
   const [diagramMode, setDiagramMode] = useState<GraphDiagramMode>('facts-skills')
   const [kindFilter, setKindFilter] = useState<'all' | GraphEntityKind>('all')
+
+  // Timeline Mode state (integrated with AgentTimelineDebuggerView backend contracts)
+  const [timelineMode, setTimelineMode] = useState<boolean>(Boolean(initialSessionId))
+  const [timelineScope, setTimelineScope] = useState<'session' | 'global'>('session')
+  const [sessionNodeScope, setSessionNodeScope] = useState<'cumulative' | 'session-only'>('cumulative')
+  const [timelineSessions, setTimelineSessions] = useState<TimelineSessionSummary[]>([])
+  const [selectedTimelineSessionId, setSelectedTimelineSessionId] = useState<string>(initialSessionId ?? '')
+  const [timelineDetail, setTimelineDetail] = useState<AgentTimelineSessionDetail | null>(null)
+  const [timelineFrameIndex, setTimelineFrameIndex] = useState<number>(0)
+  const [timelinePlaying, setTimelinePlaying] = useState<boolean>(false)
+  const [loadingTimelineSessions, setLoadingTimelineSessions] = useState<boolean>(false)
+  const [loadingTimelineDetail, setLoadingTimelineDetail] = useState<boolean>(false)
+  const [timelineError, setTimelineError] = useState<string | null>(null)
+
+  // Global chronological cutoff index (when timelineScope === 'global')
+  const [globalCutoffIdx, setGlobalCutoffIdx] = useState<number | null>(null)
 
   // Full-text + hybrid search state
   const [searchQuery, setSearchQuery] = useState('')
@@ -172,6 +233,16 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
+  // Activate Timeline Mode automatically if navigated with a session/run ID from AgentTimelineDebuggerView
+  useEffect(() => {
+    if (initialSessionId) {
+      setTimelineMode(true)
+      setTimelineScope('session')
+      setSelectedTimelineSessionId(initialSessionId)
+      setTimelinePlaying(false)
+    }
+  }, [initialSessionId])
+
   const loadData = useCallback(async () => {
     try {
       const [gRes, mRes] = await Promise.all([
@@ -195,6 +266,86 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
   useEffect(() => {
     void loadData()
   }, [loadData, refreshSignal])
+
+  // Load Timeline Debugger sessions when Timeline Mode is active
+  const loadTimelineSessions = useCallback(async () => {
+    setLoadingTimelineSessions(true)
+    try {
+      const res = await apiRequest<{ sessions: TimelineSessionSummary[] }>('/api/timeline/sessions?limit=50')
+      setTimelineSessions(res.sessions)
+      setTimelineError(null)
+      if (res.sessions.length > 0) {
+        setSelectedTimelineSessionId((prev) => prev || res.sessions[0]!.sessionId)
+      }
+    } catch (err) {
+      setTimelineError(err instanceof Error ? err.message : 'Nie udało się pobrać sesji z Timeline Debuggera.')
+    } finally {
+      setLoadingTimelineSessions(false)
+    }
+  }, [])
+
+  const loadTimelineDetail = useCallback(async (sessionId: string, jumpToEnd = false) => {
+    if (!sessionId) {
+      setTimelineDetail(null)
+      return
+    }
+    setLoadingTimelineDetail(true)
+    try {
+      const res = await apiRequest<AgentTimelineSessionDetail>(
+        `/api/timeline/sessions/${encodeURIComponent(sessionId)}`,
+      )
+      setTimelineDetail(res)
+      setTimelineError(null)
+      if (jumpToEnd) {
+        setTimelineFrameIndex(Math.max(0, res.frames.length - 1))
+      } else {
+        setTimelineFrameIndex((prev) => Math.min(prev, Math.max(0, res.frames.length - 1)))
+      }
+    } catch (err) {
+      setTimelineError(err instanceof Error ? err.message : 'Nie udało się załadować klatek osi czasu dla sesji.')
+    } finally {
+      setLoadingTimelineDetail(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!timelineMode) {
+      setTimelinePlaying(false)
+      return
+    }
+    void loadTimelineSessions()
+  }, [timelineMode, loadTimelineSessions, refreshSignal])
+
+  useEffect(() => {
+    if (!timelineMode || timelineScope !== 'session' || !selectedTimelineSessionId) return
+    void loadTimelineDetail(selectedTimelineSessionId, true)
+  }, [timelineMode, timelineScope, selectedTimelineSessionId, loadTimelineDetail])
+
+  // Silent SSE refresh for active timeline session without resetting scrubber
+  useEffect(() => {
+    if (!timelineMode || timelineScope !== 'session' || !selectedTimelineSessionId || refreshSignal === 0) return
+    void loadTimelineDetail(selectedTimelineSessionId, false)
+  }, [refreshSignal, timelineMode, timelineScope, selectedTimelineSessionId, loadTimelineDetail])
+
+  const timelineFrames = timelineDetail?.frames ?? []
+  const safeTimelineFrameIdx =
+    timelineFrames.length > 0 ? Math.min(timelineFrameIndex, timelineFrames.length - 1) : 0
+  const currentTimelineFrame: TimelineFrame | null = timelineFrames[safeTimelineFrameIdx] ?? null
+
+  // Playback timer for Timeline Mode scrubber
+  useEffect(() => {
+    if (!timelinePlaying || !timelineMode || timelineScope !== 'session' || timelineFrames.length <= 1) return
+    const timer = window.setInterval(() => {
+      setTimelineFrameIndex((prev) => {
+        if (prev >= timelineFrames.length - 1) {
+          setTimelinePlaying(false)
+          return prev
+        }
+        return prev + 1
+      })
+    }, 850)
+    return () => window.clearInterval(timer)
+  }, [timelinePlaying, timelineMode, timelineScope, timelineFrames.length])
 
   // Keyboard shortcut "/" focuses the full-text search input when not typing in another field
   useEffect(() => {
@@ -260,7 +411,16 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
     return () => window.clearTimeout(timer)
   }, [searchQuery, runSearch, refreshSignal])
 
-  // Merge base graph nodes with any search-matched nodes (e.g. older traces/handovers) so clicks always resolve
+  // Merge base graph nodes with search-matched nodes AND any transient step memory nodes from Timeline Debugger
+  const frameMemoryByKey = useMemo(() => {
+    const map = new Map<string, TimelineMemoryEntrySnapshot>()
+    if (!timelineMode || timelineScope !== 'session' || !currentTimelineFrame) return map
+    for (const mem of currentTimelineFrame.memorySnapshot) {
+      map.set(mem.key, mem)
+    }
+    return map
+  }, [timelineMode, timelineScope, currentTimelineFrame])
+
   const allNodes = useMemo(() => {
     const map = new Map<string, KnowledgeNode>()
     for (const n of nodes) map.set(n.ref, n)
@@ -269,8 +429,144 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
         if (!map.has(n.ref)) map.set(n.ref, n)
       }
     }
+    // Overlay/materialize working-memory entries from the active Timeline Debugger frame
+    if (timelineMode && timelineScope === 'session' && currentTimelineFrame) {
+      for (const mem of currentTimelineFrame.memorySnapshot) {
+        if (mem.changeKind === 'deleted') continue
+        const ref = `memory:${mem.key}`
+        const existing = map.get(ref)
+        map.set(ref, {
+          ref,
+          kind: 'memory',
+          id: mem.key,
+          label: mem.key,
+          subtitle: mem.valuePreview.replace(/\s+/g, ' ').slice(0, 120),
+          updatedAt: mem.updatedAt || currentTimelineFrame.ts,
+          degree: existing?.degree ?? 0,
+        })
+      }
+    }
     return Array.from(map.values())
-  }, [nodes, searchResult])
+  }, [nodes, searchResult, timelineMode, timelineScope, currentTimelineFrame])
+
+  // Global chronological timestamps across graph nodes & edges for 'global' Timeline Mode
+  const globalChronoTimestamps = useMemo(() => {
+    const set = new Set<string>()
+    for (const n of nodes) {
+      if (parseSafeTimeMs(n.updatedAt) !== null) set.add(n.updatedAt)
+    }
+    for (const e of edges) {
+      if (parseSafeTimeMs(e.createdAt) !== null) set.add(e.createdAt)
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b))
+  }, [nodes, edges])
+
+  const safeGlobalCutoffIdx = useMemo(() => {
+    if (globalChronoTimestamps.length === 0) return 0
+    if (globalCutoffIdx === null) return globalChronoTimestamps.length - 1
+    return Math.max(0, Math.min(globalCutoffIdx, globalChronoTimestamps.length - 1))
+  }, [globalChronoTimestamps, globalCutoffIdx])
+
+  const activeTimelineCutoffIso = useMemo(() => {
+    if (!timelineMode) return null
+    if (timelineScope === 'session') {
+      return currentTimelineFrame?.ts ?? null
+    }
+    return globalChronoTimestamps[safeGlobalCutoffIdx] ?? null
+  }, [timelineMode, timelineScope, currentTimelineFrame, globalChronoTimestamps, safeGlobalCutoffIdx])
+
+  const activeTimelineCutoffMs = useMemo(
+    () => parseSafeTimeMs(activeTimelineCutoffIso),
+    [activeTimelineCutoffIso],
+  )
+
+  // Edges visible at the active point on the timeline
+  const visibleEdges = useMemo(() => {
+    if (!timelineMode || activeTimelineCutoffMs === null) return edges
+    return edges.filter((e) => {
+      const ms = parseSafeTimeMs(e.createdAt)
+      return ms === null || ms <= activeTimelineCutoffMs
+    })
+  }, [edges, timelineMode, activeTimelineCutoffMs])
+
+  // Session-specific participant node refs up to currentTimelineFrame (from AgentTimelineDebuggerView data)
+  const timelineSessionParticipantRefs = useMemo(() => {
+    const refs = new Set<string>()
+    if (!timelineMode || timelineScope !== 'session' || !timelineDetail || !currentTimelineFrame) {
+      return refs
+    }
+    const frameMs = parseSafeTimeMs(currentTimelineFrame.ts)
+
+    // 1. Working memory keys present at this step (excluding deleted keys)
+    for (const mem of currentTimelineFrame.memorySnapshot) {
+      if (mem.changeKind !== 'deleted') {
+        refs.add(`memory:${mem.key}`)
+      }
+    }
+
+    // 2. Trace nodes executed in frames [0 .. safeTimelineFrameIdx]
+    for (let i = 0; i <= safeTimelineFrameIdx; i += 1) {
+      const f = timelineFrames[i]
+      if (f?.traceId) {
+        refs.add(`trace:${f.traceId}`)
+      }
+    }
+
+    // 3. Session, Run, and pinned Skill from AgentTimelineSessionDetail
+    refs.add(`session:${timelineDetail.sessionId}`)
+    if (timelineDetail.run) {
+      refs.add(`run:${timelineDetail.run.id}`)
+      if (timelineDetail.run.skillSlug) {
+        refs.add(`skill:${timelineDetail.run.skillSlug}`)
+      }
+    }
+
+    // 4. Reflections generated at or before currentTimelineFrame.ts
+    for (const refReport of timelineDetail.reflections) {
+      const rMs = parseSafeTimeMs(refReport.createdAt)
+      if (frameMs === null || rMs === null || rMs <= frameMs) {
+        refs.add(`reflection:${refReport.id}`)
+      }
+    }
+
+    // 5. Include 1-hop connected skills/tasks/memories via visibleEdges so Facts <-> Skills bridges remain intact
+    for (const edge of visibleEdges) {
+      const from = `${edge.fromKind}:${edge.fromId}`
+      const to = `${edge.toKind}:${edge.toId}`
+      if (refs.has(from)) refs.add(to)
+      else if (refs.has(to)) refs.add(from)
+    }
+
+    return refs
+  }, [timelineMode, timelineScope, timelineDetail, currentTimelineFrame, safeTimelineFrameIdx, timelineFrames, visibleEdges])
+
+  // Nodes mutated or executed directly in the current timeline step (highlighted with halo ring on D3 graph)
+  const timelineCurrentStepRefs = useMemo(() => {
+    const refs = new Set<string>()
+    if (!timelineMode) return refs
+    if (timelineScope === 'session' && currentTimelineFrame) {
+      for (const mem of currentTimelineFrame.memorySnapshot) {
+        if (mem.changedInCurrentStep && mem.changeKind !== 'deleted') {
+          refs.add(`memory:${mem.key}`)
+        }
+      }
+      if (currentTimelineFrame.traceId) {
+        refs.add(`trace:${currentTimelineFrame.traceId}`)
+      }
+      if (currentTimelineFrame.kind === 'session_start' && timelineDetail?.run?.skillSlug) {
+        refs.add(`skill:${timelineDetail.run.skillSlug}`)
+      }
+      return refs
+    }
+    if (timelineScope === 'global' && activeTimelineCutoffIso) {
+      for (const n of allNodes) {
+        if (n.updatedAt === activeTimelineCutoffIso) {
+          refs.add(n.ref)
+        }
+      }
+    }
+    return refs
+  }, [timelineMode, timelineScope, currentTimelineFrame, timelineDetail, activeTimelineCutoffIso, allNodes])
 
   const filteredSearchHits = useMemo(() => {
     if (!searchResult) return []
@@ -299,10 +595,71 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
     [searchResult],
   )
 
+  // Combine search highlights with Timeline Mode step highlights for D3FactSkillGraph
+  const effectiveMatchedRefSet = useMemo(() => {
+    if (searchResult !== null) return matchedRefSet
+    if (timelineMode && timelineCurrentStepRefs.size > 0) return timelineCurrentStepRefs
+    return matchedRefSet
+  }, [searchResult, matchedRefSet, timelineMode, timelineCurrentStepRefs])
+
+  const effectiveClusterRefSet = useMemo(() => {
+    if (searchResult !== null) return matchedClusterRefSet
+    if (timelineMode && timelineScope === 'session' && timelineSessionParticipantRefs.size > 0) {
+      return timelineSessionParticipantRefs
+    }
+    if (timelineMode && timelineCurrentStepRefs.size > 0) {
+      return timelineCurrentStepRefs
+    }
+    return matchedClusterRefSet
+  }, [
+    searchResult,
+    matchedClusterRefSet,
+    timelineMode,
+    timelineScope,
+    timelineSessionParticipantRefs,
+    timelineCurrentStepRefs,
+  ])
+
   const visibleNodes = useMemo(() => {
-    let pool = diagramMode === 'facts-skills' || kindFilter === 'all'
-      ? allNodes
-      : allNodes.filter((n) => n.kind === kindFilter)
+    let pool =
+      diagramMode === 'facts-skills' || kindFilter === 'all'
+        ? allNodes
+        : allNodes.filter((n) => n.kind === kindFilter)
+
+    // Apply Timeline Mode filtering
+    if (timelineMode) {
+      if (timelineScope === 'session' && currentTimelineFrame) {
+        const deletedKeysInFrame = new Set(
+          currentTimelineFrame.memorySnapshot
+            .filter((m) => m.changeKind === 'deleted')
+            .map((m) => m.key),
+        )
+        if (sessionNodeScope === 'session-only') {
+          pool = pool.filter(
+            (n) =>
+              timelineSessionParticipantRefs.has(n.ref) &&
+              !(n.kind === 'memory' && deletedKeysInFrame.has(n.id)),
+          )
+        } else {
+          const cutoffMs = parseSafeTimeMs(currentTimelineFrame.ts)
+          pool = pool.filter((n) => {
+            if (n.kind === 'memory') {
+              if (deletedKeysInFrame.has(n.id)) return false
+              if (frameMemoryByKey.has(n.id)) return true
+            }
+            if (timelineSessionParticipantRefs.has(n.ref)) return true
+            const nodeMs = parseSafeTimeMs(n.updatedAt)
+            return cutoffMs === null || nodeMs === null || nodeMs <= cutoffMs
+          })
+        }
+      } else if (timelineScope === 'global' && activeTimelineCutoffMs !== null) {
+        pool = pool.filter((n) => {
+          const nodeMs = parseSafeTimeMs(n.updatedAt)
+          return nodeMs === null || nodeMs <= activeTimelineCutoffMs
+        })
+      }
+    }
+
     if (searchResult && focusMatchesOnGraph && matchedClusterRefSet.size > 0) {
       pool = pool.filter((n) => matchedClusterRefSet.has(n.ref))
     }
@@ -318,34 +675,105 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
       return [...matched, ...neighbors, ...rest].slice(0, 60)
     }
     return pool.slice(0, 60)
-  }, [allNodes, diagramMode, kindFilter, searchResult, focusMatchesOnGraph, matchedRefSet, matchedClusterRefSet])
+  }, [
+    allNodes,
+    diagramMode,
+    kindFilter,
+    timelineMode,
+    timelineScope,
+    currentTimelineFrame,
+    sessionNodeScope,
+    timelineSessionParticipantRefs,
+    frameMemoryByKey,
+    activeTimelineCutoffMs,
+    searchResult,
+    focusMatchesOnGraph,
+    matchedRefSet,
+    matchedClusterRefSet,
+  ])
 
   const selectedNode = allNodes.find((n) => n.ref === selectedRef) ?? null
   const selectedSearchHit = selectedRef ? searchHitByRef.get(selectedRef) ?? null : null
   const selectedMemoryRecord =
     selectedNode?.kind === 'memory' ? memories.find((m) => m.key === selectedNode.id) ?? null : null
+  const selectedTimelineMemoryEntry =
+    selectedNode?.kind === 'memory' ? frameMemoryByKey.get(selectedNode.id) ?? null : null
 
   const connectedEdges = useMemo(() => {
     if (!selectedRef) return []
-    return edges.filter((e) => `${e.fromKind}:${e.fromId}` === selectedRef || `${e.toKind}:${e.toId}` === selectedRef)
-  }, [edges, selectedRef])
+    return visibleEdges.filter(
+      (e) => `${e.fromKind}:${e.fromId}` === selectedRef || `${e.toKind}:${e.toId}` === selectedRef,
+    )
+  }, [visibleEdges, selectedRef])
 
   const activeHighlightTerms = useMemo(() => searchResult?.terms ?? [], [searchResult])
 
   const filteredMemories = useMemo(() => {
+    let baseList = memories
+    if (timelineMode && activeTimelineCutoffMs !== null) {
+      if (timelineScope === 'session' && currentTimelineFrame) {
+        const deletedKeys = new Set(
+          currentTimelineFrame.memorySnapshot.filter((m) => m.changeKind === 'deleted').map((m) => m.key),
+        )
+        if (sessionNodeScope === 'session-only') {
+          baseList = memories.filter((mem) => frameMemoryByKey.has(mem.key) && !deletedKeys.has(mem.key))
+        } else {
+          baseList = memories.filter((mem) => {
+            if (deletedKeys.has(mem.key)) return false
+            if (frameMemoryByKey.has(mem.key)) return true
+            const ms = parseSafeTimeMs(mem.updatedAt)
+            return ms === null || ms <= activeTimelineCutoffMs
+          })
+        }
+      } else {
+        baseList = memories.filter((mem) => {
+          const ms = parseSafeTimeMs(mem.updatedAt)
+          return ms === null || ms <= activeTimelineCutoffMs
+        })
+      }
+    }
+
     const q = searchQuery.trim()
-    if (!q) return memories
+    if (!q) return baseList
     const terms = (searchResult?.terms ?? q.split(/\s+/))
       .map((t) => normalizeMatchText(t))
       .filter(Boolean)
-    if (terms.length === 0) return memories
-    return memories.filter((m) => {
-      const safeTags = Array.isArray(m.tags) ? m.tags : []
-      const safeAuthors = Array.isArray(m.authors) ? m.authors : []
-      const hay = normalizeMatchText(`${m.key} ${m.value} ${safeTags.join(' ')} ${safeAuthors.join(' ')}`)
+    if (terms.length === 0) return baseList
+    return baseList.filter((mem) => {
+      const tagsStr = Array.isArray(mem.tags) ? mem.tags.join(', ') : ''
+      const authorsStr = Array.isArray(mem.authors) ? mem.authors.join(', ') : ''
+      const hay = normalizeMatchText(`${mem.key} ${mem.value} ${tagsStr} ${authorsStr}`)
       return terms.some((term) => hay.includes(term))
     })
-  }, [memories, searchQuery, searchResult])
+  }, [
+    memories,
+    timelineMode,
+    activeTimelineCutoffMs,
+    timelineScope,
+    currentTimelineFrame,
+    sessionNodeScope,
+    frameMemoryByKey,
+    searchQuery,
+    searchResult,
+  ])
+
+  function applyGlobalQuickWindow(hoursBack: number | null) {
+    if (globalChronoTimestamps.length === 0) return
+    if (hoursBack === null) {
+      setGlobalCutoffIdx(globalChronoTimestamps.length - 1)
+      return
+    }
+    const latestMs = parseSafeTimeMs(globalChronoTimestamps[globalChronoTimestamps.length - 1]) ?? Date.now()
+    const targetMs = latestMs - hoursBack * 3600_000
+    let chosenIdx = 0
+    for (let i = 0; i < globalChronoTimestamps.length; i += 1) {
+      const ms = parseSafeTimeMs(globalChronoTimestamps[i])
+      if (ms !== null && ms <= targetMs) {
+        chosenIdx = i
+      }
+    }
+    setGlobalCutoffIdx(chosenIdx)
+  }
 
   function handleHybridSearch(e: FormEvent) {
     e.preventDefault()
@@ -448,9 +876,30 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
     }
   }
 
+  const changedStepMemories = useMemo(() => {
+    if (!currentTimelineFrame) return []
+    return currentTimelineFrame.memorySnapshot.filter((m) => m.changedInCurrentStep)
+  }, [currentTimelineFrame])
+
+  const selectedMemTagsText = selectedMemoryRecord
+    ? Array.isArray(selectedMemoryRecord.tags)
+      ? selectedMemoryRecord.tags.join(', ')
+      : ''
+    : ''
+  const selectedMemAuthorsText = selectedMemoryRecord
+    ? Array.isArray(selectedMemoryRecord.authors)
+      ? selectedMemoryRecord.authors.join(', ')
+      : ''
+    : ''
+  const selectedTimelineMemTagsText = selectedTimelineMemoryEntry
+    ? Array.isArray(selectedTimelineMemoryEntry.tags)
+      ? selectedTimelineMemoryEntry.tags.join(', ')
+      : ''
+    : ''
+
   return (
     <div className="space-y-5">
-      {/* Toolbar: Full-Text & Hybrid Search + Actions */}
+      {/* Toolbar: Full-Text & Hybrid Search + Timeline Mode Switch + Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <form onSubmit={handleHybridSearch} className="flex items-center gap-2 flex-1 min-w-[280px] max-w-2xl">
           <div className="relative flex-1">
@@ -488,29 +937,412 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
           <button
             type="submit"
             disabled={searching}
-            className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-60"
+            className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
           >
             Szukaj
           </button>
         </form>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={timelineMode}
+            onClick={() => {
+              setTimelineMode((prev) => {
+                const next = !prev
+                if (!next) setTimelinePlaying(false)
+                return next
+              })
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              timelineMode
+                ? 'bg-amber-500/15 border-amber-500/60 text-amber-800 dark:text-amber-300'
+                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            Timeline Mode
+          </button>
           <button
             type="button"
             onClick={() => setShowNewEdge((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Link2 className="w-3.5 h-3.5" /> Powiąż encje
           </button>
           <button
             type="button"
             onClick={() => setShowNewMem((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" /> Nowa notatka pamięci
           </button>
         </div>
       </div>
+
+      {/* Timeline Mode Panel — integrated with AgentTimelineDebuggerView sessions & frames */}
+      {timelineMode && (
+        <section
+          aria-label="Panel osi czasu grafu pamięci"
+          className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-3.5 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex items-center gap-1 p-0.5 rounded-md bg-slate-100 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimelinePlaying(false)
+                    setTimelineScope('session')
+                  }}
+                  className={`px-2.5 py-1 text-xs font-medium rounded whitespace-nowrap cursor-pointer transition-colors ${
+                    timelineScope === 'session'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Sesja Timeline Debuggera
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimelinePlaying(false)
+                    setTimelineScope('global')
+                  }}
+                  className={`px-2.5 py-1 text-xs font-medium rounded whitespace-nowrap cursor-pointer transition-colors ${
+                    timelineScope === 'global'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Oś czasu całego grafu
+                </button>
+              </div>
+
+              <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                Aktywne węzły: {visibleNodes.length} z {allNodes.length} · Krawędzie: {visibleEdges.length} z {edges.length}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {timelineScope === 'session' && selectedTimelineSessionId && onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('timeline', selectedTimelineSessionId)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                >
+                  Otwórz w Timeline Debuggerze <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  void loadTimelineSessions()
+                  if (selectedTimelineSessionId) void loadTimelineDetail(selectedTimelineSessionId, false)
+                }}
+                disabled={loadingTimelineSessions || loadingTimelineDetail}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${loadingTimelineSessions || loadingTimelineDetail ? 'animate-spin' : ''}`} />
+                Odśwież
+              </button>
+            </div>
+          </div>
+
+          {timelineError && (
+            <div role="alert" className="p-2.5 rounded border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300">
+              {timelineError}
+            </div>
+          )}
+
+          {timelineScope === 'session' ? (
+            loadingTimelineSessions && timelineSessions.length === 0 ? (
+              <div className="h-16 rounded bg-slate-100 dark:bg-slate-800/50 animate-pulse" />
+            ) : timelineSessions.length === 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 py-2 text-slate-500 dark:text-slate-400">
+                <p>
+                  Brak zarejestrowanych sesji wykonawczych w Timeline Debuggerze. Przełącz na oś czasu całego grafu lub uruchom przebieg w Poligonie.
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTimelineScope('global')}
+                    className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                  >
+                    Oś czasu całego grafu
+                  </button>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('dojo')}
+                      className="px-2.5 py-1 rounded bg-blue-600 text-white hover:bg-blue-500 whitespace-nowrap cursor-pointer"
+                    >
+                      Otwórz Poligon
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+                  <div className="lg:col-span-7">
+                    <label htmlFor="graph-timeline-session-select" className="sr-only">
+                      Wybierz sesję agenta z Timeline Debuggera
+                    </label>
+                    <select
+                      id="graph-timeline-session-select"
+                      value={selectedTimelineSessionId}
+                      onChange={(e) => {
+                        setTimelinePlaying(false)
+                        setSelectedTimelineSessionId(e.target.value)
+                      }}
+                      className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    >
+                      {timelineSessions.map((s) => (
+                        <option key={s.sessionId} value={s.sessionId}>
+                          {s.title} · {s.agent} · {s.stepsCount} kr. · {s.status} ({formatTimestamp(s.startedAt)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="lg:col-span-5 flex flex-wrap items-center justify-end gap-1.5">
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-md bg-slate-100 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setSessionNodeScope('cumulative')}
+                        className={`px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap cursor-pointer ${
+                          sessionNodeScope === 'cumulative'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        Stan wiedzy do kroku #{safeTimelineFrameIdx + 1}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSessionNodeScope('session-only')}
+                        className={`px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap cursor-pointer ${
+                          sessionNodeScope === 'session-only'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        Tylko encje tej sesji
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {loadingTimelineDetail && !timelineDetail ? (
+                  <div className="h-14 rounded bg-slate-100 dark:bg-slate-800/50 animate-pulse" />
+                ) : timelineFrames.length > 0 && currentTimelineFrame ? (
+                  <div className="space-y-2.5">
+                    {/* Scrubber Controls */}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label="Pierwszy krok sesji"
+                          onClick={() => {
+                            setTimelinePlaying(false)
+                            setTimelineFrameIndex(0)
+                          }}
+                          disabled={safeTimelineFrameIdx === 0}
+                          className="p-1.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                        >
+                          <SkipBack className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Poprzedni krok"
+                          onClick={() => {
+                            setTimelinePlaying(false)
+                            setTimelineFrameIndex((i) => Math.max(0, i - 1))
+                          }}
+                          disabled={safeTimelineFrameIdx === 0}
+                          className="p-1.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={timelinePlaying ? 'Zatrzymaj odtwarzanie' : 'Odtwarzaj kroki osi czasu'}
+                          onClick={() => {
+                            if (safeTimelineFrameIdx >= timelineFrames.length - 1) {
+                              setTimelineFrameIndex(0)
+                            }
+                            setTimelinePlaying((p) => !p)
+                          }}
+                          disabled={timelineFrames.length <= 1}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40 whitespace-nowrap cursor-pointer"
+                        >
+                          {timelinePlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                          <span>{timelinePlaying ? 'Pauza' : 'Odtwórz'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Następny krok"
+                          onClick={() => {
+                            setTimelinePlaying(false)
+                            setTimelineFrameIndex((i) => Math.min(timelineFrames.length - 1, i + 1))
+                          }}
+                          disabled={safeTimelineFrameIdx >= timelineFrames.length - 1}
+                          className="p-1.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Ostatni krok sesji"
+                          onClick={() => {
+                            setTimelinePlaying(false)
+                            setTimelineFrameIndex(timelineFrames.length - 1)
+                          }}
+                          disabled={safeTimelineFrameIdx >= timelineFrames.length - 1}
+                          className="p-1.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                        >
+                          <SkipForward className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <input
+                        type="range"
+                        aria-label="Suwak kroków osi czasu sesji"
+                        min={0}
+                        max={Math.max(0, timelineFrames.length - 1)}
+                        value={safeTimelineFrameIdx}
+                        onChange={(e) => {
+                          setTimelinePlaying(false)
+                          setTimelineFrameIndex(Number(e.target.value))
+                        }}
+                        className="flex-1 min-w-[160px] accent-blue-600 cursor-pointer"
+                      />
+
+                      <span className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        Krok {safeTimelineFrameIdx + 1}/{timelineFrames.length} · +{currentTimelineFrame.elapsedMs} ms ·{' '}
+                        {formatTimestamp(currentTimelineFrame.ts)}
+                      </span>
+                    </div>
+
+                    {/* Current Step Summary & Reconstructed Memory Mutations */}
+                    <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          {FRAME_KIND_LABEL[currentTimelineFrame.kind]} · aktor: {currentTimelineFrame.actor}
+                          {currentTimelineFrame.tool ? ` · narzędzie: ${currentTimelineFrame.tool}` : ''} · pamięć w kroku:{' '}
+                          {currentTimelineFrame.memorySnapshot.filter((m) => m.changeKind !== 'deleted').length} kluczy
+                        </p>
+                        <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                          {currentTimelineFrame.title}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {currentTimelineFrame.traceId && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectFromSearch(`trace:${currentTimelineFrame.traceId}`, 'trace')}
+                            className="px-2 py-1 text-[11px] font-mono rounded border border-slate-300 dark:border-slate-700 hover:border-blue-500 whitespace-nowrap cursor-pointer"
+                          >
+                            Ślad: {currentTimelineFrame.traceId}
+                          </button>
+                        )}
+                        {changedStepMemories.map((mem) => {
+                          const memTagsStr = Array.isArray(mem.tags) ? mem.tags.join(', ') : ''
+                          return (
+                            <button
+                              key={mem.key}
+                              type="button"
+                              onClick={() => {
+                                if (mem.changeKind !== 'deleted') {
+                                  handleSelectFromSearch(`memory:${mem.key}`, 'memory')
+                                }
+                              }}
+                              className={`px-2 py-1 text-[11px] font-mono rounded border whitespace-nowrap cursor-pointer ${
+                                mem.changeKind === 'deleted'
+                                  ? 'border-red-300 dark:border-red-800 text-red-700 dark:text-red-300'
+                                  : 'border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500'
+                              }`}
+                              title={memTagsStr ? `Tagi: ${memTagsStr}` : mem.valuePreview}
+                            >
+                              {mem.changeKind === 'deleted' ? 'USUNIĘTO' : 'ZAPISANO'}: {mem.key}
+                              {memTagsStr ? ` (${memTagsStr})` : ''}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-slate-500">Wybrana sesja nie zawiera jeszcze klatek wykonania.</p>
+                )}
+              </div>
+            )
+          ) : (
+            /* Global Graph Chronological Scrubber */
+            <div className="space-y-2.5">
+              {globalChronoTimestamps.length === 0 ? (
+                <p className="text-slate-500">Brak znaczników czasu w węzłach grafu do filtrowania chronologicznego.</p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      type="range"
+                      aria-label="Globalny suwak osi czasu całego grafu"
+                      min={0}
+                      max={Math.max(0, globalChronoTimestamps.length - 1)}
+                      value={safeGlobalCutoffIdx}
+                      onChange={(e) => setGlobalCutoffIdx(Number(e.target.value))}
+                      className="flex-1 min-w-[180px] accent-blue-600 cursor-pointer"
+                    />
+                    <span className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      Punkt {safeGlobalCutoffIdx + 1}/{globalChronoTimestamps.length} · do{' '}
+                      {formatTimestamp(activeTimelineCutoffIso)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>
+                      Zakres historii: {formatTimestamp(globalChronoTimestamps[0] ?? null)} →{' '}
+                      {formatTimestamp(globalChronoTimestamps[globalChronoTimestamps.length - 1] ?? null)}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => applyGlobalQuickWindow(1)}
+                        className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                      >
+                        Sprzed 1h
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyGlobalQuickWindow(24)}
+                        className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                      >
+                        Sprzed 24h
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyGlobalQuickWindow(24 * 7)}
+                        className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                      >
+                        Sprzed 7d
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyGlobalQuickWindow(null)}
+                        className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                      >
+                        Teraz (pełny graf)
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {error && (
         <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
@@ -603,6 +1435,8 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
               {filteredSearchHits.map((hit) => {
                 const isSelected = hit.ref === selectedRef
+                const hitMatchedFields = Array.isArray(hit.matchedFields) ? hit.matchedFields.join(', ') : ''
+                const hitTags = Array.isArray(hit.tags) ? hit.tags.join(', ') : ''
                 return (
                   <div
                     key={hit.ref}
@@ -623,7 +1457,7 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: KIND_COLOR[hit.kind] }}
                           />
-                          <span className="text-[10px] font-mono uppercase tracking-wide text-slate-500">
+                          <span className="text-[10px] font-mono text-slate-500">
                             {KIND_LABEL[hit.kind]}
                           </span>
                           <span className="font-mono font-semibold text-blue-600 dark:text-blue-400 group-hover:underline break-all">
@@ -643,12 +1477,13 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
                     )}
 
                     <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono text-slate-500">
-                      <span>pola: {hit.matchedFields.join(', ')}</span>
+                      <span>pola: {hitMatchedFields || '—'}</span>
+                      {hitTags && <span>· tagi: {hitTags}</span>}
                       <span>· powiązania: {hit.degree}</span>
                       <span>· {formatTimestamp(hit.updatedAt)}</span>
                     </div>
 
-                    {hit.neighbors.length > 0 && (
+                    {Array.isArray(hit.neighbors) && hit.neighbors.length > 0 && (
                       <div className="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap gap-1.5">
                         {hit.neighbors.slice(0, 4).map((neighbor, idx) => (
                           <button
@@ -793,7 +1628,12 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
               <h2 className="text-sm font-semibold">
                 {diagramMode === 'facts-skills'
                   ? 'Diagram połączeń: Fakty ↔ Skille (D3.js)'
-                  : `Mapa proweniencji (${allNodes.length} węzłów · ${edges.length} relacji)`}
+                  : `Mapa proweniencji (${visibleNodes.length} z ${allNodes.length} węzłów · ${visibleEdges.length} relacji)`}
+                {timelineMode && (
+                  <span className="ml-2 text-xs font-mono font-normal text-amber-600 dark:text-amber-400">
+                    · Timeline Mode
+                  </span>
+                )}
                 {searchResult && matchedRefSet.size > 0 && (
                   <span className="ml-2 text-xs font-mono font-normal text-amber-600 dark:text-amber-400">
                     · {matchedRefSet.size} trafień
@@ -851,14 +1691,14 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
           ) : (
             <D3FactSkillGraph
               nodes={visibleNodes}
-              edges={edges}
+              edges={visibleEdges}
               mode={diagramMode}
               selectedRef={selectedRef}
               onSelectRef={setSelectedRef}
-              matchedRefSet={matchedRefSet}
-              matchedClusterRefSet={matchedClusterRefSet}
+              matchedRefSet={effectiveMatchedRefSet}
+              matchedClusterRefSet={effectiveClusterRefSet}
               matchedEdgeIdSet={matchedEdgeIdSet}
-              searchActive={searchResult !== null}
+              searchActive={searchResult !== null || (timelineMode && effectiveMatchedRefSet.size > 0)}
               kindColors={KIND_COLOR}
             />
           )}
@@ -886,21 +1726,50 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 break-words">
                   {renderHighlightedText(selectedNode.subtitle, activeHighlightTerms)}
                 </p>
+                <p className="text-[11px] font-mono tabular-nums text-slate-500 mt-1">
+                  Aktualizacja: {formatTimestamp(selectedNode.updatedAt)}
+                </p>
+
                 {selectedSearchHit && (
                   <div className="mt-2.5 p-2.5 rounded-md bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-900/60 text-xs space-y-1">
                     <p className="text-[10px] font-mono text-amber-800 dark:text-amber-300">
-                      Dopasowanie pełnotekstowe · pola: {selectedSearchHit.matchedFields.join(', ')} · score {selectedSearchHit.score}
+                      Dopasowanie pełnotekstowe · pola:{' '}
+                      {Array.isArray(selectedSearchHit.matchedFields)
+                        ? selectedSearchHit.matchedFields.join(', ')
+                        : '—'}{' '}
+                      · score {selectedSearchHit.score}
                     </p>
                     <p className="text-slate-800 dark:text-slate-200 break-words">
                       {renderHighlightedText(selectedSearchHit.excerpt, activeHighlightTerms)}
                     </p>
                   </div>
                 )}
+
+                {timelineMode && timelineScope === 'session' && selectedTimelineMemoryEntry && (
+                  <div className="mt-2.5 p-2.5 rounded-md bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/60 text-xs space-y-1">
+                    <p className="text-[10px] font-mono text-amber-800 dark:text-amber-300">
+                      Stan w kroku #{safeTimelineFrameIdx + 1} (Timeline Mode ·{' '}
+                      {selectedTimelineMemoryEntry.source === 'trace_mutation' ? 'mutacja w sesji' : 'magazyn trwały'})
+                    </p>
+                    <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words font-mono text-[11px]">
+                      {selectedTimelineMemoryEntry.valuePreview}
+                    </p>
+                    {selectedTimelineMemTagsText && (
+                      <p className="text-[10px] font-mono text-slate-500">
+                        Tagi w kroku: {selectedTimelineMemTagsText}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {selectedMemoryRecord && (
                   <div className="mt-2.5 p-2.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                    <p className="text-[10px] font-mono text-slate-500">Pełna treść faktu:</p>
+                    <p className="text-[10px] font-mono text-slate-500">Pełna treść faktu (magazyn bieżący):</p>
                     <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">
                       {renderHighlightedText(selectedMemoryRecord.value, activeHighlightTerms)}
+                    </p>
+                    <p className="text-[10px] font-mono text-slate-500 pt-1">
+                      Tagi: {selectedMemTagsText || 'brak'} · Autorzy: {selectedMemAuthorsText || '—'}
                     </p>
                   </div>
                 )}
@@ -909,7 +1778,11 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
               <div className="space-y-2">
                 <h4 className="text-xs font-semibold">Połączone krawędzie ({connectedEdges.length})</h4>
                 {connectedEdges.length === 0 ? (
-                  <p className="text-xs text-slate-500">Ten węzeł nie ma jeszcze jawnych krawędzi relacji.</p>
+                  <p className="text-xs text-slate-500">
+                    {timelineMode
+                      ? 'Brak krawędzi dla tego węzła w wybranym punkcie osi czasu.'
+                      : 'Ten węzeł nie ma jeszcze jawnych krawędzi relacji.'}
+                  </p>
                 ) : (
                   <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md text-xs">
                     {connectedEdges.map((edge) => {
@@ -967,49 +1840,54 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">
             Współdzielone notatki pamięci trwałej (
-            {searchQuery.trim() ? `${filteredMemories.length} z ${memories.length}` : memories.length})
+            {searchQuery.trim() || timelineMode ? `${filteredMemories.length} z ${memories.length}` : memories.length})
           </h2>
-          {searchQuery.trim() && (
-            <span className="text-[11px] font-mono text-slate-500">
-              Filtr aktywny: „{searchQuery.trim()}”
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-500">
+            {timelineMode && activeTimelineCutoffIso && (
+              <span>Oś czasu: do {formatTimestamp(activeTimelineCutoffIso)}</span>
+            )}
+            {searchQuery.trim() && <span>Filtr frazy: „{searchQuery.trim()}”</span>}
+          </div>
         </div>
         <div className="divide-y divide-slate-200 dark:divide-slate-800">
           {filteredMemories.length === 0 ? (
             <div className="p-6 text-xs text-slate-500">
-              {searchQuery.trim()
-                ? 'Brak notatek pamięci pasujących do wyszukiwanej frazy.'
+              {searchQuery.trim() || timelineMode
+                ? 'Brak notatek pamięci pasujących do wybranego filtra lub punktu osi czasu.'
                 : 'Brak zapisanych notatek pamięci.'}
             </div>
           ) : (
-            filteredMemories.map((m) => (
-              <div key={m.key} className="px-5 py-3.5 flex items-start justify-between gap-4">
-                <div className="space-y-1 min-w-0">
+            filteredMemories.map((mem) => {
+              const tagsText = Array.isArray(mem.tags) ? mem.tags.join(', ') : ''
+              const authorsText = Array.isArray(mem.authors) ? mem.authors.join(', ') : ''
+              return (
+                <div key={mem.key} className="px-5 py-3.5 flex items-start justify-between gap-4">
+                  <div className="space-y-1 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRef(`memory:${mem.key}`)}
+                      className="text-xs font-semibold font-mono text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      {renderHighlightedText(mem.key, activeHighlightTerms)}
+                    </button>
+                    <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">
+                      {renderHighlightedText(mem.value, activeHighlightTerms)}
+                    </p>
+                    <p className="text-[11px] text-slate-500 font-mono tabular-nums">
+                      Tagi: {tagsText || 'brak'} · Autorzy: {authorsText || '—'} · {formatTimestamp(mem.updatedAt)}
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedRef(`memory:${m.key}`)}
-                    className="text-xs font-semibold font-mono text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    aria-label={`Usuń notatkę ${mem.key}`}
+                    onClick={() => handleDeleteMemory(mem.key)}
+                    className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
                   >
-                    {renderHighlightedText(m.key, activeHighlightTerms)}
+                    <Trash2 className="w-4 h-4" />
                   </button>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">
-                    {renderHighlightedText(m.value, activeHighlightTerms)}
-                  </p>
-                  <p className="text-[11px] text-slate-500 font-mono">
-                    Tagi: {(Array.isArray(m.tags) ? m.tags : []).join(', ') || 'brak'} · Autorzy: {(Array.isArray(m.authors) ? m.authors : []).join(', ') || '—'} · {formatTimestamp(m.updatedAt)}
-                  </p>
                 </div>
-                <button
-                  type="button"
-                  aria-label={`Usuń notatkę ${m.key}`}
-                  onClick={() => handleDeleteMemory(m.key)}
-                  className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))
+              )
+            })
           )}
         </div>
       </section>

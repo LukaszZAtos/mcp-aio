@@ -3398,6 +3398,172 @@ export async function createMcpAioApp(
     }
   })
 
+  // --- Isolated Security Sandboxes ---
+  app.get('/api/sandboxes', requireScope('traces:read'), async (req, res) => {
+    try {
+      const sandboxId = typeof req.query.sandboxId === 'string' ? req.query.sandboxId : undefined
+      const limitRaw = Number.parseInt(String(req.query.limit ?? '50'), 10)
+      const limit = Number.isFinite(limitRaw) ? limitRaw : 50
+      const sandboxes = stores.sandboxes.list()
+      const executions = stores.sandboxes.listExecutions(sandboxId, limit)
+      sendRedactedJson(res, 200, {
+        sandboxes,
+        executions,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/sandboxes', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(2).max(80),
+      description: z.string().max(300).optional(),
+      profile: z.enum(['strict', 'standard']).default('strict'),
+      networkPolicy: z.enum(['isolated', 'loopback-only']).default('isolated'),
+      scrubHostEnv: z.boolean().default(true),
+      allowedBinaries: z.array(z.string().min(1).max(60)).max(40).optional(),
+      customEnv: z.record(z.string().max(64), z.string().max(500)).optional(),
+      maxTimeoutMs: z.number().int().min(500).max(120_000).default(15_000),
+      maxMemoryMb: z.number().int().min(32).max(2048).default(256),
+      maxOutputChars: z.number().int().min(1000).max(100_000).default(24_000),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa konfiguracja sandboxa.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const sandbox = await stores.sandboxes.create({
+        ...parsed.data,
+        createdBy: caller.label,
+      })
+      hub.publish('sandboxes_updated', { action: 'created', sandboxId: sandbox.id })
+      sendRedactedJson(res, 201, { sandbox })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/sandboxes/:id', requireScope('traces:read'), async (req, res) => {
+    try {
+      const sandbox = stores.sandboxes.get(req.params.id!)
+      if (!sandbox) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono sandboxa.' })
+        return
+      }
+      const files = await stores.sandboxes.listFiles(sandbox.id)
+      const executions = stores.sandboxes.listExecutions(sandbox.id, 60)
+      sendRedactedJson(res, 200, {
+        sandbox,
+        files,
+        executions,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/sandboxes/:id/run', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      mode: z.enum(['program-args', 'js-vm', 'guarded-shell']).default('program-args'),
+      program: z.string().max(80).optional(),
+      args: z.array(z.string().max(2000)).max(64).optional(),
+      command: z.string().max(4000).optional(),
+      code: z.string().max(20_000).optional(),
+      contextData: z.record(z.string(), z.unknown()).optional(),
+      cwd: z.string().max(200).optional().default('.'),
+      stdin: z.string().max(20_000).optional(),
+      timeoutMs: z.number().int().min(50).max(120_000).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry uruchomienia w sandboxie.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const execution = await stores.sandboxes.execute(req.params.id!, {
+        ...parsed.data,
+        actor: caller.label,
+      })
+      const files = await stores.sandboxes.listFiles(req.params.id!).catch(() => [])
+      hub.publish('sandboxes_updated', {
+        action: 'executed',
+        sandboxId: req.params.id!,
+        executionId: execution.id,
+        status: execution.status,
+      })
+      sendRedactedJson(res, 200, { execution, files })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/sandboxes/:id/files', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      path: z.string().min(1).max(240),
+      content: z.string().max(500_000),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Podaj ścieżkę i zawartość pliku.' })
+      return
+    }
+    try {
+      const file = await stores.sandboxes.writeFileInSandbox(req.params.id!, parsed.data.path, parsed.data.content)
+      const files = await stores.sandboxes.listFiles(req.params.id!)
+      hub.publish('sandboxes_updated', { action: 'file_written', sandboxId: req.params.id!, path: file.path })
+      sendRedactedJson(res, 201, { file, files })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/sandboxes/:id/files/read', requireScope('traces:read'), async (req, res) => {
+    const relPath = typeof req.query.path === 'string' ? req.query.path : ''
+    if (!relPath) {
+      sendRedactedJson(res, 400, { error: 'Podaj parametr ścieżki "?path=...".' })
+      return
+    }
+    try {
+      const file = await stores.sandboxes.readFileInSandbox(req.params.id!, relPath)
+      sendRedactedJson(res, 200, { file })
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/sandboxes/:id/reset', requireScope('admin'), async (req, res) => {
+    try {
+      const sandbox = await stores.sandboxes.resetSandbox(req.params.id!)
+      const files = await stores.sandboxes.listFiles(sandbox.id)
+      hub.publish('sandboxes_updated', { action: 'reset', sandboxId: sandbox.id })
+      sendRedactedJson(res, 200, { sandbox, files })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/sandboxes/:id', requireScope('admin'), async (req, res) => {
+    try {
+      if (req.params.id === 'sbx-default-strict') {
+        const sandbox = await stores.sandboxes.resetSandbox(req.params.id)
+        hub.publish('sandboxes_updated', { action: 'reset', sandboxId: sandbox.id })
+        sendRedactedJson(res, 200, { destroyed: false, resetDefault: true, sandbox })
+        return
+      }
+      const destroyed = await stores.sandboxes.destroySandbox(req.params.id!)
+      if (destroyed) {
+        hub.publish('sandboxes_updated', { action: 'destroyed', sandboxId: req.params.id! })
+      }
+      sendRedactedJson(res, destroyed ? 200 : 404, { destroyed })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'Nieznany endpoint API.' })
   })

@@ -6,6 +6,7 @@ import {
   Copy,
   Database,
   History,
+  Network,
   Pause,
   Play,
   RefreshCw,
@@ -221,6 +222,16 @@ export function AgentTimelineDebuggerView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {detail && (
+              <button
+                type="button"
+                onClick={() => onNavigate('graph', detail.sessionId)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+              >
+                <Network className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                Graf Pamięci (Timeline)
+              </button>
+            )}
             {detail?.run && (
               <button
                 type="button"
@@ -569,42 +580,45 @@ export function AgentTimelineDebuggerView({
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[520px] overflow-y-auto">
-                    {filteredMemorySnapshot.map((mem) => (
-                      <div
-                        key={mem.key}
-                        className={`p-4 space-y-1.5 text-xs ${
-                          mem.changedInCurrentStep
-                            ? mem.changeKind === 'deleted'
-                              ? 'bg-red-50/60 dark:bg-red-950/30'
-                              : 'bg-emerald-50/60 dark:bg-emerald-950/30'
-                            : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 break-all">
-                            {mem.key}
-                          </span>
-                          {mem.changedInCurrentStep && (
-                            <span
-                              className={`font-mono text-[11px] font-semibold shrink-0 ${
-                                mem.changeKind === 'deleted'
-                                  ? 'text-red-600 dark:text-red-400'
-                                  : 'text-emerald-600 dark:text-emerald-400'
-                              }`}
-                            >
-                              {mem.changeKind === 'deleted' ? 'USUNIĘTO TERAZ' : 'ZAPISANO TERAZ'}
+                    {filteredMemorySnapshot.map((mem) => {
+                      const tagsText = Array.isArray(mem.tags) ? mem.tags.join(', ') : ''
+                      return (
+                        <div
+                          key={mem.key}
+                          className={`p-4 space-y-1.5 text-xs ${
+                            mem.changedInCurrentStep
+                              ? mem.changeKind === 'deleted'
+                                ? 'bg-red-50/60 dark:bg-red-950/30'
+                                : 'bg-emerald-50/60 dark:bg-emerald-950/30'
+                              : ''
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 break-all">
+                              {mem.key}
                             </span>
-                          )}
+                            {mem.changedInCurrentStep && (
+                              <span
+                                className={`font-mono text-[11px] font-semibold shrink-0 ${
+                                  mem.changeKind === 'deleted'
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : 'text-emerald-600 dark:text-emerald-400'
+                                }`}
+                              >
+                                {mem.changeKind === 'deleted' ? 'USUNIĘTO TERAZ' : 'ZAPISANO TERAZ'}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-slate-600 dark:text-slate-300 whitespace-pre-wrap break-words font-mono text-[11px]">
+                            {mem.valuePreview}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                            Źródło: {mem.source === 'trace_mutation' ? 'mutacja w sesji' : 'magazyn trwały'}
+                            {tagsText ? ` · Tagi: ${tagsText}` : ''}
+                          </p>
                         </div>
-                        <p className="text-slate-600 dark:text-slate-300 whitespace-pre-wrap break-words font-mono text-[11px]">
-                          {mem.valuePreview}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                          Źródło: {mem.source === 'trace_mutation' ? 'mutacja w sesji' : 'magazyn trwały'}
-                          {Array.isArray(mem.tags) && mem.tags.length > 0 ? ` · Tagi: ${mem.tags.join(', ')}` : ''}
-                        </p>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </section>

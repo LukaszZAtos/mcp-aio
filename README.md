@@ -63,7 +63,7 @@ Platforma łączy trzy ścieżki dostępu na jednym wspólnym, atomowym magazyni
 
 ---
 
-## 2. Kluczowe moduły platformy (21 sekcji operacyjnych)
+### 2. Kluczowe moduły platformy (22 sekcje operacyjne)
 
 1. **Przegląd (`OverviewView`)** — metryki środowiska w czasie rzeczywistym, aktywne procesy, oczekujące wnioski o zatwierdzenie, otwarte zadania i gotowe snippety podłączenia MCP.
 2. **Poligon i Runner (`DojoRunsView`)** — uruchamianie jednoagentowych zadań z przypiętą wersją skilla (`v1`, `v2`…), wyborem grup narzędzi MCP, limitem kroków i budżetem tokenów, ochroną przed duplikatami (`idempotencyKey`), banerem automatycznych punktów kontrolnych Ed25519 oraz bezpośrednim Testerem Narzędzi MCP.
@@ -71,33 +71,34 @@ Platforma łączy trzy ścieżki dostępu na jednym wspólnym, atomowym magazyni
    - wykrywanie duplikatów wywołań z identycznymi argumentami, pętli błędów (`retry_loop`), wąskich gardeł latencji oraz powtarzalnych n-gramów wywołań narzędzi między sesjami;
    - jednoklikowe wydzielanie powtarzalnych sekwencji do nowego lub zrefaktoryzowanego pliku `SKILL.md` z automatycznym powiązaniem w Grafie Pamięci;
    - nakładka **Estymatora Kosztów Zadania** wyliczająca przed uruchomieniem zapotrzebowanie na tokeny i koszt USD w trzech wariantach (`Oczekiwany p50`, `Konserwatywny p90`, `Sufit maxSteps`) oraz porównująca stawki 6 modeli AI.
-4. **Współpraca Agentów na Żywo (`AgentCollaborationView`)** — współdzielona sesja serwerowa dwóch wyspecjalizowanych agentów (**Agent Alpha** i **Agent Beta**), wymieniających rozumowanie, wywołania narzędzi MCP oraz wpisy w pamięci roboczej, z obsługą Bramki Zgód i wskazówek operatora wstrzykiwanych w trakcie trwania sesji.
-5. **Agent Timeline Debugger (`AgentTimelineDebuggerView`)** — poklatkowy debugger osi czasu dowolnej sesji lub uruchomienia; pozwala przewijać klatki wykonania (`<input type="range">` oraz auto-odtwarzanie), rekonstruując dokładny stan pamięci roboczej (`memorySnapshot` z oznaczeniem kluczy dodanych/usuniętych w danym kroku), historię wyjść narzędzi oraz powiązane raporty refleksji.
+4. **Współpraca Agentów na Żywo (`AgentCollaborationView`)** — współdzielona sesja serwerowa dwóch wyspecjalizowanych agentów (**Agent Alpha** i **Agent Beta**), wymieniających rozumowanie, wywołania narzędzi MCP oraz wpisy w pamięci roboczej, z obsługą Bramki Zgód i wskazówkami operatora wstrzykiwanych w trakcie trwania sesji.
+5. **Agent Timeline Debugger (`AgentTimelineDebuggerView`)** — poklatkowy debugger osi czasu dowolnej sesji lub uruchomienia; pozwala przewijać klatki wykonania (`<input type="range">` oraz auto-odtwarzanie), rekonstruując dokładny stan pamięci roboczej (`memorySnapshot` z oznaczeniem kluczy dodanych/usuniętych w danym kroku), historię wyjść narzędzi oraz powiązane raporty refleksji, z bezpośrednim przejściem do widoku **Timeline Mode** w Grafie Pamięci.
 6. **Mapa Ciepła Wydajności D3.js (`PerformanceHeatmapView`)** — macierzowa wizualizacja **D3.js** (`scaleBand`, `scaleLinear`, ciągłe interpolatory barw) agregująca latencje (`avg`, `p50`, `p95`, `max`), wskaźniki błędów oraz złożony **Indeks Hotspotu** w przekroju skilli agentowych i 5 etapów przepływu logiki (`Orientacja`, `Pamięć i Graf`, `Eksploracja I/O`, `Wykonanie i Mutacje`, `Nadzór i Ewolucja`) lub konkretnych narzędzi MCP, z bocznym inspektorem dowodowym śladów.
 7. **Batch Runner (`BatchRunnerView`)** — kolejkowanie wielu zadań agentowych powiązanych acyklicznym grafem zależności (DAG), walidacja cykli (algorytm Kahna), równoległe wykonywanie fal (`waves`) z kontrolą współbieżności oraz przekazywanie wyników zadań nadrzędnych przez szablony `{{task.<key>.output}}`.
 8. **Bramka Zgód i Symulator Reguł What-If (`ApprovalsPoliciesView`)**:
    - kolejka wniosków o jednorazowe zatwierdzenie operacji wysokiego ryzyka z weryfikacją kryptograficzną parametrów;
    - **Symulator Reguł (What-If)** pozwalający testować hipotetyczne zmiany reguł (`allow`, `require_approval`, `deny`) na scenariuszach testowych oraz przeprowadzać backtest na historycznych śladach MCP bez modyfikowania aktywnej polityki produkcyjnej, z opcją wdrożenia przetestowanego draftu jednym kliknięciem.
-9. **Skille i Ewaluacje + Wyszukiwanie Wektorowe (`SkillsEvalsView`)**:
+9. **Bezpieczne Sandboxy Wykonawcze (`SecureSandboxesView`)** — izolowane klatki wykonawcze (`strict` / `standard`, polityka sieciowa `isolated` / `loopback-only`) z separacją programu od tablicy argumentów (`shell: false`), bezstanowym silnikiem JavaScript **V8 `node:vm` Zero-I/O**, automatycznym czyszczeniem sekretów ze zmiennych środowiskowych (`scrubHostEnv`), inspektorem plików kwarantanny ze skrótami SHA-256 oraz pełnym rejestrem audytowym wykonań.
+10. **Skille i Ewaluacje + Wyszukiwanie Wektorowe (`SkillsEvalsView`)**:
    - wersjonowane procedury `SKILL.md` z porównywarką zmian linii (LCS diff), audytowalnym rollbackiem oraz importem z zewnętrznych repozytoriów;
    - **Semantyczna wyszukiwarka skilli** oparta na podobieństwie cosinusowym wektorów (`gemini-embedding-2` lub deterministyczny lokalny silnik wektorowy z analizą pojęć i n-gramów znakowych);
    - deterministyczne zestawy ewaluacyjne (`EvalSuite`) weryfikujące asercje (`tool_called`, `no_tool_errors`, `output_contains`, `file_exists`, `max_tokens`).
-10. **Health Dashboard (`AgentHealthView`)** — 30-dniowa analityka kondycji poszczególnych agentów: współczynnik powodzenia, częstotliwość błędów, latencja p95 oraz statystyki wykorzystania skilli.
-11. **Refleksja i Ślady (`ReflectionsTracesView`)** — analiza strukturalna sesji z rygorystycznym rozdzieleniem surowych dowodów (`evidence`), obserwacji i hipotezy przyczynowej (`rootCauseHypothesis`) oraz zatwierdzaniem proponowanych łatek skilli.
-12. **Graf Pamięci (`GraphMemoryView`)** — relacyjny graf wiedzy łączący notatki pamięci, skille, ślady wykonania, sesje, zadania i ewaluacje wraz z wyszukiwarką pełnotekstową i semantyczną.
-13. **Dostawcy AI (`InferenceProvidersView`)** — konfiguracja i testowanie połączeń z modelami Gemini, OpenAI, Anthropic, OpenRouter, Nous Research, UnoRouter, Mistral, DeepSeek, Groq, xAI oraz lokalnym Ollama / vLLM.
-14. **Workflows i RAG (`WorkflowsRagView`)** — lokalny hybrydowy indeks RAG po kodzie projektu (z wykluczeniem plików `.env` i sekretów, zwracający cytowania z numerami linii) oraz wielokrokowe przepływy łączące narzędzia MCP, prompty AI i uruchomienia agentowe.
-15. **Prompty i Procesy (`PromptsProcessesView`)** — studio szablonów promptów udostępnianych natywnie przez protokół MCP (`prompts/list`, `prompts/get`) oraz menedżer nadzorowanych procesów tła z buforem logów.
-16. **Katalog i Mostek MCP (`McpCatalogBridgeView`)** — pełny rejestr narzędzi i zasobów MCP (`resources/list`) oraz mostek federacyjny łączący zewnętrzne serwery MCP (`Streamable HTTP`, `SSE`, `stdio`) z wstrzykiwaniem poświadczeń z zaszyfrowanego magazynu sekretów.
-17. **Git i Repozytorium (`GitControlView`)** — inspekcja statusu, diffów, historii commitów oraz zarządzanie gałęziami z poziomu UI i narzędzi `git_*`.
-18. **Baza SQLite (`SqliteDatabaseView`)** — wbudowany silnik relacyjnych baz SQLite (`node:sqlite`) z inspektorem schematów, parametryzowanymi zapytaniami i blokadą niebezpiecznych poleceń (`ATTACH DATABASE`, wielokrotne instrukcje).
-19. **Automatyzacje i CDP (`AutomationsBrowserView`)** — harmonogram zadań cyklicznych (`cron_*`), przychodzące webhooki uwierzytelniane tokenem `X-Webhook-Token` oraz interaktywne sesje przeglądarki Chromium przez protokół Chrome DevTools Protocol (`browser_*`).
-20. **Przestrzeń, Zadania i Auto-Snapshoty Ed25519 (`WorkspaceTasksView`)** — bezpieczny eksplorator plików projektu, tablica zadań, dokumenty przekazania zmiany (`handovers`) oraz zakładka **Auto-Snapshotów Ed25519** zapisująca podpisane kryptograficznie punkty kontrolne Grafu Pamięci i Skilli po osiągnięciu kamieni milowych w Dojo (`dojo_run_succeeded`, `eval_suite_passed`, `skill_evolved`, `collab_resolved`), z weryfikacją integralności i bezpiecznym przywracaniem stanu.
-21. **Cloudflare Pages oraz Dostęp i Sekrety (`CloudflarePagesView`, `AccessSecretsView`)** — bezpośrednie wdrożenia Direct Upload na Cloudflare Pages, zarządzanie tokenami dostępowymi `aenv_*` oraz szyfrowany sejf sekretów.
+11. **Health Dashboard (`AgentHealthView`)** — 30-dniowa analityka kondycji poszczególnych agentów: współczynnik powodzenia, częstotliwość błędów, latencja p95 oraz statystyki wykorzystania skilli.
+12. **Refleksja i Ślady (`ReflectionsTracesView`)** — analiza strukturalna sesji z rygorystycznym rozdzieleniem surowych dowodów (`evidence`), obserwacji i hipotezy przyczynowej (`rootCauseHypothesis`) oraz zatwierdzaniem proponowanych łatek skilli.
+13. **Graf Pamięci z Trybem Osi Czasu (`GraphMemoryView`)** — relacyjny graf wiedzy D3.js łączący notatki pamięci, skille, ślady wykonania, sesje, zadania i ewaluacje wraz z wyszukiwarką pełnotekstową oraz przełącznikiem **Timeline Mode** zintegrowanym z `AgentTimelineDebuggerView` (umożliwiającym poklatkowe filtrowanie węzłów i krawędzi grafu według wybranej sesji debuggera lub globalnej osi czasu).
+14. **Dostawcy AI (`InferenceProvidersView`)** — konfiguracja i testowanie połączeń z modelami Gemini, OpenAI, Anthropic, OpenRouter, Nous Research, UnoRouter, Mistral, DeepSeek, Groq, xAI oraz lokalnym Ollama / vLLM.
+15. **Workflows i RAG (`WorkflowsRagView`)** — lokalny hybrydowy indeks RAG po kodzie projektu (z wykluczeniem plików `.env` i sekretów, zwracający cytowania z numerami linii) oraz wielokrokowe przepływy łączące narzędzia MCP, prompty AI i uruchomienia agentowe.
+16. **Prompty i Procesy (`PromptsProcessesView`)** — studio szablonów promptów udostępnianych natywnie przez protokół MCP (`prompts/list`, `prompts/get`) oraz menedżer nadzorowanych procesów tła z buforem logów.
+17. **Katalog i Mostek MCP (`McpCatalogBridgeView`)** — pełny rejestr narzędzi i zasobów MCP (`resources/list`) oraz mostek federacyjny łączący zewnętrzne serwery MCP (`Streamable HTTP`, `SSE`, `stdio`) z wstrzykiwaniem poświadczeń z zaszyfrowanego magazynu sekretów.
+18. **Git i Repozytorium (`GitControlView`)** — inspekcja statusu, diffów, historii commitów oraz zarządzanie gałęziami z poziomu UI i narzędzi `git_*`.
+19. **Baza SQLite (`SqliteDatabaseView`)** — wbudowany silnik relacyjnych baz SQLite (`node:sqlite`) z inspektorem schematów, parametryzowanymi zapytaniami i blokadą niebezpiecznych poleceń (`ATTACH DATABASE`, wielokrotne instrukcje).
+20. **Automatyzacje i CDP (`AutomationsBrowserView`)** — harmonogram zadań cyklicznych (`cron_*`), przychodzące webhooki uwierzytelniane tokenem `X-Webhook-Token` oraz interaktywne sesje przeglądarki Chromium przez protokół Chrome DevTools Protocol (`browser_*`).
+21. **Przestrzeń, Zadania i Auto-Snapshoty Ed25519 (`WorkspaceTasksView`)** — bezpieczny eksplorator plików projektu, tablica zadań, dokumenty przekazania zmiany (`handovers`) oraz zakładka **Auto-Snapshotów Ed25519** zapisująca podpisane kryptograficznie punkty kontrolne Grafu Pamięci i Skilli po osiągnięciu kamieni milowych w Dojo (`dojo_run_succeeded`, `eval_suite_passed`, `skill_evolved`, `collab_resolved`), z weryfikacją integralności i bezpiecznym przywracaniem stanu.
+22. **Cloudflare Pages oraz Dostęp i Sekrety (`CloudflarePagesView`, `AccessSecretsView`)** — bezpośrednie wdrożenia Direct Upload na Cloudflare Pages, zarządzanie tokenami dostępowymi `aenv_*` oraz szyfrowany sejf sekretów.
 
 ---
 
-## 3. Katalog narzędzi MCP (ponad 125 narzędzi w 26 grupach)
+## 3. Katalog narzędzi MCP (ponad 130 narzędzi w 26 grupach)
 
 Serwer rejestruje kompletny zestaw narzędzi MCP pogrupowanych domenowo:
 
@@ -109,7 +110,7 @@ Serwer rejestruje kompletny zestaw narzędzi MCP pogrupowanych domenowo:
 | `graph` | `graph_link`, `graph_unlink`, `graph_neighbors`, `graph_Export`, `knowledge_context` | Graf powiązań między artefaktami wiedzy i śladami wykonania |
 | `skills` | `skill_list`, `skill_read`, `skill_save`, `skill_diff`, `skill_rollback`, `skill_semantic_search` | Wersjonowane procedury `SKILL.md` oraz wyszukiwanie wektorowe po intencji |
 | `files` | `workspace_list`, `workspace_read`, `workspace_write`, `workspace_search`, `workspace_replace` | Operacje na plikach projektu z ochroną przed wyjściem poza katalog (`PathError`) |
-| `sandbox` | `sandbox_exec`, `sandbox_list`, `sandbox_read`, `sandbox_write`, `sandbox_reset` | Izolowana przestrzeń tymczasowa i uruchamianie poleceń z limitami czasu i wyjścia |
+| `sandbox` | `sandbox_create`, `sandbox_list`, `sandbox_run`, `sandbox_vm_eval`, `sandbox_destroy`, `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Izolowane klatki wykonawcze (`shell: false` argv, V8 `node:vm` Zero-I/O, czyszczenie env i blokada sieci) |
 | `git` | `git_status`, `git_diff`, `git_log`, `git_branch`, `git_commit`, `git_init` | Kontrola wersji repozytorium bez podatności na wstrzyknięcia powłoki (`execFile`) |
 | `database` | `db_list`, `db_schema`, `db_query`, `db_execute` | Parametryzowane zapytania i migracje na lokalnych bazach SQLite |
 | `rag` | `rag_index_workspace`, `rag_index_text`, `rag_search`, `rag_list_collections` | Hybrydowe indeksowanie i wyszukiwanie fragmentów kodu z numerami linii |

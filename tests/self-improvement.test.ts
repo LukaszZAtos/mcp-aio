@@ -2961,6 +2961,190 @@ async function runTests(): Promise<void> {
           }
           assert.equal(filteredHeatmap.filterSkill, 'quantum-cache-recovery')
           assert.ok(filteredHeatmap.stageCells.every((c) => c.skillSlug === 'quantum-cache-recovery'))
+
+          // 11l-4: GraphMemoryView Timeline Mode integration with AgentTimelineDebuggerView + Array.isArray(mem.tags) guard
+          const graphForTimelineRes = await fetch(`${base}/api/graph`, { headers: authHeaders })
+          assert.equal(graphForTimelineRes.status, 200)
+          const graphForTimeline = (await graphForTimelineRes.json()) as {
+            nodes: Array<{ ref: string; kind: string; label: string; updatedAt: string }>
+            edges: Array<{ id: string; from: string; to: string; relation: string; createdAt: string }>
+          }
+          assert.ok(Array.isArray(graphForTimeline.nodes))
+          assert.ok(Array.isArray(graphForTimeline.edges))
+          assert.ok(graphForTimeline.nodes.some((n) => n.kind === 'memory' && n.ref.startsWith('memory:')))
+
+          const timelineSessionsForGraphRes = await fetch(`${base}/api/timeline/sessions?limit=50`, {
+            headers: authHeaders,
+          })
+          assert.equal(timelineSessionsForGraphRes.status, 200)
+          const timelineSessionsForGraph = (await timelineSessionsForGraphRes.json()) as {
+            sessions: Array<{ sessionId: string }>
+          }
+          assert.ok(timelineSessionsForGraph.sessions.length > 0)
+          const activeTimelineSessionId = timelineSessionsForGraph.sessions[0]!.sessionId
+
+          const timelineDetailForGraphRes = await fetch(
+            `${base}/api/timeline/sessions/${encodeURIComponent(activeTimelineSessionId)}`,
+            { headers: authHeaders },
+          )
+          assert.equal(timelineDetailForGraphRes.status, 200)
+          const timelineDetailForGraph = (await timelineDetailForGraphRes.json()) as {
+            sessionId: string
+            frames: Array<{
+              index: number
+              ts: string
+              memorySnapshot: Array<{ key: string; tags: unknown; changeKind: string }>
+            }>
+          }
+          assert.equal(timelineDetailForGraph.sessionId, activeTimelineSessionId)
+          assert.ok(timelineDetailForGraph.frames.length > 0)
+          for (const frame of timelineDetailForGraph.frames) {
+            for (const mem of frame.memorySnapshot) {
+              const safeTagsText = Array.isArray(mem.tags) ? mem.tags.join(', ') : ''
+              assert.equal(typeof safeTagsText, 'string')
+            }
+          }
+
+          // 11l-5: Isolated Security Sandboxes (REST API + MCP tools, program/args separation, env scrubbing, V8 node:vm, policy blocks)
+          const listSbxRes = await fetch(`${base}/api/sandboxes`, { headers: authHeaders })
+          assert.equal(listSbxRes.status, 200)
+          const listSbxBody = (await listSbxRes.json()) as {
+            sandboxes: Array<{ id: string; profile: string; networkPolicy: string; scrubHostEnv: boolean }>
+          }
+          assert.ok(listSbxBody.sandboxes.some((s) => s.id === 'sbx-default-strict'))
+
+          const createSbxRes = await fetch(`${base}/api/sandboxes`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'Klatka Testowa Audytu',
+              description: 'Izolowana klatka do weryfikacji separacji argv i node:vm',
+              profile: 'strict',
+              networkPolicy: 'isolated',
+              scrubHostEnv: true,
+              maxMemoryMb: 128,
+              maxTimeoutMs: 10000,
+            }),
+          })
+          assert.equal(createSbxRes.status, 201)
+          const createdSbx = ((await createSbxRes.json()) as { sandbox: { id: string; profile: string } }).sandbox
+          assert.ok(createdSbx.id.startsWith('sbx-'))
+          assert.equal(createdSbx.profile, 'strict')
+
+          // Write a file inside the sandbox cell and read it back with SHA-256 verification
+          const writeSbxFileRes = await fetch(`${base}/api/sandboxes/${createdSbx.id}/files`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              path: 'audit/evidence.json',
+              content: JSON.stringify({ status: 'quarantined', items: [1, 2, 3] }),
+            }),
+          })
+          assert.equal(writeSbxFileRes.status, 201)
+          const writtenFile = ((await writeSbxFileRes.json()) as { file: { path: string; sha256: string } }).file
+          assert.equal(writtenFile.path, 'audit/evidence.json')
+          assert.equal(writtenFile.sha256.length, 64)
+
+          const readSbxFileRes = await fetch(
+            `${base}/api/sandboxes/${createdSbx.id}/files/read?path=${encodeURIComponent('audit/evidence.json')}`,
+            { headers: authHeaders },
+          )
+          assert.equal(readSbxFileRes.status, 200)
+          const readSbxFile = ((await readSbxFileRes.json()) as { file: { content: string; sha256: string } }).file
+          assert.equal(readSbxFile.sha256, writtenFile.sha256)
+          assert.ok(readSbxFile.content.includes('"quarantined"'))
+
+          // Execute separated program + args (node -e ...) and verify host secrets are scrubbed and SANDBOX_ISOLATED=1
+          process.env.TEST_HOST_SECRET_TOKEN = 'super-secret-host-token-value'
+          const runProgRes = await fetch(`${base}/api/sandboxes/${createdSbx.id}/run`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              mode: 'program-args',
+              program: 'node',
+              args: [
+                '-e',
+                'console.log(JSON.stringify({ isolated: process.env.SANDBOX_ISOLATED, leaked: Boolean(process.env.TEST_HOST_SECRET_TOKEN) }))',
+              ],
+            }),
+          })
+          delete process.env.TEST_HOST_SECRET_TOKEN
+          assert.equal(runProgRes.status, 200)
+          const runProgBody = (await runProgRes.json()) as {
+            execution: { status: string; exitCode: number; stdout: string; envScrubbed: boolean }
+          }
+          assert.equal(runProgBody.execution.status, 'succeeded')
+          assert.equal(runProgBody.execution.exitCode, 0)
+          assert.equal(runProgBody.execution.envScrubbed, true)
+          const parsedEnvCheck = JSON.parse(runProgBody.execution.stdout.trim()) as {
+            isolated: string
+            leaked: boolean
+          }
+          assert.equal(parsedEnvCheck.isolated, '1')
+          assert.equal(parsedEnvCheck.leaked, false)
+
+          // Verify path traversal ("..") in args is blocked before process spawn
+          const blockedTraversalRes = await fetch(`${base}/api/sandboxes/${createdSbx.id}/run`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              mode: 'program-args',
+              program: 'cat',
+              args: ['../secrets.json'],
+            }),
+          })
+          assert.equal(blockedTraversalRes.status, 200)
+          const blockedTraversal = (await blockedTraversalRes.json()) as {
+            execution: { status: string; blockedReason: string | null }
+          }
+          assert.equal(blockedTraversal.execution.status, 'blocked')
+          assert.ok(blockedTraversal.execution.blockedReason?.includes('..'))
+
+          // Verify network tool (curl) is blocked under networkPolicy: 'isolated'
+          const blockedNetRes = await fetch(`${base}/api/sandboxes/${createdSbx.id}/run`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              mode: 'program-args',
+              program: 'curl',
+              args: ['https://example.com'],
+            }),
+          })
+          assert.equal(blockedNetRes.status, 200)
+          const blockedNet = (await blockedNetRes.json()) as {
+            execution: { status: string; blockedReason: string | null }
+          }
+          assert.equal(blockedNet.execution.status, 'blocked')
+
+          // Execute isolated zero-I/O node:vm script via MCP tool sandbox_vm_eval
+          const mcpVmRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'sandbox_vm_eval',
+              args: {
+                sandboxId: createdSbx.id,
+                code: 'const nums = input.nums.map((x) => x * 2); console.log("doubled:", nums.join(",")); ({ total: nums.reduce((a, b) => a + b, 0) })',
+                contextData: { nums: [3, 7, 10] },
+              },
+            }),
+          })
+          assert.equal(mcpVmRes.status, 200)
+          const mcpVmBody = (await mcpVmRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpVmBody.isError, false)
+          const parsedVmOut = JSON.parse(mcpVmBody.output) as {
+            execution: { status: string; stdout: string; returnValue: string }
+          }
+          assert.equal(parsedVmOut.execution.status, 'succeeded')
+          assert.ok(parsedVmOut.execution.stdout.includes('doubled: 6,14,20'))
+          assert.ok(parsedVmOut.execution.returnValue.includes('"total": 40'))
+
+          // Destroy temporary sandbox cell
+          const destroySbxRes = await fetch(`${base}/api/sandboxes/${createdSbx.id}`, {
+            method: 'DELETE',
+            headers: authHeaders,
+          })
+          assert.equal(destroySbxRes.status, 200)
         }
       } finally {
         await stopBackground()

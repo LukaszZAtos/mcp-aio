@@ -41,6 +41,7 @@ export interface RealtimeEvent {
     | 'profiler_updated'
     | 'collab_updated'
     | 'snapshot_created'
+    | 'sandboxes_updated'
     | 'heartbeat'
   ts: string
   payload: Record<string, unknown>

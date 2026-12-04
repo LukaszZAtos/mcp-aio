@@ -605,24 +605,24 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         <span className="text-xs font-mono text-slate-500 shrink-0">{h.sessionId}</span>
                       </div>
                       {h.summary && <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{h.summary}</p>}
-                      {h.done.length > 0 && (
+                      {Array.isArray(h.done) && h.done.length > 0 && (
                         <div className="text-xs">
                           <span className="font-medium text-emerald-600 dark:text-emerald-400">Wykonano:</span>{' '}
                           <span className="text-slate-600 dark:text-slate-400">{h.done.join(' · ')}</span>
                         </div>
                       )}
-                      {h.next.length > 0 && (
+                      {Array.isArray(h.next) && h.next.length > 0 && (
                         <div className="text-xs">
                           <span className="font-medium text-blue-600 dark:text-blue-400">Następny krok:</span>{' '}
                           <span className="text-slate-600 dark:text-slate-400">{h.next.join(' · ')}</span>
                         </div>
                       )}
-                      {h.blockers.length > 0 && (
+                      {Array.isArray(h.blockers) && h.blockers.length > 0 && (
                         <div className="text-xs text-red-600 dark:text-red-400">
                           Blokery: {h.blockers.join(' · ')}
                         </div>
                       )}
-                      {h.artifacts.length > 0 && (
+                      {Array.isArray(h.artifacts) && h.artifacts.length > 0 && (
                         <p className="text-xs font-mono text-slate-500 truncate">
                           Artefakty: {h.artifacts.join(', ')}
                         </p>

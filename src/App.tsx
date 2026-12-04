@@ -7,6 +7,7 @@ import {
   FileCode2,
   Flame,
   FolderGit2,
+  FolderLock,
   GitBranch,
   Globe,
   HeartPulse,
@@ -56,6 +57,7 @@ import { OverviewView } from './views/OverviewView'
 import { PerformanceHeatmapView } from './views/PerformanceHeatmapView'
 import { PromptsProcessesView } from './views/PromptsProcessesView'
 import { ReflectionsTracesView } from './views/ReflectionsTracesView'
+import { SecureSandboxesView } from './views/SecureSandboxesView'
 import { SkillsEvalsView } from './views/SkillsEvalsView'
 import { SqliteDatabaseView } from './views/SqliteDatabaseView'
 import { WorkflowsRagView } from './views/WorkflowsRagView'
@@ -80,6 +82,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'timeline', label: 'Timeline Debugger', icon: History, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'batches', label: 'Batch Runner', icon: Layers, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'approvals', label: 'Bramka Zgód', icon: ShieldCheck, primaryActionLabel: 'Poligon AI', primaryActionTarget: 'dojo' },
+  { id: 'sandboxes', label: 'Bezpieczne Sandboxy', icon: FolderLock, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
   { id: 'git', label: 'Git i Repozytorium', icon: GitBranch, primaryActionLabel: 'Przestrzeń robocza', primaryActionTarget: 'workspace' },
   { id: 'database', label: 'Baza SQLite', icon: Database, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
   { id: 'automations', label: 'Automatyzacje i CDP', icon: Clock, primaryActionLabel: 'Poligon AI', primaryActionTarget: 'dojo' },
@@ -454,6 +457,7 @@ export default function App() {
             <BatchRunnerView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
           {section === 'approvals' && <ApprovalsPoliciesView refreshSignal={refreshSignal} />}
+          {section === 'sandboxes' && <SecureSandboxesView refreshSignal={refreshSignal} />}
           {section === 'git' && <GitControlView refreshSignal={refreshSignal} />}
           {section === 'database' && <SqliteDatabaseView refreshSignal={refreshSignal} />}
           {section === 'automations' && <AutomationsBrowserView refreshSignal={refreshSignal} />}
@@ -473,7 +477,13 @@ export default function App() {
               onNavigate={handleNavigate}
             />
           )}
-          {section === 'graph' && <GraphMemoryView refreshSignal={refreshSignal} />}
+          {section === 'graph' && (
+            <GraphMemoryView
+              initialSessionId={selectedEntityId}
+              refreshSignal={refreshSignal}
+              onNavigate={handleNavigate}
+            />
+          )}
           {section === 'workspace' && (
             <WorkspaceTasksView
               initialSnapshotId={selectedEntityId}

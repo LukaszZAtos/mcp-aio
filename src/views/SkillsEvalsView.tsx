@@ -560,13 +560,23 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
                         {hit.excerpt || hit.description}
                       </p>
-                      {(hit.matchedConcepts.length > 0 || hit.matchedTerms.length > 0) && (
+                      {(Array.isArray(hit.matchedConcepts) && hit.matchedConcepts.length > 0) ||
+                      (Array.isArray(hit.matchedTerms) && hit.matchedTerms.length > 0) ? (
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {hit.matchedConcepts.length > 0 ? `Obszar intencji: ${hit.matchedConcepts.join(', ')}` : ''}
-                          {hit.matchedConcepts.length > 0 && hit.matchedTerms.length > 0 ? ' · ' : ''}
-                          {hit.matchedTerms.length > 0 ? `Sygnały: ${hit.matchedTerms.join(', ')}` : ''}
+                          {Array.isArray(hit.matchedConcepts) && hit.matchedConcepts.length > 0
+                            ? `Obszar intencji: ${hit.matchedConcepts.join(', ')}`
+                            : ''}
+                          {Array.isArray(hit.matchedConcepts) &&
+                          hit.matchedConcepts.length > 0 &&
+                          Array.isArray(hit.matchedTerms) &&
+                          hit.matchedTerms.length > 0
+                            ? ' · '
+                            : ''}
+                          {Array.isArray(hit.matchedTerms) && hit.matchedTerms.length > 0
+                            ? `Sygnały: ${hit.matchedTerms.join(', ')}`
+                            : ''}
                         </p>
-                      )}
+                      ) : null}
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -652,7 +662,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 <div>
                   <h2 className="text-base font-semibold font-mono">{detail.skill.name}</h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Aktualna wersja: <span className="font-mono">{detail.skill.latestVersion ?? 'v1'}</span> · Autorzy: {detail.skill.authors.join(', ') || '—'} · Aktualizacja: {formatTimestamp(detail.skill.updatedAt)}
+                    Aktualna wersja: <span className="font-mono">{detail.skill.latestVersion ?? 'v1'}</span> · Autorzy: {(Array.isArray(detail.skill.authors) ? detail.skill.authors.join(', ') : '') || '—'} · Aktualizacja: {formatTimestamp(detail.skill.updatedAt)}
                   </p>
                 </div>
 

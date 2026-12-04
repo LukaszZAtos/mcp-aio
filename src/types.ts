@@ -18,6 +18,7 @@ export type NavSection =
   | 'heatmap'
   | 'graph'
   | 'workspace'
+  | 'sandboxes'
   | 'cloudflare'
   | 'access'
 
@@ -1661,6 +1662,74 @@ export interface PerformanceHeatmapResponse {
   stageCells: HeatmapCellRecord[]
   toolCells: HeatmapCellRecord[]
   flowTransitions: LogicFlowTransitionHotspot[]
+}
+
+export type SandboxSecurityProfile = 'strict' | 'standard'
+export type SandboxNetworkPolicy = 'isolated' | 'loopback-only'
+export type SandboxExecutionMode = 'program-args' | 'js-vm' | 'guarded-shell'
+export type SandboxExecutionStatus = 'succeeded' | 'failed' | 'blocked' | 'timed_out'
+
+export interface SandboxInstanceRecord {
+  id: string
+  name: string
+  description: string
+  profile: SandboxSecurityProfile
+  networkPolicy: SandboxNetworkPolicy
+  scrubHostEnv: boolean
+  allowedBinaries: string[]
+  customEnv: Record<string, string>
+  maxTimeoutMs: number
+  maxMemoryMb: number
+  maxOutputChars: number
+  rootDir: string
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+  lastExecutedAt: string | null
+  executionCount: number
+  blockedCount: number
+}
+
+export interface SandboxFileEntryRecord {
+  path: string
+  size: number
+  sha256: string
+  updatedAt: string
+}
+
+export interface SandboxExecutionRecord {
+  id: string
+  sandboxId: string
+  sandboxName: string
+  mode: SandboxExecutionMode
+  status: SandboxExecutionStatus
+  program: string
+  args: string[]
+  commandDisplay: string
+  cwdRelative: string
+  exitCode: number | null
+  durationMs: number
+  stdout: string
+  stderr: string
+  returnValue: string | null
+  truncated: boolean
+  blockedReason: string | null
+  envScrubbed: boolean
+  networkPolicy: SandboxNetworkPolicy
+  outputSha256: string
+  actor: string
+  createdAt: string
+}
+
+export interface SandboxesListResponse {
+  sandboxes: SandboxInstanceRecord[]
+  executions: SandboxExecutionRecord[]
+}
+
+export interface SandboxDetailResponse {
+  sandbox: SandboxInstanceRecord
+  files: SandboxFileEntryRecord[]
+  executions: SandboxExecutionRecord[]
 }
 
 
