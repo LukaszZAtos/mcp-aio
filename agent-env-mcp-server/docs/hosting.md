@@ -55,13 +55,14 @@ If the image is already on the machine it is used as it is, without a pull; othe
 | `app_logs` shows the requests that were made; `stop` makes the URL stop answering, and `start`/`restart` answer on the URL `app_control` returns (Docker assigns a new unpinned host port); a `docker restart` made outside this server moves that port too, and `app_list` reports the URL that answers now, in its answer and in `apps.json`; `unless-stopped` and the `agent-env.managed=1`/`agent-env.app=<name>` labels are on the real container; a container removed by hand reads `missing` | [Managing](apps.md#managing), [The registry](apps.md#the-registry) |
 | A compose file comes up as `agent-env-<name>`, its URL is the port the file publishes, and stop/start/remove work through the same calls, with `start` reporting the URL it answers on then | [Compose](apps.md#compose) |
 | `apps.json` has the documented fields and `app_remove` cleans up, leaving no `agent-env-verify-*` container behind | [The registry](apps.md#the-registry) |
+| A second `app_deploy` for a running app with `redeploy: false` is refused before the build or the pull, and that container is still the one answering on its URL | [Tool reference](tools.md#app_deploy) |
 | An invalid port, a project path escaping the workspace and a folder without a Dockerfile are refused before Docker runs | [Tool reference](tools.md#app_deploy) |
 
 Every check line printed carries the `docs/…md#anchor` it was checked against, so a pass says which paragraph is now verified on this machine. The single `note` line (which image path the run took) carries that reference too, but it is not a check and has no `ok`/`FAIL`.
 
 ## Verified on
 
-The green run behind this page was made on 2026-12-03 in a sandboxed VM with no Docker installed and no root, so the daemon was brought up by hand first:
+The green run behind this page was made on 2026-12-04 in a sandboxed VM with no Docker installed and no root, so the daemon was brought up by hand first:
 
 | What | Value |
 | --- | --- |
@@ -69,7 +70,7 @@ The green run behind this page was made on 2026-12-03 in a sandboxed VM with no 
 | containerd / runc | 1.7.24 / 1.2.2 |
 | Docker Compose | v2.29.7 (CLI plugin) |
 | Kernel and namespaces | Ubuntu 24.04 userspace on kernel `4.19.0-gvisor`; one unprivileged user namespace (login user → root) with private mount and network namespaces, `iptables` disabled, ports published by Docker's userland proxy |
-| Result | `74 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 23/23; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
+| Result | `75 passed, 0 failed, 0 skipped`, exit `0`; `--docs-only` 23/23; `docker ps -a` empty and no `/tmp/agent-env-hosting-*` left afterwards |
 
 One of those checks cancels an `app_deploy` in the middle of its health check and then asks Docker for the container: it must be gone, and the call must have ended in seconds rather than after `wait_ms`. See [Cancellation](tools.md#cancellation-and-progress).
 

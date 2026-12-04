@@ -242,6 +242,14 @@ export class AppsManager {
     if (existing && existing.mode !== mode) {
       throw new Error(`"${name}" already exists as a ${existing.mode} app. Remove it first with app_remove, then deploy again.`)
     }
+    // `redeploy: false` asks to keep what is already there. The option used to be
+    // accepted and ignored, so the call replaced a running app anyway; this
+    // refusal comes before the env file, the build and the pull touch anything.
+    if (existing && input.redeploy === false) {
+      throw new Error(
+        `"${name}" is already deployed (${existing.status}) and redeploy is false, so nothing was touched. Deploy again with redeploy: true to replace it, or remove it first with app_remove.`,
+      )
+    }
 
     const port = input.port ? parsePort(input.port) : null
     const command = input.command ? parseCommandLine(input.command) : []

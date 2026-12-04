@@ -363,6 +363,25 @@ async function appsChecks() {
   )
   check('app_deploy returns the URL it answers on', /^http:\/\/127\.0\.0\.1:\d+$/.test(deployed.json?.url ?? ''), JSON.stringify(deployed.json?.url))
 
+  // `redeploy: false` means "do not replace what is already running". The option
+  // used to be accepted and ignored, so this call replaced the app above.
+  const callsBeforeRefusal = (await readFile(join(fakeDocker.dir, 'calls.log'), 'utf8')).split('\n').filter(Boolean).length
+  const refused = await call('app_deploy', { name: 'preview', project: 'webapp', redeploy: false })
+  const refusalCalls = (await readFile(join(fakeDocker.dir, 'calls.log'), 'utf8'))
+    .split('\n')
+    .filter(Boolean)
+    .slice(callsBeforeRefusal)
+  const kept = (await call('app_list')).json?.apps?.find((app) => app.name === 'preview')
+  check(
+    'app_deploy with redeploy: false is refused and leaves the running app alone',
+    refused.isError &&
+      /redeploy is false/.test(refused.text) &&
+      !refusalCalls.some((line) => /"(build|run|rm|pull)"/.test(line)) &&
+      kept?.status === 'running' &&
+      kept?.url === deployed.json?.url,
+    `${refused.text.slice(0, 200)} | calls ${refusalCalls.join(' ')} | ${JSON.stringify(kept ?? {})}`.slice(0, 400),
+  )
+
   const calls = await readFile(join(fakeDocker.dir, 'calls.log'), 'utf8')
   check(
     'app_deploy publishes on loopback, labels the container and pins the restart policy',

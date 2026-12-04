@@ -58,7 +58,7 @@ const DOC_CLAIMS = [
   { doc: 'apps.md#managing', phrases: ['the container is gone', '`start`, `stop`, `restart` without rebuilding'] },
   { doc: 'apps.md#compose', phrases: ['The project name is fixed', 'first published TCP port'] },
   { doc: 'apps.md#the-registry', phrases: ['agent-env.managed=1', 'agent-env.app=<name>'] },
-  { doc: 'tools.md#app_deploy', phrases: ['`health_path`', '`restart_policy`', '`env` | object: name → value'] },
+  { doc: 'tools.md#app_deploy', phrases: ['`health_path`', '`restart_policy`', '`env` | object: name → value', '`redeploy`'] },
   {
     doc: 'tools.md#cancellation-and-progress',
     phrases: ['cancelled: true', '`app_deploy`', '`pages_deploy`', '`browser_open`', 'process group'],
@@ -106,7 +106,10 @@ const DOC_CLAIMS = [
     phrases: ['BLAKE3 empty-input vector', 'stand-in for the API', 'GET /api/pages'],
   },
   { doc: 'tools.md#pages_deploy', phrases: ['`directory`', 'Cloudflare Pages: Edit', 'pages.dev'] },
-  { doc: 'hosting.md', phrases: ['scripts/verify-hosting.mjs', '--docs-only', 'Docker is not reachable, so nothing ran'] },
+  {
+    doc: 'hosting.md',
+    phrases: ['scripts/verify-hosting.mjs', '--docs-only', 'Docker is not reachable, so nothing ran', '`redeploy: false` is refused'],
+  },
 ]
 
 const results = { passed: 0, failed: 0, skipped: 0, failures: [] }
@@ -458,6 +461,26 @@ async function main() {
 
   const served = await waitForHttp(siteUrl, (answer) => answer.status === 200 && answer.body.includes(MARKER))
   check('the URL serves the page the image was built from', 'apps.md#quick-start', served.status === 200, `${served.status} ${served.error ?? ''}`)
+
+  // `redeploy: false` must be refused: the option used to be accepted and
+  // ignored, so a second deploy replaced the running container silently.
+  const idBefore = dockerTry(['inspect', '--format', '{{.Id}}', 'agent-env-verify-site'], 30_000).out
+  const refusedRedeploy = await call('app_deploy', {
+    name: 'verify-site',
+    project: 'site',
+    port: '80',
+    redeploy: false,
+    pull: false,
+    wait_ms: 5_000,
+  })
+  const idAfter = dockerTry(['inspect', '--format', '{{.Id}}', 'agent-env-verify-site'], 30_000).out
+  const stillServing = await http(siteUrl)
+  check(
+    'app_deploy with redeploy: false is refused and the running container is kept',
+    'tools.md#app_deploy',
+    refusedRedeploy.isError && /redeploy is false/.test(refusedRedeploy.text) && Boolean(idBefore) && idBefore === idAfter && stillServing.status === 200,
+    `${JSON.stringify(refusedRedeploy.text.slice(0, 200))} id ${idBefore.slice(0, 12)} -> ${idAfter.slice(0, 12)}, HTTP ${stillServing.status} ${stillServing.error ?? ''}`,
+  )
 
   // 3. Logs come from the container, including the requests just made.
   const logs = await call('app_logs', { name: 'verify-site', tail: 200 })
