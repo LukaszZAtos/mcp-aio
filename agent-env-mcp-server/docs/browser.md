@@ -176,6 +176,18 @@ For a dev server, start it with `sandbox_exec` (for example `npm run dev` in a d
 | `AGENT_ENV_BROWSER_DIR` | `$AGENT_ENV_HOME/browser` | Where default screenshots go |
 | `AGENT_ENV_BROWSER_TIMEOUT_MS` | `30000` | Render and screenshot timeout, 5000–120000 |
 
+## What the test suite proves
+
+`npm test` drives the browser group against a stand-in that answers `--version`, `--dump-dom` and `--screenshot` with fixed output. That runs on a machine with no browser at all and still proves the launch flags, the argv, the `LD_LIBRARY_PATH` passthrough and that a cancelled page load leaves no process behind.
+
+Only a real engine proves a render, so the same suite switches to one when `AGENT_ENV_BROWSER` is set:
+
+```sh
+AGENT_ENV_BROWSER=/path/to/chrome npm test
+```
+
+It then opens a page whose title, text and only link are written by an inline script, and checks that `browser_screenshot` wrote a real PNG at the requested viewport. The CI job `Real Chromium` installs Playwright's Chromium (the version [Running without root](#running-without-root) was verified with) and runs exactly that, so the two tools are exercised on the binary this page tells you to install.
+
 ## Troubleshooting
 
 **`No Chromium-family browser was found on PATH`** — install one from the table, or set `AGENT_ENV_BROWSER`. `--check` prints the install command for the platform.

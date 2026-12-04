@@ -207,6 +207,11 @@ async function setupFakeBrowser() {
 
 const fakeDocker = await setupFakeDocker()
 const fakeBrowser = await setupFakeBrowser()
+// The stand-in keeps the suite runnable on a machine with no browser at all.
+// AGENT_ENV_BROWSER names a real binary instead — the CI job that installs
+// Chromium sets it — and the browser group then answers against that engine.
+const liveBrowser = process.env.AGENT_ENV_BROWSER?.trim() || ''
+const browserCommand = liveBrowser || fakeBrowser.command
 const { extractLinks } = await import(new URL('../dist/browser/engine.js', import.meta.url).href)
 
 const client = new Client({ name: 'agent-env-smoke', version: '0.1.0' })
@@ -223,8 +228,10 @@ const transport = new StdioClientTransport({
     AGENT_ENV_ALLOW_UNSAFE_COMMANDS: '',
     AGENT_ENV_AGENT_LABEL: 'smoke',
     AGENT_ENV_DOCKER: fakeDocker.command,
-    AGENT_ENV_BROWSER: fakeBrowser.command,
-    LD_LIBRARY_PATH: '/agent-env-smoke-libs',
+    AGENT_ENV_BROWSER: browserCommand,
+    // The stand-in proves that hostEnv() forwards the loader path. A real
+    // browser needs whatever the machine already exports, untouched.
+    LD_LIBRARY_PATH: liveBrowser ? (process.env.LD_LIBRARY_PATH ?? '') : '/agent-env-smoke-libs',
   },
 })
 transport.stderr?.on('data', (chunk) => serverLog.push(chunk.toString('utf8')))
@@ -3028,7 +3035,105 @@ async function sharedKnowledgeChecks() {
   }
 }
 
+/** The browser group, against the engine this run provides. */
 async function browserChecks() {
+  return liveBrowser ? liveBrowserChecks() : standInBrowserChecks()
+}
+
+/**
+ * The same group against a real binary. Only a real engine can prove that the
+ * page was rendered: the title, the text and the link below are written by an
+ * inline script, so a stand-in that echoes its own markup fails these checks.
+ */
+async function liveBrowserChecks() {
+  const page = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(
+      '<!doctype html><html><head><title>before the script</title><style>body{color:red}</style></head><body>' +
+        '<p>served by the test page</p><a href="/next">Next</a><a href="javascript:void(0)">Skip</a>' +
+        "<script>document.title = 'live page'; document.body.insertAdjacentHTML('beforeend', '<h1>rendered by script</h1>')" +
+        '</script></body></html>',
+    )
+  })
+  await new Promise((resolve) => page.listen(0, '127.0.0.1', resolve))
+  const pageUrl = `http://127.0.0.1:${page.address().port}/page`
+
+  try {
+    const opened = await call('browser_open', { url: pageUrl, wait_ms: 1000 })
+    check(
+      'a real browser renders the page: script title, script text, HTTP status',
+      !opened.isError &&
+        opened.json?.title === 'live page' &&
+        /rendered by script/.test(opened.json?.text ?? '') &&
+        /served by the test page/.test(opened.json?.text ?? '') &&
+        opened.json?.status === 200,
+      opened.text.slice(0, 400),
+    )
+    check(
+      'a real browser resolves the link it rendered and skips javascript: ones',
+      (opened.json?.links ?? []).length === 1 &&
+        (opened.json?.links ?? [])[0]?.href === `${pageUrl.replace(/\/page$/, '')}/next`,
+      JSON.stringify(opened.json?.links ?? []).slice(0, 300),
+    )
+    check(
+      'a real browser drops the style and the script from the text',
+      !/color:red|document\.title/.test(opened.json?.text ?? ''),
+      JSON.stringify(opened.json?.text ?? '').slice(0, 300),
+    )
+
+    const shot = await call('browser_screenshot', { url: pageUrl, path: 'shots/live.png', width: 800, height: 600 })
+    const png = await readFile(join(workspace, 'shots', 'live.png')).catch(() => null)
+    const pngWidth = png && png.length >= 24 ? png.readUInt32BE(16) : 0
+    const pngHeight = png && png.length >= 24 ? png.readUInt32BE(20) : 0
+    check(
+      'a real browser writes a PNG of the requested viewport',
+      !shot.isError &&
+        shot.json?.workspace_path === 'shots/live.png' &&
+        png !== null &&
+        png.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) &&
+        pngWidth === 800 &&
+        pngHeight === 600 &&
+        (shot.json?.bytes ?? 0) > 1_000,
+      `${shot.text.slice(0, 200)} png=${png?.length ?? 0} ${pngWidth}x${pngHeight}`,
+    )
+
+    const defaultShot = await call('browser_screenshot', { url: pageUrl })
+    check(
+      'a screenshot without a path lands in AGENT_ENV_HOME',
+      !defaultShot.isError && defaultShot.json?.path?.startsWith(join(home, 'browser', 'screenshots')),
+      defaultShot.text.slice(0, 300),
+    )
+
+    const badScheme = await call('browser_open', { url: 'file:///etc/passwd' })
+    check('browser_open refuses non-http URLs', badScheme.isError && /http/.test(badScheme.text), badScheme.text.slice(0, 200))
+
+    const checked = await call('env_check')
+    check(
+      'env_check reports the real browser and the node runtime',
+      !checked.isError &&
+        checked.json?.browser?.available === true &&
+        /Chrom(e|ium)[ /]?\d+/.test(String(checked.json?.browser?.version ?? '')) &&
+        checked.json?.tools?.some((tool) => tool.name === 'node' && tool.available),
+      checked.text.slice(0, 400),
+    )
+
+    const noBrowser = await callWithEnv({ AGENT_ENV_BROWSER: 'agent-env-no-such-browser' }, 'browser_open', { url: pageUrl })
+    check(
+      'browser_open explains how to install a missing browser',
+      noBrowser.isError && /AGENT_ENV_BROWSER/.test(noBrowser.text) && /apt-get|playwright/.test(noBrowser.text),
+      noBrowser.text.slice(0, 400),
+    )
+  } finally {
+    await new Promise((resolve) => page.close(resolve))
+  }
+}
+
+/**
+ * The group against the stand-in, which proves the launch flags, the argv, the
+ * library path and the cancellation of a process that never answers. None of
+ * that is observable on a real engine, and none of it needs one.
+ */
+async function standInBrowserChecks() {
   const page = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     res.end('<!doctype html><title>live</title><p>served</p>')
@@ -3698,7 +3803,7 @@ async function dashboardChecks() {
       AGENT_ENV_SANDBOX_DIR: sandbox,
       AGENT_ENV_UI_TOKEN: adminToken,
       AGENT_ENV_DOCKER: fakeDocker.command,
-      AGENT_ENV_BROWSER: fakeBrowser.command,
+      AGENT_ENV_BROWSER: browserCommand,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })

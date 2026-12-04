@@ -3,7 +3,8 @@ name: CI
 # Every gate the repository documents, run by something other than the machine
 # that wrote the code: the end-to-end suite on each supported Node line, the
 # documentation claims on their own, the hosting promises against a real Docker
-# daemon, and the packed tarball installed in a folder of its own.
+# daemon, the browser tools against a real Chromium, and the packed tarball
+# installed in a folder of its own.
 #
 # The server is self-contained under agent-env-mcp-server/, so only changes
 # there (or to this file) start a run. The product site in the repository root
@@ -100,6 +101,40 @@ jobs:
             exit 1
           fi
           exit "$status"
+
+  browser:
+    name: Real Chromium
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: agent-env-mcp-server/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Build the server the checks drive
+        run: npm run build
+      # `npm run smoke` drives a stand-in browser by default, which proves the
+      # launch flags but not that a page is rendered. This job installs the
+      # Chromium the no-root recipe in docs/browser.md was verified with, and
+      # AGENT_ENV_BROWSER is what the server reads, so the same suite exercises
+      # browser_open and browser_screenshot on the real binary.
+      - name: Install Chromium
+        run: npx --yes playwright@1.56.1 install --with-deps chromium
+      - name: Point the suite at the installed browser
+        shell: bash
+        run: |
+          browser="$(find "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" -type f -path '*/chrome-linux/chrome' -print -quit)"
+          if [ -z "$browser" ]; then
+            echo "::error::No Chromium binary was installed, so the browser group would fall back to the stand-in and prove nothing about a real engine."
+            exit 1
+          fi
+          "$browser" --version
+          echo "AGENT_ENV_BROWSER=$browser" >> "$GITHUB_ENV"
+      - name: Run the same suite on the real engine
+        run: npm run smoke
 
   pack:
     name: Packed tarball

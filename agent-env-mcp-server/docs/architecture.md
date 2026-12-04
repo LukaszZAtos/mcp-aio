@@ -68,7 +68,7 @@ src/
     result.ts       ok/okJson/fail, output capping
     tracing.ts      registerTool wrapper: duration, status, redacted arguments, output size and estimated tokens
     request.ts      per-call context (AsyncLocalStorage): abort signal and progress token for long operations
-scripts/smoke.mjs   spawns the built server and the dashboard, checks both end to end, with a stand-in Docker CLI, browser and Cloudflare API
+scripts/smoke.mjs   spawns the built server and the dashboard, checks both end to end, with a stand-in Docker CLI, browser and Cloudflare API, or a real Chromium when `AGENT_ENV_BROWSER` names one
 ```
 
 ## Request flow
