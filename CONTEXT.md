@@ -1,7 +1,7 @@
 # CONTEXT.md — MCP-AIO
 
 ## 1. CEL PRODUKTU
-MCP-AIO to zunifikowane środowisko pracy, narzędzi i samodoskonalenia dla agentów AI łączące lokalny transport `stdio` MCP, zdalny transport `Streamable HTTP /mcp` oraz wbudowany wieloagentowy serwer wykonawczy z 24-sekcyjną Konsolą Operatora. Wszystkie ścieżki współdzielą ten sam atomowy magazyn dyskowy `.agent-env`.
+MCP-AIO to zunifikowane środowisko pracy, narzędzi i samodoskonalenia dla agentów AI łączące lokalny transport `stdio` MCP, zdalny transport `Streamable HTTP /mcp` oraz wbudowany wieloagentowy serwer wykonawczy z 25-sekcyjną Konsolą Operatora. Wszystkie ścieżki współdzielą ten sam atomowy magazyn dyskowy `.agent-env`.
 
 ## 2. STACK I ŚRODOWISKO
 - **Frontend**: React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`, `@custom-variant dark`), TypeScript, D3.js v7 (`d3`), `lucide-react`.
@@ -24,9 +24,10 @@ MCP-AIO to zunifikowane środowisko pracy, narzędzi i samodoskonalenia dla agen
 - `agent-env-mcp-server/src/store/sandboxes.ts` + `src/views/SecureSandboxesView.tsx` — `SandboxStore`, izolowane klatki wykonawcze (`strict` / `standard`, `isolated` / `loopback-only`) z separacją programu od tablicy argumentów (`shell: false`), silnikiem JavaScript **V8 `node:vm` Zero-I/O**, automatycznym czyszczeniem sekretów z `process.env` (`buildScrubbedSandboxEnv`), kontrolą plików kwarantanny ze skrótami SHA-256 i rejestrem audytowym wykonań.
 - `agent-env-mcp-server/src/lib/profiler.ts` — `analyzeAgentExecutionPatterns` (wykrywanie duplikatów, pętli ponowień i sekwencji narzędzi + refaktoryzacja do `SKILL.md`) oraz `estimateTaskCost` (trójwariantowa prognoza tokenów i kosztów USD przed uruchomieniem).
 - `agent-env-mcp-server/src/lib/skill-vectors.ts` + `src/server/skill-semantic.ts` — indeks wektorowy i wyszukiwanie semantyczne skilli po intencji.
-- `agent-env-mcp-server/src/runtime.ts` — wspólna fabryka `createUnifiedStores()` i `buildMcpServerInstance()` (ponad 130 narzędzi w 28 grupach, w tym `trace_optimize_prompt` i `memory_cross_pollinate`, zasoby `agentenv://...`, prompty MCP oraz strażnik polityk).
-- `src/App.tsx`, `src/components/*`, `src/views/*` — 24 sekcje operacyjne (m.in. `DojoRunsView`, `TrainingSessionsView`, `MemoryFusionView` z D3 Cross-Pollination, `InferenceProvidersView` z D3 Latency Monitor, `PerformanceHeatmapView`, `AgentCollaborationView`, `AgentTimelineDebuggerView` z Dojo Replay, `GraphMemoryView` z przełącznikiem `Timeline Mode`, `ReflectionsTracesView` z Optymalizatorem Promptów ze Śladów, `SecureSandboxesView`, `BatchRunnerView`, `ApprovalsPoliciesView` z Symulatorem What-If, `SkillsEvalsView`, `AgentHealthView`, `WorkspaceTasksView` z zakładką Auto-Snapshotów Ed25519).
-- `tests/self-improvement.test.ts` — kompleksowe testy domenowe, bezpieczeństwa i E2E REST/MCP w izolowanym katalogu tymczasowym (`11a`–`11l-7`).
+- `agent-env-mcp-server/src/store/orchestrator.ts` + `agent-env-mcp-server/src/tools/orchestrator.ts` + `src/views/ProjectOrchestratorView.tsx` — `OrchestratorStore`, wieloagentowy panel sterowania projektami (`workstreams` z wyłącznymi ścieżkami zapisu `ownedPaths`), statyczne wykrywanie kolizji wzorców + `autoPartitionPaths`, strażnik runtime w `installPolicyGuardAndFilter` blokujący zapis cudzych plików (`fs_write`/`fs_edit`/`fs_delete`), współdzielone kontrakty w Pamięci i Grafie MCP oraz magistrala handoffów i próśb o dostęp (`orchestrator_sync`, `orchestrator_claim_paths`, `orchestrator_publish_contract`, `orchestrator_handoff`, `orchestrator_checkpoint_workstream`, `orchestrator_status`).
+- `agent-env-mcp-server/src/runtime.ts` — wspólna fabryka `createUnifiedStores()` i `buildMcpServerInstance()` (ponad 135 narzędzi w 29 grupach, w tym `orchestrator_*`, `trace_optimize_prompt` i `memory_cross_pollinate`, zasoby `agentenv://...`, prompty MCP, strażnik polityk oraz egzekutor wyłączności ścieżek).
+- `src/App.tsx`, `src/components/*`, `src/views/*` — 25 sekcji operacyjnych (m.in. `ProjectOrchestratorView`, `DojoRunsView`, `TrainingSessionsView`, `MemoryFusionView` z D3 Cross-Pollination, `InferenceProvidersView` z D3 Latency Monitor, `PerformanceHeatmapView`, `AgentCollaborationView`, `AgentTimelineDebuggerView` z Dojo Replay, `GraphMemoryView` z przełącznikiem `Timeline Mode`, `ReflectionsTracesView` z Optymalizatorem Promptów ze Śladów, `SecureSandboxesView`, `BatchRunnerView`, `ApprovalsPoliciesView` z Symulatorem What-If, `SkillsEvalsView`, `AgentHealthView`, `WorkspaceTasksView` z zakładką Auto-Snapshotów Ed25519).
+- `tests/self-improvement.test.ts` — kompleksowe testy domenowe, bezpieczeństwa i E2E REST/MCP w izolowanym katalogu tymczasowym (`11a`–`11l-8`).
 
 ## 4. KLUCZOWE KONTRAKTY
 - **Stany uruchomień (`RunStore`, `CollaborationStore`, `BatchStore`)**: jawne stany procesów (`queued`, `running`, `awaiting_approval`, `cancelling`, `succeeded`, `failed`, `cancelled`, `timed_out`) walidowane po stronie serwera.
@@ -41,10 +42,10 @@ MCP-AIO to zunifikowane środowisko pracy, narzędzi i samodoskonalenia dla agen
 - Typografia: `Plus Jakarta Sans` / `Public Sans` / `JetBrains Mono` z wymuszonym `tabular-nums` dla wszystkich metryk, kosztów USD, czasów i skrótów kryptograficznych.
 
 ## 6. WERYFIKACJA
-- `npm test` (`tsx tests/self-improvement.test.ts`) — pełny pakiet 11 grup testów jednostkowych i integracyjnych (`11a`–`11l-7`) zakończony sukcesem.
-- Dogfooding MCP-AIO na samym sobie poprzez `/api/tools/invoke` (`memory_set`, `source_list`, `skill_create` v1→v2, `reflection_propose`, `graph_link`, `sandbox_vm_eval`, `snapshot_create`, `handover_save`, `trace_optimize_prompt`, `memory_cross_pollinate`) oraz zapis punktów kontrolnych w `.agent-env`.
+- `npm test` (`tsx tests/self-improvement.test.ts`) — pełny pakiet testów jednostkowych i integracyjnych (`11a`–`11l-8`) zakończony sukcesem.
+- Dogfooding MCP-AIO na samym sobie poprzez `/api/tools/invoke` (`memory_set`, `source_list`, `skill_create` v1→v2, `reflection_propose`, `graph_link`, `sandbox_vm_eval`, `snapshot_create`, `handover_save`, `trace_optimize_prompt`, `memory_cross_pollinate`, `orchestrator_publish_contract`) oraz zapis punktów kontrolnych w `.agent-env`.
 - `npm run lint` (`tsc --noEmit`) oraz `npm run build` (`vite build`) — weryfikacja typów i bundla produkcyjnego.
-- Sprawdzenie odpowiedzi HTTP serwera na porcie 3000 (`GET /api/health`) oraz nowych endpointów `/api/timeline/sessions/:id/replay`, `/api/memory-fusion/*`, `/api/traces/prompt-optimizer*`.
+- Sprawdzenie odpowiedzi HTTP serwera na porcie 3000 (`GET /api/auth/status`, `GET /api/health`) oraz nowych endpointów `/api/orchestrator/*`, `/api/timeline/sessions/:id/replay`, `/api/memory-fusion/*`, `/api/traces/prompt-optimizer*`.
 
 ## 7. OGRANICZENIA
 - Uruchamianie rzeczywistych modeli AI w Poligonie, Współpracy Agentów i Refleksji wymaga skonfigurowania klucza wybranego dostawcy (np. `GEMINI_API_KEY` lub klucza w sekcji Dostawcy AI).

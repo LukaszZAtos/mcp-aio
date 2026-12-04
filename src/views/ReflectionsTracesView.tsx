@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Copy,
   FileWarning,
+  Play,
   Search,
   Sparkles,
   Wand2,
@@ -13,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
+  DojoRunPrefillDraft,
   InferenceProvidersResponse,
   InferenceProviderView,
   NavSection,
@@ -26,7 +28,7 @@ import type {
 interface ReflectionsTracesViewProps {
   initialReportId: string | null
   refreshSignal: number
-  onNavigate: (section: NavSection, entityId?: string) => void
+  onNavigate: (section: NavSection, entityId?: string, draft?: DojoRunPrefillDraft) => void
 }
 
 export function ReflectionsTracesView({ initialReportId, refreshSignal, onNavigate }: ReflectionsTracesViewProps) {
@@ -751,9 +753,29 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   <pre className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
                     {optResult.optimization.optimizedPrompt}
                   </pre>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {optResult.optimization.qualityGainSummary}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {optResult.optimization.qualityGainSummary}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate('dojo', undefined, {
+                          title: `Zoptymalizowany run (${optResult.matchedSkill?.slug ?? 'auto'})`,
+                          prompt: optResult.optimization.optimizedPrompt,
+                          skillSlug: optResult.optimization.recommendedSkillSlug,
+                          skillVersion: optResult.optimization.recommendedSkillVersion,
+                          allowedToolGroups: optResult.optimization.recommendedToolGroups,
+                          maxSteps: optResult.optimization.recommendedMaxSteps,
+                          sourceLabel: `Trace Auto-Optimizer (-${optResult.optimization.tokenSavingsPct}% tok)`,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer shrink-0"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      Uruchom w Poligonie AI
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -762,6 +784,51 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               )}
             </section>
           </div>
+
+          {/* Top Slow or Noisy Tools Telemetry Table */}
+          {optimizerReport && optimizerReport.topSlowOrNoisyTools.length > 0 && (
+            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Najbardziej kosztowne lub zawodne narzędzia ze śladów ({optimizerReport.topSlowOrNoisyTools.length})
+                </h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                      <th className="py-2.5 px-4 font-medium">Narzędzie</th>
+                      <th className="py-2.5 px-4 font-medium">Wywołania</th>
+                      <th className="py-2.5 px-4 font-medium">Błędy</th>
+                      <th className="py-2.5 px-4 font-medium">Śr. tokeny</th>
+                      <th className="py-2.5 px-4 font-medium">p95 ms</th>
+                      <th className="py-2.5 px-4 font-medium">Rekomendacja optymalizatora</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    {optimizerReport.topSlowOrNoisyTools.map((tool) => (
+                      <tr key={tool.tool} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td className="py-2.5 px-4 font-mono font-semibold text-slate-900 dark:text-slate-100">
+                          {tool.tool}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono tabular-nums">{tool.calls}</td>
+                        <td
+                          className={`py-2.5 px-4 font-mono tabular-nums ${
+                            tool.errors > 0 ? 'text-red-600 dark:text-red-400 font-semibold' : ''
+                          }`}
+                        >
+                          {tool.errors}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono tabular-nums">{tool.avgTokens} tok</td>
+                        <td className="py-2.5 px-4 font-mono tabular-nums">{tool.p95Ms} ms</td>
+                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{tool.recommendation}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           {/* Learned Directives Table */}
           {optimizerReport && (
@@ -782,6 +849,59 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     </div>
                     <p className="text-slate-700 dark:text-slate-300">{dir.ruleText}</p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">{dir.rationale}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Historical Optimizations Log */}
+          {optimizerReport && optimizerReport.recentOptimizations.length > 0 && (
+            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Historia Zoptymalizowanych Promptów ({optimizerReport.recentOptimizations.length})
+                </h3>
+              </div>
+              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                {optimizerReport.recentOptimizations.map((entry) => (
+                  <div key={entry.id} className="p-4 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-900 dark:text-slate-100 line-clamp-1">
+                          {entry.originalPrompt}
+                        </p>
+                        <p className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                          {formatTimestamp(entry.createdAt)} · {entry.estimatedTokensBefore} ➔ {entry.estimatedTokensAfter} tok (-{entry.tokenSavingsPct}%) · maxSteps: {entry.recommendedMaxSteps} · skill: {entry.recommendedSkillSlug ?? 'auto'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNavigate('dojo', undefined, {
+                            title: `Optymalizacja #${entry.id.slice(-6)}`,
+                            prompt: entry.optimizedPrompt,
+                            skillSlug: entry.recommendedSkillSlug,
+                            skillVersion: entry.recommendedSkillVersion,
+                            allowedToolGroups: entry.recommendedToolGroups,
+                            maxSteps: entry.recommendedMaxSteps,
+                            sourceLabel: `Historia Optymalizatora (-${entry.tokenSavingsPct}% tok)`,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-blue-300 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer shrink-0"
+                      >
+                        <Play className="w-3 h-3" />
+                        Użyj w Poligonie
+                      </button>
+                    </div>
+                    <details>
+                      <summary className="cursor-pointer text-[11px] text-slate-500 hover:underline">
+                        Podgląd przepisanej instrukcji ({entry.appliedDirectiveIds.length} dyrektyw, {entry.injectedMemoryKeys.length} kotwic pamięci)
+                      </summary>
+                      <pre className="mt-2 p-3 rounded bg-slate-900 text-slate-100 text-[11px] font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
+                        {entry.optimizedPrompt}
+                      </pre>
+                    </details>
                   </div>
                 ))}
               </div>

@@ -5,6 +5,7 @@ export type NavSection =
   | 'prompts'
   | 'mcp-catalog'
   | 'dojo'
+  | 'orchestrator'
   | 'collaboration'
   | 'timeline'
   | 'batches'
@@ -2132,3 +2133,106 @@ export interface OptimizePromptResult {
   matchedMemories: Array<{ key: string; namespace: string; preview: string }>
   matchedSkill: { slug: string; name: string; version: string; similarityPct: number } | null
 }
+
+export interface DojoRunPrefillDraft {
+  title: string
+  prompt: string
+  skillSlug?: string | null
+  skillVersion?: string | null
+  allowedToolGroups?: string[]
+  maxSteps?: number
+  maxTokenBudget?: number
+  sourceLabel?: string
+  sourceForkId?: string | null
+}
+
+export type ProjectMissionStatus = 'planning' | 'active' | 'paused' | 'completed'
+export type WorkstreamStatus = 'idle' | 'running' | 'awaiting_handoff' | 'paused' | 'blocked' | 'done'
+export type SharedContractKind = 'api_schema' | 'types_interface' | 'file_ready' | 'test_gate' | 'constraint'
+export type SharedContractStatus = 'draft' | 'published' | 'verified' | 'needs_change'
+export type OrchestratorMessageKind = 'handoff' | 'request_access' | 'blocker' | 'directive' | 'status_update'
+
+export interface AgentWorkstream {
+  id: string
+  agentId: string
+  agentName: string
+  role: string
+  goal: string
+  status: WorkstreamStatus
+  ownedPaths: string[]
+  readOnlyPaths: string[]
+  dependsOnWorkstreams: string[]
+  skillSlug: string | null
+  allowedToolGroups: string[]
+  boundSessionId: string | null
+  lastRunId: string | null
+  progressNote: string
+  deliverables: string[]
+  updatedAt: string
+}
+
+export interface SharedContract {
+  id: string
+  name: string
+  kind: SharedContractKind
+  ownerAgentId: string
+  consumerAgentIds: string[]
+  status: SharedContractStatus
+  summary: string
+  memoryKey: string | null
+  version: number
+  updatedAt: string
+}
+
+export interface OrchestratorMessage {
+  id: string
+  ts: string
+  fromAgent: string
+  toAgent: string
+  kind: OrchestratorMessageKind
+  content: string
+  relatedPaths: string[]
+  resolved: boolean
+  resolvedNote: string | null
+}
+
+export interface LeaseCollisionEvent {
+  id: string
+  ts: string
+  projectId: string
+  actorAgent: string
+  actorSessionId: string
+  tool: string
+  targetPath: string
+  ownerAgentId: string
+  ownerWorkstreamId: string
+  blocked: boolean
+  resolutionHint: string
+}
+
+export interface PathOverlapConflict {
+  workstreamAId: string
+  workstreamAAgent: string
+  patternA: string
+  workstreamBId: string
+  workstreamBAgent: string
+  patternB: string
+}
+
+export interface OrchestrationProjectView {
+  id: string
+  name: string
+  goal: string
+  repoRoot: string
+  status: ProjectMissionStatus
+  autoEnforceLeases: boolean
+  workstreams: AgentWorkstream[]
+  contracts: SharedContract[]
+  messages: OrchestratorMessage[]
+  leaseViolations: LeaseCollisionEvent[]
+  overlaps: PathOverlapConflict[]
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+}
+

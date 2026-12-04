@@ -56,6 +56,7 @@ function testConfig(homeDir: string): Config {
     ragIndexFile: join(homeDir, 'rag-index.json'),
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
+    orchestratorFile: join(homeDir, 'orchestrator.json'),
     browserSessionTtlMs: 300_000,
     maxBrowserSessions: 3,
     cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
@@ -3542,6 +3543,243 @@ async function runTests(): Promise<void> {
           assert.equal(parsedMcpFuse.status, 'cross_pollinated')
           assert.ok(parsedMcpFuse.targetKey.startsWith('architect/cross-pollinated/'))
           assert.ok(parsedMcpFuse.graphEdgeId.length > 0)
+        }
+
+        // 11l-8. MCP Project Orchestrator, Overlap Auto-Partition, Runtime Write-Lease Collision Guard & Replay Link
+        {
+          // A. Create multi-agent orchestration project with intentional overlapping path patterns
+          const projRes = await fetch(`${base}/api/orchestrator/projects`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'Moduł Analityczny Multi-Agent',
+              goal: 'Równoległe wdrożenie API i UI bez nadpisywania plików.',
+              status: 'active',
+              autoEnforceLeases: true,
+              workstreams: [
+                {
+                  agentId: 'agent-backend',
+                  agentName: 'Backend Engineer',
+                  role: 'API & Store',
+                  goal: 'Zaimplementuj server.ts i src/server/analytics.ts',
+                  ownedPaths: ['server.ts', 'src/**'],
+                },
+                {
+                  agentId: 'agent-frontend',
+                  agentName: 'Frontend Engineer',
+                  role: 'React & D3 UI',
+                  goal: 'Zaimplementuj widok src/views/Analytics.tsx',
+                  ownedPaths: ['src/views/**'],
+                },
+              ],
+            }),
+          })
+          assert.equal(projRes.status, 201)
+          const projBody = (await projRes.json()) as {
+            project: {
+              id: string
+              overlaps: Array<{ workstreamAAgent: string; workstreamBAgent: string }>
+              workstreams: Array<{ id: string; agentId: string; ownedPaths: string[] }>
+            }
+          }
+          assert.ok(projBody.project.id.startsWith('proj_'))
+          assert.ok(projBody.project.overlaps.length >= 1, 'Expected overlap detection between src/** and src/views/**')
+
+          // B. Auto-partition resolves overlap (narrower src/views/** stays with agent-frontend)
+          const partRes = await fetch(
+            `${base}/api/orchestrator/projects/${encodeURIComponent(projBody.project.id)}/auto-partition`,
+            { method: 'POST', headers: authHeaders },
+          )
+          assert.equal(partRes.status, 200)
+          const partBody = (await partRes.json()) as {
+            removedCount: number
+            project: {
+              overlaps: unknown[]
+              workstreams: Array<{ id: string; agentId: string; ownedPaths: string[]; readOnlyPaths: string[] }>
+            }
+          }
+          assert.ok(partBody.removedCount >= 1)
+          assert.equal(partBody.project.overlaps.length, 0)
+
+          const feWs = partBody.project.workstreams.find((w) => w.agentId === 'agent-frontend')!
+          const beWs = partBody.project.workstreams.find((w) => w.agentId === 'agent-backend')!
+          assert.ok(feWs.ownedPaths.includes('src/views/**'))
+          assert.ok(beWs.readOnlyPaths.includes('src/**'))
+
+          // Re-assign clean disjoint backend path
+          const updBeRes = await fetch(
+            `${base}/api/orchestrator/projects/${encodeURIComponent(projBody.project.id)}/workstreams`,
+            {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                workstreamId: beWs.id,
+                agentId: 'agent-backend',
+                ownedPaths: ['server.ts', 'src/server/**'],
+              }),
+            },
+          )
+          assert.equal(updBeRes.status, 200)
+
+          // C. Publish contract via MCP tool and verify MemoryStore + GraphStore
+          const pubRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'orchestrator_publish_contract',
+              args: {
+                projectId: projBody.project.id,
+                name: 'AnalyticsReportV1',
+                kind: 'api_schema',
+                consumerAgentIds: ['agent-frontend'],
+                summary: 'GET /api/analytics -> { items: Metric[] }',
+              },
+            }),
+          })
+          assert.equal(pubRes.status, 200)
+          const pubBody = (await pubRes.json()) as { isError: boolean; output: string }
+          assert.equal(pubBody.isError, false)
+          const pubParsed = JSON.parse(pubBody.output) as { contract: { version: number }; memoryKey: string }
+          assert.equal(pubParsed.contract.version, 1)
+          const ctrMem = await stores.memory.get(pubParsed.memoryKey)
+          assert.ok(ctrMem && ctrMem.value.includes('AnalyticsReportV1'))
+
+          // D. Runtime MCP Write-Lease Collision Guard blocks peer write via /api/tools/invoke WITHOUT touching disk
+          const collideRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'fs_write',
+              sessionId: 'ses_backend_worker',
+              bypassApprovalGate: true,
+              args: {
+                path: 'src/views/ShouldBeBlockedByOrchestrator.tsx',
+                content: '// blocked write',
+                scope: 'workspace',
+              },
+            }),
+          })
+          assert.equal(collideRes.status, 200)
+          const collideBody = (await collideRes.json()) as { isError: boolean; output: string }
+          assert.equal(collideBody.isError, true)
+          assert.ok(collideBody.output.includes('COLLISION_PREVENTED'))
+
+          // Verify collision audit log captured it
+          const afterColRes = await fetch(`${base}/api/orchestrator/projects`, { headers: authHeaders })
+          const afterColBody = (await afterColRes.json()) as {
+            projects: Array<{ id: string; leaseViolations: Array<{ targetPath: string; blocked: boolean }> }>
+          }
+          const updatedProj = afterColBody.projects.find((p) => p.id === projBody.project.id)!
+          assert.ok(
+            updatedProj.leaseViolations.some(
+              (v) => v.targetPath === 'src/views/ShouldBeBlockedByOrchestrator.tsx' && v.blocked === true,
+            ),
+          )
+
+          // E. Verify isolated workspace owner write succeeds when sessionId is bound (using temp workspace)
+          const isoHome = join(tempRoot, 'iso-orch-home')
+          const isoWorkspace = join(tempRoot, 'iso-orch-workspace')
+          await mkdir(isoWorkspace, { recursive: true })
+          const isoStores = await createUnifiedStores({
+            ...testConfig(isoHome),
+            workspaceDir: isoWorkspace,
+          })
+          const isoProj = await isoStores.orchestrator.createProject({
+            name: 'Isolated Write Check',
+            goal: 'Allow owner session to write, block non-owner',
+            status: 'active',
+            autoEnforceLeases: true,
+            workstreams: [
+              {
+                agentId: 'agent-fe',
+                agentName: 'FE',
+                role: 'UI',
+                goal: 'Edit UI',
+                ownedPaths: ['src/views/**'],
+              },
+            ],
+          })
+          await isoStores.orchestrator.upsertWorkstream(isoProj.id, {
+            agentId: 'agent-fe',
+            boundSessionId: 'ses_owner_fe',
+          })
+
+          // Blocked check for peer session
+          const peerBlocked = await isoStores.orchestrator.checkWriteAccess({
+            path: 'src/views/Widget.tsx',
+            sessionId: 'ses_other_agent',
+            agent: 'agent-be',
+            tool: 'fs_write',
+          })
+          assert.equal(peerBlocked.allowed, false)
+
+          // Allowed check for bound owner session
+          const ownerAllowed = await isoStores.orchestrator.checkWriteAccess({
+            path: 'src/views/Widget.tsx',
+            sessionId: 'ses_owner_fe',
+            agent: 'runner',
+            tool: 'fs_write',
+          })
+          assert.equal(ownerAllowed.allowed, true)
+
+          // F. Post request_access message and resolve with grantAccess=true
+          const reqAccRes = await fetch(
+            `${base}/api/orchestrator/projects/${encodeURIComponent(projBody.project.id)}/messages`,
+            {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                fromAgent: 'agent-backend',
+                toAgent: 'agent-frontend',
+                kind: 'request_access',
+                content: 'Potrzebuję dodać wspólny typ w src/views/shared-types.ts',
+                relatedPaths: ['src/views/shared-types.ts'],
+              }),
+            },
+          )
+          assert.equal(reqAccRes.status, 201)
+          const reqAccBody = (await reqAccRes.json()) as { message: { id: string } }
+
+          const resMsgRes = await fetch(
+            `${base}/api/orchestrator/projects/${encodeURIComponent(projBody.project.id)}/messages/${encodeURIComponent(reqAccBody.message.id)}/resolve`,
+            {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({ grantAccess: true }),
+            },
+          )
+          assert.equal(resMsgRes.status, 200)
+          const resMsgBody = (await resMsgRes.json()) as {
+            project: { workstreams: Array<{ agentId: string; ownedPaths: string[] }> }
+          }
+          const updatedBe = resMsgBody.project.workstreams.find((w) => w.agentId === 'agent-backend')!
+          assert.ok(updatedBe.ownedPaths.includes('src/views/shared-types.ts'))
+
+          // G. Verify replayForkId linkage on POST /api/runs
+          const replaysListRes = await fetch(`${base}/api/timeline/replays`, { headers: authHeaders })
+          const replaysList = (await replaysListRes.json()) as { forks: Array<{ id: string }> }
+          const targetForkId = replaysList.forks[0]!.id
+
+          const linkedRunRes = await fetch(`${base}/api/runs`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              title: 'Run powiązany z forkiem Dojo Replay',
+              prompt: 'Krótka weryfikacja powiązania liveDojoRunId',
+              maxSteps: 1,
+              maxTokenBudget: 1500,
+              replayForkId: targetForkId,
+            }),
+          })
+          assert.equal(linkedRunRes.status, 201)
+          const linkedRunBody = (await linkedRunRes.json()) as { run: { id: string } }
+
+          const updatedReplaysRes = await fetch(`${base}/api/timeline/replays`, { headers: authHeaders })
+          const updatedReplays = (await updatedReplaysRes.json()) as {
+            forks: Array<{ id: string; liveDojoRunId: string | null }>
+          }
+          const verifiedFork = updatedReplays.forks.find((f) => f.id === targetForkId)
+          assert.equal(verifiedFork?.liveDojoRunId, linkedRunBody.run.id)
         }
       } finally {
         await stopBackground()

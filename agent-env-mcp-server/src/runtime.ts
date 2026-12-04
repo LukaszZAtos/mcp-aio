@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/server'
 
 import { AppsManager } from './apps/manager.js'
@@ -21,6 +22,7 @@ import { GraphStore } from './store/graph.js'
 import { HandoverStore } from './store/handovers.js'
 import { InferenceProviderStore } from './store/inference.js'
 import { MemoryStore } from './store/memory.js'
+import { OrchestratorStore } from './store/orchestrator.js'
 import { PolicyStore } from './store/policies.js'
 import { PromptStore } from './store/prompts.js'
 import { RagStore } from './store/rag.js'
@@ -48,6 +50,7 @@ import { registerHandoverTools } from './tools/handovers.js'
 import { registerHttpTools } from './tools/http.js'
 import { registerInferenceTools } from './tools/inference.js'
 import { registerMemoryTools } from './tools/memory.js'
+import { registerOrchestratorTools } from './tools/orchestrator.js'
 import { registerProcessTools } from './tools/processes.js'
 import { registerPromptTools } from './tools/prompts.js'
 import { registerRagTools } from './tools/rag.js'
@@ -94,6 +97,7 @@ export interface UnifiedStores {
   runs: RunStore
   snapshots: SnapshotStore
   sandboxes: SandboxStore
+  orchestrator: OrchestratorStore
 }
 
 export async function prepareAgentHome(cfg: Config = config): Promise<void> {
@@ -146,6 +150,7 @@ export async function createUnifiedStores(
   const processes = new ProcessManager(cfg)
   const automations = new AutomationStore(cfg.automationsFile)
   const browserSessions = new InteractiveBrowserManager(cfg)
+  const orchestrator = new OrchestratorStore(cfg.orchestratorFile ?? join(cfg.home, 'orchestrator.json'))
 
   await Promise.all([
     memory.init(),
@@ -172,6 +177,7 @@ export async function createUnifiedStores(
     runs.init(),
     snapshots.init(),
     sandboxes.init(),
+    orchestrator.init(),
   ])
 
   return {
@@ -205,6 +211,7 @@ export async function createUnifiedStores(
     runs,
     snapshots,
     sandboxes,
+    orchestrator,
   }
 }
 
@@ -238,42 +245,62 @@ function installPolicyGuardAndFilter(
     if (allowedTools && !allowedTools.has(name)) {
       return undefined
     }
-    if (!options.enforcePolicyGates) {
+    const isWorkspaceWriteTool = name === 'fs_write' || name === 'fs_edit' || name === 'fs_delete'
+    if (!options.enforcePolicyGates && !isWorkspaceWriteTool) {
       options.handlerRegistry?.set(name, handler)
       return original(name, toolConfig, handler)
     }
     const guarded = async (...callArgs: unknown[]) => {
       const rawArgs = (callArgs[0] && typeof callArgs[0] === 'object' ? callArgs[0] : {}) as Record<string, unknown>
-      const evaluation = await stores.policies.evaluateToolCall(name, rawArgs)
-      if (evaluation.action === 'deny') {
-        return fail(
-          `Polityka bezpieczeństwa zablokowała wywołanie narzędzia "${name}".`,
-          evaluation.rule.description,
-        )
-      }
-      if (evaluation.action === 'require_approval') {
-        const check = await stores.policies.verifyAndConsumeApproval({
+
+      // Exclusive Multi-Agent Write-Path Lease Guard (always active when an orchestration project enforces leases)
+      if (isWorkspaceWriteTool && rawArgs.scope !== 'sandbox' && typeof rawArgs.path === 'string') {
+        const leaseCheck = await stores.orchestrator.checkWriteAccess({
+          path: rawArgs.path,
           sessionId: options.sessionId,
+          agent: options.agent,
           tool: name,
-          args: rawArgs,
         })
-        if (!check.ok) {
-          const req = await stores.policies.createApprovalRequest({
-            runId: options.runId ?? null,
+        if (!leaseCheck.allowed) {
+          return fail(
+            leaseCheck.reason ?? `Ścieżka "${rawArgs.path}" jest objęta wyłączną blokadą zapisu innego agenta.`,
+            'Poproś właściciela o przekazanie ścieżki przez orchestrator_handoff lub pracuj w swojej przydzielonej przestrzeni.',
+          )
+        }
+      }
+
+      if (options.enforcePolicyGates) {
+        const evaluation = await stores.policies.evaluateToolCall(name, rawArgs)
+        if (evaluation.action === 'deny') {
+          return fail(
+            `Polityka bezpieczeństwa zablokowała wywołanie narzędzia "${name}".`,
+            evaluation.rule.description,
+          )
+        }
+        if (evaluation.action === 'require_approval') {
+          const check = await stores.policies.verifyAndConsumeApproval({
             sessionId: options.sessionId,
-            agent: options.agent,
             tool: name,
             args: rawArgs,
-            riskLevel: evaluation.riskLevel,
-            reason: evaluation.rule.description,
           })
-          if (options.onApprovalRequired) {
-            await options.onApprovalRequired(req.id, name, evaluation.rule.description)
+          if (!check.ok) {
+            const req = await stores.policies.createApprovalRequest({
+              runId: options.runId ?? null,
+              sessionId: options.sessionId,
+              agent: options.agent,
+              tool: name,
+              args: rawArgs,
+              riskLevel: evaluation.riskLevel,
+              reason: evaluation.rule.description,
+            })
+            if (options.onApprovalRequired) {
+              await options.onApprovalRequired(req.id, name, evaluation.rule.description)
+            }
+            return fail(
+              `APPROVAL_REQUIRED:${req.id} — Operacja "${name}" wymaga zatwierdzenia operatora (${evaluation.riskLevel} risk).`,
+              `Wniosek ${req.id} oczekuje na decyzję w Bramce Zgód (skrót parametrów: ${req.paramsHash.slice(0, 12)}).`,
+            )
           }
-          return fail(
-            `APPROVAL_REQUIRED:${req.id} — Operacja "${name}" wymaga zatwierdzenia operatora (${evaluation.riskLevel} risk).`,
-            `Wniosek ${req.id} oczekuje na decyzję w Bramce Zgód (skrót parametrów: ${req.paramsHash.slice(0, 12)}).`,
-          )
         }
       }
       return handler(...callArgs)
@@ -357,6 +384,7 @@ export function buildMcpServerInstance(
   registerAppTools(server, stores.apps)
   registerCloudflareTools(server, stores.pages, stores.traces, stores.graph, context)
   registerBrowserTools(server, stores.config, stores.browserSessions)
+  registerOrchestratorTools(server, stores.orchestrator, stores.memory, stores.graph, context)
   registerEnvTools(
     server,
     stores.config,

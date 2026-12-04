@@ -60,6 +60,7 @@ export interface Config {
   ragIndexFile: string
   workflowsFile: string
   promptsFile: string
+  orchestratorFile?: string
   browserSessionTtlMs: number
   maxBrowserSessions: number
   cloudflareApiBase: string
@@ -136,6 +137,7 @@ export const config: Config = {
   ragIndexFile: resolve(process.env.AGENT_ENV_RAG_FILE?.trim() || join(home, 'rag-index.json')),
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),
   promptsFile: resolve(process.env.AGENT_ENV_PROMPTS_FILE?.trim() || join(home, 'prompts.json')),
+  orchestratorFile: resolve(process.env.AGENT_ENV_ORCHESTRATOR_FILE?.trim() || join(home, 'orchestrator.json')),
   browserSessionTtlMs: intEnv('AGENT_ENV_BROWSER_SESSION_TTL_MS', 10 * 60_000),
   maxBrowserSessions: intEnv('AGENT_ENV_MAX_BROWSER_SESSIONS', 4),
   cloudflareApiBase: process.env.CLOUDFLARE_API_BASE?.trim() || 'https://api.cloudflare.com/client/v4',

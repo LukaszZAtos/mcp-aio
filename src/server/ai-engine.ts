@@ -46,6 +46,7 @@ export interface RealtimeEvent {
     | 'replay_updated'
     | 'memory_fusion_updated'
     | 'prompt_optimizer_updated'
+    | 'orchestrator_updated'
     | 'heartbeat'
   ts: string
   payload: Record<string, unknown>
@@ -105,6 +106,7 @@ export class AgentRunnerManager {
   private readonly stores: UnifiedStores
   private readonly hub: ServerEventHub
   private readonly controllers = new Map<string, AbortController>()
+  private readonly activeLoops = new Map<string, Promise<void>>()
   private readonly approvalWaiters = new Map<string, PendingApprovalWaiter>()
 
   constructor(stores: UnifiedStores, hub: ServerEventHub) {
@@ -145,6 +147,7 @@ export class AgentRunnerManager {
 
   async startRun(input: {
     idempotencyKey?: string | null
+    sessionId?: string
     title: string
     prompt: string
     skillSlug?: string | null
@@ -157,7 +160,7 @@ export class AgentRunnerManager {
     maxDurationMs?: number
     maxTokenBudget?: number
   }): Promise<{ created: boolean; run: AgentRunRecord }> {
-    const sessionId = newSessionId()
+    const sessionId = input.sessionId?.trim() || newSessionId()
     const createdResult = await this.stores.runs.create({
       ...input,
       sessionId,
@@ -170,18 +173,33 @@ export class AgentRunnerManager {
     this.hub.publish('run_updated', { runId: run.id, status: run.status })
 
     // Fire background execution loop; state transitions are persisted in RunStore
-    void this.executeRunLoop(run.id).catch(async (err) => {
-      const latest = await this.stores.runs.get(run.id)
-      if (latest && !['succeeded', 'failed', 'cancelled', 'timed_out'].includes(latest.status)) {
-        const nextStatus = latest.status === 'cancelling' ? 'cancelled' : 'failed'
-        await this.stores.runs.transition(run.id, nextStatus, {
-          errorReason: describeError(err),
-        })
-        this.hub.publish('run_updated', { runId: run.id, status: nextStatus })
-      }
-    })
+    const loopPromise = this.executeRunLoop(run.id)
+      .catch(async (err) => {
+        const latest = await this.stores.runs.get(run.id)
+        if (latest && !['succeeded', 'failed', 'cancelled', 'timed_out'].includes(latest.status)) {
+          const nextStatus = latest.status === 'cancelling' ? 'cancelled' : 'failed'
+          await this.stores.runs.transition(run.id, nextStatus, {
+            errorReason: describeError(err),
+          })
+          this.hub.publish('run_updated', { runId: run.id, status: nextStatus })
+        }
+      })
+      .finally(() => {
+        this.activeLoops.delete(run.id)
+      })
+    this.activeLoops.set(run.id, loopPromise)
 
     return createdResult
+  }
+
+  async stopAll(): Promise<void> {
+    for (const controller of this.controllers.values()) {
+      controller.abort(new Error('Zatrzymano serwer'))
+    }
+    const pending = Array.from(this.activeLoops.values())
+    if (pending.length > 0) {
+      await Promise.allSettled(pending)
+    }
   }
 
   async waitForCompletion(runId: string, maxWaitMs = 180_000): Promise<AgentRunRecord> {

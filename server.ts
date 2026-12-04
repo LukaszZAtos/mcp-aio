@@ -605,6 +605,7 @@ export async function createMcpAioApp(
       maxSteps: z.number().int().min(1).max(20).optional(),
       maxDurationMs: z.number().int().min(5_000).max(240_000).optional(),
       maxTokenBudget: z.number().int().min(500).max(150_000).optional(),
+      replayForkId: z.string().max(80).optional(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -612,7 +613,12 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const result = await runner.startRun(parsed.data)
+      const { replayForkId, ...runPayload } = parsed.data
+      const result = await runner.startRun(runPayload)
+      if (replayForkId && result.run?.id) {
+        await dojoReplayStore.attachLiveRun(replayForkId, result.run.id)
+        hub.publish('replay_updated', { forkId: replayForkId, liveDojoRunId: result.run.id })
+      }
       sendRedactedJson(res, result.created ? 201 : 200, result)
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
@@ -3900,6 +3906,349 @@ export async function createMcpAioApp(
     }
   })
 
+  // --- Multi-Agent Project Orchestrator & Exclusive Write-Lease Control Plane ---
+  app.get('/api/orchestrator/projects', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const projects = await stores.orchestrator.listProjects()
+      sendRedactedJson(res, 200, { projects })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/orchestrator/projects', requireScope('admin'), async (req, res) => {
+    const workstreamInputSchema = z.object({
+      agentId: z.string().trim().min(1).max(80),
+      agentName: z.string().trim().min(1).max(120),
+      role: z.string().trim().min(1).max(160),
+      goal: z.string().trim().min(1).max(2000),
+      ownedPaths: z.array(z.string().max(260)).max(32).optional(),
+      readOnlyPaths: z.array(z.string().max(260)).max(32).optional(),
+      dependsOnWorkstreams: z.array(z.string().max(80)).max(16).optional(),
+      skillSlug: z.string().max(120).nullable().optional(),
+      allowedToolGroups: z.array(z.string().max(40)).max(32).optional(),
+    })
+    const schema = z.object({
+      name: z.string().trim().min(2).max(160),
+      goal: z.string().trim().min(4).max(3000),
+      repoRoot: z.string().max(260).optional(),
+      status: z.enum(['planning', 'active', 'paused', 'completed']).optional(),
+      autoEnforceLeases: z.boolean().optional(),
+      workstreams: z.array(workstreamInputSchema).max(16).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane projektu orkiestracji.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const project = await stores.orchestrator.createProject({
+        ...parsed.data,
+        createdBy: caller.label,
+      })
+      hub.publish('orchestrator_updated', { action: 'project_created', projectId: project.id })
+      sendRedactedJson(res, 201, { project })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.patch('/api/orchestrator/projects/:id', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().trim().min(2).max(160).optional(),
+      goal: z.string().trim().min(4).max(3000).optional(),
+      status: z.enum(['planning', 'active', 'paused', 'completed']).optional(),
+      autoEnforceLeases: z.boolean().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry projektu.' })
+      return
+    }
+    try {
+      const project = await stores.orchestrator.updateProject(req.params.id!, parsed.data)
+      if (!project) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
+        return
+      }
+      hub.publish('orchestrator_updated', { action: 'project_updated', projectId: project.id })
+      sendRedactedJson(res, 200, { project })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/orchestrator/projects/:id', requireScope('admin'), async (req, res) => {
+    try {
+      const removed = await stores.orchestrator.deleteProject(req.params.id!)
+      if (!removed) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
+        return
+      }
+      hub.publish('orchestrator_updated', { action: 'project_deleted', projectId: req.params.id! })
+      sendRedactedJson(res, 200, { ok: true })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/orchestrator/projects/:id/workstreams', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      workstreamId: z.string().max(80).optional(),
+      agentId: z.string().trim().min(1).max(80),
+      agentName: z.string().trim().max(120).optional(),
+      role: z.string().trim().max(160).optional(),
+      goal: z.string().trim().max(2000).optional(),
+      status: z.enum(['idle', 'running', 'awaiting_handoff', 'paused', 'blocked', 'done']).optional(),
+      ownedPaths: z.array(z.string().max(260)).max(32).optional(),
+      readOnlyPaths: z.array(z.string().max(260)).max(32).optional(),
+      dependsOnWorkstreams: z.array(z.string().max(80)).max(16).optional(),
+      skillSlug: z.string().max(120).nullable().optional(),
+      allowedToolGroups: z.array(z.string().max(40)).max(32).optional(),
+      progressNote: z.string().max(1200).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry workstreamu.' })
+      return
+    }
+    try {
+      const project = await stores.orchestrator.upsertWorkstream(req.params.id!, parsed.data)
+      if (!project) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
+        return
+      }
+      hub.publish('orchestrator_updated', { action: 'workstream_upserted', projectId: project.id })
+      sendRedactedJson(res, 200, { project })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/orchestrator/projects/:id/workstreams/:wsId', requireScope('admin'), async (req, res) => {
+    try {
+      const project = await stores.orchestrator.removeWorkstream(req.params.id!, req.params.wsId!)
+      if (!project) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
+        return
+      }
+      hub.publish('orchestrator_updated', { action: 'workstream_removed', projectId: project.id })
+      sendRedactedJson(res, 200, { project })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/orchestrator/projects/:id/auto-partition', requireScope('admin'), async (req, res) => {
+    try {
+      const out = await stores.orchestrator.autoPartitionPaths(req.params.id!)
+      if (!out) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
+        return
+      }
+      hub.publish('orchestrator_updated', { action: 'auto_partitioned', projectId: out.project.id })
+      sendRedactedJson(res, 200, out)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/orchestrator/projects/:id/contracts', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().trim().min(2).max(160),
+      kind: z.enum(['api_schema', 'types_interface', 'file_ready', 'test_gate', 'constraint']).optional(),
+      ownerAgentId: z.string().trim().min(1).max(80),
+      consumerAgentIds: z.array(z.string().max(80)).max(12).optional(),
+      status: z.enum(['draft', 'published', 'verified', 'needs_change']).optional(),
+      summary: z.string().trim().min(4).max(4000),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane kontraktu.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const memKey = `orchestrator/contracts/${parsed.data.name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')}`
+      const out = await stores.orchestrator.publishContract(req.params.id!, {
+        ...parsed.data,
+        memoryKey: memKey,
+      })
+      await stores.memory.set(
+        memKey,
+        `Contract "${out.contract.name}" v${out.contract.version} (${out.contract.kind}, ${out.contract.status}) by ${out.contract.ownerAgentId}:\n${out.contract.summary}`,
+        ['orchestrator', 'contract', out.contract.kind],
+        'overwrite',
+        { author: caller.label },
+      )
+      hub.publish('orchestrator_updated', { action: 'contract_published', projectId: out.project.id })
+      sendRedactedJson(res, 201, out)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/orchestrator/projects/:id/messages', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      fromAgent: z.string().trim().min(1).max(80).optional(),
+      toAgent: z.string().trim().max(80).optional(),
+      kind: z.enum(['handoff', 'request_access', 'blocker', 'directive', 'status_update']).optional(),
+      content: z.string().trim().min(2).max(2000),
+      relatedPaths: z.array(z.string().max(260)).max(16).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa treść komunikatu.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const out = await stores.orchestrator.postMessage(req.params.id!, {
+        fromAgent: parsed.data.fromAgent ?? caller.label,
+        toAgent: parsed.data.toAgent ?? 'all',
+        kind: parsed.data.kind ?? 'directive',
+        content: parsed.data.content,
+        relatedPaths: parsed.data.relatedPaths,
+      })
+      hub.publish('orchestrator_updated', { action: 'message_posted', projectId: out.project.id })
+      sendRedactedJson(res, 201, out)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/orchestrator/projects/:id/messages/:msgId/resolve', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      grantAccess: z.boolean().optional(),
+      note: z.string().max(400).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowe parametry rozwiązania komunikatu.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const project = await stores.orchestrator.resolveMessage(req.params.id!, req.params.msgId!, {
+        grantAccess: parsed.data.grantAccess,
+        note: parsed.data.note,
+        resolverAgent: caller.label,
+      })
+      if (!project) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono projektu lub wiadomości.' })
+        return
+      }
+      hub.publish('orchestrator_updated', { action: 'message_resolved', projectId: project.id })
+      sendRedactedJson(res, 200, { project })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/orchestrator/projects/:id/workstreams/:wsId/launch-dojo', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      maxSteps: z.number().int().min(1).max(20).optional().default(8),
+      maxTokenBudget: z.number().int().min(1000).max(150_000).optional().default(32_000),
+      providerId: z.string().max(80).nullable().optional(),
+      model: z.string().max(160).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowe parametry uruchomienia workstreamu.' })
+      return
+    }
+    try {
+      const project = await stores.orchestrator.getProject(req.params.id!)
+      if (!project) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
+        return
+      }
+      const ws = project.workstreams.find((w) => w.id === req.params.wsId!)
+      if (!ws) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono workstreamu ${req.params.wsId}.` })
+        return
+      }
+
+      const peerDoNotEdit = project.workstreams
+        .filter((peer) => peer.id !== ws.id && peer.status !== 'done')
+        .flatMap((peer) => peer.ownedPaths.map((p) => `${p} (właściciel: ${peer.agentId})`))
+
+      const contractsDigest =
+        project.contracts.length > 0
+          ? project.contracts
+              .slice(0, 6)
+              .map((c) => `- [${c.kind} | ${c.status}] ${c.name} v${c.version}: ${c.summary.slice(0, 180)}`)
+              .join('\n')
+          : '(brak opublikowanych kontraktów)'
+
+      const boundSessionId = newSessionId()
+      const allowedToolGroups = Array.from(new Set([...(ws.allowedToolGroups ?? []), 'orchestrator']))
+
+      // Pre-bind sessionId before starting the run so the first fs_write already holds the exclusive lease
+      await stores.orchestrator.upsertWorkstream(project.id, {
+        workstreamId: ws.id,
+        agentId: ws.agentId,
+        status: 'running',
+        boundSessionId,
+        progressNote: 'Uruchomiono w Poligonie Dojo (powiązana sesja MCP).',
+      })
+
+      const scopedPrompt = [
+        `[ORKIESTRATOR PROJEKTU: ${project.name} | Projekt ID: ${project.id}]`,
+        `Twoja rola: ${ws.agentName} (${ws.agentId}) — ${ws.role}`,
+        `Cel główny projektu: ${project.goal}`,
+        `Twoje zadanie (Workstream): ${ws.goal}`,
+        ``,
+        `GRANICE ZAPISU PLIKÓW (wymuszane przez strażnika MCP):`,
+        `- Wyłączne ścieżki zapisu (ownedPaths): ${ws.ownedPaths.length > 0 ? ws.ownedPaths.join(', ') : '(brak zastrzeżonych wzorców)'}`,
+        `- Ścieżki tylko do odczytu (readOnlyPaths): ${ws.readOnlyPaths.length > 0 ? ws.readOnlyPaths.join(', ') : 'dowolne nienależące do innych'}`,
+        `- ZAKAZ EDYCJI (zajęte przez innych agentów): ${peerDoNotEdit.length > 0 ? peerDoNotEdit.join(', ') : 'brak'}`,
+        ``,
+        `AKTYWNE KONTRAKTY WSPÓŁPRACY:`,
+        contractsDigest,
+        ``,
+        `PROTOKÓŁ WSPÓŁPRACY MCP:`,
+        `1. Na początku wywołaj orchestrator_sync(projectId="${project.id}", agentId="${ws.agentId}").`,
+        `2. Jeśli potrzebujesz zmiany poza ownedPaths, NIE nadpisuj pliku — wywołaj orchestrator_handoff(kind="request_access", ...).`,
+        `3. Po ustaleniu interfejsu opublikuj go przez orchestrator_publish_contract.`,
+        `4. Po zakończeniu pracy zaktualizuj status przez orchestrator_checkpoint_workstream(status="done", releaseLocks=true).`,
+      ].join('\n')
+
+      const result = await runner.startRun({
+        sessionId: boundSessionId,
+        title: `[${ws.agentId}] ${ws.role} — ${project.name}`,
+        prompt: scopedPrompt,
+        skillSlug: ws.skillSlug,
+        providerId: parsed.data.providerId ?? undefined,
+        model: parsed.data.model ?? undefined,
+        allowedToolGroups,
+        maxSteps: parsed.data.maxSteps,
+        maxTokenBudget: parsed.data.maxTokenBudget,
+      })
+
+      const updatedProject = await stores.orchestrator.upsertWorkstream(project.id, {
+        workstreamId: ws.id,
+        agentId: ws.agentId,
+        boundSessionId: result.run.sessionId,
+        lastRunId: result.run.id,
+      })
+
+      hub.publish('orchestrator_updated', {
+        action: 'workstream_launched',
+        projectId: project.id,
+        workstreamId: ws.id,
+        runId: result.run.id,
+      })
+      sendRedactedJson(res, 201, { project: updatedProject, run: result.run })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'Nieznany endpoint API.' })
   })
@@ -3907,10 +4256,12 @@ export async function createMcpAioApp(
   const stopBackground = async () => {
     if (schedulerTimer) clearInterval(schedulerTimer)
     await Promise.all([
+      runner.stopAll(),
       batchRunner.stopAll(),
       stores.browserSessions.closeAll(),
       stores.processes.stopAll(),
     ])
+    await stores.traces.waitForPending()
   }
 
   return {

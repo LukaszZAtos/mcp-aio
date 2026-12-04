@@ -679,6 +679,15 @@ export class DojoReplayStore {
     return this.forks.filter((f) => f.parentSessionId === parentSessionId)
   }
 
+  async attachLiveRun(forkId: string, liveDojoRunId: string): Promise<DojoReplayForkRecord | null> {
+    await this.init()
+    const fork = this.forks.find((f) => f.id === forkId)
+    if (!fork) return null
+    fork.liveDojoRunId = liveDojoRunId
+    await this.persist()
+    return fork
+  }
+
   async forkAndSimulate(
     stores: UnifiedStores,
     sessionOrRunId: string,

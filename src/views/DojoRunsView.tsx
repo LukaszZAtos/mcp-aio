@@ -23,6 +23,7 @@ import type {
   AgentRunRecord,
   AgentRunStatus,
   ApprovalRequestRecord,
+  DojoRunPrefillDraft,
   InferenceProvidersResponse,
   InferenceProviderView,
   NavSection,
@@ -34,8 +35,10 @@ import type {
 
 interface DojoRunsViewProps {
   initialRunId: string | null
+  initialDraft?: DojoRunPrefillDraft | null
+  onClearDraft?: () => void
   refreshSignal: number
-  onNavigate: (section: NavSection, entityId?: string) => void
+  onNavigate: (section: NavSection, entityId?: string, draft?: DojoRunPrefillDraft) => void
 }
 
 interface CatalogTool {
@@ -54,7 +57,13 @@ const ALL_STATUSES: Array<{ value: 'all' | AgentRunStatus; label: string }> = [
   { value: 'cancelled', label: 'Anulowane' },
 ]
 
-export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRunsViewProps) {
+export function DojoRunsView({
+  initialRunId,
+  initialDraft,
+  onClearDraft,
+  refreshSignal,
+  onNavigate,
+}: DojoRunsViewProps) {
   const [mode, setMode] = useState<'runner' | 'profiler' | 'toolbench'>('runner')
   const [profilerRunId, setProfilerRunId] = useState<string | null>(null)
   const [runs, setRuns] = useState<AgentRunRecord[]>([])
@@ -104,6 +113,8 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
   const [launching, setLaunching] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
+  const [draftBannerLabel, setDraftBannerLabel] = useState<string | null>(null)
+  const [activeSourceForkId, setActiveSourceForkId] = useState<string | null>(null)
 
   // Direct MCP Tool Tester state
   const [benchTool, setBenchTool] = useState('env_overview')
@@ -127,6 +138,25 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
   useEffect(() => {
     if (initialRunId) setSelectedRunId(initialRunId)
   }, [initialRunId])
+
+  useEffect(() => {
+    if (!initialDraft) return
+    setMode('runner')
+    setShowNewForm(true)
+    setDraftIdemKey(`idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`)
+    setTitle(initialDraft.title)
+    setPrompt(initialDraft.prompt)
+    if (initialDraft.skillSlug !== undefined) setChosenSkill(initialDraft.skillSlug ?? '')
+    if (initialDraft.skillVersion !== undefined) setChosenVersion(initialDraft.skillVersion ?? 'latest')
+    if (initialDraft.allowedToolGroups && initialDraft.allowedToolGroups.length > 0) {
+      setSelectedGroups(initialDraft.allowedToolGroups)
+    }
+    if (initialDraft.maxSteps) setMaxSteps(Math.min(20, Math.max(1, initialDraft.maxSteps)))
+    if (initialDraft.maxTokenBudget) setMaxTokenBudget(Math.min(150_000, Math.max(500, initialDraft.maxTokenBudget)))
+    setDraftBannerLabel(initialDraft.sourceLabel ?? 'Przekazany szkic uruchomienia')
+    setActiveSourceForkId(initialDraft.sourceForkId ?? null)
+    onClearDraft?.()
+  }, [initialDraft, onClearDraft])
 
   const loadRunsAndCatalog = useCallback(async () => {
     try {
@@ -269,9 +299,12 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
           model: selectedModel.trim() || undefined,
           maxSteps,
           maxTokenBudget,
+          replayForkId: activeSourceForkId ?? undefined,
         },
       })
       setDraftIdemKey(`idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`)
+      setActiveSourceForkId(null)
+      setDraftBannerLabel(null)
       setShowNewForm(false)
       setSelectedRunId(res.run.id)
       setStickToBottom(true)
@@ -574,6 +607,24 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
               className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
             >
               <h2 className="text-sm font-semibold">Konfiguracja procesu agentowego (z kontrolą budżetu i zgód)</h2>
+              {draftBannerLabel && (
+                <div className="p-2.5 rounded-md border border-blue-300 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
+                  <span>
+                    Wstępnie wypełniono formularz ze źródła: <strong>{draftBannerLabel}</strong>
+                    {activeSourceForkId ? ` (powiązanie z forkiem: ${activeSourceForkId})` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftBannerLabel(null)
+                      setActiveSourceForkId(null)
+                    }}
+                    className="text-[11px] underline cursor-pointer"
+                  >
+                    Ukryj
+                  </button>
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label htmlFor="run-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

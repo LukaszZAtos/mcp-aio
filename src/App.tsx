@@ -2,6 +2,7 @@ import {
   Activity,
   Blocks,
   Clock,
+  Compass,
   Cpu,
   Database,
   FileCode2,
@@ -41,7 +42,7 @@ import {
   setMemoryBearerToken,
   setUnauthorizedHandler,
 } from './lib/api'
-import type { AuthStatusResponse, NavSection, OverviewResponse, SessionInfo } from './types'
+import type { AuthStatusResponse, DojoRunPrefillDraft, NavSection, OverviewResponse, SessionInfo } from './types'
 import { AccessSecretsView } from './views/AccessSecretsView'
 import { AgentCollaborationView } from './views/AgentCollaborationView'
 import { AgentHealthView } from './views/AgentHealthView'
@@ -58,6 +59,7 @@ import { McpCatalogBridgeView } from './views/McpCatalogBridgeView'
 import { MemoryFusionView } from './views/MemoryFusionView'
 import { OverviewView } from './views/OverviewView'
 import { PerformanceHeatmapView } from './views/PerformanceHeatmapView'
+import { ProjectOrchestratorView } from './views/ProjectOrchestratorView'
 import { PromptsProcessesView } from './views/PromptsProcessesView'
 import { ReflectionsTracesView } from './views/ReflectionsTracesView'
 import { SecureSandboxesView } from './views/SecureSandboxesView'
@@ -82,6 +84,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'prompts', label: 'Prompty i Procesy', icon: FileCode2, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
   { id: 'mcp-catalog', label: 'Katalog i Mostek MCP', icon: Blocks, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
   { id: 'dojo', label: 'Poligon i Runner', icon: Play, primaryActionLabel: 'Timeline Debugger', primaryActionTarget: 'timeline' },
+  { id: 'orchestrator', label: 'Orkiestrator Projektów', icon: Compass, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'collaboration', label: 'Współpraca Agentów', icon: Users, primaryActionLabel: 'Timeline Debugger', primaryActionTarget: 'timeline' },
   { id: 'timeline', label: 'Timeline Debugger', icon: History, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'batches', label: 'Batch Runner', icon: Layers, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
@@ -109,6 +112,7 @@ export default function App() {
 
   const [section, setSection] = useState<NavSection>('overview')
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null)
+  const [dojoPrefillDraft, setDojoPrefillDraft] = useState<DojoRunPrefillDraft | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [theme, setTheme] = useState<'dark' | 'light'>('dark')
 
@@ -231,9 +235,14 @@ export default function App() {
     await loadAuthStatus()
   }
 
-  function handleNavigate(nextSection: NavSection, entityId?: string) {
+  function handleNavigate(nextSection: NavSection, entityId?: string, draft?: DojoRunPrefillDraft) {
     setSection(nextSection)
     setSelectedEntityId(entityId ?? null)
+    if (draft) {
+      setDojoPrefillDraft(draft)
+    } else if (nextSection !== 'dojo') {
+      setDojoPrefillDraft(null)
+    }
     setMobileMenuOpen(false)
   }
 
@@ -445,9 +454,14 @@ export default function App() {
           {section === 'dojo' && (
             <DojoRunsView
               initialRunId={selectedEntityId}
+              initialDraft={dojoPrefillDraft}
+              onClearDraft={() => setDojoPrefillDraft(null)}
               refreshSignal={refreshSignal}
               onNavigate={handleNavigate}
             />
+          )}
+          {section === 'orchestrator' && (
+            <ProjectOrchestratorView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
           {section === 'collaboration' && (
             <AgentCollaborationView refreshSignal={refreshSignal} onNavigate={handleNavigate} />

@@ -85,6 +85,17 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     group: 'processes',
     tools: ['process_list', 'process_start', 'process_logs', 'process_stop'],
   },
+  {
+    group: 'orchestrator',
+    tools: [
+      'orchestrator_sync',
+      'orchestrator_claim_paths',
+      'orchestrator_publish_contract',
+      'orchestrator_handoff',
+      'orchestrator_checkpoint_workstream',
+      'orchestrator_status',
+    ],
+  },
 ]
 
 export function registerEnvTools(

@@ -22,6 +22,7 @@ import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   AgentTimelineSessionDetail,
   DojoReplayForkRecord,
+  DojoRunPrefillDraft,
   NavSection,
   SkillMeta,
   TimelineFrame,
@@ -31,7 +32,7 @@ import type {
 interface AgentTimelineDebuggerViewProps {
   initialSessionId: string | null
   refreshSignal: number
-  onNavigate: (section: NavSection, entityId?: string) => void
+  onNavigate: (section: NavSection, entityId?: string, draft?: DojoRunPrefillDraft) => void
 }
 
 const FRAME_KIND_LABEL: Record<TimelineFrame['kind'], string> = {
@@ -282,6 +283,9 @@ export function AgentTimelineDebuggerView({
         .map((g) => g.trim())
         .filter(Boolean)
 
+      const clampedSteps = Math.min(20, Math.max(1, Number.isFinite(forkMaxSteps) ? forkMaxSteps : 5))
+      const clampedBudget = Math.min(150_000, Math.max(500, Number.isFinite(forkTokenBudget) ? forkTokenBudget : 16_000))
+
       const res = await apiRequest<{ fork: DojoReplayForkRecord }>(
         `/api/timeline/sessions/${encodeURIComponent(detail.sessionId)}/replay`,
         {
@@ -294,8 +298,8 @@ export function AgentTimelineDebuggerView({
             skillSlug: forkSkillSlug || null,
             skillVersion: forkSkillVersion.trim() || null,
             allowedToolGroups: toolGroups.length > 0 ? toolGroups : undefined,
-            maxSteps: forkMaxSteps,
-            maxTokenBudget: forkTokenBudget,
+            maxSteps: clampedSteps,
+            maxTokenBudget: clampedBudget,
             autoOptimizePrompt: forkAutoOptimizePrompt,
           },
         },
@@ -979,9 +983,12 @@ export function AgentTimelineDebuggerView({
                           id="replay-max-steps"
                           type="number"
                           min={1}
-                          max={30}
+                          max={20}
                           value={forkMaxSteps}
-                          onChange={(e) => setForkMaxSteps(Number.parseInt(e.target.value, 10) || 5)}
+                          onChange={(e) => {
+                            const val = Number.parseInt(e.target.value, 10)
+                            setForkMaxSteps(Number.isFinite(val) ? Math.min(20, Math.max(1, val)) : 5)
+                          }}
                           className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
                         />
                       </div>
@@ -992,11 +999,14 @@ export function AgentTimelineDebuggerView({
                         <input
                           id="replay-token-budget"
                           type="number"
-                          min={1000}
-                          max={250000}
-                          step={1000}
+                          min={500}
+                          max={150000}
+                          step={500}
                           value={forkTokenBudget}
-                          onChange={(e) => setForkTokenBudget(Number.parseInt(e.target.value, 10) || 16000)}
+                          onChange={(e) => {
+                            const val = Number.parseInt(e.target.value, 10)
+                            setForkTokenBudget(Number.isFinite(val) ? Math.min(150000, Math.max(500, val)) : 16000)
+                          }}
                           className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
                         />
                       </div>
@@ -1095,16 +1105,85 @@ export function AgentTimelineDebuggerView({
                         </div>
                       </div>
 
-                      <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs space-y-1.5">
-                        <p className="font-semibold">
-                          Analiza rozbieżności ({activeFork.comparison.statusTransition})
-                        </p>
+                      <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-semibold">
+                            Analiza rozbieżności ({activeFork.comparison.statusTransition})
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {activeFork.liveDojoRunId ? (
+                              <button
+                                type="button"
+                                onClick={() => onNavigate('dojo', activeFork.liveDojoRunId!)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-mono cursor-pointer"
+                              >
+                                <ArrowUpRight className="w-3 h-3" />
+                                Powiązany Run Dojo: {activeFork.liveDojoRunId.slice(0, 14)}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onNavigate('dojo', undefined, {
+                                    title: activeFork.branchTitle,
+                                    prompt:
+                                      activeFork.modifiedConfig.optimizedPromptUsed ?? activeFork.modifiedConfig.prompt,
+                                    skillSlug: activeFork.modifiedConfig.skillSlug,
+                                    skillVersion: activeFork.modifiedConfig.skillVersion,
+                                    allowedToolGroups: activeFork.modifiedConfig.allowedToolGroups,
+                                    maxSteps: Math.min(20, Math.max(1, activeFork.modifiedConfig.maxSteps)),
+                                    maxTokenBudget: Math.min(
+                                      150_000,
+                                      Math.max(500, activeFork.modifiedConfig.maxTokenBudget),
+                                    ),
+                                    sourceLabel: `Dojo Replay: ${activeFork.branchTitle}`,
+                                    sourceForkId: activeFork.id,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-medium cursor-pointer"
+                              >
+                                <Play className="w-3 h-3" />
+                                Uruchom ten fork na żywo w Poligonie
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
                         <p className="text-slate-600 dark:text-slate-300">
                           {activeFork.comparison.divergenceAnalysis}
                         </p>
                         <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                           Zmiany parametrów: {activeFork.comparison.parameterChangesSummary.join(' · ')}
                         </p>
+
+                        {Array.isArray(activeFork.inheritedMemoryKeys) && activeFork.inheritedMemoryKeys.length > 0 && (
+                          <div className="pt-1">
+                            <span className="text-[11px] font-medium text-slate-500 block mb-1">
+                              Odziedziczone klucze pamięci w punkcie forka ({activeFork.inheritedMemoryKeys.length}):
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {activeFork.inheritedMemoryKeys.map((k) => (
+                                <code
+                                  key={k}
+                                  className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-300"
+                                >
+                                  {k}
+                                </code>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {activeFork.modifiedConfig.optimizedPromptUsed && (
+                          <details className="pt-1">
+                            <summary className="cursor-pointer text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
+                              Pokaż zoptymalizowany prompt użyty przez Dojo Replay (Trace Auto-Optimizer)
+                            </summary>
+                            <pre className="mt-2 p-3 rounded bg-slate-900 text-slate-100 text-[11px] font-mono whitespace-pre-wrap break-words max-h-52 overflow-y-auto">
+                              {activeFork.modifiedConfig.optimizedPromptUsed}
+                            </pre>
+                          </details>
+                        )}
                       </div>
 
                       <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-200 dark:divide-slate-800">

@@ -318,7 +318,7 @@ export class TracePromptOptimizerStore {
       } else if (t.calls >= 4 && ['memory_get', 'memory_list', 'memory_search', 'skill_list'].includes(t.tool)) {
         recommendation = 'Częste odczyty — zastąp pojedynczym wywołaniem knowledge_context lub pre-iniekcją pamięci.'
       } else if (t.p95Ms > 500) {
-        recommendation = 'Podwyższona latencja p95 — кэszuj wynik w pamięci sesji, aby uniknąć ponownych wywołań.'
+        recommendation = 'Podwyższona latencja p95 — keszuj wynik w pamięci sesji, aby uniknąć ponownych wywołań.'
       }
       return {
         tool: t.tool,

@@ -112,8 +112,14 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
   const [autoFusing, setAutoFusing] = useState(false)
 
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const nodeGroupRef = useRef<d3.Selection<SVGGElement, SimNode, SVGGElement, unknown> | null>(null)
+  const selectedNodeIdRef = useRef<string | null>(selectedNodeId)
   const fusionModeRef = useRef<FusionMode>(fusionMode)
   const customNoteRef = useRef<string>(customNote)
+
+  useEffect(() => {
+    selectedNodeIdRef.current = selectedNodeId
+  }, [selectedNodeId])
 
   useEffect(() => {
     fusionModeRef.current = fusionMode
@@ -231,11 +237,14 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
   }, [data, selectedNodeId])
 
   useEffect(() => {
-    if (selectedNode && data) {
-      const alt = data.namespaces.find((ns) => ns.id !== selectedNode.namespace)?.id ?? 'shared-core'
-      setTargetNsSelect(alt)
-    }
-  }, [selectedNode, data])
+    if (!selectedNode || !data) return
+    setTargetNsSelect((prev) => {
+      if (prev && prev !== selectedNode.namespace && data.namespaces.some((ns) => ns.id === prev)) {
+        return prev
+      }
+      return data.namespaces.find((ns) => ns.id !== selectedNode.namespace)?.id ?? 'shared-core'
+    })
+  }, [selectedNode?.id, selectedNode?.namespace, data?.namespaces])
 
   // D3 Multi-Namespace Force-Directed Graph with Interactive Drag-and-Drop Cross-Pollination
   useEffect(() => {
@@ -374,11 +383,22 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .selectAll<SVGGElement, SimNode>('g.fusion-node')
       .data(simNodes)
       .join('g')
-      .attr('class', 'fusion-node')
+      .attr('class', 'fusion-node focus:outline-none')
+      .attr('tabindex', 0)
+      .attr('role', 'button')
+      .attr('aria-label', (d) => `${d.kind === 'skill' ? 'Skill' : 'Węzeł pamięci'} ${d.key} w przestrzeni ${d.namespace}`)
       .style('cursor', (d) => (d.kind === 'memory' ? 'grab' : 'pointer'))
       .on('click', (_ev, d) => {
         setSelectedNodeId(d.id)
       })
+      .on('keydown', (ev: KeyboardEvent, d) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault()
+          setSelectedNodeId(d.id)
+        }
+      })
+
+    nodeGroupRef.current = nodeGroup
 
     nodeGroup
       .append('circle')
@@ -388,11 +408,11 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         return z?.meta.color ?? '#2563EB'
       })
       .attr('stroke', (d) => {
-        if (d.id === selectedNodeId) return '#F59E0B'
+        if (d.id === selectedNodeIdRef.current) return '#F59E0B'
         if (d.isCrossPollinated) return '#10B981'
         return '#F8FAFC'
       })
-      .attr('stroke-width', (d) => (d.id === selectedNodeId ? 3 : d.isCrossPollinated ? 2.4 : 1.5))
+      .attr('stroke-width', (d) => (d.id === selectedNodeIdRef.current ? 3 : d.isCrossPollinated ? 2.4 : 1.5))
 
     nodeGroup
       .append('text')
@@ -466,9 +486,25 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
     })
 
     return () => {
+      nodeGroupRef.current = null
       simulation.stop()
     }
-  }, [data, visibleNodes, visibleEdges, selectedNodeId, executeCrossPollination])
+  }, [data, visibleNodes, visibleEdges, executeCrossPollination])
+
+  // Update visual selection highlight cleanly without restarting the D3 force simulation
+  useEffect(() => {
+    const sel = nodeGroupRef.current
+    if (!sel) return
+    sel
+      .attr('aria-pressed', (d) => (d.id === selectedNodeId ? 'true' : 'false'))
+      .select('circle')
+      .attr('stroke', (d) => {
+        if (d.id === selectedNodeId) return '#F59E0B'
+        if (d.isCrossPollinated) return '#10B981'
+        return '#F8FAFC'
+      })
+      .attr('stroke-width', (d) => (d.id === selectedNodeId ? 3 : d.isCrossPollinated ? 2.4 : 1.5))
+  }, [selectedNodeId])
 
   return (
     <div className="space-y-6">
