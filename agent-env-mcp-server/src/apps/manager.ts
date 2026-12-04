@@ -368,6 +368,7 @@ export class AppsManager {
       const args = ['run', '--detach', '--name', record.container, '--label', 'agent-env.managed=1', '--label', `agent-env.app=${name}`, '--restart', restartPolicy]
       if (port) args.push('--publish', port.host === null ? `${bind}::${port.container}` : `${bind}:${port.host}:${port.container}`)
       if (envFile) args.push('--env-file', envFile)
+      for (const spec of mounts.specs) args.push('--volume', spec)
       for (const spec of mounts.volumes) args.push('--volume', spec)
       if (input.workdir) args.push('--workdir', requireAbsoluteTarget(input.workdir, 'workdir'))
       if (input.memory) args.push('--memory', input.memory)

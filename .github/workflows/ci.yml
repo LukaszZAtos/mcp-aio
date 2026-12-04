@@ -1,0 +1,141 @@
+name: CI
+
+# Every gate the repository documents, run by something other than the machine
+# that wrote the code: the end-to-end suite on each supported Node line, the
+# documentation claims on their own, the hosting promises against a real Docker
+# daemon, and the packed tarball installed in a folder of its own.
+#
+# The server is self-contained under agent-env-mcp-server/, so only changes
+# there (or to this file) start a run. The product site in the repository root
+# that depends on it does not.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agent-env-mcp-server/**'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'agent-env-mcp-server/**'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: agent-env-mcp-server
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22', '24']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: agent-env-mcp-server/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build and run the end-to-end suite
+        run: npm test
+
+  docs:
+    name: Documentation claims
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: agent-env-mcp-server/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      # No build and no Docker: this half only re-reads the sentences the
+      # hosting checks rely on, so a renamed heading fails in seconds.
+      - name: verify:hosting --docs-only
+        run: npm run verify:hosting -- --docs-only
+
+  hosting:
+    name: Real Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: agent-env-mcp-server/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Build the server the checks drive
+        run: npm run build
+      - name: Show the Docker version this runner has
+        run: docker version
+      # Exit 2 is the honest skip on a machine without a daemon, but this job
+      # exists because the runner does have one, so a skip is a failure here.
+      - name: verify:hosting against the daemon
+        shell: bash
+        run: |
+          set +e
+          npm run verify:hosting
+          status=$?
+          set -e
+          if [ "$status" -eq 2 ]; then
+            echo "::error::Docker was not reachable on this runner, so none of the hosting checks ran."
+            exit 1
+          fi
+          exit "$status"
+
+  pack:
+    name: Packed tarball
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: agent-env-mcp-server/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Build the server the suite imports from dist/
+        run: npm run build
+      # Install the tarball somewhere outside this checkout, the way the README
+      # tells a user to, then point the suite at that copy instead of dist/.
+      - name: Pack, install elsewhere, and report the installed version
+        shell: bash
+        run: |
+          tarball="$(npm pack --silent | tail -n1)"
+          echo "packed $tarball"
+          install_dir="$RUNNER_TEMP/agent-env-install"
+          mkdir -p "$install_dir"
+          cd "$install_dir"
+          npm init -y >/dev/null
+          npm install "$GITHUB_WORKSPACE/agent-env-mcp-server/$tarball"
+          ./node_modules/.bin/agent-env-mcp --version
+          echo "AGENT_ENV_MCP_BIN=$install_dir/node_modules/agent-env-mcp-server/dist/index.js" >> "$GITHUB_ENV"
+      - name: Run the same suite against the installed copy
+        run: npm run smoke
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-env-mcp-server-tarball
+          path: agent-env-mcp-server/*.tgz
+          if-no-files-found: error
+          retention-days: 7
