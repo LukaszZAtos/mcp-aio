@@ -1,215 +1,197 @@
-import { readdir } from 'node:fs/promises'
+import { readdir, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { ensureDir, readTextFile, removeTree, shortHash, slugify, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 
 export interface MemoryRecord {
   key: string
   value: string
   tags: string[]
-  /** Agent label of the latest write; null for notes written before attribution existed. */
   author: string | null
-  /** Every agent label that has written this key, oldest first. */
   authors: string[]
-  /** Session that performed the latest write, when known. */
   sessionId: string | null
   createdAt: string
   updatedAt: string
 }
 
-export interface MemoryHit {
+export interface MemorySearchHit {
   key: string
   tags: string[]
-  author: string | null
-  updatedAt: string
-  excerpt: string
   score: number
+  excerpt: string
+  updatedAt: string
 }
 
-export interface MemoryWriteContext {
-  author: string
-  sessionId?: string
+function keyToFileName(key: string): string {
+  return `${Buffer.from(key, 'utf8').toString('base64url')}.json`
 }
 
-function normalizeTags(tags: string[] | undefined): string[] {
-  if (!tags) return []
-  const seen = new Set<string>()
-  for (const tag of tags) {
-    const clean = tag.trim().toLowerCase()
-    if (clean) seen.add(clean)
-  }
-  return [...seen].sort()
-}
-
-function normalizeAuthors(value: unknown, fallback: string | null): string[] {
-  const seen = new Set<string>()
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (typeof item !== 'string') continue
-      const clean = item.trim()
-      if (clean) seen.add(clean)
-    }
-  }
-  if (fallback) seen.add(fallback)
-  return [...seen]
-}
-
-function excerptFor(record: MemoryRecord, query: string): string {
-  const flat = record.value.replace(/\s+/g, ' ').trim()
-  if (!query) return flat.slice(0, 160)
-  const at = flat.toLowerCase().indexOf(query.toLowerCase())
-  if (at === -1) return flat.slice(0, 160)
-  const start = Math.max(0, at - 60)
-  const end = Math.min(flat.length, at + query.length + 100)
-  return `${start > 0 ? '…' : ''}${flat.slice(start, end)}${end < flat.length ? '…' : ''}`
-}
-
-/** One JSON file per key under the memory directory. Small and greppable. */
 export class MemoryStore {
-  constructor(private readonly dir: string) {}
+  private readonly lockDir: string
+
+  constructor(private readonly dir: string) {
+    this.lockDir = join(dir, '.locks')
+  }
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
   }
 
-  private fileFor(key: string): string {
-    return join(this.dir, `${slugify(key, 'memory')}.json`)
+  private normalizeKey(raw: string): string {
+    const cleaned = raw.trim().replace(/^\/+|\/+$/g, '')
+    if (!cleaned) throw new Error('Memory key cannot be empty.')
+    return cleaned
   }
 
-  /** Lock files sit in .locks inside the shared directory; listings only read *.json. */
-
-  private async readFile(path: string): Promise<MemoryRecord | null> {
-    const raw = await readTextFile(path)
-    if (raw === null) return null
+  async get(key: string): Promise<MemoryRecord | null> {
+    const normalized = this.normalizeKey(key)
+    const raw = await readTextFile(join(this.dir, keyToFileName(normalized)))
+    if (!raw) return null
     try {
-      const parsed = JSON.parse(raw) as Partial<MemoryRecord>
-      if (typeof parsed.key !== 'string' || typeof parsed.value !== 'string') return null
-      const author = typeof parsed.author === 'string' && parsed.author.trim() ? parsed.author.trim() : null
-      return {
-        key: parsed.key,
-        value: parsed.value,
-        tags: Array.isArray(parsed.tags) ? parsed.tags.filter((tag): tag is string => typeof tag === 'string') : [],
-        author,
-        authors: normalizeAuthors(parsed.authors, author),
-        sessionId: typeof parsed.sessionId === 'string' && parsed.sessionId.trim() ? parsed.sessionId.trim() : null,
-        createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : new Date(0).toISOString(),
-        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString(),
-      }
+      return JSON.parse(raw) as MemoryRecord
     } catch {
       return null
     }
   }
 
-  /** Every record, newest first. Corrupt files are skipped instead of failing the call. */
-  async list(): Promise<MemoryRecord[]> {
-    await this.init()
-    let names: string[]
-    try {
-      names = await readdir(this.dir)
-    } catch {
-      return []
-    }
-    const records: MemoryRecord[] = []
-    for (const name of names) {
-      if (!name.endsWith('.json')) continue
-      const record = await this.readFile(join(this.dir, name))
-      if (record) records.push(record)
-    }
-    return records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  }
-
-  async get(key: string): Promise<MemoryRecord | null> {
-    const direct = await this.readFile(this.fileFor(key))
-    if (direct && direct.key === key) return direct
-    // Slug collisions: fall back to an exact scan.
-    const all = await this.list()
-    return all.find((record) => record.key === key) ?? null
-  }
-
   async set(
     key: string,
     value: string,
-    tags: string[] | undefined,
-    mode: 'overwrite' | 'append',
-    context?: MemoryWriteContext,
+    tags: string[] = [],
+    mode: 'overwrite' | 'append' = 'overwrite',
+    meta?: { author?: string | null; sessionId?: string | null },
   ): Promise<MemoryRecord> {
-    await this.init()
-    const author = context?.author.trim() || null
-    return withLock(join(this.dir, '.locks'), `note-${slugify(key, 'memory')}-${shortHash(key)}`, async () => {
-      const existing = await this.get(key)
+    const normalized = this.normalizeKey(key)
+    const filePath = join(this.dir, keyToFileName(normalized))
+
+    return withLock(this.lockDir, `memory-${keyToFileName(normalized)}`, async () => {
+      const existing = await this.get(normalized)
       const now = new Date().toISOString()
-      const nextValue = mode === 'append' && existing ? `${existing.value}\n${value}` : value
+      const author = meta?.author ?? existing?.author ?? null
+      const authorsSet = new Set<string>(existing?.authors ?? [])
+      if (author) authorsSet.add(author)
+
+      const mergedTags = Array.from(
+        new Set(
+          (mode === 'append' ? [...(existing?.tags ?? []), ...tags] : tags)
+            .map((t) => t.trim().toLowerCase())
+            .filter(Boolean),
+        ),
+      )
+
+      const nextValue =
+        mode === 'append' && existing
+          ? `${existing.value.trimEnd()}\n\n${value}`
+          : value
+
       const record: MemoryRecord = {
-        key,
+        key: normalized,
         value: nextValue,
-        tags: normalizeTags(tags ?? existing?.tags),
-        author: author ?? existing?.author ?? null,
-        authors: normalizeAuthors(existing?.authors, author ?? existing?.author ?? null),
-        sessionId: context?.sessionId ?? existing?.sessionId ?? null,
+        tags: mergedTags,
+        author,
+        authors: Array.from(authorsSet),
+        sessionId: meta?.sessionId ?? existing?.sessionId ?? null,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       }
-      // A key whose slug collides with another key gets a hashed suffix.
-      const base = this.fileFor(key)
-      const occupant = await this.readFile(base)
-      const path = occupant && occupant.key !== key ? join(this.dir, `${slugify(key, 'memory')}-${shortHash(key)}.json`) : base
-      await writeFileAtomic(path, `${JSON.stringify(record, null, 2)}\n`)
+
+      await writeFileAtomic(filePath, JSON.stringify(record, null, 2))
       return record
     })
   }
 
-  async delete(key: string): Promise<boolean> {
-    const path = this.fileFor(key)
-    const direct = await this.readFile(path)
-    if (direct && direct.key === key) {
-      await removeTree(path)
-      return true
+  async list(options?: { prefix?: string; tag?: string }): Promise<MemoryRecord[]> {
+    await ensureDir(this.dir)
+    const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
+    const items: MemoryRecord[] = []
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+      const raw = await readTextFile(join(this.dir, entry.name))
+      if (!raw) continue
+      try {
+        items.push(JSON.parse(raw) as MemoryRecord)
+      } catch {
+        // skip corrupt
+      }
     }
-    const collided = join(this.dir, `${slugify(key, 'memory')}-${shortHash(key)}.json`)
-    const record = await this.readFile(collided)
-    if (record && record.key === key) {
-      await removeTree(collided)
-      return true
-    }
-    const found = await this.get(key)
-    if (!found) return false
-    const actual = this.fileFor(found.key)
-    await removeTree(actual)
-    return true
+
+    const prefix = options?.prefix?.trim().toLowerCase()
+    const tag = options?.tag?.trim().toLowerCase()
+
+    return items
+      .filter((item) => {
+        if (prefix && !item.key.toLowerCase().startsWith(prefix)) return false
+        if (tag && !item.tags.some((t) => t.toLowerCase() === tag)) return false
+        return true
+      })
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
-  async search(options: { query: string; tags?: string[]; author?: string; limit: number; offset: number }): Promise<{
-    total: number
-    hits: MemoryHit[]
-  }> {
-    const needle = options.query.trim().toLowerCase()
-    const wanted = normalizeTags(options.tags)
-    const author = options.author?.trim().toLowerCase() ?? ''
-    const all = await this.list()
-    const hits: MemoryHit[] = []
+  async search(options: {
+    query: string
+    tag?: string
+    limit?: number
+    offset?: number
+  }): Promise<{ hits: MemorySearchHit[]; total: number }> {
+    const all = await this.list({ tag: options.tag })
+    const query = options.query.trim().toLowerCase()
+    const terms = query.split(/\s+/).filter(Boolean)
+
+    const scored: MemorySearchHit[] = []
     for (const record of all) {
-      if (wanted.length > 0 && !wanted.every((tag) => record.tags.includes(tag))) continue
-      if (author && !record.authors.some((item) => item.toLowerCase() === author)) continue
+      const keyLower = record.key.toLowerCase()
+      const valLower = record.value.toLowerCase()
+      const tagsLower = record.tags.join(' ').toLowerCase()
+
       let score = 0
-      if (needle) {
-        if (record.key.toLowerCase() === needle) score += 10
-        if (record.key.toLowerCase().includes(needle)) score += 5
-        if (record.tags.some((tag) => tag.includes(needle))) score += 3
-        if (record.value.toLowerCase().includes(needle)) score += 2
-        if (record.authors.some((item) => item.toLowerCase().includes(needle))) score += 1
-        if (score === 0) continue
+      if (!query) {
+        score = 1
+      } else {
+        if (keyLower.includes(query)) score += 10
+        if (tagsLower.includes(query)) score += 6
+        if (valLower.includes(query)) score += 5
+        for (const term of terms) {
+          if (keyLower.includes(term)) score += 4
+          if (tagsLower.includes(term)) score += 3
+          if (valLower.includes(term)) score += 2
+        }
       }
-      hits.push({
-        key: record.key,
-        tags: record.tags,
-        author: record.author,
-        updatedAt: record.updatedAt,
-        excerpt: excerptFor(record, needle),
-        score,
-      })
+
+      if (score > 0) {
+        const idx = query ? valLower.indexOf(terms[0] ?? query) : 0
+        const start = idx > 40 ? idx - 40 : 0
+        const excerpt = record.value.slice(start, start + 220).replace(/\s+/g, ' ').trim()
+        scored.push({
+          key: record.key,
+          tags: record.tags,
+          score,
+          excerpt,
+          updatedAt: record.updatedAt,
+        })
+      }
     }
-    hits.sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt))
-    return { total: hits.length, hits: hits.slice(options.offset, options.offset + options.limit) }
+
+    scored.sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt))
+    const offset = options.offset ?? 0
+    const limit = options.limit ?? 20
+    return {
+      hits: scored.slice(offset, offset + limit),
+      total: scored.length,
+    }
+  }
+
+  async delete(key: string): Promise<boolean> {
+    const normalized = this.normalizeKey(key)
+    const filePath = join(this.dir, keyToFileName(normalized))
+    return withLock(this.lockDir, `memory-${keyToFileName(normalized)}`, async () => {
+      try {
+        await unlink(filePath)
+        return true
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return false
+        throw error
+      }
+    })
   }
 }

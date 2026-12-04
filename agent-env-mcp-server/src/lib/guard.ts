@@ -1,29 +1,21 @@
-interface Rule {
-  pattern: RegExp
-  reason: string
-}
-
-/**
- * Commands that can wreck the host rather than the sandbox. They are refused
- * unless AGENT_ENV_ALLOW_UNSAFE_COMMANDS=1. This is a guard rail, not a
- * security boundary: the sandbox is a directory, not a container.
- */
-const RULES: Rule[] = [
-  { pattern: /\brm\s+(-[a-zA-Z]+\s+)*\/(\s|$|\*)/, reason: 'delete the filesystem root' },
-  { pattern: /\brm\s+(-[a-zA-Z]+\s+)*~(\s|$|\/)/, reason: 'delete the home directory' },
-  { pattern: /\bmkfs(\.\w+)?\b/, reason: 'format a block device' },
-  { pattern: /\bdd\b[^\n]*\bof=\/dev\//, reason: 'write raw disk devices' },
-  { pattern: /\bsudo\b|\bdoas\b/, reason: 'escalate privileges' },
-  { pattern: /\bshutdown\b|\breboot\b|\bhalt\b|\bpoweroff\b/, reason: 'power the machine off' },
-  { pattern: /:\s*\(\s*\)\s*\{/, reason: 'fork bomb' },
-  { pattern: />\s*\/dev\/(sd|nvme|disk)/, reason: 'overwrite a disk device' },
-  { pattern: /\bchmod\s+-R\s+0*777\s+\/(\s|$)/, reason: 'open the whole filesystem' },
-  { pattern: /\b(useradd|userdel|passwd)\b/, reason: 'change system accounts' },
+const DANGEROUS_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
+  { label: 'recursive root deletion', pattern: /\brm\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\s+\/(\s|$|\*)/ },
+  { label: 'recursive root deletion', pattern: /\brm\s+-[a-zA-Z]*f[a-zA-Z]*r[a-zA-Z]*\s+\/(\s|$|\*)/ },
+  { label: 'disk formatting', pattern: /\bmkfs(?:\.[a-z0-9]+)?\b/i },
+  { label: 'raw block device write', pattern: /\bdd\b[^|;\n]*\bof=\/dev\/(?:sd|nvme|hd|vd|disk)/i },
+  { label: 'fork bomb', pattern: /:\(\)\s*\{\s*:\|:\s*&\s*\}\s*;\s*:/ },
+  { label: 'system shutdown or reboot', pattern: /(?:^|[;&|]\s*)(?:shutdown|reboot|poweroff|halt)\b/i },
+  { label: 'kernel sysrq trigger', pattern: /\/proc\/sysrq-trigger/i },
+  { label: 'chmod recursive root', pattern: /\bchmod\s+-R\s+(?:777|000)\s+\/(\s|$)/ },
 ]
 
 export function checkCommand(command: string): string | null {
-  for (const rule of RULES) {
-    if (rule.pattern.test(command)) return rule.reason
+  const normalized = command.trim()
+  if (!normalized) return 'empty command'
+  for (const rule of DANGEROUS_PATTERNS) {
+    if (rule.pattern.test(normalized)) {
+      return rule.label
+    }
   }
   return null
 }

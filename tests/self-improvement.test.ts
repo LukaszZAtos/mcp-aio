@@ -1,0 +1,2666 @@
+import assert from 'node:assert/strict'
+import { createServer as createHttpServer } from 'node:http'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { computeCloudflareAssetHash } from '../agent-env-mcp-server/src/cloudflare/pages.js'
+import { config, type Config } from '../agent-env-mcp-server/src/config.js'
+import { createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
+import { EvalStore } from '../agent-env-mcp-server/src/store/evals.js'
+import { GraphStore } from '../agent-env-mcp-server/src/store/graph.js'
+import {
+  validateInferenceBaseUrl,
+  validateSafeEnvVarName,
+} from '../agent-env-mcp-server/src/store/inference.js'
+import { McpBridgeService } from '../agent-env-mcp-server/src/store/bridge.js'
+import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
+import { ReflectionStore } from '../agent-env-mcp-server/src/store/reflections.js'
+import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
+import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
+import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
+import { evaluateRunAgainstSuite } from '../src/server/ai-engine.js'
+
+function testConfig(homeDir: string): Config {
+  return {
+    ...config,
+    home: homeDir,
+    workspaceDir: process.cwd(),
+    memoryDir: join(homeDir, 'memory'),
+    skillsDir: join(homeDir, 'skills'),
+    sandboxDir: join(homeDir, 'sandbox'),
+    tracesDir: join(homeDir, 'traces'),
+    handoversDir: join(homeDir, 'handovers'),
+    appsDir: join(homeDir, 'apps'),
+    browserDir: join(homeDir, 'browser'),
+    sourcesCacheDir: join(homeDir, 'sources-cache'),
+    tokensFile: join(homeDir, 'tokens.json'),
+    appsFile: join(homeDir, 'apps.json'),
+    sourcesFile: join(homeDir, 'sources.json'),
+    tasksFile: join(homeDir, 'tasks.json'),
+    secretsFile: join(homeDir, 'secrets.json'),
+    graphFile: join(homeDir, 'graph.json'),
+    embeddingsFile: join(homeDir, 'embeddings.json'),
+    policiesFile: join(homeDir, 'policies.json'),
+    approvalsFile: join(homeDir, 'approvals.json'),
+    reflectionsFile: join(homeDir, 'reflections.json'),
+    evalsFile: join(homeDir, 'evals.json'),
+    runsFile: join(homeDir, 'runs.json'),
+    pagesDeploymentsFile: join(homeDir, 'cloudflare-pages.json'),
+    databasesDir: join(homeDir, 'databases'),
+    mcpBridgeFile: join(homeDir, 'mcp-bridge.json'),
+    automationsFile: join(homeDir, 'automations.json'),
+    inferenceProvidersFile: join(homeDir, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(homeDir, 'rag-index.json'),
+    workflowsFile: join(homeDir, 'workflows.json'),
+    promptsFile: join(homeDir, 'prompts.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+  }
+}
+
+async function runTests(): Promise<void> {
+  const tempRoot = await mkdtemp(join(tmpdir(), 'mcp-aio-test-'))
+  try {
+    // 1. SkillStore versioning, diffing & auditable rollback
+    {
+      const skills = new SkillStore(join(tempRoot, 'skills-only'))
+      await skills.init()
+      const v1 = await skills.save({
+        name: 'deploy-check',
+        description: 'Initial deploy checklist',
+        instructions: 'line1\nline2',
+        overwrite: true,
+        author: 'tester',
+        reason: 'initial',
+      })
+      assert.equal(v1.version.versionId, 'v1')
+
+      const v2 = await skills.save({
+        name: 'deploy-check',
+        description: 'Updated deploy checklist',
+        instructions: 'line1\nline2-edited\nline3',
+        overwrite: true,
+        author: 'tester',
+        reason: 'improved checks',
+      })
+      assert.equal(v2.version.versionId, 'v2')
+
+      const diff = await skills.diffVersions('deploy-check', 'v1', 'v2')
+      assert.ok(diff)
+      assert.ok(diff.addedLines >= 1)
+      assert.ok(diff.removedLines >= 1)
+      assert.equal(diff.descriptionChanged, true)
+
+      const rolled = await skills.rollback('deploy-check', 'v1', 'operator')
+      assert.equal(rolled.version.versionId, 'v3')
+      assert.equal(rolled.record.instructions.trim(), 'line1\nline2')
+      const versions = await skills.listVersions('deploy-check')
+      assert.equal(versions.length, 3)
+    }
+
+    // 2. PolicyStore paramsHash binding, single consumption & expiry
+    {
+      const policies = new PolicyStore(join(tempRoot, 'policies.json'), join(tempRoot, 'approvals.json'))
+      await policies.init()
+
+      const evalShell = await policies.evaluateToolCall('sandbox_exec', { command: 'npm test' })
+      assert.equal(evalShell.action, 'require_approval')
+
+      const req = await policies.createApprovalRequest({
+        runId: 'run_1',
+        sessionId: 'ses_policy_1',
+        agent: 'agent',
+        tool: 'sandbox_exec',
+        args: { command: 'npm test' },
+        riskLevel: 'high',
+        reason: 'Shell execution requires consent',
+      })
+      await policies.decideApproval(req.id, 'approved', 'operator')
+
+      // Mutated args must fail even with same session and tool
+      const mutated = await policies.verifyAndConsumeApproval({
+        sessionId: 'ses_policy_1',
+        tool: 'sandbox_exec',
+        args: { command: 'rm -rf /tmp/x' },
+      })
+      assert.equal(mutated.ok, false)
+
+      // Exact args succeed once
+      const exact = await policies.verifyAndConsumeApproval({
+        sessionId: 'ses_policy_1',
+        tool: 'sandbox_exec',
+        args: { command: 'npm test' },
+      })
+      assert.equal(exact.ok, true)
+
+      // Double consumption fails
+      const second = await policies.verifyAndConsumeApproval({
+        sessionId: 'ses_policy_1',
+        tool: 'sandbox_exec',
+        args: { command: 'npm test' },
+      })
+      assert.equal(second.ok, false)
+
+      // Rejected approval fails
+      const rejReq = await policies.createApprovalRequest({
+        runId: 'run_2',
+        sessionId: 'ses_policy_2',
+        agent: 'agent',
+        tool: 'sandbox_exec',
+        args: { command: 'echo ok' },
+        riskLevel: 'high',
+        reason: 'Rejection check',
+      })
+      await policies.decideApproval(rejReq.id, 'rejected', 'operator', 'Denied')
+      const rejCheck = await policies.verifyAndConsumeApproval({
+        sessionId: 'ses_policy_2',
+        tool: 'sandbox_exec',
+        args: { command: 'echo ok' },
+      })
+      assert.equal(rejCheck.ok, false)
+
+      // Expired approved grant fails
+      const { readFile, writeFile } = await import('node:fs/promises')
+      const expReq = await policies.createApprovalRequest({
+        runId: 'run_3',
+        sessionId: 'ses_policy_3',
+        agent: 'agent',
+        tool: 'sandbox_exec',
+        args: { command: 'echo ttl' },
+        riskLevel: 'high',
+        reason: 'TTL check',
+      })
+      await policies.decideApproval(expReq.id, 'approved', 'operator')
+      const approvalsPath = join(tempRoot, 'approvals.json')
+      const rawApprovals = JSON.parse(await readFile(approvalsPath, 'utf8')) as {
+        version: number
+        approvals: Array<{ id: string; expiresAt: string }>
+      }
+      const targetExp = rawApprovals.approvals.find((a) => a.id === expReq.id)
+      assert.ok(targetExp)
+      targetExp.expiresAt = new Date(Date.now() - 5_000).toISOString()
+      await writeFile(approvalsPath, JSON.stringify(rawApprovals, null, 2))
+
+      const expCheck = await policies.verifyAndConsumeApproval({
+        approvalId: expReq.id,
+        sessionId: 'ses_policy_3',
+        tool: 'sandbox_exec',
+        args: { command: 'echo ttl' },
+      })
+      assert.equal(expCheck.ok, false)
+    }
+
+    // 3. RunStore explicit transitions & idempotency
+    {
+      const runs = new RunStore(join(tempRoot, 'runs.json'))
+      await runs.init()
+
+      const first = await runs.create({
+        idempotencyKey: 'idem-abc',
+        sessionId: 'ses_run_1',
+        title: 'Test scenario',
+        prompt: 'Verify files',
+      })
+      assert.equal(first.created, true)
+      assert.equal(first.run.status, 'queued')
+
+      const dup = await runs.create({
+        idempotencyKey: 'idem-abc',
+        sessionId: 'ses_run_2',
+        title: 'Duplicate',
+        prompt: 'Verify files',
+      })
+      assert.equal(dup.created, false)
+      assert.equal(dup.run.id, first.run.id)
+
+      await runs.transition(first.run.id, 'running')
+      await runs.transition(first.run.id, 'succeeded', { finalOutput: 'done' })
+      await assert.rejects(() => runs.transition(first.run.id, 'running'))
+    }
+
+    // 4. ReflectionStore evidence gating
+    {
+      const reflections = new ReflectionStore(join(tempRoot, 'reflections.json'))
+      await reflections.init()
+
+      const noEvidence = await reflections.create({
+        sessionId: 'ses_no_ev',
+        title: 'No trace evidence',
+        severity: 'medium',
+        confidence: 'high',
+        verificationStatus: 'hypothesis',
+        observations: ['No trace attached'],
+        rootCauseHypothesis: 'Should downgrade',
+        evidence: [],
+        proposals: [
+          {
+            kind: 'memory_rule',
+            targetName: 'rules/test',
+            title: 'Test rule',
+            rationale: 'Because',
+            proposedContent: 'Always check',
+          },
+        ],
+        generatedBy: 'operator',
+      })
+      assert.equal(noEvidence.verificationStatus, 'observation_only')
+
+      const withEvidence = await reflections.create({
+        sessionId: 'ses_with_ev',
+        title: 'Backed by trace',
+        severity: 'high',
+        confidence: 'high',
+        observations: ['fs_read threw ENOENT'],
+        rootCauseHypothesis: 'Missing directory check',
+        evidence: [
+          {
+            traceId: 'trc_1',
+            tool: 'fs_read',
+            ts: new Date().toISOString(),
+            status: 'error',
+            rawExcerpt: 'ENOENT',
+            durationMs: 4,
+            tokens: 12,
+          },
+        ],
+        proposals: [
+          {
+            kind: 'skill_patch',
+            targetName: 'audit',
+            title: 'Check tree first',
+            rationale: 'Prevent ENOENT',
+            proposedContent: 'Use fs_list first',
+          },
+        ],
+        generatedBy: 'deterministic-analyzer',
+      })
+      assert.equal(withEvidence.verificationStatus, 'hypothesis')
+      const updated = await reflections.updateProposalStatus(
+        withEvidence.id,
+        withEvidence.proposals[0]!.id,
+        'applied',
+        'v2',
+      )
+      assert.equal(updated?.verificationStatus, 'applied_to_skill')
+    }
+
+    // 5. GraphStore multi-hop traversal
+    {
+      const graph = new GraphStore(join(tempRoot, 'graph.json'), join(tempRoot, 'embeddings.json'))
+      await graph.init()
+      await graph.addEdge({
+        fromKind: 'reflection',
+        fromId: 'ref_1',
+        toKind: 'trace',
+        toId: 'trc_1',
+        relation: 'derived_from_trace',
+        author: 'tester',
+      })
+      await graph.addEdge({
+        fromKind: 'reflection',
+        fromId: 'ref_1',
+        toKind: 'skill',
+        toId: 'audit',
+        relation: 'improves_skill',
+        author: 'tester',
+      })
+      await graph.addEdge({
+        fromKind: 'eval',
+        fromId: 'evl_1',
+        toKind: 'skill',
+        toId: 'audit',
+        relation: 'validates_skill',
+        author: 'tester',
+      })
+      const hop1 = await graph.neighbors('trace', 'trc_1', 1)
+      assert.equal(hop1.edges.length, 1)
+      const hop3 = await graph.neighbors('trace', 'trc_1', 3)
+      assert.equal(hop3.edges.length, 3)
+      assert.ok(hop3.visited.includes('eval:evl_1'))
+    }
+
+    // 6. EvalStore + evaluateRunAgainstSuite
+    {
+      const cfg = testConfig(join(tempRoot, 'eval-env'))
+      const stores = await createUnifiedStores(cfg)
+      const suite = await stores.evals.saveSuite({
+        name: 'Verify metadata',
+        description: 'Check metadata.json exists and no errors',
+        targetSkillSlug: 'workspace-audit-protocol',
+        prompt: 'Check metadata.json',
+        assertions: [
+          { kind: 'tool_called', target: 'fs_read', description: 'Must call fs_read' },
+          { kind: 'no_tool_errors', target: '0', description: 'Zero errors' },
+          { kind: 'file_exists', target: 'package.json', description: 'package.json present' },
+          { kind: 'output_contains', target: 'MCP-AIO', description: 'Mentions MCP-AIO' },
+          { kind: 'max_tokens', target: '500', description: 'Under 500 tokens' },
+        ],
+      })
+
+      stores.traces.record({
+        sessionId: 'ses_eval_1',
+        agent: 'tester',
+        kind: 'tool',
+        tool: 'fs_read',
+        status: 'ok',
+        tokens: 80,
+      })
+      await stores.traces.waitForPending()
+
+      const createdRun = await stores.runs.create({
+        sessionId: 'ses_eval_1',
+        title: 'Eval test run',
+        prompt: 'Check metadata.json',
+        skillSlug: 'workspace-audit-protocol',
+        skillVersion: 'v1',
+      })
+      await stores.runs.transition(createdRun.run.id, 'running')
+      await stores.runs.transition(createdRun.run.id, 'succeeded', {
+        finalOutput: 'Nazwa aplikacji to MCP-AIO.',
+      })
+      const finishedRun = (await stores.runs.get(createdRun.run.id))!
+      const evalOutcome = await evaluateRunAgainstSuite(stores, suite, finishedRun)
+      assert.equal(evalOutcome.passed, true)
+      assert.equal(evalOutcome.passedAssertions, 5)
+    }
+
+    // 7. Express API + Auth Gate + Streamable HTTP /mcp contract test
+    {
+      const apiHome = join(tempRoot, 'api-env')
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stopBackground } = await createMcpAioApp(testConfig(apiHome), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      try {
+        const addr = srv.address()
+        assert.ok(addr && typeof addr === 'object')
+        const base = `http://127.0.0.1:${addr.port}`
+
+        // Unauthenticated overview must be 401
+        const unauth = await fetch(`${base}/api/overview`)
+        assert.equal(unauth.status, 401)
+
+        // First-run passcode claim
+        const claimRes = await fetch(`${base}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'secret-pass-123' }),
+        })
+        assert.equal(claimRes.status, 201)
+        const claimBody = (await claimRes.json()) as { sessionToken: string }
+        assert.ok(claimBody.sessionToken.startsWith('sess_'))
+
+        // Overview works with session token and returns >= 90 tools (including All-in-One modules)
+        const ovRes = await fetch(`${base}/api/overview`, {
+          headers: { Authorization: `Bearer ${claimBody.sessionToken}` },
+        })
+        assert.equal(ovRes.status, 200)
+        const ovBody = (await ovRes.json()) as { totalTools: number }
+        assert.ok(ovBody.totalTools >= 90, `Expected >= 90 tools, got ${ovBody.totalTools}`)
+
+        // Streamable HTTP /mcp tools/list check
+        const mcpRes = await fetch(`${base}/mcp`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${claimBody.sessionToken}`,
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/list',
+            params: {},
+          }),
+        })
+        assert.equal(mcpRes.status, 200)
+        const mcpText = await mcpRes.text()
+        assert.ok(
+          mcpText.includes('skill_versions') &&
+            mcpText.includes('env_overview') &&
+            mcpText.includes('pages_deploy') &&
+            mcpText.includes('pages_delete') &&
+            mcpText.includes('git_status') &&
+            mcpText.includes('db_query') &&
+            mcpText.includes('mcp_bridge_list') &&
+            mcpText.includes('cron_list') &&
+            mcpText.includes('browser_session_start'),
+        )
+      } finally {
+        await stopBackground()
+        srv.closeAllConnections?.()
+        await new Promise<void>((resolveClose) => srv.close(() => resolveClose()))
+      }
+    }
+
+    // 8. Cloudflare Pages Direct Upload, BLAKE3 hashing, SecretStore creds, Policy Gate & API endpoints
+    {
+      const hash1 = computeCloudflareAssetHash(Buffer.from('<h1>Hello</h1>').toString('base64'), 'index.html')
+      assert.equal(hash1.length, 32)
+      assert.match(hash1, /^[0-9a-f]{32}$/)
+
+      const siteDir = join(tempRoot, 'cf-site')
+      await mkdir(join(siteDir, 'assets'), { recursive: true })
+      await writeFile(join(siteDir, 'index.html'), '<!doctype html><html><body>MCP-AIO Test</body></html>', 'utf8')
+      await writeFile(join(siteDir, 'assets', 'app.js'), 'console.log("ok")', 'utf8')
+      // Sensitive file must never be included in asset manifest
+      await writeFile(join(siteDir, '.env'), 'SECRET=should_never_upload', 'utf8')
+
+      let createdProjectName = ''
+      let uploadedKeys: string[] = []
+      let manifestBody = ''
+      let deployedOnce = false
+
+      // Local HTTP test server simulating Cloudflare API v4 Pages endpoints
+      const cfMock = createHttpServer((req, res) => {
+        const chunks: Buffer[] = []
+        req.on('data', (c: Buffer) => chunks.push(c))
+        req.on('end', () => {
+          const bodyStr = Buffer.concat(chunks).toString('utf8')
+          const url = req.url ?? '/'
+          res.setHeader('Content-Type', 'application/json')
+
+          if (req.method === 'GET' && url.endsWith('/pages/projects?per_page=100')) {
+            res.end(
+              JSON.stringify({
+                success: true,
+                result: createdProjectName
+                  ? [
+                      {
+                        id: 'proj_1',
+                        name: createdProjectName,
+                        subdomain: createdProjectName,
+                        production_branch: 'main',
+                        domains: [`${createdProjectName}.pages.dev`],
+                        latest_deployment: deployedOnce
+                          ? {
+                              id: 'dep_cf_001',
+                              short_id: 'dep_cf_0',
+                              environment: 'production',
+                              url: `https://dep-cf-001.${createdProjectName}.pages.dev`,
+                              latest_stage: { name: 'deploy', status: 'success' },
+                            }
+                          : null,
+                      },
+                    ]
+                  : [],
+              }),
+            )
+            return
+          }
+
+          if (req.method === 'GET' && url.includes('/pages/projects/') && !url.includes('/deployments') && !url.includes('/upload-token')) {
+            if (!createdProjectName) {
+              res.statusCode = 404
+              res.end(JSON.stringify({ success: false, errors: [{ code: 8000007, message: 'Project not found' }] }))
+              return
+            }
+            res.end(
+              JSON.stringify({
+                success: true,
+                result: { id: 'proj_1', name: createdProjectName, subdomain: createdProjectName, production_branch: 'main' },
+              }),
+            )
+            return
+          }
+
+          if (req.method === 'POST' && url.endsWith('/pages/projects')) {
+            const parsed = JSON.parse(bodyStr) as { name: string }
+            createdProjectName = parsed.name
+            res.statusCode = 200
+            res.end(
+              JSON.stringify({
+                success: true,
+                result: { id: 'proj_1', name: createdProjectName, subdomain: createdProjectName, production_branch: 'main' },
+              }),
+            )
+            return
+          }
+
+          if (req.method === 'GET' && url.endsWith('/upload-token')) {
+            res.end(JSON.stringify({ success: true, result: { jwt: 'upload-jwt-test-token' } }))
+            return
+          }
+
+          if (req.method === 'POST' && url === '/pages/assets/check-missing') {
+            const parsed = JSON.parse(bodyStr) as { hashes: string[] }
+            res.end(JSON.stringify({ success: true, result: parsed.hashes }))
+            return
+          }
+
+          if (req.method === 'POST' && url === '/pages/assets/upload') {
+            const items = JSON.parse(bodyStr) as Array<{ key: string }>
+            uploadedKeys = items.map((i) => i.key)
+            res.end(JSON.stringify({ success: true, result: null }))
+            return
+          }
+
+          if (req.method === 'POST' && url === '/pages/assets/upsert-hashes') {
+            res.end(JSON.stringify({ success: true, result: true }))
+            return
+          }
+
+          if (req.method === 'POST' && url.endsWith('/deployments')) {
+            deployedOnce = true
+            manifestBody = bodyStr
+            res.end(
+              JSON.stringify({
+                success: true,
+                result: {
+                  id: 'dep_cf_001',
+                  short_id: 'dep_cf_0',
+                  environment: 'production',
+                  url: `https://dep-cf-001.${createdProjectName}.pages.dev`,
+                  aliases: [`https://${createdProjectName}.pages.dev`],
+                  deployment_trigger: { metadata: { branch: 'main' } },
+                  latest_stage: { name: 'deploy', status: 'success' },
+                },
+              }),
+            )
+            return
+          }
+
+          if (req.method === 'GET' && url.includes('/deployments?per_page=50')) {
+            res.end(
+              JSON.stringify({
+                success: true,
+                result: deployedOnce
+                  ? [
+                      {
+                        id: 'dep_cf_001',
+                        short_id: 'dep_cf_0',
+                        environment: 'production',
+                        url: `https://dep-cf-001.${createdProjectName}.pages.dev`,
+                        deployment_trigger: { metadata: { branch: 'main' } },
+                        latest_stage: { name: 'deploy', status: 'success' },
+                      },
+                    ]
+                  : [],
+              }),
+            )
+            return
+          }
+
+          if (req.method === 'GET' && url.includes('/history/logs')) {
+            res.end(
+              JSON.stringify({
+                success: true,
+                result: { total: 1, data: [{ ts: '2026-12-03T12:00:00Z', line: 'Deployment published cleanly' }] },
+              }),
+            )
+            return
+          }
+
+          if (req.method === 'DELETE' && url.includes('/deployments/dep_cf_001')) {
+            deployedOnce = false
+            res.end(JSON.stringify({ success: true, result: null }))
+            return
+          }
+
+          if (req.method === 'DELETE' && url.includes('/pages/projects/')) {
+            createdProjectName = ''
+            res.end(JSON.stringify({ success: true, result: null }))
+            return
+          }
+
+          res.statusCode = 404
+          res.end(JSON.stringify({ success: false, errors: [{ message: `Unhandled mock path ${req.method} ${url}` }] }))
+        })
+      })
+
+      await new Promise<void>((res) => cfMock.listen(0, '127.0.0.1', res))
+      const cfAddr = cfMock.address()
+      assert.ok(cfAddr && typeof cfAddr === 'object')
+
+      const cfHome = join(tempRoot, 'cf-env')
+      const cfg = testConfig(cfHome)
+      cfg.workspaceDir = tempRoot
+      cfg.cloudflareApiBase = `http://127.0.0.1:${cfAddr.port}`
+
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stores, stopBackground } = await createMcpAioApp(cfg, { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((res) => srv.once('listening', res))
+
+      try {
+        // Policy Gate verification for pages_deploy and pages_delete
+        const deployEval = await stores.policies.evaluateToolCall('pages_deploy', { projectName: 'demo-cf-app' })
+        assert.equal(deployEval.action, 'require_approval')
+        const deleteEval = await stores.policies.evaluateToolCall('pages_delete', { projectName: 'demo-cf-app', confirm: true })
+        assert.equal(deleteEval.action, 'require_approval')
+        const statusEval = await stores.policies.evaluateToolCall('pages_status', {})
+        assert.equal(statusEval.action, 'allow')
+
+        const addr = srv.address()
+        assert.ok(addr && typeof addr === 'object')
+        const base = `http://127.0.0.1:${addr.port}`
+
+        const claimRes = await fetch(`${base}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'cf-operator-pass-123' }),
+        })
+        const claimBody = (await claimRes.json()) as { sessionToken: string }
+
+        // Save credentials in encrypted SecretStore via API
+        const tokSecretRes = await fetch(`${base}/api/secrets`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${claimBody.sessionToken}` },
+          body: JSON.stringify({ name: 'cloudflare-api-token', value: 'cf_secret_token_value_123456' }),
+        })
+        assert.equal(tokSecretRes.status, 201)
+
+        const accSecretRes = await fetch(`${base}/api/secrets`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${claimBody.sessionToken}` },
+          body: JSON.stringify({ name: 'cloudflare-account-id', value: 'acc_1234567890abcdef' }),
+        })
+        assert.equal(accSecretRes.status, 201)
+
+        // Status never exposes secret plaintext
+        const stRes = await fetch(`${base}/api/cloudflare/status`, {
+          headers: { Authorization: `Bearer ${claimBody.sessionToken}` },
+        })
+        assert.equal(stRes.status, 200)
+        const stText = await stRes.text()
+        assert.ok(!stText.includes('cf_secret_token_value_123456'))
+        const stJson = JSON.parse(stText) as { status: { configured: boolean; tokenSource: string } }
+        assert.equal(stJson.status.configured, true)
+        assert.equal(stJson.status.tokenSource, 'secret_store')
+
+        // Deploy static folder via /api/cloudflare/deploy
+        const depRes = await fetch(`${base}/api/cloudflare/deploy`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${claimBody.sessionToken}` },
+          body: JSON.stringify({
+            projectName: 'demo-cf-app',
+            sourceScope: 'workspace',
+            sourcePath: 'cf-site',
+            build: false,
+            branch: 'main',
+          }),
+        })
+        assert.equal(depRes.status, 201)
+        const depBody = (await depRes.json()) as {
+          result: { url: string; filesUploaded: number; projectCreated: boolean }
+        }
+        assert.equal(depBody.result.projectCreated, true)
+        assert.equal(depBody.result.filesUploaded, 2)
+        assert.equal(depBody.result.url, 'https://dep-cf-001.demo-cf-app.pages.dev')
+        assert.equal(uploadedKeys.length, 2)
+        assert.ok(manifestBody.includes('/index.html') && manifestBody.includes('/assets/app.js'))
+        assert.ok(!manifestBody.includes('.env'))
+
+        // Verify projects + logs + delete deployment + delete project
+        const projRes = await fetch(`${base}/api/cloudflare/projects`, {
+          headers: { Authorization: `Bearer ${claimBody.sessionToken}` },
+        })
+        assert.equal(projRes.status, 200)
+        const projBody = (await projRes.json()) as { projects: Array<{ name: string }> }
+        assert.equal(projBody.projects[0]?.name, 'demo-cf-app')
+
+        const logsRes = await fetch(`${base}/api/cloudflare/projects/demo-cf-app/deployments/dep_cf_001/logs`, {
+          headers: { Authorization: `Bearer ${claimBody.sessionToken}` },
+        })
+        assert.equal(logsRes.status, 200)
+        const logsBody = (await logsRes.json()) as { logs: { lines: Array<{ line: string }> } }
+        assert.equal(logsBody.logs.lines[0]?.line, 'Deployment published cleanly')
+
+        const delDepRes = await fetch(`${base}/api/cloudflare/projects/demo-cf-app/deployments/dep_cf_001`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${claimBody.sessionToken}` },
+        })
+        assert.equal(delDepRes.status, 200)
+
+        const delProjRes = await fetch(`${base}/api/cloudflare/projects/demo-cf-app`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${claimBody.sessionToken}` },
+        })
+        assert.equal(delProjRes.status, 200)
+      } finally {
+        await stopBackground()
+        srv.closeAllConnections?.()
+        await new Promise<void>((res) => srv.close(() => res()))
+        cfMock.closeAllConnections?.()
+        await new Promise<void>((res) => cfMock.close(() => res()))
+      }
+    }
+
+    // 9. All-in-One MCP Modules (Git, SQLite, External MCP Bridge, Automations, Browser Sessions) & Approval Gate Hardening
+    {
+      // 9a. PolicyStore resilience when policies.json / approvals.json contain literal "null"
+      const corruptPoliciesPath = join(tempRoot, 'corrupt-policies.json')
+      const corruptApprovalsPath = join(tempRoot, 'corrupt-approvals.json')
+      await writeFile(corruptPoliciesPath, 'null', 'utf8')
+      await writeFile(corruptApprovalsPath, 'null', 'utf8')
+      const resilientPolicies = new PolicyStore(corruptPoliciesPath, corruptApprovalsPath)
+      await resilientPolicies.init()
+      const recoveredRules = await resilientPolicies.listRules()
+      const recoveredApprovals = await resilientPolicies.listApprovals()
+      assert.ok(Array.isArray(recoveredRules) && recoveredRules.length >= 6)
+      assert.ok(Array.isArray(recoveredApprovals))
+
+      // 9b. Policy evaluation for new All-in-One approval gates
+      assert.equal((await resilientPolicies.evaluateToolCall('git_branch', { action: 'list' })).action, 'allow')
+      assert.equal(
+        (await resilientPolicies.evaluateToolCall('git_branch', { action: 'create', name: 'feat-1' })).action,
+        'require_approval',
+      )
+      assert.equal((await resilientPolicies.evaluateToolCall('git_commit', { message: 'feat: test' })).action, 'require_approval')
+      assert.equal((await resilientPolicies.evaluateToolCall('db_query', { database: 'app', sql: 'SELECT 1' })).action, 'allow')
+      assert.equal(
+        (await resilientPolicies.evaluateToolCall('db_execute', { database: 'app', sql: 'DELETE FROM t' })).action,
+        'require_approval',
+      )
+      assert.equal((await resilientPolicies.evaluateToolCall('cron_create', { name: 'nightly' })).action, 'require_approval')
+      assert.equal(
+        (await resilientPolicies.evaluateToolCall('mcp_bridge_call', { serverId: 'srv_1', toolName: 'ping' })).action,
+        'require_approval',
+      )
+
+      // 9c. Default MCP Bridge blocks loopback & cloud metadata SSRF
+      const strictCfg = testConfig(join(tempRoot, 'strict-bridge-env'))
+      const strictSecrets = new SecretStore(strictCfg.secretsFile, strictCfg.home)
+      await strictSecrets.init()
+      const strictBridge = new McpBridgeService(strictCfg, strictSecrets, {
+        allowLoopback: false,
+      })
+      await strictBridge.init()
+      await assert.rejects(() =>
+        strictBridge.add({
+          name: 'Loopback Blocked',
+          transport: 'streamable-http',
+          url: 'http://127.0.0.1:9999/mcp',
+        }),
+      )
+      await assert.rejects(() =>
+        strictBridge.add({
+          name: 'Metadata Blocked',
+          transport: 'streamable-http',
+          url: 'http://169.254.169.254/latest/meta-data',
+        }),
+      )
+
+      // 9d. Full REST API tests for Git, SQLite, MCP Bridge, Automations, Webhooks, Browser Sessions & Enriched Catalog
+      const aioHome = join(tempRoot, 'aio-env')
+      const aioWorkspace = join(tempRoot, 'aio-workspace')
+      await mkdir(aioWorkspace, { recursive: true })
+      const aioCfg = testConfig(aioHome)
+      aioCfg.workspaceDir = aioWorkspace
+
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stopBackground } = await createMcpAioApp(aioCfg, {
+        allowLocalBridge: true,
+        disableScheduler: true,
+      })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((res) => srv.once('listening', res))
+
+      try {
+        const addr = srv.address()
+        assert.ok(addr && typeof addr === 'object')
+        const base = `http://127.0.0.1:${addr.port}`
+
+        const claimRes = await fetch(`${base}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'aio-operator-pass-123' }),
+        })
+        assert.equal(claimRes.status, 201)
+        const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+        const authHeaders = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`,
+        }
+
+        // Git init, status, commit, branch, diff
+        const gitInitRes = await fetch(`${base}/api/git/init`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ defaultBranch: 'main' }),
+        })
+        assert.equal(gitInitRes.status, 200)
+
+        await writeFile(join(aioWorkspace, 'hello.txt'), 'line 1\n', 'utf8')
+        const gitStatusRes = await fetch(`${base}/api/git/status`, { headers: authHeaders })
+        assert.equal(gitStatusRes.status, 200)
+        const gitStatus = (await gitStatusRes.json()) as {
+          status: { isRepo: boolean; untracked: string[] }
+        }
+        assert.equal(gitStatus.status.isRepo, true)
+        assert.ok(gitStatus.status.untracked.includes('hello.txt'))
+
+        const gitCommitRes = await fetch(`${base}/api/git/commit`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ message: 'chore: initial test commit', stageAll: true }),
+        })
+        assert.equal(gitCommitRes.status, 201)
+        const gitCommit = (await gitCommitRes.json()) as { shortHash: string }
+        assert.ok(gitCommit.shortHash.length >= 6)
+
+        const gitBranchRes = await fetch(`${base}/api/git/branch`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ action: 'create', name: 'feature-aio' }),
+        })
+        assert.equal(gitBranchRes.status, 200)
+
+        await writeFile(join(aioWorkspace, 'hello.txt'), 'line 1\nline 2 changed\n', 'utf8')
+        const gitDiffRes = await fetch(`${base}/api/git/diff`, { headers: authHeaders })
+        assert.equal(gitDiffRes.status, 200)
+        const gitDiff = (await gitDiffRes.json()) as { diff: string }
+        assert.ok(gitDiff.diff.includes('line 2 changed'))
+
+        // SQLite create, execute (DDL + parameterized INSERT), query, schema, SQL safety rejection
+        const dbCreateRes = await fetch(`${base}/api/sqlite/databases`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ name: 'crm_data' }),
+        })
+        assert.equal(dbCreateRes.status, 201)
+
+        const ddlRes = await fetch(`${base}/api/sqlite/databases/crm_data/execute`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            sql: 'CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, qty INTEGER NOT NULL)',
+          }),
+        })
+        assert.equal(ddlRes.status, 200)
+
+        const insRes = await fetch(`${base}/api/sqlite/databases/crm_data/execute`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            sql: 'INSERT INTO items (title, qty) VALUES (?, ?)',
+            params: ['Widget Pro', 9],
+          }),
+        })
+        assert.equal(insRes.status, 200)
+        const insBody = (await insRes.json()) as { result: { changes: number } }
+        assert.equal(insBody.result.changes, 1)
+
+        const qryRes = await fetch(`${base}/api/sqlite/databases/crm_data/query`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            sql: 'SELECT title, qty FROM items WHERE qty >= ?',
+            params: [5],
+          }),
+        })
+        assert.equal(qryRes.status, 200)
+        const qryBody = (await qryRes.json()) as { result: { rows: Array<{ title: string; qty: number }> } }
+        assert.equal(qryBody.result.rows.length, 1)
+        assert.equal(qryBody.result.rows[0]?.title, 'Widget Pro')
+
+        const schemaRes = await fetch(`${base}/api/sqlite/databases/crm_data/schema`, { headers: authHeaders })
+        assert.equal(schemaRes.status, 200)
+        const schemaBody = (await schemaRes.json()) as { schema: { tables: Array<{ name: string }> } }
+        assert.ok(schemaBody.schema.tables.some((t) => t.name === 'items'))
+
+        const attachReject = await fetch(`${base}/api/sqlite/databases/crm_data/execute`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ sql: "ATTACH DATABASE '/tmp/bad.db' AS bad" }),
+        })
+        assert.equal(attachReject.status, 400)
+
+        const multiStmtReject = await fetch(`${base}/api/sqlite/databases/crm_data/query`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ sql: 'SELECT 1; DROP TABLE items' }),
+        })
+        assert.equal(multiStmtReject.status, 400)
+
+        // Automations: Cron create + manual run, Webhook create + auth verification + trigger
+        const cronCreateRes = await fetch(`${base}/api/automations/cron`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            name: 'Health Overview Check',
+            intervalMinutes: 30,
+            actionType: 'mcp_tool',
+            toolName: 'env_overview',
+            toolArgs: {},
+          }),
+        })
+        assert.equal(cronCreateRes.status, 201)
+        const cronCreateBody = (await cronCreateRes.json()) as { job: { id: string } }
+
+        const cronRunRes = await fetch(`${base}/api/automations/cron/${cronCreateBody.job.id}/run`, {
+          method: 'POST',
+          headers: authHeaders,
+        })
+        assert.equal(cronRunRes.status, 200)
+        const cronRunBody = (await cronRunRes.json()) as { outcome: { status: string } }
+        assert.equal(cronRunBody.outcome.status, 'ok')
+
+        const whCreateRes = await fetch(`${base}/api/automations/webhooks`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            name: 'CI Ping Hook',
+            slug: 'ci-ping',
+            actionType: 'mcp_tool',
+            toolName: 'env_overview',
+            toolArgs: {},
+          }),
+        })
+        assert.equal(whCreateRes.status, 201)
+        const whCreateBody = (await whCreateRes.json()) as {
+          oneTimeSecret: string
+          endpointPath: string
+          webhook: Record<string, unknown>
+        }
+        assert.ok(whCreateBody.oneTimeSecret.startsWith('whsec_'))
+        assert.equal(whCreateBody.endpointPath, '/api/hooks/ci-ping')
+        assert.equal('secretHash' in whCreateBody.webhook, false)
+
+        const whUnauth = await fetch(`${base}/api/hooks/ci-ping`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: 'push' }),
+        })
+        assert.equal(whUnauth.status, 401)
+
+        const whBadToken = await fetch(`${base}/api/hooks/ci-ping`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Webhook-Token': 'whk_invalid_token_value' },
+          body: JSON.stringify({ event: 'push' }),
+        })
+        assert.equal(whBadToken.status, 401)
+
+        const whValid = await fetch(`${base}/api/hooks/ci-ping`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Webhook-Token': whCreateBody.oneTimeSecret },
+          body: JSON.stringify({}),
+        })
+        assert.equal(whValid.status, 200)
+        const whValidBody = (await whValid.json()) as { ok: boolean }
+        assert.equal(whValidBody.ok, true)
+
+        const autoListRes = await fetch(`${base}/api/automations`, { headers: authHeaders })
+        assert.equal(autoListRes.status, 200)
+        const autoListBody = (await autoListRes.json()) as { executions: unknown[] }
+        assert.ok(autoListBody.executions.length >= 2)
+
+        // External MCP Bridge: connect to live Streamable HTTP /mcp using SecretStore credential injection
+        const bridgeSecretRes = await fetch(`${base}/api/secrets`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ name: 'bridge-local-token', value: sessionToken }),
+        })
+        assert.equal(bridgeSecretRes.status, 201)
+
+        const bridgeAddRes = await fetch(`${base}/api/mcp-bridge/servers`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            name: 'Loopback Self MCP',
+            transport: 'streamable-http',
+            url: `${base}/mcp`,
+            secretName: 'bridge-local-token',
+            authHeaderName: 'Authorization',
+            authPrefix: 'Bearer',
+            syncNow: true,
+          }),
+        })
+        assert.equal(bridgeAddRes.status, 201)
+        const bridgeAddBody = (await bridgeAddRes.json()) as {
+          server: { id: string; lastSyncAt: string | null; lastError: string | null; tools: Array<{ name: string }> }
+          syncWarning: string | null
+        }
+        assert.equal(bridgeAddBody.syncWarning, null)
+        assert.equal(bridgeAddBody.server.lastError, null)
+        assert.ok(bridgeAddBody.server.lastSyncAt)
+        assert.ok(bridgeAddBody.server.tools.some((t) => t.name === 'env_overview'))
+
+        const bridgeCallRes = await fetch(`${base}/api/mcp-bridge/servers/${bridgeAddBody.server.id}/call`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ toolName: 'env_overview', arguments: {} }),
+        })
+        assert.equal(bridgeCallRes.status, 200)
+        const bridgeCallBody = (await bridgeCallRes.json()) as { outcome: { isError: boolean; text: string } }
+        assert.equal(bridgeCallBody.outcome.isError, false)
+        assert.ok(bridgeCallBody.outcome.text.length > 10)
+
+        // Browser sessions status & enriched tool catalog
+        const browserRes = await fetch(`${base}/api/browser/sessions`, { headers: authHeaders })
+        assert.equal(browserRes.status, 200)
+        const browserBody = (await browserRes.json()) as { browserAvailable: boolean; sessions: unknown[] }
+        assert.equal(typeof browserBody.browserAvailable, 'boolean')
+        assert.ok(Array.isArray(browserBody.sessions))
+
+        const catalogRes = await fetch(`${base}/api/tools/catalog`, { headers: authHeaders })
+        assert.equal(catalogRes.status, 200)
+        const catalogBody = (await catalogRes.json()) as {
+          tools: Array<{ name: string; policy: { action: string; riskLevel: string } }>
+          bridgeServers: Array<{ id: string }>
+        }
+        assert.ok(Array.isArray(catalogBody.tools) && catalogBody.tools.length >= 90)
+        assert.ok(catalogBody.tools.some((t) => t.name === 'git_commit' && t.policy.action === 'require_approval'))
+        assert.ok(Array.isArray(catalogBody.bridgeServers) && catalogBody.bridgeServers.length >= 1)
+      } finally {
+        await stopBackground()
+        srv.closeAllConnections?.()
+        await new Promise<void>((res) => srv.close(() => res()))
+      }
+    }
+
+    // 10. Multi-Provider AI Inference (OpenAI-compatible Nous/OpenRouter/UnoRouter/Mistral + Anthropic + Tool Calling + Reflections + Security)
+    {
+      // 10a. SSRF & Env var safety guards
+      await assert.rejects(() => validateInferenceBaseUrl('http://127.0.0.1:9999/v1', false))
+      await assert.rejects(() => validateInferenceBaseUrl('http://169.254.169.254/latest/v1', false))
+      await assert.rejects(() => validateInferenceBaseUrl('http://api.openai.com/v1', false))
+      assert.throws(() => validateSafeEnvVarName('AGENT_ENV_SECRET_KEY'))
+      assert.throws(() => validateSafeEnvVarName('DATABASE_URL'))
+      assert.equal(validateSafeEnvVarName('NOUS_API_KEY'), 'NOUS_API_KEY')
+
+      // 10b. Local mock HTTP server simulating OpenAI-compatible (/v1/models, /v1/chat/completions) and Anthropic (/v1/messages)
+      let openaiAuthSeen = ''
+      let anthropicKeySeen = ''
+      let openaiChatCalls = 0
+
+      const aiMock = createHttpServer((req, res) => {
+        const chunks: Buffer[] = []
+        req.on('data', (c: Buffer) => chunks.push(c))
+        req.on('end', () => {
+          const rawBody = Buffer.concat(chunks).toString('utf8')
+          const url = req.url ?? '/'
+          res.setHeader('Content-Type', 'application/json')
+
+          if (req.method === 'GET' && url === '/v1/models') {
+            openaiAuthSeen = String(req.headers.authorization ?? '')
+            res.end(
+              JSON.stringify({
+                object: 'list',
+                data: [
+                  { id: 'Hermes-4-70B' },
+                  { id: 'mistral-large-latest' },
+                  { id: 'unorouter/gpt-4.1' },
+                ],
+              }),
+            )
+            return
+          }
+
+          if (req.method === 'POST' && url === '/v1/chat/completions') {
+            openaiAuthSeen = String(req.headers.authorization ?? '')
+            openaiChatCalls += 1
+            const payload = JSON.parse(rawBody) as {
+              model: string
+              messages: Array<{ role: string; content: string | null; tool_call_id?: string }>
+              tools?: Array<{ function: { name: string } }>
+            }
+            const hasTools = Array.isArray(payload.tools) && payload.tools.length > 0
+            const hasToolResult = payload.messages.some((m) => m.role === 'tool')
+            const allText = payload.messages.map((m) => m.content ?? '').join('\n')
+
+            // Structured JSON reflection request
+            if (!hasTools && allText.includes('rootCauseHypothesis')) {
+              res.end(
+                JSON.stringify({
+                  id: 'chatcmpl_ref_1',
+                  model: payload.model,
+                  choices: [
+                    {
+                      index: 0,
+                      message: {
+                        role: 'assistant',
+                        content: JSON.stringify({
+                          title: 'Analiza sesji przez zewnętrzny model OpenAI-compatible',
+                          severity: 'low',
+                          confidence: 'high',
+                          observations: ['Narzędzie env_overview wykonało się poprawnie.'],
+                          rootCauseHypothesis: 'Sesja przebiegła bez błędów przez router wielodostawcowy.',
+                          proposals: [],
+                        }),
+                      },
+                      finish_reason: 'stop',
+                    },
+                  ],
+                  usage: { prompt_tokens: 40, completion_tokens: 35, total_tokens: 75 },
+                }),
+              )
+              return
+            }
+
+            // Multi-step MCP tool calling inside Dojo Agent Run
+            if (hasTools && !hasToolResult) {
+              res.end(
+                JSON.stringify({
+                  id: 'chatcmpl_tc_1',
+                  model: payload.model,
+                  choices: [
+                    {
+                      index: 0,
+                      message: {
+                        role: 'assistant',
+                        content: null,
+                        tool_calls: [
+                          {
+                            id: 'call_env_1',
+                            type: 'function',
+                            function: {
+                              name: 'env_overview',
+                              arguments: '{}',
+                            },
+                          },
+                        ],
+                      },
+                      finish_reason: 'tool_calls',
+                    },
+                  ],
+                  usage: { prompt_tokens: 60, completion_tokens: 20, total_tokens: 80 },
+                }),
+              )
+              return
+            }
+
+            if (hasTools && hasToolResult) {
+              res.end(
+                JSON.stringify({
+                  id: 'chatcmpl_tc_2',
+                  model: payload.model,
+                  choices: [
+                    {
+                      index: 0,
+                      message: {
+                        role: 'assistant',
+                        content: 'Inspekcja zakończona pomyślnie przez Nous/OpenRouter z użyciem env_overview.',
+                      },
+                      finish_reason: 'stop',
+                    },
+                  ],
+                  usage: { prompt_tokens: 90, completion_tokens: 25, total_tokens: 115 },
+                }),
+              )
+              return
+            }
+
+            // Direct chat completion / connection test
+            res.end(
+              JSON.stringify({
+                id: 'chatcmpl_direct_1',
+                model: payload.model,
+                choices: [
+                  {
+                    index: 0,
+                    message: { role: 'assistant', content: 'OK from OpenAI-compatible router' },
+                    finish_reason: 'stop',
+                  },
+                ],
+                usage: { prompt_tokens: 12, completion_tokens: 8, total_tokens: 20 },
+              }),
+            )
+            return
+          }
+
+          if (req.method === 'POST' && url === '/v1/messages') {
+            anthropicKeySeen = String(req.headers['x-api-key'] ?? '')
+            const payload = JSON.parse(rawBody) as { model: string }
+            res.end(
+              JSON.stringify({
+                id: 'msg_anth_1',
+                type: 'message',
+                role: 'assistant',
+                model: payload.model,
+                content: [{ type: 'text', text: 'OK from native Anthropic Messages API' }],
+                stop_reason: 'end_turn',
+                usage: { input_tokens: 15, output_tokens: 10 },
+              }),
+            )
+            return
+          }
+
+          res.statusCode = 404
+          res.end(JSON.stringify({ error: `Unhandled AI mock path ${req.method} ${url}` }))
+        })
+      })
+
+      await new Promise<void>((res) => aiMock.listen(0, '127.0.0.1', res))
+      const aiAddr = aiMock.address()
+      assert.ok(aiAddr && typeof aiAddr === 'object')
+      const mockBase = `http://127.0.0.1:${aiAddr.port}`
+
+      const infHome = join(tempRoot, 'inference-env')
+      const infCfg = testConfig(infHome)
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stopBackground } = await createMcpAioApp(infCfg, {
+        allowLocalInference: true,
+        disableScheduler: true,
+      })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((res) => srv.once('listening', res))
+
+      try {
+        const addr = srv.address()
+        assert.ok(addr && typeof addr === 'object')
+        const base = `http://127.0.0.1:${addr.port}`
+
+        const claimRes = await fetch(`${base}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'inf-operator-pass-123' }),
+        })
+        assert.equal(claimRes.status, 201)
+        const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+        const authHeaders = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`,
+        }
+
+        // Add OpenAI-compatible provider (Nous Research mock) with encrypted API key
+        const secretKeyPlain = 'sk-test-super-secret-value-999'
+        const addNousRes = await fetch(`${base}/api/inference/providers`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            presetId: 'nous',
+            name: 'Nous Research Mock',
+            apiFormat: 'openai-compatible',
+            baseUrl: `${mockBase}/v1`,
+            defaultModel: 'Hermes-4-70B',
+            apiKey: secretKeyPlain,
+            setAsDefault: true,
+          }),
+        })
+        assert.equal(addNousRes.status, 201)
+        const addNousText = await addNousRes.text()
+        assert.ok(!addNousText.includes(secretKeyPlain), 'API response must never leak plaintext API key')
+        const addNousBody = JSON.parse(addNousText) as {
+          provider: { id: string; configured: boolean; credentialSource: string; isDefault: boolean }
+        }
+        assert.equal(addNousBody.provider.configured, true)
+        assert.equal(addNousBody.provider.credentialSource, 'secret_store')
+        assert.equal(addNousBody.provider.isDefault, true)
+
+        // Verify persisted JSON file never stores plaintext API key
+        const { readFile } = await import('node:fs/promises')
+        const providersJsonDisk = await readFile(infCfg.inferenceProvidersFile, 'utf8')
+        assert.ok(!providersJsonDisk.includes(secretKeyPlain), 'inference-providers.json must never store plaintext key')
+
+        // Live model discovery (/v1/models)
+        const modelsRes = await fetch(`${base}/api/inference/providers/${addNousBody.provider.id}/models`, {
+          headers: authHeaders,
+        })
+        assert.equal(modelsRes.status, 200)
+        const modelsBody = (await modelsRes.json()) as { models: string[] }
+        assert.ok(modelsBody.models.includes('Hermes-4-70B'))
+        assert.ok(modelsBody.models.includes('mistral-large-latest'))
+        assert.equal(openaiAuthSeen, `Bearer ${secretKeyPlain}`)
+
+        // Live provider ping test
+        const testRes = await fetch(`${base}/api/inference/providers/${addNousBody.provider.id}/test`, {
+          method: 'POST',
+          headers: authHeaders,
+        })
+        assert.equal(testRes.status, 200)
+        const testBody = (await testRes.json()) as { result: { ok: boolean; replyExcerpt: string | null } }
+        assert.equal(testBody.result.ok, true)
+        assert.ok(testBody.result.replyExcerpt?.includes('OK'))
+
+        // Direct completion endpoint
+        const compRes = await fetch(`${base}/api/inference/complete`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            providerId: addNousBody.provider.id,
+            prompt: 'Hello Hermes',
+          }),
+        })
+        assert.equal(compRes.status, 200)
+        const compBody = (await compRes.json()) as { text: string; model: string }
+        assert.ok(compBody.text.includes('OpenAI-compatible'))
+        assert.equal(compBody.model, 'Hermes-4-70B')
+
+        // Real Dojo Agent Run executing MCP tool call via OpenAI-compatible provider
+        const runRes = await fetch(`${base}/api/runs`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            title: 'Multi-provider tool run',
+            prompt: 'Sprawdź przegląd środowiska przez env_overview',
+            providerId: addNousBody.provider.id,
+            model: 'Hermes-4-70B',
+            allowedToolGroups: ['environment'],
+            maxSteps: 4,
+          }),
+        })
+        assert.equal(runRes.status, 201)
+        const runCreated = (await runRes.json()) as { run: { id: string; sessionId: string } }
+
+        interface PolledRun {
+          status: string
+          finalOutput: string | null
+          providerId?: string | null
+          model?: string | null
+          stepsUsed: number
+          sessionId: string
+          steps: Array<{ tool?: string; kind: string }>
+        }
+        let finalRun: PolledRun | null = null
+        for (let i = 0; i < 40; i += 1) {
+          await new Promise((r) => setTimeout(r, 75))
+          const poll = await fetch(`${base}/api/runs/${runCreated.run.id}`, { headers: authHeaders })
+          const pollJson = (await poll.json()) as { run: PolledRun | null }
+          if (pollJson.run && ['succeeded', 'failed', 'cancelled', 'timed_out'].includes(pollJson.run.status)) {
+            finalRun = pollJson.run
+            break
+          }
+        }
+        assert.ok(finalRun, 'Expected Dojo run to finish within timeout')
+        assert.equal(finalRun.status, 'succeeded')
+        assert.equal(finalRun.providerId, addNousBody.provider.id)
+        assert.equal(finalRun.model, 'Hermes-4-70B')
+        assert.ok(finalRun.stepsUsed >= 1)
+        assert.ok(finalRun.steps.some((s) => s.tool === 'env_overview'))
+        assert.ok(finalRun.finalOutput?.includes('env_overview'))
+        assert.ok(openaiChatCalls >= 4)
+
+        // Generate Reflection using the OpenAI-compatible provider
+        const refRes = await fetch(`${base}/api/reflections/generate`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            sessionId: finalRun.sessionId,
+            providerId: addNousBody.provider.id,
+          }),
+        })
+        assert.equal(refRes.status, 201)
+        const refBody = (await refRes.json()) as {
+          report: { title: string; rootCauseHypothesis: string; evidence: unknown[] }
+        }
+        assert.ok(refBody.report.title.includes('OpenAI-compatible'))
+        assert.ok(refBody.report.evidence.length >= 1)
+
+        // Add native Anthropic provider and verify /v1/messages completion
+        const anthSecret = 'sk-ant-test-secret-777'
+        const addAnthRes = await fetch(`${base}/api/inference/providers`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            presetId: 'anthropic',
+            name: 'Anthropic Mock',
+            apiFormat: 'anthropic',
+            baseUrl: mockBase,
+            defaultModel: 'claude-sonnet-4-20250514',
+            apiKey: anthSecret,
+          }),
+        })
+        assert.equal(addAnthRes.status, 201)
+        const addAnthBody = (await addAnthRes.json()) as { provider: { id: string } }
+
+        const anthCompRes = await fetch(`${base}/api/inference/complete`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            providerId: addAnthBody.provider.id,
+            prompt: 'Ping Claude',
+          }),
+        })
+        assert.equal(anthCompRes.status, 200)
+        const anthCompBody = (await anthCompRes.json()) as { text: string }
+        assert.ok(anthCompBody.text.includes('Anthropic Messages API'))
+        assert.equal(anthropicKeySeen, anthSecret)
+
+        // Verify MCP inference tools are exposed in catalog
+        const catRes = await fetch(`${base}/api/tools/catalog`, { headers: authHeaders })
+        assert.equal(catRes.status, 200)
+        const catBody = (await catRes.json()) as { tools: Array<{ name: string }> }
+        assert.ok(catBody.tools.length >= 98, `Expected >= 98 tools, got ${catBody.tools.length}`)
+        for (const expectedTool of ['ai_provider_list', 'ai_provider_models', 'ai_provider_test', 'ai_complete']) {
+          assert.ok(catBody.tools.some((t) => t.name === expectedTool), `Missing MCP tool ${expectedTool}`)
+        }
+      } finally {
+        await stopBackground()
+        srv.closeAllConnections?.()
+        await new Promise<void>((res) => srv.close(() => res()))
+        aiMock.closeAllConnections?.()
+        await new Promise<void>((res) => aiMock.close(() => res()))
+      }
+    }
+
+    // 11. Local Hybrid RAG, Multi-Step Workflows, Prompt Studio + MCP Native Resources/Prompts, Managed Background Processes
+    {
+      const wfHome = join(tempRoot, 'v06-env')
+      const wfWorkspace = join(tempRoot, 'v06-workspace')
+      await mkdir(join(wfWorkspace, 'src'), { recursive: true })
+      await writeFile(
+        join(wfWorkspace, 'src', 'billing.ts'),
+        [
+          'export function handleBillingWebhook(eventId: string): string {',
+          '  // Validates Stripe signature and reconciles invoice ledger',
+          '  return `reconciled:${eventId}`',
+          '}',
+        ].join('\n'),
+        'utf8',
+      )
+      await writeFile(join(wfWorkspace, '.env'), 'TOP_SECRET_VALUE=never_index_this_secret_12345\n', 'utf8')
+
+      const v06Cfg = testConfig(wfHome)
+      v06Cfg.workspaceDir = wfWorkspace
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stores, stopBackground } = await createMcpAioApp(v06Cfg, {
+        disableScheduler: true,
+        allowLocalInference: true,
+      })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((res) => srv.once('listening', res))
+
+      try {
+        // 11a. Approval Gate policies for workflows & background processes
+        assert.equal((await stores.policies.evaluateToolCall('workflow_run', { id: 'wf_1' })).action, 'require_approval')
+        assert.equal((await stores.policies.evaluateToolCall('workflow_save', { name: 'test' })).action, 'require_approval')
+        assert.equal((await stores.policies.evaluateToolCall('process_start', { command: 'node -v' })).action, 'require_approval')
+        assert.equal((await stores.policies.evaluateToolCall('process_stop', { id: 'proc_1' })).action, 'require_approval')
+        assert.equal((await stores.policies.evaluateToolCall('rag_search', { query: 'billing' })).action, 'allow')
+        assert.equal((await stores.policies.evaluateToolCall('prompt_render', { slug: 'code-review' })).action, 'allow')
+        assert.equal((await stores.policies.evaluateToolCall('process_list', {})).action, 'allow')
+
+        const addr = srv.address()
+        assert.ok(addr && typeof addr === 'object')
+        const base = `http://127.0.0.1:${addr.port}`
+
+        const claimRes = await fetch(`${base}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'v06-operator-pass-123' }),
+        })
+        assert.equal(claimRes.status, 201)
+        const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+        const authHeaders = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`,
+        }
+
+        // 11b. Local RAG workspace indexing (excluding .env) + hybrid search with line citations
+        const idxRes = await fetch(`${base}/api/rag/index-workspace`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ path: '.', collection: 'codebase', maxFiles: 20 }),
+        })
+        assert.equal(idxRes.status, 200)
+        const idxBody = (await idxRes.json()) as { indexedFiles: number; files: string[] }
+        assert.equal(idxBody.indexedFiles, 1)
+        assert.ok(idxBody.files.includes('src/billing.ts'))
+        assert.ok(!idxBody.files.some((f) => f.includes('.env')))
+
+        const secretSearchRes = await fetch(`${base}/api/rag/search`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ query: 'never_index_this_secret_12345' }),
+        })
+        const secretSearchBody = (await secretSearchRes.json()) as { hits: unknown[] }
+        assert.equal(secretSearchBody.hits.length, 0, '.env secrets must never appear in RAG index')
+
+        const ragSearchRes = await fetch(`${base}/api/rag/search`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ query: 'handleBillingWebhook invoice ledger', collection: 'codebase' }),
+        })
+        assert.equal(ragSearchRes.status, 200)
+        const ragSearchBody = (await ragSearchRes.json()) as {
+          hits: Array<{ sourcePath: string | null; startLine: number; endLine: number; excerpt: string }>
+        }
+        assert.ok(ragSearchBody.hits.length >= 1)
+        assert.equal(ragSearchBody.hits[0]?.sourcePath, 'src/billing.ts')
+        assert.equal(ragSearchBody.hits[0]?.startLine, 1)
+        assert.ok(ragSearchBody.hits[0]?.excerpt.includes('handleBillingWebhook'))
+
+        // 11c. Multi-step Workflow chaining RAG search -> Memory write via {{steps.*.output}}
+        const wfCreateRes = await fetch(`${base}/api/workflows`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            name: 'RAG Lookup to Memory',
+            description: 'Searches RAG index and stores result in memory',
+            steps: [
+              {
+                id: 'rag_lookup',
+                title: 'Search RAG',
+                kind: 'mcp_tool',
+                toolName: 'rag_search',
+                toolArgs: { query: '{{inputs.topic}}', collection: 'codebase', limit: 3 },
+              },
+              {
+                id: 'persist_mem',
+                title: 'Store in memory',
+                kind: 'mcp_tool',
+                toolName: 'memory_set',
+                toolArgs: {
+                  key: 'workflow/rag-summary',
+                  value: 'Topic={{inputs.topic}}\nResult={{steps.rag_lookup.output}}',
+                  tags: ['workflow-test'],
+                },
+              },
+            ],
+          }),
+        })
+        assert.equal(wfCreateRes.status, 201)
+        const wfCreated = (await wfCreateRes.json()) as { workflow: { id: string } }
+
+        const wfRunRes = await fetch(`${base}/api/workflows/${wfCreated.workflow.id}/run`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ inputs: { topic: 'handleBillingWebhook' } }),
+        })
+        assert.equal(wfRunRes.status, 200)
+        const wfRunBody = (await wfRunRes.json()) as {
+          run: { status: string; stepResults: Array<{ stepId: string; status: string }> }
+        }
+        assert.equal(wfRunBody.run.status, 'succeeded')
+        assert.equal(wfRunBody.run.stepResults.length, 2)
+        assert.equal(wfRunBody.run.stepResults[0]?.status, 'ok')
+        assert.equal(wfRunBody.run.stepResults[1]?.status, 'ok')
+
+        const savedMem = await stores.memory.get('workflow/rag-summary')
+        assert.ok(savedMem && savedMem.value.includes('handleBillingWebhook'))
+
+        // 11d. Prompt Template Studio + Native MCP prompts/list & resources/list
+        const promptSaveRes = await fetch(`${base}/api/prompts`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            slug: 'deploy-checklist',
+            title: 'Lista kontrolna wdrożenia',
+            category: 'ops',
+            template: 'Sprawdź usługę {{service}} na środowisku {{env}} przed publikacją.',
+          }),
+        })
+        assert.equal(promptSaveRes.status, 201)
+
+        const promptRenderRes = await fetch(`${base}/api/prompts/deploy-checklist/render`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ arguments: { service: 'billing-api', env: 'production' } }),
+        })
+        assert.equal(promptRenderRes.status, 200)
+        const promptRenderBody = (await promptRenderRes.json()) as { rendered: string; missingRequired: string[] }
+        assert.equal(promptRenderBody.missingRequired.length, 0)
+        assert.ok(promptRenderBody.rendered.includes('billing-api') && promptRenderBody.rendered.includes('production'))
+
+        // Verify native MCP Streamable HTTP prompts/list & resources/list
+        const mcpPromptsRes = await fetch(`${base}/mcp`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${sessionToken}`,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 10, method: 'prompts/list', params: {} }),
+        })
+        assert.equal(mcpPromptsRes.status, 200)
+        const mcpPromptsText = await mcpPromptsRes.text()
+        assert.ok(mcpPromptsText.includes('briefing') && mcpPromptsText.includes('template'))
+
+        const mcpResourcesRes = await fetch(`${base}/mcp`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${sessionToken}`,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 11, method: 'resources/list', params: {} }),
+        })
+        assert.equal(mcpResourcesRes.status, 200)
+        const mcpResourcesText = await mcpResourcesRes.text()
+        assert.ok(
+          mcpResourcesText.includes('agentenv://rag/collections') &&
+            mcpResourcesText.includes('agentenv://workflows') &&
+            mcpResourcesText.includes('agentenv://providers'),
+        )
+
+        // 11e. Managed Background Processes (start, tail logs, stop, safety guard)
+        const badProcRes = await fetch(`${base}/api/processes/start`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ command: 'rm -rf /' }),
+        })
+        assert.equal(badProcRes.status, 400)
+
+        const procStartRes = await fetch(`${base}/api/processes/start`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            name: 'Echo heartbeat',
+            command: 'node -e "console.log(\'PROCESS_ALIVE_OK\'); setTimeout(() => {}, 15000)"',
+            workdir: 'sandbox',
+          }),
+        })
+        assert.equal(procStartRes.status, 201)
+        const procStartBody = (await procStartRes.json()) as { process: { id: string; status: string } }
+        assert.equal(procStartBody.process.status, 'running')
+
+        let sawMarker = false
+        for (let i = 0; i < 15; i += 1) {
+          await new Promise((r) => setTimeout(r, 100))
+          const logsRes = await fetch(`${base}/api/processes/${procStartBody.process.id}/logs`, {
+            headers: authHeaders,
+          })
+          const logsBody = (await logsRes.json()) as { lines: string[] }
+          if (logsBody.lines.some((l) => l.includes('PROCESS_ALIVE_OK'))) {
+            sawMarker = true
+            break
+          }
+        }
+        assert.equal(sawMarker, true, 'Expected background process stdout marker PROCESS_ALIVE_OK')
+
+        const procStopRes = await fetch(`${base}/api/processes/${procStartBody.process.id}/stop`, {
+          method: 'POST',
+          headers: authHeaders,
+        })
+        assert.equal(procStopRes.status, 200)
+        const procStopBody = (await procStopRes.json()) as { process: { status: string } }
+        assert.equal(procStopBody.process.status, 'stopped')
+
+        // 11f. Total MCP tool catalog now exposes >= 118 tools including all 4 new groups
+        const catRes = await fetch(`${base}/api/tools/catalog`, { headers: authHeaders })
+        assert.equal(catRes.status, 200)
+        const catBody = (await catRes.json()) as { tools: Array<{ name: string }> }
+        assert.ok(catBody.tools.length >= 118, `Expected >= 118 tools, got ${catBody.tools.length}`)
+        for (const expected of ['rag_search', 'rag_index_workspace', 'workflow_run', 'prompt_render', 'process_start']) {
+          assert.ok(catBody.tools.some((t) => t.name === expected), `Missing MCP tool ${expected}`)
+        }
+
+        // 11g. Full-text memory graph search across interconnected facts, execution traces, and skills
+        await stores.memory.set(
+          'incidents/quantum-cache-timeout',
+          'Timeouty połączeń z quantum-cache wynikają ze zbyt krótkiego pool_idle_ms przy dużym obciążeniu.',
+          ['incident', 'cache'],
+          'overwrite',
+          { author: 'test-runner' },
+        )
+        const traceEv = stores.traces.record({
+          sessionId: 'ses_graph_fts',
+          agent: 'test-runner',
+          kind: 'tool',
+          tool: 'http_request',
+          status: 'error',
+          durationMs: 412,
+          args: '{"url":"https://quantum-cache.internal/health"}',
+          error: 'ETIMEDOUT while querying quantum-cache shard',
+          tokens: 120,
+        })
+        await stores.traces.waitForPending()
+        await stores.skills.save({
+          name: 'quantum-cache-recovery',
+          description: 'Procedura diagnostyki timeoutów cache',
+          instructions: '# Recovery\n1. Sprawdź parametr pool_idle_ms dla klastra quantum-cache.\n2. Uruchom smoke test.',
+          overwrite: true,
+          author: 'test-runner',
+        })
+        await stores.graph.addEdge({
+          fromKind: 'memory',
+          fromId: 'incidents/quantum-cache-timeout',
+          toKind: 'trace',
+          toId: traceEv.id,
+          relation: 'derived_from_trace',
+          note: 'Powiązany ślad błędu quantum-cache',
+          author: 'test-runner',
+        })
+        await stores.graph.addEdge({
+          fromKind: 'memory',
+          fromId: 'incidents/quantum-cache-timeout',
+          toKind: 'skill',
+          toId: 'quantum-cache-recovery',
+          relation: 'improves_skill',
+          note: 'Zaktualizowano instrukcję pool_idle_ms',
+          author: 'test-runner',
+        })
+
+        const ftsRes = await fetch(`${base}/api/graph/search`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ query: '"quantum-cache" pool_idle_ms' }),
+        })
+        assert.equal(ftsRes.status, 200)
+        const ftsBody = (await ftsRes.json()) as {
+          total: number
+          terms: string[]
+          countsByKind: Record<string, number>
+          matchedEdgeIds: string[]
+          hits: Array<{
+            ref: string
+            kind: string
+            matchedFields: string[]
+            excerpt: string
+            neighbors: Array<{ ref: string; kind: string; relation: string }>
+          }>
+        }
+        assert.ok(ftsBody.total >= 3, `Expected >= 3 graph FTS hits, got ${ftsBody.total}`)
+        assert.ok(ftsBody.countsByKind.memory >= 1, 'Expected memory hit in graph FTS')
+        assert.ok(ftsBody.countsByKind.trace >= 1, 'Expected trace hit in graph FTS')
+        assert.ok(ftsBody.countsByKind.skill >= 1, 'Expected skill hit in graph FTS')
+        assert.ok(ftsBody.matchedEdgeIds.length >= 1, 'Expected matched edge IDs from edge notes')
+
+        const memHit = ftsBody.hits.find((h) => h.ref === 'memory:incidents/quantum-cache-timeout')
+        assert.ok(memHit, 'Expected memory fact hit')
+        assert.ok(
+          memHit.neighbors.some((n) => n.ref === `trace:${traceEv.id}`),
+          'Expected connected execution trace neighbor on memory hit',
+        )
+        assert.ok(
+          memHit.neighbors.some((n) => n.ref === 'skill:quantum-cache-recovery'),
+          'Expected connected skill neighbor on memory hit',
+        )
+
+        const skillHit = ftsBody.hits.find((h) => h.ref === 'skill:quantum-cache-recovery')
+        assert.ok(skillHit && skillHit.matchedFields.includes('instructions'), 'Expected skill instructions FTS match')
+
+        const traceOnlyRes = await fetch(`${base}/api/graph/search`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ query: 'ETIMEDOUT quantum-cache', kinds: ['trace'] }),
+        })
+        assert.equal(traceOnlyRes.status, 200)
+        const traceOnlyBody = (await traceOnlyRes.json()) as { hits: Array<{ ref: string; kind: string }> }
+        assert.ok(traceOnlyBody.hits.length >= 1 && traceOnlyBody.hits.every((h) => h.kind === 'trace'))
+
+        // 11h. 30-day Individual Agent Health analytics (success rate, error frequency, skill usage statistics)
+        stores.traces.record({
+          sessionId: 'ses_health_alpha_1',
+          agent: 'agent-alpha',
+          kind: 'tool',
+          tool: 'skill_read',
+          status: 'ok',
+          durationMs: 140,
+          args: JSON.stringify({ name: 'quantum-cache-recovery' }),
+          tokens: 80,
+        })
+        stores.traces.record({
+          sessionId: 'ses_health_alpha_1',
+          agent: 'agent-alpha',
+          kind: 'tool',
+          tool: 'skill_read',
+          status: 'ok',
+          durationMs: 180,
+          args: JSON.stringify({ name: 'quantum-cache-recovery' }),
+          tokens: 95,
+        })
+        stores.traces.record({
+          sessionId: 'ses_health_alpha_2',
+          agent: 'agent-alpha',
+          kind: 'tool',
+          tool: 'workspace_read',
+          status: 'ok',
+          durationMs: 90,
+          args: JSON.stringify({ path: 'README.md' }),
+          tokens: 45,
+        })
+        stores.traces.record({
+          sessionId: 'ses_health_alpha_2',
+          agent: 'agent-alpha',
+          kind: 'tool',
+          tool: 'http_request',
+          status: 'error',
+          durationMs: 520,
+          args: JSON.stringify({ url: 'https://api.example.com/status' }),
+          error: '503 Service Unavailable',
+          tokens: 60,
+        })
+        stores.traces.record({
+          sessionId: 'ses_health_beta_1',
+          agent: 'agent-beta',
+          kind: 'tool',
+          tool: 'skill_create',
+          status: 'ok',
+          durationMs: 210,
+          args: JSON.stringify({ name: 'beta-deploy-check' }),
+          tokens: 110,
+        })
+        await stores.traces.waitForPending()
+
+        const alphaHealthRes = await fetch(`${base}/api/agents/health?agent=agent-alpha&days=30`, {
+          headers: authHeaders,
+        })
+        assert.equal(alphaHealthRes.status, 200)
+        const alphaHealth = (await alphaHealthRes.json()) as {
+          days: number
+          selectedAgent: string
+          agents: Array<{ agent: string; totalCalls: number; errorCount: number; skillUsageTotal: number }>
+          profile: {
+            agent: string
+            status: string
+            totalCalls: number
+            okCalls: number
+            errorCount: number
+            successRate: number | null
+            skillUsageTotal: number
+            uniqueSkillsUsed: number
+            daily: Array<{ date: string; totalCalls: number; errorCount: number; skillUsageCount: number }>
+            skillUsage: Array<{ skill: string; count: number; successCount: number; errorCount: number }>
+            topErrors: Array<{ tool: string; count: number; message: string }>
+          }
+        }
+        assert.equal(alphaHealth.days, 30)
+        assert.equal(alphaHealth.selectedAgent, 'agent-alpha')
+        assert.equal(alphaHealth.profile.agent, 'agent-alpha')
+        assert.equal(alphaHealth.profile.daily.length, 30)
+        assert.equal(alphaHealth.profile.totalCalls, 4)
+        assert.equal(alphaHealth.profile.okCalls, 3)
+        assert.equal(alphaHealth.profile.errorCount, 1)
+        assert.equal(alphaHealth.profile.successRate, 75)
+        assert.equal(alphaHealth.profile.status, 'degraded')
+        assert.equal(alphaHealth.profile.skillUsageTotal, 2)
+        assert.equal(alphaHealth.profile.uniqueSkillsUsed, 1)
+        assert.equal(alphaHealth.profile.skillUsage[0]?.skill, 'quantum-cache-recovery')
+        assert.equal(alphaHealth.profile.skillUsage[0]?.count, 2)
+        assert.ok(alphaHealth.profile.topErrors.some((e) => e.tool === 'http_request' && e.count === 1))
+        assert.ok(alphaHealth.agents.some((a) => a.agent === 'agent-alpha'))
+        assert.ok(alphaHealth.agents.some((a) => a.agent === 'agent-beta'))
+
+        const allHealthRes = await fetch(`${base}/api/agents/health?agent=all&days=14`, {
+          headers: authHeaders,
+        })
+        assert.equal(allHealthRes.status, 200)
+        const allHealth = (await allHealthRes.json()) as {
+          days: number
+          selectedAgent: string
+          profile: { totalCalls: number; skillUsageTotal: number; daily: unknown[] }
+        }
+        assert.equal(allHealth.days, 14)
+        assert.equal(allHealth.selectedAgent, 'all')
+        assert.equal(allHealth.profile.daily.length, 14)
+        assert.ok(allHealth.profile.totalCalls >= 5)
+        assert.ok(allHealth.profile.skillUsageTotal >= 3)
+
+        // 11i. Batch Runner: DAG validation (cycles/missing deps), parallel wave execution, and upstream context chaining in Dojo
+        const cyclicRes = await fetch(`${base}/api/batches`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            name: 'Cyclic Invalid Batch',
+            autoStart: false,
+            tasks: [
+              { key: 't1', title: 'Task 1', prompt: 'Run task 1', dependsOn: ['t2'] },
+              { key: 't2', title: 'Task 2', prompt: 'Run task 2', dependsOn: ['t1'] },
+            ],
+          }),
+        })
+        assert.equal(cyclicRes.status, 400, 'Cyclic batch DAG must be rejected with 400')
+
+        const missingDepRes = await fetch(`${base}/api/batches`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            name: 'Missing Dep Batch',
+            autoStart: false,
+            tasks: [{ key: 't1', title: 'Task 1', prompt: 'Run task 1', dependsOn: ['ghost'] }],
+          }),
+        })
+        assert.equal(missingDepRes.status, 400, 'Missing dependency must be rejected with 400')
+
+        let synthPromptReceived = ''
+        const batchAiMock = createHttpServer((req, res) => {
+          const chunks: Buffer[] = []
+          req.on('data', (c: Buffer) => chunks.push(c))
+          req.on('end', () => {
+            res.setHeader('Content-Type', 'application/json')
+            const raw = Buffer.concat(chunks).toString('utf8')
+            const payload = JSON.parse(raw || '{}') as {
+              model?: string
+              messages?: Array<{ role: string; content: string | null }>
+            }
+            const userMsg = (payload.messages ?? [])
+              .filter((m) => m.role === 'user')
+              .map((m) => m.content ?? '')
+              .join('\n')
+
+            let reply = 'GENERIC_OK'
+            if (userMsg.includes('BRANCH_ALPHA_JOB')) {
+              reply = 'OUTPUT_FROM_ALPHA_42'
+            } else if (userMsg.includes('BRANCH_BETA_JOB')) {
+              reply = 'OUTPUT_FROM_BETA_99'
+            } else if (userMsg.includes('SYNTHESIS_JOB')) {
+              synthPromptReceived = userMsg
+              reply = 'SYNTHESIS_COMPLETE_BOTH_MERGED'
+            }
+
+            res.end(
+              JSON.stringify({
+                id: `chatcmpl_batch_${Date.now()}`,
+                model: payload.model ?? 'mock-batch-model',
+                choices: [
+                  {
+                    index: 0,
+                    message: { role: 'assistant', content: reply },
+                    finish_reason: 'stop',
+                  },
+                ],
+                usage: { prompt_tokens: 30, completion_tokens: 15, total_tokens: 45 },
+              }),
+            )
+          })
+        })
+        batchAiMock.listen(0, '127.0.0.1')
+        await new Promise<void>((r) => batchAiMock.once('listening', r))
+
+        try {
+          const mockAddr = batchAiMock.address()
+          assert.ok(mockAddr && typeof mockAddr === 'object')
+          const mockBase = `http://127.0.0.1:${mockAddr.port}/v1`
+
+          const addProvRes = await fetch(`${base}/api/inference/providers`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              presetId: 'nous',
+              name: 'Batch Mock Provider',
+              apiFormat: 'openai-compatible',
+              baseUrl: mockBase,
+              defaultModel: 'mock-batch-model',
+              apiKey: 'mock-batch-secret-key',
+              setAsDefault: true,
+            }),
+          })
+          assert.equal(addProvRes.status, 201)
+          const addProvBody = (await addProvRes.json()) as { provider: { id: string } }
+          const mockProviderId = addProvBody.provider.id
+
+          const createBatchRes = await fetch(`${base}/api/batches`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'Parallel Alpha+Beta -> Synthesis',
+              description: 'End-to-end DAG test',
+              concurrency: 2,
+              failurePolicy: 'skip_dependents',
+              passUpstreamContext: true,
+              autoStart: true,
+              tasks: [
+                {
+                  key: 'alpha',
+                  title: 'Branch Alpha',
+                  prompt: 'Execute BRANCH_ALPHA_JOB and summarize.',
+                  dependsOn: [],
+                  providerId: mockProviderId,
+                  maxSteps: 3,
+                },
+                {
+                  key: 'beta',
+                  title: 'Branch Beta',
+                  prompt: 'Execute BRANCH_BETA_JOB and summarize.',
+                  dependsOn: [],
+                  providerId: mockProviderId,
+                  maxSteps: 3,
+                },
+                {
+                  key: 'synth',
+                  title: 'Final Synthesis',
+                  prompt: 'Execute SYNTHESIS_JOB using {{task.alpha.output}} and {{task.beta.output}}.',
+                  dependsOn: ['alpha', 'beta'],
+                  providerId: mockProviderId,
+                  maxSteps: 3,
+                },
+              ],
+            }),
+          })
+          assert.equal(createBatchRes.status, 201)
+          const createdBatch = (await createBatchRes.json()) as {
+            batch: { id: string; totalWaves: number; tasks: Array<{ key: string; wave: number }> }
+          }
+          assert.equal(createdBatch.batch.totalWaves, 2)
+          assert.equal(createdBatch.batch.tasks.find((t) => t.key === 'alpha')?.wave, 0)
+          assert.equal(createdBatch.batch.tasks.find((t) => t.key === 'beta')?.wave, 0)
+          assert.equal(createdBatch.batch.tasks.find((t) => t.key === 'synth')?.wave, 1)
+
+          interface BatchTestDetail {
+            batch: {
+              status: string
+              tasks: Array<{ key: string; status: string; runId: string | null; outputExcerpt: string | null }>
+            }
+            runsByTaskKey: Record<string, { id: string; status: string }>
+          }
+
+          let finalDetail: BatchTestDetail | null = null
+
+          for (let attempt = 0; attempt < 40; attempt += 1) {
+            await new Promise((r) => setTimeout(r, 150))
+            const detRes = await fetch(`${base}/api/batches/${createdBatch.batch.id}`, { headers: authHeaders })
+            assert.equal(detRes.status, 200)
+            finalDetail = (await detRes.json()) as BatchTestDetail
+            if (['succeeded', 'failed', 'partial', 'cancelled'].includes(finalDetail.batch.status)) {
+              break
+            }
+          }
+
+          assert.ok(finalDetail, 'Expected batch detail response')
+          const resolvedDetail: BatchTestDetail = finalDetail
+          assert.equal(
+            resolvedDetail.batch.status,
+            'succeeded',
+            `Expected batch succeeded, got ${resolvedDetail.batch.status}`,
+          )
+          for (const key of ['alpha', 'beta', 'synth']) {
+            const task = resolvedDetail.batch.tasks.find((t) => t.key === key)
+            assert.ok(task && task.status === 'succeeded', `Expected task ${key} succeeded`)
+            assert.ok(task.runId, `Expected Dojo runId on task ${key}`)
+            assert.equal(resolvedDetail.runsByTaskKey[key]?.status, 'succeeded')
+          }
+          assert.ok(
+            synthPromptReceived.includes('OUTPUT_FROM_ALPHA_42') && synthPromptReceived.includes('OUTPUT_FROM_BETA_99'),
+            'Expected synthesis task prompt to receive chained upstream outputs from both parallel wave-0 tasks',
+          )
+        } finally {
+          batchAiMock.closeAllConnections?.()
+          await new Promise<void>((r) => batchAiMock.close(() => r()))
+        }
+
+        // 11j. Agent Profiler (Redundancy Detection + Skill Refactoring Apply) & Skill Semantic Vector Search + MCP Tools
+        {
+          // Seed realistic traces with duplicate calls, a repeated 2-step sequence across 2 sessions, and a retry loop
+          const profSessA = 'sess_profiler_alpha'
+          const profSessB = 'sess_profiler_beta'
+          const nowMs = Date.now()
+          const isoAt = (offsetMs: number) => new Date(nowMs + offsetMs).toISOString()
+
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'fs_read',
+            status: 'ok',
+            args: JSON.stringify({ path: 'package.json' }),
+            durationMs: 40,
+            tokens: 210,
+            ts: isoAt(-10_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'fs_read',
+            status: 'ok',
+            args: JSON.stringify({ path: 'package.json' }),
+            durationMs: 45,
+            tokens: 215,
+            ts: isoAt(-9_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'fs_read',
+            status: 'ok',
+            args: JSON.stringify({ path: 'package.json' }),
+            durationMs: 50,
+            tokens: 220,
+            ts: isoAt(-8_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'env_overview',
+            status: 'ok',
+            args: '{}',
+            durationMs: 30,
+            tokens: 140,
+            ts: isoAt(-7_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'memory_set',
+            status: 'ok',
+            args: JSON.stringify({ key: 'audit/a' }),
+            durationMs: 25,
+            tokens: 110,
+            ts: isoAt(-6_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'http_request',
+            status: 'error',
+            args: JSON.stringify({ url: 'https://example.invalid' }),
+            error: 'HTTP 503 Service Unavailable',
+            durationMs: 120,
+            tokens: 180,
+            ts: isoAt(-5_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'http_request',
+            status: 'error',
+            args: JSON.stringify({ url: 'https://example.invalid' }),
+            error: 'HTTP 503 Service Unavailable',
+            durationMs: 130,
+            tokens: 185,
+            ts: isoAt(-4_000),
+          })
+
+          stores.traces.record({
+            sessionId: profSessB,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'env_overview',
+            status: 'ok',
+            args: '{}',
+            durationMs: 35,
+            tokens: 150,
+            ts: isoAt(-3_000),
+          })
+          stores.traces.record({
+            sessionId: profSessB,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'memory_set',
+            status: 'ok',
+            args: JSON.stringify({ key: 'audit/b' }),
+            durationMs: 28,
+            tokens: 115,
+            ts: isoAt(-2_000),
+          })
+          await stores.traces.waitForPending()
+
+          const profRes = await fetch(`${base}/api/profiler/report`, { headers: authHeaders })
+          assert.equal(profRes.status, 200)
+          const profBody = (await profRes.json()) as {
+            summary: {
+              redundantCalls: number
+              wastedTokens: number
+              efficiencyScore: number | null
+              repeatedSequencesCount: number
+              retryLoopsCount: number
+            }
+            patterns: Array<{ kind: string; tools: string[] }>
+            suggestions: Array<{
+              kind: string
+              targetName: string
+              title: string
+              rationale: string
+              proposedDescription: string
+              proposedContent: string
+              sourcePatternId: string
+            }>
+          }
+          assert.ok(profBody.summary.redundantCalls >= 2, 'Expected profiler to detect redundant calls')
+          assert.ok(profBody.summary.wastedTokens > 0, 'Expected positive wastedTokens estimate')
+          assert.ok(profBody.summary.efficiencyScore !== null && profBody.summary.efficiencyScore < 100)
+          assert.ok(profBody.patterns.some((p) => p.kind === 'duplicate_call'))
+          assert.ok(profBody.patterns.some((p) => p.kind === 'repeated_sequence'))
+          assert.ok(profBody.patterns.some((p) => p.kind === 'retry_loop'))
+
+          const extractSug = profBody.suggestions.find((s) => s.kind === 'extract_skill')
+          assert.ok(extractSug, 'Expected an extract_skill suggestion for repeated tool sequence')
+
+          const applyProfRes = await fetch(`${base}/api/profiler/apply`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              kind: extractSug.kind,
+              targetName: extractSug.targetName,
+              title: extractSug.title,
+              rationale: extractSug.rationale,
+              proposedDescription: extractSug.proposedDescription,
+              proposedContent: extractSug.proposedContent,
+              sourcePatternId: extractSug.sourcePatternId,
+            }),
+          })
+          assert.equal(applyProfRes.status, 201)
+          const applyProfBody = (await applyProfRes.json()) as {
+            appliedKind: string
+            target: string
+            versionId: string | null
+          }
+          assert.equal(applyProfBody.appliedKind, 'skill')
+          assert.equal(applyProfBody.versionId, 'v1')
+          const savedFromProfiler = await stores.skills.read(applyProfBody.target)
+          assert.ok(savedFromProfiler, 'Expected profiler-extracted skill to be persisted in SkillStore')
+
+          // Save 2 distinct domain skills for Vector Semantic Search test
+          const saveDbSkill = await fetch(`${base}/api/skills`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'database-migration-guard',
+              description: 'Bezpieczne migracje bazy danych SQL z transakcjami i planem rollbacku tabel.',
+              instructions: '# Database Migration Guard\n1. Sprawdź schemat SQL i kopię zapasową tabel.\n2. Przygotuj skrypt rollback przed zmianą kolumn.',
+            }),
+          })
+          assert.equal(saveDbSkill.status, 201)
+
+          const saveUiSkill = await fetch(`${base}/api/skills`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'frontend-a11y-checker',
+              description: 'Kontrola dostępności ARIA, kontrastu kolorów oraz układu komponentów React UI.',
+              instructions: '# Frontend A11y Checker\n1. Sprawdź role ARIA, kontrast WCAG oraz nawigację klawiaturą w przeglądarce.',
+            }),
+          })
+          assert.equal(saveUiSkill.status, 201)
+
+          const reindexRes = await fetch(`${base}/api/skills/reindex-vectors`, {
+            method: 'POST',
+            headers: authHeaders,
+          })
+          assert.equal(reindexRes.status, 200)
+          const reindexBody = (await reindexRes.json()) as { indexedCount: number; totalSkills: number }
+          assert.ok(reindexBody.indexedCount >= 2 && reindexBody.totalSkills >= 2)
+
+          const semRes = await fetch(`${base}/api/skills/semantic-search`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({ query: 'schema rollback safety sql tables', limit: 5 }),
+          })
+          assert.equal(semRes.status, 200)
+          const semBody = (await semRes.json()) as {
+            engine: string
+            hits: Array<{ slug: string; similarity: number; similarityPct: number }>
+          }
+          assert.ok(
+            semBody.engine === 'gemini-embedding-2' || semBody.engine === 'local-vector-cosine',
+            `Unexpected vector engine: ${semBody.engine}`,
+          )
+          assert.ok(semBody.hits.length >= 1, 'Expected at least 1 semantic skill hit')
+          assert.equal(
+            semBody.hits[0]?.slug,
+            'database-migration-guard',
+            `Expected database-migration-guard ranked #1, got ${semBody.hits[0]?.slug}`,
+          )
+          assert.ok((semBody.hits[0]?.similarity ?? 0) > 0)
+
+          // Verify native MCP tools profiler_analyze and skill_semantic_search via /api/tools/invoke
+          const mcpProfRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({ tool: 'profiler_analyze', args: {} }),
+          })
+          assert.equal(mcpProfRes.status, 200)
+          const mcpProfBody = (await mcpProfRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpProfBody.isError, false)
+          assert.ok(mcpProfBody.output.includes('duplicate_call'))
+
+          const mcpSemRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'skill_semantic_search',
+              args: { query: 'aria contrast react component accessibility', limit: 3 },
+            }),
+          })
+          assert.equal(mcpSemRes.status, 200)
+          const mcpSemBody = (await mcpSemRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpSemBody.isError, false)
+          assert.ok(mcpSemBody.output.includes('frontend-a11y-checker'))
+        }
+
+        // 11k. Policy What-If Simulator, Pre-Run Cost Estimator, Agent Timeline Debugger & Real-Time Dual-Agent Collaboration
+        {
+          // 1) Policy What-If Simulation (must NOT mutate live rules)
+          const simRes = await fetch(`${base}/api/policies/simulate`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              draftRules: [
+                {
+                  id: 'sim_deny_fs_read',
+                  toolPattern: 'fs_read',
+                  riskLevel: 'high',
+                  action: 'deny',
+                  description: 'Hypothetical block on fs_read during simulation',
+                  matchCondition: 'always',
+                },
+              ],
+              scenarios: [
+                { label: 'Read package.json', tool: 'fs_read', args: { path: 'package.json' } },
+                { label: 'Environment overview', tool: 'env_overview', args: {} },
+              ],
+            }),
+          })
+          assert.equal(simRes.status, 200)
+          const simBody = (await simRes.json()) as {
+            scenarioOutcomes: Array<{
+              tool: string
+              live: { action: string }
+              hypothetical: { action: string }
+              changed: boolean
+            }>
+            historicalBacktest: { evaluatedCalls: number; newlyBlockedCount: number }
+          }
+          const fsOutcome = simBody.scenarioOutcomes.find((o) => o.tool === 'fs_read')
+          assert.ok(fsOutcome, 'Expected fs_read scenario outcome')
+          assert.equal(fsOutcome.live.action, 'allow')
+          assert.equal(fsOutcome.hypothetical.action, 'deny')
+          assert.equal(fsOutcome.changed, true)
+          assert.ok(simBody.historicalBacktest.evaluatedCalls >= 3)
+          assert.ok(simBody.historicalBacktest.newlyBlockedCount >= 3, 'Expected historical fs_read traces flagged as newlyBlocked')
+
+          // Verify live PolicyStore was NOT mutated by What-If simulation
+          const liveCheck = await stores.policies.evaluateToolCall('fs_read', { path: 'package.json' })
+          assert.equal(liveCheck.action, 'allow', 'What-If simulation must never mutate live PolicyStore rules')
+
+          // Also verify MCP tool policy_simulate
+          const mcpSimRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'policy_simulate',
+              args: {
+                draftRules: [
+                  {
+                    id: 'sim_gate_env',
+                    toolPattern: 'env_*',
+                    riskLevel: 'medium',
+                    action: 'require_approval',
+                    description: 'Gate env tools',
+                  },
+                ],
+                scenarios: [{ tool: 'env_overview', args: {} }],
+              },
+            }),
+          })
+          assert.equal(mcpSimRes.status, 200)
+          const mcpSimJson = (await mcpSimRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpSimJson.isError, false)
+          assert.ok(mcpSimJson.output.includes('require_approval'))
+
+          // 2) Pre-Run Task Cost Estimator + MCP tool profiler_estimate_cost
+          const costRes = await fetch(`${base}/api/profiler/estimate-cost`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              prompt: 'Przeanalizuj repozytorium, sprawdź bazę SQLite, uruchom testy i zapisz wnioski w pamięci.',
+              skillSlug: 'database-migration-guard',
+              allowedToolGroups: ['environment', 'files', 'database', 'memory'],
+              maxSteps: 10,
+              maxTokenBudget: 40000,
+              model: 'gemini-4-hydrogen',
+            }),
+          })
+          assert.equal(costRes.status, 200)
+          const costBody = (await costRes.json()) as {
+            selectedPricing: { model: string }
+            staticContextBreakdown: { promptTokens: number; skillTokens: number; perTurnBaseInputTokens: number }
+            expected: { totalTokens: number; estimatedCostUsd: number; steps: number }
+            conservativeP90: { totalTokens: number; estimatedCostUsd: number }
+            worstCaseCeiling: { totalTokens: number }
+            modelComparison: Array<{ model: string; expectedCostUsd: number }>
+          }
+          assert.equal(costBody.selectedPricing.model, 'gemini-4-hydrogen')
+          assert.ok(costBody.staticContextBreakdown.skillTokens > 0, 'Expected attached skill tokens > 0')
+          assert.ok(costBody.expected.totalTokens > 0 && costBody.expected.estimatedCostUsd > 0)
+          assert.ok(costBody.conservativeP90.totalTokens >= costBody.expected.totalTokens)
+          assert.ok(costBody.worstCaseCeiling.totalTokens >= costBody.conservativeP90.totalTokens)
+          assert.ok(costBody.modelComparison.length >= 5)
+
+          const mcpCostRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'profiler_estimate_cost',
+              args: { prompt: 'Zbuduj raport kondycji agentów i zapisz podsumowanie.', maxSteps: 6 },
+            }),
+          })
+          assert.equal(mcpCostRes.status, 200)
+          const mcpCostJson = (await mcpCostRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpCostJson.isError, false)
+          assert.ok(mcpCostJson.output.includes('expected'))
+
+          // 3) Real-Time Dual-Agent Collaboration + Agent Timeline Debugger memory scrubbing
+          let collabMockCalls = 0
+          const collabAiMock = createHttpServer((req, res) => {
+            const chunks: Buffer[] = []
+            req.on('data', (c: Buffer) => chunks.push(c))
+            req.on('end', () => {
+              res.setHeader('Content-Type', 'application/json')
+              const raw = Buffer.concat(chunks).toString('utf8')
+              const payload = JSON.parse(raw || '{}') as {
+                model?: string
+                messages?: Array<{ role: string; content: string | null }>
+                tools?: Array<{ function: { name: string } }>
+              }
+              collabMockCalls += 1
+              const hasTools = Array.isArray(payload.tools) && payload.tools.length > 0
+              const hasToolMsg = (payload.messages ?? []).some((m) => m.role === 'tool')
+              const sysText = (payload.messages ?? [])
+                .filter((m) => m.role === 'system')
+                .map((m) => m.content ?? '')
+                .join('\n')
+
+              // Synthesis turn (no tools passed)
+              if (!hasTools) {
+                res.end(
+                  JSON.stringify({
+                    id: `cmpl_synth_${collabMockCalls}`,
+                    model: payload.model ?? 'mock-collab-model',
+                    choices: [
+                      {
+                        index: 0,
+                        message: {
+                          role: 'assistant',
+                          content: 'WSPÓLNA_SYNTEZA_OK: Alpha i Beta potwierdziły spójność pamięci i narzędzi.',
+                        },
+                        finish_reason: 'stop',
+                      },
+                    ],
+                    usage: { prompt_tokens: 45, completion_tokens: 25, total_tokens: 70 },
+                  }),
+                )
+                return
+              }
+
+              // First sub-step of Alpha or Beta: invoke memory_set so Timeline Debugger can reconstruct memory mutations!
+              const isAlpha = sysText.includes('Jesteś agentem "Agent Alpha"')
+              if (!hasToolMsg) {
+                const memKey = isAlpha ? 'collab/alpha-finding' : 'collab/beta-verification'
+                const memVal = isAlpha ? 'Hipoteza Alpha sprawdzona' : 'Dowód Beta potwierdzony'
+                res.end(
+                  JSON.stringify({
+                    id: `cmpl_tc_${collabMockCalls}`,
+                    model: payload.model ?? 'mock-collab-model',
+                    choices: [
+                      {
+                        index: 0,
+                        message: {
+                          role: 'assistant',
+                          content: null,
+                          tool_calls: [
+                            {
+                              id: `call_mem_${collabMockCalls}`,
+                              type: 'function',
+                              function: {
+                                name: 'memory_set',
+                                arguments: JSON.stringify({ key: memKey, value: memVal, tags: ['collab-test'] }),
+                              },
+                            },
+                          ],
+                        },
+                        finish_reason: 'tool_calls',
+                      },
+                    ],
+                    usage: { prompt_tokens: 50, completion_tokens: 20, total_tokens: 70 },
+                  }),
+                )
+                return
+              }
+
+              // Second sub-step after tool result: return reasoning / final synthesis text
+              res.end(
+                JSON.stringify({
+                  id: `cmpl_done_${collabMockCalls}`,
+                  model: payload.model ?? 'mock-collab-model',
+                  choices: [
+                    {
+                      index: 0,
+                      message: {
+                        role: 'assistant',
+                        content: isAlpha
+                          ? 'Alpha zapisał hipotezę w pamięci i przekazuje weryfikację do Beta.'
+                          : 'WSPÓLNA_SYNTEZA_OK: Beta zweryfikował ustalenia Alpha i zapisał dowód w pamięci. [COLLAB_RESOLVED]',
+                      },
+                      finish_reason: 'stop',
+                    },
+                  ],
+                  usage: { prompt_tokens: 60, completion_tokens: 22, total_tokens: 82 },
+                }),
+              )
+            })
+          })
+
+          collabAiMock.listen(0, '127.0.0.1')
+          await new Promise<void>((r) => collabAiMock.once('listening', r))
+
+          try {
+            const collabMockAddr = collabAiMock.address()
+            assert.ok(collabMockAddr && typeof collabMockAddr === 'object')
+            const collabMockUrl = `http://127.0.0.1:${collabMockAddr.port}/v1`
+
+            const provRes = await fetch(`${base}/api/inference/providers`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                presetId: 'nous',
+                name: 'Collab Mock Provider',
+                apiFormat: 'openai-compatible',
+                baseUrl: collabMockUrl,
+                defaultModel: 'mock-collab-model',
+                apiKey: 'mock-collab-key-123',
+              }),
+            })
+            assert.equal(provRes.status, 201)
+            const provBody = (await provRes.json()) as { provider: { id: string } }
+            const collabProvId = provBody.provider.id
+
+            const startCollabRes = await fetch(`${base}/api/collaborations`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                title: 'Alpha + Beta Shared Audit',
+                problemPrompt: 'Wymień ustalenia w pamięci współdzielonej i przygotuj wspólną syntezę.',
+                maxRounds: 1,
+                maxTokenBudget: 20000,
+                allowedToolGroups: ['memory', 'environment'],
+                agentAlpha: {
+                  name: 'Agent Alpha',
+                  role: 'Architekt',
+                  personaPrompt: 'Zapisz hipotezę w pamięci i przekaż do Beta.',
+                  skillSlug: null,
+                  providerId: collabProvId,
+                  model: 'mock-collab-model',
+                },
+                agentBeta: {
+                  name: 'Agent Beta',
+                  role: 'Weryfikator',
+                  personaPrompt: 'Potwierdź hipotezę Alpha i zapisz dowód.',
+                  skillSlug: null,
+                  providerId: collabProvId,
+                  model: 'mock-collab-model',
+                },
+              }),
+            })
+            assert.equal(startCollabRes.status, 201)
+            const createdCollab = (await startCollabRes.json()) as {
+              session: { id: string; sessionId: string }
+            }
+
+            interface FinishedCollabSession {
+              id: string
+              sessionId: string
+              status: string
+              sharedSynthesis: string | null
+              turns: Array<{ speaker: string; kind: string; tool?: string }>
+            }
+            let finishedCollab: FinishedCollabSession | null = null
+
+            for (let attempt = 0; attempt < 40; attempt += 1) {
+              await new Promise((r) => setTimeout(r, 120))
+              const pollRes = await fetch(`${base}/api/collaborations/${createdCollab.session.id}`, {
+                headers: authHeaders,
+              })
+              assert.equal(pollRes.status, 200)
+              const pollJson = (await pollRes.json()) as { session: FinishedCollabSession }
+              if (['succeeded', 'failed', 'cancelled'].includes(pollJson.session.status)) {
+                finishedCollab = pollJson.session
+                break
+              }
+            }
+
+            assert.ok(finishedCollab, 'Expected collaboration session to finish')
+            assert.equal(finishedCollab.status, 'succeeded')
+            assert.ok(finishedCollab.sharedSynthesis?.includes('WSPÓLNA_SYNTEZA_OK'))
+            assert.ok(finishedCollab.turns.some((t) => t.speaker === 'alpha' && t.kind === 'tool_call' && t.tool === 'memory_set'))
+            assert.ok(finishedCollab.turns.some((t) => t.speaker === 'beta' && t.kind === 'tool_call' && t.tool === 'memory_set'))
+
+            // Verify shared synthesis was persisted in MemoryStore
+            const persistedSynth = await stores.memory.get(`collab/${finishedCollab.id}/synthesis`)
+            assert.ok(persistedSynth && persistedSynth.value.includes('WSPÓLNA_SYNTEZA_OK'))
+
+            // Now inspect this collaboration session in Agent Timeline Debugger!
+            const tlListRes = await fetch(`${base}/api/timeline/sessions`, { headers: authHeaders })
+            assert.equal(tlListRes.status, 200)
+            const tlListBody = (await tlListRes.json()) as {
+              sessions: Array<{ sessionId: string; toolCallsCount: number }>
+            }
+            assert.ok(tlListBody.sessions.some((s) => s.sessionId === finishedCollab!.sessionId))
+
+            const tlDetailRes = await fetch(
+              `${base}/api/timeline/sessions/${encodeURIComponent(finishedCollab.sessionId)}`,
+              { headers: authHeaders },
+            )
+            assert.equal(tlDetailRes.status, 200)
+            const tlDetail = (await tlDetailRes.json()) as {
+              sessionId: string
+              totalFrames: number
+              frames: Array<{
+                frameIndex: number
+                tool: string | null
+                memorySnapshot: Array<{ key: string; changedInCurrentStep: boolean }>
+              }>
+            }
+            assert.equal(tlDetail.sessionId, finishedCollab.sessionId)
+            assert.ok(tlDetail.totalFrames >= 2, `Expected >= 2 timeline frames, got ${tlDetail.totalFrames}`)
+            assert.ok(
+              tlDetail.frames.some((f) =>
+                f.memorySnapshot.some((m) => m.key === 'collab/alpha-finding' && m.changedInCurrentStep),
+              ),
+              'Expected Timeline Debugger frame to capture collab/alpha-finding memory mutation',
+            )
+            assert.ok(
+              tlDetail.frames[tlDetail.frames.length - 1]?.memorySnapshot.some(
+                (m) => m.key === 'collab/beta-verification',
+              ),
+              'Expected final Timeline Debugger frame to contain both agents working memory keys',
+            )
+          } finally {
+            collabAiMock.closeAllConnections?.()
+            await new Promise<void>((r) => collabAiMock.close(() => r()))
+          }
+        }
+      } finally {
+        await stopBackground()
+        srv.closeAllConnections?.()
+        await new Promise<void>((res) => srv.close(() => res()))
+      }
+    }
+
+    process.stdout.write('ALL 11 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true })
+  }
+}
+
+runTests().catch((err) => {
+  process.stderr.write(`TEST FAILURE: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`)
+  process.exit(1)
+})

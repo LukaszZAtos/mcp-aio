@@ -1,0 +1,480 @@
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { dirname, join } from 'node:path'
+
+import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
+import { redactText } from '../lib/redact.js'
+
+export type AutomationActionType = 'agent_run' | 'mcp_tool'
+
+export interface CronJobRecord {
+  id: string
+  name: string
+  intervalMinutes: number
+  cronExpr: string | null
+  actionType: AutomationActionType
+  prompt: string | null
+  toolName: string | null
+  toolArgs: Record<string, unknown>
+  allowedToolGroups: string[]
+  enabled: boolean
+  lastRunAt: string | null
+  nextRunAt: string | null
+  lastStatus: 'idle' | 'running' | 'ok' | 'error'
+  lastOutput: string | null
+  runCount: number
+  author: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface WebhookRecord {
+  id: string
+  slug: string
+  name: string
+  actionType: AutomationActionType
+  promptTemplate: string | null
+  toolName: string | null
+  toolArgs: Record<string, unknown>
+  allowedToolGroups: string[]
+  secretHash: string
+  secretPrefix: string
+  enabled: boolean
+  triggerCount: number
+  lastTriggeredAt: string | null
+  lastStatus: 'idle' | 'ok' | 'error'
+  lastError: string | null
+  author: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AutomationExecutionRecord {
+  id: string
+  sourceType: 'cron' | 'webhook'
+  sourceId: string
+  sourceName: string
+  actionType: AutomationActionType
+  status: 'ok' | 'error'
+  runId: string | null
+  summary: string
+  durationMs: number
+  createdAt: string
+}
+
+interface AutomationsFile {
+  version: 1
+  cronJobs: CronJobRecord[]
+  webhooks: WebhookRecord[]
+  executions: AutomationExecutionRecord[]
+}
+
+const SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,48}$/
+
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value).digest('hex')
+}
+
+function constantTimeHexMatch(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8')
+  const bufB = Buffer.from(b, 'utf8')
+  if (bufA.length !== bufB.length) return false
+  return timingSafeEqual(bufA, bufB)
+}
+
+function matchCronField(field: string, value: number, min: number, max: number): boolean {
+  const parts = field.split(',').map((p) => p.trim()).filter(Boolean)
+  for (const part of parts) {
+    if (part === '*') return true
+    if (part.startsWith('*/')) {
+      const step = Number.parseInt(part.slice(2), 10)
+      if (Number.isFinite(step) && step > 0 && (value - min) % step === 0) return true
+      continue
+    }
+    const rangeMatch = /^(\d+)-(\d+)(?:\/(\d+))?$/.exec(part)
+    if (rangeMatch) {
+      const start = Number.parseInt(rangeMatch[1]!, 10)
+      const end = Number.parseInt(rangeMatch[2]!, 10)
+      const step = rangeMatch[3] ? Number.parseInt(rangeMatch[3], 10) : 1
+      if (start >= min && end <= max && value >= start && value <= end && step > 0 && (value - start) % step === 0) {
+        return true
+      }
+      continue
+    }
+    const exact = Number.parseInt(part, 10)
+    if (Number.isFinite(exact) && exact === value) return true
+  }
+  return false
+}
+
+export function validateCronExpression(expr: string): string {
+  const parts = expr.trim().split(/\s+/)
+  if (parts.length !== 5) {
+    throw new Error('Wyrażenie cron musi składać się z 5 pól: minuta godzina dzień-miesiąca miesiąc dzień-tygodnia (np. "*/15 * * * *").')
+  }
+  for (const p of parts) {
+    if (!/^[\d*,/-]+$/.test(p)) {
+      throw new Error(`Nieprawidłowe pole wyrażenia cron: "${p}".`)
+    }
+  }
+  return parts.join(' ')
+}
+
+export function matchesCronExpression(expr: string, date: Date): boolean {
+  const parts = expr.trim().split(/\s+/)
+  if (parts.length !== 5) return false
+  return (
+    matchCronField(parts[0]!, date.getMinutes(), 0, 59) &&
+    matchCronField(parts[1]!, date.getHours(), 0, 23) &&
+    matchCronField(parts[2]!, date.getDate(), 1, 31) &&
+    matchCronField(parts[3]!, date.getMonth() + 1, 1, 12) &&
+    matchCronField(parts[4]!, date.getDay(), 0, 6)
+  )
+}
+
+export function computeNextRunIso(job: { intervalMinutes: number; cronExpr: string | null; enabled: boolean }, fromMs = Date.now()): string | null {
+  if (!job.enabled) return null
+  if (job.cronExpr) {
+    // Search forward up to 14 days minute by minute
+    const start = new Date(fromMs + 60_000)
+    start.setSeconds(0, 0)
+    for (let i = 0; i < 14 * 24 * 60; i++) {
+      const candidate = new Date(start.getTime() + i * 60_000)
+      if (matchesCronExpression(job.cronExpr, candidate)) {
+        return candidate.toISOString()
+      }
+    }
+    return null
+  }
+  const mins = Math.max(1, Math.min(job.intervalMinutes || 60, 10_080))
+  return new Date(fromMs + mins * 60_000).toISOString()
+}
+
+export class AutomationStore {
+  constructor(private readonly filePath: string) {}
+
+  private get lockDir(): string {
+    return join(dirname(this.filePath), '.locks')
+  }
+
+  async init(): Promise<void> {
+    await ensureDir(dirname(this.filePath))
+  }
+
+  private async load(): Promise<AutomationsFile> {
+    const raw = await readTextFile(this.filePath)
+    if (!raw) return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+    try {
+      const parsed = JSON.parse(raw) as Partial<AutomationsFile> | null
+      if (!parsed || typeof parsed !== 'object') {
+        return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+      }
+      return {
+        version: 1,
+        cronJobs: Array.isArray(parsed.cronJobs) ? parsed.cronJobs : [],
+        webhooks: Array.isArray(parsed.webhooks) ? parsed.webhooks : [],
+        executions: Array.isArray(parsed.executions) ? parsed.executions : [],
+      }
+    } catch {
+      return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+    }
+  }
+
+  private async save(data: AutomationsFile): Promise<void> {
+    await ensureDir(dirname(this.filePath))
+    const trimmed: AutomationsFile = {
+      version: 1,
+      cronJobs: data.cronJobs,
+      webhooks: data.webhooks,
+      executions: data.executions.slice(0, 200),
+    }
+    await writeFileAtomic(this.filePath, `${JSON.stringify(trimmed, null, 2)}\n`)
+  }
+
+  async listAll(): Promise<{
+    cronJobs: CronJobRecord[]
+    webhooks: WebhookRecord[]
+    executions: AutomationExecutionRecord[]
+  }> {
+    const data = await this.load()
+    return {
+      cronJobs: data.cronJobs,
+      webhooks: data.webhooks,
+      executions: data.executions,
+    }
+  }
+
+  async listCronJobs(): Promise<CronJobRecord[]> {
+    return (await this.load()).cronJobs
+  }
+
+  async getCronJob(id: string): Promise<CronJobRecord | null> {
+    return (await this.load()).cronJobs.find((j) => j.id === id) ?? null
+  }
+
+  async createCronJob(input: {
+    name: string
+    intervalMinutes?: number
+    cronExpr?: string | null
+    actionType: AutomationActionType
+    prompt?: string | null
+    toolName?: string | null
+    toolArgs?: Record<string, unknown>
+    allowedToolGroups?: string[]
+    enabled?: boolean
+    author: string
+  }): Promise<CronJobRecord> {
+    const name = input.name.trim()
+    if (!name || name.length > 100) throw new Error('Nazwa zadania cron musi mieć od 1 do 100 znaków.')
+    const cronExpr = input.cronExpr?.trim() ? validateCronExpression(input.cronExpr) : null
+    const intervalMinutes = Math.max(1, Math.min(input.intervalMinutes ?? 60, 10_080))
+    if (input.actionType === 'agent_run' && !input.prompt?.trim()) {
+      throw new Error('Dla zadania typu agent_run wymagany jest prompt.')
+    }
+    if (input.actionType === 'mcp_tool' && !input.toolName?.trim()) {
+      throw new Error('Dla zadania typu mcp_tool wymagana jest nazwa narzędzia MCP.')
+    }
+
+    return withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      if (data.cronJobs.length >= 50) throw new Error('Osiągnięto limit 50 zadań cyklicznych.')
+      const now = new Date().toISOString()
+      const enabled = input.enabled ?? true
+      const record: CronJobRecord = {
+        id: `cron_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`,
+        name,
+        intervalMinutes,
+        cronExpr,
+        actionType: input.actionType,
+        prompt: input.prompt?.trim() || null,
+        toolName: input.toolName?.trim() || null,
+        toolArgs: input.toolArgs ?? {},
+        allowedToolGroups: input.allowedToolGroups ?? ['environment', 'memory', 'tasks', 'git', 'sqlite', 'traces'],
+        enabled,
+        lastRunAt: null,
+        nextRunAt: computeNextRunIso({ intervalMinutes, cronExpr, enabled }),
+        lastStatus: 'idle',
+        lastOutput: null,
+        runCount: 0,
+        author: input.author,
+        createdAt: now,
+        updatedAt: now,
+      }
+      data.cronJobs.unshift(record)
+      await this.save(data)
+      return record
+    })
+  }
+
+  async toggleCronJob(id: string, enabled: boolean): Promise<CronJobRecord> {
+    return withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      const job = data.cronJobs.find((j) => j.id === id)
+      if (!job) throw new Error(`Nie znaleziono zadania cron "${id}".`)
+      job.enabled = enabled
+      job.nextRunAt = computeNextRunIso(job)
+      job.updatedAt = new Date().toISOString()
+      await this.save(data)
+      return job
+    })
+  }
+
+  async deleteCronJob(id: string): Promise<{ deleted: boolean; id: string }> {
+    return withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      const before = data.cronJobs.length
+      data.cronJobs = data.cronJobs.filter((j) => j.id !== id)
+      if (data.cronJobs.length === before) throw new Error(`Nie znaleziono zadania cron "${id}".`)
+      await this.save(data)
+      return { deleted: true, id }
+    })
+  }
+
+  async listDueCronJobs(nowMs = Date.now()): Promise<CronJobRecord[]> {
+    const data = await this.load()
+    return data.cronJobs.filter((j) => {
+      if (!j.enabled || j.lastStatus === 'running') return false
+      if (!j.nextRunAt) return false
+      return Date.parse(j.nextRunAt) <= nowMs
+    })
+  }
+
+  async markCronStarted(id: string): Promise<void> {
+    await withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      const job = data.cronJobs.find((j) => j.id === id)
+      if (!job) return
+      job.lastStatus = 'running'
+      job.updatedAt = new Date().toISOString()
+      await this.save(data)
+    })
+  }
+
+  async recordCronFinished(
+    id: string,
+    outcome: { status: 'ok' | 'error'; summary: string; runId?: string | null; durationMs: number },
+  ): Promise<AutomationExecutionRecord | null> {
+    return withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      const job = data.cronJobs.find((j) => j.id === id)
+      if (!job) return null
+      const now = Date.now()
+      const iso = new Date(now).toISOString()
+      job.lastRunAt = iso
+      job.nextRunAt = computeNextRunIso(job, now)
+      job.lastStatus = outcome.status
+      job.lastOutput = redactText(outcome.summary).slice(0, 600)
+      job.runCount += 1
+      job.updatedAt = iso
+
+      const execRecord: AutomationExecutionRecord = {
+        id: `aex_${now.toString(36)}${randomBytes(3).toString('hex')}`,
+        sourceType: 'cron',
+        sourceId: job.id,
+        sourceName: job.name,
+        actionType: job.actionType,
+        status: outcome.status,
+        runId: outcome.runId ?? null,
+        summary: redactText(outcome.summary).slice(0, 600),
+        durationMs: outcome.durationMs,
+        createdAt: iso,
+      }
+      data.executions.unshift(execRecord)
+      await this.save(data)
+      return execRecord
+    })
+  }
+
+  async listWebhooks(): Promise<WebhookRecord[]> {
+    return (await this.load()).webhooks
+  }
+
+  async getWebhookBySlug(slug: string): Promise<WebhookRecord | null> {
+    const clean = slug.trim().toLowerCase()
+    return (await this.load()).webhooks.find((w) => w.slug === clean) ?? null
+  }
+
+  async createWebhook(input: {
+    name: string
+    slug: string
+    actionType: AutomationActionType
+    promptTemplate?: string | null
+    toolName?: string | null
+    toolArgs?: Record<string, unknown>
+    allowedToolGroups?: string[]
+    enabled?: boolean
+    author: string
+  }): Promise<{ webhook: WebhookRecord; secret: string }> {
+    const name = input.name.trim()
+    const slug = input.slug.trim().toLowerCase()
+    if (!name || name.length > 100) throw new Error('Nazwa webhooka musi mieć od 1 do 100 znaków.')
+    if (!SLUG_RE.test(slug)) {
+      throw new Error('Slug webhooka musi mieć 2–49 znaków (małe litery, cyfry, myślniki, podkreślenia).')
+    }
+    if (input.actionType === 'agent_run' && !input.promptTemplate?.trim()) {
+      throw new Error('Dla webhooka typu agent_run wymagany jest szablon promptu.')
+    }
+    if (input.actionType === 'mcp_tool' && !input.toolName?.trim()) {
+      throw new Error('Dla webhooka typu mcp_tool wymagana jest nazwa narzędzia MCP.')
+    }
+
+    const secret = `whsec_${randomBytes(24).toString('hex')}`
+    const secretHash = sha256Hex(secret)
+
+    return withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      if (data.webhooks.some((w) => w.slug === slug)) {
+        throw new Error(`Webhook o slugu "${slug}" już istnieje.`)
+      }
+      if (data.webhooks.length >= 50) throw new Error('Osiągnięto limit 50 webhooków.')
+      const now = new Date().toISOString()
+      const record: WebhookRecord = {
+        id: `wh_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`,
+        slug,
+        name,
+        actionType: input.actionType,
+        promptTemplate: input.promptTemplate?.trim() || null,
+        toolName: input.toolName?.trim() || null,
+        toolArgs: input.toolArgs ?? {},
+        allowedToolGroups: input.allowedToolGroups ?? ['environment', 'memory', 'tasks', 'git', 'sqlite', 'traces'],
+        secretHash,
+        secretPrefix: secret.slice(0, 12),
+        enabled: input.enabled ?? true,
+        triggerCount: 0,
+        lastTriggeredAt: null,
+        lastStatus: 'idle',
+        lastError: null,
+        author: input.author,
+        createdAt: now,
+        updatedAt: now,
+      }
+      data.webhooks.unshift(record)
+      await this.save(data)
+      return { webhook: record, secret }
+    })
+  }
+
+  async deleteWebhook(idOrSlug: string): Promise<{ deleted: boolean; id: string }> {
+    return withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      const found = data.webhooks.find((w) => w.id === idOrSlug || w.slug === idOrSlug)
+      if (!found) throw new Error(`Nie znaleziono webhooka "${idOrSlug}".`)
+      data.webhooks = data.webhooks.filter((w) => w.id !== found.id)
+      await this.save(data)
+      return { deleted: true, id: found.id }
+    })
+  }
+
+  verifyWebhookAuth(
+    webhook: WebhookRecord,
+    providedToken: string | undefined,
+    providedHmacHex?: string,
+    rawBody?: string,
+    plaintextSecretForHmac?: string | null,
+  ): boolean {
+    if (providedToken?.trim()) {
+      const candidateHash = sha256Hex(providedToken.trim())
+      if (constantTimeHexMatch(candidateHash, webhook.secretHash)) return true
+    }
+    if (providedHmacHex?.trim() && rawBody !== undefined && plaintextSecretForHmac) {
+      const cleanHex = providedHmacHex.trim().replace(/^sha256=/i, '')
+      const expected = createHmac('sha256', plaintextSecretForHmac).update(rawBody).digest('hex')
+      if (constantTimeHexMatch(cleanHex.toLowerCase(), expected.toLowerCase())) return true
+    }
+    return false
+  }
+
+  async recordWebhookExecution(
+    webhookId: string,
+    outcome: { status: 'ok' | 'error'; summary: string; runId?: string | null; durationMs: number },
+  ): Promise<AutomationExecutionRecord | null> {
+    return withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      const wh = data.webhooks.find((w) => w.id === webhookId)
+      if (!wh) return null
+      const now = Date.now()
+      const iso = new Date(now).toISOString()
+      wh.triggerCount += 1
+      wh.lastTriggeredAt = iso
+      wh.lastStatus = outcome.status
+      wh.lastError = outcome.status === 'error' ? redactText(outcome.summary).slice(0, 400) : null
+      wh.updatedAt = iso
+
+      const execRecord: AutomationExecutionRecord = {
+        id: `aex_${now.toString(36)}${randomBytes(3).toString('hex')}`,
+        sourceType: 'webhook',
+        sourceId: wh.id,
+        sourceName: wh.name,
+        actionType: wh.actionType,
+        status: outcome.status,
+        runId: outcome.runId ?? null,
+        summary: redactText(outcome.summary).slice(0, 600),
+        durationMs: outcome.durationMs,
+        createdAt: iso,
+      }
+      data.executions.unshift(execRecord)
+      await this.save(data)
+      return execRecord
+    })
+  }
+}

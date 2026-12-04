@@ -1,0 +1,6 @@
+{
+  "name": "MCP-AIO — Środowisko Pracy i Ewolucji Agentów AI",
+  "description": "Zunifikowana platforma narzędzi MCP, przestrzeni roboczej, weryfikacji dowodowej oraz samodoskonalenia agentów AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

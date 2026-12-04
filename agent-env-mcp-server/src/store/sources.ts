@@ -1,228 +1,211 @@
-import { join } from 'node:path'
+import { readdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
-import { isHttpUrl } from '../lib/http.js'
-import { ensureDir, pathExists, readTextFile, slugify, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, readTextFile, slugify, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
-import { assertGitTarget } from '../sources/git.js'
-import { parseGithubTarget } from '../sources/github.js'
-import { SOURCE_KINDS, type Catalog, type SourceInput, type SourceKind, type SourceRecord } from '../sources/types.js'
 
-function labelFor(kind: SourceKind, target: string): string {
-  if (kind === 'github') {
-    try {
-      const { owner, repo } = parseGithubTarget(target)
-      return `${owner}/${repo}`
-    } catch {
-      return target
-    }
-  }
-  if (kind === 'skills-sh') return 'skills.sh'
-  if (kind === 'mcp') return 'mcp registry'
-  try {
-    const url = new URL(target)
-    return url.hostname === 'localhost' || url.hostname === '127.0.0.1' ? target : `${url.hostname}${url.pathname.replace(/\/$/, '')}`
-  } catch {
-    return target.split('/').filter(Boolean).slice(-2).join('/') || target
-  }
+export type SourceKind = 'github' | 'git' | 'url' | 'skills-sh' | 'mcp'
+
+export interface SourceRecord {
+  id: string
+  kind: SourceKind
+  label: string
+  target: string
+  path: string
+  ref: string
+  builtin: boolean
+  lastSyncAt: string | null
+  lastError: string | null
 }
 
-function idFor(kind: SourceKind, target: string): string {
-  if (kind === 'github') {
-    try {
-      const { owner, repo } = parseGithubTarget(target)
-      return slugify(`${owner}-${repo}`, 'github')
-    } catch {
-      return slugify(target, 'github')
-    }
-  }
-  if (kind === 'git') return slugify(target.replace(/^.*[/:]/, '').replace(/\.git$/, '') || target, 'git')
-  if (kind === 'skills-sh') return 'skills-sh'
-  if (kind === 'mcp') return 'mcp-registry'
-  try {
-    const url = new URL(target)
-    return slugify(`${url.hostname}${url.pathname}`, 'source')
-  } catch {
-    return slugify(target, 'source')
-  }
+export interface CatalogEntry {
+  name: string
+  description: string
+  url?: string
+  sourceId: string
+  path?: string
+  instructions?: string
 }
 
-function emptySource(record: Partial<SourceRecord> & { id: string; kind: SourceKind; target: string }): SourceRecord {
-  return {
-    id: record.id,
-    kind: record.kind,
-    label: record.label ?? labelFor(record.kind, record.target),
-    target: record.target,
-    path: record.path ?? '',
-    ref: record.ref ?? '',
-    builtin: record.builtin ?? false,
-    addedAt: record.addedAt ?? new Date().toISOString(),
-    addedBy: record.addedBy ?? null,
-    lastSyncAt: record.lastSyncAt ?? null,
-    lastError: record.lastError ?? null,
-  }
+export interface CachedCatalog {
+  sourceId: string
+  fetchedAt: string
+  entries: CatalogEntry[]
 }
 
-/**
- * The sources that work out of the box: one public skill library, one search
- * catalog, one tool registry. They are ordinary records, so they can be removed
- * or replaced, and the endpoints come from the config so a mirror works.
- */
+interface SourcesFileShape {
+  version: 1
+  sources: SourceRecord[]
+}
+
 export function defaultSources(config: Config): SourceRecord[] {
   return [
-    emptySource({ id: 'anthropics-skills', kind: 'github', label: 'Anthropic skills', target: 'anthropics/skills', path: 'skills', builtin: true }),
-    emptySource({ id: 'skills-sh', kind: 'skills-sh', label: 'skills.sh search', target: config.skillsShApi, builtin: true }),
-    emptySource({ id: 'mcp-registry', kind: 'mcp', label: 'Official MCP registry', target: config.mcpRegistry, builtin: true }),
+    {
+      id: 'skills-sh',
+      kind: 'skills-sh',
+      label: 'skills.sh Directory',
+      target: config.skillsShApi,
+      path: '',
+      ref: 'main',
+      builtin: true,
+      lastSyncAt: null,
+      lastError: null,
+    },
+    {
+      id: 'mcp-registry',
+      kind: 'mcp',
+      label: 'Official MCP Registry',
+      target: config.mcpRegistry,
+      path: '',
+      ref: 'main',
+      builtin: true,
+      lastSyncAt: null,
+      lastError: null,
+    },
+    {
+      id: 'anthropic-skills',
+      kind: 'github',
+      label: 'Anthropic Skills',
+      target: 'anthropics/skills',
+      path: 'skills',
+      ref: 'main',
+      builtin: true,
+      lastSyncAt: null,
+      lastError: null,
+    },
   ]
 }
 
-export interface CatalogInfo {
-  fetchedAt: string
-  count: number
-}
-
-/**
- * The source registry: where skills and tool servers can be fetched from, plus
- * the cached listing of each source. Plain JSON on disk, so it can be reviewed
- * and committed like the rest of the environment.
- */
 export class SourceStore {
+  private readonly lockDir: string
+
   constructor(
-    private readonly file: string,
+    private readonly filePath: string,
     private readonly cacheDir: string,
     private readonly defaults: SourceRecord[],
-  ) {}
+  ) {
+    this.lockDir = join(dirname(filePath), '.locks')
+  }
 
   async init(): Promise<void> {
+    await ensureDir(dirname(this.filePath))
     await ensureDir(this.cacheDir)
-    if (!(await pathExists(this.file))) {
-      await this.writeAll(this.defaults.map((source) => ({ ...source, addedAt: new Date().toISOString() })))
+    const raw = await readTextFile(this.filePath)
+    if (!raw) {
+      await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, sources: this.defaults }, null, 2))
     }
   }
 
-  private async readAll(): Promise<SourceRecord[]> {
-    const raw = await readTextFile(this.file)
-    if (raw === null) return []
+  private async load(): Promise<SourceRecord[]> {
+    const raw = await readTextFile(this.filePath)
+    if (!raw) return [...this.defaults]
     try {
-      const parsed = JSON.parse(raw) as { sources?: unknown } | unknown[]
-      const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed.sources) ? parsed.sources : []
-      return list
-        .filter((item): item is SourceRecord => typeof item === 'object' && item !== null && typeof (item as SourceRecord).id === 'string')
-        .map((item) => emptySource(item))
+      const parsed = JSON.parse(raw) as Partial<SourcesFileShape>
+      return Array.isArray(parsed.sources) ? parsed.sources : [...this.defaults]
     } catch {
-      return []
+      return [...this.defaults]
     }
   }
 
-  private async writeAll(records: SourceRecord[]): Promise<void> {
-    await writeFileAtomic(this.file, `${JSON.stringify({ version: 1, sources: records }, null, 2)}\n`)
+  private async persist(sources: SourceRecord[]): Promise<void> {
+    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, sources }, null, 2))
   }
 
   async list(): Promise<SourceRecord[]> {
-    await this.init()
-    const all = await this.readAll()
-    return all.sort((a, b) => Number(b.builtin) - Number(a.builtin) || a.id.localeCompare(b.id))
+    return this.load()
   }
 
-  /** Look a source up by id, label or target, so "anthropics/skills" finds its record. */
-  async get(idOrTarget: string): Promise<SourceRecord | null> {
-    const needle = idOrTarget.trim().toLowerCase()
-    if (!needle) return null
-    const all = await this.list()
-    return (
-      all.find((source) => source.id.toLowerCase() === needle) ??
-      all.find((source) => source.target.toLowerCase() === needle) ??
-      all.find((source) => source.label.toLowerCase() === needle) ??
-      null
-    )
+  async get(id: string): Promise<SourceRecord | null> {
+    const sources = await this.load()
+    return sources.find((s) => s.id === id) ?? null
   }
 
-  async add(input: SourceInput): Promise<{ created: boolean; source: SourceRecord }> {
-    if (!SOURCE_KINDS.includes(input.kind)) {
-      throw new Error(`Unknown kind "${input.kind}". Use one of: ${SOURCE_KINDS.join(', ')}.`)
-    }
-    const target = input.target.trim()
-    if (!target) throw new Error('A source needs a target: "owner/repo", a git URL, or a catalog URL.')
-
-    if (input.kind === 'github') parseGithubTarget(target)
-    if (input.kind === 'git') assertGitTarget(target)
-    if ((input.kind === 'url' || input.kind === 'skills-sh' || input.kind === 'mcp') && !isHttpUrl(target)) {
-      throw new Error(`"${target}" is not an http(s) URL, which kind "${input.kind}" needs.`)
-    }
-
-    const id = slugify(input.id?.trim() || idFor(input.kind, target), 'source')
-    return withLock(join(this.cacheDir, '.locks'), 'sources', async () => {
-      const all = await this.readAll()
-      const existing = all.find((source) => source.id === id)
-      if (existing && !input.overwrite) {
-        throw new Error(`A source with id "${id}" already exists. Pass overwrite: true to replace it, or choose another id.`)
+  async add(input: {
+    id?: string
+    kind: SourceKind
+    label: string
+    target: string
+    path?: string
+    ref?: string
+  }): Promise<SourceRecord> {
+    const id = slugify(input.id || input.label, 'source')
+    return withLock(this.lockDir, 'sources', async () => {
+      const sources = await this.load()
+      if (sources.some((s) => s.id === id)) {
+        throw new Error(`Source "${id}" already exists.`)
       }
-      const record = emptySource({
+      const record: SourceRecord = {
         id,
         kind: input.kind,
-        target,
-        label: input.label?.trim() || labelFor(input.kind, target),
-        path: (input.path ?? '').replace(/^\/+|\/+$/g, ''),
-        ref: (input.ref ?? '').trim(),
-        addedBy: input.author ?? null,
-      })
-      const next = existing ? all.map((source) => (source.id === id ? record : source)) : [...all, record]
-      await this.writeAll(next)
-      return { created: !existing, source: record }
+        label: input.label.trim(),
+        target: input.target.trim(),
+        path: (input.path ?? '').trim(),
+        ref: (input.ref ?? 'main').trim() || 'main',
+        builtin: false,
+        lastSyncAt: null,
+        lastError: null,
+      }
+      sources.push(record)
+      await this.persist(sources)
+      return record
     })
   }
 
-  async remove(id: string): Promise<SourceRecord | null> {
-    return withLock(join(this.cacheDir, '.locks'), 'sources', async () => {
-      const all = await this.readAll()
-      const found = all.find((source) => source.id === id)
-      if (!found) return null
-      await this.writeAll(all.filter((source) => source.id !== id))
-      await writeFileAtomic(join(this.cacheDir, `${id}.json`), `${JSON.stringify({ removed: true })}\n`)
-      return found
+  async remove(id: string): Promise<boolean> {
+    return withLock(this.lockDir, 'sources', async () => {
+      const sources = await this.load()
+      const target = sources.find((s) => s.id === id)
+      if (!target) return false
+      if (target.builtin) {
+        throw new Error(`Built-in source "${id}" cannot be removed.`)
+      }
+      await this.persist(sources.filter((s) => s.id !== id))
+      return true
     })
   }
 
-  async touch(id: string, patch: { lastSyncAt?: string | null; lastError?: string | null }): Promise<void> {
-    await withLock(join(this.cacheDir, '.locks'), 'sources', async () => {
-      const all = await this.readAll()
-      let changed = false
-      const next = all.map((source) => {
-        if (source.id !== id) return source
-        changed = true
-        return {
-          ...source,
-          ...(patch.lastSyncAt !== undefined ? { lastSyncAt: patch.lastSyncAt } : {}),
-          ...(patch.lastError !== undefined ? { lastError: patch.lastError } : {}),
-        }
-      })
-      if (changed) await this.writeAll(next)
+  async markSync(id: string, error: string | null): Promise<void> {
+    await withLock(this.lockDir, 'sources', async () => {
+      const sources = await this.load()
+      const target = sources.find((s) => s.id === id)
+      if (!target) return
+      target.lastSyncAt = new Date().toISOString()
+      target.lastError = error
+      await this.persist(sources)
     })
   }
 
-  async readCatalog(id: string): Promise<Catalog | null> {
-    const raw = await readTextFile(join(this.cacheDir, `${id}.json`))
-    if (raw === null) return null
+  async readCatalog(sourceId: string): Promise<CachedCatalog | null> {
+    const raw = await readTextFile(join(this.cacheDir, `${slugify(sourceId)}.json`))
+    if (!raw) return null
     try {
-      const parsed = JSON.parse(raw) as Catalog
-      if (!Array.isArray(parsed.entries) || typeof parsed.fetchedAt !== 'string') return null
-      return parsed
+      return JSON.parse(raw) as CachedCatalog
     } catch {
       return null
     }
   }
 
-  async writeCatalog(catalog: Catalog): Promise<void> {
-    await writeFileAtomic(join(this.cacheDir, `${catalog.sourceId}.json`), `${JSON.stringify(catalog)}\n`)
+  async writeCatalog(sourceId: string, catalog: CachedCatalog): Promise<void> {
+    await writeFileAtomic(join(this.cacheDir, `${slugify(sourceId)}.json`), JSON.stringify(catalog, null, 2))
   }
 
-  /** Cached listing metadata per source id, without loading every entry. */
-  async catalogInfo(): Promise<Map<string, CatalogInfo>> {
-    const info = new Map<string, CatalogInfo>()
-    for (const source of await this.list()) {
-      const catalog = await this.readCatalog(source.id)
-      if (catalog) info.set(source.id, { fetchedAt: catalog.fetchedAt, count: catalog.entries.length })
+  async catalogInfo(): Promise<Map<string, { count: number; fetchedAt: string }>> {
+    const map = new Map<string, { count: number; fetchedAt: string }>()
+    const entries = await readdir(this.cacheDir, { withFileTypes: true }).catch(() => [])
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+      const raw = await readTextFile(join(this.cacheDir, entry.name))
+      if (!raw) continue
+      try {
+        const parsed = JSON.parse(raw) as CachedCatalog
+        if (parsed.sourceId && Array.isArray(parsed.entries)) {
+          map.set(parsed.sourceId, { count: parsed.entries.length, fetchedAt: parsed.fetchedAt })
+        }
+      } catch {
+        // ignore
+      }
     }
-    return info
+    return map
   }
 }

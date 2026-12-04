@@ -1,76 +1,48 @@
 import type { Config } from '../config.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
-import { fetchSkill } from './catalog.js'
-import type { CatalogEntry, SourceRecord } from './types.js'
+import type { CatalogEntry, SourceRecord } from '../store/sources.js'
 
-/** A local skill, or one from another source, is never replaced without a flag. */
-export class ImportConflictError extends Error {
-  constructor(
-    readonly skillName: string,
-    readonly existingSource: string | null,
-  ) {
-    super(
-      `A skill named "${skillName}" already exists and ${existingSource ? `came from ${existingSource}` : 'was written here'}.`,
-    )
-    this.name = 'ImportConflictError'
-  }
+export function entryFor(entries: CatalogEntry[], name: string): CatalogEntry | null {
+  const needle = name.trim().toLowerCase()
+  return (
+    entries.find((e) => e.name.toLowerCase() === needle) ??
+    entries.find((e) => e.name.toLowerCase().includes(needle)) ??
+    null
+  )
 }
 
-export interface ImportOutcome {
-  status: 'created' | 'updated'
-  record: SkillRecord
-  provenance: string
-  ref: string | null
-  skippedFiles: string[]
-}
-
-/**
- * The one path from a catalog entry to a skill folder, shared by skill_import,
- * skill_sync and the dashboard's Sources tab. Provenance is written into the
- * frontmatter, which is what makes a later pull an update instead of a
- * silent overwrite.
- */
-export async function importSkillEntry(input: {
+export async function importSkillEntry(options: {
   source: SourceRecord
   entry: CatalogEntry
   skills: SkillStore
   config: Config
-  agent: string | null
-  overwrite: boolean
-}): Promise<ImportOutcome> {
-  const remote = await fetchSkill(input.source, input.entry, input.config)
-  const existing = await input.skills.read(remote.name)
-  if (existing && existing.source !== remote.provenance && !input.overwrite) {
-    throw new ImportConflictError(remote.name, existing.source)
+  agent?: string
+  overwrite?: boolean
+}): Promise<SkillRecord> {
+  let instructions = options.entry.instructions ?? ''
+  if (!instructions && options.entry.url) {
+    const res = await fetch(options.entry.url, {
+      headers: { 'user-agent': `${options.config.name}/${options.config.version}` },
+      signal: AbortSignal.timeout(options.config.fetchTimeoutMs),
+    })
+    if (!res.ok) {
+      throw new Error(`Failed to download skill "${options.entry.name}" (HTTP ${res.status}).`)
+    }
+    instructions = await res.text()
   }
-  const { record } = await input.skills.save({
-    name: remote.name,
-    description: remote.description || input.entry.description || `Imported from ${input.source.id}`,
-    instructions: remote.instructions,
-    files: remote.files,
-    overwrite: true,
-    ...(input.agent ? { author: input.agent } : {}),
-    source: remote.provenance,
-    sourceUrl: remote.sourceUrl ?? input.entry.url ?? undefined,
-  })
-  return {
-    status: existing ? 'updated' : 'created',
-    record,
-    provenance: remote.provenance,
-    ref: remote.ref,
-    skippedFiles: remote.skippedFiles,
+  if (!instructions.trim()) {
+    instructions = `# ${options.entry.name}\n\n${options.entry.description || 'Imported skill.'}`
   }
-}
 
-/**
- * Picks the entry a name refers to: an exact name wins over a folder name, and
- * `path` (which the console sends with every import) settles a repeated name.
- */
-export function entryFor(entries: CatalogEntry[], name: string, path?: string): CatalogEntry | null {
-  const wanted = name.trim().toLowerCase()
-  const matches = entries.filter((entry) => {
-    if (path && entry.path !== path) return false
-    return entry.name.trim().toLowerCase() === wanted || entry.path.split('/').pop()?.toLowerCase() === wanted
+  const saved = await options.skills.save({
+    name: options.entry.name,
+    description: options.entry.description || `Imported from ${options.source.label}`,
+    instructions,
+    overwrite: options.overwrite ?? true,
+    author: options.agent ?? options.config.agentLabel,
+    source: options.source.id,
+    sourceUrl: options.entry.url ?? options.source.target,
+    reason: `Imported from source ${options.source.label}`,
   })
-  return matches.find((entry) => entry.name.trim().toLowerCase() === wanted) ?? matches[0] ?? null
+  return saved.record
 }
