@@ -189,6 +189,7 @@ jobs:
         run: |
           tarball="$(npm pack --silent | tail -n1)"
           echo "packed $tarball"
+          echo "TARBALL=$GITHUB_WORKSPACE/agent-env-mcp-server/$tarball" >> "$GITHUB_ENV"
           install_dir="$RUNNER_TEMP/agent-env-install"
           mkdir -p "$install_dir"
           cd "$install_dir"
@@ -196,5 +197,33 @@ jobs:
           npm install "$GITHUB_WORKSPACE/agent-env-mcp-server/$tarball"
           ./node_modules/.bin/agent-env-mcp --version
           echo "AGENT_ENV_MCP_BIN=$install_dir/node_modules/agent-env-mcp-server/dist/index.js" >> "$GITHUB_ENV"
+      # The README's first install path is `npx agent-env-mcp-server`: npm
+      # fetches the package into its cache, links the executable and runs it.
+      # Nothing on the registry matches the name before the first publish, so
+      # the same npx machinery runs against the packed tarball instead, from an
+      # empty directory with no local bin to shadow it. The bin count is checked
+      # too: npx infers the executable from a single `bin` entry, and a second
+      # one named something else would make the documented command exit with
+      # "could not determine executable to run".
+      - name: Run it the way `npx agent-env-mcp-server` does
+        shell: bash
+        run: |
+          bins="$(node -p 'Object.keys(require("./package.json").bin || {}).join(" ")')"
+          expected="agent-env $(node -p 'require("./package.json").version')"
+          if [ "$bins" != "agent-env-mcp" ]; then
+            echo "::error::The documented npx command needs the package to declare exactly one bin; package.json declares '$bins'."
+            exit 1
+          fi
+          npx_dir="$RUNNER_TEMP/npx-check"
+          mkdir -p "$npx_dir"
+          cd "$npx_dir"
+          reported="$(npx --yes --package "$TARBALL" agent-env-mcp --version)"
+          echo "npx reported: $reported"
+          if [ "$reported" != "$expected" ]; then
+            echo "::error::The npx-installed copy did not run: expected '$expected', got '$reported'."
+            exit 1
+          fi
+          npx --yes --package "$TARBALL" agent-env-mcp --print-config >/dev/null
+          echo "::notice::npx installed the tarball, ran its single bin and resolved its config outside any checkout."
       - name: Run the same suite against the installed copy
         run: npm run smoke

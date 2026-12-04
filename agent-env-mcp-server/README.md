@@ -8,6 +8,35 @@ One process for the agent (stdio), one for you (HTTP on loopback). Everything is
 
 Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026-07-28 spec, over stdio.
 
+## Quickstart with npx
+
+Node.js 20 or newer is the only prerequisite, and nothing is installed globally: `npx` fetches the package into its cache, runs the command you asked for and stops there.
+
+```sh
+npx agent-env-mcp-server --version    # agent-env 0.1.0
+npx agent-env-mcp-server --check      # what this machine can actually run
+npx agent-env-mcp-server --ui         # dashboard on http://127.0.0.1:4319
+```
+
+The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp-server` runs it. A host starts the same server without a path:
+
+```json
+{
+  "mcpServers": {
+    "agent-env": {
+      "command": "npx",
+      "args": ["-y", "agent-env-mcp-server"],
+      "env": {
+        "AGENT_ENV_HOME": "/absolute/path/agent-data",
+        "AGENT_ENV_WORKSPACE_DIR": "/absolute/path/your-project"
+      }
+    }
+  }
+}
+```
+
+`-y` skips the one-time install prompt, which a host cannot answer. This route needs the release on npm — `npm view agent-env-mcp-server version` names it. From a clone that is not published yet, the next section builds the same server, and [Install as a package](#install-as-a-package) installs a tarball you packed yourself.
+
 ## Quickstart from a source checkout
 
 Node.js 20 or newer and npm are the only prerequisites for the console. From this folder:
@@ -28,7 +57,7 @@ Open `http://127.0.0.1:4319`. The page starts on the **Connect** gate: paste the
 
 `AGENT_ENV_UI_TOKEN` is read from the environment, not from the file — the file is only where you keep it. Without the variable, a first start with no admin token in `./.agent-env/tokens.json` prints one token once; copy it then, because only its hash is stored. `--host` and `--port` override `AGENT_ENV_UI_HOST` and `AGENT_ENV_UI_PORT` for that run; `--host 0.0.0.0` is what a dev preview, port-forward or reverse proxy needs.
 
-A session token lives in the tab's `sessionStorage`, which is per origin: `localhost:4319`, `127.0.0.1:4319` and a proxy hostname each need the token pasted once. Behind a proxy, open the proxy's origin; the page's API calls are relative, so they follow it. More: [Getting started](docs/getting-started.md#2-quickstart-from-this-checkout) and [Dashboard](docs/dashboard.md#first-start-from-nothing).
+A session token lives in the tab's `sessionStorage`, which is per origin: `localhost:4319`, `127.0.0.1:4319` and a proxy hostname each need the token pasted once. Behind a proxy, open the proxy's origin; the page's API calls are relative, so they follow it. More: [Getting started](docs/getting-started.md#3-quickstart-from-this-checkout) and [Dashboard](docs/dashboard.md#first-start-from-nothing).
 
 ## What is inside
 
@@ -132,7 +161,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 
 ## Install as a package
 
-Build the tarball once, then install it anywhere. The installed copy runs from its own `node_modules` — the MCP SDK and Zod arrive as dependencies — and never reaches back into this repository.
+The offline route behind the `npx` quickstart: build the tarball once, then install it anywhere. The installed copy runs from its own `node_modules` — the MCP SDK and Zod arrive as dependencies — and never reaches back into this repository.
 
 ```sh
 cd agent-env-mcp-server

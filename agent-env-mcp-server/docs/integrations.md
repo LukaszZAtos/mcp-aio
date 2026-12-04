@@ -1,6 +1,39 @@
 # Integrations
 
-One server, several hosts. Every host needs the absolute path to `dist/index.js` and, usually, the two roots.
+One server, several hosts. The published package needs no path at all: every host below can start it with `npx`.
+
+## npx, the shortest route
+
+```sh
+npx agent-env-mcp-server --version                 # agent-env 0.1.0
+npx agent-env-mcp-server --print-host-config all
+```
+
+The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp-server` runs it. In a host's config the command is `npx` and the package is its argument:
+
+```json
+{
+  "mcpServers": {
+    "agent-env": {
+      "command": "npx",
+      "args": ["-y", "agent-env-mcp-server"],
+      "env": {
+        "AGENT_ENV_HOME": "/absolute/path/agent-data",
+        "AGENT_ENV_WORKSPACE_DIR": "/absolute/path/your-project"
+      }
+    }
+  }
+}
+```
+
+- `-y` skips the one-time install prompt, which a host cannot answer.
+- VS Code uses the same block under `servers`; Cursor puts it in `.cursor/mcp.json`; Claude Code takes `claude mcp add agent-env -- npx -y agent-env-mcp-server`.
+- This route needs the release on npm (`npm view agent-env-mcp-server version`).
+- `--print-host-config` prints a `node` snippet with an absolute path to `dist/index.js` instead. Under `npx` that path lives in the npx cache, so a host you keep is better off with the `npx` block above; the printed form is for the checkout and tarball routes below.
+
+## From a source checkout or a tarball
+
+Every host needs the absolute path to `dist/index.js` and, usually, the two roots.
 
 Print the exact snippet for yours:
 
@@ -8,7 +41,7 @@ Print the exact snippet for yours:
 node dist/index.js --print-host-config claude-code     # or claude-desktop, cursor, vscode, json, all
 ```
 
-Prerequisite for all of them: `npm install && npm run build` in `agent-env-mcp-server/`.
+Prerequisite for the paths below: `npm install && npm run build` in `agent-env-mcp-server/`, or a tarball install (see the end of this page).
 
 ## Claude Code
 

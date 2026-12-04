@@ -8,6 +8,9 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- `npx agent-env-mcp-server` as the first install path in the README, Getting
+  started and Integrations, and a CI step that runs the packed tarball through
+  the same `npx` install-and-run path from an empty directory.
 - A test for the second red case of the `SMOKE_REQUIRE_REAL_BROWSER` gate: a
   run that named a browser still fails when the live checks never ran
   (`scripts/smoke-gate.test.mjs`, run by `npm test`).

@@ -2,7 +2,7 @@
 
 Ten minutes from a packed tarball to an agent that remembers — and a dashboard that shows what it did.
 
-Every command in steps 3–6 was run against the packed tarball, installed in an empty directory outside this repository. Step 2 is the source-checkout route to the same console.
+Every command in steps 4–7 was run against the packed tarball, installed in an empty directory outside this repository, and the `npx` route in step 2 is checked in CI against that same tarball. Step 3 is the source-checkout route to the same console.
 
 ## 1. Requirements
 
@@ -12,7 +12,36 @@ Every command in steps 3–6 was run against the packed tarball, installed in an
 - Optional, for `browser_*`: a Chromium-family browser ([Browsing pages](browser.md#what-it-needs))
 - Optional, for `app_*`: Docker with a running daemon ([Hosting apps](apps.md#requirements))
 
-## 2. Quickstart from this checkout
+## 2. Install with npx
+
+The shortest path, and the one most people want: `npx` fetches `agent-env-mcp-server` from npm into its cache and runs the single executable the package declares, so nothing is installed globally and nothing is cloned. Node.js 20 or newer is all it takes.
+
+```sh
+npx agent-env-mcp-server --version     # agent-env 0.1.0
+npx agent-env-mcp-server --check       # what this machine can run
+npx agent-env-mcp-server --ui          # the dashboard from step 7
+```
+
+Every command in the steps below has an `npx agent-env-mcp-server …` form (`--print-host-config all`, `--token-create`, `--print-config`), and a host can start the server without a path at all:
+
+```json
+{
+  "mcpServers": {
+    "agent-env": {
+      "command": "npx",
+      "args": ["-y", "agent-env-mcp-server"],
+      "env": {
+        "AGENT_ENV_HOME": "/absolute/path/agent-data",
+        "AGENT_ENV_WORKSPACE_DIR": "/absolute/path/your-project"
+      }
+    }
+  }
+}
+```
+
+`-y` skips the one-time install prompt, which a host cannot answer. This route needs the release on npm (`npm view agent-env-mcp-server version`); from a checkout that is not published yet, step 4 builds the same package and step 5 installs it from the tarball.
+
+## 3. Quickstart from this checkout
 
 The console needs no MCP host, no Docker and no browser: Node.js 20 or newer and npm are enough. From `agent-env-mcp-server/`:
 
@@ -51,7 +80,7 @@ AGENT_ENV_UI_TOKEN="$(cat .agent-env/ui-token)" node dist/index.js --ui --host 0
 
 A dev preview, port-forward or reverse proxy has to reach the process, so it must bind `0.0.0.0` (the default `127.0.0.1` is loopback only). Open the proxy's origin, not `localhost`. Some dev previews forward only one reserved port; start the console on that port (`--port 3000` above) instead of the default 4319. The page and its `/api/*` calls are same-origin, so they follow the proxy, but the token is kept in `sessionStorage`, which is per origin: the proxy hostname, `localhost:4319` and `127.0.0.1:4319` each need the token pasted once. Keep the console private — the token is its only gate.
 
-## 3. Build the package (once, from this repository)
+## 4. Build the package (once, from this repository)
 
 ```sh
 cd agent-env-mcp-server
@@ -61,7 +90,7 @@ npm pack
 
 `npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (152 files, ~360 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
 
-## 4. Install it in a clean folder
+## 5. Install it in a clean folder
 
 ```sh
 mkdir -p "$HOME/agent-env"
@@ -72,7 +101,7 @@ npm install /path/to/agent-env-mcp-server-0.1.0.tgz
 
 The tarball brings its own runtime dependencies (`@modelcontextprotocol/server`, `zod`). Nothing else from this repository is needed or reachable — the installed copy runs from its own `node_modules`.
 
-## 5. Check the installed package
+## 6. Check the installed package
 
 ```sh
 cd "$HOME/agent-env"
@@ -105,7 +134,7 @@ AGENT_ENV_MCP_BIN="$HOME/agent-env/node_modules/agent-env-mcp-server/dist/index.
   node scripts/smoke.mjs
 ```
 
-## 6. Start the dashboard
+## 7. Start the dashboard
 
 ```sh
 cd "$HOME/agent-env"
@@ -125,7 +154,7 @@ The console reads the same files the MCP server writes, so it works while a sess
 
 The **Sources** tab lists the skill and tool catalogs and can browse one and import a skill without an agent: press **browse** on `anthropics-skills`, then **import** next to a skill. That is the same path as the `skill_browse` and `skill_import` tools, and the imported folder records its `source` and `source_url`. Importing from the console needs an `admin` token; a scoped agent token can read a listing but not write to the library.
 
-## 7. Point it at your project
+## 8. Point it at your project
 
 The server needs two things: where your project lives, and where it keeps its own data. Both are environment variables with defaults:
 
@@ -136,7 +165,7 @@ The server needs two things: where your project lives, and where it keeps its ow
 
 Most people want `AGENT_ENV_HOME` outside the project (so it survives `git clean`) and `AGENT_ENV_WORKSPACE_DIR` on the project. `--print-host-config` writes both into the snippet it prints, resolved to absolute paths.
 
-## 8. Register with your host
+## 9. Register with your host
 
 Print the exact snippet for yours:
 
@@ -156,7 +185,7 @@ claude mcp add agent-env -- node "$HOME/agent-env/node_modules/agent-env-mcp-ser
 
 Then restart the host (or reload its window) and check that `agent-env` appears in its MCP server list. Details per host: [Integrations](integrations.md).
 
-## 9. First session
+## 10. First session
 
 In a fresh chat, ask the agent to run `env_overview`. It returns the resolved roots, what memory, skills, handovers, tasks and traces already exist, the workspace top level and the active limits.
 
@@ -183,7 +212,7 @@ Then walk through the loop this server exists for:
 10. **Close the loop.** "Before you stop, write a handover."
    → `handover_save {title, summary, done, next, blockers}`; the next session opens with it, and the dashboard shows it next to the traces of every call that produced it.
 
-## 10. Where the data lands
+## 11. Where the data lands
 
 With the defaults, after those steps:
 
