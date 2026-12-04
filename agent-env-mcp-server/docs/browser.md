@@ -188,6 +188,8 @@ AGENT_ENV_BROWSER=/path/to/chrome npm test
 
 It then opens a page whose title, text and only link are written by an inline script, and checks that `browser_screenshot` wrote a real PNG at the requested viewport. The CI job `Real Chromium` installs Playwright's Chromium (the version [Running without root](#running-without-root) was verified with) and runs exactly that, so the two tools are exercised on the binary this page tells you to install.
 
+That job does not take a green suite on trust. It fails if the installed binary is missing, it exports `AGENT_ENV_BROWSER` in one step and proves in the next one that the value survived the step boundary, and it runs the suite with `SMOKE_REQUIRE_REAL_BROWSER=1`. With that variable set the suite exits non-zero when `AGENT_ENV_BROWSER` is empty or when the live checks never ran, so a run that quietly fell back to the stand-in cannot pass; the step then greps the live checks' own lines out of the log, which is the evidence in the job output. `npm test` without either variable is unchanged and still green on a machine with no browser.
+
 ## Troubleshooting
 
 **`No Chromium-family browser was found on PATH`** — install one from the table, or set `AGENT_ENV_BROWSER`. `--check` prints the install command for the platform.

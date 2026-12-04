@@ -133,8 +133,26 @@ jobs:
           fi
           "$browser" --version
           echo "AGENT_ENV_BROWSER=$browser" >> "$GITHUB_ENV"
+      - name: Prove the variable reached this step
+        run: |
+          if [ -z "${AGENT_ENV_BROWSER:-}" ]; then
+            echo "::error::AGENT_ENV_BROWSER did not survive the step boundary, so the suite would fall back to the stand-in."
+            exit 1
+          fi
+          echo "AGENT_ENV_BROWSER=$AGENT_ENV_BROWSER"
+      # SMOKE_REQUIRE_REAL_BROWSER makes the suite fail rather than quietly fall
+      # back when there is no binary to drive, and the greps leave the live
+      # checks' own lines in the log: a run that never took the real path cannot
+      # pass this step.
       - name: Run the same suite on the real engine
-        run: npm run smoke
+        shell: bash
+        env:
+          SMOKE_REQUIRE_REAL_BROWSER: '1'
+        run: |
+          set -o pipefail
+          npm run smoke 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+          grep -F 'ok   a real browser renders the page' "$RUNNER_TEMP/smoke.log"
+          grep -F 'ok   a real browser writes a PNG of the requested viewport' "$RUNNER_TEMP/smoke.log"
 
   pack:
     name: Packed tarball

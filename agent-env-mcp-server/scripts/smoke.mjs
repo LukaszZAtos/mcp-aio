@@ -35,6 +35,7 @@ const sandbox = join(home, 'sandbox')
 const serverLog = []
 const adminToken = 'smoke-admin-token'
 let uiProcess = null
+let liveChecksRan = false
 
 /**
  * Docker cannot run in every CI box, so the hosting tests drive a stand-in CLI
@@ -212,6 +213,17 @@ const fakeBrowser = await setupFakeBrowser()
 // Chromium sets it — and the browser group then answers against that engine.
 const liveBrowser = process.env.AGENT_ENV_BROWSER?.trim() || ''
 const browserCommand = liveBrowser || fakeBrowser.command
+// SMOKE_REQUIRE_REAL_BROWSER turns that offer into a gate: a run that was meant
+// to exercise a real engine fails instead of falling back to the stand-in.
+const requireRealBrowser = /^(1|true|yes)$/i.test(process.env.SMOKE_REQUIRE_REAL_BROWSER?.trim() ?? '')
+if (requireRealBrowser && !liveBrowser) {
+  console.error(
+    'FAIL SMOKE_REQUIRE_REAL_BROWSER is set but AGENT_ENV_BROWSER is empty: this run would drive the stand-in browser, not a real one.',
+  )
+  await rm(fakeDocker.dir, { recursive: true, force: true })
+  await rm(fakeBrowser.dir, { recursive: true, force: true })
+  process.exit(1)
+}
 const { extractLinks } = await import(new URL('../dist/browser/engine.js', import.meta.url).href)
 
 const client = new Client({ name: 'agent-env-smoke', version: '0.1.0' })
@@ -3080,6 +3092,11 @@ async function liveBrowserChecks() {
       !/color:red|document\.title/.test(opened.json?.text ?? ''),
       JSON.stringify(opened.json?.text ?? '').slice(0, 300),
     )
+    check(
+      'the binary the tools used is the one AGENT_ENV_BROWSER named',
+      opened.json?.browser?.command === liveBrowser && (opened.json?.browser?.version ?? '').length > 0,
+      `${String(opened.json?.browser?.command)} vs ${liveBrowser}`,
+    )
 
     const shot = await call('browser_screenshot', { url: pageUrl, path: 'shots/live.png', width: 800, height: 600 })
     const png = await readFile(join(workspace, 'shots', 'live.png')).catch(() => null)
@@ -3113,6 +3130,7 @@ async function liveBrowserChecks() {
       !checked.isError &&
         checked.json?.browser?.available === true &&
         /Chrom(e|ium)[ /]?\d+/.test(String(checked.json?.browser?.version ?? '')) &&
+        checked.json?.browser?.version === opened.json?.browser?.version &&
         checked.json?.tools?.some((tool) => tool.name === 'node' && tool.available),
       checked.text.slice(0, 400),
     )
@@ -3123,6 +3141,7 @@ async function liveBrowserChecks() {
       noBrowser.isError && /AGENT_ENV_BROWSER/.test(noBrowser.text) && /apt-get|playwright/.test(noBrowser.text),
       noBrowser.text.slice(0, 400),
     )
+    liveChecksRan = true
   } finally {
     await new Promise((resolve) => page.close(resolve))
   }
@@ -4421,6 +4440,12 @@ try {
   await rm(home, { recursive: true, force: true })
   await rm(fakeDocker.dir, { recursive: true, force: true })
   await rm(fakeBrowser.dir, { recursive: true, force: true })
+}
+
+if (requireRealBrowser && !liveChecksRan) {
+  failures.push(
+    'FAIL SMOKE_REQUIRE_REAL_BROWSER is set but the live checks never ran, so browser_open and browser_screenshot were not proven on a real engine',
+  )
 }
 
 for (const line of notes) console.log(line)
