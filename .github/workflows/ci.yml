@@ -158,6 +158,19 @@ jobs:
             exit 1
           fi
           echo "AGENT_ENV_BROWSER=$AGENT_ENV_BROWSER"
+      # Ubuntu 24.04 restricts unprivileged user namespaces with AppArmor, and
+      # Chromium's own sandbox needs them: without this the launch dies with
+      # "No usable sandbox!" before a byte of the page is rendered. Lift the
+      # restriction for the run instead of passing --no-sandbox, so the suite
+      # keeps exercising the command line a user would run.
+      - name: Let Chromium use its sandbox on this image
+        shell: bash
+        run: |
+          if sysctl -a 2>/dev/null | grep -q '^kernel.apparmor_restrict_unprivileged_userns'; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          else
+            echo "This image has no AppArmor restriction on unprivileged user namespaces."
+          fi
       # SMOKE_REQUIRE_REAL_BROWSER makes the suite fail rather than quietly fall
       # back when there is no binary to drive, and the greps leave the live
       # checks' own lines in the log: a run that never took the real path cannot
