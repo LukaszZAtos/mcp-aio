@@ -3,23 +3,44 @@ name: CI
 # Every gate the repository documents, run by something other than the machine
 # that wrote the code: the end-to-end suite on each supported Node line, the
 # documentation claims on their own, the hosting promises against a real Docker
-# daemon, the browser tools against a real Chromium, and the packed tarball
-# installed in a folder of its own.
+# daemon, the browser tools against a real Chromium, the packed tarball
+# installed in a folder of its own, and the site in the repository root built
+# and served from its own lockfile.
 #
-# The server is self-contained under agent-env-mcp-server/, so only changes
-# there (or to this file) start a run. The product site in the repository root
-# that depends on it does not.
+# The server is self-contained under agent-env-mcp-server/; the site in the root
+# shares nothing with it but the repository. Both are in the path filter below,
+# so a change to either one starts a run.
 
 on:
   push:
     branches: [main]
     paths:
       - 'agent-env-mcp-server/**'
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/**'
+      - 'index.html'
+      - 'package.json'
+      - 'bun.lock'
+      - 'tsconfig.json'
+      - 'vite.config.ts'
+      - 'wrangler.jsonc'
+      - 'deploy.json'
       - '.github/workflows/ci.yml'
   pull_request:
     branches: [main]
     paths:
       - 'agent-env-mcp-server/**'
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/**'
+      - 'index.html'
+      - 'package.json'
+      - 'bun.lock'
+      - 'tsconfig.json'
+      - 'vite.config.ts'
+      - 'wrangler.jsonc'
+      - 'deploy.json'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
 
@@ -245,3 +266,96 @@ jobs:
           echo "::notice::npx installed the tarball, ran its single bin and resolved its config outside any checkout."
       - name: Run the same suite against the installed copy
         run: npm run smoke
+
+  site:
+    name: Root site
+    # The product site in the repository root: a Vite app with a Worker in front
+    # of it, installed from its own bun.lock. The `defaults` at the top of this
+    # file point at agent-env-mcp-server, so this job overrides them and runs
+    # every command from the repository root.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          # Pinned to the version the lockfile is written and verified with;
+          # `--frozen-lockfile` below fails loudly if a bump changes it.
+          bun-version: '1.4.5'
+      - name: Install exactly what the lockfile records
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Build
+        run: bun run build
+      # The template this site started from shipped its own product name and
+      # example.com address. Both are replaced; this fails the job if either
+      # creeps back into the built copy.
+      - name: No leftover template branding in the build
+        shell: bash
+        run: |
+          set -o pipefail
+          if grep -rIlE 'phosphor\.cloud|PHOSPHOR\.CLOUD|example\.com|Phosphor is a coding agent|PHOSPHOR / PRODUCT TERMINAL' dist; then
+            echo "::error::The build still carries the PHOSPHOR template's copy or its example.com address."
+            exit 1
+          fi
+          echo "No template branding in dist/."
+      # `vite dev` runs the Worker in workerd, so these requests take the same
+      # /api routes the deployment serves. A broken Worker route, a missing SPA
+      # route or a page that lost its metadata fails here, not after a deploy.
+      - name: Serve it and check the Worker's API and the page
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/site.log"
+          bun run dev -- --port 8788 --strictPort >"$log" 2>&1 &
+          server=$!
+          # `bun run dev` starts vite as a child, so kill the tree: killing only
+          # the wrapper leaves vite bound to the port after the step.
+          cleanup() {
+            pkill -P "$server" 2>/dev/null || true
+            kill "$server" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8788/api/health >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then
+            echo "::error::The site never answered /api/health."
+            cat "$log"
+            exit 1
+          fi
+          health="$(curl -fsS http://127.0.0.1:8788/api/health)"
+          echo "GET /api/health -> $health"
+          if ! printf '%s' "$health" | grep -q '"ok":true'; then
+            echo "::error::/api/health did not answer with \"ok\": true."
+            exit 1
+          fi
+          title="$(curl -fsS http://127.0.0.1:8788/ | grep -o '<title>[^<]*</title>')"
+          echo "GET / -> $title"
+          if ! printf '%s' "$title" | grep -q 'AGENT-ENV / MCP server terminal'; then
+            echo "::error::The served page did not carry the agent-env-mcp-server title."
+            exit 1
+          fi
+          for route in /pricing /docs /changelog /styleguide; do
+            status="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8788$route")"
+            echo "GET $route -> $status"
+            if [ "$status" != 200 ]; then
+              echo "::error::$route answered $status, not 200."
+              exit 1
+            fi
+          done
+          status="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8788/api/nope)"
+          echo "GET /api/nope -> $status"
+          if [ "$status" != 404 ]; then
+            echo "::error::An unknown /api route answered $status, not 404."
+            exit 1
+          fi
+          echo "The root site builds, serves its Worker API and answers on every route."
