@@ -219,8 +219,9 @@ export function registerOrchestratorTools(
   server.registerTool(
     'orchestrator_status',
     {
-      title: 'Inspect all orchestration projects, path overlaps, and blocked collisions',
-      description: 'Overview of active multi-agent projects, workstream leases, overlaps, and collision audit log.',
+      title: 'Inspect all orchestration projects, path overlaps, dependency bottlenecks, and blocked collisions',
+      description:
+        'Overview of active multi-agent projects, workstream leases, overlaps, circular dependencies, bottlenecks, resource budgets, and collision audit log.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -231,6 +232,64 @@ export function registerOrchestratorTools(
           projectsCount: projects.length,
           projects: projects.slice(0, 10),
         })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'orchestrator_resource_status',
+    {
+      title: 'Inspect live project memory, token usage, governor pressure, and task dependencies',
+      description:
+        'Returns real-time agent memory footprint, token consumption against project budgets, Resource Governor throttling status, and dependency bottlenecks/cycles.',
+      inputSchema: z.object({
+        projectId: z.string().max(80).optional(),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const allProjects = await orchestrator.listProjects()
+        const projects = args.projectId
+          ? allProjects.filter((p) => p.id === args.projectId)
+          : allProjects.slice(0, 5)
+        const allMemories = await memory.list()
+        const summaries = projects.map((proj) => {
+          const wsUsage = proj.workstreams.map((ws) => {
+            const ownedMem = allMemories.filter(
+              (m) =>
+                (ws.boundSessionId && m.sessionId === ws.boundSessionId) ||
+                m.author === ws.agentId ||
+                m.authors.includes(ws.agentId) ||
+                m.key.startsWith(`${ws.agentId}/`),
+            )
+            const bytes = ownedMem.reduce(
+              (acc, m) => acc + Buffer.byteLength(m.key, 'utf8') + Buffer.byteLength(m.value, 'utf8'),
+              0,
+            )
+            return {
+              agentId: ws.agentId,
+              status: ws.status,
+              priority: ws.priority,
+              isCollaborativeWorkflow: ws.isCollaborativeWorkflow,
+              governorAction: ws.governorAction,
+              memoryEntries: ownedMem.length,
+              memoryBytes: bytes,
+            }
+          })
+          return {
+            projectId: proj.id,
+            name: proj.name,
+            resourceBudget: proj.resourceBudget,
+            hasCycles: proj.dependencyAnalysis.hasCycles,
+            cycles: proj.dependencyAnalysis.cycles,
+            bottlenecks: proj.dependencyAnalysis.bottlenecks,
+            workstreamResources: wsUsage,
+          }
+        })
+        return okJson({ projects: summaries })
       } catch (error) {
         return fail(describeError(error))
       }

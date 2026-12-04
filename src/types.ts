@@ -2148,6 +2148,10 @@ export interface DojoRunPrefillDraft {
 
 export type ProjectMissionStatus = 'planning' | 'active' | 'paused' | 'completed'
 export type WorkstreamStatus = 'idle' | 'running' | 'awaiting_handoff' | 'paused' | 'blocked' | 'done'
+export type WorkstreamPriority = 'critical' | 'high' | 'normal' | 'low'
+export type GovernorActionState = 'none' | 'throttled_low_priority' | 'paused_by_governor'
+export type GovernorThrottleMode = 'lower_priority_first' | 'pause_immediately'
+export type ResourcePressureLevel = 'nominal' | 'elevated' | 'constrained'
 export type SharedContractKind = 'api_schema' | 'types_interface' | 'file_ready' | 'test_gate' | 'constraint'
 export type SharedContractStatus = 'draft' | 'published' | 'verified' | 'needs_change'
 export type OrchestratorMessageKind = 'handoff' | 'request_access' | 'blocker' | 'directive' | 'status_update'
@@ -2159,6 +2163,10 @@ export interface AgentWorkstream {
   role: string
   goal: string
   status: WorkstreamStatus
+  priority: WorkstreamPriority
+  isCollaborativeWorkflow: boolean
+  governorAction: GovernorActionState
+  governorNote: string | null
   ownedPaths: string[]
   readOnlyPaths: string[]
   dependsOnWorkstreams: string[]
@@ -2169,6 +2177,75 @@ export interface AgentWorkstream {
   progressNote: string
   deliverables: string[]
   updatedAt: string
+}
+
+export interface ProjectResourceBudget {
+  maxTokenBudget: number
+  maxMemoryBytes: number
+  maxMemoryEntries: number
+  reservePctForCollaborative: number
+  autoThrottleNonCritical: boolean
+  throttleMode: GovernorThrottleMode
+}
+
+export interface ResourceGovernorEvent {
+  id: string
+  ts: string
+  projectId: string
+  action: 'paused_workstream' | 'lowered_priority' | 'throttled_run' | 'restored_workstream' | 'budget_updated'
+  targetWorkstreamId: string | null
+  targetAgentId: string | null
+  reason: string
+  tokensUsedAtEvent: number
+  memoryBytesAtEvent: number
+}
+
+export interface DependencyGraphEdge {
+  id: string
+  fromWorkstreamId: string
+  fromAgentId: string
+  toWorkstreamId: string
+  toAgentId: string
+  kind: 'explicit_dependency' | 'contract_flow' | 'active_blocker'
+  label: string
+  inCycle: boolean
+  isBottleneckEdge: boolean
+}
+
+export interface DependencyCircularChain {
+  workstreamIds: string[]
+  agentIds: string[]
+  description: string
+}
+
+export interface DependencyBottleneckInfo {
+  workstreamId: string
+  agentId: string
+  agentName: string
+  kind: 'fan_out_blocker' | 'stalled_critical_dependency' | 'high_contention_hub' | 'circular_member'
+  severity: 'high' | 'medium'
+  downstreamCount: number
+  blockedAgents: string[]
+  reason: string
+}
+
+export interface DependencyGraphAnalysis {
+  hasCycles: boolean
+  cycles: DependencyCircularChain[]
+  bottlenecks: DependencyBottleneckInfo[]
+  edges: DependencyGraphEdge[]
+  nodeMetrics: Record<
+    string,
+    {
+      inDegree: number
+      outDegree: number
+      downstreamReachCount: number
+      waveIndex: number
+      isBottleneck: boolean
+      inCycle: boolean
+    }
+  >
+  criticalPathIds: string[]
 }
 
 export interface SharedContract {
@@ -2226,13 +2303,85 @@ export interface OrchestrationProjectView {
   repoRoot: string
   status: ProjectMissionStatus
   autoEnforceLeases: boolean
+  resourceBudget: ProjectResourceBudget
   workstreams: AgentWorkstream[]
   contracts: SharedContract[]
   messages: OrchestratorMessage[]
   leaseViolations: LeaseCollisionEvent[]
+  governorEvents: ResourceGovernorEvent[]
   overlaps: PathOverlapConflict[]
+  dependencyAnalysis: DependencyGraphAnalysis
   createdBy: string
   createdAt: string
   updatedAt: string
+}
+
+export interface WorkstreamResourceUsage {
+  workstreamId: string
+  agentId: string
+  agentName: string
+  status: WorkstreamStatus
+  priority: WorkstreamPriority
+  isCollaborativeWorkflow: boolean
+  governorAction: GovernorActionState
+  governorNote: string | null
+  tokensUsed: number
+  activeRunId: string | null
+  activeRunStatus: string | null
+  memoryEntries: number
+  memoryBytes: number
+  largestMemoryKey: string | null
+}
+
+export interface ProjectResourceGovernorSnapshot {
+  projectId: string
+  projectName: string
+  projectStatus: ProjectMissionStatus
+  budget: ProjectResourceBudget
+  pressureLevel: ResourcePressureLevel
+  triggerThresholdPct: number
+  throttlingRecommended: boolean
+  throttlingActive: boolean
+  activeCollaborativeCount: number
+  activeDojoRunsCount: number
+  totalTokensUsed: number
+  collaborativeTokensUsed: number
+  nonCriticalTokensUsed: number
+  tokenUtilizationPct: number
+  totalMemoryBytes: number
+  totalMemoryEntries: number
+  memoryBytesUtilizationPct: number
+  memoryEntriesUtilizationPct: number
+  effectiveUtilizationPct: number
+  reservedCollaborativeTokens: number
+  remainingCapacityTokens: number
+  workstreams: WorkstreamResourceUsage[]
+  recentEvents: ResourceGovernorEvent[]
+}
+
+export interface GlobalResourceGovernorReport {
+  generatedAt: string
+  totals: {
+    projectsCount: number
+    activeProjectsCount: number
+    totalTokensUsed: number
+    totalTokenBudget: number
+    totalMemoryBytes: number
+    totalMemoryEntries: number
+    activeCollaborativeSessionsCount: number
+    activeDojoRunsCount: number
+    throttledWorkstreamsCount: number
+    pausedByGovernorCount: number
+    highestPressureLevel: ResourcePressureLevel
+  }
+  activeCollaborations: Array<{
+    id: string
+    sessionId: string
+    title: string
+    status: string
+    tokensUsed: number
+    maxTokenBudget: number
+  }>
+  projects: ProjectResourceGovernorSnapshot[]
 }
 

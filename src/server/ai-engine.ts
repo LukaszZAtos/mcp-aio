@@ -108,10 +108,19 @@ export class AgentRunnerManager {
   private readonly controllers = new Map<string, AbortController>()
   private readonly activeLoops = new Map<string, Promise<void>>()
   private readonly approvalWaiters = new Map<string, PendingApprovalWaiter>()
+  private governorGuard:
+    | ((runId: string, sessionId: string, stepIndex: number) => Promise<{ allowed: boolean; reason?: string }>)
+    | null = null
 
   constructor(stores: UnifiedStores, hub: ServerEventHub) {
     this.stores = stores
     this.hub = hub
+  }
+
+  setGovernorGuard(
+    guard: (runId: string, sessionId: string, stepIndex: number) => Promise<{ allowed: boolean; reason?: string }>,
+  ): void {
+    this.governorGuard = guard
   }
 
   notifyApprovalDecided(approvalId: string, decision: 'approved' | 'rejected', note: string | null): void {
@@ -391,6 +400,26 @@ export class AgentRunnerManager {
           })
           this.hub.publish('run_updated', { runId, status: 'failed' })
           return
+        }
+
+        if (this.governorGuard) {
+          const govCheck = await this.governorGuard(runId, initialRun.sessionId, stepCount).catch(() => ({
+            allowed: true,
+            reason: undefined,
+          }))
+          if (!govCheck.allowed) {
+            await this.stores.runs.appendStep(runId, {
+              kind: 'system',
+              title: 'Global Resource Governor: wstrzymano uruchomienie',
+              outputExcerpt: govCheck.reason ?? 'Zatrzymano przez Resource Governor dla ochrony pojemności współpracy.',
+            })
+            await this.stores.runs.transition(runId, 'cancelled', {
+              errorReason:
+                govCheck.reason ?? 'Wstrzymano przez Global Resource Governor dla ochrony zadań collaborative.',
+            })
+            this.hub.publish('run_updated', { runId, status: 'cancelled' })
+            return
+          }
         }
 
         const remainingMs = Math.max(5_000, initialRun.maxDurationMs - elapsed)

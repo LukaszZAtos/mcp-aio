@@ -3781,6 +3781,229 @@ async function runTests(): Promise<void> {
           const verifiedFork = updatedReplays.forks.find((f) => f.id === targetForkId)
           assert.equal(verifiedFork?.liveDojoRunId, linkedRunBody.run.id)
         }
+
+        // 11l-9. Global Resource Governor & Agent Dependency Graph (Cycles, Bottlenecks, Throttling & Restore)
+        {
+          // A. Create project with intentional circular dependency (ws-alpha <-> ws-beta) + downstream ws-gamma
+          const govProjRes = await fetch(`${base}/api/orchestrator/projects`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'Governor & Dependency Graph Test',
+              goal: 'Weryfikacja wykrywania cykli, wąskich gardeł oraz ochrony zasobów dla workflow kooperacyjnych.',
+              status: 'active',
+              autoEnforceLeases: true,
+              resourceBudget: {
+                maxTokenBudget: 2000,
+                maxMemoryBytes: 4096,
+                maxMemoryEntries: 20,
+                reservePctForCollaborative: 40,
+                autoThrottleNonCritical: false,
+                throttleMode: 'lower_priority_first',
+              },
+              workstreams: [
+                {
+                  agentId: 'ws-alpha',
+                  agentName: 'Alpha Core Collab',
+                  role: 'Architect',
+                  goal: 'Krytyczny workflow kooperacyjny',
+                  priority: 'critical',
+                  isCollaborativeWorkflow: true,
+                  dependsOnWorkstreams: ['ws-beta'],
+                  ownedPaths: ['src/core/**'],
+                },
+                {
+                  agentId: 'ws-beta',
+                  agentName: 'Beta UI Worker',
+                  role: 'UI',
+                  goal: 'Zadanie normalnego priorytetu',
+                  priority: 'normal',
+                  isCollaborativeWorkflow: false,
+                  dependsOnWorkstreams: ['ws-alpha'],
+                  ownedPaths: ['src/ui/**'],
+                },
+                {
+                  agentId: 'ws-gamma',
+                  agentName: 'Gamma Low Priority',
+                  role: 'Docs',
+                  goal: 'Dokumentacja o niskim priorytecie',
+                  priority: 'low',
+                  isCollaborativeWorkflow: false,
+                  dependsOnWorkstreams: ['ws-alpha'],
+                  ownedPaths: ['docs/**'],
+                },
+              ],
+            }),
+          })
+          assert.equal(govProjRes.status, 201)
+          const govProjBody = (await govProjRes.json()) as {
+            project: {
+              id: string
+              workstreams: Array<{ id: string; agentId: string; priority: string; isCollaborativeWorkflow: boolean }>
+              dependencyAnalysis: {
+                hasCycles: boolean
+                cycles: Array<{ agentIds: string[] }>
+                bottlenecks: Array<{ agentId: string; kind: string }>
+              }
+            }
+          }
+          assert.equal(govProjBody.project.dependencyAnalysis.hasCycles, true, 'Expected cycle ws-alpha <-> ws-beta')
+          assert.ok(govProjBody.project.dependencyAnalysis.cycles.length >= 1)
+
+          const alphaWs = govProjBody.project.workstreams.find((w) => w.agentId === 'ws-alpha')!
+          const betaWs = govProjBody.project.workstreams.find((w) => w.agentId === 'ws-beta')!
+          const gammaWs = govProjBody.project.workstreams.find((w) => w.agentId === 'ws-gamma')!
+
+          // B. Break cycle on ws-alpha and mark ws-alpha as blocked -> should resolve cycle & flag bottleneck
+          const breakCycleRes = await fetch(
+            `${base}/api/orchestrator/projects/${encodeURIComponent(govProjBody.project.id)}/workstreams`,
+            {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                workstreamId: alphaWs.id,
+                agentId: 'ws-alpha',
+                status: 'blocked',
+                dependsOnWorkstreams: [],
+              }),
+            },
+          )
+          assert.equal(breakCycleRes.status, 200)
+          const breakCycleBody = (await breakCycleRes.json()) as {
+            project: {
+              dependencyAnalysis: {
+                hasCycles: boolean
+                bottlenecks: Array<{ agentId: string; kind: string; downstreamCount: number }>
+              }
+            }
+          }
+          assert.equal(breakCycleBody.project.dependencyAnalysis.hasCycles, false, 'Cycle should be cleared')
+          const alphaBn = breakCycleBody.project.dependencyAnalysis.bottlenecks.find((b) => b.agentId === 'ws-alpha')
+          assert.ok(alphaBn && alphaBn.downstreamCount >= 2, 'Expected ws-alpha flagged as downstream blocker bottleneck')
+
+          // Bind session to ws-alpha and seed real tokens + UTF-8 memory entries attributed to project agents
+          await stores.orchestrator.upsertWorkstream(govProjBody.project.id, {
+            workstreamId: alphaWs.id,
+            agentId: 'ws-alpha',
+            status: 'running',
+            boundSessionId: 'ses_gov_alpha_run',
+          })
+          stores.traces.record({
+            sessionId: 'ses_gov_alpha_run',
+            agent: 'ws-alpha',
+            kind: 'tool',
+            tool: 'memory_search',
+            status: 'ok',
+            durationMs: 35,
+            tokens: 1500,
+          })
+          await stores.traces.waitForPending()
+          await stores.memory.set(
+            'ws-gamma/large-notes',
+            'G'.repeat(3200),
+            ['governor-test'],
+            'overwrite',
+            { author: 'ws-gamma' },
+          )
+
+          // C. Check Global Resource Governor live accounting
+          const govGetRes = await fetch(
+            `${base}/api/orchestrator/governor?projectId=${encodeURIComponent(govProjBody.project.id)}`,
+            { headers: authHeaders },
+          )
+          assert.equal(govGetRes.status, 200)
+          const govReport = (await govGetRes.json()) as {
+            projects: Array<{
+              projectId: string
+              pressureLevel: string
+              throttlingRecommended: boolean
+              totalTokensUsed: number
+              totalMemoryBytes: number
+              totalMemoryEntries: number
+              tokenUtilizationPct: number
+            }>
+          }
+          const snap = govReport.projects.find((p) => p.projectId === govProjBody.project.id)!
+          assert.ok(snap.totalTokensUsed >= 1500)
+          assert.ok(snap.totalMemoryBytes >= 3200)
+          assert.ok(snap.totalMemoryEntries >= 1)
+          assert.equal(snap.throttlingRecommended, true)
+          assert.equal(snap.pressureLevel, 'constrained')
+
+          // D. Enable Auto-Governor (lower_priority_first): pauses low/normal non-collab while protecting critical collab
+          const govPatchRes = await fetch(
+            `${base}/api/orchestrator/projects/${encodeURIComponent(govProjBody.project.id)}/governor`,
+            {
+              method: 'PATCH',
+              headers: authHeaders,
+              body: JSON.stringify({
+                autoThrottleNonCritical: true,
+                throttleMode: 'lower_priority_first',
+              }),
+            },
+          )
+          assert.equal(govPatchRes.status, 200)
+          const govPatchBody = (await govPatchRes.json()) as {
+            actionsTaken: Array<{ targetAgentId: string | null; action: string }>
+            project: {
+              workstreams: Array<{
+                id: string
+                agentId: string
+                status: string
+                priority: string
+                governorAction: string
+              }>
+            }
+          }
+          assert.ok(govPatchBody.actionsTaken.length >= 1)
+          const afterAlpha = govPatchBody.project.workstreams.find((w) => w.id === alphaWs.id)!
+          const afterBeta = govPatchBody.project.workstreams.find((w) => w.id === betaWs.id)!
+          const afterGamma = govPatchBody.project.workstreams.find((w) => w.id === gammaWs.id)!
+          assert.equal(afterAlpha.priority, 'critical', 'Critical collaborative workstream must stay critical')
+          assert.equal(afterAlpha.governorAction, 'none')
+          assert.equal(afterGamma.governorAction, 'paused_by_governor', 'Low priority workstream must be paused')
+          assert.equal(afterGamma.status, 'paused')
+          assert.equal(afterBeta.priority, 'low', 'Normal workstream should be lowered to low first')
+          assert.equal(afterBeta.governorAction, 'throttled_low_priority')
+
+          // E. Restore governor-paused/throttled workstreams
+          const restoreRes = await fetch(
+            `${base}/api/orchestrator/projects/${encodeURIComponent(govProjBody.project.id)}/governor/restore`,
+            { method: 'POST', headers: authHeaders },
+          )
+          assert.equal(restoreRes.status, 200)
+          const restoreBody = (await restoreRes.json()) as {
+            restoredCount: number
+            project: { workstreams: Array<{ id: string; governorAction: string }> }
+          }
+          assert.ok(restoreBody.restoredCount >= 2)
+          assert.ok(restoreBody.project.workstreams.every((w) => w.governorAction === 'none'))
+
+          // F. Verify MCP tool orchestrator_resource_status returns live memory footprint, bottlenecks, and cycles
+          const mcpGovRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'orchestrator_resource_status',
+              args: { projectId: govProjBody.project.id },
+            }),
+          })
+          assert.equal(mcpGovRes.status, 200)
+          const mcpGovBody = (await mcpGovRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpGovBody.isError, false)
+          const mcpGovParsed = JSON.parse(mcpGovBody.output) as {
+            projects: Array<{
+              projectId: string
+              workstreamResources: Array<{ agentId: string; memoryBytes: number }>
+              bottlenecks: Array<{ agentId: string }>
+              cycles: unknown[]
+            }>
+          }
+          const mcpProjSnap = mcpGovParsed.projects.find((p) => p.projectId === govProjBody.project.id)!
+          assert.ok(mcpProjSnap.workstreamResources.some((r) => r.agentId === 'ws-gamma' && r.memoryBytes >= 3200))
+          assert.ok(Array.isArray(mcpProjSnap.bottlenecks))
+          assert.ok(Array.isArray(mcpProjSnap.cycles))
+        }
       } finally {
         await stopBackground()
         srv.closeAllConnections?.()

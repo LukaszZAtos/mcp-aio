@@ -6,6 +6,9 @@ import { withLock } from '../lib/lock.js'
 
 export type ProjectMissionStatus = 'planning' | 'active' | 'paused' | 'completed'
 export type WorkstreamStatus = 'idle' | 'running' | 'awaiting_handoff' | 'paused' | 'blocked' | 'done'
+export type WorkstreamPriority = 'critical' | 'high' | 'normal' | 'low'
+export type GovernorActionState = 'none' | 'throttled_low_priority' | 'paused_by_governor'
+export type GovernorThrottleMode = 'lower_priority_first' | 'pause_immediately'
 export type SharedContractKind = 'api_schema' | 'types_interface' | 'file_ready' | 'test_gate' | 'constraint'
 export type SharedContractStatus = 'draft' | 'published' | 'verified' | 'needs_change'
 export type OrchestratorMessageKind = 'handoff' | 'request_access' | 'blocker' | 'directive' | 'status_update'
@@ -17,6 +20,10 @@ export interface AgentWorkstream {
   role: string
   goal: string
   status: WorkstreamStatus
+  priority: WorkstreamPriority
+  isCollaborativeWorkflow: boolean
+  governorAction: GovernorActionState
+  governorNote: string | null
   ownedPaths: string[]
   readOnlyPaths: string[]
   dependsOnWorkstreams: string[]
@@ -27,6 +34,75 @@ export interface AgentWorkstream {
   progressNote: string
   deliverables: string[]
   updatedAt: string
+}
+
+export interface ProjectResourceBudget {
+  maxTokenBudget: number
+  maxMemoryBytes: number
+  maxMemoryEntries: number
+  reservePctForCollaborative: number
+  autoThrottleNonCritical: boolean
+  throttleMode: GovernorThrottleMode
+}
+
+export interface ResourceGovernorEvent {
+  id: string
+  ts: string
+  projectId: string
+  action: 'paused_workstream' | 'lowered_priority' | 'throttled_run' | 'restored_workstream' | 'budget_updated'
+  targetWorkstreamId: string | null
+  targetAgentId: string | null
+  reason: string
+  tokensUsedAtEvent: number
+  memoryBytesAtEvent: number
+}
+
+export interface DependencyGraphEdge {
+  id: string
+  fromWorkstreamId: string
+  fromAgentId: string
+  toWorkstreamId: string
+  toAgentId: string
+  kind: 'explicit_dependency' | 'contract_flow' | 'active_blocker'
+  label: string
+  inCycle: boolean
+  isBottleneckEdge: boolean
+}
+
+export interface DependencyCircularChain {
+  workstreamIds: string[]
+  agentIds: string[]
+  description: string
+}
+
+export interface DependencyBottleneckInfo {
+  workstreamId: string
+  agentId: string
+  agentName: string
+  kind: 'fan_out_blocker' | 'stalled_critical_dependency' | 'high_contention_hub' | 'circular_member'
+  severity: 'high' | 'medium'
+  downstreamCount: number
+  blockedAgents: string[]
+  reason: string
+}
+
+export interface DependencyGraphAnalysis {
+  hasCycles: boolean
+  cycles: DependencyCircularChain[]
+  bottlenecks: DependencyBottleneckInfo[]
+  edges: DependencyGraphEdge[]
+  nodeMetrics: Record<
+    string,
+    {
+      inDegree: number
+      outDegree: number
+      downstreamReachCount: number
+      waveIndex: number
+      isBottleneck: boolean
+      inCycle: boolean
+    }
+  >
+  criticalPathIds: string[]
 }
 
 export interface SharedContract {
@@ -84,10 +160,12 @@ export interface OrchestrationProject {
   repoRoot: string
   status: ProjectMissionStatus
   autoEnforceLeases: boolean
+  resourceBudget: ProjectResourceBudget
   workstreams: AgentWorkstream[]
   contracts: SharedContract[]
   messages: OrchestratorMessage[]
   leaseViolations: LeaseCollisionEvent[]
+  governorEvents: ResourceGovernorEvent[]
   createdBy: string
   createdAt: string
   updatedAt: string
@@ -95,6 +173,7 @@ export interface OrchestrationProject {
 
 export interface OrchestrationProjectView extends OrchestrationProject {
   overlaps: PathOverlapConflict[]
+  dependencyAnalysis: DependencyGraphAnalysis
 }
 
 interface PersistedOrchestratorState {
@@ -234,6 +313,374 @@ function sanitizePathsList(paths: string[] | undefined): string[] {
   return out
 }
 
+export const DEFAULT_RESOURCE_BUDGET: ProjectResourceBudget = {
+  maxTokenBudget: 120_000,
+  maxMemoryBytes: 512 * 1024,
+  maxMemoryEntries: 120,
+  reservePctForCollaborative: 30,
+  autoThrottleNonCritical: false,
+  throttleMode: 'lower_priority_first',
+}
+
+function normalizeWorkstream(raw: Partial<AgentWorkstream>, fallbackNow: string): AgentWorkstream {
+  return {
+    id: raw.id || `ws_${randomBytes(4).toString('hex')}`,
+    agentId: raw.agentId?.trim() || 'agent',
+    agentName: raw.agentName?.trim() || raw.agentId?.trim() || 'Agent',
+    role: raw.role?.trim() || 'Specjalista MCP',
+    goal: raw.goal?.trim() || '',
+    status: raw.status ?? 'idle',
+    priority: raw.priority ?? 'normal',
+    isCollaborativeWorkflow: Boolean(raw.isCollaborativeWorkflow),
+    governorAction: raw.governorAction ?? 'none',
+    governorNote: raw.governorNote ?? null,
+    ownedPaths: sanitizePathsList(raw.ownedPaths),
+    readOnlyPaths: sanitizePathsList(raw.readOnlyPaths),
+    dependsOnWorkstreams: Array.isArray(raw.dependsOnWorkstreams) ? raw.dependsOnWorkstreams : [],
+    skillSlug: raw.skillSlug ?? null,
+    allowedToolGroups:
+      Array.isArray(raw.allowedToolGroups) && raw.allowedToolGroups.length > 0
+        ? raw.allowedToolGroups
+        : ['environment', 'files', 'memory', 'skills', 'orchestrator', 'sandbox'],
+    boundSessionId: raw.boundSessionId ?? null,
+    lastRunId: raw.lastRunId ?? null,
+    progressNote: raw.progressNote ?? '',
+    deliverables: Array.isArray(raw.deliverables) ? raw.deliverables : [],
+    updatedAt: raw.updatedAt ?? fallbackNow,
+  }
+}
+
+function normalizeProject(raw: Partial<OrchestrationProject>): OrchestrationProject {
+  const now = new Date().toISOString()
+  return {
+    id: raw.id || `proj_${randomBytes(4).toString('hex')}`,
+    name: raw.name || 'Projekt MCP',
+    goal: raw.goal || '',
+    repoRoot: raw.repoRoot || '.',
+    status: raw.status ?? 'active',
+    autoEnforceLeases: raw.autoEnforceLeases ?? true,
+    resourceBudget: {
+      ...DEFAULT_RESOURCE_BUDGET,
+      ...(raw.resourceBudget ?? {}),
+    },
+    workstreams: Array.isArray(raw.workstreams) ? raw.workstreams.map((w) => normalizeWorkstream(w, now)) : [],
+    contracts: Array.isArray(raw.contracts) ? raw.contracts : [],
+    messages: Array.isArray(raw.messages) ? raw.messages : [],
+    leaseViolations: Array.isArray(raw.leaseViolations) ? raw.leaseViolations : [],
+    governorEvents: Array.isArray(raw.governorEvents) ? raw.governorEvents : [],
+    createdBy: raw.createdBy ?? 'operator',
+    createdAt: raw.createdAt ?? now,
+    updatedAt: raw.updatedAt ?? now,
+  }
+}
+
+export function analyzeWorkstreamDependencies(project: OrchestrationProject): DependencyGraphAnalysis {
+  const workstreams = project.workstreams
+  const byId = new Map<string, AgentWorkstream>()
+  const byAgent = new Map<string, AgentWorkstream>()
+  for (const ws of workstreams) {
+    byId.set(ws.id, ws)
+    byAgent.set(ws.agentId, ws)
+  }
+
+  const rawEdges: DependencyGraphEdge[] = []
+  const edgeKeys = new Set<string>()
+  const pushEdge = (
+    fromWs: AgentWorkstream,
+    toWs: AgentWorkstream,
+    kind: DependencyGraphEdge['kind'],
+    label: string,
+  ) => {
+    if (fromWs.id === toWs.id) return
+    const dedupe = `${fromWs.id}->${toWs.id}:${kind}:${label}`
+    if (edgeKeys.has(dedupe)) return
+    edgeKeys.add(dedupe)
+    rawEdges.push({
+      id: `dep_${fromWs.id}_${toWs.id}_${rawEdges.length}`,
+      fromWorkstreamId: fromWs.id,
+      fromAgentId: fromWs.agentId,
+      toWorkstreamId: toWs.id,
+      toAgentId: toWs.agentId,
+      kind,
+      label,
+      inCycle: false,
+      isBottleneckEdge: false,
+    })
+  }
+
+  // 1. Explicit workstream dependency edges (dependency -> dependent)
+  for (const ws of workstreams) {
+    for (const depRef of ws.dependsOnWorkstreams) {
+      const upstream = byId.get(depRef) ?? byAgent.get(depRef)
+      if (upstream) {
+        pushEdge(upstream, ws, 'explicit_dependency', 'wymaga zakończenia')
+      }
+    }
+  }
+
+  // 2. Shared contract dataflow edges (owner -> explicit consumers)
+  for (const ctr of project.contracts) {
+    const owner = byAgent.get(ctr.ownerAgentId)
+    if (!owner) continue
+    for (const consumerRef of ctr.consumerAgentIds) {
+      if (!consumerRef || consumerRef === 'all') continue
+      const consumer = byAgent.get(consumerRef) ?? byId.get(consumerRef)
+      if (consumer) {
+        pushEdge(owner, consumer, 'contract_flow', `kontrakt: ${ctr.name}`)
+      }
+    }
+  }
+
+  // 3. Unresolved active blocker / request_access edges (target owner -> requester)
+  for (const msg of project.messages) {
+    if (msg.resolved) continue
+    if (msg.kind !== 'blocker' && msg.kind !== 'request_access') continue
+    const requester = byAgent.get(msg.fromAgent)
+    const blockerOwner = byAgent.get(msg.toAgent)
+    if (requester && blockerOwner) {
+      pushEdge(
+        blockerOwner,
+        requester,
+        'active_blocker',
+        msg.kind === 'blocker' ? 'bloker aktywny' : 'prośba o dostęp',
+      )
+    }
+  }
+
+  // Build adjacency for cycle detection (check explicit dependencies first, plus full graph)
+  const adj = new Map<string, string[]>()
+  for (const ws of workstreams) adj.set(ws.id, [])
+  for (const e of rawEdges) {
+    const list = adj.get(e.fromWorkstreamId)
+    if (list && !list.includes(e.toWorkstreamId)) list.push(e.toWorkstreamId)
+  }
+
+  // DFS elementary cycle detection
+  const color = new Map<string, 0 | 1 | 2>()
+  for (const ws of workstreams) color.set(ws.id, 0)
+  const stack: string[] = []
+  const seenCycleKeys = new Set<string>()
+  const cycles: DependencyCircularChain[] = []
+  const cycleNodeIds = new Set<string>()
+  const cycleEdgePairs = new Set<string>()
+
+  const dfs = (u: string) => {
+    color.set(u, 1)
+    stack.push(u)
+    for (const v of adj.get(u) ?? []) {
+      const state = color.get(v) ?? 0
+      if (state === 1) {
+        const idx = stack.indexOf(v)
+        if (idx >= 0) {
+          const cycleLoop = stack.slice(idx)
+          const minIdx = cycleLoop.reduce(
+            (best, cur, i, arr) => (cur < arr[best]! ? i : best),
+            0,
+          )
+          const rotated = [...cycleLoop.slice(minIdx), ...cycleLoop.slice(0, minIdx)]
+          const sig = rotated.join('>')
+          if (!seenCycleKeys.has(sig)) {
+            seenCycleKeys.add(sig)
+            const fullPath = [...cycleLoop, v]
+            const agentIds = fullPath.map((id) => byId.get(id)?.agentId ?? id)
+            cycles.push({
+              workstreamIds: fullPath,
+              agentIds,
+              description: `Zależność cykliczna: ${agentIds.join(' → ')}`,
+            })
+            for (let k = 0; k < fullPath.length - 1; k += 1) {
+              cycleNodeIds.add(fullPath[k]!)
+              cycleEdgePairs.add(`${fullPath[k]}->${fullPath[k + 1]}`)
+            }
+          }
+        }
+      } else if (state === 0) {
+        dfs(v)
+      }
+    }
+    stack.pop()
+    color.set(u, 2)
+  }
+
+  for (const ws of workstreams) {
+    if ((color.get(ws.id) ?? 0) === 0) dfs(ws.id)
+  }
+
+  // Degrees & BFS downstream reachability
+  const inDeg = new Map<string, number>()
+  const outDeg = new Map<string, number>()
+  for (const ws of workstreams) {
+    inDeg.set(ws.id, 0)
+    outDeg.set(ws.id, 0)
+  }
+  const uniqueAdjPairs = new Set<string>()
+  for (const e of rawEdges) {
+    const pairKey = `${e.fromWorkstreamId}->${e.toWorkstreamId}`
+    if (!uniqueAdjPairs.has(pairKey)) {
+      uniqueAdjPairs.add(pairKey)
+      outDeg.set(e.fromWorkstreamId, (outDeg.get(e.fromWorkstreamId) ?? 0) + 1)
+      inDeg.set(e.toWorkstreamId, (inDeg.get(e.toWorkstreamId) ?? 0) + 1)
+    }
+  }
+
+  const reachMap = new Map<string, string[]>()
+  for (const ws of workstreams) {
+    const visited = new Set<string>()
+    const q = [...(adj.get(ws.id) ?? [])]
+    while (q.length > 0) {
+      const cur = q.shift()!
+      if (cur === ws.id || visited.has(cur)) continue
+      visited.add(cur)
+      for (const nxt of adj.get(cur) ?? []) {
+        if (!visited.has(nxt)) q.push(nxt)
+      }
+    }
+    reachMap.set(ws.id, Array.from(visited))
+  }
+
+  // Wave index calculation on acyclic edges (skip cycle edges so Kahn finishes cleanly)
+  const dagInDeg = new Map<string, number>()
+  const dagAdj = new Map<string, string[]>()
+  for (const ws of workstreams) {
+    dagInDeg.set(ws.id, 0)
+    dagAdj.set(ws.id, [])
+  }
+  for (const pairKey of uniqueAdjPairs) {
+    if (cycleEdgePairs.has(pairKey)) continue
+    const [u, v] = pairKey.split('->') as [string, string]
+    dagAdj.get(u)?.push(v)
+    dagInDeg.set(v, (dagInDeg.get(v) ?? 0) + 1)
+  }
+
+  const waveIndexMap = new Map<string, number>()
+  const parentBestMap = new Map<string, string | null>()
+  for (const ws of workstreams) {
+    waveIndexMap.set(ws.id, 0)
+    parentBestMap.set(ws.id, null)
+  }
+  const queue: string[] = []
+  for (const [id, d] of dagInDeg.entries()) {
+    if (d === 0) queue.push(id)
+  }
+  while (queue.length > 0) {
+    const u = queue.shift()!
+    const wU = waveIndexMap.get(u) ?? 0
+    for (const v of dagAdj.get(u) ?? []) {
+      if (wU + 1 > (waveIndexMap.get(v) ?? 0)) {
+        waveIndexMap.set(v, wU + 1)
+        parentBestMap.set(v, u)
+      }
+      const nextDeg = (dagInDeg.get(v) ?? 1) - 1
+      dagInDeg.set(v, nextDeg)
+      if (nextDeg === 0) queue.push(v)
+    }
+  }
+
+  // Critical path (longest wave chain)
+  let tailId: string | null = null
+  let maxWave = -1
+  for (const ws of workstreams) {
+    const w = waveIndexMap.get(ws.id) ?? 0
+    if (w > maxWave && ((inDeg.get(ws.id) ?? 0) > 0 || (outDeg.get(ws.id) ?? 0) > 0)) {
+      maxWave = w
+      tailId = ws.id
+    }
+  }
+  const criticalPathIds: string[] = []
+  const guardSeen = new Set<string>()
+  while (tailId && !guardSeen.has(tailId)) {
+    guardSeen.add(tailId)
+    criticalPathIds.unshift(tailId)
+    tailId = parentBestMap.get(tailId) ?? null
+  }
+
+  // Bottleneck identification
+  const bottlenecks: DependencyBottleneckInfo[] = []
+  const bottleneckNodeIds = new Set<string>()
+
+  for (const ws of workstreams) {
+    const reach = reachMap.get(ws.id) ?? []
+    const blockedAgents = reach.map((id) => byId.get(id)?.agentId ?? id)
+    const inD = inDeg.get(ws.id) ?? 0
+    const outD = outDeg.get(ws.id) ?? 0
+    const isStalled = ws.status === 'blocked' || ws.status === 'paused' || ws.status === 'awaiting_handoff'
+    const blocksCollaborative = reach.some((id) => {
+      const downstream = byId.get(id)
+      return downstream && (downstream.isCollaborativeWorkflow || downstream.priority === 'critical' || downstream.priority === 'high')
+    })
+
+    if (cycleNodeIds.has(ws.id)) {
+      bottleneckNodeIds.add(ws.id)
+      bottlenecks.push({
+        workstreamId: ws.id,
+        agentId: ws.agentId,
+        agentName: ws.agentName,
+        kind: 'circular_member',
+        severity: 'high',
+        downstreamCount: reach.length,
+        blockedAgents,
+        reason: `Uczestniczy w zależności cyklicznej (zakleszczenie kolejek między agentami).`,
+      })
+    } else if (ws.status !== 'done' && (isStalled || ws.status === 'idle') && (reach.length >= 2 || (outD >= 1 && (isStalled || blocksCollaborative)))) {
+      bottleneckNodeIds.add(ws.id)
+      bottlenecks.push({
+        workstreamId: ws.id,
+        agentId: ws.agentId,
+        agentName: ws.agentName,
+        kind: isStalled ? 'stalled_critical_dependency' : 'fan_out_blocker',
+        severity: isStalled || blocksCollaborative ? 'high' : 'medium',
+        downstreamCount: reach.length,
+        blockedAgents,
+        reason: isStalled
+          ? `Zadanie w stanie "${ws.status}" blokuje ${reach.length} kolejnych agentów (${blockedAgents.join(', ')}).`
+          : `Wąskie gardło startowe (fan-out ${outD}): blokuje ${reach.length} zależnych workstreamów.`,
+      })
+    } else if (ws.status !== 'done' && (inD + outD >= 3 || reach.length >= 2)) {
+      bottleneckNodeIds.add(ws.id)
+      bottlenecks.push({
+        workstreamId: ws.id,
+        agentId: ws.agentId,
+        agentName: ws.agentName,
+        kind: 'high_contention_hub',
+        severity: 'medium',
+        downstreamCount: reach.length,
+        blockedAgents,
+        reason: `Węzeł synchronizacji (${inD} wejść / ${outD} wyjść) — opóźnienie spowolni ${reach.length} agentów.`,
+      })
+    }
+  }
+
+  const edges: DependencyGraphEdge[] = rawEdges.map((e) => {
+    const pairKey = `${e.fromWorkstreamId}->${e.toWorkstreamId}`
+    return {
+      ...e,
+      inCycle: cycleEdgePairs.has(pairKey),
+      isBottleneckEdge: bottleneckNodeIds.has(e.fromWorkstreamId) || e.kind === 'active_blocker',
+    }
+  })
+
+  const nodeMetrics: DependencyGraphAnalysis['nodeMetrics'] = {}
+  for (const ws of workstreams) {
+    nodeMetrics[ws.id] = {
+      inDegree: inDeg.get(ws.id) ?? 0,
+      outDegree: outDeg.get(ws.id) ?? 0,
+      downstreamReachCount: (reachMap.get(ws.id) ?? []).length,
+      waveIndex: waveIndexMap.get(ws.id) ?? 0,
+      isBottleneck: bottleneckNodeIds.has(ws.id),
+      inCycle: cycleNodeIds.has(ws.id),
+    }
+  }
+
+  return {
+    hasCycles: cycles.length > 0,
+    cycles,
+    bottlenecks,
+    edges,
+    nodeMetrics,
+    criticalPathIds,
+  }
+}
+
 export class OrchestratorStore {
   private readonly lockDir: string
   private readonly filePath: string
@@ -252,7 +699,7 @@ export class OrchestratorStore {
     if (!raw) return []
     try {
       const parsed = JSON.parse(raw) as Partial<PersistedOrchestratorState>
-      return Array.isArray(parsed.projects) ? parsed.projects : []
+      return Array.isArray(parsed.projects) ? parsed.projects.map((p) => normalizeProject(p)) : []
     } catch {
       return []
     }
@@ -270,6 +717,7 @@ export class OrchestratorStore {
     return {
       ...project,
       overlaps: detectWorkstreamOverlaps(project.workstreams),
+      dependencyAnalysis: analyzeWorkstreamDependencies(project),
     }
   }
 
@@ -292,12 +740,15 @@ export class OrchestratorStore {
     repoRoot?: string
     status?: ProjectMissionStatus
     autoEnforceLeases?: boolean
+    resourceBudget?: Partial<ProjectResourceBudget>
     createdBy?: string
     workstreams?: Array<{
       agentId: string
       agentName: string
       role: string
       goal: string
+      priority?: WorkstreamPriority
+      isCollaborativeWorkflow?: boolean
       ownedPaths?: string[]
       readOnlyPaths?: string[]
       dependsOnWorkstreams?: string[]
@@ -323,6 +774,10 @@ export class OrchestratorStore {
         role: ws.role.trim() || 'Specjalista MCP',
         goal: ws.goal.trim(),
         status: 'idle',
+        priority: ws.priority ?? 'normal',
+        isCollaborativeWorkflow: Boolean(ws.isCollaborativeWorkflow),
+        governorAction: 'none',
+        governorNote: null,
         ownedPaths: sanitizePathsList(ws.ownedPaths),
         readOnlyPaths: sanitizePathsList(ws.readOnlyPaths),
         dependsOnWorkstreams: Array.isArray(ws.dependsOnWorkstreams) ? ws.dependsOnWorkstreams : [],
@@ -338,6 +793,18 @@ export class OrchestratorStore {
         updatedAt: now,
       }))
 
+      // Resolve declarative agentId dependency references into generated ws_ IDs
+      const agentIdToWsId = new Map(workstreams.map((w) => [w.agentId, w.id]))
+      for (const ws of workstreams) {
+        ws.dependsOnWorkstreams = Array.from(
+          new Set(
+            ws.dependsOnWorkstreams
+              .map((ref) => agentIdToWsId.get(ref) ?? ref)
+              .filter((ref) => ref && ref !== ws.id),
+          ),
+        )
+      }
+
       const project: OrchestrationProject = {
         id: projectId,
         name,
@@ -345,6 +812,10 @@ export class OrchestratorStore {
         repoRoot: input.repoRoot?.trim() || '.',
         status: input.status ?? 'active',
         autoEnforceLeases: input.autoEnforceLeases ?? true,
+        resourceBudget: {
+          ...DEFAULT_RESOURCE_BUDGET,
+          ...(input.resourceBudget ?? {}),
+        },
         workstreams,
         contracts: [],
         messages: [
@@ -361,6 +832,7 @@ export class OrchestratorStore {
           },
         ],
         leaseViolations: [],
+        governorEvents: [],
         createdBy: input.createdBy ?? 'operator',
         createdAt: now,
         updatedAt: now,
@@ -414,6 +886,10 @@ export class OrchestratorStore {
       role?: string
       goal?: string
       status?: WorkstreamStatus
+      priority?: WorkstreamPriority
+      isCollaborativeWorkflow?: boolean
+      governorAction?: GovernorActionState
+      governorNote?: string | null
       ownedPaths?: string[]
       readOnlyPaths?: string[]
       dependsOnWorkstreams?: string[]
@@ -435,15 +911,30 @@ export class OrchestratorStore {
         ? project.workstreams.find((w) => w.id === input.workstreamId)
         : project.workstreams.find((w) => w.agentId === input.agentId)
 
+      const resolveDeps = (rawDeps: string[], selfId: string) => {
+        const byAgent = new Map(project.workstreams.map((w) => [w.agentId, w.id]))
+        return Array.from(
+          new Set(rawDeps.map((ref) => byAgent.get(ref) ?? ref).filter((id) => id && id !== selfId)),
+        )
+      }
+
       if (existing) {
         if (input.agentId.trim()) existing.agentId = input.agentId.trim()
         if (input.agentName !== undefined) existing.agentName = input.agentName.trim() || existing.agentId
         if (input.role !== undefined) existing.role = input.role.trim()
         if (input.goal !== undefined) existing.goal = input.goal.trim()
         if (input.status !== undefined) existing.status = input.status
+        if (input.priority !== undefined) existing.priority = input.priority
+        if (input.isCollaborativeWorkflow !== undefined) {
+          existing.isCollaborativeWorkflow = input.isCollaborativeWorkflow
+        }
+        if (input.governorAction !== undefined) existing.governorAction = input.governorAction
+        if (input.governorNote !== undefined) existing.governorNote = input.governorNote
         if (input.ownedPaths !== undefined) existing.ownedPaths = sanitizePathsList(input.ownedPaths)
         if (input.readOnlyPaths !== undefined) existing.readOnlyPaths = sanitizePathsList(input.readOnlyPaths)
-        if (input.dependsOnWorkstreams !== undefined) existing.dependsOnWorkstreams = input.dependsOnWorkstreams
+        if (input.dependsOnWorkstreams !== undefined) {
+          existing.dependsOnWorkstreams = resolveDeps(input.dependsOnWorkstreams, existing.id)
+        }
         if (input.skillSlug !== undefined) existing.skillSlug = input.skillSlug
         if (input.allowedToolGroups !== undefined && input.allowedToolGroups.length > 0) {
           existing.allowedToolGroups = input.allowedToolGroups
@@ -454,16 +945,21 @@ export class OrchestratorStore {
         if (input.deliverables !== undefined) existing.deliverables = input.deliverables
         existing.updatedAt = now
       } else {
+        const nextId = input.workstreamId ?? `ws_${randomBytes(4).toString('hex')}`
         project.workstreams.push({
-          id: input.workstreamId ?? `ws_${randomBytes(4).toString('hex')}`,
+          id: nextId,
           agentId: input.agentId.trim(),
           agentName: input.agentName?.trim() || input.agentId.trim(),
           role: input.role?.trim() || 'Specjalista MCP',
           goal: input.goal?.trim() || 'Przydzielone zadanie projektowe',
           status: input.status ?? 'idle',
+          priority: input.priority ?? 'normal',
+          isCollaborativeWorkflow: Boolean(input.isCollaborativeWorkflow),
+          governorAction: input.governorAction ?? 'none',
+          governorNote: input.governorNote ?? null,
           ownedPaths: sanitizePathsList(input.ownedPaths),
           readOnlyPaths: sanitizePathsList(input.readOnlyPaths),
-          dependsOnWorkstreams: input.dependsOnWorkstreams ?? [],
+          dependsOnWorkstreams: resolveDeps(input.dependsOnWorkstreams ?? [], nextId),
           skillSlug: input.skillSlug ?? null,
           allowedToolGroups:
             input.allowedToolGroups && input.allowedToolGroups.length > 0
@@ -606,6 +1102,10 @@ export class OrchestratorStore {
           role: 'Agent Zewnętrzny MCP',
           goal: 'Dynamiczna rezerwacja ścieżek roboczych',
           status: 'running',
+          priority: 'normal',
+          isCollaborativeWorkflow: false,
+          governorAction: 'none',
+          governorNote: null,
           ownedPaths: [],
           readOnlyPaths: [],
           dependsOnWorkstreams: [],
@@ -1044,6 +1544,145 @@ export class OrchestratorStore {
       }
 
       return { allowed: true }
+    })
+  }
+
+  async updateResourceBudget(
+    projectId: string,
+    patch: Partial<ProjectResourceBudget>,
+    actor = 'operator',
+    snapshotTokens = 0,
+    snapshotMemoryBytes = 0,
+  ): Promise<OrchestrationProjectView | null> {
+    return withLock(this.lockDir, 'orchestrator', async () => {
+      const projects = await this.load()
+      const project = projects.find((p) => p.id === projectId)
+      if (!project) return null
+
+      const now = new Date().toISOString()
+      project.resourceBudget = {
+        ...project.resourceBudget,
+        ...patch,
+      }
+      project.governorEvents.unshift({
+        id: `gov_${randomBytes(4).toString('hex')}`,
+        ts: now,
+        projectId: project.id,
+        action: 'budget_updated',
+        targetWorkstreamId: null,
+        targetAgentId: null,
+        reason: `${actor}: Auto-Governor=${project.resourceBudget.autoThrottleNonCritical ? 'ON' : 'OFF'}, tryb=${project.resourceBudget.throttleMode}, limit tokenów=${project.resourceBudget.maxTokenBudget}, limit pamięci=${Math.round(project.resourceBudget.maxMemoryBytes / 1024)} KB`,
+        tokensUsedAtEvent: snapshotTokens,
+        memoryBytesAtEvent: snapshotMemoryBytes,
+      })
+      if (project.governorEvents.length > 80) {
+        project.governorEvents = project.governorEvents.slice(0, 80)
+      }
+      project.updatedAt = now
+      await this.persist(projects)
+      return this.toView(project)
+    })
+  }
+
+  async applyGovernorWorkstreamUpdates(
+    projectId: string,
+    updates: Array<{
+      workstreamId: string
+      nextStatus?: WorkstreamStatus
+      nextPriority?: WorkstreamPriority
+      governorAction: GovernorActionState
+      governorNote: string | null
+      eventAction: ResourceGovernorEvent['action']
+      reason: string
+      tokensUsedAtEvent: number
+      memoryBytesAtEvent: number
+    }>,
+  ): Promise<OrchestrationProjectView | null> {
+    if (updates.length === 0) return this.getProject(projectId)
+    return withLock(this.lockDir, 'orchestrator', async () => {
+      const projects = await this.load()
+      const project = projects.find((p) => p.id === projectId)
+      if (!project) return null
+      const now = new Date().toISOString()
+
+      for (const upd of updates) {
+        const ws = project.workstreams.find((w) => w.id === upd.workstreamId)
+        if (!ws) continue
+        if (upd.nextStatus !== undefined) ws.status = upd.nextStatus
+        if (upd.nextPriority !== undefined) ws.priority = upd.nextPriority
+        ws.governorAction = upd.governorAction
+        ws.governorNote = upd.governorNote
+        ws.updatedAt = now
+
+        project.governorEvents.unshift({
+          id: `gov_${randomBytes(4).toString('hex')}`,
+          ts: now,
+          projectId: project.id,
+          action: upd.eventAction,
+          targetWorkstreamId: ws.id,
+          targetAgentId: ws.agentId,
+          reason: upd.reason,
+          tokensUsedAtEvent: upd.tokensUsedAtEvent,
+          memoryBytesAtEvent: upd.memoryBytesAtEvent,
+        })
+      }
+
+      if (project.governorEvents.length > 80) {
+        project.governorEvents = project.governorEvents.slice(0, 80)
+      }
+      project.updatedAt = now
+      await this.persist(projects)
+      return this.toView(project)
+    })
+  }
+
+  async restoreGovernorPausedWorkstreams(
+    projectId: string,
+    snapshotTokens = 0,
+    snapshotMemoryBytes = 0,
+  ): Promise<{ project: OrchestrationProjectView | null; restoredCount: number }> {
+    return withLock(this.lockDir, 'orchestrator', async () => {
+      const projects = await this.load()
+      const project = projects.find((p) => p.id === projectId)
+      if (!project) return { project: null, restoredCount: 0 }
+      const now = new Date().toISOString()
+      let restoredCount = 0
+
+      for (const ws of project.workstreams) {
+        if (ws.governorAction !== 'none') {
+          if (ws.status === 'paused' && ws.governorAction === 'paused_by_governor') {
+            ws.status = 'idle'
+          }
+          if (ws.governorAction === 'throttled_low_priority' && ws.priority === 'low') {
+            ws.priority = 'normal'
+          }
+          ws.governorAction = 'none'
+          ws.governorNote = null
+          ws.updatedAt = now
+          restoredCount += 1
+
+          project.governorEvents.unshift({
+            id: `gov_${randomBytes(4).toString('hex')}`,
+            ts: now,
+            projectId: project.id,
+            action: 'restored_workstream',
+            targetWorkstreamId: ws.id,
+            targetAgentId: ws.agentId,
+            reason: `Przywrócono zadania agenta "${ws.agentId}" po zwolnieniu zasobów projektu.`,
+            tokensUsedAtEvent: snapshotTokens,
+            memoryBytesAtEvent: snapshotMemoryBytes,
+          })
+        }
+      }
+
+      if (project.governorEvents.length > 80) {
+        project.governorEvents = project.governorEvents.slice(0, 80)
+      }
+      if (restoredCount > 0) {
+        project.updatedAt = now
+        await this.persist(projects)
+      }
+      return { project: this.toView(project), restoredCount }
     })
   }
 }

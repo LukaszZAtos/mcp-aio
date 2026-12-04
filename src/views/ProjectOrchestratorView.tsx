@@ -1,37 +1,51 @@
 import {
+  Activity,
   AlertTriangle,
   ArrowRightLeft,
   Check,
   Compass,
   Copy,
+  Cpu,
   FileCode2,
   FolderLock,
+  Gauge,
+  GitBranch,
   History,
   Lock,
   MessageSquare,
+  PauseCircle,
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Trash2,
   Unlock,
   Users,
+  Zap,
 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
+import { AgentDependencyGraph } from '../components/AgentDependencyGraph'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   AgentWorkstream,
   DojoRunPrefillDraft,
+  GlobalResourceGovernorReport,
+  GovernorThrottleMode,
   NavSection,
   OrchestrationProjectView,
   OrchestratorMessageKind,
   ProjectMissionStatus,
+  ProjectResourceBudget,
+  ResourcePressureLevel,
   SharedContractKind,
   SharedContractStatus,
   SkillMeta,
+  WorkstreamPriority,
+  WorkstreamResourceUsage,
   WorkstreamStatus,
 } from '../types'
 
@@ -50,6 +64,9 @@ interface PresetTemplate {
     agentName: string
     role: string
     goal: string
+    priority?: WorkstreamPriority
+    isCollaborativeWorkflow?: boolean
+    dependsOnWorkstreams?: string[]
     ownedPaths: string[]
     readOnlyPaths: string[]
     allowedToolGroups: string[]
@@ -68,6 +85,8 @@ const MISSION_PRESETS: PresetTemplate[] = [
         agentName: 'Architekt Backend & API',
         role: 'Backend / Express / Store',
         goal: 'Zaprojektuj model danych, warstwę persystencji i endpointy REST w server.ts oraz opublikuj kontrakt api_schema.',
+        priority: 'high',
+        isCollaborativeWorkflow: true,
         ownedPaths: ['src/server/**', 'server.ts', 'agent-env-mcp-server/src/store/**'],
         readOnlyPaths: ['src/types.ts'],
         allowedToolGroups: ['environment', 'files', 'memory', 'skills', 'orchestrator', 'sqlite', 'sandbox'],
@@ -77,6 +96,9 @@ const MISSION_PRESETS: PresetTemplate[] = [
         agentName: 'Inżynier Interfejsu React',
         role: 'Frontend / D3 / Tailwind',
         goal: 'Odczytaj kontrakt API z pamięci orkiestratora i zbuduj widoki w src/views/** oraz definicje w src/types.ts.',
+        priority: 'high',
+        isCollaborativeWorkflow: true,
+        dependsOnWorkstreams: ['agent-backend'],
         ownedPaths: ['src/views/**', 'src/components/**', 'src/types.ts'],
         readOnlyPaths: ['server.ts', 'src/server/**'],
         allowedToolGroups: ['environment', 'files', 'memory', 'skills', 'orchestrator', 'browser'],
@@ -86,6 +108,9 @@ const MISSION_PRESETS: PresetTemplate[] = [
         agentName: 'Inżynier QA & Testów',
         role: 'Testy / Weryfikacja',
         goal: 'Po zakończeniu Backend i UI uruchom weryfikację kontraktów i testy regresyjne w tests/** bez ingerencji w kod produkcyjny.',
+        priority: 'normal',
+        isCollaborativeWorkflow: false,
+        dependsOnWorkstreams: ['agent-backend', 'agent-frontend'],
         ownedPaths: ['tests/**'],
         readOnlyPaths: ['src/**', 'server.ts', 'agent-env-mcp-server/**'],
         allowedToolGroups: ['environment', 'files', 'memory', 'orchestrator', 'sandbox', 'traces'],
@@ -103,6 +128,8 @@ const MISSION_PRESETS: PresetTemplate[] = [
         agentName: 'Audytor API & Auth',
         role: 'Security / Backend',
         goal: 'Zweryfikuj nagłówki, autoryzację scope oraz walidację Zod w server.ts i src/server/**.',
+        priority: 'critical',
+        isCollaborativeWorkflow: true,
         ownedPaths: ['server.ts', 'src/server/**'],
         readOnlyPaths: ['src/**', 'agent-env-mcp-server/**'],
         allowedToolGroups: ['environment', 'files', 'memory', 'orchestrator', 'governance'],
@@ -112,6 +139,8 @@ const MISSION_PRESETS: PresetTemplate[] = [
         agentName: 'Audytor Sandbox & MCP',
         role: 'Runtime Isolation',
         goal: 'Sprawdź izolację procesów i reguły polityk w agent-env-mcp-server/src/**.',
+        priority: 'high',
+        isCollaborativeWorkflow: true,
         ownedPaths: ['agent-env-mcp-server/src/**'],
         readOnlyPaths: ['server.ts', 'tests/**'],
         allowedToolGroups: ['environment', 'files', 'memory', 'orchestrator', 'sandbox', 'governance'],
@@ -121,6 +150,9 @@ const MISSION_PRESETS: PresetTemplate[] = [
         agentName: 'Autor Testów Penetracyjnych',
         role: 'Security QA',
         goal: 'Napisz testy regresyjne dla wykrytych luk w tests/** po otrzymaniu handoffu.',
+        priority: 'normal',
+        isCollaborativeWorkflow: false,
+        dependsOnWorkstreams: ['sec-api', 'sec-runtime'],
         ownedPaths: ['tests/**'],
         readOnlyPaths: ['server.ts', 'src/**', 'agent-env-mcp-server/**'],
         allowedToolGroups: ['environment', 'files', 'memory', 'orchestrator', 'sandbox'],
@@ -147,6 +179,28 @@ const STATUS_CLASS: Record<WorkstreamStatus, string> = {
   done: 'text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40',
 }
 
+const PRIORITY_LABEL: Record<WorkstreamPriority, string> = {
+  critical: 'Krytyczny',
+  high: 'Wysoki',
+  normal: 'Normalny',
+  low: 'Niski',
+}
+
+const PRESSURE_BADGE: Record<ResourcePressureLevel, { label: string; className: string }> = {
+  nominal: {
+    label: 'Nominalne obciążenie',
+    className: 'text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30',
+  },
+  elevated: {
+    label: 'Podwyższone zużycie',
+    className: 'text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30',
+  },
+  constrained: {
+    label: 'Przekroczono rezerwę — throttling',
+    className: 'text-red-700 dark:text-red-300 border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30',
+  },
+}
+
 const MISSION_STATUS_LABEL: Record<ProjectMissionStatus, string> = {
   planning: 'Planowanie',
   active: 'Aktywna',
@@ -163,6 +217,7 @@ function parsePathCsv(raw: string): string[] {
 
 export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOrchestratorViewProps) {
   const [projects, setProjects] = useState<OrchestrationProjectView[]>([])
+  const [governorReport, setGovernorReport] = useState<GlobalResourceGovernorReport | null>(null)
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [skills, setSkills] = useState<SkillMeta[]>([])
   const [loading, setLoading] = useState(true)
@@ -172,6 +227,11 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
   const [collabTab, setCollabTab] = useState<'contracts' | 'messages' | 'collisions'>('contracts')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
+
+  // Global Resource Governor editable budget draft
+  const [govMaxTokens, setGovMaxTokens] = useState('120000')
+  const [govMaxMemKb, setGovMaxMemKb] = useState('512')
+  const [govReservePct, setGovReservePct] = useState('25')
 
   // New project form
   const [showNewProject, setShowNewProject] = useState(false)
@@ -186,6 +246,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
   const [wsAgentName, setWsAgentName] = useState('')
   const [wsRole, setWsRole] = useState('')
   const [wsGoal, setWsGoal] = useState('')
+  const [wsPriority, setWsPriority] = useState<WorkstreamPriority>('normal')
+  const [wsCollab, setWsCollab] = useState(false)
+  const [wsDeps, setWsDeps] = useState<string[]>([])
   const [wsOwnedRaw, setWsOwnedRaw] = useState('')
   const [wsReadOnlyRaw, setWsReadOnlyRaw] = useState('')
   const [wsSkillSlug, setWsSkillSlug] = useState<string>('')
@@ -207,11 +270,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
   const loadData = useCallback(async () => {
     try {
-      const [projRes, skillRes] = await Promise.all([
+      const [projRes, govRes, skillRes] = await Promise.all([
         apiRequest<{ projects: OrchestrationProjectView[] }>('/api/orchestrator/projects'),
+        apiRequest<GlobalResourceGovernorReport>('/api/orchestrator/governor').catch(() => null),
         apiRequest<{ skills: SkillMeta[] }>('/api/skills').catch(() => ({ skills: [] })),
       ])
       setProjects(projRes.projects)
+      setGovernorReport(govRes)
       setSkills(skillRes.skills)
       setSelectedProjectId((prev) =>
         prev && projRes.projects.some((p) => p.id === prev) ? prev : projRes.projects[0]?.id ?? '',
@@ -233,9 +298,27 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     [projects, selectedProjectId],
   )
 
+  const selectedGovernorSnapshot = useMemo(
+    () => governorReport?.projects.find((p) => p.projectId === selectedProject?.id) ?? null,
+    [governorReport, selectedProject?.id],
+  )
+
+  const resourceUsageByWsId = useMemo(() => {
+    const map: Record<string, WorkstreamResourceUsage> = {}
+    for (const item of selectedGovernorSnapshot?.workstreams ?? []) {
+      map[item.workstreamId] = item
+    }
+    return map
+  }, [selectedGovernorSnapshot])
+
   useEffect(() => {
-    if (selectedProject && !ctrOwner && selectedProject.workstreams.length > 0) {
-      setCtrOwner(selectedProject.workstreams[0]!.agentId)
+    if (selectedProject) {
+      setGovMaxTokens(String(selectedProject.resourceBudget.maxTokenBudget))
+      setGovMaxMemKb(String(Math.max(1, Math.round(selectedProject.resourceBudget.maxMemoryBytes / 1024))))
+      setGovReservePct(String(selectedProject.resourceBudget.reservePctForCollaborative))
+      if (!ctrOwner && selectedProject.workstreams.length > 0) {
+        setCtrOwner(selectedProject.workstreams[0]!.agentId)
+      }
     }
   }, [selectedProject, ctrOwner])
 
@@ -355,6 +438,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     setWsAgentName('')
     setWsRole('')
     setWsGoal('')
+    setWsPriority('normal')
+    setWsCollab(false)
+    setWsDeps([])
     setWsOwnedRaw('')
     setWsReadOnlyRaw('')
     setWsSkillSlug('')
@@ -367,6 +453,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     setWsAgentName(ws.agentName)
     setWsRole(ws.role)
     setWsGoal(ws.goal)
+    setWsPriority(ws.priority)
+    setWsCollab(ws.isCollaborativeWorkflow)
+    setWsDeps(ws.dependsOnWorkstreams ?? [])
     setWsOwnedRaw(ws.ownedPaths.join(', '))
     setWsReadOnlyRaw(ws.readOnlyPaths.join(', '))
     setWsSkillSlug(ws.skillSlug ?? '')
@@ -387,6 +476,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
           agentName: wsAgentName.trim() || wsAgentId.trim(),
           role: wsRole.trim() || 'Specjalista MCP',
           goal: wsGoal.trim() || 'Realizacja przydzielonego wycinka projektu',
+          priority: wsPriority,
+          isCollaborativeWorkflow: wsCollab,
+          dependsOnWorkstreams: wsDeps.filter((dep) => dep !== editingWsId),
           ownedPaths: parsePathCsv(wsOwnedRaw),
           readOnlyPaths: parsePathCsv(wsReadOnlyRaw),
           skillSlug: wsSkillSlug || null,
@@ -417,6 +509,203 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       await loadData()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się zmienić statusu workstreamu.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleWorkstreamPriorityChange(ws: AgentWorkstream, priority: WorkstreamPriority) {
+    if (!selectedProject) return
+    setBusyKey(`ws-prio:${ws.id}`)
+    setError(null)
+    try {
+      await apiRequest(`/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/workstreams`, {
+        method: 'POST',
+        body: {
+          workstreamId: ws.id,
+          agentId: ws.agentId,
+          priority,
+          governorAction: 'none',
+          governorNote: null,
+        },
+      })
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zmienić priorytetu workstreamu.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleToggleWorkstreamCollab(ws: AgentWorkstream) {
+    if (!selectedProject) return
+    setBusyKey(`ws-collab:${ws.id}`)
+    setError(null)
+    try {
+      await apiRequest(`/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/workstreams`, {
+        method: 'POST',
+        body: {
+          workstreamId: ws.id,
+          agentId: ws.agentId,
+          isCollaborativeWorkflow: !ws.isCollaborativeWorkflow,
+        },
+      })
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zmienić flagi workflow kooperacyjnego.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleUpdateGovernor(patch: Partial<ProjectResourceBudget>) {
+    if (!selectedProject) return
+    setBusyKey('gov-update')
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await apiRequest<{ actionsTaken: Array<{ reason: string }> }>(
+        `/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/governor`,
+        { method: 'PATCH', body: patch },
+      )
+      setNotice(
+        res.actionsTaken.length > 0
+          ? `Zapisano reguły Global Resource Governor i wykonano ${res.actionsTaken.length} akcji ochrony przepustowości.`
+          : 'Zaktualizowano budżet zasobów oraz reguły Global Resource Governor.',
+      )
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zapisać ustawień Global Resource Governor.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleSaveGovernorBudgetForm(e: FormEvent) {
+    e.preventDefault()
+    const maxTokenBudget = Number.parseInt(govMaxTokens, 10)
+    const maxMemoryKb = Number.parseInt(govMaxMemKb, 10)
+    const reservePctForCollaborative = Number.parseInt(govReservePct, 10)
+    if (!Number.isFinite(maxTokenBudget) || maxTokenBudget < 1000) {
+      setError('Budżet tokenów musi wynosić co najmniej 1000.')
+      return
+    }
+    if (!Number.isFinite(maxMemoryKb) || maxMemoryKb < 1) {
+      setError('Limit pamięci musi wynosić co najmniej 1 KB.')
+      return
+    }
+    if (!Number.isFinite(reservePctForCollaborative) || reservePctForCollaborative < 5 || reservePctForCollaborative > 80) {
+      setError('Rezerwa Collaborative musi mieścić się w przedziale 5%–80%.')
+      return
+    }
+    await handleUpdateGovernor({
+      maxTokenBudget,
+      maxMemoryBytes: maxMemoryKb * 1024,
+      reservePctForCollaborative,
+    })
+  }
+
+  async function handleEnforceGovernor() {
+    if (!selectedProject) return
+    setBusyKey('gov-enforce')
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await apiRequest<{ actionsTaken: Array<{ targetAgentId: string | null; reason: string }> }>(
+        `/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/governor/enforce`,
+        { method: 'POST', body: { force: true } },
+      )
+      setNotice(
+        res.actionsTaken.length > 0
+          ? `Global Resource Governor zastosował ${res.actionsTaken.length} akcji ochronnych (obniżenie priorytetu / pauza).`
+          : 'Wszystkie workstreamy mieszczą się w budżecie lub są chronione jako workflow krytyczny/kooperacyjny.',
+      )
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić egzekucji Governor.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleRestoreGovernor() {
+    if (!selectedProject) return
+    setBusyKey('gov-restore')
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await apiRequest<{ restoredCount: number }>(
+        `/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/governor/restore`,
+        { method: 'POST' },
+      )
+      setNotice(
+        res.restoredCount > 0
+          ? `Przywrócono ${res.restoredCount} workstreamów wcześniej wstrzymanych lub obniżonych przez Governor.`
+          : 'Brak workstreamów z aktywną blokadą lub obniżeniem przez Governor.',
+      )
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się przywrócić workstreamów.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleToggleDependency(targetWs: AgentWorkstream, upstreamId: string, enable: boolean) {
+    if (!selectedProject) return
+    setBusyKey(`dep:${targetWs.id}:${upstreamId}`)
+    setError(null)
+    try {
+      const nextDeps = enable
+        ? Array.from(new Set([...targetWs.dependsOnWorkstreams, upstreamId]))
+        : targetWs.dependsOnWorkstreams.filter((d) => d !== upstreamId)
+      await apiRequest(`/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/workstreams`, {
+        method: 'POST',
+        body: {
+          workstreamId: targetWs.id,
+          agentId: targetWs.agentId,
+          dependsOnWorkstreams: nextDeps,
+        },
+      })
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zaktualizować zależności workstreamu.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleBreakCycleEdge(fromWorkstreamId: string, toWorkstreamId: string) {
+    if (!selectedProject) return
+    const toWs = selectedProject.workstreams.find((w) => w.id === toWorkstreamId)
+    const fromWs = selectedProject.workstreams.find((w) => w.id === fromWorkstreamId)
+    if (!toWs) return
+
+    setBusyKey(`break-cycle:${fromWorkstreamId}:${toWorkstreamId}`)
+    setError(null)
+    setNotice(null)
+    try {
+      const filteredDeps = toWs.dependsOnWorkstreams.filter(
+        (d) => d !== fromWorkstreamId && d !== fromWs?.agentId,
+      )
+      if (filteredDeps.length === toWs.dependsOnWorkstreams.length) {
+        setNotice(
+          `Krawędź ${fromWs?.agentId ?? fromWorkstreamId} -> ${toWs.agentId} wynika z kontraktu lub otwartego blokera — oznacz wiadomość na magistrali jako obsłużoną.`,
+        )
+        return
+      }
+      await apiRequest(`/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/workstreams`, {
+        method: 'POST',
+        body: {
+          workstreamId: toWs.id,
+          agentId: toWs.agentId,
+          dependsOnWorkstreams: filteredDeps,
+        },
+      })
+      setNotice(`Usunięto zależność ${fromWs?.agentId ?? fromWorkstreamId} -> ${toWs.agentId}, przerywając cykl w grafie.`)
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się przerwać zależności cyklicznej.')
     } finally {
       setBusyKey(null)
     }
@@ -745,7 +1034,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     type="button"
                     onClick={() => setSelectedProjectId(p.id)}
                     className={`w-full text-left p-3.5 space-y-1 transition-colors cursor-pointer ${
-                      active ? 'bg-blue-600/10 border-l-2 border-l-blue-500' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                      active ? 'bg-blue-600/10 ring-1 ring-inset ring-blue-500/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -753,9 +1042,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <span className="text-[10px] font-mono text-slate-500">{MISSION_STATUS_LABEL[p.status]}</span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{p.goal}</p>
-                    <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-mono text-slate-500">
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-mono text-slate-500 tabular-nums">
                       <span>{p.workstreams.length} agentów</span>
                       <span>· {p.contracts.length} kontraktów</span>
+                      {p.dependencyAnalysis?.hasCycles && (
+                        <span className="text-red-600 dark:text-red-400">· cykl zależności</span>
+                      )}
                       {p.overlaps.length > 0 && (
                         <span className="text-amber-600 dark:text-amber-400">· {p.overlaps.length} kolizji ścieżek</span>
                       )}
@@ -861,6 +1153,382 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     </button>
                   </div>
                 )}
+              </section>
+
+              {/* Global Resource Governor Panel */}
+              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Gauge className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        Global Resource Governor — Pamięć Agentów &amp; Budżet Tokenów
+                      </h3>
+                      {selectedGovernorSnapshot && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded border ${PRESSURE_BADGE[selectedGovernorSnapshot.pressureLevel].className}`}
+                        >
+                          <Activity className="w-3 h-3" />
+                          {PRESSURE_BADGE[selectedGovernorSnapshot.pressureLevel].label}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Monitoruje zużycie tokenów i pamięci MCP w czasie rzeczywistym. Gdy obciążenie przekroczy próg rezerwy, automatycznie obniża priorytet lub wstrzymuje zadania niskiego priorytetu, chroniąc krytyczne sesje kooperacyjne.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={selectedProject.resourceBudget.autoThrottleNonCritical}
+                    disabled={busyKey === 'gov-update'}
+                    onClick={() =>
+                      void handleUpdateGovernor({
+                        autoThrottleNonCritical: !selectedProject.resourceBudget.autoThrottleNonCritical,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer shrink-0 ${
+                      selectedProject.resourceBudget.autoThrottleNonCritical
+                        ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300'
+                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    {selectedProject.resourceBudget.autoThrottleNonCritical
+                      ? 'Auto-Governor: AKTYWNY'
+                      : 'Auto-Governor: RĘCZNY'}
+                  </button>
+                </div>
+
+                {selectedGovernorSnapshot && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                    <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                        <span>Zużycie tokenów projektu</span>
+                        <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                          {selectedGovernorSnapshot.tokenUtilizationPct}%
+                        </span>
+                      </div>
+                      <div className="text-sm font-mono tabular-nums font-semibold">
+                        {selectedGovernorSnapshot.totalTokensUsed.toLocaleString('pl-PL')} /{' '}
+                        {selectedGovernorSnapshot.budget.maxTokenBudget.toLocaleString('pl-PL')}
+                      </div>
+                      <div className="h-1.5 w-full rounded bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full transition-all ${
+                            selectedGovernorSnapshot.tokenUtilizationPct >= selectedGovernorSnapshot.triggerThresholdPct
+                              ? 'bg-red-500'
+                              : selectedGovernorSnapshot.tokenUtilizationPct >= 60
+                                ? 'bg-amber-500'
+                                : 'bg-blue-500'
+                          }`}
+                          style={{ width: `${Math.min(100, selectedGovernorSnapshot.tokenUtilizationPct)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                        <span>Pamięć MCP (UTF-8 / wpisy)</span>
+                        <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                          {selectedGovernorSnapshot.memoryBytesUtilizationPct}%
+                        </span>
+                      </div>
+                      <div className="text-sm font-mono tabular-nums font-semibold">
+                        {(selectedGovernorSnapshot.totalMemoryBytes / 1024).toFixed(1)} KB ·{' '}
+                        {selectedGovernorSnapshot.totalMemoryEntries} wpisów
+                      </div>
+                      <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                        Limit: {Math.round(selectedGovernorSnapshot.budget.maxMemoryBytes / 1024)} KB /{' '}
+                        {selectedGovernorSnapshot.budget.maxMemoryEntries} wpisów
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                        <span>Rezerwa Collaborative</span>
+                        <span className="font-mono tabular-nums font-semibold text-blue-600 dark:text-blue-400">
+                          {selectedGovernorSnapshot.budget.reservePctForCollaborative}%
+                        </span>
+                      </div>
+                      <div className="text-sm font-mono tabular-nums font-semibold">
+                        {selectedGovernorSnapshot.reservedCollaborativeTokens.toLocaleString('pl-PL')} tok
+                      </div>
+                      <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                        Chronione: {selectedGovernorSnapshot.activeCollaborativeCount} · Próg:{' '}
+                        {selectedGovernorSnapshot.triggerThresholdPct}%
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                        <span>Aktywne zadania / Dojo</span>
+                        <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                          {selectedGovernorSnapshot.activeDojoRunsCount} aktywnych
+                        </span>
+                      </div>
+                      <div className="text-sm font-mono tabular-nums font-semibold">
+                        {selectedGovernorSnapshot.remainingCapacityTokens.toLocaleString('pl-PL')} tok wolnych
+                      </div>
+                      <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                        Globalnie wstrzymane: {governorReport?.totals.pausedByGovernorCount ?? 0} · Obniżone:{' '}
+                        {governorReport?.totals.throttledWorkstreamsCount ?? 0}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Governor Policy & Budget Controls */}
+                <form
+                  onSubmit={(e) => void handleSaveGovernorBudgetForm(e)}
+                  className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800 items-end"
+                >
+                  <div className="md:col-span-3 space-y-1">
+                    <label htmlFor="gov-throttle-mode" className="block text-[11px] font-medium">
+                      Tryb ochrony pojemności
+                    </label>
+                    <select
+                      id="gov-throttle-mode"
+                      value={selectedProject.resourceBudget.throttleMode}
+                      disabled={busyKey === 'gov-update'}
+                      onChange={(e) =>
+                        void handleUpdateGovernor({ throttleMode: e.target.value as GovernorThrottleMode })
+                      }
+                      className="w-full px-2.5 py-1.5 text-xs rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    >
+                      <option value="lower_priority_first">Obniżaj priorytet najpierw (normal → low → pause)</option>
+                      <option value="pause_immediately">Wstrzymuj natychmiast (pause_immediately)</option>
+                    </select>
+                  </div>
+                  <div className="md:col-span-2 space-y-1">
+                    <label htmlFor="gov-max-tokens" className="block text-[11px] font-medium">
+                      Budżet tokenów
+                    </label>
+                    <input
+                      id="gov-max-tokens"
+                      type="number"
+                      min={1000}
+                      step={1000}
+                      value={govMaxTokens}
+                      onChange={(e) => setGovMaxTokens(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    />
+                  </div>
+                  <div className="md:col-span-2 space-y-1">
+                    <label htmlFor="gov-max-mem" className="block text-[11px] font-medium">
+                      Limit pamięci (KB)
+                    </label>
+                    <input
+                      id="gov-max-mem"
+                      type="number"
+                      min={1}
+                      value={govMaxMemKb}
+                      onChange={(e) => setGovMaxMemKb(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    />
+                  </div>
+                  <div className="md:col-span-2 space-y-1">
+                    <label htmlFor="gov-reserve-pct" className="block text-[11px] font-medium">
+                      Rezerwa Collab (%)
+                    </label>
+                    <input
+                      id="gov-reserve-pct"
+                      type="number"
+                      min={5}
+                      max={80}
+                      value={govReservePct}
+                      onChange={(e) => setGovReservePct(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    />
+                  </div>
+                  <div className="md:col-span-3 flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="submit"
+                      disabled={busyKey === 'gov-update'}
+                      className="px-2.5 py-1.5 text-xs font-medium rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    >
+                      Zapisz limity
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyKey === 'gov-enforce'}
+                      onClick={() => void handleEnforceGovernor()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded bg-amber-600 hover:bg-amber-500 text-white disabled:opacity-50 cursor-pointer"
+                    >
+                      <PauseCircle className="w-3.5 h-3.5" />
+                      Egzekwuj teraz
+                    </button>
+                    {selectedProject.workstreams.some((w) => w.governorAction !== 'none') && (
+                      <button
+                        type="button"
+                        disabled={busyKey === 'gov-restore'}
+                        onClick={() => void handleRestoreGovernor()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Przywróć
+                      </button>
+                    )}
+                  </div>
+                </form>
+
+                {/* Per-workstream real-time telemetry table */}
+                {selectedGovernorSnapshot && selectedGovernorSnapshot.workstreams.length > 0 && (
+                  <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-md">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-slate-50 dark:bg-[#0B0F17] text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                        <tr>
+                          <th className="py-2 px-3 font-medium">Agent / Workstream</th>
+                          <th className="py-2 px-3 font-medium">Priorytet</th>
+                          <th className="py-2 px-3 font-medium">Typ przepływu</th>
+                          <th className="py-2 px-3 font-medium text-right">Tokeny</th>
+                          <th className="py-2 px-3 font-medium text-right">Pamięć MCP</th>
+                          <th className="py-2 px-3 font-medium">Stan Governor</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                        {selectedGovernorSnapshot.workstreams.map((item) => {
+                          const wsObj = selectedProject.workstreams.find((w) => w.id === item.workstreamId)
+                          return (
+                            <tr key={item.workstreamId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                              <td className="py-2 px-3">
+                                <div className="font-medium">{item.agentName}</div>
+                                <div className="text-[11px] font-mono text-slate-500">
+                                  @{item.agentId} · {STATUS_LABEL[item.status]}
+                                </div>
+                              </td>
+                              <td className="py-2 px-3">
+                                {wsObj ? (
+                                  <select
+                                    aria-label={`Priorytet dla ${item.agentId}`}
+                                    value={wsObj.priority}
+                                    disabled={busyKey === `ws-prio:${wsObj.id}`}
+                                    onChange={(e) =>
+                                      void handleWorkstreamPriorityChange(wsObj, e.target.value as WorkstreamPriority)
+                                    }
+                                    className="px-2 py-1 text-[11px] rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 cursor-pointer"
+                                  >
+                                    {Object.entries(PRIORITY_LABEL).map(([val, lbl]) => (
+                                      <option key={val} value={val}>
+                                        {lbl}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  PRIORITY_LABEL[item.priority]
+                                )}
+                              </td>
+                              <td className="py-2 px-3">
+                                {wsObj ? (
+                                  <button
+                                    type="button"
+                                    disabled={busyKey === `ws-collab:${wsObj.id}`}
+                                    onClick={() => void handleToggleWorkstreamCollab(wsObj)}
+                                    className={`px-2 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+                                      wsObj.isCollaborativeWorkflow
+                                        ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300'
+                                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    {wsObj.isCollaborativeWorkflow ? 'Chroniony Collab' : 'Standardowy'}
+                                  </button>
+                                ) : null}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums">
+                                {item.tokensUsed.toLocaleString('pl-PL')}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums">
+                                <div>
+                                  {(item.memoryBytes / 1024).toFixed(1)} KB ({item.memoryEntries})
+                                </div>
+                                {item.largestMemoryKey && (
+                                  <div className="text-[10px] text-slate-500 max-w-[180px] ml-auto truncate" title={item.largestMemoryKey}>
+                                    {item.largestMemoryKey}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-[11px]">
+                                {item.governorAction === 'paused_by_governor' ? (
+                                  <span className="text-red-600 dark:text-red-400 font-medium">
+                                    Wstrzymany przez Governor
+                                  </span>
+                                ) : item.governorAction === 'throttled_low_priority' ? (
+                                  <span className="text-amber-600 dark:text-amber-400 font-medium">
+                                    Obniżony priorytet (low)
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-500">Pełna pojemność</span>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {selectedGovernorSnapshot && selectedGovernorSnapshot.recentEvents.length > 0 && (
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
+                      Ostatnie zdarzenia Global Resource Governor:
+                    </span>
+                    <div className="space-y-1 max-h-28 overflow-y-auto">
+                      {selectedGovernorSnapshot.recentEvents.slice(0, 5).map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="text-[11px] font-mono text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-[#0B0F17] px-2.5 py-1 rounded border border-slate-200 dark:border-slate-800"
+                        >
+                          <span className="truncate max-w-2xl" title={ev.reason}>
+                            [{ev.action}] {ev.targetAgentId ? `@${ev.targetAgentId} · ` : ''}
+                            {ev.reason}
+                          </span>
+                          <span className="text-slate-500 tabular-nums shrink-0">{formatTimestamp(ev.ts)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Agent Dependency Graph Visualization */}
+              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <GitBranch className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        Agent Dependency Graph — Zależności, Cykle i Wąskie Gardła
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Wizualizuje jawne zależności pomiędzy workstreamami, przepływy kontraktów interfejsów oraz aktywne blokery. Automatycznie wykrywa cykle grożące zakleszczeniem oraz wąskie gardła wstrzymujące inne zadania.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-slate-500">
+                    <span>Ścieżka krytyczna: {selectedProject.dependencyAnalysis.criticalPathIds.length} etapów</span>
+                    <span>· Wąskie gardła: {selectedProject.dependencyAnalysis.bottlenecks.length}</span>
+                    <span
+                      className={
+                        selectedProject.dependencyAnalysis.hasCycles
+                          ? 'text-red-600 dark:text-red-400 font-semibold'
+                          : 'text-emerald-600 dark:text-emerald-400'
+                      }
+                    >
+                      · {selectedProject.dependencyAnalysis.hasCycles ? 'WYKRYTO CYKL' : 'Acykliczny DAG'}
+                    </span>
+                  </div>
+                </div>
+
+                <AgentDependencyGraph
+                  project={selectedProject}
+                  resourceUsageByWsId={resourceUsageByWsId}
+                  busyKey={busyKey}
+                  onToggleDependency={handleToggleDependency}
+                  onBreakCycleEdge={handleBreakCycleEdge}
+                  onOpenWorkstreamEdit={openEditWorkstreamForm}
+                />
               </section>
 
               {/* Agent Workstreams Matrix */}
@@ -1002,6 +1670,68 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       </div>
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+                      <div className="space-y-1">
+                        <label htmlFor="ws-priority" className="block text-[11px] font-medium">
+                          Priorytet Global Resource Governor
+                        </label>
+                        <select
+                          id="ws-priority"
+                          value={wsPriority}
+                          onChange={(e) => setWsPriority(e.target.value as WorkstreamPriority)}
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                        >
+                          <option value="critical">Krytyczny (nie wstrzymywany)</option>
+                          <option value="high">Wysoki</option>
+                          <option value="normal">Normalny</option>
+                          <option value="low">Niski (pierwszy do wstrzymania)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1 pt-5">
+                        <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={wsCollab}
+                            onChange={(e) => setWsCollab(e.target.checked)}
+                          />
+                          <span>Chroniony workflow kooperacyjny (Collaborative)</span>
+                        </label>
+                      </div>
+                      <div className="space-y-1">
+                        <span className="block text-[11px] font-medium">Zależy od workstreamów (upstream)</span>
+                        {selectedProject.workstreams.filter((w) => w.id !== editingWsId).length === 0 ? (
+                          <p className="text-[11px] text-slate-500">Brak innych workstreamów w projekcie.</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {selectedProject.workstreams
+                              .filter((w) => w.id !== editingWsId)
+                              .map((peer) => {
+                                const checked = wsDeps.includes(peer.id) || wsDeps.includes(peer.agentId)
+                                return (
+                                  <label
+                                    key={peer.id}
+                                    className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] cursor-pointer"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setWsDeps((prev) => Array.from(new Set([...prev, peer.id])))
+                                        } else {
+                                          setWsDeps((prev) => prev.filter((d) => d !== peer.id && d !== peer.agentId))
+                                        }
+                                      }}
+                                    />
+                                    <span>@{peer.agentId}</span>
+                                  </label>
+                                )
+                              })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
                     <button
                       type="submit"
                       disabled={busyKey === 'save-ws'}
@@ -1013,7 +1743,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {selectedProject.workstreams.map((ws) => (
+                  {selectedProject.workstreams.map((ws) => {
+                    const usage = resourceUsageByWsId[ws.id]
+                    return (
                     <article
                       key={ws.id}
                       className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] p-4 flex flex-col justify-between gap-3"
@@ -1025,7 +1757,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               <span className="text-xs font-semibold truncate">{ws.agentName}</span>
                               <span className="text-[11px] font-mono text-slate-500">@{ws.agentId}</span>
                             </div>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">{ws.role}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {ws.role} · priorytet: {PRIORITY_LABEL[ws.priority]}
+                              {ws.isCollaborativeWorkflow ? ' · Chroniony Collab' : ''}
+                            </p>
                           </div>
 
                           <select
@@ -1042,6 +1777,25 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             ))}
                           </select>
                         </div>
+
+                        {ws.governorAction !== 'none' && (
+                          <div className="p-2 rounded border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                            <Cpu className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {ws.governorNote ??
+                                (ws.governorAction === 'paused_by_governor'
+                                  ? 'Wstrzymany przez Global Resource Governor.'
+                                  : 'Priorytet obniżony przez Global Resource Governor.')}
+                            </span>
+                          </div>
+                        )}
+
+                        {usage && (
+                          <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                            Zasoby: {usage.tokensUsed.toLocaleString('pl-PL')} tok ·{' '}
+                            {(usage.memoryBytes / 1024).toFixed(1)} KB ({usage.memoryEntries} wpisów pamięci)
+                          </div>
+                        )}
 
                         <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{ws.goal}</p>
 
@@ -1160,7 +1914,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
                       </div>
                     </article>
-                  ))}
+                    )
+                  })}
                 </div>
               </section>
 

@@ -67,7 +67,7 @@ Platforma łączy trzy ścieżki dostępu na jednym wspólnym, atomowym magazyni
 
 1. **Przegląd (`OverviewView`)** — metryki środowiska w czasie rzeczywistym, aktywne procesy, oczekujące wnioski o zatwierdzenie, otwarte zadania i gotowe snippety podłączenia MCP.
 2. **Poligon i Runner (`DojoRunsView`)** — uruchamianie jednoagentowych zadań z przypiętą wersją skilla (`v1`, `v2`…), wyborem grup narzędzi MCP, limitem kroków i budżetem tokenów, ochroną przed duplikatami (`idempotencyKey`), banerem automatycznych punktów kontrolnych Ed25519 oraz bezpośrednim Testerem Narzędzi MCP.
-3. **Orkiestrator Projektów & Blokady Zapisu MCP (`ProjectOrchestratorView`)** — podział misji projektowej na równoległe workstreamy różnych agentów z wyłącznymi wzorcami ścieżek zapisu (`ownedPaths`) i czytelną izolacją (`readOnlyPaths`), automatycznym wykrywaniem i rozwiązywaniem kolizji ścieżek (`Auto-izoluj ścieżki`), egzekwowaniem blokad zapisu w runtime MCP (`COLLISION_PREVENTED`), rejestrem wspólnych kontraktów API/typów zapisywanych w `MemoryStore`, magistralą handoffów/próśb o dostęp oraz generowaniem gotowych briefów dla klientów zewnętrznych (Cursor/Claude/CLI) i bezpośrednim uruchamianiem powiązanych sesji w Poligonie Dojo.
+3. **Orkiestrator Projektów, Global Resource Governor & Graf Zależności (`ProjectOrchestratorView`)** — podział misji projektowej na równoległe workstreamy różnych agentów z wyłącznymi wzorcami ścieżek zapisu (`ownedPaths`) i czytelną izolacją (`readOnlyPaths`), automatycznym wykrywaniem i rozwiązywaniem kolizji ścieżek (`Auto-izoluj ścieżki`), egzekwowaniem blokad zapisu w runtime MCP (`COLLISION_PREVENTED`), modułem **Global Resource Governor** monitorującym zużycie pamięci MCP i tokenów per projekt (z przełącznikiem automatycznego obniżania priorytetu lub wstrzymywania mniej krytycznych zadań dla ochrony sesji kooperacyjnych), interaktywną wizualizacją **Agent Dependency Graph (D3.js)** wykrywającą cykle i wąskie gardła z jednokolikowym przerywaniem zakleszczeń, rejestrem wspólnych kontraktów zapisywanych w `MemoryStore`, magistralą handoffów oraz bezpośrednim uruchamianiem powiązanych sesji w Poligonie Dojo.
 4. **Agent Profiler i Estymator Kosztów (`AgentProfiler`)**:
    - wykrywanie duplikatów wywołań z identycznymi argumentami, pętli błędów (`retry_loop`), wąskich gardeł latencji oraz powtarzalnych n-gramów wywołań narzędzi między sesjami;
    - jednoklikowe wydzielanie powtarzalnych sekwencji do nowego lub zrefaktoryzowanego pliku `SKILL.md` z automatycznym powiązaniem w Grafie Pamięci;
@@ -107,7 +107,7 @@ Serwer rejestruje kompletny zestaw narzędzi MCP pogrupowanych domenowo:
 
 | Grupa | Przykładowe narzędzia | Przeznaczenie |
 | :--- | :--- | :--- |
-| `orchestrator` | `orchestrator_sync`, `orchestrator_claim_paths`, `orchestrator_publish_contract`, `orchestrator_handoff`, `orchestrator_checkpoint_workstream`, `orchestrator_status` | Koordynacja projektów wieloagentowych, rezerwacja wyłącznych ścieżek zapisu, kontrakty i handoffy |
+| `orchestrator` | `orchestrator_sync`, `orchestrator_claim_paths`, `orchestrator_publish_contract`, `orchestrator_handoff`, `orchestrator_checkpoint_workstream`, `orchestrator_status`, `orchestrator_resource_status` | Koordynacja projektów wieloagentowych, rezerwacja wyłącznych ścieżek zapisu, kontrakty, handoffy i monitoring zasobów/zależności |
 | `environment` | `env_overview`, `env_manual`, `profiler_analyze`, `profiler_estimate_cost` | Mapa środowiska, instrukcja operacyjna, profilowanie redundancji i estymacja kosztów |
 | `evolution` | `policy_list`, `policy_simulate`, `snapshot_create`, `snapshot_verify`, `snapshot_restore`, `trace_optimize_prompt`, `memory_cross_pollinate`, `reflection_list`, `eval_list` | Polityki bezpieczeństwa, What-If, Auto-Snapshoty Ed25519, optymalizacja promptów ze śladów, Memory Fusion, refleksje i ewaluacje |
 | `memory` | `memory_set`, `memory_get`, `memory_list`, `memory_search`, `memory_delete` | Trwała pamięć klucz-wartość z tagami, autorstwem i wyszukiwaniem |
@@ -264,7 +264,7 @@ Wszystkie endpointy administracyjne i operacyjne (poza `/api/health`, `/api/auth
   - `POST /api/events/ticket` + `GET /api/events?ticket=...` (jednorazowy bilet SSE o krótkim czasie życia)
 - **Poligon AI, Orkiestrator Projektów, Batch Runner i Współpraca Agentów**:
   - `GET /api/runs`, `POST /api/runs`, `GET /api/runs/:id`, `POST /api/runs/:id/cancel`
-  - `GET /api/orchestrator/projects`, `POST /api/orchestrator/projects`, `PATCH /api/orchestrator/projects/:id`, `DELETE /api/orchestrator/projects/:id`, `POST /api/orchestrator/projects/:id/workstreams`, `POST /api/orchestrator/projects/:id/auto-partition`, `POST /api/orchestrator/projects/:id/contracts`, `POST /api/orchestrator/projects/:id/messages`, `POST /api/orchestrator/projects/:id/messages/:msgId/resolve`, `POST /api/orchestrator/projects/:id/workstreams/:wsId/launch-dojo`
+  - `GET /api/orchestrator/projects`, `POST /api/orchestrator/projects`, `PATCH /api/orchestrator/projects/:id`, `DELETE /api/orchestrator/projects/:id`, `POST /api/orchestrator/projects/:id/workstreams`, `POST /api/orchestrator/projects/:id/auto-partition`, `POST /api/orchestrator/projects/:id/contracts`, `POST /api/orchestrator/projects/:id/messages`, `POST /api/orchestrator/projects/:id/messages/:msgId/resolve`, `POST /api/orchestrator/projects/:id/workstreams/:wsId/launch-dojo`, `GET /api/orchestrator/governor`, `PATCH /api/orchestrator/projects/:id/governor`, `POST /api/orchestrator/projects/:id/governor/enforce`, `POST /api/orchestrator/projects/:id/governor/restore`
   - `GET /api/batches`, `POST /api/batches`, `GET /api/batches/:id`, `POST /api/batches/:id/cancel`
   - `GET /api/collaborations`, `POST /api/collaborations`, `GET /api/collaborations/:id`, `POST /api/collaborations/:id/message`, `POST /api/collaborations/:id/cancel`
 - **Profilowanie, Koszty, Sesje Treningowe, Monitor Latencji, Mapa Ciepła, Oś Czasu, Snapshoty i Zdrowie Agentów**:
@@ -303,10 +303,12 @@ mcp-aio/
 │   ├── types.ts                       # Kontrakty TypeScript współdzielone przez UI i warstwę API
 │   ├── components/
 │   │   ├── AuthGate.tsx               # Logowanie i inicjalizacja hasła operatora
-│   │   └── AgentProfiler.tsx          # Profiler wzorców wykonania + nakładka Estymatora Kosztów
-│   ├── views/                         # Widoki domenowe (Poligon, Memory Fusion D3, Timeline/Dojo Replay, Sesje Treningowe, Sandboxy itd.)
+│   │   ├── AgentProfiler.tsx          # Profiler wzorców wykonania + nakładka Estymatora Kosztów
+│   │   └── AgentDependencyGraph.tsx   # Interaktywny graf zależności D3.js z detekcją cykli i wąskich gardeł
+│   ├── views/                         # Widoki domenowe (Orkiestrator + Governor, Poligon, Memory Fusion D3, Timeline/Dojo Replay itd.)
 │   └── server/
 │       ├── ai-engine.ts               # AgentRunnerManager, ewaluator asercji, refleksje i hub SSE
+│       ├── resource-governor.ts       # Global Resource Governor (monitoring pamięci/tokenów i throttling zadań)
 │       ├── training-sessions.ts       # Magazyn i korelator punktów kontrolnych skill-evolution-checkpoints
 │       ├── latency-monitor.ts         # Telemetria przepustowości tok/s, TTFT i latencji p50/p95 endpointów AI
 │       ├── memory-fusion.ts           # Silnik wieloagentowych przestrzeni pamięci D3.js i cross-pollination

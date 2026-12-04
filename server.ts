@@ -57,6 +57,7 @@ import { buildAgentTimelineDetail, DojoReplayStore, listTimelineSessions } from 
 import { MemoryFusionStore } from './src/server/memory-fusion.js'
 import { TracePromptOptimizerStore } from './src/server/trace-prompt-optimizer.js'
 import { TrainingSessionStore } from './src/server/training-sessions.js'
+import { GlobalResourceGovernorService } from './src/server/resource-governor.js'
 import { ALL_AUTO_MILESTONES } from './agent-env-mcp-server/src/store/snapshots.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -122,6 +123,10 @@ export async function createMcpAioApp(
   await memoryFusionStore.init(stores)
   const tracePromptOptimizer = new TracePromptOptimizerStore(stores.config.home)
   await tracePromptOptimizer.init()
+  const resourceGovernor = new GlobalResourceGovernorService(stores, collabStore, (runId) => runner.requestCancel(runId))
+  runner.setGovernorGuard((runId, sessionId, stepIndex) =>
+    resourceGovernor.checkRunExecutionAllowance(runId, sessionId, stepIndex),
+  )
 
   const operatorAuthFile = join(stores.config.home, 'operator-auth.json')
   const authLockDir = join(stores.config.home, '.locks')
@@ -3922,18 +3927,31 @@ export async function createMcpAioApp(
       agentName: z.string().trim().min(1).max(120),
       role: z.string().trim().min(1).max(160),
       goal: z.string().trim().min(1).max(2000),
+      priority: z.enum(['critical', 'high', 'normal', 'low']).optional(),
+      isCollaborativeWorkflow: z.boolean().optional(),
       ownedPaths: z.array(z.string().max(260)).max(32).optional(),
       readOnlyPaths: z.array(z.string().max(260)).max(32).optional(),
       dependsOnWorkstreams: z.array(z.string().max(80)).max(16).optional(),
       skillSlug: z.string().max(120).nullable().optional(),
       allowedToolGroups: z.array(z.string().max(40)).max(32).optional(),
     })
+    const budgetInputSchema = z
+      .object({
+        maxTokenBudget: z.number().int().min(1000).max(2_000_000).optional(),
+        maxMemoryBytes: z.number().int().min(1024).max(50 * 1024 * 1024).optional(),
+        maxMemoryEntries: z.number().int().min(5).max(5000).optional(),
+        reservePctForCollaborative: z.number().int().min(5).max(80).optional(),
+        autoThrottleNonCritical: z.boolean().optional(),
+        throttleMode: z.enum(['lower_priority_first', 'pause_immediately']).optional(),
+      })
+      .optional()
     const schema = z.object({
       name: z.string().trim().min(2).max(160),
       goal: z.string().trim().min(4).max(3000),
       repoRoot: z.string().max(260).optional(),
       status: z.enum(['planning', 'active', 'paused', 'completed']).optional(),
       autoEnforceLeases: z.boolean().optional(),
+      resourceBudget: budgetInputSchema,
       workstreams: z.array(workstreamInputSchema).max(16).optional(),
     })
     const parsed = schema.safeParse(req.body ?? {})
@@ -4001,6 +4019,10 @@ export async function createMcpAioApp(
       role: z.string().trim().max(160).optional(),
       goal: z.string().trim().max(2000).optional(),
       status: z.enum(['idle', 'running', 'awaiting_handoff', 'paused', 'blocked', 'done']).optional(),
+      priority: z.enum(['critical', 'high', 'normal', 'low']).optional(),
+      isCollaborativeWorkflow: z.boolean().optional(),
+      governorAction: z.enum(['none', 'throttled_low_priority', 'paused_by_governor']).optional(),
+      governorNote: z.string().max(500).nullable().optional(),
       ownedPaths: z.array(z.string().max(260)).max(32).optional(),
       readOnlyPaths: z.array(z.string().max(260)).max(32).optional(),
       dependsOnWorkstreams: z.array(z.string().max(80)).max(16).optional(),
@@ -4249,6 +4271,103 @@ export async function createMcpAioApp(
     }
   })
 
+  // Global Resource Governor endpoints
+  app.get('/api/orchestrator/governor', requireScope('traces:read'), async (req, res) => {
+    try {
+      const projectId = typeof req.query.projectId === 'string' && req.query.projectId.trim() ? req.query.projectId.trim() : undefined
+      const report = await resourceGovernor.computeReport(projectId)
+      sendRedactedJson(res, 200, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.patch('/api/orchestrator/projects/:id/governor', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      maxTokenBudget: z.number().int().min(1000).max(2_000_000).optional(),
+      maxMemoryBytes: z.number().int().min(1024).max(50 * 1024 * 1024).optional(),
+      maxMemoryEntries: z.number().int().min(5).max(5000).optional(),
+      reservePctForCollaborative: z.number().int().min(5).max(80).optional(),
+      autoThrottleNonCritical: z.boolean().optional(),
+      throttleMode: z.enum(['lower_priority_first', 'pause_immediately']).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry Global Resource Governor.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const preReport = await resourceGovernor.computeReport(req.params.id!)
+      const preSnap = preReport.projects[0]
+      const updated = await stores.orchestrator.updateResourceBudget(
+        req.params.id!,
+        parsed.data,
+        caller.label,
+        preSnap?.totalTokensUsed ?? 0,
+        preSnap?.totalMemoryBytes ?? 0,
+      )
+      if (!updated) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
+        return
+      }
+      const enforced = await resourceGovernor.enforceProjectGovernor(updated.id)
+      hub.publish('orchestrator_updated', { action: 'governor_updated', projectId: updated.id })
+      sendRedactedJson(res, 200, {
+        project: enforced?.project ?? updated,
+        snapshot: enforced?.snapshot ?? null,
+        actionsTaken: enforced?.actionsTaken ?? [],
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/orchestrator/projects/:id/governor/enforce', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      force: z.boolean().optional().default(true),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    try {
+      const enforced = await resourceGovernor.enforceProjectGovernor(req.params.id!, {
+        force: parsed.success ? parsed.data.force : true,
+      })
+      if (!enforced) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
+        return
+      }
+      hub.publish('orchestrator_updated', { action: 'governor_enforced', projectId: enforced.project.id })
+      sendRedactedJson(res, 200, enforced)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/orchestrator/projects/:id/governor/restore', requireScope('admin'), async (req, res) => {
+    try {
+      const preReport = await resourceGovernor.computeReport(req.params.id!)
+      const preSnap = preReport.projects[0]
+      const restored = await stores.orchestrator.restoreGovernorPausedWorkstreams(
+        req.params.id!,
+        preSnap?.totalTokensUsed ?? 0,
+        preSnap?.totalMemoryBytes ?? 0,
+      )
+      if (!restored.project) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono projektu ${req.params.id}.` })
+        return
+      }
+      const postReport = await resourceGovernor.computeReport(req.params.id!)
+      hub.publish('orchestrator_updated', { action: 'governor_restored', projectId: restored.project.id })
+      sendRedactedJson(res, 200, {
+        project: restored.project,
+        restoredCount: restored.restoredCount,
+        snapshot: postReport.projects[0] ?? null,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'Nieznany endpoint API.' })
   })
@@ -4274,6 +4393,7 @@ export async function createMcpAioApp(
     dojoReplayStore,
     memoryFusionStore,
     tracePromptOptimizer,
+    resourceGovernor,
     hub,
     stopBackground,
   }
