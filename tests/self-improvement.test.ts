@@ -3352,6 +3352,197 @@ async function runTests(): Promise<void> {
             next: ['Continuous monitoring of skill-evolution-checkpoints'],
           })
         }
+
+        // 11l-7. Dojo Replay (Timeline Fork & Simulation), Memory Fusion (Cross-Pollination D3), and Trace Prompt Auto-Optimizer
+        {
+          // A. Trace Prompt Optimizer overview + optimization + PromptStore template save
+          const optReportRes = await fetch(`${base}/api/traces/prompt-optimizer`, { headers: authHeaders })
+          assert.equal(optReportRes.status, 200)
+          const optReportBody = (await optReportRes.json()) as {
+            telemetrySummary: { totalTraceEvents: number; totalToolCalls: number; duplicateCallsDetected: number }
+            learnedDirectives: Array<{ id: string; estimatedTokenSavingsPerRun: number }>
+          }
+          assert.ok(optReportBody.telemetrySummary.totalTraceEvents >= 1)
+          assert.ok(optReportBody.learnedDirectives.length >= 6)
+
+          const optExecRes = await fetch(`${base}/api/traces/prompt-optimizer/optimize`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              prompt:
+                'Sprawdź pliki workspace, przetestuj pamięć grafu oraz zweryfikuj regresje w izolowanym sandboxie.',
+              maxSteps: 9,
+              includeMemoryHints: true,
+              saveAsTemplateSlug: 'trace-optimized-audit',
+            }),
+          })
+          assert.equal(optExecRes.status, 200)
+          const optExecBody = (await optExecRes.json()) as {
+            optimization: {
+              id: string
+              optimizedPrompt: string
+              recommendedMaxSteps: number
+              recommendedToolGroups: string[]
+              tokenSavingsPct: number
+              speedupPct: number
+              savedToTemplateSlug: string | null
+            }
+            appliedDirectives: Array<{ id: string }>
+          }
+          assert.ok(optExecBody.optimization.id.startsWith('popt_'))
+          assert.ok(optExecBody.optimization.tokenSavingsPct > 0)
+          assert.ok(optExecBody.optimization.speedupPct > 0)
+          assert.ok(optExecBody.optimization.recommendedMaxSteps <= 5)
+          assert.ok(optExecBody.optimization.optimizedPrompt.includes('knowledge_context'))
+          assert.equal(optExecBody.optimization.savedToTemplateSlug, 'trace-optimized-audit')
+          assert.ok(optExecBody.appliedDirectives.length >= 4)
+
+          const savedPromptTemplate = await stores.prompts.get('trace-optimized-audit')
+          assert.ok(savedPromptTemplate && savedPromptTemplate.category === 'trace-optimized')
+
+          // B. Memory Fusion D3 graph, manual cross-pollination, and auto-fusion
+          const mfGraphRes = await fetch(`${base}/api/memory-fusion/graph`, { headers: authHeaders })
+          assert.equal(mfGraphRes.status, 200)
+          const mfGraphBody = (await mfGraphRes.json()) as {
+            totals: { namespacesCount: number; totalMemoryNodes: number; crossNamespaceBridgesCount: number }
+            namespaces: Array<{ id: string; color: string }>
+            nodes: Array<{ id: string; key: string; namespace: string; tags: string[] }>
+            fusionHistory: Array<{ id: string }>
+          }
+          assert.ok(mfGraphBody.totals.namespacesCount >= 4)
+          assert.ok(mfGraphBody.totals.totalMemoryNodes >= 4)
+          assert.ok(mfGraphBody.nodes.every((n) => Array.isArray(n.tags)))
+          assert.ok(mfGraphBody.fusionHistory.length >= 1)
+
+          const crossRes = await fetch(`${base}/api/memory-fusion/cross-pollinate`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              sourceKey: 'architect/contracts/unified-stores-boundary',
+              targetNamespace: 'dojo-runner',
+              fusionMode: 'clone_and_link',
+              customNote: 'Wymuszaj przejście przez PolicyStore w każdej symulacji Dojo.',
+              additionalTags: ['test-pollinated'],
+            }),
+          })
+          assert.equal(crossRes.status, 201)
+          const crossBody = (await crossRes.json()) as {
+            event: { id: string; sourceNamespace: string; targetNamespace: string; graphEdgeId: string }
+            targetMemoryKey: string
+            overview: { totals: { totalCrossPollinationsCount: number } }
+          }
+          assert.equal(crossBody.event.sourceNamespace, 'architect')
+          assert.equal(crossBody.event.targetNamespace, 'dojo-runner')
+          assert.equal(crossBody.targetMemoryKey, 'dojo-runner/cross-pollinated/contracts-unified-stores-boundary')
+          assert.ok(crossBody.overview.totals.totalCrossPollinationsCount >= 2)
+
+          const pollinatedMem = await stores.memory.get(crossBody.targetMemoryKey)
+          assert.ok(pollinatedMem && pollinatedMem.tags.includes('cross-pollinated'))
+          const allEdges = await stores.graph.listEdges()
+          assert.ok(allEdges.some((e) => e.id === crossBody.event.graphEdgeId))
+
+          const autoFuseRes = await fetch(`${base}/api/memory-fusion/auto-fuse`, {
+            method: 'POST',
+            headers: authHeaders,
+          })
+          assert.equal(autoFuseRes.status, 200)
+          const autoFuseBody = (await autoFuseRes.json()) as { fusedCount: number }
+          assert.ok(autoFuseBody.fusedCount >= 1)
+
+          // C. Dojo Replay: fork historical timeline session at frame 0, tweak params, run sandbox_vm_eval, compare outcomes
+          const tlListRes = await fetch(`${base}/api/timeline/sessions`, { headers: authHeaders })
+          assert.equal(tlListRes.status, 200)
+          const tlListBody = (await tlListRes.json()) as { sessions: Array<{ sessionId: string }> }
+          const sourceTimelineId = tlListBody.sessions[0]?.sessionId ?? 'sess-self-dogfood-audit'
+
+          const replayRes = await fetch(
+            `${base}/api/timeline/sessions/${encodeURIComponent(sourceTimelineId)}/replay`,
+            {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                forkFrameIndex: 0,
+                branchTitle: 'Replay: mcp-self-evolution-protocol v1 + maxSteps 4',
+                modifiedPrompt: 'Przeprowadź szybki audyt i walidację w sandbox_vm_eval.',
+                injectedContext: 'Wstrzyknięty fakt z Memory Fusion: używaj knowledge_context.',
+                skillSlug: 'mcp-self-evolution-protocol',
+                skillVersion: 'v1',
+                allowedToolGroups: ['memory', 'skills', 'sandbox', 'evolution'],
+                maxSteps: 4,
+                maxTokenBudget: 9500,
+                autoOptimizePrompt: true,
+              }),
+            },
+          )
+          assert.equal(replayRes.status, 201)
+          const replayBody = (await replayRes.json()) as {
+            fork: {
+              id: string
+              parentSessionId: string
+              replaySessionId: string
+              replayBranchOutcome: { status: string; simulatedStepsCount: number; errorsCount: number }
+              comparison: { outcomeChanged: boolean; statusTransition: string }
+              simulatedSteps: Array<{ tool: string | null; status: string }>
+            }
+          }
+          assert.ok(replayBody.fork.id.startsWith('replay_'))
+          assert.equal(replayBody.fork.replayBranchOutcome.status, 'succeeded')
+          assert.ok(replayBody.fork.replayBranchOutcome.simulatedStepsCount >= 4)
+          assert.ok(replayBody.fork.simulatedSteps.some((s) => s.tool === 'knowledge_context'))
+          assert.ok(replayBody.fork.simulatedSteps.some((s) => s.tool === 'sandbox_vm_eval' && s.status === 'ok'))
+          assert.equal(replayBody.fork.comparison.outcomeChanged, true)
+
+          const replayTraces = await stores.traces.read({ sessionId: replayBody.fork.replaySessionId, limit: 20 })
+          assert.ok(replayTraces.some((t) => t.tool === 'sandbox_vm_eval'))
+
+          const sessionReplaysRes = await fetch(
+            `${base}/api/timeline/sessions/${encodeURIComponent(replayBody.fork.parentSessionId)}/replays`,
+            { headers: authHeaders },
+          )
+          assert.equal(sessionReplaysRes.status, 200)
+          const sessionReplaysBody = (await sessionReplaysRes.json()) as { forks: Array<{ id: string }> }
+          assert.ok(sessionReplaysBody.forks.some((f) => f.id === replayBody.fork.id))
+
+          // D. Verify new MCP tools trace_optimize_prompt and memory_cross_pollinate via /api/tools/invoke
+          const invokeMcp = async (tool: string, args: Record<string, unknown>) => {
+            const r = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({ tool, args }),
+            })
+            assert.equal(r.status, 200, `MCP invoke ${tool} failed status`)
+            const body = (await r.json()) as { isError: boolean; output: string }
+            assert.equal(body.isError, false, `MCP invoke ${tool} returned error: ${body.output}`)
+            return body.output
+          }
+
+          const mcpOptOut = await invokeMcp('trace_optimize_prompt', {
+            prompt: 'Zoptymalizuj zapytania o graf wiedzy i testy sandboxowe.',
+            maxSteps: 5,
+          })
+          const parsedMcpOpt = JSON.parse(mcpOptOut) as {
+            status: string
+            tracesAnalyzed: number
+            optimizedPrompt: string
+          }
+          assert.equal(parsedMcpOpt.status, 'optimized')
+          assert.ok(parsedMcpOpt.tracesAnalyzed >= 1)
+          assert.ok(parsedMcpOpt.optimizedPrompt.includes('knowledge_context'))
+
+          const mcpFuseOut = await invokeMcp('memory_cross_pollinate', {
+            sourceKey: 'dojo-runner/benchmarks/token-budget-convergence',
+            targetNamespace: 'architect',
+            note: 'Uwzględnij limit maxSteps <= 5 przy projektowaniu nowych schematów agentów.',
+          })
+          const parsedMcpFuse = JSON.parse(mcpFuseOut) as {
+            status: string
+            targetKey: string
+            graphEdgeId: string
+          }
+          assert.equal(parsedMcpFuse.status, 'cross_pollinated')
+          assert.ok(parsedMcpFuse.targetKey.startsWith('architect/cross-pollinated/'))
+          assert.ok(parsedMcpFuse.graphEdgeId.length > 0)
+        }
       } finally {
         await stopBackground()
         srv.closeAllConnections?.()

@@ -53,7 +53,9 @@ import { buildPerformanceHeatmapReport } from './src/server/performance-heatmap.
 import { InferenceLatencyMonitorStore } from './src/server/latency-monitor.js'
 import { seedInitialWorkspaceIfEmpty } from './src/server/seed.js'
 import { reindexAllSkillVectors, semanticSearchSkills } from './src/server/skill-semantic.js'
-import { buildAgentTimelineDetail, listTimelineSessions } from './src/server/timeline-debugger.js'
+import { buildAgentTimelineDetail, DojoReplayStore, listTimelineSessions } from './src/server/timeline-debugger.js'
+import { MemoryFusionStore } from './src/server/memory-fusion.js'
+import { TracePromptOptimizerStore } from './src/server/trace-prompt-optimizer.js'
 import { TrainingSessionStore } from './src/server/training-sessions.js'
 import { ALL_AUTO_MILESTONES } from './agent-env-mcp-server/src/store/snapshots.js'
 
@@ -114,6 +116,12 @@ export async function createMcpAioApp(
   const collabRunner = new CollaborationRunnerManager(stores, collabStore, hub)
   const trainingSessions = new TrainingSessionStore(stores)
   const latencyMonitor = new InferenceLatencyMonitorStore(stores)
+  const dojoReplayStore = new DojoReplayStore(stores.config.home)
+  await dojoReplayStore.init()
+  const memoryFusionStore = new MemoryFusionStore(stores.config.home)
+  await memoryFusionStore.init(stores)
+  const tracePromptOptimizer = new TracePromptOptimizerStore(stores.config.home)
+  await tracePromptOptimizer.init()
 
   const operatorAuthFile = join(stores.config.home, 'operator-auth.json')
   const authLockDir = join(stores.config.home, '.locks')
@@ -3727,6 +3735,171 @@ export async function createMcpAioApp(
     }
   })
 
+  // --- Dojo Replay (Timeline Branch Forking & Simulation) ---
+  app.get('/api/timeline/replays', requireScope('traces:read'), async (req, res) => {
+    try {
+      const sessionId =
+        typeof req.query.sessionId === 'string' && req.query.sessionId.trim() ? req.query.sessionId.trim() : undefined
+      const forks = await dojoReplayStore.listForks(sessionId)
+      sendRedactedJson(res, 200, { forks })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/timeline/sessions/:id/replays', requireScope('traces:read'), async (req, res) => {
+    try {
+      const detail = await buildAgentTimelineDetail(stores, req.params.id!)
+      const targetSessionId = detail?.sessionId ?? req.params.id!
+      const forks = await dojoReplayStore.listForks(targetSessionId)
+      sendRedactedJson(res, 200, { sessionId: targetSessionId, forks })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/timeline/sessions/:id/replay', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      forkFrameIndex: z.number().int().min(0).max(500),
+      branchTitle: z.string().max(180).optional(),
+      modifiedPrompt: z.string().max(15_000).optional(),
+      injectedContext: z.string().max(5000).optional(),
+      overrideToolArgs: z.string().max(5000).optional(),
+      skillSlug: z.string().max(120).nullable().optional(),
+      skillVersion: z.string().max(32).nullable().optional(),
+      allowedToolGroups: z.array(z.string().max(40)).max(30).optional(),
+      maxSteps: z.number().int().min(1).max(30).optional(),
+      maxTokenBudget: z.number().int().min(1000).max(250_000).optional(),
+      autoOptimizePrompt: z.boolean().optional().default(true),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, {
+        error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry symulacji Dojo Replay.',
+      })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const fork = await dojoReplayStore.forkAndSimulate(
+        stores,
+        req.params.id!,
+        {
+          ...parsed.data,
+          author: caller.label,
+        },
+        tracePromptOptimizer,
+      )
+      hub.publish('replay_updated', {
+        forkId: fork.id,
+        parentSessionId: fork.parentSessionId,
+        replaySessionId: fork.replaySessionId,
+      })
+      sendRedactedJson(res, 201, { fork })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Multi-Agent Memory Fusion & Knowledge Cross-Pollination (D3.js) ---
+  app.get('/api/memory-fusion/graph', requireScope('memory:read'), async (_req, res) => {
+    try {
+      const overview = await memoryFusionStore.buildOverview(stores)
+      sendRedactedJson(res, 200, overview)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/memory-fusion/cross-pollinate', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      sourceKey: z.string().trim().min(2).max(200),
+      targetNamespace: z.string().trim().min(2).max(80),
+      fusionMode: z.enum(['clone_and_link', 'synthesize_rule', 'move']).optional().default('clone_and_link'),
+      customNote: z.string().max(600).optional(),
+      additionalTags: z.array(z.string().max(40)).max(12).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, {
+        error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry zapylenia wiedzy (Cross-Pollination).',
+      })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await memoryFusionStore.crossPollinate(stores, {
+        ...parsed.data,
+        author: caller.label,
+      })
+      hub.publish('memory_fusion_updated', {
+        eventId: result.event.id,
+        sourceKey: result.event.sourceKey,
+        targetKey: result.targetMemoryKey,
+        targetNamespace: result.event.targetNamespace,
+      })
+      sendRedactedJson(res, 201, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/memory-fusion/auto-fuse', requireScope('admin'), async (req, res) => {
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await memoryFusionStore.autoFuseHighValueMemories(stores, caller.label)
+      hub.publish('memory_fusion_updated', {
+        autoFusedCount: result.fusedCount,
+      })
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // --- Trace-Driven Prompt & Execution Auto-Optimizer ---
+  app.get('/api/traces/prompt-optimizer', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const report = await tracePromptOptimizer.buildReport(stores)
+      sendRedactedJson(res, 200, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/traces/prompt-optimizer/optimize', requireScope('traces:read'), async (req, res) => {
+    const schema = z.object({
+      prompt: z.string().trim().min(4, 'Wpisz treść promptu do optymalizacji (min. 4 znaki).').max(15_000),
+      skillSlug: z.string().max(120).nullable().optional(),
+      allowedToolGroups: z.array(z.string().max(40)).max(30).optional(),
+      maxSteps: z.number().int().min(1).max(30).optional(),
+      directiveIds: z.array(z.string().max(80)).max(15).optional(),
+      includeMemoryHints: z.boolean().optional().default(true),
+      saveAsTemplateSlug: z.string().max(80).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, {
+        error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane wejściowe optymalizatora promptów.',
+      })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await tracePromptOptimizer.optimizeFuturePrompt(stores, {
+        ...parsed.data,
+        author: caller.label,
+      })
+      hub.publish('prompt_optimizer_updated', {
+        optimizationId: result.optimization.id,
+        tokenSavingsPct: result.optimization.tokenSavingsPct,
+      })
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'Nieznany endpoint API.' })
   })
@@ -3740,7 +3913,19 @@ export async function createMcpAioApp(
     ])
   }
 
-  return { app, stores, runner, batchRunner, trainingSessions, latencyMonitor, hub, stopBackground }
+  return {
+    app,
+    stores,
+    runner,
+    batchRunner,
+    trainingSessions,
+    latencyMonitor,
+    dojoReplayStore,
+    memoryFusionStore,
+    tracePromptOptimizer,
+    hub,
+    stopBackground,
+  }
 }
 
 async function startServer() {

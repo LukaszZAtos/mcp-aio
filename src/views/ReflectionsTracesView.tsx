@@ -1,20 +1,26 @@
 import {
+  Check,
   CheckCircle2,
+  Copy,
   FileWarning,
   Search,
   Sparkles,
+  Wand2,
   XCircle,
+  Zap,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { apiRequest, formatTimestamp } from '../lib/api'
+import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   InferenceProvidersResponse,
   InferenceProviderView,
   NavSection,
+  OptimizePromptResult,
   ReflectionReport,
   TraceAnalysis,
   TraceEvent,
+  TracePromptOptimizerReport,
 } from '../types'
 
 interface ReflectionsTracesViewProps {
@@ -24,7 +30,7 @@ interface ReflectionsTracesViewProps {
 }
 
 export function ReflectionsTracesView({ initialReportId, refreshSignal, onNavigate }: ReflectionsTracesViewProps) {
-  const [subTab, setSubTab] = useState<'reflections' | 'traces'>('reflections')
+  const [subTab, setSubTab] = useState<'reflections' | 'traces' | 'optimizer'>('reflections')
   const [reports, setReports] = useState<ReflectionReport[]>([])
   const [selectedReportId, setSelectedReportId] = useState<string | null>(initialReportId)
   const [traces, setTraces] = useState<TraceEvent[]>([])
@@ -38,6 +44,15 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
   const [selectedProviderId, setSelectedProviderId] = useState<string>('')
   const [generatingSessionId, setGeneratingSessionId] = useState<string | null>(null)
   const [decidingProposalKey, setDecidingProposalKey] = useState<string | null>(null)
+  const [optimizerReport, setOptimizerReport] = useState<TracePromptOptimizerReport | null>(null)
+  const [optPromptInput, setOptPromptInput] = useState(
+    'Przeanalizuj strukturę workspace, sprawdź dostępne skille i pamięć architektoniczną oraz zweryfikuj poprawność zmian w izolowanym sandboxie.',
+  )
+  const [optMaxSteps, setOptMaxSteps] = useState(8)
+  const [optSaveSlug, setOptSaveSlug] = useState('')
+  const [optResult, setOptResult] = useState<OptimizePromptResult | null>(null)
+  const [optimizing, setOptimizing] = useState(false)
+  const [copiedOptPrompt, setCopiedOptPrompt] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -51,14 +66,18 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
   const loadData = useCallback(async () => {
     try {
-      const [repRes, trRes, infRes] = await Promise.all([
+      const [repRes, trRes, infRes, optRes] = await Promise.all([
         apiRequest<{ reports: ReflectionReport[] }>('/api/reflections'),
         apiRequest<{ events: TraceEvent[]; analysis: TraceAnalysis }>('/api/traces?limit=250'),
         apiRequest<InferenceProvidersResponse>('/api/inference/providers').catch(() => null),
+        apiRequest<TracePromptOptimizerReport>('/api/traces/prompt-optimizer').catch(() => null),
       ])
       setReports(repRes.reports)
       setTraces(trRes.events)
       setAnalysis(trRes.analysis)
+      if (optRes) {
+        setOptimizerReport(optRes)
+      }
       if (infRes) {
         setInferenceProviders(infRes.providers.filter((p) => p.enabled))
       }
@@ -138,10 +157,38 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
     }
   }
 
+  async function handleOptimizePrompt(e: React.FormEvent) {
+    e.preventDefault()
+    if (!optPromptInput.trim()) return
+    setOptimizing(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const res = await apiRequest<OptimizePromptResult>('/api/traces/prompt-optimizer/optimize', {
+        method: 'POST',
+        body: {
+          prompt: optPromptInput.trim(),
+          maxSteps: optMaxSteps,
+          includeMemoryHints: true,
+          saveAsTemplateSlug: optSaveSlug.trim() || null,
+        },
+      })
+      setOptResult(res)
+      await loadData()
+      setFeedback(
+        `Zoptymalizowano prompt na podstawie ${optimizerReport?.telemetrySummary.totalTraceEvents ?? traces.length} śladów: -${res.optimization.tokenSavingsPct}% tokenów, +${res.optimization.speedupPct}% krótszy czas wykonania.`,
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zoptymalizować promptu.')
+    } finally {
+      setOptimizing(false)
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex p-1 rounded-lg bg-slate-200/70 dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+        <div className="inline-flex flex-wrap p-1 rounded-lg bg-slate-200/70 dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
           <button
             type="button"
             onClick={() => setSubTab('reflections')}
@@ -163,6 +210,18 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             }`}
           >
             Rejestr śladów i budżet kontekstu ({traces.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('optimizer')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+              subTab === 'optimizer'
+                ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <Wand2 className="w-3.5 h-3.5" />
+            Optymalizator Promptów ze Śladów ({optimizerReport?.learnedDirectives.length ?? 6})
           </button>
         </div>
 
@@ -400,7 +459,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             )}
           </div>
         </div>
-      ) : (
+      ) : subTab === 'traces' ? (
         <div className="space-y-5">
           {/* Context Budget & Latency Summary */}
           {analysis && (
@@ -528,6 +587,206 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               </table>
             </div>
           </section>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* Trace Auto-Optimizer Overview Banner */}
+          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <h2 className="text-sm font-semibold">
+                  Analizator Śladów &amp; Optymalizator Przyszłych Promptów MCP
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Każde wywołanie narzędzia MCP (<code className="font-mono">installToolTracing</code>) automatycznie rejestruje czas trwania, tokeny, błędy oraz argumenty w <code className="font-mono">.agent-env/traces</code>. Silnik <code className="font-mono">TracePromptOptimizer</code> analizuje te dane, wykrywa duplikaty, pętle retry i nadmiarowe grupy narzędzi, a następnie przepisuje przyszłe prompty z pre-iniekcją kotwic pamięci i przycięciem schematu.
+              </p>
+            </div>
+
+            {optimizerReport && (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div>
+                  <p className="text-[11px] text-slate-500">Zebrane zdarzenia śladów</p>
+                  <p className="text-lg font-bold font-mono tabular-nums">
+                    {optimizerReport.telemetrySummary.totalTraceEvents}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-500">Duplikaty / Pętle błędów</p>
+                  <p className="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                    {optimizerReport.telemetrySummary.duplicateCallsDetected} / {optimizerReport.telemetrySummary.retryLoopsDetected}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-500">Zmarnowane tokeny w śladach</p>
+                  <p className="text-lg font-bold font-mono tabular-nums text-red-600 dark:text-red-400">
+                    {optimizerReport.telemetrySummary.totalWastedTokensInTraces.toLocaleString('pl-PL')} tok
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-500">Średnia redukcja tokenów</p>
+                  <p className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                    -{optimizerReport.telemetrySummary.avgProjectedTokenReductionPct}%
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-500">Przyspieszenie wykonania</p>
+                  <p className="text-lg font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+                    -{optimizerReport.telemetrySummary.avgProjectedSpeedupPct}% czasu
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Interactive Prompt Optimizer Workbench */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <form
+              onSubmit={(e) => void handleOptimizePrompt(e)}
+              className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
+            >
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Optymalizuj przyszły prompt na bazie zebranych śladów
+              </h3>
+
+              <div className="space-y-1">
+                <label htmlFor="opt-prompt-input" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  Surowy prompt zadania
+                </label>
+                <textarea
+                  id="opt-prompt-input"
+                  rows={4}
+                  value={optPromptInput}
+                  onChange={(e) => setOptPromptInput(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label htmlFor="opt-max-steps" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                    Początkowy limit kroków
+                  </label>
+                  <input
+                    id="opt-max-steps"
+                    type="number"
+                    min={2}
+                    max={30}
+                    value={optMaxSteps}
+                    onChange={(e) => setOptMaxSteps(Number.parseInt(e.target.value, 10) || 8)}
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="opt-save-slug" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                    Zapisz jako szablon MCP Prompt (opcjonalnie)
+                  </label>
+                  <input
+                    id="opt-save-slug"
+                    type="text"
+                    value={optSaveSlug}
+                    onChange={(e) => setOptSaveSlug(e.target.value)}
+                    placeholder="np. fast-workspace-audit"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={optimizing}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                {optimizing ? 'Analizowanie śladów i przepisywanie…' : 'Przeanalizuj ślady i zoptymalizuj prompt'}
+              </button>
+            </form>
+
+            {/* Optimized Prompt Output */}
+            <section className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Wynikowy Prompt Zoptymalizowany
+                </h3>
+                {optResult && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (await copyTextSafe(optResult.optimization.optimizedPrompt)) {
+                        setCopiedOptPrompt(true)
+                        window.setTimeout(() => setCopiedOptPrompt(false), 1800)
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  >
+                    {copiedOptPrompt ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedOptPrompt ? 'Skopiowano' : 'Kopiuj prompt'}
+                  </button>
+                )}
+              </div>
+
+              {optResult ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2 p-3 rounded-md bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs font-mono tabular-nums">
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Tokeny (Przed ➔ Po)</span>
+                      <strong>
+                        {optResult.optimization.estimatedTokensBefore} ➔ {optResult.optimization.estimatedTokensAfter} (-{optResult.optimization.tokenSavingsPct}%)
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Czas (Przed ➔ Po)</span>
+                      <strong>
+                        {optResult.optimization.estimatedDurationMsBefore} ➔ {optResult.optimization.estimatedDurationMsAfter} ms (-{optResult.optimization.speedupPct}%)
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Kroki &amp; Skill</span>
+                      <strong>
+                        max {optResult.optimization.recommendedMaxSteps} · {optResult.matchedSkill?.slug ?? 'auto'}
+                      </strong>
+                    </div>
+                  </div>
+                  <pre className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
+                    {optResult.optimization.optimizedPrompt}
+                  </pre>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {optResult.optimization.qualityGainSummary}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Kliknij „Przeanalizuj ślady i zoptymalizuj prompt”, aby automatycznie dobrać pasującego skilla wektorowo, wstrzyknąć kotwice z pamięci MCP, przyciąć nieużywane schematy narzędzi i zastosować wyuczone reguły przyspieszania.
+                </p>
+              )}
+            </section>
+          </div>
+
+          {/* Learned Directives Table */}
+          {optimizerReport && (
+            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Wyuczone Dyrektywy Optymalizacji na Podstawie Zebranych Śladów ({optimizerReport.learnedDirectives.length})
+                </h3>
+              </div>
+              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                {optimizerReport.learnedDirectives.map((dir) => (
+                  <div key={dir.id} className="p-4 space-y-1.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{dir.title}</span>
+                      <span className="font-mono tabular-nums text-[11px] text-emerald-600 dark:text-emerald-400">
+                        -{dir.estimatedTokenSavingsPerRun} tok/run · -{dir.estimatedLatencySavingsMs} ms · Dowody: {dir.evidenceTracesCount} śladów · Pewność: {dir.confidencePct}%
+                      </span>
+                    </div>
+                    <p className="text-slate-700 dark:text-slate-300">{dir.ruleText}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{dir.rationale}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

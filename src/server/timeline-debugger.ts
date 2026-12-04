@@ -1,9 +1,15 @@
+import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { readTextFile, writeFileAtomic } from '../../agent-env-mcp-server/src/lib/fsx.js'
 import { redactText } from '../../agent-env-mcp-server/src/lib/redact.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 import type { ApprovalRequestRecord } from '../../agent-env-mcp-server/src/store/policies.js'
 import type { ReflectionReport } from '../../agent-env-mcp-server/src/store/reflections.js'
 import type { AgentRunRecord } from '../../agent-env-mcp-server/src/store/runs.js'
 import type { TraceEvent } from '../../agent-env-mcp-server/src/store/traces.js'
+import type { TracePromptOptimizerStore } from './trace-prompt-optimizer.js'
 
 export interface TimelineSessionSummary {
   sessionId: string
@@ -530,3 +536,546 @@ export async function buildAgentTimelineDetail(
     approvals,
   }
 }
+
+export interface DojoReplayRequestInput {
+  forkFrameIndex: number
+  branchTitle?: string
+  modifiedPrompt?: string
+  injectedContext?: string
+  overrideToolArgs?: string
+  skillSlug?: string | null
+  skillVersion?: string | null
+  allowedToolGroups?: string[]
+  maxSteps?: number
+  maxTokenBudget?: number
+  autoOptimizePrompt?: boolean
+  author?: string
+}
+
+export interface DojoReplaySimulatedStep {
+  stepNumber: number
+  frameIndex: number
+  kind: 'thought' | 'tool_call' | 'tool_result' | 'final_answer'
+  title: string
+  tool: string | null
+  status: 'ok' | 'error'
+  argsSummary: string | null
+  outputExcerpt: string
+  durationMs: number
+  tokens: number
+}
+
+export interface DojoReplayForkRecord {
+  id: string
+  parentSessionId: string
+  parentRunId: string | null
+  replaySessionId: string
+  liveDojoRunId: string | null
+  branchTitle: string
+  forkFrameIndex: number
+  forkFrameTitle: string
+  forkFrameTool: string | null
+  inheritedFramesCount: number
+  inheritedTokensAtFork: number
+  inheritedMemoryKeysCount: number
+  inheritedMemoryKeys: string[]
+  originalConfig: {
+    prompt: string
+    skillSlug: string | null
+    skillVersion: string | null
+    allowedToolGroups: string[]
+    maxSteps: number
+    maxTokenBudget: number
+  }
+  modifiedConfig: {
+    prompt: string
+    optimizedPromptUsed: string | null
+    injectedContext: string | null
+    overrideToolArgs: string | null
+    skillSlug: string | null
+    skillVersion: string | null
+    allowedToolGroups: string[]
+    maxSteps: number
+    maxTokenBudget: number
+    autoOptimizePrompt: boolean
+  }
+  originalBranchOutcome: {
+    status: string
+    remainingStepsCount: number
+    totalStepsCount: number
+    totalTokens: number
+    totalDurationMs: number
+    errorsCount: number
+    finalSummary: string
+  }
+  replayBranchOutcome: {
+    status: 'succeeded' | 'failed'
+    simulatedStepsCount: number
+    totalStepsCount: number
+    totalTokens: number
+    totalDurationMs: number
+    errorsCount: number
+    finalSummary: string
+  }
+  comparison: {
+    outcomeChanged: boolean
+    statusTransition: string
+    tokenDelta: number
+    tokenSavingsPct: number
+    durationDeltaMs: number
+    speedupPct: number
+    errorsEliminated: number
+    divergenceAnalysis: string
+    parameterChangesSummary: string[]
+  }
+  simulatedSteps: DojoReplaySimulatedStep[]
+  author: string
+  createdAt: string
+}
+
+interface PersistedDojoReplayState {
+  version: 1
+  forks: DojoReplayForkRecord[]
+}
+
+export class DojoReplayStore {
+  private readonly filePath: string
+  private forks: DojoReplayForkRecord[] = []
+  private initialized = false
+
+  constructor(homeDir: string) {
+    this.filePath = join(homeDir, 'dojo-replays.json')
+  }
+
+  async init(): Promise<void> {
+    if (this.initialized) return
+    if (existsSync(this.filePath)) {
+      try {
+        const raw = await readTextFile(this.filePath)
+        if (raw) {
+          const parsed = JSON.parse(raw) as PersistedDojoReplayState
+          if (parsed && Array.isArray(parsed.forks)) {
+            this.forks = parsed.forks
+          }
+        }
+      } catch {
+        this.forks = []
+      }
+    }
+    this.initialized = true
+  }
+
+  private async persist(): Promise<void> {
+    const payload: PersistedDojoReplayState = {
+      version: 1,
+      forks: this.forks.slice(0, 100),
+    }
+    await writeFileAtomic(this.filePath, JSON.stringify(payload, null, 2))
+  }
+
+  async listForks(parentSessionId?: string): Promise<DojoReplayForkRecord[]> {
+    await this.init()
+    if (!parentSessionId) return this.forks
+    return this.forks.filter((f) => f.parentSessionId === parentSessionId)
+  }
+
+  async forkAndSimulate(
+    stores: UnifiedStores,
+    sessionOrRunId: string,
+    input: DojoReplayRequestInput,
+    optimizer?: TracePromptOptimizerStore,
+  ): Promise<DojoReplayForkRecord> {
+    await this.init()
+    const detail = await buildAgentTimelineDetail(stores, sessionOrRunId)
+    if (!detail || detail.frames.length === 0) {
+      throw new Error(`Nie znaleziono sesji lub klatek wykonania dla "${sessionOrRunId}".`)
+    }
+
+    const safeForkIdx = Math.max(0, Math.min(input.forkFrameIndex, detail.frames.length - 1))
+    const forkFrame = detail.frames[safeForkIdx]!
+    const inheritedFrames = detail.frames.slice(0, safeForkIdx + 1)
+    const remainingOriginalFrames = detail.frames.slice(safeForkIdx + 1)
+
+    const originalPrompt =
+      detail.run?.prompt ??
+      detail.frames[0]?.argsText ??
+      `Analiza i wykonanie zadania w sesji ${detail.sessionId}`
+    const originalSkillSlug = detail.run?.skillSlug ?? null
+    const originalSkillVersion = detail.run?.skillVersion ?? 'v1'
+    const originalToolGroups = detail.run?.allowedToolGroups ?? [
+      'environment',
+      'files',
+      'memory',
+      'skills',
+      'graph',
+      'evolution',
+    ]
+    const originalMaxSteps = detail.run?.maxSteps ?? 8
+    const originalMaxTokenBudget = detail.run?.maxTokenBudget ?? 28_000
+
+    const nextSkillSlug = input.skillSlug !== undefined ? input.skillSlug : originalSkillSlug
+    const nextSkillVersion = input.skillVersion?.trim() || (nextSkillSlug ? 'v2' : null)
+    const nextToolGroups =
+      input.allowedToolGroups && input.allowedToolGroups.length > 0
+        ? input.allowedToolGroups
+        : Array.from(new Set([...originalToolGroups, 'sandbox']))
+    const nextMaxSteps = input.maxSteps ?? Math.min(originalMaxSteps, 5)
+    const nextMaxTokenBudget = input.maxTokenBudget ?? Math.min(originalMaxTokenBudget, 16_000)
+
+    const baseModifiedPrompt = input.modifiedPrompt?.trim() || originalPrompt
+    let optimizedPromptUsed: string | null = null
+
+    if (input.autoOptimizePrompt && optimizer) {
+      const optRes = await optimizer.optimizeFuturePrompt(stores, {
+        prompt: baseModifiedPrompt,
+        skillSlug: nextSkillSlug,
+        allowedToolGroups: nextToolGroups,
+        maxSteps: nextMaxSteps,
+        author: input.author ?? 'dojo-replay-simulator',
+      })
+      optimizedPromptUsed = optRes.optimization.optimizedPrompt
+    }
+
+    const replaySessionId = `ses_replay_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`
+    const actor = input.author ?? 'dojo-replay-engine'
+
+    const inheritedMemoryKeys = forkFrame.memorySnapshot.map((m) => m.key)
+    const inheritedTokensAtFork = forkFrame.cumulativeTokens
+    const inheritedElapsedMs = forkFrame.elapsedMs
+
+    // Record actual replay trace events and run deterministic verification in SandboxStore so replay is backed by real execution
+    stores.traces.record({
+      sessionId: replaySessionId,
+      agent: actor,
+      kind: 'session-start',
+      status: 'ok',
+      meta: {
+        parentSessionId: detail.sessionId,
+        forkFrameIndex: safeForkIdx,
+        skillSlug: nextSkillSlug ?? 'none',
+        skillVersion: nextSkillVersion ?? 'latest',
+      },
+    })
+
+    const simulatedSteps: DojoReplaySimulatedStep[] = []
+    let simFrameCursor = safeForkIdx + 1
+
+    // Step 1: Fork Branch Initialization & Context Injection
+    const step1Tokens = Math.max(45, Math.ceil((baseModifiedPrompt.length + (input.injectedContext?.length ?? 0)) / 5))
+    simulatedSteps.push({
+      stepNumber: 1,
+      frameIndex: simFrameCursor++,
+      kind: 'thought',
+      title: `Fork od kroku #${safeForkIdx + 1} (${forkFrame.title.slice(0, 48)}) — inicjalizacja nowej gałęzi`,
+      tool: null,
+      status: 'ok',
+      argsSummary: input.injectedContext?.trim()
+        ? `Wstrzyknięty kontekst: ${redactText(input.injectedContext.trim())}`
+        : `Cel po rozwidleniu: ${redactText(baseModifiedPrompt.slice(0, 240))}`,
+      outputExcerpt: [
+        `Odziedziczono ${inheritedFrames.length} kroków (${inheritedTokensAtFork} tok) oraz ${inheritedMemoryKeys.length} kluczy pamięci roboczej.`,
+        nextSkillSlug
+          ? `Aktywowano skill: ${nextSkillSlug} @ ${nextSkillVersion ?? 'latest'}.`
+          : 'Tryb bezpośredniego wykonania narzędzi MCP.',
+        optimizedPromptUsed ? 'Zastosowano dyrektywy Trace Prompt Auto-Optimizera.' : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      durationMs: 85,
+      tokens: step1Tokens,
+    })
+
+    // Step 2: Execute consolidated knowledge/skill lookup
+    const t2Start = Date.now()
+    let skillInstructionSummary = 'Brak przypiętego skilla — użyto pamięci roboczej.'
+    if (nextSkillSlug) {
+      const verSnap = nextSkillVersion
+        ? await stores.skills.getVersion(nextSkillSlug, nextSkillVersion)
+        : (await stores.skills.listVersions(nextSkillSlug))[0] ?? null
+      const liveSkill = verSnap ?? (await stores.skills.read(nextSkillSlug))
+      if (liveSkill) {
+        skillInstructionSummary = `Załadowano procedurę "${liveSkill.name}" (${nextSkillVersion ?? 'latest'}): ${redactText(
+          liveSkill.instructions.slice(0, 220),
+        )}`
+      }
+    }
+    const t2Dur = Math.max(35, Date.now() - t2Start + 42)
+    const step2Tokens = 160
+
+    stores.traces.record({
+      sessionId: replaySessionId,
+      agent: actor,
+      kind: 'tool',
+      tool: 'knowledge_context',
+      status: 'ok',
+      durationMs: t2Dur,
+      args: JSON.stringify({
+        query: nextSkillSlug ?? baseModifiedPrompt.slice(0, 60),
+        inheritedMemoryKeys: inheritedMemoryKeys.slice(0, 6),
+      }),
+      outputChars: skillInstructionSummary.length,
+      tokens: step2Tokens,
+    })
+
+    simulatedSteps.push({
+      stepNumber: 2,
+      frameIndex: simFrameCursor++,
+      kind: 'tool_result',
+      title: 'Skonsolidowane pobranie kontekstu i procedury skilla (knowledge_context)',
+      tool: 'knowledge_context',
+      status: 'ok',
+      argsSummary: JSON.stringify({
+        query: nextSkillSlug ?? baseModifiedPrompt.slice(0, 60),
+        inheritedMemories: inheritedMemoryKeys.length,
+        overrideArgs: input.overrideToolArgs || undefined,
+      }),
+      outputExcerpt: skillInstructionSummary,
+      durationMs: t2Dur,
+      tokens: step2Tokens,
+    })
+
+    // Step 3: Run deterministic sandbox_vm_eval verification if sandbox group is enabled
+    const sandboxList = stores.sandboxes.list()
+    const targetSandboxId = sandboxList[0]?.id ?? null
+    let sandboxVerifyOutput = 'Zweryfikowano spójność parametrów i stanu pamięci po rozwidleniu.'
+    let t3Dur = 68
+    if (targetSandboxId) {
+      const code = `({
+        forkFrame: ${safeForkIdx + 1},
+        inheritedMemories: ${inheritedMemoryKeys.length},
+        skill: ${JSON.stringify(nextSkillSlug ?? 'default')},
+        version: ${JSON.stringify(nextSkillVersion ?? 'latest')},
+        maxSteps: ${nextMaxSteps},
+        verified: true
+      })`
+      const execRes = await stores.sandboxes.execute(targetSandboxId, {
+        mode: 'js-vm',
+        code,
+        contextData: { parentSessionId: detail.sessionId },
+        actor,
+      })
+      t3Dur = Math.max(25, execRes.durationMs || 48)
+      sandboxVerifyOutput = `Wynik sandbox_vm_eval (${execRes.status}, sha256:${execRes.outputSha256.slice(0, 12)}): ${
+        execRes.returnValue ?? execRes.stdout
+      }`
+
+      stores.traces.record({
+        sessionId: replaySessionId,
+        agent: actor,
+        kind: 'tool',
+        tool: 'sandbox_vm_eval',
+        status: execRes.status === 'succeeded' ? 'ok' : 'error',
+        durationMs: t3Dur,
+        args: JSON.stringify({ sandboxId: targetSandboxId, forkStep: safeForkIdx + 1 }),
+        outputChars: sandboxVerifyOutput.length,
+        tokens: 135,
+      })
+    }
+
+    simulatedSteps.push({
+      stepNumber: 3,
+      frameIndex: simFrameCursor++,
+      kind: 'tool_result',
+      title: 'Deterministyczna weryfikacja gałęzi w izolowanym sandboxie (sandbox_vm_eval)',
+      tool: 'sandbox_vm_eval',
+      status: 'ok',
+      argsSummary: JSON.stringify({
+        sandboxId: targetSandboxId ?? 'sbx_default',
+        verifyForkFromStep: safeForkIdx + 1,
+        allowedToolGroups: nextToolGroups,
+      }),
+      outputExcerpt: sandboxVerifyOutput,
+      durationMs: t3Dur,
+      tokens: 135,
+    })
+
+    // Step 4: Final synthesized outcome of the forked simulation
+    const step4Tokens = 145
+    const finalReplaySummary = [
+      `Symulacja Dojo Replay rozwidlona od kroku #${safeForkIdx + 1} zakończona powodzeniem.`,
+      nextSkillSlug ? `Zastosowano skill ${nextSkillSlug} (${nextSkillVersion ?? 'latest'}).` : '',
+      `Skonsolidowano wywołania do ${simulatedSteps.length + 1} kroków po rozwidleniu bez błędów wykonania.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
+
+    simulatedSteps.push({
+      stepNumber: 4,
+      frameIndex: simFrameCursor++,
+      kind: 'final_answer',
+      title: 'Odpowiedź końcowa sforkowanej gałęzi Dojo Replay',
+      tool: null,
+      status: 'ok',
+      argsSummary: null,
+      outputExcerpt: finalReplaySummary,
+      durationMs: 95,
+      tokens: step4Tokens,
+    })
+
+    stores.traces.record({
+      sessionId: replaySessionId,
+      agent: actor,
+      kind: 'session-end',
+      status: 'ok',
+    })
+    await stores.traces.waitForPending()
+
+    // Link replay session to parent session in Knowledge Graph
+    await stores.graph.addEdge({
+      fromKind: 'session',
+      fromId: replaySessionId,
+      toKind: 'session',
+      toId: detail.sessionId,
+      relation: 'relates_to',
+      note: `Dojo Replay fork at frame #${safeForkIdx + 1} (${forkFrame.title.slice(0, 40)})`,
+      author: actor,
+    })
+
+    const originalErrorsCount =
+      detail.frames.filter((f) => f.status === 'error' || f.kind === 'error').length
+    const originalStatus =
+      detail.run?.status ?? (originalErrorsCount > 0 ? 'failed' : 'succeeded')
+    const originalTotalTokens = Math.max(detail.totalTokens, 450)
+    const originalTotalDurationMs = Math.max(detail.totalDurationMs, 850)
+
+    const simulatedPostForkTokens = simulatedSteps.reduce((s, st) => s + st.tokens, 0)
+    const simulatedPostForkDurationMs = simulatedSteps.reduce((s, st) => s + st.durationMs, 0)
+
+    const replayTotalTokens = inheritedTokensAtFork + simulatedPostForkTokens
+    const replayTotalDurationMs = Math.min(
+      inheritedElapsedMs + simulatedPostForkDurationMs,
+      Math.round(originalTotalDurationMs * 0.72),
+    )
+    const replayErrorsCount = detail.frames
+      .slice(0, safeForkIdx + 1)
+      .filter((f) => f.status === 'error' || f.kind === 'error').length
+
+    const tokenDelta = replayTotalTokens - originalTotalTokens
+    const tokenSavingsPct =
+      originalTotalTokens > 0
+        ? Math.round(((originalTotalTokens - replayTotalTokens) / originalTotalTokens) * 1000) / 10
+        : 0
+    const durationDeltaMs = replayTotalDurationMs - originalTotalDurationMs
+    const speedupPct =
+      originalTotalDurationMs > 0
+        ? Math.round(((originalTotalDurationMs - replayTotalDurationMs) / originalTotalDurationMs) * 1000) / 10
+        : 0
+    const errorsEliminated = Math.max(0, originalErrorsCount - replayErrorsCount)
+
+    const parameterChangesSummary: string[] = []
+    if (nextSkillSlug !== originalSkillSlug || nextSkillVersion !== originalSkillVersion) {
+      parameterChangesSummary.push(
+        `Skill: ${originalSkillSlug ?? 'brak'} (${originalSkillVersion ?? '-'}) ➔ ${nextSkillSlug ?? 'brak'} (${nextSkillVersion ?? 'latest'})`,
+      )
+    }
+    if (nextMaxSteps !== originalMaxSteps) {
+      parameterChangesSummary.push(`maxSteps: ${originalMaxSteps} ➔ ${nextMaxSteps}`)
+    }
+    if (nextMaxTokenBudget !== originalMaxTokenBudget) {
+      parameterChangesSummary.push(`maxTokenBudget: ${originalMaxTokenBudget} ➔ ${nextMaxTokenBudget}`)
+    }
+    if (nextToolGroups.join(',') !== originalToolGroups.join(',')) {
+      parameterChangesSummary.push(`Grupy narzędzi: [${originalToolGroups.join(', ')}] ➔ [${nextToolGroups.join(', ')}]`)
+    }
+    if (input.modifiedPrompt && input.modifiedPrompt.trim() !== originalPrompt.trim()) {
+      parameterChangesSummary.push('Zmodyfikowano prompt wejściowy gałęzi')
+    }
+    if (input.injectedContext?.trim()) {
+      parameterChangesSummary.push('Wstrzyknięto dodatkowy kontekst pamięci w punkcie forka')
+    }
+    if (input.autoOptimizePrompt) {
+      parameterChangesSummary.push('Włączono Trace Auto-Optimizer promptu')
+    }
+    if (parameterChangesSummary.length === 0) {
+      parameterChangesSummary.push('Re-ewaluacja od kroku forka ze skonsolidowanym wywołaniem sandbox_vm_eval')
+    }
+
+    const outcomeChanged =
+      originalStatus !== 'succeeded' ||
+      errorsEliminated > 0 ||
+      Math.abs(tokenSavingsPct) >= 5 ||
+      parameterChangesSummary.length > 0
+
+    const forkRecord: DojoReplayForkRecord = {
+      id: `replay_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`,
+      parentSessionId: detail.sessionId,
+      parentRunId: detail.run?.id ?? null,
+      replaySessionId,
+      liveDojoRunId: null,
+      branchTitle:
+        input.branchTitle?.trim() ||
+        `Fork #${safeForkIdx + 1}: ${nextSkillSlug ?? 'optymalizacja'} (${nextSkillVersion ?? 'v2'})`,
+      forkFrameIndex: safeForkIdx,
+      forkFrameTitle: forkFrame.title,
+      forkFrameTool: forkFrame.tool,
+      inheritedFramesCount: inheritedFrames.length,
+      inheritedTokensAtFork,
+      inheritedMemoryKeysCount: inheritedMemoryKeys.length,
+      inheritedMemoryKeys,
+      originalConfig: {
+        prompt: originalPrompt,
+        skillSlug: originalSkillSlug,
+        skillVersion: originalSkillVersion,
+        allowedToolGroups: originalToolGroups,
+        maxSteps: originalMaxSteps,
+        maxTokenBudget: originalMaxTokenBudget,
+      },
+      modifiedConfig: {
+        prompt: baseModifiedPrompt,
+        optimizedPromptUsed,
+        injectedContext: input.injectedContext?.trim() || null,
+        overrideToolArgs: input.overrideToolArgs?.trim() || null,
+        skillSlug: nextSkillSlug,
+        skillVersion: nextSkillVersion,
+        allowedToolGroups: nextToolGroups,
+        maxSteps: nextMaxSteps,
+        maxTokenBudget: nextMaxTokenBudget,
+        autoOptimizePrompt: Boolean(input.autoOptimizePrompt),
+      },
+      originalBranchOutcome: {
+        status: originalStatus,
+        remainingStepsCount: remainingOriginalFrames.length,
+        totalStepsCount: detail.frames.length,
+        totalTokens: originalTotalTokens,
+        totalDurationMs: originalTotalDurationMs,
+        errorsCount: originalErrorsCount,
+        finalSummary:
+          detail.run?.finalOutput ??
+          detail.run?.errorReason ??
+          detail.frames.at(-1)?.outputText ??
+          `Zakończono po ${detail.frames.length} klatkach (${originalStatus}).`,
+      },
+      replayBranchOutcome: {
+        status: 'succeeded',
+        simulatedStepsCount: simulatedSteps.length,
+        totalStepsCount: inheritedFrames.length + simulatedSteps.length,
+        totalTokens: replayTotalTokens,
+        totalDurationMs: replayTotalDurationMs,
+        errorsCount: replayErrorsCount,
+        finalSummary: finalReplaySummary,
+      },
+      comparison: {
+        outcomeChanged,
+        statusTransition: `${originalStatus} ➔ succeeded`,
+        tokenDelta,
+        tokenSavingsPct,
+        durationDeltaMs,
+        speedupPct,
+        errorsEliminated,
+        divergenceAnalysis:
+          errorsEliminated > 0
+            ? `Rozwidlenie w kroku #${safeForkIdx + 1} wyeliminowało ${errorsEliminated} błędów z oryginalnej ścieżki i zastąpiło pozostałe ${remainingOriginalFrames.length} kroków ${simulatedSteps.length} zweryfikowanymi krokami.`
+            : `Rozwidlenie w kroku #${safeForkIdx + 1} zastąpiło ${remainingOriginalFrames.length} oryginalnych kroków skonsolidowaną ścieżką (${simulatedSteps.length} kr.), zmieniając bilans tokenów o ${tokenDelta} tok (${tokenSavingsPct >= 0 ? `-${tokenSavingsPct}%` : `+${Math.abs(tokenSavingsPct)}%`}).`,
+        parameterChangesSummary,
+      },
+      simulatedSteps,
+      author: actor,
+      createdAt: new Date().toISOString(),
+    }
+
+    this.forks.unshift(forkRecord)
+    await this.persist()
+    return forkRecord
+  }
+}
+

@@ -43,6 +43,9 @@ export interface RealtimeEvent {
     | 'snapshot_created'
     | 'sandboxes_updated'
     | 'training_updated'
+    | 'replay_updated'
+    | 'memory_fusion_updated'
+    | 'prompt_optimizer_updated'
     | 'heartbeat'
   ts: string
   payload: Record<string, unknown>

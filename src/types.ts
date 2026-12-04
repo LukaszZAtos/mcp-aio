@@ -18,6 +18,7 @@ export type NavSection =
   | 'health'
   | 'heatmap'
   | 'graph'
+  | 'memory-fusion'
   | 'workspace'
   | 'sandboxes'
   | 'cloudflare'
@@ -1891,4 +1892,243 @@ export interface TrainingSessionsOverviewResponse {
   }
   sessions: TrainingSessionSummary[]
   checkpoints: SkillEvolutionCheckpoint[]
+}
+
+export interface DojoReplaySimulatedStep {
+  stepNumber: number
+  frameIndex: number
+  kind: 'thought' | 'tool_call' | 'tool_result' | 'final_answer'
+  title: string
+  tool: string | null
+  status: 'ok' | 'error'
+  argsSummary: string | null
+  outputExcerpt: string
+  durationMs: number
+  tokens: number
+}
+
+export interface DojoReplayForkRecord {
+  id: string
+  parentSessionId: string
+  parentRunId: string | null
+  replaySessionId: string
+  liveDojoRunId: string | null
+  branchTitle: string
+  forkFrameIndex: number
+  forkFrameTitle: string
+  forkFrameTool: string | null
+  inheritedFramesCount: number
+  inheritedTokensAtFork: number
+  inheritedMemoryKeysCount: number
+  inheritedMemoryKeys: string[]
+  originalConfig: {
+    prompt: string
+    skillSlug: string | null
+    skillVersion: string | null
+    allowedToolGroups: string[]
+    maxSteps: number
+    maxTokenBudget: number
+  }
+  modifiedConfig: {
+    prompt: string
+    optimizedPromptUsed: string | null
+    injectedContext: string | null
+    overrideToolArgs: string | null
+    skillSlug: string | null
+    skillVersion: string | null
+    allowedToolGroups: string[]
+    maxSteps: number
+    maxTokenBudget: number
+    autoOptimizePrompt: boolean
+  }
+  originalBranchOutcome: {
+    status: string
+    remainingStepsCount: number
+    totalStepsCount: number
+    totalTokens: number
+    totalDurationMs: number
+    errorsCount: number
+    finalSummary: string
+  }
+  replayBranchOutcome: {
+    status: 'succeeded' | 'failed'
+    simulatedStepsCount: number
+    totalStepsCount: number
+    totalTokens: number
+    totalDurationMs: number
+    errorsCount: number
+    finalSummary: string
+  }
+  comparison: {
+    outcomeChanged: boolean
+    statusTransition: string
+    tokenDelta: number
+    tokenSavingsPct: number
+    durationDeltaMs: number
+    speedupPct: number
+    errorsEliminated: number
+    divergenceAnalysis: string
+    parameterChangesSummary: string[]
+  }
+  simulatedSteps: DojoReplaySimulatedStep[]
+  author: string
+  createdAt: string
+}
+
+export interface MemoryFusionNamespaceMeta {
+  id: string
+  label: string
+  agentRole: string
+  color: string
+  description: string
+  memoriesCount: number
+  crossPollinatedInCount: number
+  crossPollinatedOutCount: number
+  linkedSkills: string[]
+}
+
+export interface MemoryFusionNode {
+  id: string
+  key: string
+  topicSlug: string
+  label: string
+  kind: 'memory' | 'skill' | 'reflection'
+  namespace: string
+  valuePreview: string
+  tags: string[]
+  author: string
+  degree: number
+  isCrossPollinated: boolean
+  pollinatedFromNamespace: string | null
+  pollinatedFromKey: string | null
+  updatedAt: string
+}
+
+export interface MemoryFusionEdge {
+  id: string
+  source: string
+  target: string
+  relation: string
+  isCrossNamespace: boolean
+  isCrossPollinationBridge: boolean
+  note: string | null
+  author: string
+  createdAt: string
+}
+
+export interface MemoryFusionEventRecord {
+  id: string
+  sourceKey: string
+  sourceNamespace: string
+  targetKey: string
+  targetNamespace: string
+  fusionMode: 'clone_and_link' | 'synthesize_rule' | 'move'
+  note: string
+  tagsAdded: string[]
+  graphEdgeId: string
+  estimatedTokenSavings: number
+  author: string
+  createdAt: string
+}
+
+export interface MemoryFusionOverviewResponse {
+  generatedAt: string
+  totals: {
+    namespacesCount: number
+    totalMemoryNodes: number
+    totalSkillNodes: number
+    totalEdges: number
+    crossNamespaceBridgesCount: number
+    totalCrossPollinationsCount: number
+    estimatedTokensSavedByFusion: number
+  }
+  namespaces: MemoryFusionNamespaceMeta[]
+  nodes: MemoryFusionNode[]
+  edges: MemoryFusionEdge[]
+  fusionHistory: MemoryFusionEventRecord[]
+}
+
+export type OptimizationDirectiveCategory =
+  | 'deduplicate_tool_calls'
+  | 'preinject_memory_context'
+  | 'prune_tool_groups'
+  | 'consolidate_lookup_sequence'
+  | 'error_prevention_guard'
+  | 'step_budget_discipline'
+
+export interface LearnedPromptDirective {
+  id: string
+  category: OptimizationDirectiveCategory
+  title: string
+  ruleText: string
+  rationale: string
+  evidenceTracesCount: number
+  evidenceTraceIds: string[]
+  affectedTools: string[]
+  estimatedTokenSavingsPerRun: number
+  estimatedLatencySavingsMs: number
+  confidencePct: number
+  autoApplyByDefault: boolean
+}
+
+export interface PromptOptimizationHistoryEntry {
+  id: string
+  originalPrompt: string
+  optimizedPrompt: string
+  recommendedSkillSlug: string | null
+  recommendedSkillVersion: string | null
+  originalToolGroups: string[]
+  recommendedToolGroups: string[]
+  originalMaxSteps: number
+  recommendedMaxSteps: number
+  estimatedTokensBefore: number
+  estimatedTokensAfter: number
+  tokenSavingsPct: number
+  estimatedDurationMsBefore: number
+  estimatedDurationMsAfter: number
+  speedupPct: number
+  qualityGainSummary: string
+  appliedDirectiveIds: string[]
+  injectedMemoryKeys: string[]
+  savedToTemplateSlug: string | null
+  author: string
+  createdAt: string
+}
+
+export interface TracePromptOptimizerReport {
+  generatedAt: string
+  telemetrySummary: {
+    totalTraceEvents: number
+    totalToolCalls: number
+    totalErrors: number
+    errorRatePct: number
+    totalRunsAnalyzed: number
+    totalMemoriesAvailable: number
+    totalSkillsAvailable: number
+    duplicateCallsDetected: number
+    retryLoopsDetected: number
+    repeatedSequencesDetected: number
+    totalWastedTokensInTraces: number
+    totalWastedDurationMsInTraces: number
+    avgProjectedTokenReductionPct: number
+    avgProjectedSpeedupPct: number
+    optimizationsExecutedCount: number
+  }
+  learnedDirectives: LearnedPromptDirective[]
+  topSlowOrNoisyTools: Array<{
+    tool: string
+    calls: number
+    errors: number
+    avgTokens: number
+    p95Ms: number
+    recommendation: string
+  }>
+  recentOptimizations: PromptOptimizationHistoryEntry[]
+}
+
+export interface OptimizePromptResult {
+  optimization: PromptOptimizationHistoryEntry
+  appliedDirectives: LearnedPromptDirective[]
+  matchedMemories: Array<{ key: string; namespace: string; preview: string }>
+  matchedSkill: { slug: string; name: string; version: string; similarityPct: number } | null
 }

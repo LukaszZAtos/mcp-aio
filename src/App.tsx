@@ -9,6 +9,7 @@ import {
   FolderGit2,
   FolderLock,
   GitBranch,
+  GitMerge,
   Globe,
   GraduationCap,
   HeartPulse,
@@ -54,6 +55,7 @@ import { GitControlView } from './views/GitControlView'
 import { GraphMemoryView } from './views/GraphMemoryView'
 import { InferenceProvidersView } from './views/InferenceProvidersView'
 import { McpCatalogBridgeView } from './views/McpCatalogBridgeView'
+import { MemoryFusionView } from './views/MemoryFusionView'
 import { OverviewView } from './views/OverviewView'
 import { PerformanceHeatmapView } from './views/PerformanceHeatmapView'
 import { PromptsProcessesView } from './views/PromptsProcessesView'
@@ -93,7 +95,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'heatmap', label: 'Mapa Ciepła (D3)', icon: Flame, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'health', label: 'Health Dashboard', icon: HeartPulse, primaryActionLabel: 'Mapa Ciepła (D3)', primaryActionTarget: 'heatmap' },
   { id: 'reflections', label: 'Refleksja i Ślady', icon: Activity, primaryActionLabel: 'Skille i Ewaluacje', primaryActionTarget: 'skills' },
-  { id: 'graph', label: 'Graf Pamięci', icon: Network, primaryActionLabel: 'Przestrzeń i Zadania', primaryActionTarget: 'workspace' },
+  { id: 'graph', label: 'Graf Pamięci', icon: Network, primaryActionLabel: 'Memory Fusion (D3)', primaryActionTarget: 'memory-fusion' },
+  { id: 'memory-fusion', label: 'Memory Fusion (D3)', icon: GitMerge, primaryActionLabel: 'Refleksja i Ślady', primaryActionTarget: 'reflections' },
   { id: 'workspace', label: 'Przestrzeń i Zadania', icon: FolderGit2, primaryActionLabel: 'Git i Repozytorium', primaryActionTarget: 'git' },
   { id: 'cloudflare', label: 'Cloudflare Pages', icon: Globe, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
   { id: 'access', label: 'Dostęp i Sekrety', icon: KeyRound, primaryActionLabel: 'Przegląd MCP', primaryActionTarget: 'overview' },
@@ -489,6 +492,9 @@ export default function App() {
               refreshSignal={refreshSignal}
               onNavigate={handleNavigate}
             />
+          )}
+          {section === 'memory-fusion' && (
+            <MemoryFusionView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
           {section === 'workspace' && (
             <WorkspaceTasksView

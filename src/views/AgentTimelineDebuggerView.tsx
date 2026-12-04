@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Copy,
   Database,
+  GitBranch,
   History,
   Network,
   Pause,
@@ -20,7 +21,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   AgentTimelineSessionDetail,
+  DojoReplayForkRecord,
   NavSection,
+  SkillMeta,
   TimelineFrame,
   TimelineSessionSummary,
 } from '../types'
@@ -63,6 +66,24 @@ export function AgentTimelineDebuggerView({
   const [generatingReflection, setGeneratingReflection] = useState(false)
   const [copiedBlock, setCopiedBlock] = useState<'args' | 'output' | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // Dojo Replay state
+  const [replayOpen, setReplayOpen] = useState(false)
+  const [skillsCatalog, setSkillsCatalog] = useState<SkillMeta[]>([])
+  const [replays, setReplays] = useState<DojoReplayForkRecord[]>([])
+  const [activeFork, setActiveFork] = useState<DojoReplayForkRecord | null>(null)
+  const [replayRunning, setReplayRunning] = useState(false)
+  const [replayFeedback, setReplayFeedback] = useState<string | null>(null)
+
+  const [forkBranchTitle, setForkBranchTitle] = useState('')
+  const [forkPrompt, setForkPrompt] = useState('')
+  const [forkInjectedContext, setForkInjectedContext] = useState('')
+  const [forkSkillSlug, setForkSkillSlug] = useState<string>('')
+  const [forkSkillVersion, setForkSkillVersion] = useState<string>('v2')
+  const [forkMaxSteps, setForkMaxSteps] = useState<number>(5)
+  const [forkTokenBudget, setForkTokenBudget] = useState<number>(16000)
+  const [forkToolGroupsText, setForkToolGroupsText] = useState<string>('memory, skills, graph, evolution, sandbox')
+  const [forkAutoOptimizePrompt, setForkAutoOptimizePrompt] = useState<boolean>(true)
 
   useEffect(() => {
     if (initialSessionId) {
@@ -113,16 +134,37 @@ export function AgentTimelineDebuggerView({
     }
   }, [])
 
+  const loadReplays = useCallback(async (targetId: string) => {
+    if (!targetId) return
+    try {
+      const res = await apiRequest<{ forks: DojoReplayForkRecord[] }>(
+        `/api/timeline/sessions/${encodeURIComponent(targetId)}/replays`,
+      )
+      setReplays(res.forks)
+      setActiveFork((prev) => (prev && res.forks.some((f) => f.id === prev.id) ? prev : res.forks[0] ?? null))
+    } catch {
+      // ignore optional list errors
+    }
+  }, [])
+
+  useEffect(() => {
+    apiRequest<{ skills: SkillMeta[] }>('/api/skills')
+      .then((res) => setSkillsCatalog(res.skills))
+      .catch(() => undefined)
+  }, [refreshSignal])
+
   useEffect(() => {
     if (!selectedSessionId) return
     void loadDetail(selectedSessionId, true)
-  }, [selectedSessionId, loadDetail])
+    void loadReplays(selectedSessionId)
+  }, [selectedSessionId, loadDetail, loadReplays])
 
   // Refresh active detail silently when SSE emits without jumping the operator's scrubber position
   useEffect(() => {
     if (!selectedSessionId || refreshSignal === 0) return
     void loadDetail(selectedSessionId, false)
-  }, [refreshSignal, selectedSessionId, loadDetail])
+    void loadReplays(selectedSessionId)
+  }, [refreshSignal, selectedSessionId, loadDetail, loadReplays])
 
   const frames = detail?.frames ?? []
   const safeFrameIdx = frames.length > 0 ? Math.min(frameIndex, frames.length - 1) : 0
@@ -206,6 +248,70 @@ export function AgentTimelineDebuggerView({
     }
   }
 
+  function openDojoReplayAtCurrentFrame() {
+    if (!detail) return
+    const frameNum = safeFrameIdx + 1
+    setForkBranchTitle(`Fork od kroku #${frameNum}: optymalizacja gałęzi`)
+    setForkPrompt(
+      detail.run?.prompt ??
+        detail.frames[0]?.argsText ??
+        `Przeanalizuj sesję ${detail.sessionId} od kroku #${frameNum} i zweryfikuj wynik bez zbędnych powtórzeń.`,
+    )
+    setForkSkillSlug(detail.run?.skillSlug ?? skillsCatalog[0]?.slug ?? '')
+    setForkSkillVersion(detail.run?.skillVersion ?? 'v2')
+    setForkMaxSteps(Math.min(detail.run?.maxSteps ?? 5, 5))
+    setForkTokenBudget(Math.min(detail.run?.maxTokenBudget ?? 16000, 16000))
+    setForkToolGroupsText(
+      detail.run?.allowedToolGroups?.length
+        ? Array.from(new Set([...detail.run.allowedToolGroups, 'sandbox'])).join(', ')
+        : 'memory, skills, graph, evolution, sandbox',
+    )
+    setReplayFeedback(null)
+    setReplayOpen(true)
+  }
+
+  async function handleRunDojoReplay(e: React.FormEvent) {
+    e.preventDefault()
+    if (!detail) return
+    setReplayRunning(true)
+    setError(null)
+    setReplayFeedback(null)
+    try {
+      const toolGroups = forkToolGroupsText
+        .split(',')
+        .map((g) => g.trim())
+        .filter(Boolean)
+
+      const res = await apiRequest<{ fork: DojoReplayForkRecord }>(
+        `/api/timeline/sessions/${encodeURIComponent(detail.sessionId)}/replay`,
+        {
+          method: 'POST',
+          body: {
+            forkFrameIndex: safeFrameIdx,
+            branchTitle: forkBranchTitle.trim() || undefined,
+            modifiedPrompt: forkPrompt.trim() || undefined,
+            injectedContext: forkInjectedContext.trim() || undefined,
+            skillSlug: forkSkillSlug || null,
+            skillVersion: forkSkillVersion.trim() || null,
+            allowedToolGroups: toolGroups.length > 0 ? toolGroups : undefined,
+            maxSteps: forkMaxSteps,
+            maxTokenBudget: forkTokenBudget,
+            autoOptimizePrompt: forkAutoOptimizePrompt,
+          },
+        },
+      )
+      setActiveFork(res.fork)
+      await loadReplays(detail.sessionId)
+      setReplayFeedback(
+        `Uruchomiono gałąź Dojo Replay (${res.fork.replaySessionId}): status ${res.fork.comparison.statusTransition}, zmiana tokenów ${res.fork.comparison.tokenDelta} tok (${res.fork.comparison.tokenSavingsPct >= 0 ? `-${res.fork.comparison.tokenSavingsPct}%` : `+${Math.abs(res.fork.comparison.tokenSavingsPct)}%`}).`,
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić symulacji Dojo Replay.')
+    } finally {
+      setReplayRunning(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Top Session Selector & Context Controls */}
@@ -222,6 +328,16 @@ export function AgentTimelineDebuggerView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {detail && currentFrame && (
+              <button
+                type="button"
+                onClick={openDojoReplayAtCurrentFrame}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-emerald-600 hover:bg-emerald-500 text-white whitespace-nowrap cursor-pointer"
+              >
+                <GitBranch className="w-3.5 h-3.5" />
+                Dojo Replay: Fork od kroku #{safeFrameIdx + 1}
+              </button>
+            )}
             {detail && (
               <button
                 type="button"
@@ -745,6 +861,274 @@ export function AgentTimelineDebuggerView({
                 )}
               </section>
             </div>
+          )}
+
+          {/* Dojo Replay Branch Forking & Simulation Deck */}
+          {(replayOpen || replays.length > 0) && currentFrame && (
+            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <GitBranch className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <h3 className="text-sm font-semibold">
+                      Dojo Replay — Rozwidlanie (Fork) Gałęzi Wykonania i Porównanie Wyników
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Rozwidlij historię w dowolnym kroku (aktualnie: klatka #{safeFrameIdx + 1} · {currentFrame.title}), zmień parametry, prompt lub przypiętego skilla i uruchom nową symulację ze zweryfikowanym porównaniem wyniku.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => (replayOpen ? setReplayOpen(false) : openDojoReplayAtCurrentFrame())}
+                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {replayOpen ? 'Ukryj konfigurator forka' : `Nowy fork od kroku #${safeFrameIdx + 1}`}
+                </button>
+              </div>
+
+              {replayFeedback && (
+                <div role="status" className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
+                  {replayFeedback}
+                </div>
+              )}
+
+              {replayOpen && (
+                <form onSubmit={(e) => void handleRunDojoReplay(e)} className="grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                  <div className="lg:col-span-6 space-y-3">
+                    <div className="space-y-1">
+                      <label htmlFor="replay-branch-title" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        Nazwa gałęzi Dojo Replay (punkt rozwidlenia: krok #{safeFrameIdx + 1})
+                      </label>
+                      <input
+                        id="replay-branch-title"
+                        type="text"
+                        value={forkBranchTitle}
+                        onChange={(e) => setForkBranchTitle(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="replay-prompt" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        Zmodyfikowany prompt wejściowy dla nowej gałęzi
+                      </label>
+                      <textarea
+                        id="replay-prompt"
+                        rows={3}
+                        value={forkPrompt}
+                        onChange={(e) => setForkPrompt(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="replay-context" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        Dodatkowy kontekst / wskazówka wstrzyknięta w punkcie rozwidlenia
+                      </label>
+                      <input
+                        id="replay-context"
+                        type="text"
+                        value={forkInjectedContext}
+                        onChange={(e) => setForkInjectedContext(e.target.value)}
+                        placeholder="Np. Użyj knowledge_context i zweryfikuj wynik w sandbox_vm_eval…"
+                        className="w-full px-3 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-6 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label htmlFor="replay-skill" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                          Przypięty Skill
+                        </label>
+                        <select
+                          id="replay-skill"
+                          value={forkSkillSlug}
+                          onChange={(e) => setForkSkillSlug(e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                        >
+                          <option value="">(Bez przypiętego skilla)</option>
+                          {skillsCatalog.map((sk) => (
+                            <option key={sk.slug} value={sk.slug}>
+                              {sk.slug} ({sk.latestVersion ?? 'v1'})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="replay-skill-ver" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                          Wersja Skilla
+                        </label>
+                        <input
+                          id="replay-skill-ver"
+                          type="text"
+                          value={forkSkillVersion}
+                          onChange={(e) => setForkSkillVersion(e.target.value)}
+                          placeholder="np. v2 lub latest"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label htmlFor="replay-max-steps" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                          Limit kroków (maxSteps)
+                        </label>
+                        <input
+                          id="replay-max-steps"
+                          type="number"
+                          min={1}
+                          max={30}
+                          value={forkMaxSteps}
+                          onChange={(e) => setForkMaxSteps(Number.parseInt(e.target.value, 10) || 5)}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="replay-token-budget" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                          Budżet tokenów
+                        </label>
+                        <input
+                          id="replay-token-budget"
+                          type="number"
+                          min={1000}
+                          max={250000}
+                          step={1000}
+                          value={forkTokenBudget}
+                          onChange={(e) => setForkTokenBudget(Number.parseInt(e.target.value, 10) || 16000)}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label htmlFor="replay-tool-groups" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        Dostępne grupy narzędzi MCP (oddzielone przecinkami)
+                      </label>
+                      <input
+                        id="replay-tool-groups"
+                        type="text"
+                        value={forkToolGroupsText}
+                        onChange={(e) => setForkToolGroupsText(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={forkAutoOptimizePrompt}
+                          onChange={(e) => setForkAutoOptimizePrompt(e.target.checked)}
+                          className="rounded border-slate-300 dark:border-slate-700"
+                        />
+                        <span>Użyj dyrektyw Trace Auto-Optimizera</span>
+                      </label>
+                      <button
+                        type="submit"
+                        disabled={replayRunning}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        {replayRunning ? 'Symulacja gałęzi…' : 'Uruchom symulację Dojo Replay'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+
+              {/* Replay Branches Selector & Side-by-Side Comparison */}
+              {replays.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {replays.map((fk) => {
+                      const active = activeFork?.id === fk.id
+                      return (
+                        <button
+                          key={fk.id}
+                          type="button"
+                          onClick={() => setActiveFork(fk)}
+                          className={`px-3 py-1.5 text-xs rounded-md border font-mono transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-emerald-600 border-emerald-600 text-white font-semibold'
+                              : 'bg-slate-50 dark:bg-[#0B0F17] border-slate-200 dark:border-slate-800 hover:border-slate-400'
+                          }`}
+                        >
+                          {fk.branchTitle.slice(0, 44)} · #{fk.forkFrameIndex + 1}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {activeFork && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] space-y-2 text-xs">
+                          <p className="font-semibold text-slate-700 dark:text-slate-300">
+                            Oryginalna gałąź (przed forkiem / po kroku #{activeFork.forkFrameIndex + 1})
+                          </p>
+                          <p className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                            Status: <strong>{activeFork.originalBranchOutcome.status}</strong> · Kroki:{' '}
+                            {activeFork.originalBranchOutcome.totalStepsCount} · Tokeny:{' '}
+                            {activeFork.originalBranchOutcome.totalTokens} · Błędy:{' '}
+                            {activeFork.originalBranchOutcome.errorsCount}
+                          </p>
+                          <p className="text-slate-600 dark:text-slate-300">
+                            {activeFork.originalBranchOutcome.finalSummary}
+                          </p>
+                        </div>
+
+                        <div className="p-4 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-2 text-xs">
+                          <p className="font-semibold text-emerald-800 dark:text-emerald-300">
+                            Nowa gałąź Dojo Replay ({activeFork.replaySessionId})
+                          </p>
+                          <p className="font-mono tabular-nums text-[11px] text-emerald-700 dark:text-emerald-300">
+                            Status: <strong>{activeFork.replayBranchOutcome.status}</strong> · Kroki:{' '}
+                            {activeFork.replayBranchOutcome.totalStepsCount} · Tokeny:{' '}
+                            {activeFork.replayBranchOutcome.totalTokens} ({activeFork.comparison.tokenSavingsPct >= 0 ? `-${activeFork.comparison.tokenSavingsPct}%` : `+${Math.abs(activeFork.comparison.tokenSavingsPct)}%`}) · Błędy:{' '}
+                            {activeFork.replayBranchOutcome.errorsCount}
+                          </p>
+                          <p className="text-slate-700 dark:text-slate-200">
+                            {activeFork.replayBranchOutcome.finalSummary}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs space-y-1.5">
+                        <p className="font-semibold">
+                          Analiza rozbieżności ({activeFork.comparison.statusTransition})
+                        </p>
+                        <p className="text-slate-600 dark:text-slate-300">
+                          {activeFork.comparison.divergenceAnalysis}
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          Zmiany parametrów: {activeFork.comparison.parameterChangesSummary.join(' · ')}
+                        </p>
+                      </div>
+
+                      <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-200 dark:divide-slate-800">
+                        {activeFork.simulatedSteps.map((st) => (
+                          <div key={st.stepNumber} className="p-3 text-xs space-y-1">
+                            <div className="flex items-center justify-between gap-2 font-mono tabular-nums">
+                              <span className="font-semibold">
+                                Krok Replay #{st.frameIndex + 1} · {st.tool ?? st.kind} — {st.title}
+                              </span>
+                              <span className="text-slate-500">
+                                {st.durationMs} ms · {st.tokens} tok
+                              </span>
+                            </div>
+                            <p className="font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-pre-wrap break-words">
+                              {st.outputExcerpt}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
           )}
         </>
       )}
