@@ -1,0 +1,68 @@
+# Changelog
+
+Notable changes to `agent-env-mcp-server`. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-04
+
+First release. One stdio MCP server for the agent, one optional loopback HTTP
+server for the dashboard, and plain files on disk for everything they own.
+
+### Added
+
+- **Memory, skills, sources, tasks and handovers.** `memory_*`, `skill_*`,
+  `source_*`, `task_*` and `handover_*` tools, shared by every agent pointed at
+  the same `AGENT_ENV_HOME`, with per-write attribution and locked appends.
+- **Skill and tool imports.** Browse and import skills from a GitHub repository,
+  any git remote, a JSON catalog or skills.sh, re-sync them later with
+  provenance, and search the official MCP registry for tool servers.
+- **Workspace file tools and a command sandbox.** `fs_*` stays inside
+  `AGENT_ENV_WORKSPACE_DIR`; `sandbox_exec` runs one shell line with a timeout, a
+  minimal environment, output caps and a destructive-command guard.
+- **Headless browser and browser-free page reading.** `browser_open` and
+  `browser_screenshot` drive a Chromium-family browser (auto-detected, or named
+  by `AGENT_ENV_BROWSER`) without root; `web_fetch` reads a page as text when no
+  JavaScript is needed.
+- **Encrypted secrets and authenticated HTTP.** `secret_*` stores values with
+  AES-256-GCM at rest, `http_request` resolves `{{secret:name}}` inside the
+  process, and one filtered exit (`src/lib/outbound.ts`) replaces every stored
+  value with `«redacted:name»` in results, resources, prompts, traces, logs and
+  API responses.
+- **AI inference.** `ai_chat` with optional streaming and `ai_embeddings` across
+  OpenAI, Anthropic, Google Gemini, a local Ollama and OpenAI-compatible
+  gateways, with keys from the environment or the secret store.
+- **Docker hosting.** `app_deploy`, `app_list`, `app_logs`, `app_control` and
+  `app_remove` build a Dockerfile, run an image or bring up a compose project,
+  publish a port and report the URL it answers on.
+- **Cloudflare Pages and DNS.** `pages_*` publishes a built static site with the
+  Direct Upload API, lists deployments, rolls a bad publish back, manages custom
+  domains; `dns_*` manages the CNAME such a domain needs on the same token.
+- **Traces and context budget.** Every tool call is traced with the size and
+  estimated token cost of its output; `trace_query`, `trace_analyze` and
+  `usage_report` turn that record into cheaper next calls.
+- **Dashboard.** `--ui` serves a self-contained page on loopback with traces,
+  analysis, handovers, tasks, secrets, tokens, hosted apps, Pages projects,
+  memory, skills and sources, backed by a scoped JSON API and hashed tokens
+  shown once.
+- **CLI.** `--version`, `--help`, `--check`, `--print-config`,
+  `--print-host-config` for Claude Code, Claude Desktop, Cursor, VS Code and
+  generic JSON, `--token-create`, `--token-list`, `--token-revoke` and `--ui`.
+- **70 tools in 18 groups**, the `agentenv://manual`, `agentenv://memory/{key}`
+  and `agentenv://skills/{name}` resources, and the `briefing` prompt.
+- **Tests.** `npm test` builds and runs 429 end-to-end checks over stdio and HTTP
+  against a temporary home, and `npm run verify:hosting` checks every hosting
+  promise against a real Docker daemon.
+
+### Notes
+
+- Node.js 20 or newer. `dist/` is built on `prepack`, so the published tarball
+  always matches the tagged source.
+- Docker is needed only for `app_*`, a browser only for `browser_*`, Cloudflare
+  credentials only for `pages_*` and `dns_*`, and provider keys only for
+  `ai_*`. Everything else runs with Node and npm alone.
+
+[Unreleased]: https://github.com/LukaszZAtos/mcp-aio/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/LukaszZAtos/mcp-aio/releases/tag/v0.1.0
