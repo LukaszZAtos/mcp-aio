@@ -105,6 +105,10 @@ jobs:
   browser:
     name: Real Chromium
     runs-on: ubuntu-latest
+    env:
+      # One pin for the install and the cache key: bumping it here downloads a
+      # fresh Chromium and stops reusing an entry that holds an older build.
+      PLAYWRIGHT_VERSION: '1.56.1'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -121,8 +125,17 @@ jobs:
       # Chromium the no-root recipe in docs/browser.md was verified with, and
       # AGENT_ENV_BROWSER is what the server reads, so the same suite exercises
       # browser_open and browser_screenshot on the real binary.
+      # Playwright keeps every browser build under this folder, so caching it
+      # skips the Chromium download on a later run. The key is the Playwright
+      # version, which is what picks the browser build: a bump misses the cache
+      # and installs fresh instead of reusing a different revision.
+      - name: Restore the Chromium download
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}-chromium
       - name: Install Chromium
-        run: npx --yes playwright@1.56.1 install --with-deps chromium
+        run: npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium
       - name: Point the suite at the installed browser
         shell: bash
         run: |
