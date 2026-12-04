@@ -14,7 +14,7 @@ const PATTERN = [
   '....##....',
 ]
 
-export function Logo({ className, title = 'Phosphor' }: { className?: string; title?: string }) {
+export function Logo({ className, title = 'agent-env' }: { className?: string; title?: string }) {
   return (
     <svg
       viewBox="0 0 10 10"

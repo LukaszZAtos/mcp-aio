@@ -174,7 +174,7 @@ export function Styleguide() {
             {STATES.map((s) => (
               <Cell key={s.label} label={`${v.toUpperCase()} / ${s.label}`}>
                 <Button variant={v} force={s.force} disabled={s.disabled} loading={s.loading} tabIndex={s.force ? -1 : undefined}>
-                  {v === 'fill' ? 'START FREE' : v === 'line' ? 'GO PRO' : 'CANCEL'}
+                  {v === 'fill' ? 'INSTALL' : v === 'line' ? 'READ DOCS' : 'CANCEL'}
                 </Button>
               </Cell>
             ))}
@@ -226,11 +226,11 @@ export function Styleguide() {
 
       <div className="grid gap-8 lg:grid-cols-2">
         <Section id="sg-field" title="FIELD">
-          <Field label="DEFAULT" placeholder="you@example.com" />
-          <Field label="HOVER" placeholder="you@example.com" force="hover" tabIndex={-1} />
-          <Field label="FOCUS" defaultValue="ada@example.com" force="focus" tabIndex={-1} />
-          <Field label="WITH HELP" placeholder="you@example.com" help="WE SEND ONE EMAIL." />
-          <Field label="ERROR" defaultValue="ada@" error="ENTER A VALID EMAIL ADDRESS." />
+          <Field label="DEFAULT" placeholder="type here" />
+          <Field label="HOVER" placeholder="type here" force="hover" tabIndex={-1} />
+          <Field label="FOCUS" defaultValue="typed value" force="focus" tabIndex={-1} />
+          <Field label="WITH HELP" placeholder="type here" help="HELP TEXT SITS UNDER THE FIELD." />
+          <Field label="ERROR" defaultValue="bad value" error="THAT VALUE IS NOT ACCEPTED." />
           <Field label="DISABLED" placeholder="locked" disabled />
         </Section>
         <Section id="sg-prompt" title="PROMPT INPUT">
@@ -238,13 +238,13 @@ export function Styleguide() {
             <PromptInput value={prompt} onChange={setPrompt} onSubmit={() => setPrompt('')} className="w-full" />
           </Cell>
           <Cell label="FOCUS">
-            <PromptInput value="build a habit tracker" onChange={() => {}} onSubmit={() => {}} force="focus" className="w-full" />
+            <PromptInput value="write a skill for reviewing a diff" onChange={() => {}} onSubmit={() => {}} force="focus" className="w-full" />
           </Cell>
           <Cell label="ERROR">
             <PromptInput value="" onChange={() => {}} onSubmit={() => {}} error="NOTHING TO SEND. TYPE HELP TO LIST COMMANDS." className="w-full" />
           </Cell>
           <Cell label="LOADING">
-            <PromptInput value="make a booking page" onChange={() => {}} onSubmit={() => {}} busy className="w-full" />
+            <PromptInput value="run the tests in the sandbox" onChange={() => {}} onSubmit={() => {}} busy className="w-full" />
           </Cell>
           <Cell label="DISABLED">
             <PromptInput value="" onChange={() => {}} onSubmit={() => {}} disabled className="w-full" />
@@ -259,7 +259,7 @@ export function Styleguide() {
         </Section>
         <Section id="sg-states" title="EMPTY, CODE, MODAL, TOAST">
           <Empty title="NO ENTRIES MATCH">TRY ANOTHER WORD.</Empty>
-          <CodeBlock lines={['$ npm install -g phosphor', '$ phosphor']} />
+          <CodeBlock lines={['$ npx -y agent-env-mcp-server --check', '$ npx -y agent-env-mcp-server --ui']} />
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => setModal(true)}>
               OPEN MODAL

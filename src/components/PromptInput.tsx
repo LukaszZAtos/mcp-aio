@@ -26,7 +26,7 @@ export const PromptInput = forwardRef<HTMLInputElement, Props>(function PromptIn
   return (
     <form
       role="search"
-      aria-label="Phosphor prompt"
+      aria-label="Prompt"
       className={cx('flex flex-col gap-1', className)}
       onSubmit={(e) => {
         e.preventDefault()

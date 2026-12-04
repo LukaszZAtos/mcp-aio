@@ -80,32 +80,24 @@ export function Output({ input, onPick }: { input: string; onPick: (text: string
   if (p.kind === 'unknown') {
     return (
       <Err>
-        COMMAND NOT FOUND: {p.name.toLowerCase()}. TYPE HELP, OR DESCRIBE AN APP IN A FEW WORDS.
+        COMMAND NOT FOUND: {p.name.toLowerCase()}. TYPE HELP, OR DESCRIBE A TASK IN A FEW WORDS.
       </Err>
     )
   }
   if (p.kind === 'task') {
-    const slug =
-      p.text
-        .toLowerCase()
-        .replace(/[^a-z0-9 ]/g, '')
-        .split(' ')
-        .filter((w) => w.length > 3)
-        .slice(0, 2)
-        .join('-') || 'idea'
     const id = (hash(p.text) % 9000) + 1000
-    const steps = ['READ THE IDEA AND PICK A STACK', 'SCAFFOLD PAGES, DATA AND SIGN-IN', 'WRITE IT, RUN IT, FIX WHAT BREAKS', 'DEPLOY A PREVIEW']
+    const steps = ['READ THE WORKSPACE AND THE PLAN', 'WRITE THE FILES WITH fs_edit', 'RUN IT WITH sandbox_exec', 'TRACE THE COST, NOTE THE HANDOVER']
     return (
       <div className="flex flex-col gap-0.5">
-        <p className="m-0">TASK #{id} RECEIVED. PLAN:</p>
+        <p className="m-0">TASK #{id} RECEIVED. THE AGENT WOULD:</p>
         {steps.map((s, i) => (
           <Leader key={s} right={<span>{i === steps.length - 1 ? 'READY' : 'OK'}</span>}>
             {String(i + 1).padStart(2, '0')} {s}
           </Leader>
         ))}
-        <p className="m-0">PREVIEW: {slug}.preview.example (DEMO)</p>
+        <p className="m-0">TOOLS: memory_set / fs_edit / sandbox_exec / task_add</p>
         <Dim>
-          THIS TERMINAL IS A DEMO. <TLink to="/pricing">START FREE [G]</TLink> TO RUN IT FOR REAL.
+          THIS TERMINAL IS A DEMO OF THE DOCS. <TLink to="/docs">READ THE TOOL REFERENCE</TLink> TO RUN IT FOR REAL.
         </Dim>
       </div>
     )
@@ -131,7 +123,7 @@ export function Output({ input, onPick }: { input: string; onPick: (text: string
       return (
         <div className="flex flex-col gap-0.5">
           {plans.map((pl) => (
-            <Leader key={pl.id} right={<span>{pl.monthly === 0 ? '$0' : `$${pl.monthly} ${pl.unit}`}</span>}>
+            <Leader key={pl.id} right={<span>{pl.price === 0 ? '$0' : `$${pl.price}`}</span>}>
               {pl.name} <span className="text-ph-dim">/ {pl.features[1]}</span>
             </Leader>
           ))}

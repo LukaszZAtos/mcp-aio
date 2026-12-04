@@ -132,7 +132,7 @@ agent-env-mcp-server/    the product: TypeScript source, docs, tests, the packed
   docs/                  every document linked above
   scripts/smoke.mjs      end-to-end suite over stdio and HTTP
   scripts/verify-hosting.mjs  the same hosting path against a real Docker daemon
-src/, public/, index.html    Phosphor, a Vite + React product site kept in this repository
+src/, public/, index.html    the agent-env-mcp-server site, Vite + React, kept in this repository
 deploy.json              deployment manifest for that site
 ```
 

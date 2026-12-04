@@ -11,7 +11,6 @@ import { Logo } from '../components/Logo'
 import { MenuItem } from '../components/MenuItem'
 import { Modal } from '../components/Modal'
 import { PromptInput } from '../components/PromptInput'
-import { Segmented } from '../components/Segmented'
 import { Spinner } from '../components/Spinner'
 import { TLink } from '../components/TLink'
 import { banner, menu, phosphors, prompt, usps } from '../content'
@@ -158,7 +157,7 @@ export function Home() {
 
   return (
     <Frame nav={false} className="gap-3">
-      <h1 className="sr-only">Phosphor, a coding agent on your laptop and in the cloud</h1>
+      <h1 className="sr-only">agent-env-mcp-server, an MCP server that gives a coding agent memory, files, a sandbox and hosting</h1>
 
       <div className="flex items-stretch gap-4 sm:gap-6">
         <Logo className="hidden h-[118px] w-[118px] shrink-0 self-center sm:block" />
@@ -227,7 +226,7 @@ export function Home() {
         </section>
 
         {/* Right: the USP menu and the key legend. */}
-        <aside aria-label="Why Phosphor" className="flex flex-col gap-2">
+        <aside aria-label="Why agent-env" className="flex flex-col gap-2">
           <nav aria-label="Main" className="flex flex-wrap items-center text-body">
             {menu.nav.map((n, i) => (
               <span key={n.to} className="flex items-center">
@@ -334,7 +333,6 @@ function LegendRow({ label, k, enter, onClick }: { label: string; k: string; ent
 }
 
 function UspModal({ open, index, onClose, onMove }: { open: boolean; index: number; onClose: () => void; onMove: (i: number) => void }) {
-  const term = useTerminal()
   const navigate = useNavigate()
   const u = usps[index]
   const go = (d: number) => onMove((index + d + usps.length) % usps.length)
@@ -361,7 +359,7 @@ function UspModal({ open, index, onClose, onMove }: { open: boolean; index: numb
               navigate('/pricing')
             }}
           >
-            START FREE [G]
+            GET IT [G]
           </Button>
         </div>
       }
@@ -375,26 +373,6 @@ function UspModal({ open, index, onClose, onMove }: { open: boolean; index: numb
           </p>
         ))}
       </div>
-      {u.id === 'display-config' && (
-        <div className="mt-5 flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-body text-ph-dim">PHOSPHOR [C]</span>
-            <Segmented label="Phosphor colour" value={term.phosphor} options={phosphors} onChange={term.setPhosphor} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-body text-ph-dim">SCANLINES + FLICKER [F]</span>
-            <Segmented
-              label="Scanlines and flicker"
-              value={term.fx ? 'on' : 'off'}
-              options={[
-                { id: 'on', label: 'ON' },
-                { id: 'off', label: 'OFF' },
-              ]}
-              onChange={(v) => term.setFx(v === 'on')}
-            />
-          </div>
-        </div>
-      )}
     </Modal>
   )
 }

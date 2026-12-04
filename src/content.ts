@@ -2,21 +2,21 @@
 // first; components only lay it out.
 
 export const brand = {
-  name: 'PHOSPHOR',
-  domain: 'PHOSPHOR.CLOUD',
-  domainUrl: 'https://example.com',
-  status: 'IN COMMUNICATION',
-  version: 'v0.9.3',
-  tagline: 'START WITH ONE TASK. GROW INTO A WORKSPACE.',
+  name: 'AGENT-ENV',
+  domain: 'NPM / AGENT-ENV-MCP-SERVER',
+  domainUrl: 'https://www.npmjs.com/package/agent-env-mcp-server',
+  status: 'STDIO + LOOPBACK UI',
+  version: 'v0.1.0',
+  tagline: 'ONE MCP SERVER. 70 TOOLS. PLAIN FILES ON DISK.',
 }
 
 export const banner = {
-  title: 'PHOSPHOR / PRODUCT TERMINAL',
-  right: 'LINK STABLE / 9600 BAUD',
+  title: 'AGENT-ENV-MCP-SERVER / MCP TERMINAL',
+  right: '70 TOOLS / 18 GROUPS',
   lines: [
-    'ONE AGENT. EVERY APP. ANY TASK.',
-    'FREE PLAN: THE FAST HOUSE MODEL AND OUR STRONGEST ONES. $0 TO START.',
-    'GENEROUS TASK LIMITS. 10X USAGE DURING THE LAUNCH PROMO.',
+    'AN MCP SERVER THAT GIVES YOUR AGENT A PLACE TO WORK.',
+    'MEMORY, SKILLS, FILES, A SHELL, A BROWSER, DOCKER AND PAGES.',
+    'ONE STORE ON DISK, A DASHBOARD FOR THE HUMAN WATCHING.',
     'ARROWS TO EXPLORE. ENTER TO OPEN.',
   ],
 }
@@ -36,72 +36,73 @@ export type Usp = {
 
 export const usps: Usp[] = [
   {
-    id: 'always-on',
-    label: 'ALWAYS ON',
-    kicker: 'USP: ALWAYS IN THE CLOUD',
-    headline: ['CLOSE YOUR LAPTOP. YOUR AGENT KEEPS WORKING.'],
-    route: '[ 01 / PHONE <-> CLOUD <-> LAPTOP ]',
-    art: 'cloud',
-    caption: ['CLOSE YOUR LAPTOP. YOUR AGENT KEEPS WORKING.', 'START THE NEXT TASK FROM YOUR PHONE.'],
-    detail: [
-      'Every task runs in its own cloud workspace, so nothing stops when your lid closes or your train goes into a tunnel.',
-      'Start on the laptop, check in from your phone, pick it back up at your desk. The same session follows you.',
-      'Long jobs (migrations, test sweeps, refactors across a hundred files) finish while you sleep and wait for review in the morning.',
-    ],
-  },
-  {
-    id: 'build-together',
-    label: 'BUILD TOGETHER',
-    kicker: 'USP: ONE SESSION, MANY HANDS',
-    headline: ['INVITE YOUR TEAM INTO THE SAME TERMINAL.'],
-    route: '[ 02 / YOU <-> AGENT <-> TEAM ]',
+    id: 'memory',
+    label: 'MEMORY + SKILLS',
+    kicker: 'CAPABILITY: ONE STORE, EVERY AGENT',
+    headline: ['YOUR AGENT FORGETS. MAKE IT REMEMBER.'],
+    route: '[ 01 / MEMORY <-> SKILLS <-> HANDOVER ]',
     art: 'together',
-    caption: ['SHARE A LIVE SESSION WITH ONE LINK.', 'REVIEW, STEER AND MERGE TOGETHER.'],
+    caption: ['NOTES, SKILLS, THE PLAN AND HANDOVERS IN PLAIN FILES.', 'EVERY AGENT POINTED AT THE FOLDER SEES THE SAME STORE.'],
     detail: [
-      'Send a link and your teammate sees the plan, the diffs and the running app, live.',
-      'Anyone in the session can steer: leave a note, approve a step, or take the keyboard.',
-      'Shared workspaces keep secrets, tools and project memory in one place, so the next person starts warm.',
+      'memory_set, memory_get and memory_search keep notes with tags, an append mode and per-write attribution, so a decision made in March is still there in June.',
+      'A skill is a SKILL.md with its own files: write the procedure once and every later session reads it before it starts.',
+      'handover_save leaves the note one session writes for the next — done, next, blockers — and the briefing prompt opens a new session with all of it.',
     ],
   },
   {
-    id: 'real-apps',
-    label: 'REAL APPS',
-    kicker: 'USP: SHIPS, NOT SKETCHES',
-    headline: ['FROM IDEA TO A RUNNING APP WITH A REAL URL.'],
-    route: '[ 03 / PROMPT <-> BUILD <-> DEPLOY ]',
+    id: 'files',
+    label: 'FILES + SANDBOX',
+    kicker: 'CAPABILITY: HANDS ON THE PROJECT',
+    headline: ['READ, EDIT AND RUN INSIDE THE WORKSPACE.'],
+    route: '[ 02 / LIST <-> EDIT <-> RUN ]',
     art: 'apps',
-    caption: ['DATABASE, SIGN-IN AND HOSTING INCLUDED.', 'EVERY BUILD GETS A PREVIEW LINK.'],
+    caption: ['fs_* NEVER LEAVES AGENT_ENV_WORKSPACE_DIR.', 'sandbox_exec RUNS ONE LINE WITH A TIMEOUT AND A CAP.'],
     detail: [
-      'Phosphor writes the code, runs it, reads the errors and fixes them before it calls a task done.',
-      'Apps come with a database, sign-in and file storage wired up, then deploy to a live URL in one step.',
-      'It is your code in your repository. Export it, fork it or open it in any editor.',
+      'fs_list, fs_read, fs_grep, fs_write, fs_edit and fs_delete give line numbers, targeted replaces and a regex search that skips binaries and node_modules.',
+      'Every path is relative and resolved inside its root: absolute paths and .. escapes are refused, and listings never follow symlinks.',
+      'sandbox_exec runs a command with a minimal environment, output caps and a destructive-command guard, then returns the exit code the test run actually gave.',
     ],
   },
   {
-    id: 'free-access',
-    label: 'FREE ACCESS',
-    kicker: 'USP: $0 TO START',
-    headline: ['A REAL FREE PLAN. NO CARD. NO TRIAL CLOCK.'],
-    route: '[ 04 / SIGN UP <-> BUILD <-> SHIP ]',
+    id: 'secrets',
+    label: 'SECRETS STAY IN',
+    kicker: 'CAPABILITY: KEYS THAT NEVER SURFACE',
+    headline: ['THE AGENT USES THE KEY. IT NEVER SEES IT.'],
+    route: '[ 03 / STORE <-> EXCHANGE <-> REDACT ]',
     art: 'key',
-    caption: ['THE FAST HOUSE MODEL, UNLIMITED.', 'OUR STRONGEST MODELS, DAILY ALLOWANCE.'],
+    caption: ['AES-256-GCM AT REST.', '{{secret:name}} IS RESOLVED INSIDE THE PROCESS.'],
     detail: [
-      'The free plan is not a demo: you get cloud workspaces, previews and deploys.',
-      'Fast everyday work runs on the house model with no daily cap. Bigger tasks draw on a daily allowance of our strongest models.',
-      'Upgrade only when you want more parallel tasks, more allowance or a shared team workspace.',
+      'secret_set encrypts a value with AES-256-GCM at rest, and secret_list answers with names and lengths, never with the value.',
+      'http_request and the ai_* tools take {{secret:name}} in a header or a body and exchange it inside the server, so the value never reaches the model.',
+      'One filtered exit replaces every stored value with «redacted:name» in tool results, resources, prompts, traces, logs and API responses.',
     ],
   },
   {
-    id: 'display-config',
-    label: 'DISPLAY CONFIG.',
-    kicker: 'USP: MAKE IT YOURS',
-    headline: ['TUNE THE TERMINAL. PICK YOUR PHOSPHOR.'],
-    route: '[ 05 / COLOR <-> SCANLINES <-> FLICKER ]',
-    art: 'display',
-    caption: ['ORANGE, AMBER OR GREEN. SCANLINES ON OR OFF.', 'PRESS [C] TO CYCLE COLOR. [F] FOR EFFECTS.'],
+    id: 'hosting',
+    label: 'REAL URLS',
+    kicker: 'CAPABILITY: IT SHIPS',
+    headline: ['A PUBLISHED PORT AND A PAGES URL, NOT A SKETCH.'],
+    route: '[ 04 / BUILD <-> PUBLISH <-> DNS ]',
+    art: 'cloud',
+    caption: ['app_deploy BUILDS A DOCKERFILE AND ANSWERS ON A PORT.', 'pages_deploy PUTS A STATIC SITE ON YOUR HOSTNAME.'],
     detail: [
-      'Choose the phosphor that suits your eyes: orange, amber or green. Your choice is saved on this device.',
-      'Scanlines and flicker are decoration. Turn them off here, or set your system to reduce motion and they stay off.',
+      'app_deploy builds an image, runs it or brings up a compose project, publishes a port and reports the URL it answers on, with logs and start, stop and remove.',
+      'pages_deploy uploads a built site to Cloudflare Pages with the Direct Upload API — no wrangler, no repository — and pages_rollback restores the deployment before a bad publish.',
+      'pages_domain_add serves a project on your own hostname, and dns_zones with dns_record_create create the CNAME that hostname needs on the same account.',
+    ],
+  },
+  {
+    id: 'dashboard',
+    label: 'THE DASHBOARD',
+    kicker: 'CAPABILITY: THE HUMAN VIEW',
+    headline: ['SEE WHAT THE AGENT DID, AND WHAT IT COST.'],
+    route: '[ 05 / TRACES <-> ANALYSIS <-> TOKENS ]',
+    art: 'display',
+    caption: ['--ui SERVES THE CONSOLE ON 127.0.0.1:4319.', 'TRACES, ANALYSIS, APPS, PAGES, TASKS, MEMORY.'],
+    detail: [
+      'Every tool call is traced with the size and estimated token cost of its result; trace_query, trace_analyze and usage_report turn that record into cheaper next calls.',
+      'The console reads the same files the server writes, so it works while a session runs: traces, error rate, p50 and p95, hosted apps, Pages projects and their domains.',
+      'A JSON API sits behind it with hashed tokens shown once and scoped per endpoint — traces:read, apps:write, memory:read, admin — and the console binds to loopback by default.',
     ],
   },
 ]
@@ -109,13 +110,13 @@ export const usps: Usp[] = [
 export const menu = {
   nav: [
     { label: 'DOCS', to: '/docs' },
-    { label: 'PRICING', to: '/pricing' },
+    { label: 'INSTALL', to: '/pricing' },
     { label: 'LOG', to: '/changelog' },
   ],
-  title: 'WHY PHOSPHOR / 5 USPs',
+  title: 'WHY AGENT-ENV / 5 GROUPS',
   keyboardReady: 'KEYBOARD READY',
   keyboardHint: '↑↓←→ SELECT / ↵ OPEN',
-  readUsp: 'READ THIS USP',
+  readUsp: 'READ THIS ONE',
   allShortcuts: 'ALL SHORTCUTS',
   colorLabel: 'COLOR',
   secret: 'SECRET SIGNAL',
@@ -123,34 +124,34 @@ export const menu = {
 
 export const prompt = {
   intro: [
-    'what can you make with phosphor?',
-    'one agent, from idea to a running app',
-    'your tools, your team, your infrastructure',
-    'describe it once. give your idea a home',
+    'what can your agent do with a place to work?',
+    'memory, skills, files, a shell and a browser',
+    'one store shared by every agent you run',
+    'describe a task. keep the keys to yourself.',
   ],
   label: 'YOU',
-  placeholder: 'type help, or describe an app',
+  placeholder: 'type help, or describe a task',
   send: 'SEND',
   actions: [
-    { label: 'EXAMPLES', key: 'E' },
-    { label: 'OVERVIEW', key: 'A' },
-    { label: 'DOCS', key: 'D', external: true },
-    { label: 'START FREE', key: 'G' },
+    { label: 'EXAMPLES', key: 'E', external: false },
+    { label: 'OVERVIEW', key: 'A', external: false },
+    { label: 'DOCS', key: 'D', external: false },
+    { label: 'INSTALL', key: 'G', external: false },
   ],
   sessionTitle: 'SESSION / TTY01',
-  back: 'BACK TO USPs',
+  back: 'BACK TO THE GROUPS',
   clear: 'CLEAR',
   emptyHint: 'NOTHING TO SEND. TYPE HELP TO LIST COMMANDS.',
-  thinking: ['DIALING CLOUD WORKSPACE', 'READING YOUR IDEA', 'DRAFTING A PLAN'],
+  thinking: ['READING THE WORKSPACE', 'CHECKING THE PLAN', 'CALLING THE TOOL'],
 }
 
 export const commands: { name: string; usage?: string; text: string }[] = [
   { name: 'help', text: 'list commands' },
-  { name: 'about', text: 'what phosphor is' },
-  { name: 'pricing', text: 'plans and prices' },
+  { name: 'about', text: 'what agent-env is' },
+  { name: 'pricing', text: 'install routes and licence' },
   { name: 'docs', text: 'list the guides' },
   { name: 'changelog', text: 'recent releases' },
-  { name: 'examples', text: 'things to try' },
+  { name: 'examples', text: 'tasks to try' },
   { name: 'color', usage: 'color [orange|amber|green]', text: 'change the phosphor' },
   { name: 'fx', usage: 'fx [on|off]', text: 'scanlines and flicker' },
   { name: 'open', usage: 'open [docs|pricing|changelog|styleguide]', text: 'go to a page' },
@@ -160,33 +161,33 @@ export const commands: { name: string; usage?: string; text: string }[] = [
 ]
 
 export const about = [
-  'PHOSPHOR IS A CODING AGENT THAT RUNS ON YOUR LAPTOP AND IN THE CLOUD.',
-  'Describe what you want. It plans, writes the code, runs it, fixes what breaks and hands you a working app with a link.',
-  'Work starts wherever you are and keeps going in the cloud after you leave. Your team can join the same session.',
+  'AGENT-ENV-MCP-SERVER IS AN MCP SERVER THAT GIVES A CODING AGENT A PLACE TO WORK.',
+  'Memory, skills, file tools, a shell sandbox, a headless browser, an encrypted secret store, a shared plan, traces, Docker hosting, Cloudflare Pages and DNS: 70 tools in 18 groups.',
+  'One process speaks MCP to the agent over stdio, a second serves the dashboard on loopback, and everything it owns is a plain file on disk you can read, diff or delete.',
 ]
 
 export const examples = [
-  'build a habit tracker with streaks and a weekly chart',
-  'make a booking page for my barber shop with a calendar',
-  'add sign-in and a settings page to my side project',
-  'write tests for the payments module and fix what fails',
-  'turn this spreadsheet into a searchable inventory app',
+  'remember that this repo builds with npm run build',
+  'write a skill for reviewing a diff',
+  'run the tests in the sandbox and read the failures',
+  'open the docs page and screenshot the header',
+  'publish the built site to cloudflare pages',
 ]
 
 export const signal = {
   title: 'INCOMING SIGNAL',
   morse: '-.- . . .--. / ... .... .. .--. .--. .. -. --.',
   plain: 'KEEP SHIPPING.',
-  note: 'THE LIGHT ON THE BACK OF THE TUBE IS ALWAYS ON. SO IS YOUR AGENT.',
+  note: 'EVERY TOOL CALL IS TRACED WITH ITS SIZE AND TOKEN COST. READ THEM IN THE DASHBOARD.',
 }
 
 export type Shortcut = { keys: string[]; label: string; scope: 'ANYWHERE' | 'HOME' | 'PROMPT' }
 
 export const shortcuts: Shortcut[] = [
-  { keys: ['↑', '↓'], label: 'SELECT A USP', scope: 'HOME' },
-  { keys: ['1', '-', '5'], label: 'JUMP TO A USP', scope: 'HOME' },
-  { keys: ['↵'], label: 'OPEN THE SELECTED USP', scope: 'HOME' },
-  { keys: ['U'], label: 'READ THIS USP', scope: 'HOME' },
+  { keys: ['↑', '↓'], label: 'SELECT A GROUP', scope: 'HOME' },
+  { keys: ['1', '-', '5'], label: 'JUMP TO A GROUP', scope: 'HOME' },
+  { keys: ['↵'], label: 'OPEN THE SELECTED GROUP', scope: 'HOME' },
+  { keys: ['U'], label: 'READ THIS ONE', scope: 'HOME' },
   { keys: ['E'], label: 'EXAMPLES', scope: 'HOME' },
   { keys: ['A'], label: 'OVERVIEW', scope: 'HOME' },
   { keys: ['/'], label: 'FOCUS THE PROMPT', scope: 'HOME' },
@@ -194,7 +195,7 @@ export const shortcuts: Shortcut[] = [
   { keys: ['ESC'], label: 'LEAVE THE PROMPT', scope: 'PROMPT' },
   { keys: ['H'], label: 'HOME', scope: 'ANYWHERE' },
   { keys: ['D'], label: 'DOCS', scope: 'ANYWHERE' },
-  { keys: ['G'], label: 'PRICING / START FREE', scope: 'ANYWHERE' },
+  { keys: ['G'], label: 'INSTALL', scope: 'ANYWHERE' },
   { keys: ['L'], label: 'CHANGELOG', scope: 'ANYWHERE' },
   { keys: ['C'], label: 'CYCLE COLOR', scope: 'ANYWHERE' },
   { keys: ['F'], label: 'SCANLINES + FLICKER ON/OFF', scope: 'ANYWHERE' },
@@ -216,121 +217,133 @@ export const docs: Doc[] = [
   {
     slug: 'quickstart',
     title: 'QUICKSTART',
-    summary: 'Install, sign in and run your first task in two minutes.',
+    summary: 'Install the package, register it with your host, start a session.',
     body: [
-      { p: 'Phosphor runs in your terminal and in the cloud. Install the command once, then start a task from any folder.' },
-      { code: ['$ npm install -g phosphor', '$ cd my-project', '$ phosphor'] },
+      { p: 'agent-env-mcp-server is a stdio MCP server. npx is the shortest route: nothing is installed globally and the package runs from its own cache.' },
+      { code: ['$ npx -y agent-env-mcp-server --check', '$ npx -y agent-env-mcp-server --print-host-config all'] },
+      { h: 'REGISTER IT' },
+      { p: '--print-host-config writes ready-to-paste registration for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, with AGENT_ENV_HOME and AGENT_ENV_WORKSPACE_DIR resolved to absolute paths.' },
       { h: 'YOUR FIRST TASK' },
-      { p: 'Type what you want in plain words. Phosphor reads the project, proposes a plan and waits for you to say go.' },
-      { code: ['YOU > add a dark mode toggle to the settings page'] },
-      { p: 'Each step shows the files it will change. Approve, edit or reject; nothing is written until you agree.' },
+      { p: 'Ask for the thing in plain words. The agent reads the workspace, writes the plan with task_add, and works through it with the file tools and the sandbox.' },
+      { code: ['YOU > remember that this repo builds with npm run build'] },
+      { p: 'Node.js 20 or newer is all it needs. Docker, a browser and Cloudflare credentials are only required by the tools that use them.' },
     ],
   },
   {
-    slug: 'cloud-workspaces',
-    title: 'CLOUD WORKSPACES',
-    summary: 'Hand a task to the cloud and close your laptop.',
+    slug: 'tools',
+    title: 'THE TOOLS',
+    summary: 'What 70 tools in 18 groups actually do.',
     body: [
-      { p: 'A cloud workspace is a private machine with your repository, tools and secrets. Tasks keep running there after you disconnect.' },
-      { code: ['$ phosphor --cloud "migrate the API to the new auth library"'] },
-      { h: 'CHECKING IN' },
-      { p: 'Open the session from any device to see the plan, the diffs and the logs. You get a notification when it needs you.' },
-      { h: 'LIMITS' },
-      { p: 'Free workspaces pause after 30 idle minutes and keep their files for 7 days. Paid plans keep them longer.' },
+      { p: 'The groups are memory, skills, sources, files, sandbox, traces, handovers, tokens, apps, pages, browser, web, tasks, secrets, HTTP, environment and AI inference.' },
+      { code: ['memory_set / memory_get / memory_search', 'fs_read / fs_edit / fs_grep / fs_write', 'sandbox_exec / sandbox_info / sandbox_reset'] },
+      { h: 'SHARED, NOT PER-SESSION' },
+      { p: 'Two agents pointed at the same data folder read and write the same memory, skills, plan and handovers, with attribution on every write and locked appends.' },
+      { h: 'MEASURED' },
+      { p: 'Every tool result records its size and estimated token cost, and usage_report turns that record into cheaper next calls.' },
     ],
   },
   {
-    slug: 'sharing',
-    title: 'SHARING SESSIONS',
-    summary: 'Bring a teammate into a live session.',
+    slug: 'secrets',
+    title: 'SECRETS AND HTTP',
+    summary: 'Keys the agent can use but never read.',
     body: [
-      { p: 'Every session has a share link. Anyone you invite sees the same terminal and can comment on steps.' },
-      { code: ['$ phosphor share --role reviewer'] },
-      { p: 'Roles are viewer, reviewer and driver. Only drivers can approve changes or type into the prompt.' },
+      { p: 'secret_set stores a value encrypted with AES-256-GCM at rest. secret_list answers with names and lengths only, so a listing is safe to send to a model.' },
+      { code: ['secret_set { name: "cf-token", value: "…" }', 'http_request { method: "POST", url: "…", headers: { authorization: "Bearer {{secret:cf-token}}" } }'] },
+      { h: 'RESOLVED INSIDE' },
+      { p: 'The placeholder is exchanged in the server process, so the value never crosses the model. Provider keys for the ai_* tools come from the environment or from this store.' },
+      { h: 'ONE WAY OUT' },
+      { p: 'A single filtered exit replaces every stored value with «redacted:name» in results, resources, prompts, traces, logs and API responses. Binary payloads pass through because they are not text.' },
     ],
   },
   {
-    slug: 'deploys',
-    title: 'PREVIEWS AND DEPLOYS',
-    summary: 'Every build gets a link. Ship it with one command.',
+    slug: 'hosting',
+    title: 'HOSTING AND DOMAINS',
+    summary: 'Docker for apps, Cloudflare Pages for sites, DNS for the name.',
     body: [
-      { p: 'Web apps get a preview URL as soon as they build. Share it to get feedback before you deploy.' },
-      { code: ['$ phosphor deploy', '> live at https://your-app.example.com'] },
-      { h: 'ROLLBACK' },
-      { p: 'Each deploy is kept. Roll back to any earlier one from the session or with phosphor deploy --rollback.' },
+      { p: 'app_deploy builds a Dockerfile, runs an image or brings up a compose project, publishes a port and reports the URL it answers on. app_logs, app_control and app_remove finish the loop.' },
+      { code: ['$ docker ps  # the app runs where you pointed it', 'pages_deploy -> https://your-project.pages.dev'] },
+      { h: 'STATIC SITES' },
+      { p: 'pages_deploy uploads a built folder with the Direct Upload API — no wrangler, no repository — and pages_deployments, pages_rollback and pages_remove cover the rest of the project.' },
+      { h: 'YOUR OWN HOSTNAME' },
+      { p: 'pages_domain_add attaches a hostname and names the CNAME to create when Cloudflare does not manage the zone; dns_zones and dns_record_create make that record in place.' },
+      { p: 'Docker is needed only for app_* and Cloudflare credentials only for pages_* and dns_*.' },
     ],
   },
   {
-    slug: 'keyboard',
-    title: 'KEYBOARD AND DISPLAY',
-    summary: 'Shortcuts, colors and accessibility settings.',
+    slug: 'dashboard',
+    title: 'THE DASHBOARD',
+    summary: 'The console for the human watching the agent.',
     body: [
-      { p: 'Every control on this site has a key. Press ? anywhere to see them all.' },
-      { p: 'Press C to cycle the phosphor color and F to turn scanlines and flicker off. If your system asks for reduced motion, they stay off.' },
+      { p: 'The second process serves the dashboard on loopback. It reads the same files the MCP server writes, so it works while a session is running.' },
+      { code: ['$ npx -y agent-env-mcp-server --ui', '> http://127.0.0.1:4319'] },
+      { h: 'WHAT IS ON IT' },
+      { p: 'Overview, traces, analysis (error rate, p50 and p95, the slowest tool, failure hotspots), handovers, tasks, memory, skills, sources, secrets, tokens, hosted apps, Pages projects and their domains.' },
+      { h: 'TOKENS AND THE API' },
+      { p: 'Dashboard tokens are SHA-256 at rest, shown once and compared in constant time, scoped per endpoint. The same data is a JSON API: curl with a bearer token against /api/analysis.' },
     ],
   },
 ]
 
 export type Plan = {
-  id: 'free' | 'pro' | 'team'
+  id: 'package' | 'checkout' | 'team'
   name: string
-  monthly: number
-  yearly: number
+  price: number
   unit: string
   blurb: string
   cta: string
   featured?: boolean
   features: string[]
+  cmd: string[]
 }
 
 export const plans: Plan[] = [
   {
-    id: 'free',
-    name: 'FREE',
-    monthly: 0,
-    yearly: 0,
-    unit: 'FOREVER',
-    blurb: 'Everything you need to build and ship your first apps.',
-    cta: 'START FREE',
-    features: ['HOUSE MODEL, NO DAILY CAP', 'DAILY ALLOWANCE OF STRONG MODELS', '1 CLOUD TASK AT A TIME', 'PREVIEWS AND DEPLOYS', '7-DAY WORKSPACE KEEP'],
+    id: 'package',
+    name: 'THE PACKAGE',
+    price: 0,
+    unit: 'FOREVER, MIT',
+    blurb: 'One install from the registry. No account, no key, no sign-up.',
+    cta: 'SHOW THE COMMAND',
+    features: ['70 TOOLS IN 18 GROUPS', 'MEMORY, SKILLS, PLAN, HANDOVERS', 'FILES, SANDBOX, BROWSER, WEB', 'DASHBOARD ON LOOPBACK', 'NODE 20 OR NEWER'],
+    cmd: ['$ npx -y agent-env-mcp-server --check', '$ npx -y agent-env-mcp-server --print-host-config all'],
   },
   {
-    id: 'pro',
-    name: 'PRO',
-    monthly: 18,
-    yearly: 15,
-    unit: 'PER MONTH',
-    blurb: 'For people who build every day.',
-    cta: 'GO PRO',
+    id: 'checkout',
+    name: 'THE CHECKOUT',
+    price: 0,
+    unit: 'FOREVER, MIT',
+    blurb: 'Build from source and run the suite against your own machine.',
+    cta: 'SHOW THE COMMAND',
     featured: true,
-    features: ['EVERYTHING IN FREE', '5X THE STRONG-MODEL ALLOWANCE', '4 CLOUD TASKS IN PARALLEL', 'CUSTOM DOMAINS', '30-DAY WORKSPACE KEEP'],
+    features: ['FULL SOURCE AND DOCS', 'npm test: 429 END-TO-END CHECKS', 'verify:hosting ON REAL DOCKER', '--ui, --check, --print-config', 'A FOLDER YOU OWN'],
+    cmd: ['$ git clone https://github.com/LukaszZAtos/mcp-aio', '$ cd mcp-aio/agent-env-mcp-server', '$ npm ci && npm test'],
   },
   {
     id: 'team',
-    name: 'TEAM',
-    monthly: 36,
-    yearly: 30,
-    unit: 'PER SEAT / MONTH',
-    blurb: 'Shared sessions, shared memory, one bill.',
-    cta: 'START A TEAM',
-    features: ['EVERYTHING IN PRO', 'SHARED LIVE SESSIONS', 'TEAM SECRETS AND MEMORY', 'ROLES AND AUDIT LOG', 'PRIORITY SUPPORT'],
+    name: 'THE SHARED STORE',
+    price: 0,
+    unit: 'FOREVER, MIT',
+    blurb: 'Point several agents at one folder: shared memory, plan and handovers.',
+    cta: 'SHOW THE COMMAND',
+    features: ['ATTRIBUTION ON EVERY WRITE', 'LOCKED APPENDS', 'SCOPED DASHBOARD TOKENS', 'NOTES AND SKILLS AS FILES', 'GIT-FRIENDLY ON DISK'],
+    cmd: ['AGENT_ENV_HOME=/srv/agent-env', 'AGENT_ENV_WORKSPACE_DIR=/srv/project', 'agent-env-mcp'],
   },
 ]
 
 export const compare: { row: string; values: [string, string, string] }[] = [
-  { row: 'HOUSE MODEL', values: ['UNLIMITED', 'UNLIMITED', 'UNLIMITED'] },
-  { row: 'STRONG-MODEL TASKS / DAY', values: ['20', '100', '150 / SEAT'] },
-  { row: 'PARALLEL CLOUD TASKS', values: ['1', '4', '8 / SEAT'] },
-  { row: 'SHARE LINKS', values: ['VIEW ONLY', 'VIEW + REVIEW', 'FULL ROLES'] },
-  { row: 'CUSTOM DOMAINS', values: ['-', '3', 'UNLIMITED'] },
-  { row: 'WORKSPACE KEEP', values: ['7 DAYS', '30 DAYS', '90 DAYS'] },
+  { row: 'TOOLS AVAILABLE', values: ['70', '70', '70'] },
+  { row: 'BUILD STEP', values: ['NONE', 'npm ci && npm test', 'NONE'] },
+  { row: 'DOCKER NEEDED', values: ['ONLY app_*', 'ONLY app_*', 'ONLY app_*'] },
+  { row: 'CLOUDFLARE TOKEN', values: ['ONLY pages_* / dns_*', 'ONLY pages_* / dns_*', 'ONLY pages_* / dns_*'] },
+  { row: 'SEVERAL AGENTS, ONE STORE', values: ['YES', 'YES', 'YES'] },
+  { row: 'LICENCE', values: ['MIT', 'MIT', 'MIT'] },
 ]
 
 export const faq = [
-  { q: 'IS THE FREE PLAN REALLY FREE?', a: 'Yes. No card, no trial clock. You can build and deploy real apps on it.' },
-  { q: 'WHAT IS THE LAUNCH PROMO?', a: 'Until the end of the launch window, every plan gets ten times its normal strong-model allowance.' },
-  { q: 'DO I OWN THE CODE?', a: 'Yes. It lives in your repository. Export it, fork it or move it whenever you like.' },
-  { q: 'CAN I CANCEL ANY TIME?', a: 'Yes. Paid plans stop at the end of the period and your projects drop back to the free plan.' },
+  { q: 'IS IT REALLY FREE?', a: 'Yes. MIT licence, no account and no key. Docker, a browser and Cloudflare credentials are needed only by the tools that use them.' },
+  { q: 'DOES MY DATA LEAVE THE MACHINE?', a: 'Only when a tool you call reaches out: web_fetch, http_request, pages_*, dns_* and ai_*. Everything else is files under AGENT_ENV_HOME.' },
+  { q: 'WHERE ARE SECRETS KEPT?', a: 'In the same folder, encrypted with AES-256-GCM at rest, and replaced with «redacted:name» on the way out.' },
+  { q: 'WHAT DO I NEED INSTALLED?', a: 'Node.js 20 or newer and a POSIX shell, or powershell.exe on Windows. Everything else is optional and detected by --check.' },
 ]
 
 export type ChangeTag = 'NEW' | 'IMPROVED' | 'FIXED'
@@ -338,41 +351,14 @@ export type Change = { version: string; date: string; title: string; items: { ta
 
 export const changelog: Change[] = [
   {
-    version: 'v0.9.3',
-    date: '2026-11-10',
-    title: 'PHONE CHECK-INS',
+    version: 'v0.1.0',
+    date: '2026-12-04',
+    title: 'FIRST RELEASE',
     items: [
-      { tag: 'NEW', text: 'Approve plan steps from your phone with one tap.' },
-      { tag: 'IMPROVED', text: 'Cloud workspaces resume 40% faster after a pause.' },
-      { tag: 'FIXED', text: 'Share links no longer expire when the owner signs out.' },
-    ],
-  },
-  {
-    version: 'v0.9.0',
-    date: '2026-10-27',
-    title: 'SHARED SESSIONS',
-    items: [
-      { tag: 'NEW', text: 'Invite teammates as viewer, reviewer or driver.' },
-      { tag: 'NEW', text: 'Team secrets and project memory.' },
-      { tag: 'IMPROVED', text: 'Diffs group by feature instead of by file.' },
-    ],
-  },
-  {
-    version: 'v0.8.4',
-    date: '2026-10-08',
-    title: 'ONE-STEP DEPLOYS',
-    items: [
-      { tag: 'NEW', text: 'phosphor deploy ships the current build to a live URL.' },
-      { tag: 'FIXED', text: 'Long test runs no longer time out at ten minutes.' },
-    ],
-  },
-  {
-    version: 'v0.8.0',
-    date: '2026-09-15',
-    title: 'CLOUD BY DEFAULT',
-    items: [
-      { tag: 'NEW', text: 'Tasks keep running in the cloud when you close your laptop.' },
-      { tag: 'IMPROVED', text: 'The terminal remembers your color and effects choices.' },
+      { tag: 'NEW', text: '70 tools in 18 groups over stdio, with the agentenv:// resources and the briefing prompt.' },
+      { tag: 'NEW', text: 'Docker hosting, Cloudflare Pages with rollback and custom domains, and the DNS records they need.' },
+      { tag: 'NEW', text: 'A loopback dashboard with traces, analysis, apps, pages, memory and scoped API tokens.' },
+      { tag: 'IMPROVED', text: 'Secrets are exchanged inside the process and redacted on every way out.' },
     ],
   },
 ]
@@ -384,16 +370,13 @@ export const notFound = {
 }
 
 export const pricingCopy = {
-  title: 'PRICING / 3 PLANS',
-  intro: 'START AT $0. UPGRADE WHEN YOU WANT MORE PARALLEL TASKS OR A TEAM.',
-  monthly: 'MONTHLY',
-  yearly: 'YEARLY -17%',
-  compareTitle: 'COMPARE PLANS',
+  title: 'INSTALL / 3 ROUTES',
+  intro: 'ALL THREE ROUTES COST $0 AND RUN THE SAME 70 TOOLS. PICK THE ONE THAT MATCHES HOW YOU WORK.',
+  compareTitle: 'COMPARE THE ROUTES',
   faqTitle: 'QUESTIONS',
-  signupTitle: 'RESERVE YOUR SEAT',
-  signupLabel: 'EMAIL',
-  signupHelp: 'WE SEND ONE EMAIL WHEN YOUR WORKSPACE IS READY.',
-  signupDone: 'YOU ARE ON THE LINE. CHECK YOUR INBOX.',
+  installTitle: 'RUN IT',
+  installNote: 'PASTE THE OUTPUT OF --print-host-config INTO YOUR HOST. THE PACKAGE ALSO HAS --check FOR DOCKER, A BROWSER AND THE TOOLCHAINS.',
+  installLink: 'THE PACKAGE PAGE',
 }
 
 // Mirrors the tokens in src/styles.css for the /styleguide page.
@@ -412,11 +395,11 @@ export const styleguide = {
     'glass-2': 'TUBE CENTRE GLOW',
   } as Record<string, string>,
   type: [
-    { token: 'text-display', px: 56, sample: 'NO CARRIER' },
+    { token: 'text-display', px: 56, sample: 'AGENT-ENV' },
     { token: 'text-title', px: 34, sample: 'WHAT CHANGED' },
-    { token: 'text-lead', px: 24, sample: 'ONE AGENT. EVERY APP. ANY TASK.' },
-    { token: 'text-body', px: 20, sample: 'CLOSE YOUR LAPTOP. YOUR AGENT KEEPS WORKING.' },
-    { token: 'text-micro', px: 16, sample: 'PHOSPHOR / PRODUCT TERMINAL' },
+    { token: 'text-lead', px: 24, sample: 'AN MCP SERVER FOR CODING AGENTS.' },
+    { token: 'text-body', px: 20, sample: 'MEMORY, SKILLS, FILES AND A SANDBOX.' },
+    { token: 'text-micro', px: 16, sample: 'AGENT-ENV / MCP TERMINAL' },
   ],
   spacing: [4, 8, 12, 16, 20, 24, 32, 40, 56],
   radii: [
