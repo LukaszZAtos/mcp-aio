@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { AgentContext } from '../lib/context.js'
-import { analyzeAgentExecutionPatterns } from '../lib/profiler.js'
+import { analyzeAgentExecutionPatterns, estimateTaskCost } from '../lib/profiler.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { searchSkillsLocalVector } from '../lib/skill-vectors.js'
 import type { EvalStore } from '../store/evals.js'
@@ -501,5 +501,90 @@ export function registerEvolutionTools(
       }
     },
   )
+
+  // 9. Pre-Execution Task Cost & Token Estimator
+  server.registerTool(
+    'profiler_estimate_cost',
+    {
+      title: 'Estimate AI inference tokens and API USD cost for a proposed task before execution',
+      description: 'Analyze a proposed task prompt, pinned skill, tool groups, and max steps against historical execution telemetry to estimate expected, p90, and worst-case token usage and USD cost across models.',
+      inputSchema: z.object({
+        prompt: z.string().min(4).max(12_000),
+        skillSlug: z.string().max(120).optional(),
+        allowedToolGroups: z.array(z.string().max(40)).max(20).optional(),
+        maxSteps: z.number().int().min(1).max(30).optional(),
+        maxTokenBudget: z.number().int().min(1000).max(250_000).optional(),
+        model: z.string().max(120).optional(),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const estimate = await estimateTaskCost(
+          { runs, traces, skills },
+          {
+            prompt: args.prompt,
+            skillSlug: args.skillSlug ?? null,
+            allowedToolGroups: args.allowedToolGroups,
+            maxSteps: args.maxSteps,
+            maxTokenBudget: args.maxTokenBudget,
+            model: args.model ?? null,
+          },
+        )
+        return okJson(estimate)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  // 10. Safety Policy What-If Simulator
+  server.registerTool(
+    'policy_simulate',
+    {
+      title: 'Simulate what-if safety policy rules against test tool calls and historical traces',
+      description: 'Test hypothetical safety policy rule changes against candidate tool invocations and historical agent trace history without mutating live agent rules.',
+      inputSchema: z.object({
+        draftRules: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(80),
+              toolPattern: z.string().min(1).max(300),
+              riskLevel: z.enum(['low', 'medium', 'high']),
+              action: z.enum(['allow', 'require_approval', 'deny']),
+              description: z.string().min(3).max(400),
+              matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
+            }),
+          )
+          .max(30)
+          .optional(),
+        scenarios: z
+          .array(
+            z.object({
+              label: z.string().max(120).optional(),
+              tool: z.string().min(1).max(120),
+              args: z.record(z.string(), z.unknown()).optional(),
+            }),
+          )
+          .min(1)
+          .max(25),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const recentTraces = await traces.read({ limit: 300 })
+        const sim = await policies.simulateWhatIf({
+          draftRules: args.draftRules,
+          scenarios: args.scenarios,
+          historicalTraces: recentTraces.filter((t) => t.kind === 'tool'),
+        })
+        return okJson(sim)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
 }
+
 

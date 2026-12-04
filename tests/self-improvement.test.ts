@@ -2304,6 +2304,349 @@ async function runTests(): Promise<void> {
           assert.equal(mcpSemBody.isError, false)
           assert.ok(mcpSemBody.output.includes('frontend-a11y-checker'))
         }
+
+        // 11k. Policy What-If Simulator, Pre-Run Cost Estimator, Agent Timeline Debugger & Real-Time Dual-Agent Collaboration
+        {
+          // 1) Policy What-If Simulation (must NOT mutate live rules)
+          const simRes = await fetch(`${base}/api/policies/simulate`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              draftRules: [
+                {
+                  id: 'sim_deny_fs_read',
+                  toolPattern: 'fs_read',
+                  riskLevel: 'high',
+                  action: 'deny',
+                  description: 'Hypothetical block on fs_read during simulation',
+                  matchCondition: 'always',
+                },
+              ],
+              scenarios: [
+                { label: 'Read package.json', tool: 'fs_read', args: { path: 'package.json' } },
+                { label: 'Environment overview', tool: 'env_overview', args: {} },
+              ],
+            }),
+          })
+          assert.equal(simRes.status, 200)
+          const simBody = (await simRes.json()) as {
+            scenarioOutcomes: Array<{
+              tool: string
+              live: { action: string }
+              hypothetical: { action: string }
+              changed: boolean
+            }>
+            historicalBacktest: { evaluatedCalls: number; newlyBlockedCount: number }
+          }
+          const fsOutcome = simBody.scenarioOutcomes.find((o) => o.tool === 'fs_read')
+          assert.ok(fsOutcome, 'Expected fs_read scenario outcome')
+          assert.equal(fsOutcome.live.action, 'allow')
+          assert.equal(fsOutcome.hypothetical.action, 'deny')
+          assert.equal(fsOutcome.changed, true)
+          assert.ok(simBody.historicalBacktest.evaluatedCalls >= 3)
+          assert.ok(simBody.historicalBacktest.newlyBlockedCount >= 3, 'Expected historical fs_read traces flagged as newlyBlocked')
+
+          // Verify live PolicyStore was NOT mutated by What-If simulation
+          const liveCheck = await stores.policies.evaluateToolCall('fs_read', { path: 'package.json' })
+          assert.equal(liveCheck.action, 'allow', 'What-If simulation must never mutate live PolicyStore rules')
+
+          // Also verify MCP tool policy_simulate
+          const mcpSimRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'policy_simulate',
+              args: {
+                draftRules: [
+                  {
+                    id: 'sim_gate_env',
+                    toolPattern: 'env_*',
+                    riskLevel: 'medium',
+                    action: 'require_approval',
+                    description: 'Gate env tools',
+                  },
+                ],
+                scenarios: [{ tool: 'env_overview', args: {} }],
+              },
+            }),
+          })
+          assert.equal(mcpSimRes.status, 200)
+          const mcpSimJson = (await mcpSimRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpSimJson.isError, false)
+          assert.ok(mcpSimJson.output.includes('require_approval'))
+
+          // 2) Pre-Run Task Cost Estimator + MCP tool profiler_estimate_cost
+          const costRes = await fetch(`${base}/api/profiler/estimate-cost`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              prompt: 'Przeanalizuj repozytorium, sprawdź bazę SQLite, uruchom testy i zapisz wnioski w pamięci.',
+              skillSlug: 'database-migration-guard',
+              allowedToolGroups: ['environment', 'files', 'database', 'memory'],
+              maxSteps: 10,
+              maxTokenBudget: 40000,
+              model: 'gemini-4-hydrogen',
+            }),
+          })
+          assert.equal(costRes.status, 200)
+          const costBody = (await costRes.json()) as {
+            selectedPricing: { model: string }
+            staticContextBreakdown: { promptTokens: number; skillTokens: number; perTurnBaseInputTokens: number }
+            expected: { totalTokens: number; estimatedCostUsd: number; steps: number }
+            conservativeP90: { totalTokens: number; estimatedCostUsd: number }
+            worstCaseCeiling: { totalTokens: number }
+            modelComparison: Array<{ model: string; expectedCostUsd: number }>
+          }
+          assert.equal(costBody.selectedPricing.model, 'gemini-4-hydrogen')
+          assert.ok(costBody.staticContextBreakdown.skillTokens > 0, 'Expected attached skill tokens > 0')
+          assert.ok(costBody.expected.totalTokens > 0 && costBody.expected.estimatedCostUsd > 0)
+          assert.ok(costBody.conservativeP90.totalTokens >= costBody.expected.totalTokens)
+          assert.ok(costBody.worstCaseCeiling.totalTokens >= costBody.conservativeP90.totalTokens)
+          assert.ok(costBody.modelComparison.length >= 5)
+
+          const mcpCostRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'profiler_estimate_cost',
+              args: { prompt: 'Zbuduj raport kondycji agentów i zapisz podsumowanie.', maxSteps: 6 },
+            }),
+          })
+          assert.equal(mcpCostRes.status, 200)
+          const mcpCostJson = (await mcpCostRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpCostJson.isError, false)
+          assert.ok(mcpCostJson.output.includes('expected'))
+
+          // 3) Real-Time Dual-Agent Collaboration + Agent Timeline Debugger memory scrubbing
+          let collabMockCalls = 0
+          const collabAiMock = createHttpServer((req, res) => {
+            const chunks: Buffer[] = []
+            req.on('data', (c: Buffer) => chunks.push(c))
+            req.on('end', () => {
+              res.setHeader('Content-Type', 'application/json')
+              const raw = Buffer.concat(chunks).toString('utf8')
+              const payload = JSON.parse(raw || '{}') as {
+                model?: string
+                messages?: Array<{ role: string; content: string | null }>
+                tools?: Array<{ function: { name: string } }>
+              }
+              collabMockCalls += 1
+              const hasTools = Array.isArray(payload.tools) && payload.tools.length > 0
+              const hasToolMsg = (payload.messages ?? []).some((m) => m.role === 'tool')
+              const sysText = (payload.messages ?? [])
+                .filter((m) => m.role === 'system')
+                .map((m) => m.content ?? '')
+                .join('\n')
+
+              // Synthesis turn (no tools passed)
+              if (!hasTools) {
+                res.end(
+                  JSON.stringify({
+                    id: `cmpl_synth_${collabMockCalls}`,
+                    model: payload.model ?? 'mock-collab-model',
+                    choices: [
+                      {
+                        index: 0,
+                        message: {
+                          role: 'assistant',
+                          content: 'WSPÓLNA_SYNTEZA_OK: Alpha i Beta potwierdziły spójność pamięci i narzędzi.',
+                        },
+                        finish_reason: 'stop',
+                      },
+                    ],
+                    usage: { prompt_tokens: 45, completion_tokens: 25, total_tokens: 70 },
+                  }),
+                )
+                return
+              }
+
+              // First sub-step of Alpha or Beta: invoke memory_set so Timeline Debugger can reconstruct memory mutations!
+              const isAlpha = sysText.includes('Jesteś agentem "Agent Alpha"')
+              if (!hasToolMsg) {
+                const memKey = isAlpha ? 'collab/alpha-finding' : 'collab/beta-verification'
+                const memVal = isAlpha ? 'Hipoteza Alpha sprawdzona' : 'Dowód Beta potwierdzony'
+                res.end(
+                  JSON.stringify({
+                    id: `cmpl_tc_${collabMockCalls}`,
+                    model: payload.model ?? 'mock-collab-model',
+                    choices: [
+                      {
+                        index: 0,
+                        message: {
+                          role: 'assistant',
+                          content: null,
+                          tool_calls: [
+                            {
+                              id: `call_mem_${collabMockCalls}`,
+                              type: 'function',
+                              function: {
+                                name: 'memory_set',
+                                arguments: JSON.stringify({ key: memKey, value: memVal, tags: ['collab-test'] }),
+                              },
+                            },
+                          ],
+                        },
+                        finish_reason: 'tool_calls',
+                      },
+                    ],
+                    usage: { prompt_tokens: 50, completion_tokens: 20, total_tokens: 70 },
+                  }),
+                )
+                return
+              }
+
+              // Second sub-step after tool result: return reasoning / final synthesis text
+              res.end(
+                JSON.stringify({
+                  id: `cmpl_done_${collabMockCalls}`,
+                  model: payload.model ?? 'mock-collab-model',
+                  choices: [
+                    {
+                      index: 0,
+                      message: {
+                        role: 'assistant',
+                        content: isAlpha
+                          ? 'Alpha zapisał hipotezę w pamięci i przekazuje weryfikację do Beta.'
+                          : 'WSPÓLNA_SYNTEZA_OK: Beta zweryfikował ustalenia Alpha i zapisał dowód w pamięci. [COLLAB_RESOLVED]',
+                      },
+                      finish_reason: 'stop',
+                    },
+                  ],
+                  usage: { prompt_tokens: 60, completion_tokens: 22, total_tokens: 82 },
+                }),
+              )
+            })
+          })
+
+          collabAiMock.listen(0, '127.0.0.1')
+          await new Promise<void>((r) => collabAiMock.once('listening', r))
+
+          try {
+            const collabMockAddr = collabAiMock.address()
+            assert.ok(collabMockAddr && typeof collabMockAddr === 'object')
+            const collabMockUrl = `http://127.0.0.1:${collabMockAddr.port}/v1`
+
+            const provRes = await fetch(`${base}/api/inference/providers`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                presetId: 'nous',
+                name: 'Collab Mock Provider',
+                apiFormat: 'openai-compatible',
+                baseUrl: collabMockUrl,
+                defaultModel: 'mock-collab-model',
+                apiKey: 'mock-collab-key-123',
+              }),
+            })
+            assert.equal(provRes.status, 201)
+            const provBody = (await provRes.json()) as { provider: { id: string } }
+            const collabProvId = provBody.provider.id
+
+            const startCollabRes = await fetch(`${base}/api/collaborations`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                title: 'Alpha + Beta Shared Audit',
+                problemPrompt: 'Wymień ustalenia w pamięci współdzielonej i przygotuj wspólną syntezę.',
+                maxRounds: 1,
+                maxTokenBudget: 20000,
+                allowedToolGroups: ['memory', 'environment'],
+                agentAlpha: {
+                  name: 'Agent Alpha',
+                  role: 'Architekt',
+                  personaPrompt: 'Zapisz hipotezę w pamięci i przekaż do Beta.',
+                  skillSlug: null,
+                  providerId: collabProvId,
+                  model: 'mock-collab-model',
+                },
+                agentBeta: {
+                  name: 'Agent Beta',
+                  role: 'Weryfikator',
+                  personaPrompt: 'Potwierdź hipotezę Alpha i zapisz dowód.',
+                  skillSlug: null,
+                  providerId: collabProvId,
+                  model: 'mock-collab-model',
+                },
+              }),
+            })
+            assert.equal(startCollabRes.status, 201)
+            const createdCollab = (await startCollabRes.json()) as {
+              session: { id: string; sessionId: string }
+            }
+
+            interface FinishedCollabSession {
+              id: string
+              sessionId: string
+              status: string
+              sharedSynthesis: string | null
+              turns: Array<{ speaker: string; kind: string; tool?: string }>
+            }
+            let finishedCollab: FinishedCollabSession | null = null
+
+            for (let attempt = 0; attempt < 40; attempt += 1) {
+              await new Promise((r) => setTimeout(r, 120))
+              const pollRes = await fetch(`${base}/api/collaborations/${createdCollab.session.id}`, {
+                headers: authHeaders,
+              })
+              assert.equal(pollRes.status, 200)
+              const pollJson = (await pollRes.json()) as { session: FinishedCollabSession }
+              if (['succeeded', 'failed', 'cancelled'].includes(pollJson.session.status)) {
+                finishedCollab = pollJson.session
+                break
+              }
+            }
+
+            assert.ok(finishedCollab, 'Expected collaboration session to finish')
+            assert.equal(finishedCollab.status, 'succeeded')
+            assert.ok(finishedCollab.sharedSynthesis?.includes('WSPÓLNA_SYNTEZA_OK'))
+            assert.ok(finishedCollab.turns.some((t) => t.speaker === 'alpha' && t.kind === 'tool_call' && t.tool === 'memory_set'))
+            assert.ok(finishedCollab.turns.some((t) => t.speaker === 'beta' && t.kind === 'tool_call' && t.tool === 'memory_set'))
+
+            // Verify shared synthesis was persisted in MemoryStore
+            const persistedSynth = await stores.memory.get(`collab/${finishedCollab.id}/synthesis`)
+            assert.ok(persistedSynth && persistedSynth.value.includes('WSPÓLNA_SYNTEZA_OK'))
+
+            // Now inspect this collaboration session in Agent Timeline Debugger!
+            const tlListRes = await fetch(`${base}/api/timeline/sessions`, { headers: authHeaders })
+            assert.equal(tlListRes.status, 200)
+            const tlListBody = (await tlListRes.json()) as {
+              sessions: Array<{ sessionId: string; toolCallsCount: number }>
+            }
+            assert.ok(tlListBody.sessions.some((s) => s.sessionId === finishedCollab!.sessionId))
+
+            const tlDetailRes = await fetch(
+              `${base}/api/timeline/sessions/${encodeURIComponent(finishedCollab.sessionId)}`,
+              { headers: authHeaders },
+            )
+            assert.equal(tlDetailRes.status, 200)
+            const tlDetail = (await tlDetailRes.json()) as {
+              sessionId: string
+              totalFrames: number
+              frames: Array<{
+                frameIndex: number
+                tool: string | null
+                memorySnapshot: Array<{ key: string; changedInCurrentStep: boolean }>
+              }>
+            }
+            assert.equal(tlDetail.sessionId, finishedCollab.sessionId)
+            assert.ok(tlDetail.totalFrames >= 2, `Expected >= 2 timeline frames, got ${tlDetail.totalFrames}`)
+            assert.ok(
+              tlDetail.frames.some((f) =>
+                f.memorySnapshot.some((m) => m.key === 'collab/alpha-finding' && m.changedInCurrentStep),
+              ),
+              'Expected Timeline Debugger frame to capture collab/alpha-finding memory mutation',
+            )
+            assert.ok(
+              tlDetail.frames[tlDetail.frames.length - 1]?.memorySnapshot.some(
+                (m) => m.key === 'collab/beta-verification',
+              ),
+              'Expected final Timeline Debugger frame to contain both agents working memory keys',
+            )
+          } finally {
+            collabAiMock.closeAllConnections?.()
+            await new Promise<void>((r) => collabAiMock.close(() => r()))
+          }
+        }
       } finally {
         await stopBackground()
         srv.closeAllConnections?.()

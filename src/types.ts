@@ -5,6 +5,8 @@ export type NavSection =
   | 'prompts'
   | 'mcp-catalog'
   | 'dojo'
+  | 'collaboration'
+  | 'timeline'
   | 'batches'
   | 'approvals'
   | 'git'
@@ -1238,6 +1240,222 @@ export interface SkillSemanticSearchResponse {
   indexedSkills: number
   hits: SkillSemanticHit[]
 }
+
+export interface PolicySimulationResponse {
+  simulatedAt: string
+  hypotheticalRulesCount: number
+  scenarioOutcomes: Array<{
+    index: number
+    label: string
+    tool: string
+    target: string
+    paramsHash: string
+    live: { action: PolicyAction; riskLevel: RiskLevel; ruleId: string; ruleDescription: string }
+    hypothetical: { action: PolicyAction; riskLevel: RiskLevel; ruleId: string; ruleDescription: string }
+    changed: boolean
+  }>
+  historicalBacktest: {
+    evaluatedCalls: number
+    changedCallsCount: number
+    newlyBlockedCount: number
+    newlyRequiringApprovalCount: number
+    newlyAllowedCount: number
+    sampleChanges: Array<{
+      traceId: string
+      ts: string
+      sessionId: string
+      tool: string
+      target: string
+      liveAction: PolicyAction
+      hypotheticalAction: PolicyAction
+      matchedRuleId: string
+    }>
+  }
+}
+
+export interface CostEstimateTier {
+  steps: number
+  inputTokens: number
+  outputTokens: number
+  toolResultTokens: number
+  redundancyOverheadTokens: number
+  totalTokens: number
+  estimatedCostUsd: number
+  estimatedDurationMs: number
+}
+
+export interface TaskCostEstimateReport {
+  generatedAt: string
+  selectedPricing: {
+    model: string
+    label: string
+    providerFamily: string
+    inputUsdPer1M: number
+    outputUsdPer1M: number
+  }
+  historicalBasis: {
+    matchedRunsCount: number
+    totalRunsCount: number
+    historicalRedundancyRate: number
+    avgToolTokensPerStep: number
+    avgStepDurationMs: number
+    confidence: 'low' | 'medium' | 'high'
+  }
+  staticContextBreakdown: {
+    promptTokens: number
+    skillTokens: number
+    systemAndSchemaTokens: number
+    perTurnBaseInputTokens: number
+  }
+  expected: CostEstimateTier
+  conservativeP90: CostEstimateTier
+  worstCaseCeiling: CostEstimateTier
+  budgetAssessment: {
+    maxTokenBudget: number
+    fitsExpected: boolean
+    fitsP90: boolean
+    utilizationExpectedPct: number
+  }
+  modelComparison: Array<{
+    model: string
+    label: string
+    inputUsdPer1M: number
+    outputUsdPer1M: number
+    expectedCostUsd: number
+    p90CostUsd: number
+  }>
+  optimizationHints: string[]
+}
+
+export interface TimelineSessionSummary {
+  sessionId: string
+  runId: string | null
+  title: string
+  agent: string
+  status: string
+  skillSlug: string | null
+  stepsCount: number
+  toolCallsCount: number
+  errorsCount: number
+  reflectionsCount: number
+  totalTokens: number
+  startedAt: string
+  endedAt: string | null
+}
+
+export interface TimelineMemoryEntrySnapshot {
+  key: string
+  valuePreview: string
+  tags: string[]
+  updatedAt: string
+  source: 'trace_mutation' | 'persisted_store'
+  changedInCurrentStep: boolean
+  changeKind: 'set' | 'deleted' | 'unchanged'
+}
+
+export interface TimelineFrame {
+  frameIndex: number
+  ts: string
+  elapsedMs: number
+  kind:
+    | 'session_start'
+    | 'thought'
+    | 'tool_call'
+    | 'approval_wait'
+    | 'tool_result'
+    | 'error'
+    | 'final_answer'
+    | 'reflection'
+    | 'session_end'
+  title: string
+  actor: string
+  tool: string | null
+  status: 'ok' | 'error' | 'pending'
+  argsText: string | null
+  outputText: string | null
+  durationMs: number | null
+  stepTokens: number
+  cumulativeTokens: number
+  cumulativeErrors: number
+  traceId: string | null
+  approvalId: string | null
+  memorySnapshot: TimelineMemoryEntrySnapshot[]
+  activeReflectionsCount: number
+}
+
+export interface AgentTimelineSessionDetail {
+  sessionId: string
+  run: AgentRunRecord | null
+  agent: string
+  startedAt: string
+  endedAt: string | null
+  totalFrames: number
+  totalTokens: number
+  totalDurationMs: number
+  frames: TimelineFrame[]
+  reflections: ReflectionReport[]
+  approvals: ApprovalRequestRecord[]
+}
+
+export type CollaborationStatus =
+  | 'queued'
+  | 'running'
+  | 'awaiting_approval'
+  | 'cancelling'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+
+export interface CollaborationAgentSpec {
+  id: 'alpha' | 'beta'
+  name: string
+  role: string
+  personaPrompt: string
+  skillSlug: string | null
+  providerId: string | null
+  model: string | null
+}
+
+export interface CollaborationTurnEntry {
+  index: number
+  ts: string
+  round: number
+  speaker: 'alpha' | 'beta' | 'operator' | 'system'
+  speakerName: string
+  kind: 'reasoning' | 'tool_call' | 'tool_result' | 'approval_wait' | 'operator_note' | 'synthesis' | 'error'
+  content: string
+  tool?: string
+  argsSummary?: string
+  durationMs?: number
+  tokens?: number
+  approvalId?: string
+}
+
+export interface CollaborationSessionRecord {
+  id: string
+  sessionId: string
+  title: string
+  problemPrompt: string
+  status: CollaborationStatus
+  agentAlpha: CollaborationAgentSpec
+  agentBeta: CollaborationAgentSpec
+  allowedToolGroups: string[]
+  maxRounds: number
+  currentRound: number
+  maxTokenBudget: number
+  tokensUsed: number
+  pendingApprovalId: string | null
+  sharedSynthesis: string | null
+  errorReason: string | null
+  turns: CollaborationTurnEntry[]
+  operatorQueue: string[]
+  createdBy: string
+  createdAt: string
+  startedAt: string | null
+  updatedAt: string
+  finishedAt: string | null
+}
+
 
 
 

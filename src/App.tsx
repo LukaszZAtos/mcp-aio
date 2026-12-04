@@ -9,6 +9,7 @@ import {
   GitBranch,
   Globe,
   HeartPulse,
+  History,
   KeyRound,
   Layers,
   LayoutDashboard,
@@ -21,6 +22,7 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  Users,
   Workflow,
   Wrench,
   X,
@@ -37,7 +39,9 @@ import {
 } from './lib/api'
 import type { AuthStatusResponse, NavSection, OverviewResponse, SessionInfo } from './types'
 import { AccessSecretsView } from './views/AccessSecretsView'
+import { AgentCollaborationView } from './views/AgentCollaborationView'
 import { AgentHealthView } from './views/AgentHealthView'
+import { AgentTimelineDebuggerView } from './views/AgentTimelineDebuggerView'
 import { ApprovalsPoliciesView } from './views/ApprovalsPoliciesView'
 import { AutomationsBrowserView } from './views/AutomationsBrowserView'
 import { BatchRunnerView } from './views/BatchRunnerView'
@@ -69,7 +73,9 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'workflows', label: 'Workflows i RAG', icon: Workflow, primaryActionLabel: 'Dostawcy AI', primaryActionTarget: 'inference' },
   { id: 'prompts', label: 'Prompty i Procesy', icon: FileCode2, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
   { id: 'mcp-catalog', label: 'Katalog i Mostek MCP', icon: Blocks, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
-  { id: 'dojo', label: 'Poligon i Runner', icon: Play, primaryActionLabel: 'Batch Runner', primaryActionTarget: 'batches' },
+  { id: 'dojo', label: 'Poligon i Runner', icon: Play, primaryActionLabel: 'Timeline Debugger', primaryActionTarget: 'timeline' },
+  { id: 'collaboration', label: 'Współpraca Agentów', icon: Users, primaryActionLabel: 'Timeline Debugger', primaryActionTarget: 'timeline' },
+  { id: 'timeline', label: 'Timeline Debugger', icon: History, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'batches', label: 'Batch Runner', icon: Layers, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'approvals', label: 'Bramka Zgód', icon: ShieldCheck, primaryActionLabel: 'Poligon AI', primaryActionTarget: 'dojo' },
   { id: 'git', label: 'Git i Repozytorium', icon: GitBranch, primaryActionLabel: 'Przestrzeń robocza', primaryActionTarget: 'workspace' },
@@ -427,6 +433,16 @@ export default function App() {
           {section === 'dojo' && (
             <DojoRunsView
               initialRunId={selectedEntityId}
+              refreshSignal={refreshSignal}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {section === 'collaboration' && (
+            <AgentCollaborationView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+          )}
+          {section === 'timeline' && (
+            <AgentTimelineDebuggerView
+              initialSessionId={selectedEntityId}
               refreshSignal={refreshSignal}
               onNavigate={handleNavigate}
             />

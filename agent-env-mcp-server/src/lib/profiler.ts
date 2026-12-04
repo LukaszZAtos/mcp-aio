@@ -765,3 +765,322 @@ export async function applyProfilerSuggestion(
     message: `Zapisano regułę optymalizacji w pamięci "${cleanKey}".`,
   }
 }
+
+export interface ModelPricingSpec {
+  model: string
+  label: string
+  providerFamily: string
+  inputUsdPer1M: number
+  outputUsdPer1M: number
+}
+
+export const MODEL_PRICING_CATALOG: ModelPricingSpec[] = [
+  { model: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite', providerFamily: 'gemini', inputUsdPer1M: 0.075, outputUsdPer1M: 0.30 },
+  { model: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Flash)', providerFamily: 'gemini', inputUsdPer1M: 0.15, outputUsdPer1M: 0.60 },
+  { model: 'gemini-4-neon', label: 'Gemini 4 Neon (Pro)', providerFamily: 'gemini', inputUsdPer1M: 1.25, outputUsdPer1M: 5.00 },
+  { model: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Deep Reasoning)', providerFamily: 'gemini', inputUsdPer1M: 2.50, outputUsdPer1M: 10.00 },
+  { model: 'gpt-4.1', label: 'OpenAI GPT-4.1', providerFamily: 'openai', inputUsdPer1M: 2.00, outputUsdPer1M: 8.00 },
+  { model: 'gpt-4.1-mini', label: 'OpenAI GPT-4.1 Mini', providerFamily: 'openai', inputUsdPer1M: 0.40, outputUsdPer1M: 1.60 },
+  { model: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4', providerFamily: 'anthropic', inputUsdPer1M: 3.00, outputUsdPer1M: 15.00 },
+  { model: 'Hermes-4-70B', label: 'Nous Hermes 4 70B', providerFamily: 'nous', inputUsdPer1M: 0.40, outputUsdPer1M: 0.80 },
+  { model: 'mistral-large-latest', label: 'Mistral Large', providerFamily: 'mistral', inputUsdPer1M: 2.00, outputUsdPer1M: 6.00 },
+]
+
+export function resolveModelPricing(modelId?: string | null): ModelPricingSpec {
+  const clean = (modelId ?? '').trim().toLowerCase()
+  if (!clean) return MODEL_PRICING_CATALOG[1]!
+  const exact = MODEL_PRICING_CATALOG.find((m) => m.model.toLowerCase() === clean)
+  if (exact) return exact
+  if (clean.includes('flash-lite') || clean.includes('mini') || clean.includes('small')) return MODEL_PRICING_CATALOG[0]!
+  if (clean.includes('hydrogen') || clean.includes('flash')) return MODEL_PRICING_CATALOG[1]!
+  if (clean.includes('carbon') || clean.includes('opus')) return MODEL_PRICING_CATALOG[3]!
+  if (clean.includes('claude') || clean.includes('sonnet')) return MODEL_PRICING_CATALOG[6]!
+  if (clean.includes('hermes') || clean.includes('llama') || clean.includes('deepseek')) return MODEL_PRICING_CATALOG[7]!
+  if (clean.includes('mistral') || clean.includes('codestral')) return MODEL_PRICING_CATALOG[8]!
+  if (clean.includes('gpt')) return MODEL_PRICING_CATALOG[4]!
+  return MODEL_PRICING_CATALOG[2]!
+}
+
+export interface CostEstimateInput {
+  prompt: string
+  skillSlug?: string | null
+  allowedToolGroups?: string[]
+  maxSteps?: number
+  maxTokenBudget?: number
+  model?: string | null
+  toolSchemaCount?: number
+}
+
+export interface CostEstimateTier {
+  steps: number
+  inputTokens: number
+  outputTokens: number
+  toolResultTokens: number
+  redundancyOverheadTokens: number
+  totalTokens: number
+  estimatedCostUsd: number
+  estimatedDurationMs: number
+}
+
+export interface TaskCostEstimateReport {
+  generatedAt: string
+  selectedPricing: ModelPricingSpec
+  historicalBasis: {
+    matchedRunsCount: number
+    totalRunsCount: number
+    historicalRedundancyRate: number
+    avgToolTokensPerStep: number
+    avgStepDurationMs: number
+    confidence: 'low' | 'medium' | 'high'
+  }
+  staticContextBreakdown: {
+    promptTokens: number
+    skillTokens: number
+    systemAndSchemaTokens: number
+    perTurnBaseInputTokens: number
+  }
+  expected: CostEstimateTier
+  conservativeP90: CostEstimateTier
+  worstCaseCeiling: CostEstimateTier
+  budgetAssessment: {
+    maxTokenBudget: number
+    fitsExpected: boolean
+    fitsP90: boolean
+    utilizationExpectedPct: number
+  }
+  modelComparison: Array<{
+    model: string
+    label: string
+    inputUsdPer1M: number
+    outputUsdPer1M: number
+    expectedCostUsd: number
+    p90CostUsd: number
+  }>
+  optimizationHints: string[]
+}
+
+function calcUsd(inputTokens: number, outputTokens: number, pricing: ModelPricingSpec): number {
+  const usd = (inputTokens / 1_000_000) * pricing.inputUsdPer1M + (outputTokens / 1_000_000) * pricing.outputUsdPer1M
+  return Number(usd.toFixed(6))
+}
+
+function buildTierEstimate(params: {
+  steps: number
+  perTurnBaseInputTokens: number
+  avgToolTokensPerStep: number
+  avgAssistantOutputPerStep: number
+  redundancyRate: number
+  avgStepDurationMs: number
+  pricing: ModelPricingSpec
+}): CostEstimateTier {
+  const steps = Math.max(1, Math.round(params.steps))
+  // Each subsequent turn re-sends prior assistant thoughts + tool outputs (triangular accumulation)
+  let cumulativeInput = 0
+  for (let s = 0; s < steps; s += 1) {
+    cumulativeInput += params.perTurnBaseInputTokens + s * (params.avgToolTokensPerStep + params.avgAssistantOutputPerStep)
+  }
+  const outputTokens = Math.round(steps * params.avgAssistantOutputPerStep + 260)
+  const toolResultTokens = Math.round(Math.max(0, steps - 1) * params.avgToolTokensPerStep)
+  const redundancyOverheadTokens = Math.round((cumulativeInput + outputTokens) * params.redundancyRate)
+  const totalInputWithOverhead = cumulativeInput + Math.round(redundancyOverheadTokens * 0.75)
+  const totalOutputWithOverhead = outputTokens + Math.round(redundancyOverheadTokens * 0.25)
+  const totalTokens = totalInputWithOverhead + totalOutputWithOverhead
+
+  return {
+    steps,
+    inputTokens: totalInputWithOverhead,
+    outputTokens: totalOutputWithOverhead,
+    toolResultTokens,
+    redundancyOverheadTokens,
+    totalTokens,
+    estimatedCostUsd: calcUsd(totalInputWithOverhead, totalOutputWithOverhead, params.pricing),
+    estimatedDurationMs: Math.round(steps * params.avgStepDurationMs),
+  }
+}
+
+export async function estimateTaskCost(
+  deps: {
+    runs: RunStore
+    traces: TraceStore
+    skills: SkillStore
+  },
+  input: CostEstimateInput,
+): Promise<TaskCostEstimateReport> {
+  const [allRuns, allTraces, skillRecord] = await Promise.all([
+    deps.runs.list(120),
+    deps.traces.read({ limit: 1500 }),
+    input.skillSlug ? deps.skills.read(input.skillSlug) : Promise.resolve(null),
+  ])
+
+  const pricing = resolveModelPricing(input.model)
+  const maxSteps = Math.max(1, Math.min(input.maxSteps ?? 8, 30))
+  const maxTokenBudget = Math.max(1000, input.maxTokenBudget ?? 24_000)
+
+  const promptTokens = Math.max(8, Math.ceil(input.prompt.trim().length / 4))
+  const skillTokens = skillRecord ? Math.ceil((skillRecord.instructions.length + skillRecord.description.length) / 4) : 0
+  const requestedGroups = input.allowedToolGroups ?? ['environment', 'files', 'memory', 'skills', 'graph', 'tasks']
+  const estToolsExposed = input.toolSchemaCount ?? Math.max(4, requestedGroups.length * 4)
+  // Each MCP tool schema adds ~85 tokens + ~180 tokens base system instruction
+  const systemAndSchemaTokens = 180 + estToolsExposed * 85
+  const perTurnBaseInputTokens = promptTokens + skillTokens + systemAndSchemaTokens
+
+  // Filter completed/historical runs with matching skillSlug or overlapping allowedToolGroups
+  const completedRuns = allRuns.filter((r) => r.stepsUsed > 0)
+  const matchedRuns = completedRuns.filter((r) => {
+    if (input.skillSlug && r.skillSlug === input.skillSlug) return true
+    const overlap = r.allowedToolGroups.filter((g) => requestedGroups.includes(g)).length
+    return overlap >= Math.min(2, requestedGroups.length)
+  })
+  const sampleRuns = matchedRuns.length >= 2 ? matchedRuns : completedRuns
+
+  // Estimate complexity heuristic from prompt clauses/conjunctions when historical runs are sparse
+  const promptComplexitySteps = Math.min(
+    maxSteps,
+    Math.max(
+      2,
+      1 +
+        Math.ceil(input.prompt.trim().split(/[,.;\n]| oraz | i | and | then /i).filter((s) => s.trim().length > 10).length * 0.9),
+    ),
+  )
+
+  const stepSamples = sampleRuns.map((r) => r.stepsUsed)
+  const p50HistSteps = stepSamples.length > 0 ? percentile(stepSamples, 50) : promptComplexitySteps
+  const p90HistSteps = stepSamples.length > 0 ? percentile(stepSamples, 90) : Math.min(maxSteps, promptComplexitySteps + 2)
+
+  const expectedSteps = Math.min(maxSteps, Math.max(1, Math.round((p50HistSteps + promptComplexitySteps) / 2)))
+  const p90Steps = Math.min(maxSteps, Math.max(expectedSteps, Math.max(p90HistSteps, expectedSteps + 1)))
+
+  // Measure real tool output tokens & duration + redundancy rate from traces
+  const toolTraces = allTraces.filter((t) => t.kind === 'tool')
+  const avgToolTokensPerStep =
+    toolTraces.length > 0
+      ? Math.max(
+          90,
+          Math.min(
+            1800,
+            Math.round(toolTraces.reduce((s, t) => s + (t.tokens ?? Math.ceil((t.outputChars ?? 360) / 4)), 0) / toolTraces.length),
+          ),
+        )
+      : 220
+
+  const avgStepDurationMs =
+    toolTraces.length > 0
+      ? Math.max(
+          450,
+          Math.round(
+            toolTraces.reduce((s, t) => s + (t.durationMs ?? 300), 0) / toolTraces.length + 950,
+          ),
+        )
+      : 1450
+
+  // Compute real duplicate call ratio across recent sessions
+  const seenSessionToolArgs = new Set<string>()
+  let dupCount = 0
+  for (const t of toolTraces) {
+    const key = `${t.sessionId}:${t.tool ?? ''}:${normalizeArgs(t.args)}`
+    if (seenSessionToolArgs.has(key)) dupCount += 1
+    else seenSessionToolArgs.add(key)
+  }
+  const historicalRedundancyRate =
+    toolTraces.length >= 4 ? Number(Math.min(0.45, dupCount / toolTraces.length).toFixed(3)) : 0.08
+
+  const avgAssistantOutputPerStep = 190
+
+  const expected = buildTierEstimate({
+    steps: expectedSteps,
+    perTurnBaseInputTokens,
+    avgToolTokensPerStep,
+    avgAssistantOutputPerStep,
+    redundancyRate: historicalRedundancyRate,
+    avgStepDurationMs,
+    pricing,
+  })
+
+  const conservativeP90 = buildTierEstimate({
+    steps: p90Steps,
+    perTurnBaseInputTokens,
+    avgToolTokensPerStep: Math.round(avgToolTokensPerStep * 1.25),
+    avgAssistantOutputPerStep: Math.round(avgAssistantOutputPerStep * 1.2),
+    redundancyRate: Math.min(0.5, historicalRedundancyRate * 1.35),
+    avgStepDurationMs: Math.round(avgStepDurationMs * 1.2),
+    pricing,
+  })
+
+  const worstCaseCeiling = buildTierEstimate({
+    steps: maxSteps,
+    perTurnBaseInputTokens,
+    avgToolTokensPerStep: Math.round(avgToolTokensPerStep * 1.4),
+    avgAssistantOutputPerStep: Math.round(avgAssistantOutputPerStep * 1.3),
+    redundancyRate: Math.min(0.55, historicalRedundancyRate * 1.5),
+    avgStepDurationMs: Math.round(avgStepDurationMs * 1.35),
+    pricing,
+  })
+
+  const modelComparison = MODEL_PRICING_CATALOG.slice(0, 6).map((spec) => ({
+    model: spec.model,
+    label: spec.label,
+    inputUsdPer1M: spec.inputUsdPer1M,
+    outputUsdPer1M: spec.outputUsdPer1M,
+    expectedCostUsd: calcUsd(expected.inputTokens, expected.outputTokens, spec),
+    p90CostUsd: calcUsd(conservativeP90.inputTokens, conservativeP90.outputTokens, spec),
+  }))
+
+  const hints: string[] = []
+  if (requestedGroups.length > 6) {
+    hints.push(
+      `Wybrano ${requestedGroups.length} grup narzędzi MCP (~${systemAndSchemaTokens} tok schematów w każdej turze). Zawężenie do 3–4 grup obniży koszt wejścia o ~${Math.round(((requestedGroups.length - 4) * 4 * 85 * expectedSteps) / 100) * 100} tok.`,
+    )
+  }
+  if (skillTokens > 1200) {
+    hints.push(
+      `Podpięty skill "${input.skillSlug}" dodaje ~${skillTokens} tok instrukcji w każdym kroku. Rozważ skondensowanie przykładów w SKILL.md.`,
+    )
+  }
+  if (historicalRedundancyRate >= 0.15) {
+    hints.push(
+      `Historyczny wskaźnik duplikatów wynosi ${Math.round(historicalRedundancyRate * 100)}%. Zastosuj reguły deduplikacji w Agent Profilerze, aby uniknąć nadmiarowych wywołań.`,
+    )
+  }
+  if (conservativeP90.totalTokens > maxTokenBudget) {
+    hints.push(
+      `Wariant p90 (${conservativeP90.totalTokens.toLocaleString('pl-PL')} tok) przekracza ustawiony budżet (${maxTokenBudget.toLocaleString('pl-PL')} tok) — zwiększ budżet lub podziel zadanie w Batch Runnerze.`,
+    )
+  }
+  if (hints.length === 0) {
+    hints.push('Konfiguracja zadania mieści się bezpiecznie w budżecie tokenów przy niskim narzucie schematów MCP.')
+  }
+
+  const confidence: 'low' | 'medium' | 'high' =
+    matchedRuns.length >= 5 ? 'high' : sampleRuns.length >= 2 || toolTraces.length >= 8 ? 'medium' : 'low'
+
+  return {
+    generatedAt: new Date().toISOString(),
+    selectedPricing: pricing,
+    historicalBasis: {
+      matchedRunsCount: matchedRuns.length,
+      totalRunsCount: completedRuns.length,
+      historicalRedundancyRate,
+      avgToolTokensPerStep,
+      avgStepDurationMs,
+      confidence,
+    },
+    staticContextBreakdown: {
+      promptTokens,
+      skillTokens,
+      systemAndSchemaTokens,
+      perTurnBaseInputTokens,
+    },
+    expected,
+    conservativeP90,
+    worstCaseCeiling,
+    budgetAssessment: {
+      maxTokenBudget,
+      fitsExpected: expected.totalTokens <= maxTokenBudget,
+      fitsP90: conservativeP90.totalTokens <= maxTokenBudget,
+      utilizationExpectedPct: Math.min(999, Math.round((expected.totalTokens / maxTokenBudget) * 100)),
+    },
+    modelComparison,
+    optimizationHints: hints,
+  }
+}
+

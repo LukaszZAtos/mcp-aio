@@ -39,12 +39,19 @@ import {
   querySemanticEmbeddings,
   ServerEventHub,
 } from './src/server/ai-engine.js'
-import { analyzeAgentExecutionPatterns, applyProfilerSuggestion } from './agent-env-mcp-server/src/lib/profiler.js'
+import {
+  analyzeAgentExecutionPatterns,
+  applyProfilerSuggestion,
+  estimateTaskCost,
+} from './agent-env-mcp-server/src/lib/profiler.js'
+import { CollaborationStore } from './agent-env-mcp-server/src/store/collaborations.js'
 import { buildAgentHealthReport } from './src/server/agent-health.js'
 import { BatchRunnerManager } from './src/server/batch-runner.js'
+import { CollaborationRunnerManager } from './src/server/collab-runner.js'
 import { buildGraphSnapshot, searchMemoryGraph } from './src/server/graph-search.js'
 import { seedInitialWorkspaceIfEmpty } from './src/server/seed.js'
 import { reindexAllSkillVectors, semanticSearchSkills } from './src/server/skill-semantic.js'
+import { buildAgentTimelineDetail, listTimelineSessions } from './src/server/timeline-debugger.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -98,6 +105,9 @@ export async function createMcpAioApp(
   const hub = new ServerEventHub()
   const runner = new AgentRunnerManager(stores, hub)
   const batchRunner = new BatchRunnerManager(stores, runner, hub)
+  const collabStore = new CollaborationStore(join(stores.config.home, 'collaborations.json'))
+  await collabStore.init()
+  const collabRunner = new CollaborationRunnerManager(stores, collabStore, hub)
 
   const operatorAuthFile = join(stores.config.home, 'operator-auth.json')
   const authLockDir = join(stores.config.home, '.locks')
@@ -842,10 +852,55 @@ export async function createMcpAioApp(
         return
       }
       runner.notifyApprovalDecided(record.id, parsed.data.decision, parsed.data.note ?? null)
+      collabRunner.notifyApprovalDecided(record.id, parsed.data.decision, parsed.data.note ?? null)
       hub.publish('approval_updated', { approvalId: record.id, status: record.status, runId: record.runId })
       sendRedactedJson(res, 200, { approval: record })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/policies/simulate', requireScope('traces:read'), async (req, res) => {
+    const schema = z.object({
+      draftRules: z
+        .array(
+          z.object({
+            id: z.string().trim().min(1).max(80),
+            toolPattern: z.string().trim().min(1).max(300),
+            riskLevel: z.enum(['low', 'medium', 'high']),
+            action: z.enum(['allow', 'require_approval', 'deny']),
+            description: z.string().trim().min(3).max(400),
+            matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
+          }),
+        )
+        .max(40)
+        .optional(),
+      scenarios: z
+        .array(
+          z.object({
+            label: z.string().max(140).optional(),
+            tool: z.string().trim().min(1).max(120),
+            args: z.record(z.string(), z.unknown()).optional(),
+          }),
+        )
+        .min(1)
+        .max(30),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane symulacji polityki.' })
+      return
+    }
+    try {
+      const recentTraces = await stores.traces.read({ limit: 350 })
+      const simulation = await stores.policies.simulateWhatIf({
+        draftRules: parsed.data.draftRules,
+        scenarios: parsed.data.scenarios,
+        historicalTraces: recentTraces.filter((t) => t.kind === 'tool'),
+      })
+      sendRedactedJson(res, 200, simulation)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
 
@@ -943,6 +998,143 @@ export async function createMcpAioApp(
       sendRedactedJson(res, result.created ? 201 : 200, result)
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/profiler/estimate-cost', requireScope('traces:read'), async (req, res) => {
+    const schema = z.object({
+      prompt: z.string().trim().min(4, 'Opisz proponowane zadanie (min. 4 znaki).').max(15_000),
+      skillSlug: z.string().max(120).nullable().optional(),
+      allowedToolGroups: z.array(z.string().max(40)).max(25).optional(),
+      maxSteps: z.number().int().min(1).max(30).optional(),
+      maxTokenBudget: z.number().int().min(1000).max(250_000).optional(),
+      model: z.string().max(120).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane estymacji kosztów.' })
+      return
+    }
+    try {
+      const requestedGroups = parsed.data.allowedToolGroups ?? ['environment', 'files', 'memory', 'skills', 'graph', 'tasks']
+      const toolSchemaCount = TOOL_GROUPS.filter((g) => requestedGroups.includes(g.group)).reduce(
+        (sum, g) => sum + g.tools.length,
+        0,
+      )
+      const estimate = await estimateTaskCost(
+        { runs: stores.runs, traces: stores.traces, skills: stores.skills },
+        {
+          ...parsed.data,
+          toolSchemaCount: toolSchemaCount || undefined,
+        },
+      )
+      sendRedactedJson(res, 200, estimate)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // --- Agent Timeline Debugger ---
+  app.get('/api/timeline/sessions', requireScope('traces:read'), async (req, res) => {
+    const limitRaw = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 40
+    const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(limitRaw, 100)) : 40
+    try {
+      const sessions = await listTimelineSessions(stores, limit)
+      sendRedactedJson(res, 200, { sessions })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/timeline/sessions/:id', requireScope('traces:read'), async (req, res) => {
+    try {
+      const detail = await buildAgentTimelineDetail(stores, req.params.id!)
+      if (!detail) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono sesji ani przebiegu "${req.params.id}".` })
+        return
+      }
+      sendRedactedJson(res, 200, detail)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // --- Real-Time Dual-Agent Collaboration ---
+  app.get('/api/collaborations', requireScope('traces:read'), async (_req, res) => {
+    const sessions = await collabStore.list(50)
+    sendRedactedJson(res, 200, { sessions })
+  })
+
+  app.get('/api/collaborations/:id', requireScope('traces:read'), async (req, res) => {
+    const session = await collabStore.get(req.params.id!)
+    if (!session) {
+      sendRedactedJson(res, 404, { error: `Nie znaleziono sesji współpracy "${req.params.id}".` })
+      return
+    }
+    const approvals = await stores.policies.listApprovals({ sessionId: session.sessionId })
+    sendRedactedJson(res, 200, { session, approvals })
+  })
+
+  app.post('/api/collaborations', requireScope('admin'), async (req, res) => {
+    const agentSpecSchema = z.object({
+      name: z.string().trim().min(2).max(60),
+      role: z.string().trim().min(2).max(100),
+      personaPrompt: z.string().trim().min(5).max(2000),
+      skillSlug: z.string().max(120).nullable().default(null),
+      providerId: z.string().max(120).nullable().default(null),
+      model: z.string().max(120).nullable().default(null),
+    })
+    const schema = z.object({
+      title: z.string().trim().min(3).max(180),
+      problemPrompt: z.string().trim().min(6).max(12_000),
+      agentAlpha: agentSpecSchema,
+      agentBeta: agentSpecSchema,
+      allowedToolGroups: z.array(z.string().max(40)).max(25).optional(),
+      maxRounds: z.number().int().min(1).max(8).default(2),
+      maxTokenBudget: z.number().int().min(2000).max(200_000).default(36_000),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa konfiguracja sesji współpracy.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const session = await collabRunner.startCollaboration({
+        ...parsed.data,
+        createdBy: caller.label,
+      })
+      sendRedactedJson(res, 201, { session })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/collaborations/:id/message', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      message: z.string().trim().min(2).max(2000),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Wpisz wiadomość dla współpracujących agentów (min. 2 znaki).' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const session = await collabStore.enqueueOperatorMessage(req.params.id!, parsed.data.message, caller.label)
+      hub.publish('collab_updated', { collabId: session.id, operatorNote: true })
+      sendRedactedJson(res, 200, { session })
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/collaborations/:id/cancel', requireScope('admin'), async (req, res) => {
+    try {
+      const session = await collabRunner.requestCancel(req.params.id!)
+      sendRedactedJson(res, 200, { session })
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
 

@@ -4,6 +4,7 @@ import {
   ArrowDown,
   Check,
   Copy,
+  History,
   Play,
   RefreshCw,
   Search,
@@ -900,6 +901,14 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('timeline', selectedDetail.run.sessionId)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Oś czasu
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {

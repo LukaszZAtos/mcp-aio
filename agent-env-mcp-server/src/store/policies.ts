@@ -285,14 +285,17 @@ export class PolicyStore {
     })
   }
 
-  async evaluateToolCall(tool: string, args: Record<string, unknown>): Promise<{
+  evaluateRulesPure(
+    rules: ToolPolicyRule[],
+    tool: string,
+    args: Record<string, unknown>,
+  ): {
     action: PolicyAction
     riskLevel: RiskLevel
     rule: ToolPolicyRule
     target: string
     paramsHash: string
-  }> {
-    const rules = await this.listRules()
+  } {
     const target = extractToolTarget(tool, args)
     const paramsHash = computeParamsHash(tool, target, args)
 
@@ -305,6 +308,10 @@ export class PolicyStore {
       if (rule.matchCondition === 'git_mutating' && tool === 'git_branch') {
         const action = typeof args.action === 'string' ? args.action.toLowerCase() : 'list'
         if (action === 'list') continue
+      }
+      if (rule.matchCondition === 'workspace_write') {
+        const mutatingFs = ['fs_write', 'fs_edit', 'fs_delete']
+        if (!mutatingFs.includes(tool) && args.workdir !== 'workspace') continue
       }
       return {
         action: rule.action,
@@ -322,6 +329,176 @@ export class PolicyStore {
       rule: fallback,
       target,
       paramsHash,
+    }
+  }
+
+  async evaluateToolCall(tool: string, args: Record<string, unknown>): Promise<{
+    action: PolicyAction
+    riskLevel: RiskLevel
+    rule: ToolPolicyRule
+    target: string
+    paramsHash: string
+  }> {
+    const rules = await this.listRules()
+    return this.evaluateRulesPure(rules, tool, args)
+  }
+
+  async simulateWhatIf(input: {
+    draftRules?: Array<Omit<ToolPolicyRule, 'updatedAt'> & { updatedAt?: string }>
+    scenarios: Array<{ label?: string; tool: string; args?: Record<string, unknown> }>
+    historicalTraces?: Array<{ id: string; ts: string; sessionId: string; tool?: string; args?: string }>
+  }): Promise<{
+    simulatedAt: string
+    hypotheticalRulesCount: number
+    scenarioOutcomes: Array<{
+      index: number
+      label: string
+      tool: string
+      target: string
+      paramsHash: string
+      live: { action: PolicyAction; riskLevel: RiskLevel; ruleId: string; ruleDescription: string }
+      hypothetical: { action: PolicyAction; riskLevel: RiskLevel; ruleId: string; ruleDescription: string }
+      changed: boolean
+    }>
+    historicalBacktest: {
+      evaluatedCalls: number
+      changedCallsCount: number
+      newlyBlockedCount: number
+      newlyRequiringApprovalCount: number
+      newlyAllowedCount: number
+      sampleChanges: Array<{
+        traceId: string
+        ts: string
+        sessionId: string
+        tool: string
+        target: string
+        liveAction: PolicyAction
+        hypotheticalAction: PolicyAction
+        matchedRuleId: string
+      }>
+    }
+  }> {
+    const liveRules = await this.listRules()
+    const nowIso = new Date().toISOString()
+
+    // Merge draftRules onto liveRules (matching id updates in place; new id inserts before catch-all '*')
+    let hypotheticalRules: ToolPolicyRule[]
+    if (input.draftRules && input.draftRules.length > 0) {
+      hypotheticalRules = liveRules.map((r) => ({ ...r }))
+      for (const draft of input.draftRules) {
+        const normalized: ToolPolicyRule = {
+          id: draft.id,
+          toolPattern: draft.toolPattern,
+          riskLevel: draft.riskLevel,
+          action: draft.action,
+          description: draft.description,
+          matchCondition: draft.matchCondition ?? 'always',
+          updatedAt: draft.updatedAt ?? nowIso,
+        }
+        const existingIdx = hypotheticalRules.findIndex((r) => r.id === normalized.id)
+        if (existingIdx >= 0) {
+          hypotheticalRules[existingIdx] = normalized
+        } else {
+          const starIdx = hypotheticalRules.findIndex((r) => r.toolPattern === '*')
+          if (starIdx >= 0) hypotheticalRules.splice(starIdx, 0, normalized)
+          else hypotheticalRules.push(normalized)
+        }
+      }
+    } else {
+      hypotheticalRules = liveRules
+    }
+
+    const scenarioOutcomes = input.scenarios.map((sc, idx) => {
+      const safeArgs = sc.args && typeof sc.args === 'object' && !Array.isArray(sc.args) ? sc.args : {}
+      const liveEval = this.evaluateRulesPure(liveRules, sc.tool, safeArgs)
+      const hypoEval = this.evaluateRulesPure(hypotheticalRules, sc.tool, safeArgs)
+      return {
+        index: idx,
+        label: sc.label?.trim() || `${sc.tool}`,
+        tool: sc.tool,
+        target: redactText(hypoEval.target),
+        paramsHash: hypoEval.paramsHash,
+        live: {
+          action: liveEval.action,
+          riskLevel: liveEval.riskLevel,
+          ruleId: liveEval.rule.id,
+          ruleDescription: liveEval.rule.description,
+        },
+        hypothetical: {
+          action: hypoEval.action,
+          riskLevel: hypoEval.riskLevel,
+          ruleId: hypoEval.rule.id,
+          ruleDescription: hypoEval.rule.description,
+        },
+        changed: liveEval.action !== hypoEval.action || liveEval.rule.id !== hypoEval.rule.id,
+      }
+    })
+
+    let evaluatedCalls = 0
+    let changedCallsCount = 0
+    let newlyBlockedCount = 0
+    let newlyRequiringApprovalCount = 0
+    let newlyAllowedCount = 0
+    const sampleChanges: Array<{
+      traceId: string
+      ts: string
+      sessionId: string
+      tool: string
+      target: string
+      liveAction: PolicyAction
+      hypotheticalAction: PolicyAction
+      matchedRuleId: string
+    }> = []
+
+    for (const tr of input.historicalTraces ?? []) {
+      if (!tr.tool) continue
+      evaluatedCalls += 1
+      let parsedArgs: Record<string, unknown> = {}
+      if (tr.args) {
+        try {
+          const raw = JSON.parse(tr.args) as unknown
+          if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+            parsedArgs = raw as Record<string, unknown>
+          }
+        } catch {
+          parsedArgs = {}
+        }
+      }
+      const liveEv = this.evaluateRulesPure(liveRules, tr.tool, parsedArgs)
+      const hypoEv = this.evaluateRulesPure(hypotheticalRules, tr.tool, parsedArgs)
+      if (liveEv.action !== hypoEv.action) {
+        changedCallsCount += 1
+        if (hypoEv.action === 'deny') newlyBlockedCount += 1
+        else if (hypoEv.action === 'require_approval') newlyRequiringApprovalCount += 1
+        else if (hypoEv.action === 'allow') newlyAllowedCount += 1
+
+        if (sampleChanges.length < 15) {
+          sampleChanges.push({
+            traceId: tr.id,
+            ts: tr.ts,
+            sessionId: tr.sessionId,
+            tool: tr.tool,
+            target: redactText(hypoEv.target),
+            liveAction: liveEv.action,
+            hypotheticalAction: hypoEv.action,
+            matchedRuleId: hypoEv.rule.id,
+          })
+        }
+      }
+    }
+
+    return {
+      simulatedAt: nowIso,
+      hypotheticalRulesCount: hypotheticalRules.length,
+      scenarioOutcomes,
+      historicalBacktest: {
+        evaluatedCalls,
+        changedCallsCount,
+        newlyBlockedCount,
+        newlyRequiringApprovalCount,
+        newlyAllowedCount,
+        sampleChanges,
+      },
     }
   }
 
