@@ -86,8 +86,7 @@ jobs:
         run: npm ci
       - name: Build the server the checks drive
         run: npm run build
-      - name: Show the Docker version this runner has
-        run: docker version
+      # verify:hosting reports the engine version itself, as its first check.
       # Exit 2 is the honest skip on a machine without a daemon, but this job
       # exists because the runner does have one, so a skip is a failure here.
       - name: verify:hosting against the daemon
@@ -96,7 +95,6 @@ jobs:
           set +e
           npm run verify:hosting
           status=$?
-          set -e
           if [ "$status" -eq 2 ]; then
             echo "::error::Docker was not reachable on this runner, so none of the hosting checks ran."
             exit 1
@@ -115,10 +113,11 @@ jobs:
           cache-dependency-path: agent-env-mcp-server/package-lock.json
       - name: Install exactly what the lockfile records
         run: npm ci
-      - name: Build the server the suite imports from dist/
-        run: npm run build
-      # Install the tarball somewhere outside this checkout, the way the README
-      # tells a user to, then point the suite at that copy instead of dist/.
+      # `npm pack` runs the package's own prepack script, so packing builds
+      # dist/; the suite also imports a few dist/ modules directly even when
+      # AGENT_ENV_MCP_BIN points at the installed copy. The tarball is installed
+      # outside this checkout, the way the README tells a user to, and the
+      # suite's server then runs from that copy instead of dist/.
       - name: Pack, install elsewhere, and report the installed version
         shell: bash
         run: |
@@ -133,9 +132,3 @@ jobs:
           echo "AGENT_ENV_MCP_BIN=$install_dir/node_modules/agent-env-mcp-server/dist/index.js" >> "$GITHUB_ENV"
       - name: Run the same suite against the installed copy
         run: npm run smoke
-      - uses: actions/upload-artifact@v7
-        with:
-          name: agent-env-mcp-server-tarball
-          path: agent-env-mcp-server/*.tgz
-          if-no-files-found: error
-          retention-days: 7
