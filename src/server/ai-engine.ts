@@ -40,6 +40,7 @@ export interface RealtimeEvent {
     | 'git_updated'
     | 'profiler_updated'
     | 'collab_updated'
+    | 'snapshot_created'
     | 'heartbeat'
   ts: string
   payload: Record<string, unknown>
@@ -397,6 +398,35 @@ export class AgentRunnerManager {
             outputExcerpt: finalText,
             tokens: Math.max(1, turn.usageTokens || Math.ceil(finalText.length / 4)),
           })
+          // Auto-Snapshot milestone: Dojo run succeeded (captured before terminal status broadcast)
+          try {
+            const snapRes = await this.stores.snapshots.createCheckpoint(
+              {
+                memory: this.stores.memory,
+                graph: this.stores.graph,
+                skills: this.stores.skills,
+              },
+              {
+                label: `Kamień milowy Dojo: ${initialRun.title}`,
+                milestone: 'dojo_run_succeeded',
+                triggeredBy: runnerLabel,
+                runId,
+                sessionId: initialRun.sessionId,
+                skillSlug: initialRun.skillSlug ?? null,
+              },
+            )
+            if (snapRes.created) {
+              this.hub.publish('snapshot_created', {
+                snapshotId: snapRes.snapshot.id,
+                milestone: 'dojo_run_succeeded',
+                runId,
+                stateRootHash: snapRes.snapshot.envelope.stateRootHash,
+              })
+            }
+          } catch {
+            // Never fail a completed Dojo run if optional checkpoint I/O encounters an error
+          }
+
           await this.stores.runs.transition(runId, 'succeeded', {
             finalOutput: finalText,
           })
@@ -658,6 +688,27 @@ export async function evaluateRunAgainstSuite(
       note: `${result.skillVersion}: ${result.passed ? 'PASS' : 'FAIL'} (${passedCount}/${outcomes.length})`,
       author: 'eval-engine',
     })
+  }
+
+  if (allPassed) {
+    await stores.snapshots
+      .createCheckpoint(
+        {
+          memory: stores.memory,
+          graph: stores.graph,
+          skills: stores.skills,
+        },
+        {
+          label: `Zaliczenie ewaluacji: ${suite.name} (${result.skillVersion})`,
+          milestone: 'eval_suite_passed',
+          triggeredBy: 'eval-engine',
+          runId: run.id,
+          sessionId: run.sessionId,
+          evalId: result.id,
+          skillSlug: result.skillSlug ?? null,
+        },
+      )
+      .catch(() => undefined)
   }
 
   return result

@@ -12,6 +12,7 @@ import type { PolicyStore } from '../store/policies.js'
 import type { ReflectionStore } from '../store/reflections.js'
 import type { RunStore } from '../store/runs.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
+import type { SnapshotStore } from '../store/snapshots.js'
 import type { TraceStore } from '../store/traces.js'
 
 const ENTITY_KINDS = ['memory', 'skill', 'task', 'trace', 'session', 'handover', 'reflection', 'eval', 'run'] as const
@@ -37,10 +38,11 @@ export function registerEvolutionTools(
     reflections: ReflectionStore
     evals: EvalStore
     runs: RunStore
+    snapshots?: SnapshotStore
   },
   context: AgentContext,
 ): void {
-  const { skills, memory, traces, graph, policies, reflections, evals, runs } = deps
+  const { skills, memory, traces, graph, policies, reflections, evals, runs, snapshots } = deps
 
   // 1. Skill Versioning & Diff / Rollback
   server.registerTool(
@@ -585,6 +587,107 @@ export function registerEvolutionTools(
       }
     },
   )
+
+  if (snapshots) {
+    server.registerTool(
+      'snapshot_create',
+      {
+        title: 'Create a cryptographically signed Ed25519 checkpoint of memory, graph, and skills',
+        description: 'Capture and sign the current workspace memory graph and skill state with Ed25519 + SHA-256 digests so state can be verified or restored later.',
+        inputSchema: z.object({
+          label: z.string().min(3).max(200).describe('Descriptive checkpoint label'),
+        }),
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      },
+      async (args) => {
+        try {
+          const res = await snapshots.createCheckpoint(
+            { memory, graph, skills },
+            {
+              label: args.label,
+              milestone: 'manual_checkpoint',
+              triggeredBy: context.agent,
+              sessionId: context.sessionId,
+              force: true,
+            },
+          )
+          return okJson(res)
+        } catch (error) {
+          return fail(describeError(error))
+        }
+      },
+    )
+
+    server.registerTool(
+      'snapshot_list',
+      {
+        title: 'List cryptographically signed Auto-Snapshot checkpoints',
+        description: 'Return recent signed checkpoints of workspace memory, knowledge graph, and skills along with their Ed25519 public key fingerprint and SHA-256 state root hashes.',
+        inputSchema: z.object({
+          limit: z.number().int().min(1).max(100).default(25),
+        }),
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      async (args) => {
+        try {
+          const [items, cfg, keyInfo] = await Promise.all([
+            snapshots.list(args.limit),
+            snapshots.getConfig(),
+            snapshots.getPublicKeyInfo(),
+          ])
+          return okJson({ config: cfg, keyInfo, count: items.length, snapshots: items })
+        } catch (error) {
+          return fail(describeError(error))
+        }
+      },
+    )
+
+    server.registerTool(
+      'snapshot_verify',
+      {
+        title: 'Verify Ed25519 digital signature and SHA-256 state digests of a checkpoint',
+        description: 'Recompute memory, graph, and skill SHA-256 digests and verify the Ed25519 cryptographic signature and hash chain for a snapshot ID.',
+        inputSchema: z.object({
+          snapshotId: z.string().min(4).max(100),
+        }),
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      async (args) => {
+        try {
+          const verification = await snapshots.verifySnapshot(args.snapshotId)
+          if (!verification) return fail(`Snapshot "${args.snapshotId}" not found.`)
+          const diff = await snapshots.diffWithWorkspace(args.snapshotId, { memory, graph, skills })
+          return okJson({ verification, diff })
+        } catch (error) {
+          return fail(describeError(error))
+        }
+      },
+    )
+
+    server.registerTool(
+      'snapshot_restore',
+      {
+        title: 'Restore workspace memory graph and skills from a verified signed snapshot',
+        description: 'Verify Ed25519 signature integrity, save a pre-restore safety backup, and atomically restore memory, knowledge graph edges, and skills to the checkpoint state.',
+        inputSchema: z.object({
+          snapshotId: z.string().min(4).max(100),
+        }),
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+      },
+      async (args) => {
+        try {
+          const restored = await snapshots.restoreSnapshot(
+            args.snapshotId,
+            { memory, graph, skills },
+            context.agent,
+          )
+          return okJson(restored)
+        } catch (error) {
+          return fail(describeError(error))
+        }
+      },
+    )
+  }
 }
 
 

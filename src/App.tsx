@@ -5,6 +5,7 @@ import {
   Cpu,
   Database,
   FileCode2,
+  Flame,
   FolderGit2,
   GitBranch,
   Globe,
@@ -52,6 +53,7 @@ import { GraphMemoryView } from './views/GraphMemoryView'
 import { InferenceProvidersView } from './views/InferenceProvidersView'
 import { McpCatalogBridgeView } from './views/McpCatalogBridgeView'
 import { OverviewView } from './views/OverviewView'
+import { PerformanceHeatmapView } from './views/PerformanceHeatmapView'
 import { PromptsProcessesView } from './views/PromptsProcessesView'
 import { ReflectionsTracesView } from './views/ReflectionsTracesView'
 import { SkillsEvalsView } from './views/SkillsEvalsView'
@@ -81,10 +83,11 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'git', label: 'Git i Repozytorium', icon: GitBranch, primaryActionLabel: 'Przestrzeń robocza', primaryActionTarget: 'workspace' },
   { id: 'database', label: 'Baza SQLite', icon: Database, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
   { id: 'automations', label: 'Automatyzacje i CDP', icon: Clock, primaryActionLabel: 'Poligon AI', primaryActionTarget: 'dojo' },
-  { id: 'skills', label: 'Skille i Ewaluacje', icon: Sparkles, primaryActionLabel: 'Graf Pamięci', primaryActionTarget: 'graph' },
-  { id: 'health', label: 'Health Dashboard', icon: HeartPulse, primaryActionLabel: 'Refleksja i Ślady', primaryActionTarget: 'reflections' },
+  { id: 'skills', label: 'Skille i Ewaluacje', icon: Sparkles, primaryActionLabel: 'Mapa Ciepła (D3)', primaryActionTarget: 'heatmap' },
+  { id: 'heatmap', label: 'Mapa Ciepła (D3)', icon: Flame, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
+  { id: 'health', label: 'Health Dashboard', icon: HeartPulse, primaryActionLabel: 'Mapa Ciepła (D3)', primaryActionTarget: 'heatmap' },
   { id: 'reflections', label: 'Refleksja i Ślady', icon: Activity, primaryActionLabel: 'Skille i Ewaluacje', primaryActionTarget: 'skills' },
-  { id: 'graph', label: 'Graf Pamięci', icon: Network, primaryActionLabel: 'Refleksja i Ślady', primaryActionTarget: 'reflections' },
+  { id: 'graph', label: 'Graf Pamięci', icon: Network, primaryActionLabel: 'Przestrzeń i Zadania', primaryActionTarget: 'workspace' },
   { id: 'workspace', label: 'Przestrzeń i Zadania', icon: FolderGit2, primaryActionLabel: 'Git i Repozytorium', primaryActionTarget: 'git' },
   { id: 'cloudflare', label: 'Cloudflare Pages', icon: Globe, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
   { id: 'access', label: 'Dostęp i Sekrety', icon: KeyRound, primaryActionLabel: 'Przegląd MCP', primaryActionTarget: 'overview' },
@@ -460,6 +463,9 @@ export default function App() {
           {section === 'health' && (
             <AgentHealthView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
+          {section === 'heatmap' && (
+            <PerformanceHeatmapView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+          )}
           {section === 'reflections' && (
             <ReflectionsTracesView
               initialReportId={selectedEntityId}
@@ -469,7 +475,11 @@ export default function App() {
           )}
           {section === 'graph' && <GraphMemoryView refreshSignal={refreshSignal} />}
           {section === 'workspace' && (
-            <WorkspaceTasksView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+            <WorkspaceTasksView
+              initialSnapshotId={selectedEntityId}
+              refreshSignal={refreshSignal}
+              onNavigate={handleNavigate}
+            />
           )}
           {section === 'cloudflare' && (
             <CloudflarePagesView refreshSignal={refreshSignal} onNavigate={handleNavigate} />

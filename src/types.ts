@@ -15,6 +15,7 @@ export type NavSection =
   | 'skills'
   | 'reflections'
   | 'health'
+  | 'heatmap'
   | 'graph'
   | 'workspace'
   | 'cloudflare'
@@ -1455,6 +1456,213 @@ export interface CollaborationSessionRecord {
   updatedAt: string
   finishedAt: string | null
 }
+
+export type AutoSnapshotMilestone =
+  | 'dojo_run_succeeded'
+  | 'eval_suite_passed'
+  | 'skill_evolved'
+  | 'collab_resolved'
+  | 'manual_checkpoint'
+  | 'pre_restore_safety'
+
+export interface SnapshotAutoConfig {
+  enabled: boolean
+  triggers: AutoSnapshotMilestone[]
+  maxRetained: number
+  dedupeIdenticalState: boolean
+  updatedAt: string
+}
+
+export interface SnapshotSignatureEnvelope {
+  algorithm: 'Ed25519'
+  hashAlgorithm: 'SHA-256'
+  keyId: string
+  publicKeyFingerprint: string
+  publicKeyPem: string
+  memoryDigest: string
+  graphDigest: string
+  skillsDigest: string
+  stateRootHash: string
+  previousSnapshotId: string | null
+  previousStateRootHash: string | null
+  signature: string
+  signedAt: string
+}
+
+export interface WorkspaceSnapshotSummary {
+  id: string
+  label: string
+  milestone: AutoSnapshotMilestone
+  runId: string | null
+  sessionId: string | null
+  evalId: string | null
+  skillSlug: string | null
+  triggeredBy: string
+  counts: {
+    memories: number
+    graphEdges: number
+    skills: number
+  }
+  envelope: SnapshotSignatureEnvelope
+  createdAt: string
+}
+
+export interface SnapshotVerificationResult {
+  snapshotId: string
+  valid: boolean
+  signatureValid: boolean
+  digestsValid: boolean
+  chainValid: boolean
+  checkedAt: string
+  algorithm: 'Ed25519'
+  publicKeyFingerprint: string
+  computed: {
+    memoryDigest: string
+    graphDigest: string
+    skillsDigest: string
+    stateRootHash: string
+  }
+  recorded: {
+    memoryDigest: string
+    graphDigest: string
+    skillsDigest: string
+    stateRootHash: string
+  }
+  tamperedComponents: Array<'memory' | 'graph' | 'skills' | 'state_root' | 'signature' | 'chain'>
+  reason: string
+}
+
+export interface SnapshotWorkspaceDiff {
+  snapshotId: string
+  identicalToLive: boolean
+  memories: {
+    addedInLive: string[]
+    removedInLive: string[]
+    modifiedInLive: string[]
+  }
+  skills: {
+    addedInLive: string[]
+    removedInLive: string[]
+    modifiedInLive: string[]
+  }
+  graphEdges: {
+    addedInLive: number
+    removedInLive: number
+  }
+}
+
+export interface WorkspaceSnapshotDetailResponse {
+  snapshot: WorkspaceSnapshotSummary & {
+    payload: {
+      memories: Array<{ key: string; value: string; tags: string[]; updatedAt: string }>
+      graphEdges: Array<{ id: string; fromKind: string; fromId: string; toKind: string; toId: string; relation: string }>
+      skills: Array<{ slug: string; name: string; description: string; latestVersion: string; contentHash: string }>
+    }
+  }
+  verification: SnapshotVerificationResult | null
+  diff: SnapshotWorkspaceDiff | null
+}
+
+export type LogicFlowStageId =
+  | 'orientation'
+  | 'memory_graph'
+  | 'exploration_io'
+  | 'execution_mutation'
+  | 'governance_evolution'
+
+export interface LogicFlowStageMeta {
+  id: LogicFlowStageId
+  order: number
+  shortLabel: string
+  label: string
+  description: string
+  groups: string[]
+}
+
+export interface HeatmapTraceSample {
+  traceId: string
+  sessionId: string
+  ts: string
+  tool: string
+  status: 'ok' | 'error'
+  durationMs: number
+  tokens: number
+  excerpt: string
+}
+
+export interface HeatmapCellRecord {
+  cellKey: string
+  skillSlug: string
+  skillName: string
+  columnId: string
+  columnLabel: string
+  columnKind: 'stage' | 'tool'
+  callCount: number
+  okCount: number
+  errorCount: number
+  errorRate: number
+  avgLatencyMs: number
+  p50LatencyMs: number
+  p95LatencyMs: number
+  maxLatencyMs: number
+  totalTokens: number
+  hotspotScore: number
+  topTools: Array<{ tool: string; calls: number; errors: number; avgLatencyMs: number; p95LatencyMs: number }>
+  samples: HeatmapTraceSample[]
+}
+
+export interface HeatmapSkillSummary {
+  skillSlug: string
+  skillName: string
+  isUnassigned: boolean
+  runsCount: number
+  sessionsCount: number
+  totalCalls: number
+  errorCount: number
+  errorRate: number
+  avgLatencyMs: number
+  p50LatencyMs: number
+  p95LatencyMs: number
+  maxLatencyMs: number
+  totalTokens: number
+  hotspotScore: number
+  dominantStageId: LogicFlowStageId | null
+}
+
+export interface LogicFlowTransitionHotspot {
+  fromStageId: LogicFlowStageId
+  fromStageLabel: string
+  toStageId: LogicFlowStageId
+  toStageLabel: string
+  transitionCount: number
+  errorAfterTransitionCount: number
+  errorRate: number
+  avgNextLatencyMs: number
+  p95NextLatencyMs: number
+}
+
+export interface PerformanceHeatmapResponse {
+  generatedAt: string
+  days: number
+  filterSkill: string | null
+  totals: {
+    skillsActive: number
+    totalCalls: number
+    totalErrors: number
+    overallErrorRate: number
+    avgLatencyMs: number
+    p50LatencyMs: number
+    p95LatencyMs: number
+    totalTokens: number
+  }
+  stages: LogicFlowStageMeta[]
+  topToolColumns: Array<{ id: string; label: string; group: string; totalCalls: number }>
+  skills: HeatmapSkillSummary[]
+  stageCells: HeatmapCellRecord[]
+  toolCells: HeatmapCellRecord[]
+  flowTransitions: LogicFlowTransitionHotspot[]
+}
+
 
 
 

@@ -27,6 +27,42 @@ function keyToFileName(key: string): string {
   return `${Buffer.from(key, 'utf8').toString('base64url')}.json`
 }
 
+export function normalizeStringList(raw: unknown, lowerCase = false): string[] {
+  const source: unknown[] = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(',')
+      : []
+  const seen = new Set<string>()
+  for (const entry of source) {
+    if (typeof entry !== 'string' && typeof entry !== 'number' && typeof entry !== 'boolean') continue
+    const clean = (lowerCase ? String(entry).trim().toLowerCase() : String(entry).trim())
+    if (clean) seen.add(clean)
+  }
+  return Array.from(seen)
+}
+
+function normalizeMemoryRecord(parsed: unknown): MemoryRecord | null {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+  const obj = parsed as Record<string, unknown>
+  if (typeof obj.key !== 'string' || !obj.key.trim()) return null
+  const value = typeof obj.value === 'string' ? obj.value : String(obj.value ?? '')
+  const author = typeof obj.author === 'string' && obj.author.trim() ? obj.author.trim() : null
+  const authors = normalizeStringList(obj.authors, false)
+  if (author && !authors.includes(author)) authors.push(author)
+  const now = new Date(0).toISOString()
+  return {
+    key: obj.key.trim().replace(/^\/+|\/+$/g, ''),
+    value,
+    tags: normalizeStringList(obj.tags, true),
+    author,
+    authors,
+    sessionId: typeof obj.sessionId === 'string' && obj.sessionId.trim() ? obj.sessionId.trim() : null,
+    createdAt: typeof obj.createdAt === 'string' && obj.createdAt ? obj.createdAt : now,
+    updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt ? obj.updatedAt : now,
+  }
+}
+
 export class MemoryStore {
   private readonly lockDir: string
 
@@ -49,7 +85,7 @@ export class MemoryStore {
     const raw = await readTextFile(join(this.dir, keyToFileName(normalized)))
     if (!raw) return null
     try {
-      return JSON.parse(raw) as MemoryRecord
+      return normalizeMemoryRecord(JSON.parse(raw))
     } catch {
       return null
     }
@@ -58,7 +94,7 @@ export class MemoryStore {
   async set(
     key: string,
     value: string,
-    tags: string[] = [],
+    tags: string[] | unknown = [],
     mode: 'overwrite' | 'append' = 'overwrite',
     meta?: { author?: string | null; sessionId?: string | null },
   ): Promise<MemoryRecord> {
@@ -72,12 +108,9 @@ export class MemoryStore {
       const authorsSet = new Set<string>(existing?.authors ?? [])
       if (author) authorsSet.add(author)
 
+      const incomingTags = normalizeStringList(tags, true)
       const mergedTags = Array.from(
-        new Set(
-          (mode === 'append' ? [...(existing?.tags ?? []), ...tags] : tags)
-            .map((t) => t.trim().toLowerCase())
-            .filter(Boolean),
-        ),
+        new Set(mode === 'append' ? [...(existing?.tags ?? []), ...incomingTags] : incomingTags),
       )
 
       const nextValue =
@@ -110,7 +143,8 @@ export class MemoryStore {
       const raw = await readTextFile(join(this.dir, entry.name))
       if (!raw) continue
       try {
-        items.push(JSON.parse(raw) as MemoryRecord)
+        const normalized = normalizeMemoryRecord(JSON.parse(raw))
+        if (normalized) items.push(normalized)
       } catch {
         // skip corrupt
       }
@@ -191,6 +225,27 @@ export class MemoryStore {
       } catch (error) {
         if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return false
         throw error
+      }
+    })
+  }
+
+  async replaceAll(records: MemoryRecord[]): Promise<void> {
+    await ensureDir(this.dir)
+    await withLock(this.lockDir, 'memory-replace-all', async () => {
+      const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
+      const targetFiles = new Set<string>()
+      for (const rec of records) {
+        const normalized = normalizeMemoryRecord(rec)
+        if (!normalized) continue
+        const fileName = keyToFileName(normalized.key)
+        targetFiles.add(fileName)
+        await writeFileAtomic(join(this.dir, fileName), JSON.stringify(normalized, null, 2))
+      }
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+        if (!targetFiles.has(entry.name)) {
+          await unlink(join(this.dir, entry.name)).catch(() => undefined)
+        }
       }
     })
   }

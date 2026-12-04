@@ -49,9 +49,11 @@ import { buildAgentHealthReport } from './src/server/agent-health.js'
 import { BatchRunnerManager } from './src/server/batch-runner.js'
 import { CollaborationRunnerManager } from './src/server/collab-runner.js'
 import { buildGraphSnapshot, searchMemoryGraph } from './src/server/graph-search.js'
+import { buildPerformanceHeatmapReport } from './src/server/performance-heatmap.js'
 import { seedInitialWorkspaceIfEmpty } from './src/server/seed.js'
 import { reindexAllSkillVectors, semanticSearchSkills } from './src/server/skill-semantic.js'
 import { buildAgentTimelineDetail, listTimelineSessions } from './src/server/timeline-debugger.js'
+import { ALL_AUTO_MILESTONES } from './agent-env-mcp-server/src/store/snapshots.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -569,9 +571,13 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 404, { error: `Nie znaleziono procesu ${req.params.id}.` })
       return
     }
-    const traces = await stores.traces.read({ sessionId: run.sessionId, limit: 200 })
-    const approvals = await stores.policies.listApprovals({ sessionId: run.sessionId })
-    sendRedactedJson(res, 200, { run, traces, approvals })
+    const [traces, approvals, allSnapshots] = await Promise.all([
+      stores.traces.read({ sessionId: run.sessionId, limit: 200 }),
+      stores.policies.listApprovals({ sessionId: run.sessionId }),
+      stores.snapshots.list(80),
+    ])
+    const snapshots = allSnapshots.filter((s) => s.runId === run.id || s.sessionId === run.sessionId)
+    sendRedactedJson(res, 200, { run, traces, approvals, snapshots })
   })
 
   app.post('/api/runs', requireScope('admin'), async (req, res) => {
@@ -995,6 +1001,26 @@ export async function createMcpAioApp(
         target: result.target,
         versionId: result.versionId,
       })
+      await stores.snapshots
+        .createCheckpoint(
+          { memory: stores.memory, graph: stores.graph, skills: stores.skills },
+          {
+            label: `Optymalizacja Profilera: ${parsed.data.title}`,
+            milestone: 'skill_evolved',
+            triggeredBy: caller.label,
+            skillSlug: result.appliedKind === 'skill' ? result.target : null,
+          },
+        )
+        .then((snap) => {
+          if (snap.created) {
+            hub.publish('snapshot_created', {
+              snapshotId: snap.snapshot.id,
+              milestone: 'skill_evolved',
+              stateRootHash: snap.snapshot.envelope.stateRootHash,
+            })
+          }
+        })
+        .catch(() => undefined)
       sendRedactedJson(res, result.created ? 201 : 200, result)
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -1345,6 +1371,160 @@ export async function createMcpAioApp(
     }
   })
 
+  app.get('/api/analytics/performance-heatmap', requireScope('traces:read'), async (req, res) => {
+    try {
+      const rawDays = Number.parseInt(String(req.query.days ?? '30'), 10)
+      const days = Number.isFinite(rawDays) ? Math.min(Math.max(rawDays, 1), 90) : 30
+      const skill = typeof req.query.skill === 'string' && req.query.skill.trim() ? req.query.skill.trim() : null
+      const report = await buildPerformanceHeatmapReport(stores, { days, skill })
+      sendRedactedJson(res, 200, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // --- Cryptographically Signed Auto-Snapshots (Ed25519 + SHA-256) ---
+  app.get('/api/snapshots', requireScope('memory:read'), async (req, res) => {
+    try {
+      const limitRaw = Number.parseInt(String(req.query.limit ?? '50'), 10)
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(limitRaw, 200)) : 50
+      const [config, keyInfo, snapshots] = await Promise.all([
+        stores.snapshots.getConfig(),
+        stores.snapshots.getPublicKeyInfo(),
+        stores.snapshots.list(limit),
+      ])
+      sendRedactedJson(res, 200, { config, keyInfo, snapshots })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.put('/api/snapshots/config', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      enabled: z.boolean().optional(),
+      triggers: z
+        .array(z.enum(['dojo_run_succeeded', 'eval_suite_passed', 'skill_evolved', 'collab_resolved']))
+        .max(10)
+        .optional(),
+      maxRetained: z.number().int().min(5).max(200).optional(),
+      dedupeIdenticalState: z.boolean().optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa konfiguracja Auto-Snapshot.' })
+      return
+    }
+    try {
+      const config = await stores.snapshots.updateConfig({
+        ...parsed.data,
+        triggers: parsed.data.triggers
+          ? parsed.data.triggers.filter((t) => ALL_AUTO_MILESTONES.includes(t))
+          : undefined,
+      })
+      sendRedactedJson(res, 200, { config })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/snapshots', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      label: z.string().trim().min(2, 'Podaj nazwę punktu kontrolnego (min. 2 znaki).').max(200),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa etykieta snapshotu.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const created = await stores.snapshots.createCheckpoint(
+        { memory: stores.memory, graph: stores.graph, skills: stores.skills },
+        {
+          label: parsed.data.label,
+          milestone: 'manual_checkpoint',
+          triggeredBy: caller.label,
+          force: true,
+        },
+      )
+      hub.publish('snapshot_created', {
+        snapshotId: created.snapshot.id,
+        milestone: 'manual_checkpoint',
+        stateRootHash: created.snapshot.envelope.stateRootHash,
+      })
+      sendRedactedJson(res, 201, created)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/snapshots/:id', requireScope('memory:read'), async (req, res) => {
+    try {
+      const snapshot = await stores.snapshots.get(req.params.id!)
+      if (!snapshot) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono snapshotu "${req.params.id}".` })
+        return
+      }
+      const [verification, diff] = await Promise.all([
+        stores.snapshots.verifySnapshot(snapshot.id),
+        stores.snapshots.diffWithWorkspace(snapshot.id, {
+          memory: stores.memory,
+          graph: stores.graph,
+          skills: stores.skills,
+        }),
+      ])
+      sendRedactedJson(res, 200, { snapshot, verification, diff })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/snapshots/:id/verify', requireScope('memory:read'), async (req, res) => {
+    try {
+      const verification = await stores.snapshots.verifySnapshot(req.params.id!)
+      if (!verification) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono snapshotu "${req.params.id}".` })
+        return
+      }
+      const diff = await stores.snapshots.diffWithWorkspace(req.params.id!, {
+        memory: stores.memory,
+        graph: stores.graph,
+        skills: stores.skills,
+      })
+      sendRedactedJson(res, 200, { verification, diff })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/snapshots/:id/restore', requireScope('admin'), async (req, res) => {
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await stores.snapshots.restoreSnapshot(
+        req.params.id!,
+        { memory: stores.memory, graph: stores.graph, skills: stores.skills },
+        caller.label,
+      )
+      hub.publish('snapshot_created', {
+        snapshotId: result.safetyBackupSnapshot.id,
+        restoredSnapshotId: result.restoredSnapshot.id,
+        milestone: 'pre_restore_safety',
+      })
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/snapshots/:id', requireScope('admin'), async (req, res) => {
+    try {
+      const deleted = await stores.snapshots.delete(req.params.id!)
+      sendRedactedJson(res, deleted ? 200 : 404, { deleted })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
   app.get('/api/reflections', requireScope('traces:read'), async (req, res) => {
     const sessionId = typeof req.query.sessionId === 'string' && req.query.sessionId ? req.query.sessionId : undefined
     const reports = await stores.reflections.list(sessionId)
@@ -1443,6 +1623,27 @@ export async function createMcpAioApp(
       }
 
       const updated = await stores.reflections.updateProposalStatus(report.id, proposal.id, 'applied', appliedVersionId)
+      await stores.snapshots
+        .createCheckpoint(
+          { memory: stores.memory, graph: stores.graph, skills: stores.skills },
+          {
+            label: `Ewolucja z refleksji: ${proposal.title}`,
+            milestone: 'skill_evolved',
+            triggeredBy: caller.label,
+            sessionId: report.sessionId,
+            skillSlug: proposal.kind === 'skill_patch' ? proposal.targetName : null,
+          },
+        )
+        .then((snap) => {
+          if (snap.created) {
+            hub.publish('snapshot_created', {
+              snapshotId: snap.snapshot.id,
+              milestone: 'skill_evolved',
+              stateRootHash: snap.snapshot.envelope.stateRootHash,
+            })
+          }
+        })
+        .catch(() => undefined)
       sendRedactedJson(res, 200, { report: updated, appliedVersionId })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })

@@ -4,7 +4,9 @@ import {
   ArrowDown,
   Check,
   Copy,
+  Flame,
   History,
+  Lock,
   Play,
   RefreshCw,
   Search,
@@ -27,6 +29,7 @@ import type {
   SkillMeta,
   SkillVersionRecord,
   TraceEvent,
+  WorkspaceSnapshotSummary,
 } from '../types'
 
 interface DojoRunsViewProps {
@@ -60,6 +63,7 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
     run: AgentRunRecord
     traces: TraceEvent[]
     approvals: ApprovalRequestRecord[]
+    snapshots?: WorkspaceSnapshotSummary[]
   } | null>(null)
   const [skills, setSkills] = useState<SkillMeta[]>([])
   const [skillVersions, setSkillVersions] = useState<SkillVersionRecord[]>([])
@@ -170,6 +174,7 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
         run: AgentRunRecord
         traces: TraceEvent[]
         approvals: ApprovalRequestRecord[]
+        snapshots?: WorkspaceSnapshotSummary[]
       }>(`/api/runs/${encodeURIComponent(id)}`)
       setSelectedDetail(detail)
     } catch {
@@ -940,6 +945,14 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
                         </button>
                       )}
 
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('heatmap')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <Flame className="w-3.5 h-3.5 text-amber-500" /> Mapa ciepła
+                      </button>
+
                       {['succeeded', 'failed', 'cancelled', 'timed_out'].includes(selectedDetail.run.status) && (
                         <button
                           type="button"
@@ -953,6 +966,26 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
                       )}
                     </div>
                   </div>
+
+                  {/* Signed Auto-Snapshot Checkpoint Banner when milestone recorded */}
+                  {selectedDetail.snapshots && selectedDetail.snapshots.length > 0 && (
+                    <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="truncate font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                          Podpisany Auto-Snapshot Ed25519: {selectedDetail.snapshots[0]!.id} · root{' '}
+                          {selectedDetail.snapshots[0]!.envelope.stateRootHash.slice(0, 14)}…
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('workspace', selectedDetail.snapshots![0]!.id)}
+                        className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
+                      >
+                        Sprawdź podpis / przywróć
+                      </button>
+                    </div>
+                  )}
 
                   {/* Inline Approval Gate if awaiting_approval */}
                   {selectedDetail.run.status === 'awaiting_approval' && selectedDetail.run.pendingApprovalId && (

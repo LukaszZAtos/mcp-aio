@@ -148,6 +148,19 @@ function parseJsonObject(raw: string | undefined): Record<string, unknown> | nul
   }
 }
 
+function toSafeTags(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((t) => String(t).trim()).filter(Boolean)
+  }
+  if (typeof raw === 'string') {
+    return raw
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+  }
+  return []
+}
+
 export async function buildAgentTimelineDetail(
   stores: UnifiedStores,
   sessionOrRunId: string,
@@ -227,7 +240,7 @@ export async function buildAgentTimelineDetail(
             op: 'set',
             key: parsed.key,
             value: typeof parsed.value === 'string' ? redactText(parsed.value) : JSON.stringify(parsed.value ?? ''),
-            tags: Array.isArray(parsed.tags) ? parsed.tags.map(String) : [],
+            tags: toSafeTags(parsed.tags),
           }
         }
       } else if (step.tool === 'memory_delete' && step.argsSummary) {
@@ -297,7 +310,7 @@ export async function buildAgentTimelineDetail(
                       op: 'set',
                       key: parsed.key,
                       value: typeof parsed.value === 'string' ? redactText(parsed.value) : '',
-                      tags: Array.isArray(parsed.tags) ? parsed.tags.map(String) : [],
+                      tags: toSafeTags(parsed.tags),
                     }
                   : { op: 'delete', key: parsed.key, value: '', tags: [] },
             })
@@ -316,7 +329,7 @@ export async function buildAgentTimelineDetail(
             op: 'set',
             key: parsed.key,
             value: typeof parsed.value === 'string' ? redactText(parsed.value) : JSON.stringify(parsed.value ?? ''),
-            tags: Array.isArray(parsed.tags) ? parsed.tags.map(String) : [],
+            tags: toSafeTags(parsed.tags),
           }
         }
       } else if (tr.kind === 'tool' && tr.tool === 'memory_delete' && tr.args && tr.status === 'ok') {
@@ -401,7 +414,7 @@ export async function buildAgentTimelineDetail(
     if (Number.isFinite(createdMs) && createdMs <= baseStartMs && mem.sessionId !== sessionId) {
       workingMemory.set(mem.key, {
         valuePreview: redactText(mem.value).slice(0, 320),
-        tags: mem.tags,
+        tags: toSafeTags(mem.tags),
         updatedAt: mem.updatedAt,
         source: 'persisted_store',
       })
@@ -423,7 +436,7 @@ export async function buildAgentTimelineDetail(
       if (Number.isFinite(updMs) && updMs <= itemMs && !workingMemory.has(mem.key)) {
         workingMemory.set(mem.key, {
           valuePreview: redactText(mem.value).slice(0, 320),
-          tags: mem.tags,
+          tags: toSafeTags(mem.tags),
           updatedAt: mem.updatedAt,
           source: 'persisted_store',
         })
@@ -439,7 +452,7 @@ export async function buildAgentTimelineDetail(
         changeKind = 'set'
         workingMemory.set(changedKey, {
           valuePreview: item.memoryMutation.value.slice(0, 320),
-          tags: item.memoryMutation.tags,
+          tags: toSafeTags(item.memoryMutation.tags),
           updatedAt: item.ts,
           source: 'trace_mutation',
           deleted: false,
@@ -449,7 +462,7 @@ export async function buildAgentTimelineDetail(
         const prev = workingMemory.get(changedKey)
         workingMemory.set(changedKey, {
           valuePreview: '(klucz usunięty w tym kroku)',
-          tags: prev?.tags ?? [],
+          tags: toSafeTags(prev?.tags),
           updatedAt: item.ts,
           source: 'trace_mutation',
           deleted: true,
@@ -467,7 +480,7 @@ export async function buildAgentTimelineDetail(
       .map(([key, val]) => ({
         key,
         valuePreview: val.valuePreview,
-        tags: val.tags,
+        tags: toSafeTags(val.tags),
         updatedAt: val.updatedAt,
         source: val.source,
         changedInCurrentStep: key === changedKey,

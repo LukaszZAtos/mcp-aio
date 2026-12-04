@@ -92,10 +92,10 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
     },
     {
       id: 'pol_destructive_delete',
-      toolPattern: 'fs_delete,skill_delete,memory_delete,sandbox_reset,app_remove,secret_remove',
+      toolPattern: 'fs_delete,skill_delete,memory_delete,sandbox_reset,app_remove,secret_remove,snapshot_restore',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Nieodwracalne usuwanie plików, skilli, notatek pamięci lub sekretów wymaga zgody operatora.',
+      description: 'Nieodwracalne usuwanie lub nadpisywanie plików, skilli, pamięci, sekretów i snapshotów wymaga zgody operatora.',
       matchCondition: 'always',
       updatedAt: now,
     },

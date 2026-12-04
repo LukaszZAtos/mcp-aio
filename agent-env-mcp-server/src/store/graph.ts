@@ -192,6 +192,21 @@ export class GraphStore {
     })
   }
 
+  async replaceAllEdges(edges: KnowledgeEdge[]): Promise<void> {
+    await withLock(this.lockDir, 'graph-edges', async () => {
+      const valid = edges.filter(
+        (edge): edge is KnowledgeEdge =>
+          typeof edge?.id === 'string' &&
+          typeof edge?.fromKind === 'string' &&
+          typeof edge?.fromId === 'string' &&
+          typeof edge?.toKind === 'string' &&
+          typeof edge?.toId === 'string' &&
+          typeof edge?.relation === 'string',
+      )
+      await this.saveEdges(valid)
+    })
+  }
+
   async listEdges(filter?: { kind?: GraphEntityKind; entityId?: string; relation?: GraphRelation }): Promise<KnowledgeEdge[]> {
     const edges = await this.loadEdges()
     return edges

@@ -340,7 +340,9 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
       .filter(Boolean)
     if (terms.length === 0) return memories
     return memories.filter((m) => {
-      const hay = normalizeMatchText(`${m.key} ${m.value} ${m.tags.join(' ')} ${m.authors.join(' ')}`)
+      const safeTags = Array.isArray(m.tags) ? m.tags : []
+      const safeAuthors = Array.isArray(m.authors) ? m.authors : []
+      const hay = normalizeMatchText(`${m.key} ${m.value} ${safeTags.join(' ')} ${safeAuthors.join(' ')}`)
       return terms.some((term) => hay.includes(term))
     })
   }, [memories, searchQuery, searchResult])
@@ -995,7 +997,7 @@ export function GraphMemoryView({ refreshSignal }: GraphMemoryViewProps) {
                     {renderHighlightedText(m.value, activeHighlightTerms)}
                   </p>
                   <p className="text-[11px] text-slate-500 font-mono">
-                    Tagi: {m.tags.join(', ') || 'brak'} · Autorzy: {m.authors.join(', ') || '—'} · {formatTimestamp(m.updatedAt)}
+                    Tagi: {(Array.isArray(m.tags) ? m.tags : []).join(', ') || 'brak'} · Autorzy: {(Array.isArray(m.authors) ? m.authors : []).join(', ') || '—'} · {formatTimestamp(m.updatedAt)}
                   </p>
                 </div>
                 <button

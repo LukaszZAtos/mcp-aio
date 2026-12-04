@@ -457,6 +457,33 @@ export class CollaborationRunnerManager {
         status: 'ok',
       })
 
+      try {
+        const snapRes = await this.stores.snapshots.createCheckpoint(
+          {
+            memory: this.stores.memory,
+            graph: this.stores.graph,
+            skills: this.stores.skills,
+          },
+          {
+            label: `Współpraca zakończona: ${initial.title}`,
+            milestone: 'collab_resolved',
+            triggeredBy: `${initial.agentAlpha.name}+${initial.agentBeta.name}`,
+            sessionId: initial.sessionId,
+            skillSlug: initial.agentAlpha.skillSlug ?? initial.agentBeta.skillSlug ?? null,
+          },
+        )
+        if (snapRes.created) {
+          this.hub.publish('snapshot_created', {
+            snapshotId: snapRes.snapshot.id,
+            milestone: 'collab_resolved',
+            collabId,
+            stateRootHash: snapRes.snapshot.envelope.stateRootHash,
+          })
+        }
+      } catch {
+        // Ignore non-fatal auto-snapshot error
+      }
+
       await this.collaborations.updateStatus(collabId, 'succeeded', {
         sharedSynthesis: finalSynthesis || 'Zakończono wszystkie rundy współpracy.',
       })

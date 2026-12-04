@@ -5,24 +5,35 @@ import {
   Folder,
   Globe,
   ListTodo,
+  Lock,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
+  ShieldAlert,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
+  AutoSnapshotMilestone,
   HandoverRecord,
   NavSection,
+  SnapshotAutoConfig,
+  SnapshotVerificationResult,
+  SnapshotWorkspaceDiff,
   SourceRecordView,
   TaskRecord,
   TaskStatus,
+  WorkspaceSnapshotDetailResponse,
+  WorkspaceSnapshotSummary,
   WorkspaceWalkEntry,
 } from '../types'
 
 interface WorkspaceTasksViewProps {
+  initialSnapshotId?: string | null
   refreshSignal: number
   onNavigate: (section: NavSection, entityId?: string) => void
 }
@@ -42,8 +53,26 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   dropped: 'Porzucone',
 }
 
-export function WorkspaceTasksView({ refreshSignal, onNavigate }: WorkspaceTasksViewProps) {
-  const [tab, setTab] = useState<'tasks' | 'files' | 'sources'>('tasks')
+const MILESTONE_LABELS: Record<AutoSnapshotMilestone, string> = {
+  dojo_run_succeeded: 'Zakończenie przebiegu Dojo (succeeded)',
+  eval_suite_passed: 'Zaliczenie zestawu ewaluacyjnego (PASS)',
+  skill_evolved: 'Ewolucja skilla (Refleksja / Profiler)',
+  collab_resolved: 'Wspólna synteza Współpracy Agentów',
+  manual_checkpoint: 'Ręczny punkt kontrolny operatora',
+  pre_restore_safety: 'Kopia bezpieczeństwa przed przywróceniem',
+}
+
+const CONFIGURABLE_MILESTONES: AutoSnapshotMilestone[] = [
+  'dojo_run_succeeded',
+  'eval_suite_passed',
+  'skill_evolved',
+  'collab_resolved',
+]
+
+export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigate }: WorkspaceTasksViewProps) {
+  const [tab, setTab] = useState<'tasks' | 'snapshots' | 'files' | 'sources'>(
+    initialSnapshotId ? 'snapshots' : 'tasks',
+  )
 
   // Tasks & Handovers state
   const [tasks, setTasks] = useState<TaskRecord[]>([])
@@ -52,6 +81,22 @@ export function WorkspaceTasksView({ refreshSignal, onNavigate }: WorkspaceTasks
   const [taskNote, setTaskNote] = useState('')
   const [taskStatusFilter, setTaskStatusFilter] = useState<'all' | TaskStatus>('all')
   const [addingTask, setAddingTask] = useState(false)
+
+  // Cryptographic Auto-Snapshots state
+  const [snapshots, setSnapshots] = useState<WorkspaceSnapshotSummary[]>([])
+  const [snapshotConfig, setSnapshotConfig] = useState<SnapshotAutoConfig | null>(null)
+  const [signingKeyInfo, setSigningKeyInfo] = useState<{
+    keyId: string
+    publicKeyFingerprint: string
+    publicKeyPem: string
+  } | null>(null)
+  const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(initialSnapshotId ?? null)
+  const [snapshotDetail, setSnapshotDetail] = useState<WorkspaceSnapshotDetailResponse | null>(null)
+  const [manualLabel, setManualLabel] = useState('Punkt kontrolny przed eksperymentem w Dojo')
+  const [creatingSnapshot, setCreatingSnapshot] = useState(false)
+  const [verifyingSnapshot, setVerifyingSnapshot] = useState(false)
+  const [restoringSnapshot, setRestoringSnapshot] = useState(false)
+  const [savingSnapConfig, setSavingSnapConfig] = useState(false)
 
   // Workspace Files state
   const [workspaceRoot, setWorkspaceRoot] = useState('')
@@ -78,19 +123,35 @@ export function WorkspaceTasksView({ refreshSignal, onNavigate }: WorkspaceTasks
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
+  useEffect(() => {
+    if (initialSnapshotId) {
+      setTab('snapshots')
+      setSelectedSnapshotId(initialSnapshotId)
+    }
+  }, [initialSnapshotId])
+
   const loadAll = useCallback(async () => {
     try {
-      const [tRes, fRes, sRes] = await Promise.all([
+      const [tRes, fRes, sRes, snapRes] = await Promise.all([
         apiRequest<{ items: TaskRecord[]; handovers: HandoverRecord[] }>('/api/tasks'),
         apiRequest<{ root: string; entries: WorkspaceWalkEntry[] }>('/api/workspace/files'),
         apiRequest<{ sources: SourceRecordView[] }>('/api/sources'),
+        apiRequest<{
+          config: SnapshotAutoConfig
+          keyInfo: { keyId: string; publicKeyFingerprint: string; publicKeyPem: string }
+          snapshots: WorkspaceSnapshotSummary[]
+        }>('/api/snapshots'),
       ])
       setTasks(tRes.items)
       setHandovers(tRes.handovers)
       setWorkspaceRoot(fRes.root)
       setFiles(fRes.entries)
       setSources(sRes.sources)
+      setSnapshots(snapRes.snapshots)
+      setSnapshotConfig(snapRes.config)
+      setSigningKeyInfo(snapRes.keyInfo)
       setSelectedSourceId((prev) => prev ?? sRes.sources[0]?.id ?? null)
+      setSelectedSnapshotId((prev) => prev ?? snapRes.snapshots[0]?.id ?? null)
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się pobrać danych przestrzeni roboczej.')
@@ -102,6 +163,25 @@ export function WorkspaceTasksView({ refreshSignal, onNavigate }: WorkspaceTasks
   useEffect(() => {
     void loadAll()
   }, [loadAll, refreshSignal])
+
+  const loadSnapshotDetail = useCallback(async (snapId: string) => {
+    try {
+      const detail = await apiRequest<WorkspaceSnapshotDetailResponse>(
+        `/api/snapshots/${encodeURIComponent(snapId)}`,
+      )
+      setSnapshotDetail(detail)
+    } catch {
+      setSnapshotDetail(null)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!selectedSnapshotId) {
+      setSnapshotDetail(null)
+      return
+    }
+    void loadSnapshotDetail(selectedSnapshotId)
+  }, [selectedSnapshotId, refreshSignal, loadSnapshotDetail])
 
   async function handleAddTask(e: FormEvent) {
     e.preventDefault()
@@ -210,6 +290,106 @@ export function WorkspaceTasksView({ refreshSignal, onNavigate }: WorkspaceTasks
     }
   }
 
+  async function handleCreateManualSnapshot(e: FormEvent) {
+    e.preventDefault()
+    if (!manualLabel.trim()) return
+    setCreatingSnapshot(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const res = await apiRequest<{ created: boolean; snapshot: WorkspaceSnapshotSummary }>('/api/snapshots', {
+        method: 'POST',
+        body: { label: manualLabel.trim() },
+      })
+      await loadAll()
+      setSelectedSnapshotId(res.snapshot.id)
+      await loadSnapshotDetail(res.snapshot.id)
+      setFeedback(`Utworzono i podpisano Ed25519 punkt kontrolny ${res.snapshot.id}.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć punktu kontrolnego.')
+    } finally {
+      setCreatingSnapshot(false)
+    }
+  }
+
+  async function handleVerifySelectedSnapshot(snapId: string) {
+    setVerifyingSnapshot(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const res = await apiRequest<{ verification: SnapshotVerificationResult; diff: SnapshotWorkspaceDiff }>(
+        `/api/snapshots/${encodeURIComponent(snapId)}/verify`,
+        { method: 'POST' },
+      )
+      setSnapshotDetail((prev) =>
+        prev && prev.snapshot.id === snapId ? { ...prev, verification: res.verification, diff: res.diff } : prev,
+      )
+      setFeedback(
+        res.verification.valid
+          ? `Zweryfikowano podpis Ed25519 punktu ${snapId} — integralność potwierdzona.`
+          : `Weryfikacja ${snapId} wykryła naruszenie integralności!`,
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zweryfikować podpisu snapshotu.')
+    } finally {
+      setVerifyingSnapshot(false)
+    }
+  }
+
+  async function handleRestoreSnapshot(snapId: string) {
+    setRestoringSnapshot(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const res = await apiRequest<{
+        restoredSnapshot: WorkspaceSnapshotSummary
+        safetyBackupSnapshot: WorkspaceSnapshotSummary
+      }>(`/api/snapshots/${encodeURIComponent(snapId)}/restore`, { method: 'POST' })
+      await loadAll()
+      await loadSnapshotDetail(snapId)
+      setFeedback(
+        `Przywrócono graf pamięci i skille z punktu ${res.restoredSnapshot.id} (utworzono kopię bezpieczeństwa ${res.safetyBackupSnapshot.id}).`,
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się przywrócić punktu kontrolnego.')
+    } finally {
+      setRestoringSnapshot(false)
+    }
+  }
+
+  async function handleUpdateSnapshotConfig(patch: Partial<SnapshotAutoConfig>) {
+    if (!snapshotConfig) return
+    setSavingSnapConfig(true)
+    setError(null)
+    try {
+      const res = await apiRequest<{ config: SnapshotAutoConfig }>('/api/snapshots/config', {
+        method: 'PUT',
+        body: {
+          enabled: patch.enabled ?? snapshotConfig.enabled,
+          triggers: patch.triggers ?? snapshotConfig.triggers,
+          dedupeIdenticalState: patch.dedupeIdenticalState ?? snapshotConfig.dedupeIdenticalState,
+          maxRetained: patch.maxRetained ?? snapshotConfig.maxRetained,
+        },
+      })
+      setSnapshotConfig(res.config)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zapisać ustawień Auto-Snapshot.')
+    } finally {
+      setSavingSnapConfig(false)
+    }
+  }
+
+  async function handleDeleteSnapshot(snapId: string) {
+    setError(null)
+    try {
+      await apiRequest(`/api/snapshots/${encodeURIComponent(snapId)}`, { method: 'DELETE' })
+      if (selectedSnapshotId === snapId) setSelectedSnapshotId(null)
+      await loadAll()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się usunąć punktu kontrolnego.')
+    }
+  }
+
   const filteredTasks = useMemo(
     () => tasks.filter((t) => (taskStatusFilter === 'all' ? true : t.status === taskStatusFilter)),
     [tasks, taskStatusFilter],
@@ -227,11 +407,11 @@ export function WorkspaceTasksView({ refreshSignal, onNavigate }: WorkspaceTasks
     <div className="space-y-5">
       {/* Sub-navigation tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setTab('tasks')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               tab === 'tasks'
                 ? 'bg-blue-600 text-white'
                 : 'bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
@@ -241,8 +421,19 @@ export function WorkspaceTasksView({ refreshSignal, onNavigate }: WorkspaceTasks
           </button>
           <button
             type="button"
+            onClick={() => setTab('snapshots')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+              tab === 'snapshots'
+                ? 'bg-blue-600 text-white'
+                : 'bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            <Lock className="w-3.5 h-3.5" /> Auto-Snapshoty Ed25519 ({snapshots.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setTab('files')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               tab === 'files'
                 ? 'bg-blue-600 text-white'
                 : 'bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
@@ -253,7 +444,7 @@ export function WorkspaceTasksView({ refreshSignal, onNavigate }: WorkspaceTasks
           <button
             type="button"
             onClick={() => setTab('sources')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               tab === 'sources'
                 ? 'bg-blue-600 text-white'
                 : 'bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
@@ -632,6 +823,292 @@ export function WorkspaceTasksView({ refreshSignal, onNavigate }: WorkspaceTasks
                 )}
               </>
             ) : null}
+          </div>
+        </div>
+      )}
+
+      {tab === 'snapshots' && (
+        <div className="space-y-6">
+          {/* Policy & Manual Checkpoint Header */}
+          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1 max-w-2xl">
+                <h2 className="text-sm font-semibold flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  Kryptograficzne Punkty Kontrolne Auto-Snapshot (Ed25519 + SHA-256)
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Automatyczny zapis i podpis cyfrowy stanu pamięci roboczej, grafu wiedzy oraz procedur skilli po osiągnięciu kamieni milowych w Poligonie Dojo. Każdy punkt kontrolny jest powiązany łańcuchem skrótów SHA-256 i weryfikowany przed przywróceniem.
+                </p>
+                {signingKeyInfo && (
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-0.5">
+                    Klucz podpisujący: {signingKeyInfo.keyId} · Odcisk: {signingKeyInfo.publicKeyFingerprint}
+                  </p>
+                )}
+              </div>
+
+              {snapshotConfig && (
+                <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={savingSnapConfig}
+                    checked={snapshotConfig.enabled}
+                    onChange={(e) => void handleUpdateSnapshotConfig({ enabled: e.target.checked })}
+                    className="rounded border-slate-300 dark:border-slate-700"
+                  />
+                  <span>Auto-Snapshot aktywny</span>
+                </label>
+              )}
+            </div>
+
+            {snapshotConfig && (
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-slate-500 dark:text-slate-400">Wyzwalacze kamieni milowych:</span>
+                  {CONFIGURABLE_MILESTONES.map((ms) => {
+                    const active = snapshotConfig.triggers.includes(ms)
+                    return (
+                      <button
+                        key={ms}
+                        type="button"
+                        disabled={savingSnapConfig}
+                        onClick={() => {
+                          const next = active
+                            ? snapshotConfig.triggers.filter((t) => t !== ms)
+                            : [...snapshotConfig.triggers, ms]
+                          void handleUpdateSnapshotConfig({ triggers: next })
+                        }}
+                        className={`px-2.5 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-blue-600/10 border-blue-500 text-blue-700 dark:text-blue-300'
+                            : 'bg-slate-50 dark:bg-[#0B0F17] border-slate-300 dark:border-slate-700 text-slate-500'
+                        }`}
+                      >
+                        {MILESTONE_LABELS[ms]}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <label className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={savingSnapConfig}
+                    checked={snapshotConfig.dedupeIdenticalState}
+                    onChange={(e) => void handleUpdateSnapshotConfig({ dedupeIdenticalState: e.target.checked })}
+                    className="rounded border-slate-300 dark:border-slate-700"
+                  />
+                  <span>Pomijaj duplikaty bez zmian stanu</span>
+                </label>
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => void handleCreateManualSnapshot(e)}
+              className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-200 dark:border-slate-800"
+            >
+              <input
+                type="text"
+                value={manualLabel}
+                onChange={(e) => setManualLabel(e.target.value)}
+                placeholder="Nazwa ręcznego punktu kontrolnego…"
+                className="flex-1 min-w-[240px] px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+              />
+              <button
+                type="submit"
+                disabled={creatingSnapshot}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {creatingSnapshot ? 'Podpisywanie…' : 'Zapisz podpisany snapshot'}
+              </button>
+            </form>
+          </section>
+
+          {/* Master-Detail: Checkpoints List -> Cryptographic Signature & Drift Inspector */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-200 dark:divide-slate-800">
+              {snapshots.length === 0 ? (
+                <div className="p-6 text-xs text-slate-500 dark:text-slate-400">
+                  Brak zapisanych punktów kontrolnych. Ukończ zadanie w Poligonie Dojo lub kliknij „Zapisz podpisany snapshot” powyżej.
+                </div>
+              ) : (
+                snapshots.map((snap) => {
+                  const selected = snap.id === selectedSnapshotId
+                  return (
+                    <div
+                      key={snap.id}
+                      className={`p-4 flex items-start justify-between gap-3 transition-colors ${
+                        selected ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSnapshotId(snap.id)}
+                        className="flex-1 text-left min-w-0 cursor-pointer space-y-1"
+                      >
+                        <p className="text-xs font-semibold truncate">{snap.label}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {MILESTONE_LABELS[snap.milestone] ?? snap.milestone} · {formatTimestamp(snap.createdAt)}
+                        </p>
+                        <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                          {snap.id} · root {snap.envelope.stateRootHash.slice(0, 12)}… · pamięć {snap.counts.memories} · krawędzie {snap.counts.graphEdges} · skille {snap.counts.skills}
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label={`Usuń snapshot ${snap.id}`}
+                        onClick={() => void handleDeleteSnapshot(snap.id)}
+                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )
+                })
+              )}
+            </div>
+
+            <div className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-5">
+              {!snapshotDetail ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Wybierz punkt kontrolny z listy po lewej stronie, aby sprawdzić podpis cyfrowy Ed25519, skróty SHA-256 oraz różnice względem bieżącej przestrzeni roboczej.
+                </p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+                    <div className="space-y-1 min-w-0">
+                      <h3 className="text-sm font-semibold break-words">{snapshotDetail.snapshot.label}</h3>
+                      <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        {snapshotDetail.snapshot.id} · Autor: {snapshotDetail.snapshot.triggeredBy} · {formatTimestamp(snapshotDetail.snapshot.createdAt)}
+                      </p>
+                      {snapshotDetail.snapshot.runId && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('dojo', snapshotDetail.snapshot.runId!)}
+                          className="text-xs font-mono text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          Powiązany przebieg Dojo: {snapshotDetail.snapshot.runId}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={verifyingSnapshot}
+                        onClick={() => void handleVerifySelectedSnapshot(snapshotDetail.snapshot.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        {verifyingSnapshot ? 'Weryfikacja…' : 'Zweryfikuj podpis'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={restoringSnapshot || snapshotDetail.verification?.valid === false}
+                        onClick={() => void handleRestoreSnapshot(snapshotDetail.snapshot.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        {restoringSnapshot ? 'Przywracanie…' : 'Przywróć punkt kontrolny'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Verification Verdict */}
+                  {snapshotDetail.verification && (
+                    <div
+                      className={`p-3.5 rounded-md border text-xs space-y-1.5 ${
+                        snapshotDetail.verification.valid
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-300 dark:border-emerald-800'
+                          : 'bg-red-50/70 dark:bg-red-950/25 border-red-300 dark:border-red-800'
+                      }`}
+                    >
+                      <p className="font-semibold flex items-center gap-1.5">
+                        {snapshotDetail.verification.valid ? (
+                          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        ) : (
+                          <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+                        )}
+                        {snapshotDetail.verification.valid
+                          ? 'Podpis cyfrowy Ed25519 zweryfikowany pomyślnie'
+                          : 'Naruszenie integralności podpisu lub skrótów SHA-256'}
+                      </p>
+                      <p className="text-slate-700 dark:text-slate-300">{snapshotDetail.verification.reason}</p>
+                      <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                        Algorytm: {snapshotDetail.verification.algorithm} · Odcisk klucza: {snapshotDetail.verification.publicKeyFingerprint} · Łańcuch: {snapshotDetail.verification.chainValid ? 'spójny' : 'przerwany'}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Cryptographic Envelope Digests */}
+                  <div className="space-y-2 text-xs">
+                    <p className="font-semibold">Koperta kryptograficzna (SHA-256 + Ed25519)</p>
+                    <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 font-mono text-[11px] space-y-1 break-all">
+                      <p>
+                        <span className="text-slate-500">State Root Hash:</span>{' '}
+                        {snapshotDetail.snapshot.envelope.stateRootHash}
+                      </p>
+                      <p>
+                        <span className="text-slate-500">Memory Digest ({snapshotDetail.snapshot.counts.memories}):</span>{' '}
+                        {snapshotDetail.snapshot.envelope.memoryDigest}
+                      </p>
+                      <p>
+                        <span className="text-slate-500">Graph Digest ({snapshotDetail.snapshot.counts.graphEdges}):</span>{' '}
+                        {snapshotDetail.snapshot.envelope.graphDigest}
+                      </p>
+                      <p>
+                        <span className="text-slate-500">Skills Digest ({snapshotDetail.snapshot.counts.skills}):</span>{' '}
+                        {snapshotDetail.snapshot.envelope.skillsDigest}
+                      </p>
+                      <p>
+                        <span className="text-slate-500">Poprzedni Snapshot:</span>{' '}
+                        {snapshotDetail.snapshot.envelope.previousSnapshotId ?? 'genesis (pierwszy punkt łańcucha)'}
+                      </p>
+                      <p>
+                        <span className="text-slate-500">Podpis Ed25519:</span>{' '}
+                        {snapshotDetail.snapshot.envelope.signature}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Drift vs Current Live Workspace */}
+                  {snapshotDetail.diff && (
+                    <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
+                      <p className="font-semibold">Porównanie ze stanem bieżącym przestrzeni roboczej</p>
+                      {snapshotDetail.diff.identicalToLive ? (
+                        <p className="text-emerald-600 dark:text-emerald-400">
+                          Bieżący stan pamięci, grafu wiedzy i skilli jest identyczny z tym punktem kontrolnym.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono tabular-nums text-[11px]">
+                          <div className="p-2.5 rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                            <p className="font-sans text-slate-500">Pamięć (live vs snapshot)</p>
+                            <p className="mt-0.5">
+                              +{snapshotDetail.diff.memories.addedInLive.length} dodane · ~{snapshotDetail.diff.memories.modifiedInLive.length} zmienione · -{snapshotDetail.diff.memories.removedInLive.length} usunięte
+                            </p>
+                          </div>
+                          <div className="p-2.5 rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                            <p className="font-sans text-slate-500">Skille (live vs snapshot)</p>
+                            <p className="mt-0.5">
+                              +{snapshotDetail.diff.skills.addedInLive.length} dodane · ~{snapshotDetail.diff.skills.modifiedInLive.length} zmienione · -{snapshotDetail.diff.skills.removedInLive.length} usunięte
+                            </p>
+                          </div>
+                          <div className="p-2.5 rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                            <p className="font-sans text-slate-500">Krawędzie grafu</p>
+                            <p className="mt-0.5">
+                              +{snapshotDetail.diff.graphEdges.addedInLive} dodane · -{snapshotDetail.diff.graphEdges.removedInLive} usunięte
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer as createHttpServer } from 'node:http'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -31,6 +31,7 @@ function testConfig(homeDir: string): Config {
     sandboxDir: join(homeDir, 'sandbox'),
     tracesDir: join(homeDir, 'traces'),
     handoversDir: join(homeDir, 'handovers'),
+    snapshotsDir: join(homeDir, 'snapshots'),
     appsDir: join(homeDir, 'apps'),
     browserDir: join(homeDir, 'browser'),
     sourcesCacheDir: join(homeDir, 'sources-cache'),
@@ -2646,6 +2647,320 @@ async function runTests(): Promise<void> {
             collabAiMock.closeAllConnections?.()
             await new Promise<void>((r) => collabAiMock.close(() => r()))
           }
+        }
+
+        // 11l. Regression (mem.tags.join crash) + Ed25519 Auto-Snapshots + Performance Heatmap API
+        {
+          // 11l-1: Regression test for legacy/malformed string `tags` & `authors` on disk and in trace payloads
+          await mkdir(stores.config.memoryDir, { recursive: true })
+          await writeFile(
+            join(stores.config.memoryDir, 'legacy__malformed-tags.json'),
+            JSON.stringify({
+              key: 'legacy/malformed-tags',
+              value: 'Legacy memory entry persisted with string tags instead of array',
+              tags: 'legacy-alpha, legacy-beta',
+              authors: 'legacy-operator',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            }),
+            'utf8',
+          )
+
+          stores.traces.record({
+            sessionId: 'ses_malformed_tags_test',
+            agent: 'legacy-agent',
+            kind: 'tool',
+            tool: 'memory_set',
+            status: 'ok',
+            durationMs: 18,
+            args: JSON.stringify({
+              key: 'trace/string-tags',
+              value: 'Trace mutation with string tags',
+              tags: 'trace-tag-1, trace-tag-2',
+            }),
+            tokens: 24,
+          })
+          await stores.traces.waitForPending()
+
+          const memListRes = await fetch(`${base}/api/memory`, { headers: authHeaders })
+          assert.equal(memListRes.status, 200)
+          const memListBody = (await memListRes.json()) as {
+            items: Array<{
+              key: string
+              tags: string[]
+              authors: string[]
+            }>
+          }
+          const normalizedLegacy = memListBody.items.find((m) => m.key === 'legacy/malformed-tags')
+          assert.ok(normalizedLegacy, 'Expected legacy/malformed-tags memory record to load')
+          assert.ok(Array.isArray(normalizedLegacy.tags), 'Expected normalized tags to be an Array')
+          assert.equal(normalizedLegacy.tags.join(', '), 'legacy-alpha, legacy-beta')
+          assert.ok(Array.isArray(normalizedLegacy.authors), 'Expected normalized authors to be an Array')
+          assert.equal(normalizedLegacy.authors.join(', '), 'legacy-operator')
+
+          const graphSearchLegacyRes = await fetch(`${base}/api/graph/search`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({ query: 'legacy-alpha' }),
+          })
+          assert.equal(graphSearchLegacyRes.status, 200)
+          const graphSearchLegacy = (await graphSearchLegacyRes.json()) as {
+            hits: Array<{ id: string; tags: string[] }>
+          }
+          assert.ok(graphSearchLegacy.hits.some((h) => h.id === 'legacy/malformed-tags'))
+
+          const tlMalformedRes = await fetch(`${base}/api/timeline/sessions/ses_malformed_tags_test`, {
+            headers: authHeaders,
+          })
+          assert.equal(tlMalformedRes.status, 200)
+          const tlMalformed = (await tlMalformedRes.json()) as {
+            frames: Array<{ memorySnapshot: Array<{ key: string; tags: string[] }> }>
+          }
+          assert.ok(tlMalformed.frames.length >= 1)
+          for (const frame of tlMalformed.frames) {
+            for (const mem of frame.memorySnapshot) {
+              assert.ok(Array.isArray(mem.tags), `Expected mem.tags array for ${mem.key}`)
+              assert.equal(typeof mem.tags.join(', '), 'string')
+            }
+          }
+
+          // 11l-2: Cryptographically Signed Auto-Snapshots (Ed25519 milestones, chain, diff, restore & tamper detection)
+          const snapListRes = await fetch(`${base}/api/snapshots`, { headers: authHeaders })
+          assert.equal(snapListRes.status, 200)
+          const snapListBody = (await snapListRes.json()) as {
+            keyInfo: { keyId: string; publicKeyFingerprint: string }
+            config: { enabled: boolean; triggers: string[] }
+            snapshots: Array<{
+              id: string
+              milestone: string
+              envelope: {
+                algorithm: string
+                stateRootHash: string
+                previousSnapshotId: string | null
+                previousStateRootHash: string | null
+              }
+            }>
+          }
+          assert.ok(snapListBody.keyInfo.publicKeyFingerprint.startsWith('ed25519:'))
+          assert.equal(snapListBody.config.enabled, true)
+          assert.ok(
+            snapListBody.snapshots.some(
+              (s) => s.milestone === 'dojo_run_succeeded' && s.envelope.algorithm === 'Ed25519',
+            ),
+            'Expected Dojo milestone auto-snapshot (dojo_run_succeeded) to be automatically created and signed',
+          )
+          assert.ok(
+            snapListBody.snapshots.some(
+              (s) => s.milestone === 'collab_resolved' && s.envelope.algorithm === 'Ed25519',
+            ),
+            'Expected Collaboration milestone auto-snapshot (collab_resolved) to be automatically created and signed',
+          )
+
+          // Create an explicit signed baseline checkpoint
+          const manualSnapRes = await fetch(`${base}/api/snapshots`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              label: 'Baseline before temporary drift',
+            }),
+          })
+          assert.equal(manualSnapRes.status, 201)
+          const manualSnapBody = (await manualSnapRes.json()) as {
+            created: boolean
+            snapshot: {
+              id: string
+              milestone: string
+              envelope: {
+                algorithm: string
+                stateRootHash: string
+                previousSnapshotId: string | null
+                previousStateRootHash: string | null
+              }
+            }
+          }
+          const baselineId = manualSnapBody.snapshot.id
+          assert.equal(manualSnapBody.created, true)
+          assert.equal(manualSnapBody.snapshot.milestone, 'manual_checkpoint')
+          assert.equal(manualSnapBody.snapshot.envelope.algorithm, 'Ed25519')
+          assert.ok(manualSnapBody.snapshot.envelope.previousSnapshotId, 'Expected hash-chain link to previous snapshot')
+
+          const verifyOkRes = await fetch(`${base}/api/snapshots/${baselineId}/verify`, {
+            method: 'POST',
+            headers: authHeaders,
+          })
+          assert.equal(verifyOkRes.status, 200)
+          const verifyOkBody = (await verifyOkRes.json()) as {
+            verification: {
+              valid: boolean
+              signatureValid: boolean
+              digestsValid: boolean
+              chainValid: boolean
+              tamperedComponents: string[]
+            }
+          }
+          assert.equal(verifyOkBody.verification.valid, true)
+          assert.equal(verifyOkBody.verification.signatureValid, true)
+          assert.equal(verifyOkBody.verification.digestsValid, true)
+          assert.equal(verifyOkBody.verification.chainValid, true)
+          assert.equal(verifyOkBody.verification.tamperedComponents.length, 0)
+
+          // Introduce workspace drift after baseline snapshot
+          const driftMemRes = await fetch(`${base}/api/memory`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              key: 'drift/ephemeral-after-baseline',
+              value: 'Temporary state to be rolled back by verified snapshot restore',
+              tags: ['drift'],
+            }),
+          })
+          assert.equal(driftMemRes.status, 201)
+
+          const snapDriftDetailRes = await fetch(`${base}/api/snapshots/${baselineId}`, {
+            headers: authHeaders,
+          })
+          assert.equal(snapDriftDetailRes.status, 200)
+          const snapDriftDetail = (await snapDriftDetailRes.json()) as {
+            verification: { valid: boolean }
+            diff: { identicalToLive: boolean; memories: { addedInLive: string[] } }
+          }
+          assert.equal(snapDriftDetail.verification.valid, true)
+          assert.equal(snapDriftDetail.diff.identicalToLive, false)
+          assert.ok(snapDriftDetail.diff.memories.addedInLive.includes('drift/ephemeral-after-baseline'))
+
+          // Restore baseline snapshot and confirm safety backup + exact state rollback
+          const restoreRes = await fetch(`${base}/api/snapshots/${baselineId}/restore`, {
+            method: 'POST',
+            headers: authHeaders,
+          })
+          assert.equal(restoreRes.status, 200)
+          const restoreBody = (await restoreRes.json()) as {
+            restoredSnapshot: { id: string }
+            safetyBackupSnapshot: { id: string; milestone: string }
+          }
+          assert.equal(restoreBody.restoredSnapshot.id, baselineId)
+          assert.equal(restoreBody.safetyBackupSnapshot.milestone, 'pre_restore_safety')
+          assert.equal(await stores.memory.get('drift/ephemeral-after-baseline'), null)
+
+          const postRestoreDetailRes = await fetch(`${base}/api/snapshots/${baselineId}`, {
+            headers: authHeaders,
+          })
+          assert.equal(postRestoreDetailRes.status, 200)
+          const postRestoreDetail = (await postRestoreDetailRes.json()) as {
+            diff: { identicalToLive: boolean }
+          }
+          assert.equal(postRestoreDetail.diff.identicalToLive, true)
+
+          // Tamper with a snapshot checkpoint on disk and confirm verification & restore reject it
+          const tamperCreated = await stores.snapshots.createCheckpoint(
+            { memory: stores.memory, graph: stores.graph, skills: stores.skills },
+            {
+              label: 'Tamper target checkpoint',
+              milestone: 'manual_checkpoint',
+              triggeredBy: 'test-suite',
+              force: true,
+            },
+          )
+          const tamperSnapId = tamperCreated.snapshot.id
+          const checkpointFile = join(stores.config.snapshotsDir, 'checkpoints', `${tamperSnapId}.json`)
+          const rawCheckpoint = JSON.parse(await readFile(checkpointFile, 'utf8')) as {
+            payload: { memories: Array<{ value: string }> }
+          }
+          assert.ok(rawCheckpoint.payload.memories.length > 0)
+          rawCheckpoint.payload.memories[0]!.value = `${rawCheckpoint.payload.memories[0]!.value} [TAMPERED]`
+          await writeFile(checkpointFile, JSON.stringify(rawCheckpoint, null, 2), 'utf8')
+
+          const verifyTamperedRes = await fetch(`${base}/api/snapshots/${tamperSnapId}/verify`, {
+            method: 'POST',
+            headers: authHeaders,
+          })
+          assert.equal(verifyTamperedRes.status, 200)
+          const verifyTampered = (await verifyTamperedRes.json()) as {
+            verification: {
+              valid: boolean
+              digestsValid: boolean
+              tamperedComponents: string[]
+            }
+          }
+          assert.equal(verifyTampered.verification.valid, false)
+          assert.equal(verifyTampered.verification.digestsValid, false)
+          assert.ok(verifyTampered.verification.tamperedComponents.includes('memory'))
+
+          const restoreTamperedRes = await fetch(`${base}/api/snapshots/${tamperSnapId}/restore`, {
+            method: 'POST',
+            headers: authHeaders,
+          })
+          assert.equal(restoreTamperedRes.status, 400, 'Tampered snapshot must be refused before restore')
+
+          // Native MCP tool invocations for snapshot_list and snapshot_verify
+          const mcpSnapListRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'snapshot_list',
+              args: { limit: 10 },
+            }),
+          })
+          assert.equal(mcpSnapListRes.status, 200)
+          const mcpSnapListBody = (await mcpSnapListRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpSnapListBody.isError, false)
+          assert.ok(mcpSnapListBody.output.includes(baselineId))
+
+          const mcpSnapVerifyRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'snapshot_verify',
+              args: { snapshotId: baselineId },
+            }),
+          })
+          assert.equal(mcpSnapVerifyRes.status, 200)
+          const mcpSnapVerifyBody = (await mcpSnapVerifyRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpSnapVerifyBody.isError, false)
+          assert.ok(mcpSnapVerifyBody.output.includes('"valid": true'))
+
+          // 11l-3: Performance Heatmap API (latency p50/p95 + error rates across skills & logic stages)
+          const heatmapRes = await fetch(`${base}/api/analytics/performance-heatmap?days=30`, {
+            headers: authHeaders,
+          })
+          assert.equal(heatmapRes.status, 200)
+          const heatmap = (await heatmapRes.json()) as {
+            days: number
+            filterSkill: string | null
+            stages: Array<{ id: string; label: string }>
+            skills: Array<{ skillSlug: string; totalCalls: number; errorRate: number }>
+            stageCells: Array<{
+              skillSlug: string
+              columnId: string
+              callCount: number
+              p50LatencyMs: number
+              p95LatencyMs: number
+              hotspotScore: number
+            }>
+            toolCells: Array<{ skillSlug: string; columnId: string; callCount: number }>
+            totals: { totalCalls: number; totalErrors: number }
+          }
+          assert.equal(heatmap.days, 30)
+          assert.equal(heatmap.stages.length, 5)
+          assert.ok(heatmap.totals.totalCalls > 0)
+          assert.ok(heatmap.skills.length > 0)
+          assert.ok(heatmap.stageCells.length > 0)
+          assert.ok(heatmap.toolCells.length > 0)
+          for (const cell of heatmap.stageCells) {
+            assert.ok(cell.p95LatencyMs >= cell.p50LatencyMs)
+          }
+
+          const filteredHeatmapRes = await fetch(
+            `${base}/api/analytics/performance-heatmap?days=30&skill=quantum-cache-recovery`,
+            { headers: authHeaders },
+          )
+          assert.equal(filteredHeatmapRes.status, 200)
+          const filteredHeatmap = (await filteredHeatmapRes.json()) as {
+            filterSkill: string | null
+            stageCells: Array<{ skillSlug: string }>
+          }
+          assert.equal(filteredHeatmap.filterSkill, 'quantum-cache-recovery')
+          assert.ok(filteredHeatmap.stageCells.every((c) => c.skillSlug === 'quantum-cache-recovery'))
         }
       } finally {
         await stopBackground()

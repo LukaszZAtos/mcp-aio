@@ -28,6 +28,7 @@ import { ReflectionStore } from './store/reflections.js'
 import { RunStore } from './store/runs.js'
 import { SecretStore } from './store/secrets.js'
 import { SkillStore } from './store/skills.js'
+import { SnapshotStore } from './store/snapshots.js'
 import { defaultSources, SourceStore } from './store/sources.js'
 import { SqliteStore } from './store/sqlite.js'
 import { TaskStore } from './store/tasks.js'
@@ -90,6 +91,7 @@ export interface UnifiedStores {
   reflections: ReflectionStore
   evals: EvalStore
   runs: RunStore
+  snapshots: SnapshotStore
 }
 
 export async function prepareAgentHome(cfg: Config = config): Promise<void> {
@@ -100,6 +102,7 @@ export async function prepareAgentHome(cfg: Config = config): Promise<void> {
     ensureDir(cfg.sandboxDir),
     ensureDir(cfg.tracesDir),
     ensureDir(cfg.handoversDir),
+    ensureDir(cfg.snapshotsDir ?? `${cfg.home}/snapshots`),
     ensureDir(cfg.appsDir),
     ensureDir(cfg.browserDir),
     ensureDir(cfg.sourcesCacheDir),
@@ -127,6 +130,7 @@ export async function createUnifiedStores(
   const reflections = new ReflectionStore(cfg.reflectionsFile)
   const evals = new EvalStore(cfg.evalsFile)
   const runs = new RunStore(cfg.runsFile)
+  const snapshots = new SnapshotStore(cfg.snapshotsDir ?? `${cfg.home}/snapshots`, cfg.secretKey)
   const pagesStore = new CloudflarePagesStore(cfg.pagesDeploymentsFile)
   const pages = new CloudflarePagesService(cfg, secrets, pagesStore)
   const git = new GitService(cfg)
@@ -163,6 +167,7 @@ export async function createUnifiedStores(
     reflections.init(),
     evals.init(),
     runs.init(),
+    snapshots.init(),
   ])
 
   return {
@@ -194,6 +199,7 @@ export async function createUnifiedStores(
     reflections,
     evals,
     runs,
+    snapshots,
   }
 }
 
@@ -369,6 +375,7 @@ export function buildMcpServerInstance(
       reflections: stores.reflections,
       evals: stores.evals,
       runs: stores.runs,
+      snapshots: stores.snapshots,
     },
     context,
   )

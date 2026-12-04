@@ -34,6 +34,7 @@ export interface Config {
   sandboxDir: string
   tracesDir: string
   handoversDir: string
+  snapshotsDir: string
   appsDir: string
   browserDir: string
   sourcesCacheDir: string
@@ -109,6 +110,7 @@ export const config: Config = {
   sandboxDir: resolve(process.env.AGENT_ENV_SANDBOX_DIR?.trim() || join(home, 'sandbox')),
   tracesDir: resolve(process.env.AGENT_ENV_TRACES_DIR?.trim() || join(home, 'traces')),
   handoversDir: resolve(process.env.AGENT_ENV_HANDOVERS_DIR?.trim() || join(home, 'handovers')),
+  snapshotsDir: resolve(process.env.AGENT_ENV_SNAPSHOTS_DIR?.trim() || join(home, 'snapshots')),
   appsDir: resolve(process.env.AGENT_ENV_APPS_DIR?.trim() || join(home, 'apps')),
   browserDir: resolve(process.env.AGENT_ENV_BROWSER_DIR?.trim() || join(home, 'browser')),
   sourcesCacheDir: resolve(process.env.AGENT_ENV_SOURCES_CACHE_DIR?.trim() || join(home, 'sources-cache')),

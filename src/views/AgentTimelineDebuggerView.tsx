@@ -159,10 +159,14 @@ export function AgentTimelineDebuggerView({
     const q = memoryFilter.trim().toLowerCase()
     if (!q) return snap
     return snap.filter(
-      (m) =>
-        m.key.toLowerCase().includes(q) ||
-        m.valuePreview.toLowerCase().includes(q) ||
-        m.tags.some((t) => t.toLowerCase().includes(q)),
+      (m) => {
+        const safeTags = Array.isArray(m.tags) ? m.tags : []
+        return (
+          m.key.toLowerCase().includes(q) ||
+          m.valuePreview.toLowerCase().includes(q) ||
+          safeTags.some((t) => String(t).toLowerCase().includes(q))
+        )
+      },
     )
   }, [currentFrame?.memorySnapshot, memoryFilter])
 
@@ -597,7 +601,7 @@ export function AgentTimelineDebuggerView({
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                           Źródło: {mem.source === 'trace_mutation' ? 'mutacja w sesji' : 'magazyn trwały'}
-                          {mem.tags.length > 0 ? ` · Tagi: ${mem.tags.join(', ')}` : ''}
+                          {Array.isArray(mem.tags) && mem.tags.length > 0 ? ` · Tagi: ${mem.tags.join(', ')}` : ''}
                         </p>
                       </div>
                     ))}
