@@ -3,6 +3,7 @@ import { dirname, join, relative } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import type { InteractiveBrowserManager } from '../browser/cdp.js'
 import {
   browserInfo,
   BrowserError,
@@ -15,7 +16,6 @@ import {
 } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { ensureDir, PathError, resolveInside, slugify } from '../lib/fsx.js'
-import { abortableSignal, OperationCancelled } from '../lib/request.js'
 import { capText, describeError, fail, okJson } from '../lib/result.js'
 
 interface HttpProbe {
@@ -25,17 +25,12 @@ interface HttpProbe {
   error: string | null
 }
 
-/**
- * The HTTP status and the final URL come from a plain request; the document
- * itself comes from the browser, which is the part a fetch cannot do (client
- * rendering, redirects inside scripts, assets).
- */
 async function probeHttp(url: string): Promise<HttpProbe> {
   try {
     const response = await fetch(url, {
       redirect: 'follow',
       headers: { 'user-agent': 'agent-env/browser_open' },
-      signal: abortableSignal(10_000),
+      signal: AbortSignal.timeout(10_000),
     })
     await response.body?.cancel()
     return { status: response.status, contentType: response.headers.get('content-type'), finalUrl: response.url, error: null }
@@ -48,24 +43,12 @@ function stamp(): string {
   return new Date().toISOString().replace(/[:.]/g, '-').replace('T', '_').replace('Z', '')
 }
 
-export function registerBrowserTools(server: McpServer, config: Config): void {
+export function registerBrowserTools(server: McpServer, config: Config, sessions?: InteractiveBrowserManager): void {
   server.registerTool(
     'browser_open',
     {
       title: 'Open a page in a headless browser',
-      description: `Load a web page in a real headless browser and return what it renders: title, visible text, links and the HTTP status. This is how you check an app you built, read a site that needs JavaScript, or confirm a URL answers.
-
-Args:
-  - url (string): http:// or https:// address. A bare host becomes http://.
-  - wait_ms (number): how long the page may settle before the snapshot, default 1500, max 30000.
-  - max_chars (number): cap on the returned text, default 8000, max 100000.
-  - include_html (boolean): also return the rendered HTML (capped), default false. Useful when the text alone is not enough to debug a layout.
-
-Returns: JSON {url, status, content_type, title, text, text_chars, truncated, links: [{text, href}], browser: {command, version}}.
-
-Engine: a Chromium-family browser (Chrome, Chromium, Edge, Brave) found on PATH, or the command in AGENT_ENV_BROWSER. Nothing to install on the Node side. When none is found the error names the install command and the variable to set.
-
-Limits: it loads the page once and reads it; there is no click, typing or session. Pages behind a login show the login page.`,
+      description: 'Load a web page in a real headless browser and return what it renders: title, visible text, links and HTTP status.',
       inputSchema: z.object({
         url: z.string().min(1).max(2000).describe('Page to open (http/https)'),
         wait_ms: z.number().int().min(0).max(30_000).default(1500).describe('Time the page gets to settle'),
@@ -113,7 +96,6 @@ Limits: it loads the page once and reads it; there is no click, typing or sessio
           browser: { command: info.command, version: info.version, headless: rendered.headless },
         })
       } catch (error) {
-        if (error instanceof OperationCancelled) return okJson({ cancelled: true, url, hint: error.hint })
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error))
       }
@@ -124,18 +106,7 @@ Limits: it loads the page once and reads it; there is no click, typing or sessio
     'browser_screenshot',
     {
       title: 'Screenshot a page',
-      description: `Render a web page and save a PNG screenshot. Use it to see a layout, capture a bug, or put a picture of the running app next to a report.
-
-Args:
-  - url (string): http:// or https:// address. A bare host becomes http://.
-  - path (string): where to write the PNG, relative to the workspace, default browser/screenshots/<host>-<time>.png inside AGENT_ENV_HOME. Must end in .png.
-  - width (number): viewport width, default 1280, max 3840.
-  - height (number): viewport height, default 800, max 2160.
-  - wait_ms (number): how long the page may settle first, default 1500, max 30000.
-
-Returns: JSON {url, path, workspace_path?, width, height, bytes, browser: {command, version}}.
-
-Errors: no browser (install it or set AGENT_ENV_BROWSER), a path outside the workspace, a page that never finishes loading.`,
+      description: 'Render a web page and save a PNG screenshot.',
       inputSchema: z.object({
         url: z.string().min(1).max(2000).describe('Page to capture (http/https)'),
         path: z.string().min(1).max(500).optional().describe('PNG path, relative to the workspace'),
@@ -196,10 +167,168 @@ Errors: no browser (install it or set AGENT_ENV_BROWSER), a path outside the wor
           browser: { command: info.command, version: info.version, headless: shot.headless },
         })
       } catch (error) {
-        if (error instanceof OperationCancelled) return okJson({ cancelled: true, url, path: target, hint: error.hint })
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error), 'Check that the folder is writable and the URL answers.')
       }
     },
   )
+
+  if (!sessions) return
+
+  server.registerTool(
+    'browser_sessions_list',
+    {
+      title: 'List active interactive CDP browser sessions',
+      description: 'Return all open interactive browser sessions (session ID, current URL, title, viewport, last activity).',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async () => {
+      try {
+        const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
+        return okJson({
+          browserAvailable: info.available,
+          browserVersion: info.version,
+          browserHint: info.available ? null : info.hint,
+          sessions: sessions.listSessions(),
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_session_start',
+    {
+      title: 'Start a persistent interactive headless browser session',
+      description: 'Launch an isolated headless Chromium session via Chrome DevTools Protocol, navigate to a URL, and return visible text and interactive DOM selectors.',
+      inputSchema: z.object({
+        url: z.string().min(1).max(2000).describe('Initial http:// or https:// URL'),
+        width: z.number().int().min(320).max(1920).default(1280),
+        height: z.number().int().min(240).max(1200).default(800),
+        waitMs: z.number().int().min(150).max(15_000).default(1200),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.startSession(args))
+      } catch (error) {
+        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_navigate',
+    {
+      title: 'Navigate an active browser session to a URL',
+      description: 'Load a new URL inside an existing interactive browser session and return updated text and interactive elements.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        url: z.string().min(1).max(2000),
+        waitMs: z.number().int().min(150).max(15_000).default(1200),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.navigate(args.sessionId, { url: args.url, waitMs: args.waitMs }))
+      } catch (error) {
+        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_click',
+    {
+      title: 'Click an element in an interactive browser session',
+      description: 'Click a DOM element matching a CSS selector inside an active interactive browser session and return the updated DOM state.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        selector: z.string().min(1).max(400).describe('CSS selector (e.g. from browser_inspect)'),
+        waitMs: z.number().int().min(100).max(10_000).default(600),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.click(args.sessionId, { selector: args.selector, waitMs: args.waitMs }))
+      } catch (error) {
+        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_type',
+    {
+      title: 'Type text into a form input in an interactive browser session',
+      description: 'Fill a form input or textarea matching a CSS selector and optionally submit its form.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        selector: z.string().min(1).max(400),
+        text: z.string().max(4000),
+        clear: z.boolean().default(true).describe('Replace existing field value before typing'),
+        submit: z.boolean().default(false).describe('Submit enclosing form after typing'),
+        waitMs: z.number().int().min(100).max(10_000).default(400),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.type(args.sessionId, args))
+      } catch (error) {
+        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_inspect',
+    {
+      title: 'Inspect DOM text and interactive elements of a browser session',
+      description: 'Read current URL, page title, visible text, and clickable/editable DOM selectors from an active browser session.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        selector: z.string().max(400).optional().describe('Optional CSS container selector'),
+        maxChars: z.number().int().min(500).max(50_000).default(8000),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.inspect(args.sessionId, { selector: args.selector, maxChars: args.maxChars }))
+      } catch (error) {
+        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_session_close',
+    {
+      title: 'Close an interactive browser session',
+      description: 'Terminate an open interactive browser session and delete its temporary profile directory.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.closeSession(args.sessionId))
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
 }
+

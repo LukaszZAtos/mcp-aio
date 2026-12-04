@@ -1,0 +1,210 @@
+import { randomBytes } from 'node:crypto'
+import { dirname, join } from 'node:path'
+
+import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { redactText } from '../lib/redact.js'
+import { withLock } from '../lib/lock.js'
+
+export type FindingVerificationStatus =
+  | 'observation_only'
+  | 'hypothesis'
+  | 'verified_by_eval'
+  | 'applied_to_skill'
+
+export type FindingSeverity = 'low' | 'medium' | 'high' | 'critical'
+export type FindingConfidence = 'low' | 'medium' | 'high'
+
+export interface ReflectionEvidenceItem {
+  traceId: string
+  tool: string
+  ts: string
+  status: 'ok' | 'error'
+  rawExcerpt: string
+  durationMs: number | null
+  tokens: number | null
+}
+
+export interface CandidateRuleProposal {
+  id: string
+  kind: 'skill_patch' | 'memory_rule'
+  targetName: string
+  title: string
+  rationale: string
+  /** Full candidate instructions (for skill_patch) or rule note body (for memory_rule). */
+  proposedContent: string
+  proposedDescription?: string
+  tags?: string[]
+  status: 'pending' | 'applied' | 'rejected'
+  appliedAt: string | null
+  appliedVersionId: string | null
+}
+
+export interface ReflectionReport {
+  id: string
+  sessionId: string
+  title: string
+  severity: FindingSeverity
+  confidence: FindingConfidence
+  verificationStatus: FindingVerificationStatus
+  /** Factual, measurable events observed in traces (never speculative). */
+  observations: string[]
+  /** AI or operator root-cause interpretation, explicitly separated from raw evidence. */
+  rootCauseHypothesis: string
+  /** Concrete trace evidence backing the observations. Empty array means no trace evidence! */
+  evidence: ReflectionEvidenceItem[]
+  proposals: CandidateRuleProposal[]
+  generatedBy: 'deterministic-analyzer' | 'gemini-reflection' | 'operator'
+  createdAt: string
+  updatedAt: string
+}
+
+interface ReflectionsFile {
+  version: 1
+  reports: ReflectionReport[]
+}
+
+export class ReflectionStore {
+  private readonly file: string
+
+  constructor(file: string) {
+    this.file = file
+  }
+
+  private get lockDir(): string {
+    return join(dirname(this.file), '.locks')
+  }
+
+  async init(): Promise<void> {
+    await ensureDir(dirname(this.file))
+  }
+
+  private async loadAll(): Promise<ReflectionReport[]> {
+    const raw = await readTextFile(this.file)
+    if (!raw) return []
+    try {
+      const parsed = JSON.parse(raw) as Partial<ReflectionsFile>
+      if (!Array.isArray(parsed.reports)) return []
+      return parsed.reports.filter((r): r is ReflectionReport => typeof r?.id === 'string' && typeof r?.sessionId === 'string')
+    } catch {
+      return []
+    }
+  }
+
+  private async saveAll(reports: ReflectionReport[]): Promise<void> {
+    await this.init()
+    const payload: ReflectionsFile = { version: 1, reports: reports.slice(-500) }
+    await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
+  }
+
+  async list(sessionId?: string): Promise<ReflectionReport[]> {
+    await this.init()
+    const all = await this.loadAll()
+    return all
+      .filter((r) => (!sessionId ? true : r.sessionId === sessionId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async get(id: string): Promise<ReflectionReport | null> {
+    const all = await this.loadAll()
+    return all.find((r) => r.id === id) ?? null
+  }
+
+  async create(input: {
+    sessionId: string
+    title: string
+    severity: FindingSeverity
+    confidence: FindingConfidence
+    verificationStatus?: FindingVerificationStatus
+    observations: string[]
+    rootCauseHypothesis: string
+    evidence: ReflectionEvidenceItem[]
+    proposals: Array<{
+      kind: 'skill_patch' | 'memory_rule'
+      targetName: string
+      title: string
+      rationale: string
+      proposedContent: string
+      proposedDescription?: string
+      tags?: string[]
+    }>
+    generatedBy: 'deterministic-analyzer' | 'gemini-reflection' | 'operator'
+  }): Promise<ReflectionReport> {
+    return withLock(this.lockDir, 'reflections', async () => {
+      const all = await this.loadAll()
+      const now = new Date().toISOString()
+      const report: ReflectionReport = {
+        id: `rfl_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`,
+        sessionId: input.sessionId.trim(),
+        title: redactText(input.title.trim()),
+        severity: input.severity,
+        confidence: input.confidence,
+        // Never mark confirmed purely from AI prose; without eval proof, cap at hypothesis/observation
+        verificationStatus:
+          input.evidence.length === 0
+            ? 'observation_only'
+            : (input.verificationStatus ?? 'hypothesis'),
+        observations: input.observations.map((o) => redactText(o.trim())).filter(Boolean),
+        rootCauseHypothesis: redactText(input.rootCauseHypothesis.trim()),
+        evidence: input.evidence.map((ev) => ({
+          ...ev,
+          rawExcerpt: redactText(ev.rawExcerpt).slice(0, 800),
+        })),
+        proposals: input.proposals.map((prop, index) => ({
+          id: `prp_${index + 1}_${randomBytes(2).toString('hex')}`,
+          kind: prop.kind,
+          targetName: prop.targetName.trim(),
+          title: redactText(prop.title.trim()),
+          rationale: redactText(prop.rationale.trim()),
+          proposedContent: redactText(prop.proposedContent),
+          ...(prop.proposedDescription ? { proposedDescription: redactText(prop.proposedDescription) } : {}),
+          ...(prop.tags ? { tags: prop.tags } : {}),
+          status: 'pending',
+          appliedAt: null,
+          appliedVersionId: null,
+        })),
+        generatedBy: input.generatedBy,
+        createdAt: now,
+        updatedAt: now,
+      }
+      all.push(report)
+      await this.saveAll(all)
+      return report
+    })
+  }
+
+  async updateProposalStatus(
+    reportId: string,
+    proposalId: string,
+    status: 'applied' | 'rejected',
+    appliedVersionId?: string | null,
+  ): Promise<ReflectionReport | null> {
+    return withLock(this.lockDir, 'reflections', async () => {
+      const all = await this.loadAll()
+      const report = all.find((r) => r.id === reportId)
+      if (!report) return null
+      const proposal = report.proposals.find((p) => p.id === proposalId)
+      if (!proposal) throw new Error(`Nie znaleziono propozycji ${proposalId} w raporcie ${reportId}.`)
+      proposal.status = status
+      proposal.appliedAt = status === 'applied' ? new Date().toISOString() : null
+      proposal.appliedVersionId = appliedVersionId ?? null
+      if (status === 'applied') {
+        report.verificationStatus = 'applied_to_skill'
+      }
+      report.updatedAt = new Date().toISOString()
+      await this.saveAll(all)
+      return report
+    })
+  }
+
+  async markVerifiedByEval(reportId: string): Promise<ReflectionReport | null> {
+    return withLock(this.lockDir, 'reflections', async () => {
+      const all = await this.loadAll()
+      const report = all.find((r) => r.id === reportId)
+      if (!report) return null
+      report.verificationStatus = 'verified_by_eval'
+      report.updatedAt = new Date().toISOString()
+      await this.saveAll(all)
+      return report
+    })
+  }
+}

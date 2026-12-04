@@ -1,27 +1,22 @@
 <!doctype html>
-<html lang="en" data-phosphor="orange" data-fx="on">
+<html lang="pl" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#000000" />
-    <title>PHOSPHOR / coding agent terminal</title>
-    <meta name="description" content="Phosphor is a coding agent that runs on your laptop and in the cloud. Describe an app once; it plans, builds, fixes and ships it." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MCP-AIO — Środowisko Pracy i Ewolucji Agentów AI</title>
+    <meta name="description" content="Zunifikowana platforma narzędzi MCP, przestrzeni roboczej, weryfikacji dowodowej oraz samodoskonalenia agentów AI." />
+    <meta property="og:title" content="MCP-AIO — Środowisko Pracy i Ewolucji Agentów AI" />
+    <meta property="og:description" content="Zunifikowana platforma narzędzi MCP, przestrzeni roboczej, weryfikacji dowodowej oraz samodoskonalenia agentów AI." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <script>
-      // Apply the saved phosphor before first paint so the tube never flashes orange.
-      try {
-        var c = JSON.parse(localStorage.getItem('phosphor.color') || '"orange"')
-        var f = JSON.parse(localStorage.getItem('phosphor.fx') || 'true')
-        document.documentElement.dataset.phosphor = c
-        document.documentElement.dataset.fx = f ? 'on' : 'off'
-      } catch (e) {}
-    </script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body>
+  <body class="bg-slate-50 text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100 antialiased selection:bg-blue-600/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

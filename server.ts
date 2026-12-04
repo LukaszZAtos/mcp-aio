@@ -1,0 +1,2970 @@
+import 'dotenv/config'
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Client } from '@modelcontextprotocol/client'
+import { InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
+import express, { type NextFunction, type Request, type Response } from 'express'
+import { z } from 'zod'
+
+import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from './agent-env-mcp-server/src/ai/router.js'
+import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
+import { type Config } from './agent-env-mcp-server/src/config.js'
+import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
+import { renderHostConfig } from './agent-env-mcp-server/src/hostconfig.js'
+import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
+import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
+import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
+import { redactMessage, redactText } from './agent-env-mcp-server/src/lib/redact.js'
+import { describeError } from './agent-env-mcp-server/src/lib/result.js'
+import { buildMcpServerInstance, createUnifiedStores, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
+import { loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
+import { entryFor, importSkillEntry } from './agent-env-mcp-server/src/sources/import.js'
+import type { CronJobRecord, WebhookRecord } from './agent-env-mcp-server/src/store/automations.js'
+import { nodeRef, type GraphEntityKind, type GraphRelation } from './agent-env-mcp-server/src/store/graph.js'
+import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.js'
+import { TASK_STATUSES, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
+import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
+import { TOOL_GROUPS } from './agent-env-mcp-server/src/tools/env.js'
+import { newSessionId } from './agent-env-mcp-server/src/tools/telemetry.js'
+import { executeWorkflowDefinition } from './agent-env-mcp-server/src/tools/workflows.js'
+import {
+  AgentRunnerManager,
+  evaluateRunAgainstSuite,
+  generateSessionReflectionWithGemini,
+  indexEntityEmbedding,
+  isGeminiConfigured,
+  querySemanticEmbeddings,
+  ServerEventHub,
+} from './src/server/ai-engine.js'
+import { buildAgentHealthReport } from './src/server/agent-health.js'
+import { BatchRunnerManager } from './src/server/batch-runner.js'
+import { buildGraphSnapshot, searchMemoryGraph } from './src/server/graph-search.js'
+import { seedInitialWorkspaceIfEmpty } from './src/server/seed.js'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+
+interface OperatorAuthRecord {
+  version: 1
+  salt: string
+  hash: string
+  claimedAt: string
+}
+
+interface ActiveSessionGrant {
+  token: string
+  role: 'admin' | 'agent'
+  label: string
+  scopes: Scope[]
+  expiresAt: number
+}
+
+interface SseStreamTicket {
+  ticket: string
+  expiresAt: number
+}
+
+interface AuthenticatedCaller {
+  role: 'admin' | 'agent'
+  label: string
+  scopes: Scope[]
+}
+
+function constantTimeMatch(a: string, b: string): boolean {
+  const bufA = Buffer.from(a)
+  const bufB = Buffer.from(b)
+  if (bufA.length !== bufB.length) return false
+  return timingSafeEqual(bufA, bufB)
+}
+
+function hashPasscode(passcode: string, saltHex: string): string {
+  return scryptSync(passcode, Buffer.from(saltHex, 'hex'), 64).toString('hex')
+}
+
+export async function createMcpAioApp(
+  customConfig?: Config,
+  options?: { allowLocalBridge?: boolean; allowLocalInference?: boolean; disableScheduler?: boolean },
+) {
+  const stores: UnifiedStores = await createUnifiedStores(customConfig, {
+    allowLocalBridge: options?.allowLocalBridge,
+    allowLocalInference: options?.allowLocalInference,
+  })
+  await seedInitialWorkspaceIfEmpty(stores)
+
+  const hub = new ServerEventHub()
+  const runner = new AgentRunnerManager(stores, hub)
+  const batchRunner = new BatchRunnerManager(stores, runner, hub)
+
+  const operatorAuthFile = join(stores.config.home, 'operator-auth.json')
+  const authLockDir = join(stores.config.home, '.locks')
+  const memorySessions = new Map<string, ActiveSessionGrant>()
+  const sseTickets = new Map<string, SseStreamTicket>()
+
+  async function readClaimedAuth(): Promise<OperatorAuthRecord | null> {
+    const raw = await readTextFile(operatorAuthFile)
+    if (!raw) return null
+    try {
+      const parsed = JSON.parse(raw) as Partial<OperatorAuthRecord>
+      if (typeof parsed.salt === 'string' && typeof parsed.hash === 'string') {
+        return {
+          version: 1,
+          salt: parsed.salt,
+          hash: parsed.hash,
+          claimedAt: parsed.claimedAt ?? new Date(0).toISOString(),
+        }
+      }
+      return null
+    } catch {
+      return null
+    }
+  }
+
+  function mintMemorySession(role: 'admin' | 'agent', label: string, scopes: Scope[]): ActiveSessionGrant {
+    // Prune expired sessions
+    const now = Date.now()
+    for (const [k, v] of memorySessions.entries()) {
+      if (v.expiresAt <= now) memorySessions.delete(k)
+    }
+    const token = `sess_${randomBytes(24).toString('hex')}`
+    const grant: ActiveSessionGrant = {
+      token,
+      role,
+      label,
+      scopes,
+      expiresAt: now + 12 * 3600_000,
+    }
+    memorySessions.set(token, grant)
+    return grant
+  }
+
+  async function authenticateTokenString(rawToken: string): Promise<AuthenticatedCaller | null> {
+    const trimmed = rawToken.trim()
+    if (!trimmed) return null
+
+    // 1. Check in-memory operator session token
+    const mem = memorySessions.get(trimmed)
+    if (mem) {
+      if (mem.expiresAt <= Date.now()) {
+        memorySessions.delete(trimmed)
+        return null
+      }
+      return { role: mem.role, label: mem.label, scopes: mem.scopes }
+    }
+
+    // 2. Check configured server env token (AGENT_ENV_UI_TOKEN)
+    const envToken = stores.config.uiToken
+    if (envToken && constantTimeMatch(trimmed, envToken)) {
+      return { role: 'admin', label: 'env-admin', scopes: ['admin'] }
+    }
+
+    // 3. Check persistent SHA-256 TokenStore (aenv_... agent/admin tokens)
+    const record = await stores.tokens.verify(trimmed)
+    if (record) {
+      return { role: record.role, label: record.label, scopes: record.scopes }
+    }
+
+    return null
+  }
+
+  async function extractCaller(req: Request): Promise<AuthenticatedCaller | null> {
+    const header = req.headers.authorization
+    if (!header || !header.toLowerCase().startsWith('bearer ')) return null
+    return authenticateTokenString(header.slice(7))
+  }
+
+  function requireScope(scope: Scope) {
+    return async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const caller = await extractCaller(req)
+        if (!caller) {
+          res.status(401).json({ error: 'Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.' })
+          return
+        }
+        if (!hasScope(caller, scope)) {
+          res.status(403).json({ error: `Brak wymaganego uprawnienia (${scope}) dla tego zasobu.` })
+          return
+        }
+        ;(req as Request & { caller?: AuthenticatedCaller }).caller = caller
+        next()
+      } catch (error) {
+        res.status(500).json({ error: describeError(error) })
+      }
+    }
+  }
+
+  function sendRedactedJson(res: Response, status: number, payload: unknown): void {
+    const safePayload = redactMessage(payload)
+    const serialized = JSON.stringify(safePayload)
+    res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').setHeader('Cache-Control', 'no-store').send(serialized)
+  }
+
+  const app = express()
+  app.use(express.json({ limit: '1mb' }))
+
+  // --- Public Health & Auth Bootstrap Endpoints ---
+  app.get('/api/health', async (_req, res) => {
+    const inf = await stores.inference.list()
+    sendRedactedJson(res, 200, {
+      ok: true,
+      name: stores.config.name,
+      version: stores.config.version,
+      geminiConfigured: isGeminiConfigured(),
+      aiConfigured: inf.anyConfigured,
+      defaultProviderId: inf.defaultProviderId,
+    })
+  })
+
+  app.get('/api/auth/status', async (_req, res) => {
+    const envTokenConfigured = Boolean(stores.config.uiToken)
+    const [claimed, inf] = await Promise.all([readClaimedAuth(), stores.inference.list()])
+    sendRedactedJson(res, 200, {
+      configured: envTokenConfigured || Boolean(claimed),
+      envTokenConfigured,
+      claimedAt: claimed?.claimedAt ?? null,
+      geminiConfigured: isGeminiConfigured(),
+      aiConfigured: inf.anyConfigured,
+    })
+  })
+
+  app.post('/api/auth/claim', async (req, res) => {
+    const schema = z.object({
+      passcode: z.string().min(6, 'Hasło operatora musi mieć co najmniej 6 znaków.').max(128),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane.' })
+      return
+    }
+    try {
+      const grant = await withLock(authLockDir, 'operator-claim', async () => {
+        if (stores.config.uiToken) {
+          throw new Error('CLAIM_LOCKED: Token administratora jest zarządzany przez zmienną środowiskową AGENT_ENV_UI_TOKEN.')
+        }
+        const existing = await readClaimedAuth()
+        if (existing) {
+          throw new Error('CLAIM_LOCKED: Hasło operatora zostało już zainicjalizowane. Użyj formularza logowania.')
+        }
+        await ensureDir(dirname(operatorAuthFile))
+        const salt = randomBytes(16).toString('hex')
+        const hash = hashPasscode(parsed.data.passcode, salt)
+        const record: OperatorAuthRecord = {
+          version: 1,
+          salt,
+          hash,
+          claimedAt: new Date().toISOString(),
+        }
+        await writeFileAtomic(operatorAuthFile, `${JSON.stringify(record, null, 2)}\n`)
+        return mintMemorySession('admin', 'operator', ['admin'])
+      })
+      sendRedactedJson(res, 201, {
+        sessionToken: grant.token,
+        role: grant.role,
+        label: grant.label,
+        scopes: grant.scopes,
+      })
+    } catch (error) {
+      const msg = describeError(error)
+      sendRedactedJson(res, msg.startsWith('CLAIM_LOCKED:') ? 409 : 500, {
+        error: msg.replace(/^CLAIM_LOCKED:\s*/, ''),
+      })
+    }
+  })
+
+  app.post('/api/auth/login', async (req, res) => {
+    const schema = z.object({
+      credential: z.string().min(1).max(256),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj hasło operatora lub token dostępowy (aenv_...).' })
+      return
+    }
+    const input = parsed.data.credential.trim()
+
+    // 1. Check if credential is a valid TokenStore token (aenv_...) or AGENT_ENV_UI_TOKEN
+    const directCaller = await authenticateTokenString(input)
+    if (directCaller) {
+      const session = mintMemorySession(directCaller.role, directCaller.label, directCaller.scopes)
+      sendRedactedJson(res, 200, {
+        sessionToken: session.token,
+        role: session.role,
+        label: session.label,
+        scopes: session.scopes,
+      })
+      return
+    }
+
+    // 2. Check claimed scrypt passcode (when AGENT_ENV_UI_TOKEN is not overriding it)
+    if (!stores.config.uiToken) {
+      const claimed = await readClaimedAuth()
+      if (claimed) {
+        const candidateHash = hashPasscode(input, claimed.salt)
+        if (constantTimeMatch(candidateHash, claimed.hash)) {
+          const session = mintMemorySession('admin', 'operator', ['admin'])
+          sendRedactedJson(res, 200, {
+            sessionToken: session.token,
+            role: session.role,
+            label: session.label,
+            scopes: session.scopes,
+          })
+          return
+        }
+      }
+    }
+
+    sendRedactedJson(res, 401, { error: 'Nieprawidłowe hasło operatora lub nieaktywny token dostępowy.' })
+  })
+
+  app.post('/api/auth/logout', async (req, res) => {
+    const header = req.headers.authorization
+    if (header && header.toLowerCase().startsWith('bearer ')) {
+      memorySessions.delete(header.slice(7).trim())
+    }
+    sendRedactedJson(res, 200, { ok: true })
+  })
+
+  // Short-lived one-time SSE ticket so EventSource never needs a long-lived secret in query params
+  app.post('/api/events/ticket', requireScope('traces:read'), (_req, res) => {
+    const now = Date.now()
+    for (const [k, v] of sseTickets.entries()) {
+      if (v.expiresAt <= now) sseTickets.delete(k)
+    }
+    const ticket = `tkt_${randomBytes(16).toString('hex')}`
+    sseTickets.set(ticket, { ticket, expiresAt: now + 60_000 })
+    sendRedactedJson(res, 200, { ticket })
+  })
+
+  app.get('/api/events', (req, res) => {
+    const rawTicket = typeof req.query.ticket === 'string' ? req.query.ticket.trim() : ''
+    const found = sseTickets.get(rawTicket)
+    if (!found || found.expiresAt <= Date.now()) {
+      sseTickets.delete(rawTicket)
+      res.status(401).json({ error: 'Wygasły lub nieprawidłowy bilet strumienia SSE.' })
+      return
+    }
+    sseTickets.delete(rawTicket)
+
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    })
+    res.write(`data: ${JSON.stringify({ type: 'connected', ts: new Date().toISOString() })}\n\n`)
+
+    const unsubscribe = hub.subscribe((event) => {
+      res.write(`data: ${redactText(JSON.stringify(event))}\n\n`)
+    })
+    const heartbeat = setInterval(() => {
+      res.write(`data: ${JSON.stringify({ type: 'heartbeat', ts: new Date().toISOString() })}\n\n`)
+    }, 20_000)
+
+    req.on('close', () => {
+      clearInterval(heartbeat)
+      unsubscribe()
+    })
+  })
+
+  // --- Remote MCP Streamable HTTP Endpoint (/mcp) ---
+  app.all('/mcp', async (req, res) => {
+    try {
+      const caller = await extractCaller(req)
+      if (!caller) {
+        res.status(401).json({
+          jsonrpc: '2.0',
+          error: { code: -32001, message: 'Unauthorized: Provide Authorization: Bearer <aenv_token>' },
+          id: null,
+        })
+        return
+      }
+
+      const transport = new WebStandardStreamableHTTPServerTransport({
+        sessionIdGenerator: undefined, // Stateless per-request JSON-RPC mode for resilient cloud HTTP clients
+      })
+      const { server } = buildMcpServerInstance(stores, {
+        sessionId: `http_${Date.now().toString(36)}`,
+        agent: caller.label,
+        enforcePolicyGates: true,
+        onApprovalRequired: (approvalId, tool, reason) => {
+          hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
+        },
+      })
+      await server.connect(transport)
+
+      const protocol = req.headers['x-forwarded-proto'] === 'https' ? 'https' : req.protocol || 'http'
+      const host = req.headers.host ?? 'localhost:3000'
+      const url = `${protocol}://${host}${req.originalUrl}`
+
+      const headers = new Headers()
+      for (const [key, val] of Object.entries(req.headers)) {
+        if (Array.isArray(val)) {
+          for (const item of val) headers.append(key, item)
+        } else if (typeof val === 'string') {
+          headers.set(key, val)
+        }
+      }
+
+      const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+      const webReq = new globalThis.Request(url, {
+        method: req.method,
+        headers,
+        ...(hasBody && req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
+      })
+
+      const webRes = await transport.handleRequest(webReq, hasBody ? { parsedBody: req.body } : undefined)
+      res.status(webRes.status)
+      webRes.headers.forEach((value, key) => {
+        res.setHeader(key, value)
+      })
+      const text = await webRes.text()
+      res.send(redactText(text))
+      await server.close().catch(() => undefined)
+    } catch (error) {
+      res.status(500).json({
+        jsonrpc: '2.0',
+        error: { code: -32603, message: describeError(error) },
+        id: null,
+      })
+    }
+  })
+
+  // --- Overview & Diagnostics ---
+  app.get('/api/overview', requireScope('traces:read'), async (req, res) => {
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const [
+        memories,
+        skills,
+        tasks,
+        taskCounts,
+        traceSummary,
+        handovers,
+        runs,
+        pendingApprovals,
+        reflections,
+        evalSuites,
+        evalResults,
+        graphEdges,
+        hostedApps,
+        sources,
+        secrets,
+        tokens,
+        inferenceState,
+      ] = await Promise.all([
+        stores.memory.list(),
+        stores.skills.list(),
+        stores.tasks.list({ limit: 100 }),
+        stores.tasks.counts(),
+        stores.traces.summary(),
+        stores.handovers.list(20),
+        stores.runs.list(20),
+        stores.policies.listApprovals({ status: 'pending' }),
+        stores.reflections.list(),
+        stores.evals.listSuites(),
+        stores.evals.listResults({ limit: 30 }),
+        stores.graph.listEdges(),
+        stores.apps.list(),
+        stores.sources.list(),
+        stores.secrets.list(),
+        stores.tokens.list(),
+        stores.inference.list(),
+      ])
+
+      const defaultProvider =
+        inferenceState.providers.find((p) => p.id === inferenceState.defaultProviderId) ??
+        inferenceState.providers[0] ??
+        null
+
+      const stdioEntry = resolve(__dirname, 'agent-env-mcp-server', 'src', 'index.ts')
+      const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
+
+      sendRedactedJson(res, 200, {
+        caller,
+        geminiConfigured: isGeminiConfigured(),
+        aiConfigured: inferenceState.anyConfigured,
+        activeInferenceProvider: defaultProvider
+          ? {
+              id: defaultProvider.id,
+              name: defaultProvider.name,
+              apiFormat: defaultProvider.apiFormat,
+              defaultModel: defaultProvider.defaultModel,
+              configured: defaultProvider.configured,
+            }
+          : null,
+        toolGroups: TOOL_GROUPS,
+        totalTools: TOOL_GROUPS.reduce((sum, g) => sum + g.tools.length, 0),
+        endpoints: {
+          mcpHttpUrl: `${publicBaseUrl.replace(/\/+$/, '')}/mcp`,
+          stdioSnippet: renderHostConfig('json', stdioEntry),
+        },
+        counts: {
+          memories: memories.length,
+          skills: skills.length,
+          tasks: taskCounts,
+          traces: traceSummary,
+          handovers: handovers.length,
+          runs: runs.length,
+          activeRuns: runs.filter((r) => ['queued', 'running', 'awaiting_approval', 'cancelling'].includes(r.status)).length,
+          pendingApprovals: pendingApprovals.length,
+          reflections: reflections.length,
+          evalSuites: evalSuites.length,
+          evalPassRate:
+            evalResults.length > 0
+              ? Math.round((evalResults.filter((r) => r.passed).length / evalResults.length) * 100)
+              : null,
+          graphEdges: graphEdges.length,
+          sources: sources.length,
+          secrets: secrets.length,
+          tokens: tokens.filter((t) => t.active).length,
+          dockerAvailable: hostedApps.engine.available,
+        },
+        recentRuns: runs.slice(0, 6),
+        pendingApprovals: pendingApprovals.slice(0, 6),
+        openTasks: tasks.filter((t) => t.status !== 'done').slice(0, 8),
+        recentReflections: reflections.slice(0, 4),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/toolchain', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const [toolchain, docker] = await Promise.all([
+        checkToolchain({
+          browserCommand: stores.config.browserBin,
+          browserTimeoutMs: 10_000,
+          required: stores.config.requiredTools,
+        }),
+        engineInfo(stores.config.dockerBin, 8_000),
+      ])
+      sendRedactedJson(res, 200, { toolchain, docker })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // --- Dojo & Agent Runs + Direct MCP Tool Tester ---
+  app.get('/api/runs', requireScope('traces:read'), async (_req, res) => {
+    const runs = await stores.runs.list(60)
+    sendRedactedJson(res, 200, { runs })
+  })
+
+  app.get('/api/runs/:id', requireScope('traces:read'), async (req, res) => {
+    const run = await stores.runs.get(req.params.id!)
+    if (!run) {
+      sendRedactedJson(res, 404, { error: `Nie znaleziono procesu ${req.params.id}.` })
+      return
+    }
+    const traces = await stores.traces.read({ sessionId: run.sessionId, limit: 200 })
+    const approvals = await stores.policies.listApprovals({ sessionId: run.sessionId })
+    sendRedactedJson(res, 200, { run, traces, approvals })
+  })
+
+  app.post('/api/runs', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      idempotencyKey: z.string().max(120).optional(),
+      title: z.string().min(2).max(160),
+      prompt: z.string().min(4).max(12_000),
+      skillSlug: z.string().max(120).nullable().optional(),
+      skillVersion: z.string().max(20).nullable().optional(),
+      providerId: z.string().max(80).nullable().optional(),
+      model: z.string().max(160).nullable().optional(),
+      allowedToolGroups: z.array(z.string().max(40)).max(32).optional(),
+      maxSteps: z.number().int().min(1).max(20).optional(),
+      maxDurationMs: z.number().int().min(5_000).max(240_000).optional(),
+      maxTokenBudget: z.number().int().min(500).max(150_000).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry zadania.' })
+      return
+    }
+    try {
+      const result = await runner.startRun(parsed.data)
+      sendRedactedJson(res, result.created ? 201 : 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/runs/:id/cancel', requireScope('admin'), async (req, res) => {
+    try {
+      const updated = await runner.requestCancel(req.params.id!)
+      sendRedactedJson(res, 200, { run: updated })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Batch Runner (Parallel DAG Agent Workflows in Dojo) ---
+  app.get('/api/batches', requireScope('traces:read'), async (req, res) => {
+    const limitRaw = Number.parseInt(String(req.query.limit ?? '40'), 10)
+    const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(limitRaw, 100)) : 40
+    const batches = await batchRunner.list(limit)
+    sendRedactedJson(res, 200, { batches })
+  })
+
+  app.get('/api/batches/:id', requireScope('traces:read'), async (req, res) => {
+    const detail = await batchRunner.get(req.params.id!)
+    if (!detail) {
+      sendRedactedJson(res, 404, { error: `Nie znaleziono batcha ${req.params.id}.` })
+      return
+    }
+    sendRedactedJson(res, 200, detail)
+  })
+
+  app.post('/api/batches', requireScope('admin'), async (req, res) => {
+    const taskSchema = z.object({
+      key: z.string().min(1).max(40),
+      title: z.string().min(1).max(160),
+      prompt: z.string().min(4).max(12_000),
+      dependsOn: z.array(z.string().min(1).max(40)).max(24).optional(),
+      skillSlug: z.string().max(120).nullable().optional(),
+      skillVersion: z.string().max(20).nullable().optional(),
+      providerId: z.string().max(80).nullable().optional(),
+      model: z.string().max(160).nullable().optional(),
+      allowedToolGroups: z.array(z.string().max(40)).max(32).optional(),
+      maxSteps: z.number().int().min(1).max(20).optional(),
+      maxDurationMs: z.number().int().min(5_000).max(240_000).optional(),
+      maxTokenBudget: z.number().int().min(500).max(150_000).optional(),
+    })
+    const schema = z.object({
+      name: z.string().min(2).max(140),
+      description: z.string().max(500).optional(),
+      concurrency: z.number().int().min(1).max(6).default(3),
+      failurePolicy: z.enum(['skip_dependents', 'fail_fast']).default('skip_dependents'),
+      passUpstreamContext: z.boolean().default(true),
+      autoStart: z.boolean().default(true),
+      tasks: z.array(taskSchema).min(1).max(24),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa definicja batcha.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const batch = await batchRunner.createBatch({
+        ...parsed.data,
+        createdBy: caller.label,
+      })
+      sendRedactedJson(res, 201, { batch })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/batches/:id/start', requireScope('admin'), async (req, res) => {
+    try {
+      const batch = await batchRunner.startBatch(req.params.id!)
+      sendRedactedJson(res, 200, { batch })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/batches/:id/cancel', requireScope('admin'), async (req, res) => {
+    try {
+      const batch = await batchRunner.cancelBatch(req.params.id!)
+      sendRedactedJson(res, 200, { batch })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/batches/:id/retry', requireScope('admin'), async (req, res) => {
+    try {
+      const batch = await batchRunner.retryFailed(req.params.id!)
+      sendRedactedJson(res, 200, { batch })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/batches/:id', requireScope('admin'), async (req, res) => {
+    try {
+      const deleted = await batchRunner.deleteBatch(req.params.id!)
+      if (!deleted) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono batcha.' })
+        return
+      }
+      sendRedactedJson(res, 200, { deleted: true })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/tools/invoke', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      tool: z.string().min(1).max(80),
+      args: z.record(z.string(), z.unknown()).default({}),
+      sessionId: z.string().max(120).optional(),
+      bypassApprovalGate: z.boolean().default(false),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowe wywołanie narzędzia.' })
+      return
+    }
+    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const sessionId = parsed.data.sessionId?.trim() || `op_${newSessionId()}`
+
+    let client: Client | null = null
+    let closeServer: (() => Promise<void>) | null = null
+    try {
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+      const { server } = buildMcpServerInstance(stores, {
+        sessionId,
+        agent: caller.label,
+        enforcePolicyGates: !parsed.data.bypassApprovalGate,
+        onApprovalRequired: (approvalId, tool, reason) => {
+          hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
+        },
+      })
+      await server.connect(serverTransport)
+      closeServer = () => server.close()
+      client = new Client({ name: 'operator-tool-bench', version: '0.2.0' })
+      await client.connect(clientTransport)
+
+      const started = Date.now()
+      const result = await client.callTool({
+        name: parsed.data.tool,
+        arguments: parsed.data.args,
+      })
+      const text = Array.isArray(result.content)
+        ? result.content.map((c) => (typeof c === 'object' && c && 'text' in c ? String(c.text) : '')).join('\n')
+        : ''
+      sendRedactedJson(res, 200, {
+        tool: parsed.data.tool,
+        sessionId,
+        isError: Boolean(result.isError),
+        durationMs: Date.now() - started,
+        output: text,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    } finally {
+      await client?.close().catch(() => undefined)
+      await closeServer?.().catch(() => undefined)
+    }
+  })
+
+  app.get('/api/tools/catalog', requireScope('traces:read'), async (_req, res) => {
+    let client: Client | null = null
+    let closeServer: (() => Promise<void>) | null = null
+    try {
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+      const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
+      await server.connect(serverTransport)
+      closeServer = () => server.close()
+      client = new Client({ name: 'catalog-reader', version: stores.config.version })
+      await client.connect(clientTransport)
+      const [{ tools }, bridgeServers] = await Promise.all([client.listTools(), stores.bridge.list()])
+      const policyMap = new Map<string, { action: string; riskLevel: string }>()
+      for (const t of tools) {
+        const evalRes = await stores.policies.evaluateToolCall(t.name, {})
+        policyMap.set(t.name, { action: evalRes.action, riskLevel: evalRes.riskLevel })
+      }
+      sendRedactedJson(res, 200, {
+        groups: TOOL_GROUPS,
+        tools: tools.map((t) => ({
+          name: t.name,
+          title: t.title ?? t.name,
+          description: t.description ?? '',
+          inputSchema: t.inputSchema,
+          annotations: t.annotations ?? null,
+          policy: policyMap.get(t.name) ?? { action: 'allow', riskLevel: 'low' },
+        })),
+        bridgeServers,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    } finally {
+      await client?.close().catch(() => undefined)
+      await closeServer?.().catch(() => undefined)
+    }
+  })
+
+  // --- Policies & Approval Gates ---
+  app.get('/api/policies', requireScope('traces:read'), async (req, res) => {
+    const status = typeof req.query.status === 'string' ? (req.query.status as 'pending' | 'approved' | 'rejected' | 'expired') : undefined
+    const [rules, approvals] = await Promise.all([
+      stores.policies.listRules(),
+      stores.policies.listApprovals(status ? { status } : undefined),
+    ])
+    sendRedactedJson(res, 200, { rules, approvals })
+  })
+
+  app.put('/api/policies/:id', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      toolPattern: z.string().min(1).max(300),
+      riskLevel: z.enum(['low', 'medium', 'high']),
+      action: z.enum(['allow', 'require_approval', 'deny']),
+      description: z.string().min(3).max(400),
+      matchCondition: z.enum(['always', 'http_mutating', 'workspace_write', 'git_mutating']).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa reguła polityki.' })
+      return
+    }
+    const updated = await stores.policies.upsertRule({
+      id: req.params.id!,
+      ...parsed.data,
+    })
+    sendRedactedJson(res, 200, { rule: updated })
+  })
+
+  app.post('/api/approvals/:id/decide', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      decision: z.enum(['approved', 'rejected']),
+      note: z.string().max(500).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj decyzję (approved lub rejected).' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const record = await stores.policies.decideApproval(
+        req.params.id!,
+        parsed.data.decision,
+        caller.label,
+        parsed.data.note,
+      )
+      if (!record) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono wniosku o zatwierdzenie.' })
+        return
+      }
+      runner.notifyApprovalDecided(record.id, parsed.data.decision, parsed.data.note ?? null)
+      hub.publish('approval_updated', { approvalId: record.id, status: record.status, runId: record.runId })
+      sendRedactedJson(res, 200, { approval: record })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Skills, Versions, Diffs, Rollback & Evals ---
+  app.get('/api/skills', requireScope('memory:read'), async (_req, res) => {
+    const skills = await stores.skills.list()
+    sendRedactedJson(res, 200, { skills })
+  })
+
+  app.get('/api/skills/:slug', requireScope('memory:read'), async (req, res) => {
+    const [skill, versions, suites, results] = await Promise.all([
+      stores.skills.read(req.params.slug!),
+      stores.skills.listVersions(req.params.slug!),
+      stores.evals.listSuites(req.params.slug!),
+      stores.evals.listResults({ skillSlug: req.params.slug!, limit: 30 }),
+    ])
+    if (!skill) {
+      sendRedactedJson(res, 404, { error: `Nie znaleziono skilla "${req.params.slug}".` })
+      return
+    }
+    sendRedactedJson(res, 200, { skill, versions, suites, results })
+  })
+
+  app.post('/api/skills', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(1).max(80),
+      description: z.string().min(1).max(500),
+      instructions: z.string().min(1).max(200_000),
+      reason: z.string().max(300).optional(),
+      overwrite: z.boolean().default(true),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane skilla.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const saved = await stores.skills.save({
+        ...parsed.data,
+        author: caller.label,
+      })
+      if (isGeminiConfigured()) {
+        void indexEntityEmbedding(stores, {
+          kind: 'skill',
+          id: saved.record.slug,
+          title: saved.record.name,
+          excerpt: saved.record.description,
+          text: `${saved.record.name}\n${saved.record.description}\n${saved.record.instructions}`,
+        }).catch(() => undefined)
+      }
+      sendRedactedJson(res, saved.created ? 201 : 200, saved)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/skills/:slug', requireScope('admin'), async (req, res) => {
+    const deleted = await stores.skills.delete(req.params.slug!)
+    if (!deleted) {
+      sendRedactedJson(res, 404, { error: 'Skill nie istnieje.' })
+      return
+    }
+    sendRedactedJson(res, 200, { deleted: true })
+  })
+
+  app.get('/api/skills/:slug/diff', requireScope('memory:read'), async (req, res) => {
+    const fromV = typeof req.query.from === 'string' ? req.query.from : 'v1'
+    const toV = typeof req.query.to === 'string' ? req.query.to : 'v2'
+    const diff = await stores.skills.diffVersions(req.params.slug!, fromV, toV)
+    if (!diff) {
+      sendRedactedJson(res, 404, { error: 'Nie znaleziono wskazanych wersji skilla do porównania.' })
+      return
+    }
+    sendRedactedJson(res, 200, { diff })
+  })
+
+  app.post('/api/skills/:slug/rollback', requireScope('admin'), async (req, res) => {
+    const schema = z.object({ targetVersion: z.string().min(1).max(20) })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Wskaż docelową wersję (np. v1).' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await stores.skills.rollback(req.params.slug!, parsed.data.targetVersion, caller.label)
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Eval Suites & Benchmarks ---
+  app.get('/api/evals', requireScope('memory:read'), async (req, res) => {
+    const skillSlug = typeof req.query.skillSlug === 'string' ? req.query.skillSlug : undefined
+    const [suites, results] = await Promise.all([
+      stores.evals.listSuites(skillSlug),
+      stores.evals.listResults({ skillSlug, limit: 60 }),
+    ])
+    sendRedactedJson(res, 200, { suites, results })
+  })
+
+  app.post('/api/evals/suites', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      id: z.string().max(80).optional(),
+      name: z.string().min(2).max(120),
+      description: z.string().min(2).max(500),
+      targetSkillSlug: z.string().max(120).nullable().optional(),
+      prompt: z.string().min(5).max(10_000),
+      allowedToolGroups: z.array(z.string().max(40)).optional(),
+      maxSteps: z.number().int().min(1).max(20).optional(),
+      timeoutMs: z.number().int().min(5_000).max(180_000).optional(),
+      assertions: z
+        .array(
+          z.object({
+            kind: z.enum(['tool_called', 'no_tool_errors', 'output_contains', 'output_not_contains', 'file_exists', 'max_tokens']),
+            target: z.string().max(300),
+            description: z.string().min(2).max(300),
+          }),
+        )
+        .min(1),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa definicja zestawu testowego.' })
+      return
+    }
+    const suite = await stores.evals.saveSuite(parsed.data)
+    if (suite.targetSkillSlug) {
+      await stores.graph.addEdge({
+        fromKind: 'eval',
+        fromId: suite.id,
+        toKind: 'skill',
+        toId: suite.targetSkillSlug,
+        relation: 'validates_skill',
+        author: 'operator',
+      })
+    }
+    sendRedactedJson(res, 201, { suite })
+  })
+
+  app.delete('/api/evals/suites/:id', requireScope('admin'), async (req, res) => {
+    const deleted = await stores.evals.deleteSuite(req.params.id!)
+    sendRedactedJson(res, deleted ? 200 : 404, { deleted })
+  })
+
+  app.post('/api/evals/suites/:id/run', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      skillVersion: z.string().max(20).optional(),
+      idempotencyKey: z.string().max(120).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    const suite = await stores.evals.getSuite(req.params.id!)
+    if (!suite) {
+      sendRedactedJson(res, 404, { error: 'Nie znaleziono zestawu ewaluacyjnego.' })
+      return
+    }
+    try {
+      const started = await runner.startRun({
+        idempotencyKey: parsed.success ? parsed.data.idempotencyKey : undefined,
+        title: `Benchmark: ${suite.name} (${parsed.success && parsed.data.skillVersion ? parsed.data.skillVersion : 'latest'})`,
+        prompt: suite.prompt,
+        skillSlug: suite.targetSkillSlug,
+        skillVersion: parsed.success ? (parsed.data.skillVersion ?? null) : null,
+        evalSuiteId: suite.id,
+        allowedToolGroups: suite.allowedToolGroups,
+        maxSteps: suite.maxSteps,
+        maxDurationMs: suite.timeoutMs,
+      })
+
+      // Wait asynchronously and persist evaluation assertions when the run finishes
+      void runner
+        .waitForCompletion(started.run.id, suite.timeoutMs + 15_000)
+        .then(async (completedRun) => {
+          const evalRecord = await evaluateRunAgainstSuite(stores, suite, completedRun)
+          hub.publish('eval_completed', { evalId: evalRecord.id, suiteId: suite.id, passed: evalRecord.passed })
+        })
+        .catch(() => undefined)
+
+      sendRedactedJson(res, 202, { run: started.run, suite })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // --- Traces, Context Budget & Reflections ---
+  app.get('/api/traces', requireScope('traces:read'), async (req, res) => {
+    const sessionId = typeof req.query.sessionId === 'string' && req.query.sessionId ? req.query.sessionId : undefined
+    const tool = typeof req.query.tool === 'string' && req.query.tool ? req.query.tool : undefined
+    const status = req.query.status === 'ok' || req.query.status === 'error' ? req.query.status : undefined
+    const limit = Number.parseInt(String(req.query.limit ?? '200'), 10) || 200
+
+    const [events, handoverList] = await Promise.all([
+      stores.traces.read({ sessionId, tool, status, limit }),
+      stores.handovers.list(500),
+    ])
+    const analysis = await stores.traces.analyze(
+      { sessionId, tool, status, limit: 1000 },
+      new Set(handoverList.map((h) => h.sessionId)),
+    )
+    sendRedactedJson(res, 200, { events: [...events].reverse(), analysis })
+  })
+
+  app.get('/api/agents/health', requireScope('traces:read'), async (req, res) => {
+    try {
+      const agent = typeof req.query.agent === 'string' && req.query.agent.trim() ? req.query.agent.trim() : undefined
+      const rawDays = Number.parseInt(String(req.query.days ?? '30'), 10)
+      const days = Number.isFinite(rawDays) ? Math.min(Math.max(rawDays, 7), 90) : 30
+      const report = await buildAgentHealthReport(stores, { agent, days })
+      sendRedactedJson(res, 200, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/reflections', requireScope('traces:read'), async (req, res) => {
+    const sessionId = typeof req.query.sessionId === 'string' && req.query.sessionId ? req.query.sessionId : undefined
+    const reports = await stores.reflections.list(sessionId)
+    sendRedactedJson(res, 200, { reports })
+  })
+
+  app.post('/api/reflections/generate', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      sessionId: z.string().min(1).max(120),
+      providerId: z.string().max(80).nullable().optional(),
+      model: z.string().max(160).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Wskaż identyfikator sesji do analizy refleksyjnej.' })
+      return
+    }
+    try {
+      const report = await generateSessionReflectionWithGemini(stores, parsed.data.sessionId, {
+        providerId: parsed.data.providerId,
+        model: parsed.data.model,
+      })
+      hub.publish('reflection_created', { reportId: report.id, sessionId: report.sessionId })
+      sendRedactedJson(res, 201, { report })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/reflections/:id/proposals/:proposalId/decide', requireScope('admin'), async (req, res) => {
+    const schema = z.object({ decision: z.enum(['apply', 'reject']) })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Wymagana decyzja: apply lub reject.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const report = await stores.reflections.get(req.params.id!)
+      if (!report) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono raportu refleksji.' })
+        return
+      }
+      const proposal = report.proposals.find((p) => p.id === req.params.proposalId)
+      if (!proposal) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono propozycji w raporcie.' })
+        return
+      }
+
+      if (parsed.data.decision === 'reject') {
+        const updated = await stores.reflections.updateProposalStatus(report.id, proposal.id, 'rejected', null)
+        sendRedactedJson(res, 200, { report: updated })
+        return
+      }
+
+      let appliedVersionId: string | null = null
+      if (proposal.kind === 'skill_patch') {
+        const existingSkill = await stores.skills.read(proposal.targetName)
+        const saved = await stores.skills.save({
+          name: existingSkill?.name ?? proposal.targetName,
+          description: proposal.proposedDescription ?? existingSkill?.description ?? proposal.title,
+          instructions: proposal.proposedContent,
+          overwrite: true,
+          author: caller.label,
+          reason: `Zastosowano wnioski z refleksji ${report.id}: ${proposal.title}`,
+          reflectionId: report.id,
+        })
+        appliedVersionId = saved.version.versionId
+        await stores.graph.addEdge({
+          fromKind: 'reflection',
+          fromId: report.id,
+          toKind: 'skill',
+          toId: saved.record.slug,
+          relation: 'improves_skill',
+          note: `Utworzono wersję ${saved.version.versionId}`,
+          author: caller.label,
+        })
+      } else {
+        const mem = await stores.memory.set(
+          proposal.targetName,
+          proposal.proposedContent,
+          proposal.tags ?? ['reflection', 'lesson-learned'],
+          'overwrite',
+          { author: caller.label, sessionId: report.sessionId },
+        )
+        appliedVersionId = 'memory'
+        await stores.graph.addEdge({
+          fromKind: 'reflection',
+          fromId: report.id,
+          toKind: 'memory',
+          toId: mem.key,
+          relation: 'evidences_finding',
+          note: proposal.title,
+          author: caller.label,
+        })
+      }
+
+      const updated = await stores.reflections.updateProposalStatus(report.id, proposal.id, 'applied', appliedVersionId)
+      sendRedactedJson(res, 200, { report: updated, appliedVersionId })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Knowledge Graph & Memory ---
+  app.get('/api/graph', requireScope('memory:read'), async (_req, res) => {
+    const snapshot = await buildGraphSnapshot(stores)
+    sendRedactedJson(res, 200, snapshot)
+  })
+
+  app.post('/api/graph/edges', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      fromKind: z.enum(['memory', 'skill', 'task', 'trace', 'session', 'handover', 'reflection', 'eval', 'run']),
+      fromId: z.string().min(1).max(200),
+      toKind: z.enum(['memory', 'skill', 'task', 'trace', 'session', 'handover', 'reflection', 'eval', 'run']),
+      toId: z.string().min(1).max(200),
+      relation: z.enum([
+        'derived_from_trace',
+        'validates_skill',
+        'improves_skill',
+        'relates_to',
+        'blocks_task',
+        'produced_by_run',
+        'evidences_finding',
+        'authored_in_session',
+      ]),
+      note: z.string().max(400).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowa definicja krawędzi grafu.' })
+      return
+    }
+    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const edge = await stores.graph.addEdge({
+      fromKind: parsed.data.fromKind as GraphEntityKind,
+      fromId: parsed.data.fromId,
+      toKind: parsed.data.toKind as GraphEntityKind,
+      toId: parsed.data.toId,
+      relation: parsed.data.relation as GraphRelation,
+      note: parsed.data.note,
+      author: caller.label,
+    })
+    sendRedactedJson(res, 201, { edge })
+  })
+
+  app.delete('/api/graph/edges/:id', requireScope('admin'), async (req, res) => {
+    const removed = await stores.graph.removeEdge(req.params.id!)
+    sendRedactedJson(res, removed ? 200 : 404, { removed })
+  })
+
+  app.post('/api/graph/search', requireScope('memory:read'), async (req, res) => {
+    const schema = z.object({
+      query: z.string().min(1).max(300),
+      kinds: z
+        .array(z.enum(['memory', 'skill', 'task', 'trace', 'session', 'handover', 'reflection', 'eval', 'run']))
+        .max(9)
+        .optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj frazę zapytania.' })
+      return
+    }
+    const [fullText, lexicalMem, semantic] = await Promise.all([
+      searchMemoryGraph(stores, {
+        query: parsed.data.query,
+        kinds: parsed.data.kinds as GraphEntityKind[] | undefined,
+        limit: parsed.data.limit ?? 40,
+      }),
+      stores.memory.search({ query: parsed.data.query, limit: 12, offset: 0 }),
+      querySemanticEmbeddings(stores, parsed.data.query, 8).catch(() => ({ usedEmbeddings: false, hits: [] })),
+    ])
+    sendRedactedJson(res, 200, {
+      ...fullText,
+      lexicalHits: lexicalMem.hits,
+      semanticUsed: semantic.usedEmbeddings,
+      semanticHits: semantic.hits,
+    })
+  })
+
+  // --- Memory CRUD ---
+  app.get('/api/memory', requireScope('memory:read'), async (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+    if (q) {
+      const search = await stores.memory.search({ query: q, limit: 50, offset: 0 })
+      const full = await Promise.all(search.hits.map((h) => stores.memory.get(h.key)))
+      sendRedactedJson(res, 200, { items: full.filter(Boolean) })
+      return
+    }
+    const items = await stores.memory.list()
+    sendRedactedJson(res, 200, { items })
+  })
+
+  app.post('/api/memory', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      key: z.string().min(1).max(200),
+      value: z.string().min(1).max(100_000),
+      tags: z.array(z.string().min(1).max(40)).max(20).optional(),
+      mode: z.enum(['overwrite', 'append']).default('overwrite'),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa notatka pamięci.' })
+      return
+    }
+    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const record = await stores.memory.set(parsed.data.key, parsed.data.value, parsed.data.tags, parsed.data.mode, {
+      author: caller.label,
+    })
+    if (isGeminiConfigured()) {
+      void indexEntityEmbedding(stores, {
+        kind: 'memory',
+        id: record.key,
+        title: record.key,
+        excerpt: record.value.slice(0, 200),
+        text: `${record.key}\n${record.tags.join(', ')}\n${record.value}`,
+      }).catch(() => undefined)
+    }
+    sendRedactedJson(res, 201, { record })
+  })
+
+  app.delete('/api/memory', requireScope('admin'), async (req, res) => {
+    const key = typeof req.query.key === 'string' ? req.query.key : ''
+    if (!key) {
+      sendRedactedJson(res, 400, { error: 'Brak klucza notatki.' })
+      return
+    }
+    const deleted = await stores.memory.delete(key)
+    sendRedactedJson(res, deleted ? 200 : 404, { deleted })
+  })
+
+  // --- Tasks & Handovers ---
+  app.get('/api/tasks', requireScope('traces:read'), async (_req, res) => {
+    const [items, counts, handovers] = await Promise.all([
+      stores.tasks.list({ limit: 200 }),
+      stores.tasks.counts(),
+      stores.handovers.list(50),
+    ])
+    sendRedactedJson(res, 200, { items, counts, handovers })
+  })
+
+  app.post('/api/tasks', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      title: z.string().min(1).max(240),
+      note: z.string().max(2000).optional(),
+      status: z.enum(TASK_STATUSES).default('todo'),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowe zadanie.' })
+      return
+    }
+    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const task = await stores.tasks.add({
+      title: parsed.data.title,
+      note: parsed.data.note,
+      status: parsed.data.status as TaskStatus,
+      agent: caller.label,
+    })
+    sendRedactedJson(res, 201, { task })
+  })
+
+  app.patch('/api/tasks/:id', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      status: z.enum(TASK_STATUSES).optional(),
+      title: z.string().min(1).max(240).optional(),
+      note: z.string().max(2000).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowa aktualizacja zadania.' })
+      return
+    }
+    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+    const updated = await stores.tasks.update(req.params.id!, {
+      ...parsed.data,
+      agent: caller.label,
+    })
+    if (!updated) {
+      sendRedactedJson(res, 404, { error: 'Nie znaleziono zadania.' })
+      return
+    }
+    sendRedactedJson(res, 200, { task: updated.task, before: updated.before })
+  })
+
+  app.delete('/api/tasks/:id', requireScope('admin'), async (req, res) => {
+    const removed = await stores.tasks.remove(req.params.id!)
+    sendRedactedJson(res, removed ? 200 : 404, { removed })
+  })
+
+  // --- Workspace Explorer & Sources ---
+  app.get('/api/workspace/files', requireScope('memory:read'), async (_req, res) => {
+    const entries = await walk(stores.config.workspaceDir, { limit: 250, depth: 3 })
+    const filtered = entries.filter(
+      (e) =>
+        !e.path.startsWith('node_modules') &&
+        !e.path.startsWith('.git') &&
+        !e.path.startsWith('.agent-env/secrets') &&
+        !e.path.startsWith('dist'),
+    )
+    sendRedactedJson(res, 200, { root: stores.config.workspaceDir, entries: filtered })
+  })
+
+  app.get('/api/workspace/file', requireScope('memory:read'), async (req, res) => {
+    const relPath = typeof req.query.path === 'string' ? req.query.path.trim() : ''
+    if (!relPath) {
+      sendRedactedJson(res, 400, { error: 'Podaj ścieżkę względną pliku.' })
+      return
+    }
+    if (relPath.includes('secrets.json') || relPath.startsWith('.env')) {
+      sendRedactedJson(res, 403, { error: 'Odczyt plików z sekretami przez eksplorator jest zablokowany.' })
+      return
+    }
+    try {
+      const fullPath = resolveInside(stores.config.workspaceDir, relPath)
+      const content = await readTextFile(fullPath)
+      if (content === null) {
+        sendRedactedJson(res, 404, { error: 'Plik nie istnieje lub nie jest plikiem tekstowym.' })
+        return
+      }
+      const truncated = content.length > 40_000
+      sendRedactedJson(res, 200, {
+        path: relPath,
+        content: truncated ? content.slice(0, 40_000) : content,
+        truncated,
+        totalChars: content.length,
+      })
+    } catch (error) {
+      if (error instanceof PathError) {
+        sendRedactedJson(res, 403, { error: error.message })
+        return
+      }
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/sources', requireScope('memory:read'), async (_req, res) => {
+    const [sources, catalogInfo] = await Promise.all([
+      stores.sources.list(),
+      stores.sources.catalogInfo(),
+    ])
+    sendRedactedJson(res, 200, {
+      sources: sources.map((s) => ({
+        ...s,
+        cachedCount: catalogInfo.get(s.id)?.count ?? null,
+      })),
+    })
+  })
+
+  app.post('/api/sources/:id/browse', requireScope('memory:read'), async (req, res) => {
+    try {
+      const source = await stores.sources.get(req.params.id!)
+      if (!source) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono źródła katalogu.' })
+        return
+      }
+      const query = typeof req.body?.query === 'string' ? req.body.query.trim().toLowerCase() : ''
+      const refresh = Boolean(req.body?.refresh)
+      const result = await loadCatalog({
+        source,
+        store: stores.sources,
+        config: stores.config,
+        ...(query ? { query } : {}),
+        refresh,
+      })
+      const entries = result.catalog.entries
+      const skills = query
+        ? entries.filter((s) => s.name.toLowerCase().includes(query) || s.description.toLowerCase().includes(query))
+        : entries
+      sendRedactedJson(res, 200, { source, fetchedAt: result.catalog.fetchedAt, skills: skills.slice(0, 80) })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/sources/:id/import', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(1).max(120),
+      overwrite: z.boolean().default(true),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj nazwę skilla do zaimportowania.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const source = await stores.sources.get(req.params.id!)
+      if (!source) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono źródła.' })
+        return
+      }
+      const catalogRes = await loadCatalog({
+        source,
+        store: stores.sources,
+        config: stores.config,
+        refresh: false,
+      })
+      const entry = entryFor(catalogRes.catalog.entries, parsed.data.name)
+      if (!entry) {
+        sendRedactedJson(res, 404, { error: `Nie znaleziono skilla "${parsed.data.name}" w tym źródle.` })
+        return
+      }
+      const imported = await importSkillEntry({
+        source,
+        entry,
+        skills: stores.skills,
+        config: stores.config,
+        agent: caller.label,
+        overwrite: parsed.data.overwrite,
+      })
+      sendRedactedJson(res, 201, { imported })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Access Tokens & Encrypted Secrets ---
+  app.get('/api/access', requireScope('memory:read'), async (_req, res) => {
+    const [tokens, secrets, apps] = await Promise.all([
+      stores.tokens.list(),
+      stores.secrets.list(),
+      stores.apps.list(),
+    ])
+    sendRedactedJson(res, 200, { tokens, secrets, scopes: SCOPES, apps })
+  })
+
+  app.post('/api/tokens', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      label: z.string().min(1).max(80),
+      role: z.enum(['admin', 'agent']).default('agent'),
+      scopes: z.array(z.enum(SCOPES)).optional(),
+      expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry tokenu.' })
+      return
+    }
+    try {
+      const created = await stores.tokens.create(parsed.data)
+      // Plaintext token returned ONCE directly without redaction of the newly minted token string
+      res.status(201).setHeader('Cache-Control', 'no-store').json({
+        record: created.record,
+        token: created.token,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/tokens/:id', requireScope('admin'), async (req, res) => {
+    const revoked = await stores.tokens.revoke(req.params.id!)
+    if (!revoked) {
+      sendRedactedJson(res, 404, { error: 'Nie znaleziono tokenu.' })
+      return
+    }
+    sendRedactedJson(res, 200, { token: revoked })
+  })
+
+  app.post('/api/secrets', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(1).max(80),
+      value: z.string().min(1).max(16_000),
+      description: z.string().max(300).optional(),
+      overwrite: z.boolean().default(true),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowy sekret.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await stores.secrets.set({
+        name: parsed.data.name,
+        value: parsed.data.value,
+        description: parsed.data.description,
+        overwrite: parsed.data.overwrite,
+        agent: caller.label,
+      })
+      sendRedactedJson(res, result.status === 'created' ? 201 : 200, {
+        status: result.status,
+        meta: result.secret,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/secrets/:name', requireScope('admin'), async (req, res) => {
+    const removed = await stores.secrets.remove(req.params.name!)
+    sendRedactedJson(res, removed ? 200 : 404, { removed })
+  })
+
+  // --- Cloudflare Pages Integration ---
+  app.get('/api/cloudflare/status', requireScope('memory:read'), async (req, res) => {
+    try {
+      const verify = req.query.verify === '1' || req.query.verify === 'true'
+      const status = await stores.pages.getStatus(verify)
+      sendRedactedJson(res, 200, { status })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/cloudflare/projects', requireScope('memory:read'), async (req, res) => {
+    try {
+      const verify = req.query.verify === '1' || req.query.verify === 'true'
+      const status = await stores.pages.getStatus(verify)
+      const localDeployments = await stores.pagesStore.list(undefined, 120)
+      if (!status.configured) {
+        sendRedactedJson(res, 200, {
+          status,
+          projects: [],
+          localDeployments,
+          remoteError: null,
+        })
+        return
+      }
+      try {
+        const projects = await stores.pages.listProjects()
+        sendRedactedJson(res, 200, {
+          status: { ...status, verified: true, projectsCount: projects.length, verificationError: null },
+          projects,
+          localDeployments,
+          remoteError: null,
+        })
+      } catch (err) {
+        const remoteError = describeError(err)
+        sendRedactedJson(res, 200, {
+          status: { ...status, verified: false, verificationError: remoteError },
+          projects: [],
+          localDeployments,
+          remoteError,
+        })
+      }
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/cloudflare/projects', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      projectName: z.string().min(1).max(58),
+      productionBranch: z.string().min(1).max(100).default('main'),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa nazwa projektu.' })
+      return
+    }
+    try {
+      const project = await stores.pages.createProject(parsed.data.projectName, parsed.data.productionBranch)
+      hub.publish('cloudflare_updated', { action: 'project_created', projectName: project.name })
+      sendRedactedJson(res, 201, { project })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/cloudflare/projects/:name/deployments', requireScope('memory:read'), async (req, res) => {
+    try {
+      const data = await stores.pages.listDeployments(req.params.name!)
+      sendRedactedJson(res, 200, data)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/cloudflare/deploy', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      projectName: z.string().min(1).max(58),
+      sourcePath: z.string().max(400).default('.'),
+      sourceScope: z.enum(['workspace', 'sandbox']).default('workspace'),
+      outputDir: z.string().max(400).optional(),
+      build: z.boolean().default(false),
+      buildScript: z.string().max(64).default('build'),
+      branch: z.string().max(100).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry wdrożenia.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await stores.pages.deploy({
+        projectName: parsed.data.projectName,
+        sourcePath: parsed.data.sourcePath,
+        sourceScope: parsed.data.sourceScope,
+        ...(parsed.data.outputDir ? { outputDir: parsed.data.outputDir } : {}),
+        build: parsed.data.build,
+        buildScript: parsed.data.buildScript,
+        ...(parsed.data.branch ? { branch: parsed.data.branch } : {}),
+        author: caller.label,
+      })
+      const sessionId = `op_${newSessionId()}`
+      stores.traces.record({
+        sessionId,
+        agent: caller.label,
+        kind: 'custom',
+        tool: 'pages_deploy',
+        status: 'ok',
+        args: `${result.projectName} (${result.environment}) -> ${result.url ?? 'no-url'}`,
+      })
+      await stores.graph
+        .addEdge({
+          fromKind: 'task',
+          fromId: `cloudflare-pages:${result.projectName}`,
+          toKind: 'trace',
+          toId: sessionId,
+          relation: 'authored_in_session',
+          note: `Wdrożenie Cloudflare Pages (${result.environment}): ${result.url ?? result.productionUrl ?? result.projectName}`,
+          author: caller.label,
+        })
+        .catch(() => undefined)
+      hub.publish('cloudflare_updated', {
+        action: 'deployed',
+        projectName: result.projectName,
+        url: result.url,
+      })
+      sendRedactedJson(res, 201, { result })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/cloudflare/projects/:name/deployments/:deploymentId/logs', requireScope('memory:read'), async (req, res) => {
+    try {
+      const logs = await stores.pages.getDeploymentLogs(req.params.name!, req.params.deploymentId!)
+      sendRedactedJson(res, 200, { logs })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/cloudflare/projects/:name/deployments/:deploymentId', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await stores.pages.deleteDeployment(req.params.name!, req.params.deploymentId!)
+      hub.publish('cloudflare_updated', {
+        action: 'deployment_deleted',
+        projectName: outcome.projectName,
+        deploymentId: outcome.deploymentId,
+      })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/cloudflare/projects/:name', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await stores.pages.deleteProject(req.params.name!)
+      hub.publish('cloudflare_updated', {
+        action: 'project_deleted',
+        projectName: outcome.projectName,
+      })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Git Repository Controls ---
+  app.get('/api/git/status', requireScope('memory:read'), async (_req, res) => {
+    try {
+      const [status, branches, log] = await Promise.all([
+        stores.git.status(),
+        stores.git.listBranches(),
+        stores.git.log(25),
+      ])
+      sendRedactedJson(res, 200, { status, branches: branches.branches, currentBranch: branches.current, commits: log.commits })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/git/diff', requireScope('memory:read'), async (req, res) => {
+    try {
+      const pathArg = typeof req.query.path === 'string' && req.query.path.trim() ? req.query.path.trim() : undefined
+      const staged = req.query.staged === 'true' || req.query.staged === '1'
+      const result = await stores.git.diff({ path: pathArg, staged })
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/git/init', requireScope('admin'), async (req, res) => {
+    const schema = z.object({ defaultBranch: z.string().min(1).max(80).default('main') })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowa nazwa gałęzi domyślnej.' })
+      return
+    }
+    try {
+      const outcome = await stores.git.initRepo(parsed.data.defaultBranch)
+      hub.publish('git_updated', { action: 'init', branch: outcome.branch })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/git/branch', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      action: z.enum(['create', 'checkout', 'delete']),
+      name: z.string().min(1).max(80),
+      from: z.string().max(80).optional(),
+      force: z.boolean().default(false),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry gałęzi.' })
+      return
+    }
+    try {
+      const outcome = await stores.git.branchMutation(parsed.data)
+      hub.publish('git_updated', { action: outcome.action, branch: outcome.branch })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/git/commit', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      message: z.string().min(1).max(500),
+      files: z.array(z.string().min(1).max(400)).max(100).optional(),
+      stageAll: z.boolean().default(true),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Podaj treść commita.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const outcome = await stores.git.commit({
+        ...parsed.data,
+        authorName: caller.label,
+      })
+      hub.publish('git_updated', { action: 'commit', hash: outcome.shortHash, branch: outcome.branch })
+      sendRedactedJson(res, 201, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Local SQLite Databases ---
+  app.get('/api/sqlite/databases', requireScope('memory:read'), async (_req, res) => {
+    try {
+      const databases = await stores.sqlite.listDatabases()
+      sendRedactedJson(res, 200, { databases })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/sqlite/databases', requireScope('admin'), async (req, res) => {
+    const schema = z.object({ name: z.string().min(1).max(60) })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj poprawną nazwę bazy danych.' })
+      return
+    }
+    try {
+      const database = await stores.sqlite.createDatabase(parsed.data.name)
+      hub.publish('database_updated', { action: 'created', database: database.name })
+      sendRedactedJson(res, 201, { database })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/sqlite/databases/:name', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await stores.sqlite.deleteDatabase(req.params.name!)
+      hub.publish('database_updated', { action: 'deleted', database: outcome.name })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/sqlite/databases/:name/schema', requireScope('memory:read'), async (req, res) => {
+    try {
+      const schemaView = await stores.sqlite.getSchema(req.params.name!)
+      sendRedactedJson(res, 200, { schema: schemaView })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/sqlite/databases/:name/query', requireScope('memory:read'), async (req, res) => {
+    const schema = z.object({
+      sql: z.string().min(1).max(20_000),
+      params: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).max(100).optional(),
+      limit: z.number().int().min(1).max(1000).default(200),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe zapytanie SQL.' })
+      return
+    }
+    try {
+      const result = await stores.sqlite.query(req.params.name!, parsed.data.sql, parsed.data.params, parsed.data.limit)
+      sendRedactedJson(res, 200, { result })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/sqlite/databases/:name/execute', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      sql: z.string().min(1).max(20_000),
+      params: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).max(100).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe polecenie SQL.' })
+      return
+    }
+    try {
+      const result = await stores.sqlite.execute(req.params.name!, parsed.data.sql, parsed.data.params)
+      hub.publish('database_updated', { action: 'executed', database: result.database, changes: result.changes })
+      sendRedactedJson(res, 200, { result })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- External MCP Bridge ---
+  app.get('/api/mcp-bridge/servers', requireScope('traces:read'), async (_req, res) => {
+    const servers = await stores.bridge.list()
+    sendRedactedJson(res, 200, { servers })
+  })
+
+  app.post('/api/mcp-bridge/servers', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(1).max(80),
+      transport: z.enum(['streamable-http', 'sse', 'stdio']).default('streamable-http'),
+      url: z.string().max(1000).optional().nullable(),
+      command: z.string().max(200).optional().nullable(),
+      args: z.array(z.string().max(300)).max(40).optional(),
+      secretName: z.string().max(100).optional().nullable(),
+      authHeaderName: z.string().max(60).optional(),
+      authPrefix: z.string().max(40).optional(),
+      envVarName: z.string().max(64).optional().nullable(),
+      syncNow: z.boolean().default(true),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa konfiguracja serwera MCP.' })
+      return
+    }
+    try {
+      const created = await stores.bridge.add(parsed.data)
+      let finalServer = created
+      let syncWarning: string | null = null
+      if (parsed.data.syncNow) {
+        try {
+          finalServer = await stores.bridge.sync(created.id)
+        } catch (err) {
+          syncWarning = describeError(err)
+          finalServer = (await stores.bridge.get(created.id)) ?? created
+        }
+      }
+      hub.publish('mcp_bridge_updated', { action: 'added', serverId: finalServer.id })
+      sendRedactedJson(res, 201, { server: finalServer, syncWarning })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.patch('/api/mcp-bridge/servers/:id', requireScope('admin'), async (req, res) => {
+    const schema = z.object({ enabled: z.boolean() })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj pole boolean "enabled".' })
+      return
+    }
+    try {
+      const serverRecord = await stores.bridge.toggle(req.params.id!, parsed.data.enabled)
+      hub.publish('mcp_bridge_updated', { action: 'toggled', serverId: serverRecord.id })
+      sendRedactedJson(res, 200, { server: serverRecord })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/mcp-bridge/servers/:id/sync', requireScope('admin'), async (req, res) => {
+    try {
+      const serverRecord = await stores.bridge.sync(req.params.id!)
+      hub.publish('mcp_bridge_updated', { action: 'synced', serverId: serverRecord.id, tools: serverRecord.tools.length })
+      sendRedactedJson(res, 200, { server: serverRecord })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/mcp-bridge/servers/:id/call', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      toolName: z.string().min(1).max(160),
+      arguments: z.record(z.string(), z.unknown()).default({}),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj nazwę narzędzia i obiekt argumentów.' })
+      return
+    }
+    try {
+      const outcome = await stores.bridge.callTool(req.params.id!, parsed.data.toolName, parsed.data.arguments)
+      sendRedactedJson(res, 200, { outcome })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/mcp-bridge/servers/:id', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await stores.bridge.remove(req.params.id!)
+      hub.publish('mcp_bridge_updated', { action: 'removed', serverId: outcome.id })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Automation Execution Helper (used by Cron Scheduler, Manual Run, and Incoming Webhooks) ---
+  async function executeAutomationTarget(target: {
+    sourceType: 'cron' | 'webhook'
+    sourceId: string
+    sourceName: string
+    actionType: 'agent_run' | 'mcp_tool'
+    prompt?: string | null
+    toolName?: string | null
+    toolArgs?: Record<string, unknown>
+    allowedToolGroups?: string[]
+  }): Promise<{ status: 'ok' | 'error'; summary: string; runId: string | null; durationMs: number }> {
+    const started = Date.now()
+    if (target.actionType === 'agent_run') {
+      try {
+        const { run } = await runner.startRun({
+          title: `[${target.sourceType}] ${target.sourceName}`,
+          prompt: target.prompt || 'Wykonaj zaplanowane zadanie.',
+          allowedToolGroups: target.allowedToolGroups?.length ? target.allowedToolGroups : ['environment', 'memory', 'tasks', 'git', 'sqlite'],
+          maxSteps: 8,
+          maxDurationMs: 60_000,
+          maxTokenBudget: 24_000,
+        })
+        return {
+          status: 'ok',
+          runId: run.id,
+          summary: `Uruchomiono przebieg agenta ${run.id} (${run.status}).`,
+          durationMs: Date.now() - started,
+        }
+      } catch (error) {
+        return {
+          status: 'error',
+          runId: null,
+          summary: describeError(error),
+          durationMs: Date.now() - started,
+        }
+      }
+    }
+
+    let client: Client | null = null
+    let closeServer: (() => Promise<void>) | null = null
+    try {
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+      const sessionId = newSessionId()
+      const { server } = buildMcpServerInstance(stores, {
+        sessionId,
+        agent: `automation:${target.sourceType}:${target.sourceName}`,
+        enforcePolicyGates: false,
+      })
+      await server.connect(serverTransport)
+      closeServer = () => server.close()
+      client = new Client({ name: 'automation-runner', version: stores.config.version })
+      await client.connect(clientTransport)
+      const result = await client.callTool({
+        name: target.toolName!,
+        arguments: target.toolArgs ?? {},
+      })
+      const text = Array.isArray(result.content)
+        ? result.content.map((c) => (typeof c === 'object' && c && 'text' in c ? String(c.text) : '')).join('\n')
+        : ''
+      return {
+        status: result.isError ? 'error' : 'ok',
+        runId: null,
+        summary: redactText(text || 'Zakończono wywołanie narzędzia.').slice(0, 600),
+        durationMs: Date.now() - started,
+      }
+    } catch (error) {
+      return {
+        status: 'error',
+        runId: null,
+        summary: describeError(error),
+        durationMs: Date.now() - started,
+      }
+    } finally {
+      await client?.close().catch(() => undefined)
+      await closeServer?.().catch(() => undefined)
+    }
+  }
+
+  async function runCronJobNow(job: CronJobRecord) {
+    await stores.automations.markCronStarted(job.id)
+    const outcome = await executeAutomationTarget({
+      sourceType: 'cron',
+      sourceId: job.id,
+      sourceName: job.name,
+      actionType: job.actionType,
+      prompt: job.prompt,
+      toolName: job.toolName,
+      toolArgs: job.toolArgs,
+      allowedToolGroups: job.allowedToolGroups,
+    })
+    const execRecord = await stores.automations.recordCronFinished(job.id, outcome)
+    hub.publish('automation_triggered', {
+      sourceType: 'cron',
+      sourceId: job.id,
+      status: outcome.status,
+      runId: outcome.runId,
+    })
+    return { outcome, execution: execRecord }
+  }
+
+  let schedulerBusy = false
+  const schedulerTimer = options?.disableScheduler
+    ? null
+    : setInterval(() => {
+        if (schedulerBusy) return
+        schedulerBusy = true
+        void (async () => {
+          try {
+            const dueJobs = await stores.automations.listDueCronJobs()
+            for (const job of dueJobs) {
+              await runCronJobNow(job)
+            }
+          } catch {
+            // Keep scheduler resilient
+          } finally {
+            schedulerBusy = false
+          }
+        })()
+      }, 15_000)
+  schedulerTimer?.unref()
+
+  // --- Automations REST API ---
+  app.get('/api/automations', requireScope('traces:read'), async (_req, res) => {
+    const all = await stores.automations.listAll()
+    sendRedactedJson(res, 200, {
+      ...all,
+      webhooks: all.webhooks.map(({ secretHash: _omit, ...pub }) => pub),
+    })
+  })
+
+  app.post('/api/automations/cron', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(1).max(100),
+      intervalMinutes: z.number().int().min(1).max(10_080).default(60),
+      cronExpr: z.string().max(60).optional().nullable(),
+      actionType: z.enum(['agent_run', 'mcp_tool']).default('mcp_tool'),
+      prompt: z.string().max(4000).optional().nullable(),
+      toolName: z.string().max(120).optional().nullable(),
+      toolArgs: z.record(z.string(), z.unknown()).default({}),
+      allowedToolGroups: z.array(z.string()).optional(),
+      enabled: z.boolean().default(true),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane zadania cron.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const job = await stores.automations.createCronJob({ ...parsed.data, author: caller.label })
+      hub.publish('automation_triggered', { action: 'cron_created', sourceId: job.id })
+      sendRedactedJson(res, 201, { job })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.patch('/api/automations/cron/:id', requireScope('admin'), async (req, res) => {
+    const schema = z.object({ enabled: z.boolean() })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj wartość boolean "enabled".' })
+      return
+    }
+    try {
+      const job = await stores.automations.toggleCronJob(req.params.id!, parsed.data.enabled)
+      hub.publish('automation_triggered', { action: 'cron_toggled', sourceId: job.id })
+      sendRedactedJson(res, 200, { job })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/automations/cron/:id/run', requireScope('admin'), async (req, res) => {
+    const job = await stores.automations.getCronJob(req.params.id!)
+    if (!job) {
+      sendRedactedJson(res, 404, { error: 'Nie znaleziono zadania cron.' })
+      return
+    }
+    const result = await runCronJobNow(job)
+    sendRedactedJson(res, 200, result)
+  })
+
+  app.delete('/api/automations/cron/:id', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await stores.automations.deleteCronJob(req.params.id!)
+      hub.publish('automation_triggered', { action: 'cron_deleted', sourceId: outcome.id })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/automations/webhooks', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(1).max(100),
+      slug: z.string().min(2).max(49),
+      actionType: z.enum(['agent_run', 'mcp_tool']).default('mcp_tool'),
+      promptTemplate: z.string().max(4000).optional().nullable(),
+      toolName: z.string().max(120).optional().nullable(),
+      toolArgs: z.record(z.string(), z.unknown()).default({}),
+      allowedToolGroups: z.array(z.string()).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane webhooka.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const created = await stores.automations.createWebhook({ ...parsed.data, author: caller.label })
+      hub.publish('automation_triggered', { action: 'webhook_created', sourceId: created.webhook.id })
+      const { secretHash: _omit, ...publicWebhook } = created.webhook
+      res.status(201).setHeader('Cache-Control', 'no-store').json({
+        webhook: publicWebhook,
+        endpointPath: `/api/hooks/${created.webhook.slug}`,
+        oneTimeSecret: created.secret,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/automations/webhooks/:id', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await stores.automations.deleteWebhook(req.params.id!)
+      hub.publish('automation_triggered', { action: 'webhook_deleted', sourceId: outcome.id })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Public Incoming Webhook Ingress (Token verified in constant time) ---
+  app.post('/api/hooks/:slug', async (req, res) => {
+    const webhook: WebhookRecord | null = await stores.automations.getWebhookBySlug(req.params.slug ?? '')
+    if (!webhook || !webhook.enabled) {
+      sendRedactedJson(res, 404, { error: 'Webhook nie istnieje lub jest wyłączony.' })
+      return
+    }
+    const headerToken = typeof req.headers['x-webhook-token'] === 'string' ? req.headers['x-webhook-token'] : undefined
+    const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : ''
+    const bearerToken = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : undefined
+    const providedToken = headerToken || bearerToken
+
+    if (!stores.automations.verifyWebhookAuth(webhook, providedToken)) {
+      sendRedactedJson(res, 401, { error: 'Nieprawidłowy lub brakujący token uwierzytelniający webhooka.' })
+      return
+    }
+
+    const payloadJson = JSON.stringify(req.body ?? {}).slice(0, 6000)
+    const renderedPrompt = (webhook.promptTemplate ?? 'Przetwórz przychodzący webhook: {{payload}}').replace(
+      /\{\{\s*payload\s*\}\}/g,
+      payloadJson,
+    )
+    const mergedToolArgs =
+      webhook.actionType === 'mcp_tool'
+        ? { ...webhook.toolArgs, ...(req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {}) }
+        : webhook.toolArgs
+
+    const outcome = await executeAutomationTarget({
+      sourceType: 'webhook',
+      sourceId: webhook.id,
+      sourceName: webhook.name,
+      actionType: webhook.actionType,
+      prompt: renderedPrompt,
+      toolName: webhook.toolName,
+      toolArgs: mergedToolArgs,
+      allowedToolGroups: webhook.allowedToolGroups,
+    })
+    const execution = await stores.automations.recordWebhookExecution(webhook.id, outcome)
+    hub.publish('automation_triggered', {
+      sourceType: 'webhook',
+      sourceId: webhook.id,
+      slug: webhook.slug,
+      status: outcome.status,
+      runId: outcome.runId,
+    })
+    sendRedactedJson(res, outcome.status === 'ok' ? 200 : 500, { ok: outcome.status === 'ok', outcome, execution })
+  })
+
+  // --- Interactive Browser Sessions REST API ---
+  app.get('/api/browser/sessions', requireScope('traces:read'), async (_req, res) => {
+    const info = await browserInfo(stores.config.browserBin, stores.config.browserTimeoutMs)
+    sendRedactedJson(res, 200, {
+      browserAvailable: info.available,
+      browserCommand: info.command,
+      browserVersion: info.version,
+      browserHint: info.available ? null : info.hint,
+      sessions: stores.browserSessions.listSessions(),
+    })
+  })
+
+  app.post('/api/browser/sessions', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      url: z.string().min(1).max(2000),
+      width: z.number().int().min(320).max(1920).default(1280),
+      height: z.number().int().min(240).max(1200).default(800),
+      waitMs: z.number().int().min(150).max(15_000).default(1200),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Podaj poprawny URL strony.' })
+      return
+    }
+    try {
+      const snapshot = await stores.browserSessions.startSession(parsed.data)
+      sendRedactedJson(res, 201, { snapshot })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/browser/sessions/:id/action', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      action: z.enum(['navigate', 'click', 'type', 'inspect']),
+      url: z.string().max(2000).optional(),
+      selector: z.string().max(400).optional(),
+      text: z.string().max(4000).optional(),
+      clear: z.boolean().optional(),
+      submit: z.boolean().optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowa akcja sesji przeglądarki.' })
+      return
+    }
+    try {
+      const sessionId = req.params.id!
+      let snapshot
+      if (parsed.data.action === 'navigate') {
+        if (!parsed.data.url) throw new Error('Wymagany parametr "url".')
+        snapshot = await stores.browserSessions.navigate(sessionId, { url: parsed.data.url })
+      } else if (parsed.data.action === 'click') {
+        if (!parsed.data.selector) throw new Error('Wymagany parametr "selector".')
+        snapshot = await stores.browserSessions.click(sessionId, { selector: parsed.data.selector })
+      } else if (parsed.data.action === 'type') {
+        if (!parsed.data.selector) throw new Error('Wymagany parametr "selector".')
+        snapshot = await stores.browserSessions.type(sessionId, {
+          selector: parsed.data.selector,
+          text: parsed.data.text ?? '',
+          clear: parsed.data.clear,
+          submit: parsed.data.submit,
+        })
+      } else {
+        snapshot = await stores.browserSessions.inspect(sessionId, { selector: parsed.data.selector })
+      }
+      sendRedactedJson(res, 200, { snapshot })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/browser/sessions/:id', requireScope('admin'), async (req, res) => {
+    const outcome = await stores.browserSessions.closeSession(req.params.id!)
+    sendRedactedJson(res, 200, outcome)
+  })
+
+  // --- Multi-Provider AI Inference REST API ---
+  app.get('/api/inference/providers', requireScope('traces:read'), async (_req, res) => {
+    const [state, secretMeta] = await Promise.all([stores.inference.list(), stores.secrets.list()])
+    sendRedactedJson(res, 200, {
+      ...state,
+      availableSecrets: secretMeta.map((s) => s.name),
+    })
+  })
+
+  app.post('/api/inference/providers', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      presetId: z.string().max(40).nullable().optional(),
+      name: z.string().min(1).max(80),
+      apiFormat: z.enum(['openai-compatible', 'anthropic']).default('openai-compatible'),
+      baseUrl: z.string().min(8).max(400),
+      defaultModel: z.string().min(1).max(160),
+      models: z.array(z.string().min(1).max(160)).max(80).optional(),
+      secretName: z.string().max(80).nullable().optional(),
+      apiKey: z.string().max(8000).optional(),
+      envVarName: z.string().max(64).nullable().optional(),
+      extraHeaders: z.record(z.string(), z.string()).optional(),
+      enabled: z.boolean().default(true),
+      setAsDefault: z.boolean().default(false),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa konfiguracja dostawcy AI.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      let resolvedSecretName = parsed.data.secretName?.trim() || null
+      if (parsed.data.apiKey?.trim()) {
+        const autoName =
+          resolvedSecretName ||
+          `${parsed.data.presetId || parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28)}-api-key`
+        await stores.secrets.set({
+          name: autoName,
+          value: parsed.data.apiKey.trim(),
+          description: `Klucz API dla dostawcy AI: ${parsed.data.name}`,
+          overwrite: true,
+          agent: caller.label,
+        })
+        resolvedSecretName = autoName
+      }
+      const provider = await stores.inference.add({
+        presetId: parsed.data.presetId,
+        name: parsed.data.name,
+        apiFormat: parsed.data.apiFormat,
+        baseUrl: parsed.data.baseUrl,
+        defaultModel: parsed.data.defaultModel,
+        models: parsed.data.models,
+        secretName: resolvedSecretName,
+        envVarName: parsed.data.envVarName,
+        extraHeaders: parsed.data.extraHeaders,
+        enabled: parsed.data.enabled,
+        setAsDefault: parsed.data.setAsDefault,
+      })
+      hub.publish('inference_updated', { action: 'added', providerId: provider.id })
+      sendRedactedJson(res, 201, { provider })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.patch('/api/inference/providers/:id', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(1).max(80).optional(),
+      baseUrl: z.string().min(8).max(400).optional(),
+      defaultModel: z.string().min(1).max(160).optional(),
+      models: z.array(z.string().min(1).max(160)).max(80).optional(),
+      secretName: z.string().max(80).nullable().optional(),
+      apiKey: z.string().max(8000).optional(),
+      envVarName: z.string().max(64).nullable().optional(),
+      extraHeaders: z.record(z.string(), z.string()).optional(),
+      enabled: z.boolean().optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry aktualizacji dostawcy AI.' })
+      return
+    }
+    try {
+      const existing = await stores.inference.get(req.params.id!)
+      if (!existing) {
+        sendRedactedJson(res, 404, { error: 'Nie znaleziono dostawcy AI.' })
+        return
+      }
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      let nextSecretName = parsed.data.secretName
+      if (!existing.builtin && parsed.data.apiKey?.trim()) {
+        const targetSecretName =
+          parsed.data.secretName?.trim() ||
+          existing.secretName ||
+          `${existing.presetId || existing.id}-api-key`
+        await stores.secrets.set({
+          name: targetSecretName,
+          value: parsed.data.apiKey.trim(),
+          description: `Klucz API dla dostawcy AI: ${parsed.data.name || existing.name}`,
+          overwrite: true,
+          agent: caller.label,
+        })
+        nextSecretName = targetSecretName
+      }
+      const provider = await stores.inference.update(req.params.id!, {
+        name: parsed.data.name,
+        baseUrl: parsed.data.baseUrl,
+        defaultModel: parsed.data.defaultModel,
+        models: parsed.data.models,
+        ...(nextSecretName !== undefined ? { secretName: nextSecretName } : {}),
+        envVarName: parsed.data.envVarName,
+        extraHeaders: parsed.data.extraHeaders,
+        enabled: parsed.data.enabled,
+      })
+      hub.publish('inference_updated', { action: 'updated', providerId: provider.id })
+      sendRedactedJson(res, 200, { provider })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/inference/providers/:id/default', requireScope('admin'), async (req, res) => {
+    try {
+      const provider = await stores.inference.setDefault(req.params.id!)
+      hub.publish('inference_updated', { action: 'default_changed', providerId: provider.id })
+      sendRedactedJson(res, 200, { provider })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/inference/providers/:id/models', requireScope('traces:read'), async (req, res) => {
+    try {
+      const result = await fetchProviderModels(
+        stores.inference,
+        req.params.id!,
+        Math.min(stores.config.inferenceTimeoutMs, 20_000),
+      )
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/inference/providers/:id/test', requireScope('admin'), async (req, res) => {
+    try {
+      const result = await testInferenceProvider(
+        stores.inference,
+        req.params.id!,
+        Math.min(stores.config.inferenceTimeoutMs, 30_000),
+      )
+      hub.publish('inference_updated', { action: 'tested', providerId: result.providerId, ok: result.ok })
+      sendRedactedJson(res, 200, { result })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/inference/complete', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      providerId: z.string().max(80).nullable().optional(),
+      model: z.string().max(160).nullable().optional(),
+      system: z.string().max(4000).optional(),
+      prompt: z.string().min(1).max(24_000),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Podaj treść promptu.' })
+      return
+    }
+    try {
+      const resolved = await stores.inference.resolveActiveProvider(parsed.data.providerId)
+      const chosenModel = parsed.data.model?.trim() || resolved.provider.defaultModel
+      const started = Date.now()
+      const turn = await runInferenceChatTurn({
+        provider: resolved.provider,
+        apiKey: resolved.apiKey,
+        model: chosenModel,
+        systemInstruction: parsed.data.system?.trim() || 'Jesteś zwięzłym asystentem inżynieryjnym.',
+        messages: [{ role: 'user', text: parsed.data.prompt }],
+        allowLoopback: stores.inference.allowLoopback,
+        timeoutMs: stores.config.inferenceTimeoutMs,
+      })
+      sendRedactedJson(res, 200, {
+        providerId: resolved.provider.id,
+        providerName: resolved.provider.name,
+        model: chosenModel,
+        durationMs: Date.now() - started,
+        usageTokens: turn.usageTokens,
+        text: turn.text,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/inference/providers/:id', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await stores.inference.remove(req.params.id!)
+      hub.publish('inference_updated', { action: 'removed', providerId: outcome.id })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Local Hybrid RAG Knowledge Base ---
+  app.get('/api/rag', requireScope('memory:read'), async (_req, res) => {
+    try {
+      const state = await stores.rag.listCollections()
+      sendRedactedJson(res, 200, state)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/rag/ingest', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      title: z.string().min(1).max(180),
+      content: z.string().min(1).max(500_000),
+      collection: z.string().max(48).optional(),
+      sourcePath: z.string().max(300).nullable().optional(),
+      tags: z.array(z.string().max(40)).max(12).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane dokumentu RAG.' })
+      return
+    }
+    try {
+      const result = await stores.rag.ingestText(parsed.data)
+      hub.publish('rag_updated', { action: 'ingested', docId: result.document.id, collection: result.document.collection })
+      sendRedactedJson(res, result.replaced ? 200 : 201, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/rag/index-workspace', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      path: z.string().max(300).default('.'),
+      collection: z.string().max(48).default('workspace'),
+      maxFiles: z.number().int().min(1).max(200).default(80),
+      extensions: z.array(z.string().max(16)).max(20).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe parametry indeksowania.' })
+      return
+    }
+    try {
+      const result = await stores.rag.indexWorkspace(parsed.data)
+      hub.publish('rag_updated', { action: 'workspace_indexed', collection: result.collection, indexedFiles: result.indexedFiles })
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/rag/search', requireScope('memory:read'), async (req, res) => {
+    const schema = z.object({
+      query: z.string().min(1).max(1000),
+      collection: z.string().max(48).optional(),
+      limit: z.number().int().min(1).max(30).default(10),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj frazę wyszukiwania.' })
+      return
+    }
+    try {
+      const result = await stores.rag.search(parsed.data)
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/rag/documents/:id', requireScope('admin'), async (req, res) => {
+    const deleted = await stores.rag.deleteDocument(req.params.id!)
+    if (deleted) hub.publish('rag_updated', { action: 'doc_deleted', docId: req.params.id! })
+    sendRedactedJson(res, deleted ? 200 : 404, { deleted })
+  })
+
+  app.delete('/api/rag/collections/:name', requireScope('admin'), async (req, res) => {
+    const removedCount = await stores.rag.deleteCollection(req.params.name!)
+    if (removedCount > 0) hub.publish('rag_updated', { action: 'collection_deleted', collection: req.params.name! })
+    sendRedactedJson(res, 200, { removedCount })
+  })
+
+  // --- Multi-Step Workflows & Pipelines ---
+  app.get('/api/workflows', requireScope('traces:read'), async (_req, res) => {
+    const [workflows, runs] = await Promise.all([
+      stores.workflows.list(),
+      stores.workflows.listRuns(undefined, 40),
+    ])
+    sendRedactedJson(res, 200, { workflows, runs })
+  })
+
+  app.post('/api/workflows', requireScope('admin'), async (req, res) => {
+    const stepSchema = z.object({
+      id: z.string().min(1).max(48),
+      title: z.string().min(1).max(120),
+      kind: z.enum(['mcp_tool', 'ai_prompt', 'agent_run']).default('mcp_tool'),
+      toolName: z.string().max(120).nullable().optional(),
+      toolArgs: z.record(z.string(), z.unknown()).optional(),
+      prompt: z.string().max(16_000).nullable().optional(),
+      systemPrompt: z.string().max(4000).nullable().optional(),
+      providerId: z.string().max(80).nullable().optional(),
+      model: z.string().max(160).nullable().optional(),
+      allowedToolGroups: z.array(z.string().max(40)).max(25).optional(),
+      continueOnError: z.boolean().optional(),
+    })
+    const schema = z.object({
+      id: z.string().max(80).optional(),
+      name: z.string().min(1).max(120),
+      description: z.string().max(500).optional(),
+      tags: z.array(z.string().max(40)).max(10).optional(),
+      steps: z.array(stepSchema).min(1).max(15),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa definicja workflow.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const workflow = await stores.workflows.save({ ...parsed.data, author: caller.label })
+      hub.publish('workflows_updated', { action: 'saved', workflowId: workflow.id })
+      sendRedactedJson(res, 201, { workflow })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/workflows/:id/run', requireScope('admin'), async (req, res) => {
+    const wf = await stores.workflows.get(req.params.id!)
+    if (!wf) {
+      sendRedactedJson(res, 404, { error: 'Nie znaleziono workflow.' })
+      return
+    }
+    const schema = z.object({
+      inputs: z.record(z.string(), z.string()).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Nieprawidłowe parametry wejściowe workflow.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const invokeTool = async (
+        toolName: string,
+        toolArgs: Record<string, unknown>,
+        meta: { sessionId: string; agent: string },
+      ) => {
+        const { server } = buildMcpServerInstance(stores, {
+          sessionId: meta.sessionId,
+          agent: meta.agent,
+          enforcePolicyGates: false,
+        })
+        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+        const client = new Client({ name: 'mcp-aio-workflow-runner', version: '0.6.0' })
+        await server.connect(serverTransport)
+        await client.connect(clientTransport)
+        try {
+          const callRes = await client.callTool({ name: toolName, arguments: toolArgs })
+          const content = Array.isArray(callRes.content) ? callRes.content : []
+          const text = content
+            .filter((c): c is { type: 'text'; text: string } => c.type === 'text' && typeof c.text === 'string')
+            .map((c) => c.text)
+            .join('\n')
+          return { isError: Boolean(callRes.isError), output: text }
+        } finally {
+          await client.close().catch(() => undefined)
+          await server.close().catch(() => undefined)
+        }
+      }
+
+      const run = await executeWorkflowDefinition({
+        workflow: wf,
+        inputs: parsed.data.inputs,
+        triggeredBy: caller.label,
+        workflows: stores.workflows,
+        inference: stores.inference,
+        timeoutMs: stores.config.inferenceTimeoutMs,
+        invokeTool,
+        startAgentRun: async (input) => {
+          const started = await runner.startRun({
+            title: input.title,
+            prompt: input.prompt,
+            providerId: input.providerId ?? undefined,
+            model: input.model ?? undefined,
+            allowedToolGroups: input.allowedToolGroups,
+            maxSteps: 6,
+          })
+          return {
+            runId: started.run.id,
+            summary: `Uruchomiono proces agentowy ${started.run.id} (status: ${started.run.status}).`,
+          }
+        },
+      })
+      hub.publish('workflows_updated', { action: 'ran', workflowId: wf.id, runId: run.id, status: run.status })
+      sendRedactedJson(res, 200, { run })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/workflows/:id', requireScope('admin'), async (req, res) => {
+    const deleted = await stores.workflows.delete(req.params.id!)
+    if (deleted) hub.publish('workflows_updated', { action: 'deleted', workflowId: req.params.id! })
+    sendRedactedJson(res, deleted ? 200 : 404, { deleted })
+  })
+
+  // --- Prompt Template Studio & MCP Native Resources ---
+  app.get('/api/prompts', requireScope('memory:read'), async (_req, res) => {
+    try {
+      const [prompts, memories, skills] = await Promise.all([
+        stores.prompts.list(),
+        stores.memory.list(),
+        stores.skills.list(),
+      ])
+      const resources = [
+        { uri: 'agentenv://manual', title: 'Environment manual', mimeType: 'text/markdown', group: 'core' },
+        { uri: 'agentenv://rag/collections', title: 'Local RAG knowledge collections', mimeType: 'application/json', group: 'rag' },
+        { uri: 'agentenv://workflows', title: 'Saved MCP/AI workflows', mimeType: 'application/json', group: 'workflows' },
+        { uri: 'agentenv://providers', title: 'Configured AI inference providers', mimeType: 'application/json', group: 'inference' },
+        ...prompts.map((p) => ({
+          uri: `agentenv://prompts/${encodeURIComponent(p.slug)}`,
+          title: `Prompt: ${p.title}`,
+          mimeType: 'application/json',
+          group: 'prompts',
+        })),
+        ...skills.slice(0, 20).map((s) => ({
+          uri: `agentenv://skills/${encodeURIComponent(s.slug)}`,
+          title: `Skill: ${s.name}`,
+          mimeType: 'text/markdown',
+          group: 'skills',
+        })),
+        ...memories.slice(0, 20).map((m) => ({
+          uri: `agentenv://memory/${encodeURIComponent(m.key)}`,
+          title: `Memory: ${m.key}`,
+          mimeType: 'application/json',
+          group: 'memory',
+        })),
+      ]
+      sendRedactedJson(res, 200, { prompts, resources })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/prompts', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      slug: z.string().min(2).max(64),
+      title: z.string().min(1).max(120),
+      description: z.string().max(400).optional(),
+      category: z.string().max(40).optional(),
+      template: z.string().min(1).max(24_000),
+      arguments: z
+        .array(
+          z.object({
+            name: z.string().min(1).max(64),
+            description: z.string().max(240).default(''),
+            required: z.boolean().default(true),
+            defaultValue: z.string().max(400).optional(),
+          }),
+        )
+        .max(20)
+        .optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowy szablon promptu.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const prompt = await stores.prompts.save({ ...parsed.data, author: caller.label })
+      hub.publish('prompts_updated', { action: 'saved', slug: prompt.slug })
+      sendRedactedJson(res, 201, { prompt })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/prompts/:slug/render', requireScope('memory:read'), async (req, res) => {
+    const item = await stores.prompts.get(req.params.slug!)
+    if (!item) {
+      sendRedactedJson(res, 404, { error: 'Nie znaleziono szablonu promptu.' })
+      return
+    }
+    const rawVars = req.body && typeof req.body === 'object' && req.body.arguments && typeof req.body.arguments === 'object'
+      ? (req.body.arguments as Record<string, unknown>)
+      : {}
+    const cleanVars: Record<string, string> = {}
+    for (const [k, v] of Object.entries(rawVars)) {
+      cleanVars[k] = String(v ?? '')
+    }
+    const result = renderPromptTemplate(item, cleanVars)
+    sendRedactedJson(res, 200, { slug: item.slug, title: item.title, ...result })
+  })
+
+  app.delete('/api/prompts/:slug', requireScope('admin'), async (req, res) => {
+    try {
+      const deleted = await stores.prompts.delete(req.params.slug!)
+      if (deleted) hub.publish('prompts_updated', { action: 'deleted', slug: req.params.slug! })
+      sendRedactedJson(res, deleted ? 200 : 404, { deleted })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- Managed Background Processes ---
+  app.get('/api/processes', requireScope('traces:read'), async (_req, res) => {
+    sendRedactedJson(res, 200, { processes: stores.processes.list() })
+  })
+
+  app.post('/api/processes/start', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().max(80).optional(),
+      command: z.string().min(1).max(4000),
+      workdir: z.enum(['sandbox', 'workspace']).default('sandbox'),
+      cwd: z.string().max(300).default('.'),
+      env: z.record(z.string().max(80), z.string().max(2000)).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Podaj poprawne polecenie procesu.' })
+      return
+    }
+    try {
+      const proc = await stores.processes.start(parsed.data)
+      hub.publish('processes_updated', { action: 'started', processId: proc.id })
+      sendRedactedJson(res, 201, { process: proc })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/processes/:id/logs', requireScope('traces:read'), async (req, res) => {
+    try {
+      const tailRaw = Number.parseInt(String(req.query.tail ?? '120'), 10)
+      const tail = Number.isFinite(tailRaw) ? tailRaw : 120
+      const result = stores.processes.logs(req.params.id!, tail)
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/processes/:id/stop', requireScope('admin'), async (req, res) => {
+    try {
+      const proc = await stores.processes.stop(req.params.id!)
+      hub.publish('processes_updated', { action: 'stopped', processId: proc.id })
+      sendRedactedJson(res, 200, { process: proc })
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
+    }
+  })
+
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'Nieznany endpoint API.' })
+  })
+
+  const stopBackground = async () => {
+    if (schedulerTimer) clearInterval(schedulerTimer)
+    await Promise.all([
+      batchRunner.stopAll(),
+      stores.browserSessions.closeAll(),
+      stores.processes.stopAll(),
+    ])
+  }
+
+  return { app, stores, runner, batchRunner, hub, stopBackground }
+}
+
+async function startServer() {
+  const { app } = await createMcpAioApp()
+  const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
+  const httpServer = createHttpServer(app)
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite')
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        ws: { server: httpServer },
+      },
+      appType: 'spa',
+    })
+    app.use(vite.middlewares)
+  } else {
+    const distPath = resolve(__dirname, 'dist')
+    if (existsSync(distPath)) {
+      app.use(express.static(distPath))
+      app.get('*', (_req, res) => {
+        res.sendFile(join(distPath, 'index.html'))
+      })
+    }
+  }
+
+  httpServer.listen(port, '0.0.0.0', () => {
+    process.stdout.write(`MCP-AIO server listening on http://0.0.0.0:${port} (MCP HTTP: /mcp)\n`)
+  })
+}
+
+const isDirectExecution =
+  process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+
+if (isDirectExecution) {
+  startServer().catch((err) => {
+    process.stderr.write(`Failed to start MCP-AIO server: ${describeError(err)}\n`)
+    process.exit(1)
+  })
+}

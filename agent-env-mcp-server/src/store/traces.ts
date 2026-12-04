@@ -1,46 +1,17 @@
 import { randomBytes } from 'node:crypto'
-import { appendFile, readFile } from 'node:fs/promises'
+import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
-import { redactText } from '../lib/redact.js'
-
-/** Trace metadata is a flat object of strings and numbers; strings are filtered. */
-function redactMeta(meta: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(meta)) {
-    out[key] = typeof value === 'string' ? redactText(value) : value
-  }
-  return out
-}
-
-export type TraceKind = 'session-start' | 'session-end' | 'tool' | 'custom'
-export type TraceStatus = 'ok' | 'error'
 
 export interface TraceEvent {
   id: string
   ts: string
   sessionId: string
   agent: string
-  kind: TraceKind
+  kind: 'session-start' | 'session-end' | 'tool' | 'custom'
   tool?: string
-  status: TraceStatus
-  durationMs?: number
-  args?: string
-  error?: string
-  /** Characters of text the tool returned; measured by the tracing wrapper. */
-  outputChars?: number
-  /** Estimated output tokens (characters / 4); see lib/tokens.ts. */
-  tokens?: number
-  meta?: Record<string, unknown>
-}
-
-export interface TraceInput {
-  sessionId: string
-  agent: string
-  kind: TraceKind
-  tool?: string
-  status?: TraceStatus
+  status: 'ok' | 'error'
   durationMs?: number
   args?: string
   error?: string
@@ -49,45 +20,22 @@ export interface TraceInput {
   meta?: Record<string, unknown>
 }
 
-export interface TraceFilter {
+export interface TraceReadFilter {
   sessionId?: string
   tool?: string
-  status?: TraceStatus
-  kind?: TraceKind
-  since?: string
+  status?: 'ok' | 'error'
   limit?: number
 }
 
-export interface ToolStat {
-  tool: string
-  calls: number
+export interface TraceSummary {
+  events: number
+  sessions: number
+  lastAt: string | null
   errors: number
-  errorRate: number
-  p50Ms: number
-  p95Ms: number
-  maxMs: number
-  lastAt: string
-  /** Estimated output tokens this tool produced in the window. */
-  tokens: number
-  outputChars: number
-  averageTokens: number
-}
-
-export interface SessionStat {
-  sessionId: string
-  agent: string
-  startedAt: string
-  endedAt: string | null
-  calls: number
-  errors: number
-  durationMs: number
-  active: boolean
-  tokens: number
 }
 
 export interface TraceAnalysis {
   generatedAt: string
-  window: { events: number; from: string | null; to: string | null; retention: number }
   totals: {
     events: number
     calls: number
@@ -97,390 +45,276 @@ export interface TraceAnalysis {
     p50Ms: number
     p95Ms: number
     maxMs: number
-    /** Estimated output tokens for the window. */
     tokens: number
     averageTokens: number
     errorTokens: number
   }
-  tools: ToolStat[]
-  sessions: SessionStat[]
-  slowest: { tool: string; durationMs: number; ts: string; sessionId: string }[]
-  expensive: { tool: string; tokens: number; chars: number; ts: string; sessionId: string }[]
-  duplicates: { tool: string; args: string; count: number; tokens: number; saving: number }[]
-  failures: { tool: string; count: number; message: string; lastAt: string }[]
-  timeline: { date: string; calls: number; errors: number }[]
-  handovers: { sessions: number; covered: number; missing: string[] }
+  tools: Array<{
+    tool: string
+    calls: number
+    errors: number
+    errorRate: number
+    p50Ms: number
+    p95Ms: number
+    tokens: number
+    averageTokens: number
+  }>
+  sessions: Array<{
+    sessionId: string
+    agent: string
+    startedAt: string
+    endedAt: string | null
+    calls: number
+    errors: number
+    durationMs: number
+    active: boolean
+    tokens: number
+  }>
+  duplicates: Array<{
+    tool: string
+    args: string
+    count: number
+    tokens: number
+    saving: number
+  }>
+  failures: Array<{
+    tool: string
+    count: number
+    message: string
+    lastAt: string
+  }>
   insights: string[]
 }
 
-const ACTIVE_WINDOW_MS = 5 * 60 * 1000
-
-function eventId(): string {
-  return `tr_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`
-}
-
-function percentile(values: number[], fraction: number): number {
+function percentile(values: number[], p: number): number {
   if (values.length === 0) return 0
   const sorted = [...values].sort((a, b) => a - b)
-  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))
-  return sorted[index] ?? 0
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
+  return Math.round(sorted[idx] ?? 0)
 }
 
-function round(value: number): number {
-  return Math.round(value * 10) / 10
-}
-
-function isTraceEvent(value: unknown): value is TraceEvent {
-  if (typeof value !== 'object' || value === null) return false
-  const event = value as Partial<TraceEvent>
-  return typeof event.id === 'string' && typeof event.ts === 'string' && typeof event.sessionId === 'string'
-}
-
-/**
- * Append-only JSONL: one line per event. Appends are serialised through a queue
- * so two tools finishing at the same moment cannot interleave a line, and a
- * write failure never breaks the tool call that produced the trace.
- */
 export class TraceStore {
-  private queue: Promise<void> = Promise.resolve()
-  private writeFailures = 0
+  private readonly filePath: string
+  private writeQueue: Promise<void> = Promise.resolve()
 
-  constructor(private readonly dir: string, private readonly retention = 5000) {}
-
-  private get file(): string {
-    return join(this.dir, 'events.jsonl')
+  constructor(
+    private readonly dir: string,
+    private readonly retention = 4000,
+  ) {
+    this.filePath = join(dir, 'events.jsonl')
   }
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
   }
 
-  /** Builds the event and schedules the append. Never throws at the caller. */
-  record(input: TraceInput): TraceEvent {
+  record(input: Omit<TraceEvent, 'id' | 'ts'> & { id?: string; ts?: string }): TraceEvent {
     const event: TraceEvent = {
-      id: eventId(),
-      ts: new Date().toISOString(),
+      id: input.id ?? `trc_${randomBytes(5).toString('hex')}`,
+      ts: input.ts ?? new Date().toISOString(),
       sessionId: input.sessionId,
       agent: input.agent,
       kind: input.kind,
-      status: input.status ?? 'ok',
-      ...(input.tool ? { tool: input.tool } : {}),
-      ...(input.durationMs !== undefined ? { durationMs: Math.max(0, Math.round(input.durationMs)) } : {}),
-      ...(input.outputChars !== undefined ? { outputChars: Math.max(0, Math.round(input.outputChars)) } : {}),
-      ...(input.tokens !== undefined ? { tokens: Math.max(0, Math.round(input.tokens)) } : {}),
-      ...(input.args ? { args: redactText(input.args).slice(0, 600) } : {}),
-      ...(input.error ? { error: redactText(input.error).slice(0, 600) } : {}),
-      ...(input.meta ? { meta: redactMeta(input.meta) } : {}),
+      status: input.status,
+      ...(input.tool !== undefined ? { tool: input.tool } : {}),
+      ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
+      ...(input.args !== undefined ? { args: input.args } : {}),
+      ...(input.error !== undefined ? { error: input.error } : {}),
+      ...(input.outputChars !== undefined ? { outputChars: input.outputChars } : {}),
+      ...(input.tokens !== undefined ? { tokens: input.tokens } : {}),
+      ...(input.meta !== undefined ? { meta: input.meta } : {}),
     }
-    this.queue = this.queue
-      .then(() => appendFile(this.file, `${JSON.stringify(event)}\n`, 'utf8'))
-      .catch(() => {
-        this.writeFailures += 1
+
+    this.writeQueue = this.writeQueue
+      .catch(() => {})
+      .then(async () => {
+        await ensureDir(this.dir)
+        await appendFile(this.filePath, `${JSON.stringify(event)}\n`, 'utf8')
       })
+
     return event
   }
 
-  /** Waits until every scheduled append has hit the disk. */
   async waitForPending(): Promise<void> {
-    await this.queue
-  }
-
-  get failedWrites(): number {
-    return this.writeFailures
+    await this.writeQueue.catch(() => {})
   }
 
   private async loadAll(): Promise<TraceEvent[]> {
-    const raw = await readTextFile(this.file)
+    await this.waitForPending()
+    const raw = await readTextFile(this.filePath)
     if (!raw) return []
     const events: TraceEvent[] = []
     for (const line of raw.split('\n')) {
       const trimmed = line.trim()
       if (!trimmed) continue
       try {
-        const parsed: unknown = JSON.parse(trimmed)
-        if (isTraceEvent(parsed)) events.push(parsed)
+        events.push(JSON.parse(trimmed) as TraceEvent)
       } catch {
-        // A truncated trailing line (killed mid-write) is skipped, not fatal.
+        // skip malformed line
       }
+    }
+    if (events.length > this.retention * 1.25) {
+      const kept = events.slice(-this.retention)
+      await writeFileAtomic(this.filePath, `${kept.map((e) => JSON.stringify(e)).join('\n')}\n`).catch(() => {})
+      return kept
     }
     return events
   }
 
-  async read(filter: TraceFilter = {}): Promise<TraceEvent[]> {
-    await this.waitForPending()
+  async read(filter: TraceReadFilter = {}): Promise<TraceEvent[]> {
     const all = await this.loadAll()
-    if (all.length > this.retention) await this.compact()
-    const since = filter.since ? Date.parse(filter.since) : Number.NaN
-    const matched = all.filter((event) => {
-      if (filter.sessionId && event.sessionId !== filter.sessionId) return false
-      if (filter.tool && event.tool !== filter.tool) return false
-      if (filter.status && event.status !== filter.status) return false
-      if (filter.kind && event.kind !== filter.kind) return false
-      if (Number.isFinite(since) && Date.parse(event.ts) < since) return false
+    const filtered = all.filter((e) => {
+      if (filter.sessionId && e.sessionId !== filter.sessionId) return false
+      if (filter.tool && e.tool !== filter.tool) return false
+      if (filter.status && e.status !== filter.status) return false
       return true
     })
-    const limit = Math.max(1, Math.min(filter.limit ?? 100, this.retention))
-    return matched.slice(Math.max(0, matched.length - limit))
+    const limit = filter.limit ?? 200
+    return filtered.slice(-limit).reverse()
   }
 
-  async summary(): Promise<{ events: number; sessions: number; lastAt: string | null; errors: number }> {
-    const all = await this.read({ limit: this.retention })
-    const sessions = new Set(all.map((event) => event.sessionId))
+  async summary(): Promise<TraceSummary> {
+    const all = await this.loadAll()
+    const sessions = new Set(all.map((e) => e.sessionId))
+    const errors = all.filter((e) => e.status === 'error').length
     return {
       events: all.length,
       sessions: sessions.size,
-      errors: all.filter((event) => event.status === 'error').length,
       lastAt: all.length > 0 ? all[all.length - 1]!.ts : null,
+      errors,
     }
   }
 
-  /** Keeps the newest `retention` events. Called only from read(). */
-  private async compact(): Promise<void> {
-    this.queue = this.queue.then(async () => {
-      const all = await this.loadAll()
-      if (all.length <= this.retention) return
-      const kept = all.slice(all.length - this.retention)
-      await writeFileAtomic(this.file, `${kept.map((event) => JSON.stringify(event)).join('\n')}\n`)
-    })
-    await this.queue
-  }
-
-  /**
-   * Aggregates calls, error rates, latency percentiles, session lifetimes and a
-   * per-day timeline, then turns the numbers into sentences an operator can act on.
-   */
-  async analyze(filter: TraceFilter = {}, handoverSessions: Set<string> = new Set()): Promise<TraceAnalysis> {
-    const events = await this.read({ ...filter, limit: filter.limit ?? this.retention })
-    // A tool call and a step recorded by the agent both count as a call; session
-    // markers only describe the window.
-    const calls = events.filter((event) => event.kind === 'tool' || event.kind === 'custom')
-    const durations = calls.flatMap((event) => (typeof event.durationMs === 'number' && event.durationMs >= 0 ? [event.durationMs] : []))
-    const errors = calls.filter((event) => event.status === 'error')
-    const tokensOf = (event: TraceEvent): number => (typeof event.tokens === 'number' && event.tokens > 0 ? event.tokens : 0)
-    const totalTokens = calls.reduce((sum, event) => sum + tokensOf(event), 0)
-    const errorTokens = errors.reduce((sum, event) => sum + tokensOf(event), 0)
+  async analyze(filter: TraceReadFilter = {}, handedOverSessions: Set<string> = new Set()): Promise<TraceAnalysis> {
+    const events = (await this.read({ ...filter, limit: filter.limit ?? 1000 })).reverse()
+    const toolEvents = events.filter((e) => e.kind === 'tool')
+    const durations = toolEvents.map((e) => e.durationMs ?? 0)
+    const calls = toolEvents.length
+    const errors = toolEvents.filter((e) => e.status === 'error').length
+    const totalTokens = toolEvents.reduce((sum, e) => sum + (e.tokens ?? 0), 0)
+    const errorTokens = toolEvents.filter((e) => e.status === 'error').reduce((sum, e) => sum + (e.tokens ?? 0), 0)
 
     const byTool = new Map<string, TraceEvent[]>()
-    for (const event of calls) {
-      const tool = event.tool ?? 'unknown'
-      const list = byTool.get(tool) ?? []
-      list.push(event)
-      byTool.set(tool, list)
+    for (const e of toolEvents) {
+      const name = e.tool ?? 'unknown'
+      const arr = byTool.get(name) ?? []
+      arr.push(e)
+      byTool.set(name, arr)
     }
-    const tools: ToolStat[] = [...byTool.entries()]
+
+    const tools = Array.from(byTool.entries())
       .map(([tool, list]) => {
-        const toolErrors = list.filter((event) => event.status === 'error').length
-        const toolDurations = list.flatMap((event) => (typeof event.durationMs === 'number' && event.durationMs >= 0 ? [event.durationMs] : []))
-        const toolTokens = list.reduce((sum, event) => sum + tokensOf(event), 0)
+        const durs = list.map((x) => x.durationMs ?? 0)
+        const errs = list.filter((x) => x.status === 'error').length
+        const toks = list.reduce((s, x) => s + (x.tokens ?? 0), 0)
         return {
           tool,
           calls: list.length,
-          errors: toolErrors,
-          errorRate: list.length === 0 ? 0 : toolErrors / list.length,
-          p50Ms: round(percentile(toolDurations, 0.5)),
-          p95Ms: round(percentile(toolDurations, 0.95)),
-          maxMs: toolDurations.length === 0 ? 0 : Math.max(...toolDurations),
-          lastAt: list[list.length - 1]!.ts,
-          tokens: toolTokens,
-          outputChars: list.reduce((sum, event) => sum + (event.outputChars ?? 0), 0),
-          averageTokens: list.length === 0 ? 0 : Math.round(toolTokens / list.length),
+          errors: errs,
+          errorRate: list.length > 0 ? Number((errs / list.length).toFixed(3)) : 0,
+          p50Ms: percentile(durs, 50),
+          p95Ms: percentile(durs, 95),
+          tokens: toks,
+          averageTokens: list.length > 0 ? Math.round(toks / list.length) : 0,
         }
       })
-      .sort((a, b) => b.calls - a.calls || a.tool.localeCompare(b.tool))
+      .sort((a, b) => b.calls - a.calls)
 
     const bySession = new Map<string, TraceEvent[]>()
-    for (const event of events) {
-      const list = bySession.get(event.sessionId) ?? []
-      list.push(event)
-      bySession.set(event.sessionId, list)
+    for (const e of events) {
+      const arr = bySession.get(e.sessionId) ?? []
+      arr.push(e)
+      bySession.set(e.sessionId, arr)
     }
-    const now = Date.now()
-    const sessions: SessionStat[] = [...bySession.entries()]
+
+    const sessions = Array.from(bySession.entries())
       .map(([sessionId, list]) => {
-        const sorted = [...list].sort((a, b) => a.ts.localeCompare(b.ts))
-        const startedAt = sorted[0]!.ts
-        const endEvent = sorted.filter((event) => event.kind === 'session-end').at(-1)
-        const endedAt = endEvent?.ts ?? null
-        const lastAt = sorted[sorted.length - 1]!.ts
-        const sessionCalls = sorted.filter((event) => event.kind === 'tool' || event.kind === 'custom')
+        const first = list[0]!
+        const last = list[list.length - 1]!
+        const ended = list.some((x) => x.kind === 'session-end') || handedOverSessions.has(sessionId)
+        const sCalls = list.filter((x) => x.kind === 'tool').length
+        const sErrors = list.filter((x) => x.status === 'error').length
+        const sTokens = list.reduce((s, x) => s + (x.tokens ?? 0), 0)
+        const durMs = Math.max(
+          list.reduce((s, x) => s + (x.durationMs ?? 0), 0),
+          Math.max(0, Date.parse(last.ts) - Date.parse(first.ts)),
+        )
         return {
           sessionId,
-          agent: sorted[0]!.agent,
-          startedAt,
-          endedAt,
-          calls: sessionCalls.length,
-          errors: sessionCalls.filter((event) => event.status === 'error').length,
-          durationMs: Date.parse(endedAt ?? lastAt) - Date.parse(startedAt),
-          active: endedAt === null && now - Date.parse(lastAt) < ACTIVE_WINDOW_MS,
-          tokens: sessionCalls.reduce((sum, event) => sum + tokensOf(event), 0),
+          agent: first.agent,
+          startedAt: first.ts,
+          endedAt: ended ? last.ts : null,
+          calls: sCalls,
+          errors: sErrors,
+          durationMs: durMs,
+          active: !ended,
+          tokens: sTokens,
         }
       })
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 
-    const failureMap = new Map<string, { tool: string; count: number; message: string; lastAt: string }>()
-    for (const event of errors) {
-      const tool = event.tool ?? 'unknown'
-      const message = event.error ?? 'reported isError without a message'
-      const key = `${tool}\u0000${message}`
-      const entry = failureMap.get(key)
-      if (entry) {
-        entry.count += 1
-        if (event.ts > entry.lastAt) entry.lastAt = event.ts
-      } else {
-        failureMap.set(key, { tool, count: 1, message, lastAt: event.ts })
-      }
+    const dupMap = new Map<string, { tool: string; args: string; count: number; tokens: number }>()
+    for (const e of toolEvents) {
+      const key = `${e.tool ?? 'unknown'}::${e.args ?? '{}'}`
+      const cur = dupMap.get(key) ?? { tool: e.tool ?? 'unknown', args: e.args ?? '{}', count: 0, tokens: 0 }
+      cur.count += 1
+      cur.tokens += e.tokens ?? 0
+      dupMap.set(key, cur)
     }
-    const failures = [...failureMap.values()].sort((a, b) => b.count - a.count)
-
-    const timelineMap = new Map<string, { date: string; calls: number; errors: number }>()
-    for (const event of calls) {
-      const date = event.ts.slice(0, 10)
-      const entry = timelineMap.get(date) ?? { date, calls: 0, errors: 0 }
-      entry.calls += 1
-      if (event.status === 'error') entry.errors += 1
-      timelineMap.set(date, entry)
-    }
-    const timeline = [...timelineMap.values()].sort((a, b) => a.date.localeCompare(b.date))
-
-    const slowest = calls
-      .filter((event) => typeof event.durationMs === 'number')
-      .sort((a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0))
-      .slice(0, 5)
-      .map((event) => ({ tool: event.tool ?? 'unknown', durationMs: event.durationMs ?? 0, ts: event.ts, sessionId: event.sessionId }))
-
-    const expensive = calls
-      .filter((event) => tokensOf(event) > 0)
-      .sort((a, b) => tokensOf(b) - tokensOf(a))
-      .slice(0, 5)
-      .map((event) => ({
-        tool: event.tool ?? 'unknown',
-        tokens: tokensOf(event),
-        chars: event.outputChars ?? 0,
-        ts: event.ts,
-        sessionId: event.sessionId,
+    const duplicates = Array.from(dupMap.values())
+      .filter((d) => d.count > 1)
+      .map((d) => ({
+        ...d,
+        saving: Math.round((d.tokens / d.count) * (d.count - 1)),
       }))
-
-    const duplicateMap = new Map<string, { tool: string; args: string; count: number; tokens: number }>()
-    for (const event of calls) {
-      const tool = event.tool ?? 'unknown'
-      const args = event.args ?? ''
-      const key = `${tool}\u0000${args}`
-      const entry = duplicateMap.get(key) ?? { tool, args, count: 0, tokens: 0 }
-      entry.count += 1
-      entry.tokens += tokensOf(event)
-      duplicateMap.set(key, entry)
-    }
-    const duplicates = [...duplicateMap.values()]
-      .filter((entry) => entry.count > 1)
-      .map((entry) => ({ ...entry, saving: Math.round((entry.tokens * (entry.count - 1)) / entry.count) }))
       .sort((a, b) => b.saving - a.saving)
-      .slice(0, 5)
+      .slice(0, 15)
 
-    const sessionids = sessions.map((session) => session.sessionId)
-    const covered = sessionids.filter((sessionId) => handoverSessions.has(sessionId))
-    const missing = sessionids.filter((sessionId) => !handoverSessions.has(sessionId))
-
-    const errorRate = calls.length === 0 ? 0 : errors.length / calls.length
-    const totalMs = durations.reduce((sum, value) => sum + value, 0)
+    const failMap = new Map<string, { tool: string; count: number; message: string; lastAt: string }>()
+    for (const e of toolEvents.filter((x) => x.status === 'error')) {
+      const msg = (e.error ?? 'Unknown error').slice(0, 180)
+      const key = `${e.tool ?? 'unknown'}::${msg}`
+      const cur = failMap.get(key) ?? { tool: e.tool ?? 'unknown', count: 0, message: msg, lastAt: e.ts }
+      cur.count += 1
+      if (e.ts > cur.lastAt) cur.lastAt = e.ts
+      failMap.set(key, cur)
+    }
+    const failures = Array.from(failMap.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 15)
 
     const insights: string[] = []
-    if (calls.length === 0) {
-      insights.push('No tool calls recorded yet. Start the MCP server and work, or POST an event to /api/traces.')
-    } else {
-      insights.push(
-        `${calls.length} recorded call${calls.length === 1 ? '' : 's'} across ${sessions.length} session${sessions.length === 1 ? '' : 's'}; ${errors.length} failed (${(errorRate * 100).toFixed(1)}%).`,
-      )
-      insights.push(
-        `~${totalTokens} estimated output tokens (avg ${Math.round(totalTokens / calls.length)} per call).`,
-      )
-      const tokenHeavy = [...tools].filter((tool) => tool.tokens > 0).sort((a, b) => b.tokens - a.tokens)[0]
-      if (tokenHeavy && totalTokens > 0) {
-        insights.push(
-          `${tokenHeavy.tool} accounts for ${Math.round((tokenHeavy.tokens / totalTokens) * 100)}% of them: ${tokenHeavy.tokens} tokens over ${tokenHeavy.calls} calls.`,
-        )
-      }
-      if (duplicates.length > 0) {
-        const repeated = duplicates.reduce((sum, entry) => sum + entry.count, 0)
-        const saving = duplicates.reduce((sum, entry) => sum + entry.saving, 0)
-        insights.push(`${repeated} calls repeated identical arguments; reusing the first answer would have saved ~${saving} tokens.`)
-      }
-      if (errorTokens > 0) {
-        insights.push(`~${errorTokens} tokens went to failed calls.`)
-      }
-      const busiest = tools[0]
-      if (busiest && busiest.calls > 1) {
-        insights.push(`${busiest.tool} is the busiest tool: ${busiest.calls} calls, p95 ${Math.round(busiest.p95Ms)} ms.`)
-      }
-      const slowestTool = [...tools].filter((tool) => tool.calls >= 2).sort((a, b) => b.p95Ms - a.p95Ms)[0]
-      if (slowestTool && slowestTool.p95Ms > 0) {
-        insights.push(`${slowestTool.tool} is the slowest by p95: ${Math.round(slowestTool.p95Ms)} ms over ${slowestTool.calls} calls.`)
-      }
-      const hotspot = failures[0]
-      if (hotspot) {
-        insights.push(`Most failures come from ${hotspot.tool} (${hotspot.count}): ${hotspot.message.slice(0, 160)}`)
-      } else {
-        insights.push('No failed tool calls in this window.')
-      }
-      const active = sessions.filter((session) => session.active).length
-      if (active > 0) insights.push(`${active} session${active === 1 ? ' is' : 's are'} active right now.`)
-      if (missing.length > 0) {
-        insights.push(`${missing.length} of ${sessions.length} sessions have no handover yet — open Handovers and write one before the context is gone.`)
-      } else {
-        insights.push('Every recorded session has a handover.')
-      }
+    if (errors > 0) {
+      insights.push(`${errors} tool error(s) detected (${Math.round((errors / Math.max(1, calls)) * 100)}% error rate).`)
+    }
+    if (duplicates.length > 0) {
+      const topDup = duplicates[0]!
+      insights.push(`Repeated call "${topDup.tool}" (${topDup.count}x) could save ~${topDup.saving} tokens if cached.`)
+    }
+    if (insights.length === 0) {
+      insights.push('No recurring errors or duplicate tool loops detected in the analyzed window.')
     }
 
     return {
       generatedAt: new Date().toISOString(),
-      window: {
-        events: events.length,
-        from: events.length > 0 ? events[0]!.ts : null,
-        to: events.length > 0 ? events[events.length - 1]!.ts : null,
-        retention: this.retention,
-      },
       totals: {
         events: events.length,
-        calls: calls.length,
-        errors: errors.length,
-        errorRate,
-        averageMs: round(calls.length === 0 ? 0 : totalMs / calls.length),
-        p50Ms: round(percentile(durations, 0.5)),
-        p95Ms: round(percentile(durations, 0.95)),
-        maxMs: durations.length === 0 ? 0 : Math.max(...durations),
+        calls,
+        errors,
+        errorRate: calls > 0 ? Number((errors / calls).toFixed(3)) : 0,
+        averageMs: calls > 0 ? Math.round(durations.reduce((s, d) => s + d, 0) / calls) : 0,
+        p50Ms: percentile(durations, 50),
+        p95Ms: percentile(durations, 95),
+        maxMs: durations.length > 0 ? Math.max(...durations) : 0,
         tokens: totalTokens,
-        averageTokens: calls.length === 0 ? 0 : Math.round(totalTokens / calls.length),
+        averageTokens: calls > 0 ? Math.round(totalTokens / calls) : 0,
         errorTokens,
       },
       tools,
       sessions,
-      slowest,
-      expensive,
       duplicates,
       failures,
-      timeline,
-      handovers: { sessions: sessions.length, covered: covered.length, missing },
       insights,
     }
-  }
-}
-
-/** Reads a whole trace file without the store (used by tooling that only has a path). */
-export async function readTraceFile(file: string): Promise<TraceEvent[]> {
-  try {
-    const raw = await readFile(file, 'utf8')
-    return raw
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .flatMap((line) => {
-        try {
-          const parsed: unknown = JSON.parse(line)
-          return isTraceEvent(parsed) ? [parsed] : []
-        } catch {
-          return []
-        }
-      })
-  } catch {
-    return []
   }
 }

@@ -1,82 +1,64 @@
-import { firstLine, hostEnv, parseCommandLine, runExecutable, type ExecResult } from './cmdline.js'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 
-export { firstLine, parseCommandLine }
+const execFileAsync = promisify(execFile)
 
-/**
- * The Docker CLI, called without a shell so an app name or an image tag can
- * never turn into a second command. `AGENT_ENV_DOCKER` may be a command line
- * ("sudo docker", "podman") and is split on whitespace.
- */
-export type DockerOutcome = ExecResult
-
-const OUTPUT_CAP = 400_000
-
-export interface DockerRunOptions {
-  signal?: AbortSignal
-  /** For `rm -f` cleanup after the call was cancelled. */
-  ignoreCancellation?: boolean
-}
-
-export function runDocker(bin: string, args: string[], timeoutMs: number, options: DockerRunOptions = {}): Promise<DockerOutcome> {
-  const argv = [...parseCommandLine(bin), ...args]
-  if (!argv[0]) {
-    return Promise.resolve({ argv, code: null, stdout: '', stderr: '', timedOut: false, cancelled: false, durationMs: 0, spawnError: 'AGENT_ENV_DOCKER is empty' })
-  }
-  return runExecutable(argv, { timeoutMs, env: hostEnv(), outputCap: OUTPUT_CAP, ...options })
-}
-
-export interface EngineInfo {
+export interface DockerEngineInfo {
   available: boolean
-  clientVersion: string | null
-  serverVersion: string | null
-  error: string | null
-  hint: string | null
-  command: string
+  binary: string
+  serverVersion?: string
+  clientVersion?: string
+  error?: string
+  hint?: string
 }
 
-export const DOCKER_HINT =
-  'Install Docker (https://docs.docker.com/get-docker/) and start the daemon: Docker Desktop, `sudo systemctl start docker`, or rootless `dockerd`. Then check `docker info`. Point AGENT_ENV_DOCKER at another CLI (podman, "sudo docker") if it lives elsewhere.'
-
-export async function engineInfo(command: string, timeoutMs: number): Promise<EngineInfo> {
-  const base = {
-    command,
-    clientVersion: null as string | null,
-    serverVersion: null as string | null,
-    available: false,
-    error: null as string | null,
-    hint: null as string | null,
-  }
-  const probeMs = Math.min(timeoutMs, 20_000)
-  const outcome = await runDocker(command, ['version', '--format', '{{json .}}'], probeMs)
-
-  if (outcome.spawnError === 'not found') {
-    return { ...base, error: `The Docker CLI "${parseCommandLine(command)[0] ?? command}" was not found on PATH.`, hint: DOCKER_HINT }
-  }
-  if (outcome.spawnError) {
-    return { ...base, error: `Could not run the Docker CLI: ${outcome.spawnError}`, hint: DOCKER_HINT }
-  }
-  if (outcome.timedOut) {
-    return { ...base, error: `Docker did not answer within ${probeMs} ms.`, hint: 'The daemon is probably starting or hung. Check `docker info`.' }
-  }
-
-  let parsed: { Client?: { Version?: string }; Server?: { Version?: string } } | null = null
-  try {
-    parsed = JSON.parse(outcome.stdout) as { Client?: { Version?: string }; Server?: { Version?: string } }
-  } catch {
-    parsed = null
-  }
-
-  const clientVersion = parsed?.Client?.Version ?? null
-  const serverVersion = parsed?.Server?.Version ?? null
-  const errorText = firstLine(outcome.stderr, '')
-
-  if (outcome.code === 0 && serverVersion) {
-    return { ...base, available: true, clientVersion, serverVersion }
-  }
+export async function runDocker(
+  binary: string,
+  args: string[],
+  options: { timeoutMs?: number; cwd?: string } = {},
+): Promise<{ stdout: string; stderr: string }> {
+  const res = await execFileAsync(binary, args, {
+    cwd: options.cwd,
+    timeout: options.timeoutMs ?? 30_000,
+    maxBuffer: 8 * 1024 * 1024,
+  })
   return {
-    ...base,
-    clientVersion,
-    error: errorText || `docker version exited with ${outcome.code ?? 'a signal'}.`,
-    hint: DOCKER_HINT,
+    stdout: String(res.stdout ?? ''),
+    stderr: String(res.stderr ?? ''),
+  }
+}
+
+export async function engineInfo(binary = 'docker', timeoutMs = 8_000): Promise<DockerEngineInfo> {
+  try {
+    const res = await runDocker(binary, ['version', '--format', '{{.Client.Version}}|{{.Server.Version}}'], {
+      timeoutMs,
+    })
+    const [clientVersion = '', serverVersion = ''] = res.stdout.trim().split('|')
+    if (!serverVersion) {
+      return {
+        available: false,
+        binary,
+        clientVersion: clientVersion || undefined,
+        error: 'Docker daemon is not responding.',
+        hint: 'Start the Docker daemon or skip container deployments on this host.',
+      }
+    }
+    return {
+      available: true,
+      binary,
+      clientVersion: clientVersion || undefined,
+      serverVersion,
+    }
+  } catch (error) {
+    const err = error as NodeJS.ErrnoException & { stderr?: string }
+    const notFound = err.code === 'ENOENT'
+    return {
+      available: false,
+      binary,
+      error: notFound ? `Docker binary "${binary}" was not found on PATH.` : (err.stderr?.trim() || err.message),
+      hint: notFound
+        ? 'Install Docker Engine or configure AGENT_ENV_DOCKER if you need container apps.'
+        : 'Ensure the Docker daemon is running and accessible.',
+    }
   }
 }

@@ -5,8 +5,9 @@ import type { Config } from './config.js'
 import { walk } from './lib/fsx.js'
 import type { HandoverStore } from './store/handovers.js'
 import type { MemoryStore } from './store/memory.js'
-import type { SkillStore } from './store/skills.js'
+import { renderPromptTemplate, type PromptStore } from './store/prompts.js'
 import type { SecretStore } from './store/secrets.js'
+import type { SkillStore } from './store/skills.js'
 import type { TaskStore } from './store/tasks.js'
 import type { TraceStore } from './store/traces.js'
 
@@ -20,6 +21,7 @@ export function registerPrompts(
   traces: TraceStore,
   tasks: TaskStore,
   secrets: SecretStore,
+  promptStore?: PromptStore,
 ): void {
   server.registerPrompt(
     'briefing',
@@ -116,4 +118,42 @@ export function registerPrompts(
       }
     },
   )
+
+  if (promptStore) {
+    server.registerPrompt(
+      'template',
+      {
+        title: 'Render saved MCP-AIO prompt template',
+        description:
+          'Render any reusable prompt template saved in Prompt Studio (e.g. code-review, bug-triage, architecture-audit, release-notes) by slug.',
+        argsSchema: z.object({
+          slug: z.string().min(1).max(64).describe('Prompt template slug, e.g. "code-review"'),
+          variables_json: z.string().max(4000).optional().describe('Optional JSON object of template variables'),
+        }),
+      },
+      async (args) => {
+        const record = await promptStore.get(args.slug)
+        if (!record) {
+          throw new Error(`Prompt template "${args.slug}" not found.`)
+        }
+        let vars: Record<string, string> = {}
+        if (args.variables_json?.trim()) {
+          try {
+            const parsed = JSON.parse(args.variables_json) as Record<string, unknown>
+            if (parsed && typeof parsed === 'object') {
+              for (const [k, v] of Object.entries(parsed)) {
+                vars[k] = String(v ?? '')
+              }
+            }
+          } catch {
+            throw new Error('variables_json must be a valid JSON object.')
+          }
+        }
+        const { rendered } = renderPromptTemplate(record, vars)
+        return {
+          messages: [{ role: 'user', content: { type: 'text', text: rendered } }],
+        }
+      },
+    )
+  }
 }

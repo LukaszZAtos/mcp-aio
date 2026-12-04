@@ -1,0 +1,723 @@
+import { randomBytes } from 'node:crypto'
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
+import { dirname, join } from 'node:path'
+
+import type { Config } from '../config.js'
+import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
+import type { SecretStore } from './secrets.js'
+
+export type InferenceApiFormat = 'gemini' | 'openai-compatible' | 'anthropic'
+
+export interface InferenceProviderPreset {
+  presetId: string
+  name: string
+  apiFormat: InferenceApiFormat
+  baseUrl: string
+  defaultModel: string
+  suggestedModels: string[]
+  defaultEnvVar: string
+  defaultSecretName: string
+  description: string
+  docsHint: string
+}
+
+export interface InferenceProviderRecord {
+  id: string
+  presetId: string | null
+  name: string
+  apiFormat: InferenceApiFormat
+  baseUrl: string
+  defaultModel: string
+  models: string[]
+  secretName: string | null
+  envVarName: string | null
+  extraHeaders: Record<string, string>
+  enabled: boolean
+  builtin: boolean
+  lastTestedAt: string | null
+  lastTestOk: boolean | null
+  lastTestError: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface InferenceProviderPublicView extends InferenceProviderRecord {
+  configured: boolean
+  credentialSource: 'env' | 'secret_store' | 'missing'
+  isDefault: boolean
+}
+
+interface InferenceProvidersFile {
+  version: 1
+  defaultProviderId: string
+  providers: InferenceProviderRecord[]
+}
+
+export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
+  {
+    presetId: 'gemini',
+    name: 'Google Gemini (wbudowany)',
+    apiFormat: 'gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com',
+    defaultModel: 'gemini-4-hydrogen',
+    suggestedModels: ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-4-neon', 'gemini-4-carbon'],
+    defaultEnvVar: 'GEMINI_API_KEY',
+    defaultSecretName: '',
+    description: 'Natywny klient @google/genai zarządzany przez klucz serwera GEMINI_API_KEY.',
+    docsHint: 'Klucz dostarczany automatycznie przez środowisko serwera (Settings > Secrets).',
+  },
+  {
+    presetId: 'openrouter',
+    name: 'OpenRouter',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    defaultModel: 'anthropic/claude-sonnet-4',
+    suggestedModels: [
+      'anthropic/claude-sonnet-4',
+      'openai/gpt-4.1',
+      'nousresearch/hermes-4-70b',
+      'mistralai/mistral-large-2411',
+      'deepseek/deepseek-r1',
+      'google/gemini-2.5-flash',
+    ],
+    defaultEnvVar: 'OPENROUTER_API_KEY',
+    defaultSecretName: 'openrouter-api-key',
+    description: 'Jeden punkt dostępowy do setek modeli (Claude, GPT, Hermes, Mistral, DeepSeek, Llama).',
+    docsHint: 'https://openrouter.ai/keys',
+  },
+  {
+    presetId: 'nous',
+    name: 'Nous Research',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://inference-api.nousresearch.com/v1',
+    defaultModel: 'Hermes-4-70B',
+    suggestedModels: ['Hermes-4-70B', 'Hermes-4-405B', 'Hermes-3-Llama-3.1-70B', 'DeepHermes-3-Mistral-24B-Preview'],
+    defaultEnvVar: 'NOUS_API_KEY',
+    defaultSecretName: 'nous-api-key',
+    description: 'Inference API od Nous Research dla rodziny modeli Hermes i DeepHermes z obsługą tool calling.',
+    docsHint: 'https://portal.nousresearch.com',
+  },
+  {
+    presetId: 'unorouter',
+    name: 'UnoRouter',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://api.unorouter.ai/v1',
+    defaultModel: 'gpt-4.1',
+    suggestedModels: ['gpt-4.1', 'claude-sonnet-4', 'deepseek-chat', 'mistral-large-latest'],
+    defaultEnvVar: 'UNOROUTER_API_KEY',
+    defaultSecretName: 'unorouter-api-key',
+    description: 'Router multi-model zgodny z OpenAI API (możesz dostosować Base URL do własnego endpointu UnoRouter).',
+    docsHint: 'Zgodny z /v1/chat/completions oraz /v1/models.',
+  },
+  {
+    presetId: 'mistral',
+    name: 'Mistral AI',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://api.mistral.ai/v1',
+    defaultModel: 'mistral-large-latest',
+    suggestedModels: ['mistral-large-latest', 'mistral-medium-latest', 'mistral-small-latest', 'codestral-latest', 'devstral-medium-latest'],
+    defaultEnvVar: 'MISTRAL_API_KEY',
+    defaultSecretName: 'mistral-api-key',
+    description: 'Oficjalne API Mistral AI (Mistral Large, Codestral, Devstral) z natywnym function calling.',
+    docsHint: 'https://console.mistral.ai/api-keys',
+  },
+  {
+    presetId: 'openai',
+    name: 'OpenAI',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-4.1',
+    suggestedModels: ['gpt-4.1', 'gpt-4.1-mini', 'o4-mini', 'gpt-4o'],
+    defaultEnvVar: 'OPENAI_API_KEY',
+    defaultSecretName: 'openai-api-key',
+    description: 'Bezpośrednie API OpenAI Chat Completions.',
+    docsHint: 'https://platform.openai.com/api-keys',
+  },
+  {
+    presetId: 'anthropic',
+    name: 'Anthropic (Claude)',
+    apiFormat: 'anthropic',
+    baseUrl: 'https://api.anthropic.com',
+    defaultModel: 'claude-sonnet-4-20250514',
+    suggestedModels: ['claude-sonnet-4-20250514', 'claude-opus-4-20250514', 'claude-3-7-sonnet-latest', 'claude-3-5-haiku-latest'],
+    defaultEnvVar: 'ANTHROPIC_API_KEY',
+    defaultSecretName: 'anthropic-api-key',
+    description: 'Natywne API Anthropic Messages (/v1/messages) z obsługą narzędzi tool_use.',
+    docsHint: 'https://console.anthropic.com/settings/keys',
+  },
+  {
+    presetId: 'groq',
+    name: 'Groq',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    defaultModel: 'llama-3.3-70b-versatile',
+    suggestedModels: ['llama-3.3-70b-versatile', 'qwen-qwq-32b', 'deepseek-r1-distill-llama-70b', 'llama-3.1-8b-instant'],
+    defaultEnvVar: 'GROQ_API_KEY',
+    defaultSecretName: 'groq-api-key',
+    description: 'Ultra-szybka inferencja LPU zgodna z OpenAI API.',
+    docsHint: 'https://console.groq.com/keys',
+  },
+  {
+    presetId: 'deepseek',
+    name: 'DeepSeek',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://api.deepseek.com/v1',
+    defaultModel: 'deepseek-chat',
+    suggestedModels: ['deepseek-chat', 'deepseek-reasoner'],
+    defaultEnvVar: 'DEEPSEEK_API_KEY',
+    defaultSecretName: 'deepseek-api-key',
+    description: 'Oficjalne API DeepSeek (V3 / R1).',
+    docsHint: 'https://platform.deepseek.com/api_keys',
+  },
+  {
+    presetId: 'together',
+    name: 'Together AI',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://api.together.xyz/v1',
+    defaultModel: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+    suggestedModels: [
+      'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+      'Qwen/Qwen2.5-Coder-32B-Instruct',
+      'deepseek-ai/DeepSeek-V3',
+    ],
+    defaultEnvVar: 'TOGETHER_API_KEY',
+    defaultSecretName: 'together-api-key',
+    description: 'Hosting modeli open-weights zgodny z OpenAI API.',
+    docsHint: 'https://api.together.ai/settings/api-keys',
+  },
+  {
+    presetId: 'xai',
+    name: 'xAI (Grok)',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://api.x.ai/v1',
+    defaultModel: 'grok-3-mini',
+    suggestedModels: ['grok-3', 'grok-3-mini'],
+    defaultEnvVar: 'XAI_API_KEY',
+    defaultSecretName: 'xai-api-key',
+    description: 'API modeli Grok od xAI.',
+    docsHint: 'https://console.x.ai',
+  },
+  {
+    presetId: 'custom',
+    name: 'Własny endpoint OpenAI-compatible',
+    apiFormat: 'openai-compatible',
+    baseUrl: 'https://api.example.com/v1',
+    defaultModel: 'custom-model',
+    suggestedModels: [],
+    defaultEnvVar: '',
+    defaultSecretName: 'custom-ai-api-key',
+    description: 'Dowolne API zgodne z OpenAI Chat Completions (Fireworks, Cerebras, DeepInfra, LiteLLM, vLLM).',
+    docsHint: 'Podaj bazowy adres URL kończący się np. na /v1.',
+  },
+]
+
+const ALLOWED_ENV_VAR_RE = /^[A-Z][A-Z0-9_]{1,63}$/
+const DISALLOWED_ENV_PREFIXES = ['AGENT_ENV_', 'CLOUDFLARE_', 'DATABASE_', 'POSTGRES_', 'FIREBASE_', 'GOOGLE_APPLICATION_']
+const ALLOWED_ENV_SUFFIX_RE = /(?:_API_KEY|_TOKEN|_KEY)$/
+
+const FORBIDDEN_HEADER_NAMES = new Set(['host', 'content-length', 'transfer-encoding', 'connection', 'authorization', 'x-api-key'])
+
+function isPrivateOrMetadataIp(ip: string): boolean {
+  const lower = ip.toLowerCase()
+  if (lower === '::1' || lower === '::' || lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd')) {
+    return true
+  }
+  const v4 = lower.startsWith('::ffff:') ? lower.slice(7) : lower
+  const parts = v4.split('.').map((p) => Number.parseInt(p, 10))
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n) || n < 0 || n > 255)) {
+    return false
+  }
+  const [a, b] = parts as [number, number, number, number]
+  if (a === 0 || a === 10 || a === 127) return true
+  if (a === 169 && b === 254) return true
+  if (a === 172 && b >= 16 && b <= 31) return true
+  if (a === 192 && b === 168) return true
+  if (a === 100 && b >= 64 && b <= 127) return true
+  return false
+}
+
+function isLoopbackIp(ip: string): boolean {
+  const lower = ip.toLowerCase()
+  if (lower === '::1') return true
+  const v4 = lower.startsWith('::ffff:') ? lower.slice(7) : lower
+  return v4.startsWith('127.')
+}
+
+export async function validateInferenceBaseUrl(rawUrl: string, allowLoopback = false): Promise<string> {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '')
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    throw new Error('Nieprawidłowy adres Base URL dostawcy AI.')
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Dozwolone są wyłącznie protokoły https:// lub http://.')
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Adres URL nie może zawierać poświadczeń (user:pass@).')
+  }
+  const host = parsed.hostname.toLowerCase()
+  const isLocalHostName = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '::1'
+  if (parsed.protocol === 'http:' && !(allowLoopback && isLocalHostName)) {
+    throw new Error('Dla zdalnych API inferencji wymagany jest szyfrowany protokół HTTPS.')
+  }
+  if (host === '169.254.169.254' || host === 'metadata.google.internal' || host === 'metadata') {
+    throw new Error('Połączenie z adresem metadanych chmury jest zablokowane.')
+  }
+  if (!allowLoopback && (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local'))) {
+    throw new Error('Połączenia z hostami lokalnymi są zablokowane ze względów bezpieczeństwa.')
+  }
+
+  if (isIP(host)) {
+    if (isPrivateOrMetadataIp(host) && !(allowLoopback && isLoopbackIp(host))) {
+      throw new Error(`Adres IP "${host}" należy do sieci prywatnej lub metadanych i jest zablokowany.`)
+    }
+    return trimmed
+  }
+
+  try {
+    const records = await lookup(host, { all: true })
+    for (const rec of records) {
+      if (isPrivateOrMetadataIp(rec.address) && !(allowLoopback && isLoopbackIp(rec.address))) {
+        throw new Error(`Host "${host}" wskazuje na zablokowany adres prywatny (${rec.address}).`)
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('zablokowany')) {
+      throw err
+    }
+    // Allow saving when DNS lookup temporarily unavailable offline; re-validated at request time
+  }
+
+  return trimmed
+}
+
+export function validateSafeEnvVarName(raw: string | null | undefined): string | null {
+  const clean = raw?.trim() ?? ''
+  if (!clean) return null
+  if (!ALLOWED_ENV_VAR_RE.test(clean)) {
+    throw new Error('Nazwa zmiennej środowiskowej musi składać się z wielkich liter, cyfr i podkreśleń (np. OPENROUTER_API_KEY).')
+  }
+  if (DISALLOWED_ENV_PREFIXES.some((p) => clean.startsWith(p))) {
+    throw new Error(`Zmienna "${clean}" jest zarezerwowana przez platformę i nie może być użyta jako klucz dostawcy AI.`)
+  }
+  if (!ALLOWED_ENV_SUFFIX_RE.test(clean)) {
+    throw new Error('Zmienna środowiskowa dla dostawcy AI musi kończyć się na _API_KEY, _KEY lub _TOKEN.')
+  }
+  return clean
+}
+
+export function sanitizeExtraHeaders(raw?: Record<string, string> | null): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!raw || typeof raw !== 'object') return out
+  let count = 0
+  for (const [k, v] of Object.entries(raw)) {
+    if (count >= 8) break
+    const key = k.trim()
+    const val = String(v ?? '').trim()
+    if (!key || !val) continue
+    if (FORBIDDEN_HEADER_NAMES.has(key.toLowerCase())) continue
+    if (/[\r\n]/.test(key) || /[\r\n]/.test(val)) continue
+    if (!/^[A-Za-z0-9-]{2,64}$/.test(key)) continue
+    out[key] = val.slice(0, 300)
+    count += 1
+  }
+  return out
+}
+
+function defaultGeminiRecord(now: string): InferenceProviderRecord {
+  const preset = INFERENCE_PROVIDER_PRESETS[0]!
+  return {
+    id: 'gemini',
+    presetId: 'gemini',
+    name: preset.name,
+    apiFormat: 'gemini',
+    baseUrl: preset.baseUrl,
+    defaultModel: preset.defaultModel,
+    models: [...preset.suggestedModels],
+    secretName: null,
+    envVarName: 'GEMINI_API_KEY',
+    extraHeaders: {},
+    enabled: true,
+    builtin: true,
+    lastTestedAt: null,
+    lastTestOk: null,
+    lastTestError: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export class InferenceProviderStore {
+  private readonly filePath: string
+  private readonly lockDir: string
+  private readonly secrets: SecretStore
+  public readonly allowLoopback: boolean
+
+  constructor(config: Config, secrets: SecretStore, options?: { allowLoopback?: boolean }) {
+    this.filePath = config.inferenceProvidersFile
+    this.lockDir = join(config.home, '.locks')
+    this.secrets = secrets
+    this.allowLoopback = Boolean(options?.allowLoopback)
+  }
+
+  async init(): Promise<void> {
+    await ensureDir(dirname(this.filePath))
+    const raw = await readTextFile(this.filePath)
+    if (!raw) {
+      const now = new Date().toISOString()
+      await this.save({
+        version: 1,
+        defaultProviderId: 'gemini',
+        providers: [defaultGeminiRecord(now)],
+      })
+      return
+    }
+    try {
+      const parsed = JSON.parse(raw) as Partial<InferenceProvidersFile> | null
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.providers)) {
+        const now = new Date().toISOString()
+        await this.save({
+          version: 1,
+          defaultProviderId: 'gemini',
+          providers: [defaultGeminiRecord(now)],
+        })
+        return
+      }
+      if (!parsed.providers.some((p) => p.id === 'gemini')) {
+        const now = new Date().toISOString()
+        parsed.providers.unshift(defaultGeminiRecord(now))
+        await this.save({
+          version: 1,
+          defaultProviderId: parsed.defaultProviderId || 'gemini',
+          providers: parsed.providers,
+        })
+      }
+    } catch {
+      const now = new Date().toISOString()
+      await this.save({
+        version: 1,
+        defaultProviderId: 'gemini',
+        providers: [defaultGeminiRecord(now)],
+      })
+    }
+  }
+
+  private async load(): Promise<InferenceProvidersFile> {
+    const raw = await readTextFile(this.filePath)
+    const now = new Date().toISOString()
+    if (!raw) {
+      return { version: 1, defaultProviderId: 'gemini', providers: [defaultGeminiRecord(now)] }
+    }
+    try {
+      const parsed = JSON.parse(raw) as Partial<InferenceProvidersFile> | null
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.providers)) {
+        return { version: 1, defaultProviderId: 'gemini', providers: [defaultGeminiRecord(now)] }
+      }
+      const providers = parsed.providers.filter((p): p is InferenceProviderRecord => Boolean(p && typeof p.id === 'string'))
+      if (!providers.some((p) => p.id === 'gemini')) {
+        providers.unshift(defaultGeminiRecord(now))
+      }
+      const defaultProviderId =
+        typeof parsed.defaultProviderId === 'string' && providers.some((p) => p.id === parsed.defaultProviderId)
+          ? parsed.defaultProviderId
+          : 'gemini'
+      return { version: 1, defaultProviderId, providers }
+    } catch {
+      return { version: 1, defaultProviderId: 'gemini', providers: [defaultGeminiRecord(now)] }
+    }
+  }
+
+  private async save(data: InferenceProvidersFile): Promise<void> {
+    await ensureDir(dirname(this.filePath))
+    await writeFileAtomic(this.filePath, `${JSON.stringify(data, null, 2)}\n`)
+  }
+
+  async resolveCredentials(
+    provider: InferenceProviderRecord,
+  ): Promise<{ apiKey: string | null; source: 'env' | 'secret_store' | 'missing' }> {
+    if (provider.apiFormat === 'gemini' && provider.builtin) {
+      const key = process.env.GEMINI_API_KEY?.trim() ?? ''
+      if (key && key !== 'MY_GEMINI_API_KEY') {
+        return { apiKey: key, source: 'env' }
+      }
+      return { apiKey: null, source: 'missing' }
+    }
+
+    if (provider.secretName) {
+      const stored = await this.secrets.get(provider.secretName)
+      if (stored && stored.trim()) {
+        return { apiKey: stored.trim(), source: 'secret_store' }
+      }
+    }
+
+    if (provider.envVarName) {
+      const safeEnv = validateSafeEnvVarName(provider.envVarName)
+      if (safeEnv) {
+        const val = process.env[safeEnv]?.trim() ?? ''
+        if (val && val !== 'MY_GEMINI_API_KEY') {
+          return { apiKey: val, source: 'env' }
+        }
+      }
+    }
+
+    return { apiKey: null, source: 'missing' }
+  }
+
+  private async toPublicView(
+    provider: InferenceProviderRecord,
+    defaultProviderId: string,
+  ): Promise<InferenceProviderPublicView> {
+    const creds = await this.resolveCredentials(provider)
+    return {
+      ...provider,
+      configured: Boolean(creds.apiKey),
+      credentialSource: creds.source,
+      isDefault: provider.id === defaultProviderId,
+    }
+  }
+
+  async list(): Promise<{
+    providers: InferenceProviderPublicView[]
+    defaultProviderId: string
+    anyConfigured: boolean
+    presets: InferenceProviderPreset[]
+  }> {
+    const data = await this.load()
+    const views = await Promise.all(data.providers.map((p) => this.toPublicView(p, data.defaultProviderId)))
+    return {
+      providers: views,
+      defaultProviderId: data.defaultProviderId,
+      anyConfigured: views.some((v) => v.enabled && v.configured),
+      presets: INFERENCE_PROVIDER_PRESETS,
+    }
+  }
+
+  async get(id: string): Promise<InferenceProviderRecord | null> {
+    const data = await this.load()
+    return data.providers.find((p) => p.id === id) ?? null
+  }
+
+  async getDefaultProvider(): Promise<InferenceProviderPublicView> {
+    const data = await this.load()
+    const target =
+      data.providers.find((p) => p.id === data.defaultProviderId && p.enabled) ??
+      data.providers.find((p) => p.enabled) ??
+      data.providers[0]!
+    return this.toPublicView(target, data.defaultProviderId)
+  }
+
+  async resolveActiveProvider(requestedId?: string | null): Promise<{
+    provider: InferenceProviderRecord
+    apiKey: string
+    source: 'env' | 'secret_store'
+  }> {
+    const data = await this.load()
+    const targetId = requestedId?.trim() || data.defaultProviderId
+    const provider = data.providers.find((p) => p.id === targetId)
+    if (!provider) {
+      throw new Error(`Nie znaleziono dostawcy AI "${targetId}".`)
+    }
+    if (!provider.enabled) {
+      throw new Error(`Dostawca AI "${provider.name}" jest obecnie wyłączony.`)
+    }
+    const creds = await this.resolveCredentials(provider)
+    if (!creds.apiKey || creds.source === 'missing') {
+      if (provider.apiFormat === 'gemini' && provider.builtin) {
+        throw new Error(
+          'Brak skonfigurowanego klucza GEMINI_API_KEY po stronie serwera. Ustaw klucz w Settings > Secrets lub wybierz innego skonfigurowanego dostawcę AI (np. OpenRouter, Nous, UnoRouter, Mistral).',
+        )
+      }
+      throw new Error(
+        `Dostawca AI "${provider.name}" nie ma skonfigurowanego klucza API. Zapisz klucz w Skarbcu pod nazwą "${provider.secretName || 'api-key'}" lub ustaw zmienną środowiskową "${provider.envVarName || 'API_KEY'}".`,
+      )
+    }
+    return { provider, apiKey: creds.apiKey, source: creds.source }
+  }
+
+  async add(input: {
+    presetId?: string | null
+    name: string
+    apiFormat: InferenceApiFormat
+    baseUrl: string
+    defaultModel: string
+    models?: string[]
+    secretName?: string | null
+    envVarName?: string | null
+    extraHeaders?: Record<string, string>
+    enabled?: boolean
+    setAsDefault?: boolean
+  }): Promise<InferenceProviderPublicView> {
+    const name = input.name.trim()
+    if (!name || name.length > 80) {
+      throw new Error('Nazwa dostawcy AI musi mieć od 1 do 80 znaków.')
+    }
+    if (input.apiFormat === 'gemini') {
+      throw new Error('Wbudowany dostawca Google Gemini jest już zarejestrowany (id: "gemini").')
+    }
+    const defaultModel = input.defaultModel.trim()
+    if (!defaultModel || defaultModel.length > 160) {
+      throw new Error('Podaj nazwę domyślnego modelu (1–160 znaków).')
+    }
+    const validatedUrl = await validateInferenceBaseUrl(input.baseUrl, this.allowLoopback)
+    const envVarName = validateSafeEnvVarName(input.envVarName)
+    const secretName = input.secretName?.trim() || null
+    const extraHeaders = sanitizeExtraHeaders(input.extraHeaders)
+    const models = Array.from(
+      new Set([defaultModel, ...(input.models ?? []).map((m) => m.trim()).filter(Boolean)]),
+    ).slice(0, 80)
+
+    return withLock(this.lockDir, 'inference-providers', async () => {
+      const data = await this.load()
+      if (data.providers.length >= 40) {
+        throw new Error('Osiągnięto limit 40 dostawców AI.')
+      }
+      const now = new Date().toISOString()
+      const slugBase = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 24)
+      const id = `ai_${slugBase || 'provider'}_${randomBytes(3).toString('hex')}`
+      const record: InferenceProviderRecord = {
+        id,
+        presetId: input.presetId?.trim() || null,
+        name,
+        apiFormat: input.apiFormat,
+        baseUrl: validatedUrl,
+        defaultModel,
+        models,
+        secretName,
+        envVarName,
+        extraHeaders,
+        enabled: input.enabled ?? true,
+        builtin: false,
+        lastTestedAt: null,
+        lastTestOk: null,
+        lastTestError: null,
+        createdAt: now,
+        updatedAt: now,
+      }
+      data.providers.push(record)
+      if (input.setAsDefault) {
+        data.defaultProviderId = record.id
+      }
+      await this.save(data)
+      return this.toPublicView(record, data.defaultProviderId)
+    })
+  }
+
+  async update(
+    id: string,
+    patch: {
+      name?: string
+      baseUrl?: string
+      defaultModel?: string
+      models?: string[]
+      secretName?: string | null
+      envVarName?: string | null
+      extraHeaders?: Record<string, string>
+      enabled?: boolean
+    },
+  ): Promise<InferenceProviderPublicView> {
+    return withLock(this.lockDir, 'inference-providers', async () => {
+      const data = await this.load()
+      const target = data.providers.find((p) => p.id === id)
+      if (!target) {
+        throw new Error(`Nie znaleziono dostawcy AI "${id}".`)
+      }
+
+      if (patch.name !== undefined && !target.builtin) {
+        const clean = patch.name.trim()
+        if (!clean || clean.length > 80) throw new Error('Nazwa dostawcy AI musi mieć 1–80 znaków.')
+        target.name = clean
+      }
+      if (patch.baseUrl !== undefined && !target.builtin) {
+        target.baseUrl = await validateInferenceBaseUrl(patch.baseUrl, this.allowLoopback)
+      }
+      if (patch.defaultModel !== undefined) {
+        const cleanModel = patch.defaultModel.trim()
+        if (!cleanModel || cleanModel.length > 160) throw new Error('Podaj poprawną nazwę modelu.')
+        target.defaultModel = cleanModel
+        if (!target.models.includes(cleanModel)) {
+          target.models = [cleanModel, ...target.models].slice(0, 80)
+        }
+      }
+      if (patch.models !== undefined) {
+        target.models = Array.from(
+          new Set([target.defaultModel, ...patch.models.map((m) => m.trim()).filter(Boolean)]),
+        ).slice(0, 80)
+      }
+      if (patch.secretName !== undefined && !target.builtin) {
+        target.secretName = patch.secretName?.trim() || null
+      }
+      if (patch.envVarName !== undefined && !target.builtin) {
+        target.envVarName = validateSafeEnvVarName(patch.envVarName)
+      }
+      if (patch.extraHeaders !== undefined && !target.builtin) {
+        target.extraHeaders = sanitizeExtraHeaders(patch.extraHeaders)
+      }
+      if (patch.enabled !== undefined) {
+        target.enabled = patch.enabled
+      }
+      target.updatedAt = new Date().toISOString()
+      await this.save(data)
+      return this.toPublicView(target, data.defaultProviderId)
+    })
+  }
+
+  async setDefault(id: string): Promise<InferenceProviderPublicView> {
+    return withLock(this.lockDir, 'inference-providers', async () => {
+      const data = await this.load()
+      const target = data.providers.find((p) => p.id === id)
+      if (!target) {
+        throw new Error(`Nie znaleziono dostawcy AI "${id}".`)
+      }
+      if (!target.enabled) {
+        throw new Error('Nie można ustawić wyłączonego dostawcy jako domyślnego.')
+      }
+      data.defaultProviderId = target.id
+      await this.save(data)
+      return this.toPublicView(target, data.defaultProviderId)
+    })
+  }
+
+  async recordTestOutcome(
+    id: string,
+    outcome: { ok: boolean; error: string | null; discoveredModels?: string[] },
+  ): Promise<InferenceProviderPublicView | null> {
+    return withLock(this.lockDir, 'inference-providers', async () => {
+      const data = await this.load()
+      const target = data.providers.find((p) => p.id === id)
+      if (!target) return null
+      const now = new Date().toISOString()
+      target.lastTestedAt = now
+      target.lastTestOk = outcome.ok
+      target.lastTestError = outcome.error
+      if (outcome.discoveredModels && outcome.discoveredModels.length > 0) {
+        target.models = Array.from(new Set([target.defaultModel, ...outcome.discoveredModels])).slice(0, 80)
+      }
+      target.updatedAt = now
+      await this.save(data)
+      return this.toPublicView(target, data.defaultProviderId)
+    })
+  }
+
+  async remove(id: string): Promise<{ removed: boolean; id: string }> {
+    return withLock(this.lockDir, 'inference-providers', async () => {
+      const data = await this.load()
+      const target = data.providers.find((p) => p.id === id)
+      if (!target) throw new Error(`Nie znaleziono dostawcy AI "${id}".`)
+      if (target.builtin) throw new Error('Wbudowanego dostawcy Google Gemini nie można usunąć.')
+      data.providers = data.providers.filter((p) => p.id !== id)
+      if (data.defaultProviderId === id) {
+        data.defaultProviderId = 'gemini'
+      }
+      await this.save(data)
+      return { removed: true, id }
+    })
+  }
+}

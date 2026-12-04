@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto'
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { access, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 export class PathError extends Error {
   constructor(message: string) {
@@ -9,129 +9,128 @@ export class PathError extends Error {
   }
 }
 
-export function toPosix(path: string): string {
-  return path.split(sep).join('/')
-}
-
-/**
- * Resolves `relPath` against `root` and refuses anything that leaves it.
- * Absolute inputs are rejected so an agent cannot reach the rest of the machine.
- */
-export function resolveInside(root: string, relPath: string): string {
-  const cleaned = relPath.trim() === '' ? '.' : relPath.trim()
-  if (isAbsolute(cleaned)) {
-    throw new PathError(`"${relPath}" is an absolute path. Use a path relative to ${root}.`)
-  }
-  const target = resolve(root, cleaned)
-  const rel = relative(root, target)
-  if (rel === '') return target
-  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-    throw new PathError(`"${relPath}" escapes ${root}. Every path must stay inside the root.`)
-  }
-  return target
-}
-
-export function shortHash(value: string): string {
-  return createHash('sha256').update(value).digest('hex').slice(0, 8)
-}
-
-export function slugify(value: string, fallback = 'item'): string {
-  const slug = value
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/^[-.]+|[-.]+$/g, '')
-    .slice(0, 80)
-  return slug || `${fallback}-${shortHash(value)}`
-}
-
-export async function ensureDir(dir: string): Promise<void> {
-  await mkdir(dir, { recursive: true })
-}
-
-export async function readTextFile(file: string): Promise<string | null> {
-  try {
-    return await readFile(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
-  }
-}
-
-/** Write to a sibling temp file first so a crash never leaves half a record. */
-export async function writeFileAtomic(file: string, data: string): Promise<void> {
-  await ensureDir(dirname(file))
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
-  await writeFile(tmp, data, 'utf8')
-  await rename(tmp, file)
-}
-
-export async function pathExists(path: string): Promise<boolean> {
-  try {
-    await stat(path)
-    return true
-  } catch {
-    return false
-  }
-}
-
-export async function removeTree(path: string): Promise<void> {
-  await rm(path, { recursive: true, force: true })
-}
-
 export interface WalkEntry {
-  /** Path relative to the walk root, always POSIX separators. */
   path: string
   size: number
   type: 'file' | 'directory'
 }
 
 export interface WalkOptions {
-  limit?: number
-  /** How many levels below the root to list. 1 = direct children. */
   depth?: number
+  limit?: number
+  includeHidden?: boolean
+  ignore?: string[]
 }
 
-/** Breadth-first walk that never follows symlinks, so it cannot leave the root. */
-export async function walk(root: string, options: WalkOptions = {}): Promise<WalkEntry[]> {
-  const limit = options.limit ?? 500
-  const maxDepth = options.depth ?? 10
-  const entries: WalkEntry[] = []
-  let frontier: string[] = [root]
+const DEFAULT_IGNORE = new Set(['node_modules', '.git', 'dist', '.locks'])
 
-  for (let depth = 0; depth < maxDepth && frontier.length > 0; depth += 1) {
-    const next: string[] = []
-    for (const dir of frontier) {
-      let dirents
-      try {
-        dirents = await readdir(dir, { withFileTypes: true })
-      } catch {
-        continue
-      }
-      for (const dirent of dirents) {
-        if (dirent.isSymbolicLink()) continue
-        const full = resolve(dir, dirent.name)
-        if (dirent.isDirectory()) {
-          entries.push({ path: toPosix(relative(root, full)), size: 0, type: 'directory' })
-          next.push(full)
-        } else if (dirent.isFile()) {
-          let size = 0
-          try {
-            size = (await stat(full)).size
-          } catch {
-            size = 0
-          }
-          entries.push({ path: toPosix(relative(root, full)), size, type: 'file' })
+export function toPosix(filePath: string): string {
+  return filePath.split(sep).join('/').replace(/\\/g, '/')
+}
+
+export function slugify(input: string, fallback = 'item'): string {
+  const cleaned = input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-')
+  return cleaned || fallback
+}
+
+export async function ensureDir(dirPath: string): Promise<void> {
+  await mkdir(dirPath, { recursive: true })
+}
+
+export async function pathExists(targetPath: string): Promise<boolean> {
+  try {
+    await access(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function readTextFile(filePath: string): Promise<string | null> {
+  try {
+    return await readFile(filePath, 'utf8')
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code
+    if (code === 'ENOENT' || code === 'EISDIR') return null
+    throw error
+  }
+}
+
+export async function writeFileAtomic(filePath: string, content: string | Buffer): Promise<void> {
+  const dir = dirname(filePath)
+  await ensureDir(dir)
+  const tmpPath = join(dir, `.tmp-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}`)
+  try {
+    await writeFile(tmpPath, content, typeof content === 'string' ? 'utf8' : undefined)
+    await rename(tmpPath, filePath)
+  } catch (error) {
+    await unlink(tmpPath).catch(() => {})
+    throw error
+  }
+}
+
+export async function removeTree(targetPath: string): Promise<void> {
+  await rm(targetPath, { recursive: true, force: true })
+}
+
+export function resolveInside(rootDir: string, targetPath = '.'): string {
+  const normalizedRoot = resolve(rootDir)
+  const raw = (targetPath ?? '.').trim() || '.'
+  if (raw.includes('\0')) {
+    throw new PathError('Path contains an invalid null byte.')
+  }
+  const candidate = isAbsolute(raw) ? resolve(raw) : resolve(normalizedRoot, raw)
+  const rel = relative(normalizedRoot, candidate)
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new PathError(`Path "${targetPath}" escapes allowed root "${normalizedRoot}".`)
+  }
+  return candidate
+}
+
+export async function walk(rootDir: string, options: WalkOptions = {}): Promise<WalkEntry[]> {
+  const maxDepth = options.depth ?? 6
+  const limit = options.limit ?? 500
+  const includeHidden = options.includeHidden ?? false
+  const ignore = new Set([...DEFAULT_IGNORE, ...(options.ignore ?? [])])
+  const results: WalkEntry[] = []
+
+  const rootResolved = resolve(rootDir)
+  if (!(await pathExists(rootResolved))) return results
+
+  async function visit(currentDir: string, currentDepth: number): Promise<void> {
+    if (results.length >= limit) return
+    let entries
+    try {
+      entries = await readdir(currentDir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of entries) {
+      if (results.length >= limit) return
+      if (!includeHidden && entry.name.startsWith('.')) continue
+      if (ignore.has(entry.name)) continue
+
+      const fullPath = join(currentDir, entry.name)
+      const relPath = toPosix(relative(rootResolved, fullPath))
+
+      if (entry.isDirectory()) {
+        results.push({ path: relPath, size: 0, type: 'directory' })
+        if (currentDepth < maxDepth) {
+          await visit(fullPath, currentDepth + 1)
         }
-        if (entries.length >= limit) return entries
+      } else if (entry.isFile()) {
+        const info = await stat(fullPath).catch(() => null)
+        results.push({ path: relPath, size: info?.size ?? 0, type: 'file' })
       }
     }
-    frontier = next
   }
-  return entries
-}
 
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  await visit(rootResolved, 1)
+  return results
 }

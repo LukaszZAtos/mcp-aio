@@ -1,41 +1,23 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
 
-export const SCOPES = ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read', 'apps:read', 'apps:write', 'dns:read', 'dns:write', 'admin'] as const
+export const SCOPES = [
+  'admin',
+  'memory:read',
+  'memory:write',
+  'traces:read',
+  'traces:write',
+  'skills:read',
+  'skills:write',
+  'mcp:call',
+] as const
 
 export type Scope = (typeof SCOPES)[number]
 
-export const DEFAULT_AGENT_SCOPES: Scope[] = [
-  'traces:read',
-  'traces:write',
-  'handovers:read',
-  'handovers:write',
-  'memory:read',
-  'apps:read',
-  'apps:write',
-  'dns:read',
-  'dns:write',
-]
-
-export interface TokenRecord {
-  id: string
-  label: string
-  role: 'admin' | 'agent'
-  scopes: Scope[]
-  /** First characters of the secret, safe to show in a list. */
-  prefix: string
-  /** SHA-256 of the whole token. The secret itself is never stored. */
-  hash: string
-  createdAt: string
-  expiresAt: string | null
-  lastUsedAt: string | null
-  uses: number
-  revokedAt: string | null
-}
-
-export interface TokenPublic {
+export interface TokenPublicRecord {
   id: string
   label: string
   role: 'admin' | 'agent'
@@ -50,73 +32,82 @@ export interface TokenPublic {
   active: boolean
 }
 
-interface TokenFile {
+interface StoredTokenRecord {
+  id: string
+  label: string
+  role: 'admin' | 'agent'
+  scopes: Scope[]
+  prefix: string
+  tokenHash: string
+  createdAt: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+  uses: number
+  revokedAt: string | null
+}
+
+interface TokensFileShape {
   version: 1
-  tokens: TokenRecord[]
+  tokens: StoredTokenRecord[]
 }
 
-const TOKEN_PATTERN = /^aenv_([0-9a-f]{8})_[0-9a-f]{32}$/
-
-function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex')
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex')
 }
 
-function sameSecret(a: string, b: string): boolean {
-  const left = Buffer.from(a)
-  const right = Buffer.from(b)
-  if (left.length !== right.length) return false
-  return timingSafeEqual(left, right)
-}
-
-function publicView(record: TokenRecord): TokenPublic {
-  const expired = record.expiresAt !== null && Date.parse(record.expiresAt) <= Date.now()
-  return {
-    id: record.id,
-    label: record.label,
-    role: record.role,
-    scopes: record.scopes,
-    prefix: record.prefix,
-    createdAt: record.createdAt,
-    expiresAt: record.expiresAt,
-    lastUsedAt: record.lastUsedAt,
-    uses: record.uses,
-    revokedAt: record.revokedAt,
-    expired,
-    active: record.revokedAt === null && !expired,
+export function hasScope(
+  caller: { role: 'admin' | 'agent'; scopes: readonly string[] },
+  required: Scope,
+): boolean {
+  if (caller.role === 'admin' || caller.scopes.includes('admin')) {
+    return true
   }
+  return caller.scopes.includes(required)
 }
 
-export function hasScope(record: Pick<TokenRecord, 'role' | 'scopes'>, scope: Scope): boolean {
-  return record.role === 'admin' || record.scopes.includes('admin') || record.scopes.includes(scope)
-}
-
-/**
- * Tokens for agents and for the dashboard. The plaintext exists once, in the
- * return value of create(); everything on disk is a SHA-256 hash plus metadata.
- */
 export class TokenStore {
-  constructor(private readonly file: string) {}
+  private readonly lockDir: string
+
+  constructor(private readonly filePath: string) {
+    this.lockDir = join(dirname(filePath), '.locks')
+  }
 
   async init(): Promise<void> {
-    await ensureDir(dirname(this.file))
+    await ensureDir(dirname(this.filePath))
   }
 
-  private async load(): Promise<TokenRecord[]> {
-    const raw = await readTextFile(this.file)
+  private async load(): Promise<StoredTokenRecord[]> {
+    const raw = await readTextFile(this.filePath)
     if (!raw) return []
     try {
-      const parsed = JSON.parse(raw) as Partial<TokenFile>
-      if (!Array.isArray(parsed.tokens)) return []
-      return parsed.tokens.filter((token): token is TokenRecord => typeof token?.id === 'string' && typeof token?.hash === 'string')
+      const parsed = JSON.parse(raw) as Partial<TokensFileShape>
+      return Array.isArray(parsed.tokens) ? parsed.tokens : []
     } catch {
       return []
     }
   }
 
-  private async save(tokens: TokenRecord[]): Promise<void> {
-    await this.init()
-    const payload: TokenFile = { version: 1, tokens }
-    await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
+  private async persist(tokens: StoredTokenRecord[]): Promise<void> {
+    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tokens }, null, 2))
+  }
+
+  private toPublic(rec: StoredTokenRecord): TokenPublicRecord {
+    const expired = Boolean(rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now())
+    const active = !rec.revokedAt && !expired
+    return {
+      id: rec.id,
+      label: rec.label,
+      role: rec.role,
+      scopes: rec.scopes,
+      prefix: rec.prefix,
+      createdAt: rec.createdAt,
+      expiresAt: rec.expiresAt,
+      lastUsedAt: rec.lastUsedAt,
+      uses: rec.uses,
+      revokedAt: rec.revokedAt,
+      expired,
+      active,
+    }
   }
 
   async create(input: {
@@ -124,82 +115,84 @@ export class TokenStore {
     role?: 'admin' | 'agent'
     scopes?: Scope[]
     expiresInDays?: number | null
-  }): Promise<{ record: TokenRecord; token: string }> {
-    const label = input.label.trim()
-    if (!label) throw new Error('A token needs a label so it can be identified later.')
+  }): Promise<{ record: TokenPublicRecord; token: string }> {
     const role = input.role ?? 'agent'
-    const scopes = role === 'admin' ? (['admin'] as Scope[]) : (input.scopes ?? DEFAULT_AGENT_SCOPES)
-    const unknown = scopes.filter((scope) => !(SCOPES as readonly string[]).includes(scope))
-    if (unknown.length > 0) throw new Error(`Unknown scope(s): ${unknown.join(', ')}. Valid: ${SCOPES.join(', ')}.`)
-    if (role === 'agent' && scopes.length === 0) throw new Error('An agent token needs at least one scope.')
-
-    const id = randomBytes(4).toString('hex')
-    const secret = randomBytes(16).toString('hex')
-    const token = `aenv_${id}_${secret}`
-    const expiresInDays = input.expiresInDays ?? null
+    const defaultScopes: Scope[] =
+      role === 'admin'
+        ? [...SCOPES]
+        : ['memory:read', 'memory:write', 'traces:read', 'traces:write', 'skills:read', 'mcp:call']
+    const scopes = Array.from(new Set(input.scopes && input.scopes.length > 0 ? input.scopes : defaultScopes))
+    const rawToken = `aenv_${randomBytes(24).toString('base64url')}`
+    const prefix = rawToken.slice(0, 12)
     const now = new Date()
-    const record: TokenRecord = {
-      id,
-      label,
+    const expiresAt =
+      input.expiresInDays && input.expiresInDays > 0
+        ? new Date(now.getTime() + input.expiresInDays * 86_400_000).toISOString()
+        : null
+
+    const stored: StoredTokenRecord = {
+      id: `tok_${randomBytes(5).toString('hex')}`,
+      label: input.label.trim(),
       role,
       scopes,
-      prefix: `aenv_${id}`,
-      hash: hashToken(token),
+      prefix,
+      tokenHash: sha256Hex(rawToken),
       createdAt: now.toISOString(),
-      expiresAt: expiresInDays && expiresInDays > 0 ? new Date(now.getTime() + expiresInDays * 86_400_000).toISOString() : null,
+      expiresAt,
       lastUsedAt: null,
       uses: 0,
       revokedAt: null,
     }
-    const tokens = await this.load()
-    tokens.push(record)
-    await this.save(tokens)
-    return { record, token }
+
+    await withLock(this.lockDir, 'tokens', async () => {
+      const tokens = await this.load()
+      tokens.unshift(stored)
+      await this.persist(tokens)
+    })
+
+    return { record: this.toPublic(stored), token: rawToken }
   }
 
-  async list(): Promise<TokenPublic[]> {
+  async list(): Promise<TokenPublicRecord[]> {
     const tokens = await this.load()
-    return tokens.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(publicView)
+    return tokens.map((t) => this.toPublic(t))
   }
 
-  async revoke(id: string): Promise<TokenPublic | null> {
+  async verify(rawToken: string): Promise<TokenPublicRecord | null> {
+    if (!rawToken.startsWith('aenv_')) return null
+    const incomingHash = Buffer.from(sha256Hex(rawToken), 'hex')
     const tokens = await this.load()
-    const record = tokens.find((token) => token.id === id || token.prefix === id)
-    if (!record) return null
-    if (record.revokedAt === null) {
-      record.revokedAt = new Date().toISOString()
-      await this.save(tokens)
-    }
-    return publicView(record)
-  }
-
-  async hasActiveAdmin(): Promise<boolean> {
-    const tokens = await this.load()
-    return tokens.some((token) => token.role === 'admin' && publicView(token).active)
-  }
-
-  /**
-   * Resolves a presented token to its record, bumping the usage counters.
-   * Returns null for unknown, revoked or expired tokens.
-   */
-  async verify(token: string): Promise<TokenRecord | null> {
-    const match = TOKEN_PATTERN.exec(token.trim())
+    const match = tokens.find((t) => {
+      const candidate = Buffer.from(t.tokenHash, 'hex')
+      return candidate.length === incomingHash.length && timingSafeEqual(candidate, incomingHash)
+    })
     if (!match) return null
-    const tokens = await this.load()
-    const record = tokens.find((candidate) => candidate.id === match[1])
-    if (!record) return null
-    if (!sameSecret(hashToken(token.trim()), record.hash)) return null
-    if (record.revokedAt !== null) return null
-    if (record.expiresAt !== null && Date.parse(record.expiresAt) <= Date.now()) return null
-    record.uses += 1
-    record.lastUsedAt = new Date().toISOString()
-    await this.save(tokens)
-    return record
+    const pub = this.toPublic(match)
+    if (!pub.active) return null
+
+    // Best-effort usage tracking
+    await withLock(this.lockDir, 'tokens', async () => {
+      const current = await this.load()
+      const target = current.find((t) => t.id === match.id)
+      if (!target) return
+      target.lastUsedAt = new Date().toISOString()
+      target.uses += 1
+      await this.persist(current)
+    }).catch(() => {})
+
+    return pub
   }
 
-  /** Generates the first admin token when the store has none. */
-  async ensureAdmin(label = 'dashboard bootstrap'): Promise<{ record: TokenRecord; token: string } | null> {
-    if (await this.hasActiveAdmin()) return null
-    return this.create({ label, role: 'admin' })
+  async revoke(id: string): Promise<TokenPublicRecord | null> {
+    return withLock(this.lockDir, 'tokens', async () => {
+      const tokens = await this.load()
+      const target = tokens.find((t) => t.id === id)
+      if (!target) return null
+      if (!target.revokedAt) {
+        target.revokedAt = new Date().toISOString()
+        await this.persist(tokens)
+      }
+      return this.toPublic(target)
+    })
   }
 }

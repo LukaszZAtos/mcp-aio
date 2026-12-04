@@ -1,356 +1,220 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 
-import { firstLine, hostEnv, parseCommandLine, runExecutable, type ExecResult } from '../lib/cmdline.js'
-import { pathExists } from '../lib/fsx.js'
-import { OperationCancelled } from '../lib/request.js'
+import { hostEnv, parseCommandLine } from '../lib/cmdline.js'
 
-/**
- * Headless pages without a driver library: a Chromium-family browser is
- * launched with `--headless`, `--dump-dom` for the rendered document and
- * `--screenshot` for a PNG. That keeps the server dependency-free and works
- * with the browser the machine already has.
- */
-export const BROWSER_HINT =
-  'Install a Chromium-family browser: `apt-get install -y chromium` (Debian/Ubuntu), `brew install --cask chromium` (macOS), `winget install Chromium.Chromium` (Windows), or `npx playwright install chromium` for a private copy. Then point AGENT_ENV_BROWSER at it, for example AGENT_ENV_BROWSER="/usr/bin/chromium".'
-
-const CANDIDATES: string[] =
-  process.platform === 'win32'
-    ? [
-        '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"',
-        '"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"',
-        '"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"',
-        '"C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"',
-        'chrome',
-        'chromium',
-        'msedge',
-      ]
-    : process.platform === 'darwin'
-      ? [
-          '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"',
-          '"/Applications/Chromium.app/Contents/MacOS/Chromium"',
-          '"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"',
-          '"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"',
-          'chromium',
-          'google-chrome',
-          'chrome',
-        ]
-      : [
-          'chromium',
-          'chromium-browser',
-          'google-chrome',
-          'google-chrome-stable',
-          'chrome',
-          'microsoft-edge',
-          'microsoft-edge-stable',
-          'brave-browser',
-          'brave',
-        ]
-
-export interface BrowserInfo {
-  /** The command line in use: AGENT_ENV_BROWSER, or the first candidate that answered. */
-  command: string
-  available: boolean
-  version: string | null
-  error: string | null
-  hint: string | null
-  /** Which executables were tried, in order. */
-  tried: string[]
-}
+const execFileAsync = promisify(execFile)
 
 export class BrowserError extends Error {
-  constructor(
-    message: string,
-    readonly hint: string | null = null,
-  ) {
+  hint: string | null
+  constructor(message: string, hint?: string | null) {
     super(message)
+    this.name = 'BrowserError'
+    this.hint = hint ?? null
   }
 }
 
-/** Probe results are cached: a successful browser is not re-launched on every call. */
-const cache = new Map<string, { at: number; info: BrowserInfo }>()
-const FAILURE_TTL_MS = 15_000
-
-export async function browserInfo(configured: string, timeoutMs = 20_000): Promise<BrowserInfo> {
-  const key = configured.trim() || '(auto)'
-  const cached = cache.get(key)
-  if (cached && (cached.info.available || Date.now() - cached.at < FAILURE_TTL_MS)) return cached.info
-
-  const wanted = configured.trim()
-  const candidates = wanted ? [wanted] : CANDIDATES
-  const tried: string[] = []
-  let lastError = ''
-
-  for (const candidate of candidates) {
-    tried.push(candidate)
-    const outcome = await runExecutable([...parseCommandLine(candidate), '--version'], {
-      timeoutMs: Math.min(timeoutMs, 10_000),
-      env: hostEnv(),
-      outputCap: 8_000,
-    })
-    if (outcome.spawnError === 'not found') {
-      lastError = `${candidate}: not found on PATH`
-      continue
-    }
-    if (outcome.spawnError) {
-      lastError = `${candidate}: ${outcome.spawnError}`
-      continue
-    }
-    if (outcome.timedOut) {
-      lastError = `${candidate}: no answer within ${Math.min(timeoutMs, 10_000)} ms`
-      continue
-    }
-    const version = firstLine(outcome.stdout, '') || firstLine(outcome.stderr, '')
-    if (outcome.code === 0 || version) {
-      const info: BrowserInfo = {
-        command: candidate,
-        available: true,
-        version: version ? version.slice(0, 160) : null,
-        error: null,
-        hint: null,
-        tried,
-      }
-      cache.set(key, { at: Date.now(), info })
-      return info
-    }
-    lastError = `${candidate}: exited with ${outcome.code ?? 'a signal'}: ${firstLine(outcome.stderr, 'no output')}`
-  }
-
-  const info: BrowserInfo = {
-    command: wanted || CANDIDATES[0] || 'chromium',
-    available: false,
-    version: null,
-    error: wanted
-      ? `No browser answered for AGENT_ENV_BROWSER="${wanted}"${lastError ? ` (${lastError})` : ''}.`
-      : 'No Chromium-family browser was found on PATH (chromium, google-chrome, chrome, Edge or Brave).',
-    hint: BROWSER_HINT,
-    tried,
-  }
-  cache.set(key, { at: Date.now(), info })
-  return info
+export interface BrowserInfo {
+  available: boolean
+  command: string
+  version?: string | null
+  error?: string | null
+  hint?: string | null
 }
 
-/** Only web pages: browser_open is not a file reader and must not run javascript: URLs. */
-export function normalizeUrl(input: string): string {
-  const raw = input.trim()
-  if (!raw) throw new BrowserError('A page URL is required.', 'Pass the address you want to look at, for example "http://127.0.0.1:3000".')
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `http://${raw}`
+const CANDIDATE_BROWSERS = [
+  'chromium',
+  'chromium-browser',
+  'google-chrome',
+  'google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/usr/bin/google-chrome',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+]
+
+export function normalizeUrl(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    throw new BrowserError('URL is required.')
+  }
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
   let parsed: URL
   try {
     parsed = new URL(withScheme)
   } catch {
-    throw new BrowserError(`"${input}" is not a URL.`, 'Include the scheme, for example "https://example.com".')
+    throw new BrowserError(`Invalid URL "${raw}".`, 'Provide a valid http:// or https:// address.')
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new BrowserError(
-      `Only http:// and https:// pages can be opened; "${parsed.protocol}" is not allowed.`,
-      'Use fs_read for local files, and start a server before pointing browser_open at an app.',
-    )
+    throw new BrowserError(`Unsupported URL protocol "${parsed.protocol}".`, 'Only http:// and https:// URLs are allowed.')
   }
   return parsed.toString()
 }
 
-function launchArgs(mode: string, profile: string, width: number, height: number, waitMs: number): string[] {
-  const args = [
-    mode,
-    '--disable-gpu',
-    '--hide-scrollbars',
-    '--mute-audio',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-extensions',
-    '--disable-background-networking',
-    '--disable-sync',
-    '--disable-translate',
-    '--disable-dev-shm-usage',
-    `--user-data-dir=${profile}`,
-    `--window-size=${width},${height}`,
-    `--virtual-time-budget=${waitMs}`,
-  ]
-  // Chrome refuses to start as root without this, which is common in containers.
-  if (process.platform === 'linux' && process.getuid?.() === 0) args.push('--no-sandbox')
-  return args
-}
-
-async function withProfile<T>(fn: (profile: string) => Promise<T>): Promise<T> {
-  const profile = await mkdtemp(join(tmpdir(), 'agent-env-browser-'))
+async function probeBrowserCommand(command: string, timeoutMs: number): Promise<string | null> {
+  const [bin, ...prefixArgs] = parseCommandLine(command)
+  if (!bin) return null
   try {
-    return await fn(profile)
-  } finally {
-    await rm(profile, { recursive: true, force: true }).catch(() => {})
+    const res = await execFileAsync(bin, [...prefixArgs, '--version'], {
+      env: hostEnv(),
+      timeout: Math.min(timeoutMs, 5_000),
+      maxBuffer: 256 * 1024,
+    })
+    const version = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim()
+    return version || 'detected'
+  } catch {
+    return null
   }
 }
 
-function failure(info: BrowserInfo, outcome: ExecResult, timeoutMs: number): BrowserError {
-  if (outcome.cancelled) return new BrowserError('The browser was stopped because the call was cancelled.', 'Nothing is left running; open the page again if you still need it.')
-  if (outcome.spawnError) {
-    return new BrowserError(`Could not start "${info.command}": ${outcome.spawnError}.`, BROWSER_HINT)
-  }
-  if (outcome.timedOut) {
-    return new BrowserError(
-      `The browser did not finish within ${timeoutMs} ms.`,
-      'Raise AGENT_ENV_BROWSER_TIMEOUT_MS, or lower wait_ms if the page is simply slow to settle.',
-    )
-  }
-  const detail = firstLine(outcome.stderr, 'no output')
-  return new BrowserError(
-    `The browser exited with ${outcome.code ?? 'a signal'}: ${detail}`,
-    'Try opening the URL in a normal browser. Some pages need a login or block headless clients.',
-  )
-}
+export async function browserInfo(configuredCommand = '', timeoutMs = 10_000): Promise<BrowserInfo> {
+  const candidates = configuredCommand.trim()
+    ? [configuredCommand.trim(), ...CANDIDATE_BROWSERS]
+    : CANDIDATE_BROWSERS
 
-export interface RenderOptions {
-  url: string
-  width?: number
-  height?: number
-  waitMs: number
-  timeoutMs: number
-}
-
-export interface PageRender {
-  html: string
-  stderr: string
-  headless: string
-}
-
-const HEADLESS_MODES = ['--headless=new', '--headless']
-
-export async function renderPage(info: BrowserInfo, options: RenderOptions): Promise<PageRender> {
-  let last: ExecResult | null = null
-  for (const mode of HEADLESS_MODES) {
-    const outcome = await withProfile((profile) =>
-      runExecutable(
-        [
-          ...parseCommandLine(info.command),
-          ...launchArgs(mode, profile, options.width ?? 1280, options.height ?? 900, options.waitMs),
-          '--dump-dom',
-          options.url,
-        ],
-        { timeoutMs: options.timeoutMs, env: hostEnv(), outputCap: 8_000_000 },
-      ),
-    )
-    last = outcome
-    if (outcome.cancelled) throw new OperationCancelled('The browser was stopped when the call was cancelled: its process group is gone and the private profile was removed. Nothing is left running.')
-    if (outcome.spawnError || outcome.timedOut) throw failure(info, outcome, options.timeoutMs)
-    if (outcome.code === 0 && outcome.stdout.trim().length > 0) {
-      return { html: outcome.stdout, stderr: outcome.stderr, headless: mode }
+  for (const candidate of candidates) {
+    const version = await probeBrowserCommand(candidate, timeoutMs)
+    if (version) {
+      return {
+        available: true,
+        command: candidate,
+        version,
+        error: null,
+        hint: null,
+      }
     }
   }
-  throw failure(info, last ?? { argv: [], code: null, stdout: '', stderr: '', timedOut: false, cancelled: false, durationMs: 0, spawnError: null }, options.timeoutMs)
-}
 
-export interface ScreenshotOptions extends RenderOptions {
-  path: string
-}
-
-export async function captureScreenshot(info: BrowserInfo, options: ScreenshotOptions): Promise<{ headless: string; stderr: string }> {
-  let last: ExecResult | null = null
-  for (const mode of HEADLESS_MODES) {
-    const outcome = await withProfile((profile) =>
-      runExecutable(
-        [
-          ...parseCommandLine(info.command),
-          ...launchArgs(mode, profile, options.width ?? 1280, options.height ?? 800, options.waitMs),
-          `--screenshot=${options.path}`,
-          options.url,
-        ],
-        { timeoutMs: options.timeoutMs, env: hostEnv(), outputCap: 2_000_000 },
-      ),
-    )
-    last = outcome
-    if (outcome.cancelled) throw new OperationCancelled('The browser was stopped when the call was cancelled: its process group is gone and the private profile was removed. Nothing is left running.')
-    if (outcome.spawnError || outcome.timedOut) throw failure(info, outcome, options.timeoutMs)
-    if (outcome.code === 0 && (await pathExists(options.path))) return { headless: mode, stderr: outcome.stderr }
+  return {
+    available: false,
+    command: configuredCommand.trim() || '',
+    version: null,
+    error: 'No headless Chromium/Chrome binary was found on this host.',
+    hint: 'Install chromium or set AGENT_ENV_BROWSER to a Chromium-compatible executable path.',
   }
-  throw failure(info, last ?? { argv: [], code: null, stdout: '', stderr: '', timedOut: false, cancelled: false, durationMs: 0, spawnError: null }, options.timeoutMs)
 }
 
-const ENTITIES: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-  copy: '©',
-  reg: '®',
-  trade: '™',
-  mdash: '—',
-  ndash: '–',
-  hellip: '…',
-  laquo: '«',
-  raquo: '»',
-  middot: '·',
+export async function renderPage(
+  info: BrowserInfo,
+  options: { url: string; waitMs?: number; timeoutMs?: number },
+): Promise<{ html: string; headless: string }> {
+  if (!info.available || !info.command) {
+    throw new BrowserError(info.error ?? 'Browser is not available.', info.hint)
+  }
+  const [bin, ...prefixArgs] = parseCommandLine(info.command)
+  if (!bin) throw new BrowserError('Invalid browser command.')
+
+  const headlessFlag = '--headless=new'
+  const args = [
+    ...prefixArgs,
+    headlessFlag,
+    '--disable-gpu',
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    '--virtual-time-budget=' + String(Math.max(500, options.waitMs ?? 1500)),
+    '--dump-dom',
+    options.url,
+  ]
+
+  try {
+    const res = await execFileAsync(bin, args, {
+      env: hostEnv(),
+      timeout: options.timeoutMs ?? 20_000,
+      maxBuffer: 12 * 1024 * 1024,
+    })
+    return { html: String(res.stdout ?? ''), headless: 'new' }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    throw new BrowserError(`Failed to render page: ${msg}`, 'Ensure the target URL is reachable and Chromium can run headless.')
+  }
 }
 
-export function decodeEntities(text: string): string {
-  return text.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, code: string) => {
-    const key = code.toLowerCase()
-    if (key.startsWith('#x')) {
-      const point = Number.parseInt(key.slice(2), 16)
-      return Number.isFinite(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match
-    }
-    if (key.startsWith('#')) {
-      const point = Number.parseInt(key.slice(1), 10)
-      return Number.isFinite(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match
-    }
-    return ENTITIES[key] ?? match
-  })
+export async function captureScreenshot(
+  info: BrowserInfo,
+  options: { url: string; path: string; width: number; height: number; waitMs?: number; timeoutMs?: number },
+): Promise<{ path: string; headless: string }> {
+  if (!info.available || !info.command) {
+    throw new BrowserError(info.error ?? 'Browser is not available.', info.hint)
+  }
+  const [bin, ...prefixArgs] = parseCommandLine(info.command)
+  if (!bin) throw new BrowserError('Invalid browser command.')
+
+  const args = [
+    ...prefixArgs,
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    `--window-size=${options.width},${options.height}`,
+    '--virtual-time-budget=' + String(Math.max(500, options.waitMs ?? 1500)),
+    `--screenshot=${options.path}`,
+    options.url,
+  ]
+
+  try {
+    await execFileAsync(bin, args, {
+      env: hostEnv(),
+      timeout: options.timeoutMs ?? 20_000,
+      maxBuffer: 4 * 1024 * 1024,
+    })
+    return { path: options.path, headless: 'new' }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    throw new BrowserError(`Failed to capture screenshot: ${msg}`)
+  }
 }
 
 export function extractTitle(html: string): string | null {
-  const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)
-  if (!match?.[1]) return null
-  const title = decodeEntities(match[1]).replace(/\s+/g, ' ').trim()
-  return title || null
+  const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+  if (!match) return null
+  return decodeHtmlEntities(match[1] ?? '').replace(/\s+/g, ' ').trim() || null
 }
 
-/** The visible text of a document: scripts, styles, templates and tags removed. */
-export function htmlToText(html: string): string {
-  const cleaned = html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|template|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|section|article|header|footer|main|nav|li|tr|h[1-6]|table|blockquote|pre|form)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&#(\d+);/g, (_m, n) => {
+      const code = Number.parseInt(n, 10)
+      return Number.isFinite(code) ? String.fromCharCode(code) : ''
+    })
+}
 
-  return decodeEntities(cleaned)
-    .split('\n')
-    .map((line) => line.replace(/[ \t\f\v]+/g, ' ').trim())
-    .join('\n')
+export function htmlToText(html: string): string {
+  const stripped = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<\/?(?:p|div|br|li|tr|h[1-6]|section|article|header|footer|main)[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+  return decodeHtmlEntities(stripped)
+    .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
 
-export interface PageLink {
-  text: string
-  href: string
-}
-
-/** Real links only: fragments, javascript:, mailto:, tel: and data: are skipped. */
-export function extractLinks(html: string, baseUrl: string, limit = 100): PageLink[] {
-  const links: PageLink[] = []
-  const pattern = /<a\b[^>]*href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi
-  // Anchors written inside a script or a template are text, not links: an
-  // inline script that injects markup was counted twice before this.
-  const visible = html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|template|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-
-  for (const match of visible.matchAll(pattern)) {
-    const raw = (match[1] ?? match[2] ?? match[3] ?? '').trim()
-    if (!raw || raw.startsWith('#') || /^(javascript|mailto|tel|data|blob):/i.test(raw)) continue
+export function extractLinks(html: string, baseUrl: string, limit = 40): Array<{ text: string; href: string }> {
+  const out: Array<{ text: string; href: string }> = []
+  const seen = new Set<string>()
+  const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi
+  let match: RegExpExecArray | null
+  while ((match = re.exec(html)) !== null && out.length < limit) {
+    const rawHref = (match[1] ?? '').trim()
+    if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) continue
     let href: string
     try {
-      href = new URL(raw, baseUrl).toString()
+      href = new URL(rawHref, baseUrl).toString()
     } catch {
       continue
     }
-    if (!/^https?:/i.test(href)) continue
-    const text = htmlToText(match[4] ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)
-    links.push({ text, href })
-    if (links.length >= limit) break
+    if (seen.has(href)) continue
+    seen.add(href)
+    const text = htmlToText(match[2] ?? '').slice(0, 120)
+    out.push({ text: text || href, href })
   }
-  return links
+  return out
 }

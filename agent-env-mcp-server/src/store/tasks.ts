@@ -7,7 +7,7 @@ import { withLock } from '../lib/lock.js'
 export const TASK_STATUSES = ['todo', 'doing', 'done', 'dropped'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 
-export interface Task {
+export interface TaskRecord {
   id: string
   title: string
   status: TaskStatus
@@ -26,167 +26,112 @@ export interface TaskCounts {
   open: number
 }
 
-export interface TaskFilter {
-  status?: TaskStatus
-  query?: string
-  agent?: string
-  limit?: number
-}
-
-interface TaskFile {
+interface TasksFileShape {
   version: 1
-  tasks: Task[]
+  tasks: TaskRecord[]
 }
 
-function newId(): string {
-  return `t_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`
-}
-
-function isStatus(value: unknown): value is TaskStatus {
-  return typeof value === 'string' && (TASK_STATUSES as readonly string[]).includes(value)
-}
-
-function normalize(record: unknown): Task | null {
-  if (typeof record !== 'object' || record === null) return null
-  const candidate = record as Partial<Task>
-  if (typeof candidate.id !== 'string' || typeof candidate.title !== 'string' || !candidate.title.trim()) return null
-  const now = new Date(0).toISOString()
-  return {
-    id: candidate.id,
-    title: candidate.title.trim(),
-    status: isStatus(candidate.status) ? candidate.status : 'todo',
-    note: typeof candidate.note === 'string' ? candidate.note : '',
-    agent: typeof candidate.agent === 'string' ? candidate.agent : 'unknown',
-    createdAt: typeof candidate.createdAt === 'string' ? candidate.createdAt : now,
-    updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : now,
-  }
-}
-
-export function countTasks(tasks: Task[]): TaskCounts {
-  const counts: TaskCounts = { total: tasks.length, todo: 0, doing: 0, done: 0, dropped: 0, open: 0 }
-  for (const task of tasks) counts[task.status] += 1
-  counts.open = counts.todo + counts.doing
-  return counts
-}
-
-/**
- * One shared plan for every agent pointed at this environment: a single JSON
- * file, read-merge-written under a lock, so two sessions cannot lose a task.
- */
 export class TaskStore {
   private readonly lockDir: string
 
-  constructor(private readonly file: string) {
-    this.lockDir = join(dirname(file), '.locks')
+  constructor(private readonly filePath: string) {
+    this.lockDir = join(dirname(filePath), '.locks')
   }
 
   async init(): Promise<void> {
-    await ensureDir(dirname(this.file))
+    await ensureDir(dirname(this.filePath))
   }
 
-  private async read(): Promise<Task[]> {
-    const raw = await readTextFile(this.file)
-    if (raw === null) return []
+  private async load(): Promise<TaskRecord[]> {
+    const raw = await readTextFile(this.filePath)
+    if (!raw) return []
     try {
-      const parsed: unknown = JSON.parse(raw)
-      const records = Array.isArray(parsed)
-        ? parsed
-        : Array.isArray((parsed as Partial<TaskFile>)?.tasks)
-          ? (parsed as TaskFile).tasks
-          : []
-      return records
-        .map((record) => normalize(record))
-        .filter((task): task is Task => task !== null)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+      const parsed = JSON.parse(raw) as Partial<TasksFileShape>
+      return Array.isArray(parsed.tasks) ? parsed.tasks : []
     } catch {
       return []
     }
   }
 
-  private async write(tasks: Task[]): Promise<void> {
-    const payload: TaskFile = { version: 1, tasks }
-    await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
+  private async persist(tasks: TaskRecord[]): Promise<void> {
+    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tasks }, null, 2))
   }
 
-  async list(filter: TaskFilter = {}): Promise<Task[]> {
-    await this.init()
-    const needle = filter.query?.trim().toLowerCase() ?? ''
-    const matched = (await this.read()).filter((task) => {
-      if (filter.status && task.status !== filter.status) return false
-      if (filter.agent && task.agent !== filter.agent) return false
-      if (needle && !`${task.title}\n${task.note}`.toLowerCase().includes(needle)) return false
-      return true
-    })
-    return matched.slice(0, filter.limit ?? 200)
-  }
-
-  async counts(): Promise<TaskCounts> {
-    await this.init()
-    return countTasks(await this.read())
-  }
-
-  async get(id: string): Promise<Task | null> {
-    const needle = id.trim()
-    if (!needle) return null
-    const tasks = await this.read()
-    return tasks.find((task) => task.id === needle) ?? null
-  }
-
-  async add(input: { title: string; note?: string; status?: TaskStatus; agent: string }): Promise<Task> {
-    await this.init()
+  async add(input: {
+    title: string
+    note?: string
+    status?: TaskStatus
+    agent?: string
+  }): Promise<TaskRecord> {
     const title = input.title.trim()
-    if (!title) throw new Error('A task needs a title.')
+    if (!title) throw new Error('Task title is required.')
     return withLock(this.lockDir, 'tasks', async () => {
-      const tasks = await this.read()
+      const tasks = await this.load()
       const now = new Date().toISOString()
-      const task: Task = {
-        id: newId(),
+      const record: TaskRecord = {
+        id: `tsk_${randomBytes(5).toString('hex')}`,
         title,
         status: input.status ?? 'todo',
-        note: input.note?.trim() ?? '',
-        agent: input.agent,
+        note: (input.note ?? '').trim(),
+        agent: input.agent ?? 'agent',
         createdAt: now,
         updatedAt: now,
       }
-      tasks.push(task)
-      await this.write(tasks)
-      return task
+      tasks.unshift(record)
+      await this.persist(tasks)
+      return record
     })
   }
 
   async update(
     id: string,
-    patch: { title?: string; note?: string; status?: TaskStatus; agent: string },
-  ): Promise<{ task: Task; before: Task } | null> {
-    await this.init()
+    patch: { title?: string; status?: TaskStatus; note?: string; agent?: string },
+  ): Promise<{ task: TaskRecord; before: TaskRecord } | null> {
     return withLock(this.lockDir, 'tasks', async () => {
-      const tasks = await this.read()
-      const index = tasks.findIndex((task) => task.id === id.trim())
-      if (index < 0) return null
-      const before = tasks[index]!
-      const task: Task = {
-        ...before,
-        title: patch.title?.trim() || before.title,
-        note: patch.note === undefined ? before.note : patch.note.trim(),
-        status: patch.status ?? before.status,
-        agent: patch.agent,
-        updatedAt: new Date().toISOString(),
-      }
-      tasks[index] = task
-      await this.write(tasks)
-      return { task, before }
+      const tasks = await this.load()
+      const target = tasks.find((t) => t.id === id)
+      if (!target) return null
+      const before: TaskRecord = { ...target }
+      if (patch.title !== undefined) target.title = patch.title.trim()
+      if (patch.status !== undefined) target.status = patch.status
+      if (patch.note !== undefined) target.note = patch.note.trim()
+      if (patch.agent !== undefined) target.agent = patch.agent
+      target.updatedAt = new Date().toISOString()
+      await this.persist(tasks)
+      return { task: { ...target }, before }
     })
   }
 
-  async remove(id: string): Promise<Task | null> {
-    await this.init()
+  async list(options?: { status?: TaskStatus; limit?: number }): Promise<TaskRecord[]> {
+    const tasks = await this.load()
+    const filtered = options?.status ? tasks.filter((t) => t.status === options.status) : tasks
+    filtered.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    return filtered.slice(0, options?.limit ?? 200)
+  }
+
+  async counts(): Promise<TaskCounts> {
+    const tasks = await this.load()
+    const todo = tasks.filter((t) => t.status === 'todo').length
+    const doing = tasks.filter((t) => t.status === 'doing').length
+    const done = tasks.filter((t) => t.status === 'done').length
+    const dropped = tasks.filter((t) => t.status === 'dropped').length
+    return {
+      total: tasks.length,
+      todo,
+      doing,
+      done,
+      dropped,
+      open: todo + doing,
+    }
+  }
+
+  async remove(id: string): Promise<boolean> {
     return withLock(this.lockDir, 'tasks', async () => {
-      const tasks = await this.read()
-      const index = tasks.findIndex((task) => task.id === id.trim())
-      if (index < 0) return null
-      const [removed] = tasks.splice(index, 1)
-      await this.write(tasks)
-      return removed ?? null
+      const tasks = await this.load()
+      const next = tasks.filter((t) => t.id !== id)
+      if (next.length === tasks.length) return false
+      await this.persist(next)
+      return true
     })
   }
 }

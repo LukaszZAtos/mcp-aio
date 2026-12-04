@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -19,10 +20,48 @@ export interface SkillMeta {
   source: string | null
   /** Link back to the folder or file the import came from. */
   sourceUrl: string | null
+  /** Latest immutable snapshot number (1-based). */
+  versionCount?: number
+  /** Latest version identifier, e.g. "v3". */
+  latestVersion?: string
 }
 
 export interface SkillRecord extends SkillMeta {
   instructions: string
+}
+
+export interface SkillVersionRecord {
+  version: number
+  versionId: string
+  name: string
+  slug: string
+  description: string
+  instructions: string
+  author: string | null
+  reason: string | null
+  reflectionId: string | null
+  contentHash: string
+  chars: number
+  createdAt: string
+}
+
+export interface SkillDiffLine {
+  type: 'context' | 'add' | 'remove'
+  lineNumberOld: number | null
+  lineNumberNew: number | null
+  text: string
+}
+
+export interface SkillDiffResult {
+  slug: string
+  fromVersion: string
+  toVersion: string
+  addedLines: number
+  removedLines: number
+  descriptionChanged: boolean
+  fromDescription: string
+  toDescription: string
+  lines: SkillDiffLine[]
 }
 
 /** Frontmatter as a flat key/value map, plus the body. Shared with the importers. */
@@ -59,22 +98,150 @@ function authorsFrom(value: string | undefined, fallback: string | null): string
   return [...seen]
 }
 
+function hashSkillContent(description: string, instructions: string): string {
+  return createHash('sha256').update(`${description}\n---\n${instructions}`).digest('hex').slice(0, 16)
+}
+
+function computeLineDiff(oldText: string, newText: string): { added: number; removed: number; lines: SkillDiffLine[] } {
+  const a = oldText.split('\n')
+  const b = newText.split('\n')
+  const n = a.length
+  const m = b.length
+  // Bounded Myers/LCS matrix for readable skill diffs (cap at 800 lines for O(N*M) safety)
+  if (n * m > 640_000) {
+    const lines: SkillDiffLine[] = [
+      ...a.slice(0, 200).map((text, idx) => ({ type: 'remove' as const, lineNumberOld: idx + 1, lineNumberNew: null, text })),
+      ...b.slice(0, 200).map((text, idx) => ({ type: 'add' as const, lineNumberOld: null, lineNumberNew: idx + 1, text })),
+    ]
+    return { added: b.length, removed: a.length, lines }
+  }
+  const dp: Uint16Array[] = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1))
+  for (let i = n - 1; i >= 0; i -= 1) {
+    for (let j = m - 1; j >= 0; j -= 1) {
+      dp[i]![j] = a[i] === b[j] ? (dp[i + 1]![j + 1]! + 1) : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!)
+    }
+  }
+  const lines: SkillDiffLine[] = []
+  let i = 0
+  let j = 0
+  let added = 0
+  let removed = 0
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      lines.push({ type: 'context', lineNumberOld: i + 1, lineNumberNew: j + 1, text: a[i]! })
+      i += 1
+      j += 1
+    } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) {
+      lines.push({ type: 'remove', lineNumberOld: i + 1, lineNumberNew: null, text: a[i]! })
+      removed += 1
+      i += 1
+    } else {
+      lines.push({ type: 'add', lineNumberOld: null, lineNumberNew: j + 1, text: b[j]! })
+      added += 1
+      j += 1
+    }
+  }
+  while (i < n) {
+    lines.push({ type: 'remove', lineNumberOld: i + 1, lineNumberNew: null, text: a[i]! })
+    removed += 1
+    i += 1
+  }
+  while (j < m) {
+    lines.push({ type: 'add', lineNumberOld: null, lineNumberNew: j + 1, text: b[j]! })
+    added += 1
+    j += 1
+  }
+  return { added, removed, lines }
+}
+
 /**
  * A skill is a folder with a SKILL.md (YAML frontmatter + instructions) and
- * optional extra files. The frontmatter format matches the common skill layout.
+ * optional extra files. Immutable version snapshots live in .versions/<slug>/
+ * so workspace file listings inside each skill folder stay clean.
  */
 export class SkillStore {
-  constructor(private readonly dir: string) {}
+  private readonly dir: string
+
+  constructor(dir: string) {
+    this.dir = dir
+  }
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
+  }
+
+  private versionsDirFor(slug: string): string {
+    return join(this.dir, '.versions', slug)
+  }
+
+  private async loadVersionFiles(slug: string): Promise<SkillVersionRecord[]> {
+    const vDir = this.versionsDirFor(slug)
+    let names: string[]
+    try {
+      names = await readdir(vDir)
+    } catch {
+      return []
+    }
+    const items: SkillVersionRecord[] = []
+    for (const file of names) {
+      if (!file.endsWith('.json')) continue
+      const raw = await readTextFile(join(vDir, file))
+      if (!raw) continue
+      try {
+        const parsed = JSON.parse(raw) as Partial<SkillVersionRecord>
+        if (typeof parsed.version === 'number' && typeof parsed.versionId === 'string' && typeof parsed.instructions === 'string') {
+          items.push({
+            version: parsed.version,
+            versionId: parsed.versionId,
+            name: parsed.name ?? slug,
+            slug: parsed.slug ?? slug,
+            description: parsed.description ?? '',
+            instructions: parsed.instructions,
+            author: parsed.author ?? null,
+            reason: parsed.reason ?? null,
+            reflectionId: parsed.reflectionId ?? null,
+            contentHash: parsed.contentHash ?? hashSkillContent(parsed.description ?? '', parsed.instructions),
+            chars: parsed.chars ?? parsed.instructions.length,
+            createdAt: parsed.createdAt ?? new Date(0).toISOString(),
+          })
+        }
+      } catch {
+        // Ignore malformed snapshot file
+      }
+    }
+    return items.sort((a, b) => a.version - b.version)
+  }
+
+  private async ensureBaselineSnapshot(record: SkillRecord): Promise<SkillVersionRecord[]> {
+    const existing = await this.loadVersionFiles(record.slug)
+    if (existing.length > 0) return existing
+    const vDir = this.versionsDirFor(record.slug)
+    await ensureDir(vDir)
+    const snap: SkillVersionRecord = {
+      version: 1,
+      versionId: 'v1',
+      name: record.name,
+      slug: record.slug,
+      description: record.description,
+      instructions: record.instructions,
+      author: record.author,
+      reason: record.source ? `Zaimportowano ze źródła ${record.source}` : 'Wersja początkowa',
+      reflectionId: null,
+      contentHash: hashSkillContent(record.description, record.instructions),
+      chars: record.instructions.length,
+      createdAt: record.updatedAt || new Date().toISOString(),
+    }
+    await writeFileAtomic(join(vDir, 'v0001.json'), `${JSON.stringify(snap, null, 2)}\n`)
+    return [snap]
   }
 
   async list(): Promise<SkillMeta[]> {
     await this.init()
     let names: string[]
     try {
-      names = (await readdir(this.dir, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+      names = (await readdir(this.dir, { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+        .map((entry) => entry.name)
     } catch {
       return []
     }
@@ -85,6 +252,8 @@ export class SkillStore {
       const { data } = parseFrontmatter(raw)
       const entries = await walk(join(this.dir, slug), { limit: 200, depth: 4 })
       const author = data.author ? oneLine(data.author) : null
+      const versions = await this.loadVersionFiles(slug)
+      const latest = versions.at(-1)
       skills.push({
         name: data.name || slug,
         slug,
@@ -96,6 +265,8 @@ export class SkillStore {
         authors: authorsFrom(data.authors, author),
         source: data.source ? oneLine(data.source) : null,
         sourceUrl: data.source_url ? oneLine(data.source_url) : null,
+        versionCount: Math.max(1, versions.length),
+        latestVersion: latest?.versionId ?? 'v1',
       })
     }
     return skills.sort((a, b) => a.name.localeCompare(b.name))
@@ -103,25 +274,32 @@ export class SkillStore {
 
   async read(name: string): Promise<SkillRecord | null> {
     const slug = slugify(name, 'skill')
-    const candidates = [join(this.dir, slug, 'SKILL.md'), join(this.dir, name, 'SKILL.md')]
+    const candidates = [
+      { dirSlug: slug, file: join(this.dir, slug, 'SKILL.md') },
+      { dirSlug: name, file: join(this.dir, name, 'SKILL.md') },
+    ]
     for (const candidate of candidates) {
-      const raw = await readTextFile(candidate)
+      const raw = await readTextFile(candidate.file)
       if (raw === null) continue
       const { data, body } = parseFrontmatter(raw)
-      const entries = await walk(join(this.dir, slug), { limit: 200, depth: 4 })
+      const entries = await walk(join(this.dir, candidate.dirSlug), { limit: 200, depth: 4 })
       const author = data.author ? oneLine(data.author) : null
+      const versions = await this.loadVersionFiles(candidate.dirSlug)
+      const latest = versions.at(-1)
       return {
-        name: data.name || slug,
-        slug,
+        name: data.name || candidate.dirSlug,
+        slug: candidate.dirSlug,
         description: data.description || '',
         updatedAt: data.updated || '',
         instructions: body,
         files: entries.filter((entry) => entry.type === 'file').map((entry) => entry.path),
-        dir: join(this.dir, slug),
+        dir: join(this.dir, candidate.dirSlug),
         author,
         authors: authorsFrom(data.authors, author),
         source: data.source ? oneLine(data.source) : null,
         sourceUrl: data.source_url ? oneLine(data.source_url) : null,
+        versionCount: Math.max(1, versions.length),
+        latestVersion: latest?.versionId ?? 'v1',
       }
     }
     return null
@@ -137,7 +315,11 @@ export class SkillStore {
     /** Provenance of an imported skill; kept when an existing skill has one. */
     source?: string | undefined
     sourceUrl?: string | undefined
-  }): Promise<{ created: boolean; record: SkillRecord }> {
+    /** Optional reason / audit note stored with the immutable version snapshot. */
+    reason?: string | undefined
+    /** Optional reflection report id that motivated this skill update. */
+    reflectionId?: string | undefined
+  }): Promise<{ created: boolean; record: SkillRecord; version: SkillVersionRecord }> {
     await this.init()
     const slug = slugify(input.name, 'skill')
     const author = input.author?.trim() || null
@@ -146,15 +328,18 @@ export class SkillStore {
       if (existing && !input.overwrite) {
         throw new Error(`A skill named "${input.name}" already exists. Pass overwrite: true to replace it.`)
       }
+      const priorVersions = existing ? await this.ensureBaselineSnapshot(existing) : await this.loadVersionFiles(slug)
       const dir = join(this.dir, slug)
       const updated = new Date().toISOString()
+      const cleanInstructions = input.instructions.trim()
+      const cleanDescription = oneLine(input.description)
       const authors = authorsFrom(existing?.authors.join(', '), author ?? existing?.author ?? null)
       const source = input.source?.trim() || existing?.source || ''
       const sourceUrl = input.sourceUrl?.trim() || existing?.sourceUrl || ''
       const frontmatter = [
         '---',
         `name: ${oneLine(input.name)}`,
-        `description: ${oneLine(input.description)}`,
+        `description: ${cleanDescription}`,
         `updated: ${updated}`,
         ...(author || existing?.author ? [`author: ${oneLine(author ?? existing?.author ?? '')}`] : []),
         ...(authors.length > 0 ? [`authors: ${authors.map(oneLine).join(', ')}`] : []),
@@ -162,7 +347,7 @@ export class SkillStore {
         ...(sourceUrl ? [`source_url: ${oneLine(sourceUrl)}`] : []),
         '---',
         '',
-        input.instructions.trim(),
+        cleanInstructions,
         '',
       ].join('\n')
       await writeFileAtomic(join(dir, 'SKILL.md'), frontmatter)
@@ -172,16 +357,97 @@ export class SkillStore {
         await writeFileAtomic(resolveInside(dir, relPath), content)
       }
 
+      const nextHash = hashSkillContent(cleanDescription, cleanInstructions)
+      const lastSnap = priorVersions.at(-1)
+      let activeSnap: SkillVersionRecord
+      if (lastSnap && lastSnap.contentHash === nextHash) {
+        activeSnap = lastSnap
+      } else {
+        const nextNum = (lastSnap?.version ?? 0) + 1
+        const versionId = `v${nextNum}`
+        activeSnap = {
+          version: nextNum,
+          versionId,
+          name: oneLine(input.name),
+          slug,
+          description: cleanDescription,
+          instructions: cleanInstructions,
+          author,
+          reason: input.reason?.trim() || (!existing ? 'Utworzenie skilla' : 'Aktualizacja instrukcji'),
+          reflectionId: input.reflectionId?.trim() || null,
+          contentHash: nextHash,
+          chars: cleanInstructions.length,
+          createdAt: updated,
+        }
+        const vDir = this.versionsDirFor(slug)
+        await ensureDir(vDir)
+        const fileName = `v${String(nextNum).padStart(4, '0')}.json`
+        await writeFileAtomic(join(vDir, fileName), `${JSON.stringify(activeSnap, null, 2)}\n`)
+      }
+
       const record = await this.read(input.name)
       if (!record) throw new Error(`Skill "${input.name}" could not be read back after writing.`)
-      return { created: !existing, record }
+      return { created: !existing, record, version: activeSnap }
     })
+  }
+
+  async listVersions(name: string): Promise<SkillVersionRecord[]> {
+    const record = await this.read(name)
+    if (!record) return []
+    const versions = await this.ensureBaselineSnapshot(record)
+    return [...versions].sort((a, b) => b.version - a.version)
+  }
+
+  async getVersion(name: string, versionId: string): Promise<SkillVersionRecord | null> {
+    const versions = await this.listVersions(name)
+    const normalized = versionId.trim().toLowerCase()
+    const asNum = Number.parseInt(normalized.replace(/^v/, ''), 10)
+    return (
+      versions.find(
+        (v) => v.versionId.toLowerCase() === normalized || (Number.isFinite(asNum) && v.version === asNum),
+      ) ?? null
+    )
+  }
+
+  async diffVersions(name: string, fromVersionId: string, toVersionId: string): Promise<SkillDiffResult | null> {
+    const fromSnap = await this.getVersion(name, fromVersionId)
+    const toSnap = await this.getVersion(name, toVersionId)
+    if (!fromSnap || !toSnap) return null
+    const diff = computeLineDiff(fromSnap.instructions, toSnap.instructions)
+    return {
+      slug: fromSnap.slug,
+      fromVersion: fromSnap.versionId,
+      toVersion: toSnap.versionId,
+      addedLines: diff.added,
+      removedLines: diff.removed,
+      descriptionChanged: fromSnap.description !== toSnap.description,
+      fromDescription: fromSnap.description,
+      toDescription: toSnap.description,
+      lines: diff.lines,
+    }
+  }
+
+  async rollback(name: string, targetVersionId: string, author?: string): Promise<{ record: SkillRecord; version: SkillVersionRecord }> {
+    const current = await this.read(name)
+    if (!current) throw new Error(`No skill named "${name}".`)
+    const target = await this.getVersion(name, targetVersionId)
+    if (!target) throw new Error(`Version "${targetVersionId}" does not exist for skill "${name}".`)
+    const saved = await this.save({
+      name: current.name,
+      description: target.description,
+      instructions: target.instructions,
+      overwrite: true,
+      author: author ?? 'operator-rollback',
+      reason: `Przywrócenie wersji ${target.versionId}`,
+    })
+    return { record: saved.record, version: saved.version }
   }
 
   async delete(name: string): Promise<boolean> {
     const record = await this.read(name)
     if (!record) return false
     await removeTree(record.dir)
+    await removeTree(this.versionsDirFor(record.slug))
     return true
   }
 

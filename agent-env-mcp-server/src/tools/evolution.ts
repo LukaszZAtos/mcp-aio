@@ -1,0 +1,428 @@
+import type { McpServer } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+import type { AgentContext } from '../lib/context.js'
+import { describeError, fail, okJson } from '../lib/result.js'
+import type { EvalStore } from '../store/evals.js'
+import type { GraphEntityKind, GraphRelation, GraphStore } from '../store/graph.js'
+import type { MemoryStore } from '../store/memory.js'
+import type { PolicyStore } from '../store/policies.js'
+import type { ReflectionStore } from '../store/reflections.js'
+import type { SkillStore } from '../store/skills.js'
+import type { TraceStore } from '../store/traces.js'
+
+const ENTITY_KINDS = ['memory', 'skill', 'task', 'trace', 'session', 'handover', 'reflection', 'eval', 'run'] as const
+const RELATIONS = [
+  'derived_from_trace',
+  'validates_skill',
+  'improves_skill',
+  'relates_to',
+  'blocks_task',
+  'produced_by_run',
+  'evidences_finding',
+  'authored_in_session',
+] as const
+
+export function registerEvolutionTools(
+  server: McpServer,
+  deps: {
+    skills: SkillStore
+    memory: MemoryStore
+    traces: TraceStore
+    graph: GraphStore
+    policies: PolicyStore
+    reflections: ReflectionStore
+    evals: EvalStore
+  },
+  context: AgentContext,
+): void {
+  const { skills, memory, traces, graph, policies, reflections, evals } = deps
+
+  // 1. Skill Versioning & Diff / Rollback
+  server.registerTool(
+    'skill_versions',
+    {
+      title: 'List immutable versions of a skill',
+      description: 'Return version snapshots (v1, v2, ...) recorded whenever a skill was created or updated, with author, reason, character count, and content hash.',
+      inputSchema: z.object({
+        name: z.string().min(1).max(120).describe('Skill name or slug'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const versions = await skills.listVersions(args.name)
+        if (versions.length === 0) return fail(`No skill named "${args.name}".`, 'Run skill_list to inspect existing skills.')
+        return okJson({ name: args.name, count: versions.length, versions })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'skill_diff',
+    {
+      title: 'Compare two versions of a skill',
+      description: 'Compute a line-by-line diff between two skill versions (e.g. "v1" and "v2") to inspect added and removed instructions.',
+      inputSchema: z.object({
+        name: z.string().min(1).max(120),
+        fromVersion: z.string().min(1).max(20).describe('Older version id, e.g. "v1"'),
+        toVersion: z.string().min(1).max(20).describe('Newer version id, e.g. "v2"'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const diff = await skills.diffVersions(args.name, args.fromVersion, args.toVersion)
+        if (!diff) return fail(`Could not compare ${args.fromVersion} and ${args.toVersion} for "${args.name}".`, 'Call skill_versions first.')
+        return okJson(diff)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'skill_rollback',
+    {
+      title: 'Restore a previous version of a skill',
+      description: 'Roll a skill back to a known-good snapshot (creates a new version entry recording the rollback for auditability).',
+      inputSchema: z.object({
+        name: z.string().min(1).max(120),
+        targetVersion: z.string().min(1).max(20).describe('Target version id, e.g. "v1"'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const result = await skills.rollback(args.name, args.targetVersion, context.agent)
+        return okJson({
+          status: 'rolled_back',
+          restoredFrom: args.targetVersion,
+          newVersion: result.version.versionId,
+          skill: {
+            name: result.record.name,
+            slug: result.record.slug,
+            updatedAt: result.record.updatedAt,
+          },
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  // 2. Knowledge & Provenance Graph
+  server.registerTool(
+    'graph_link',
+    {
+      title: 'Create a provenance or knowledge edge between entities',
+      description: 'Connect two entities (memory, skill, task, trace, session, handover, reflection, eval, run) with a typed causal or semantic relationship.',
+      inputSchema: z.object({
+        fromKind: z.enum(ENTITY_KINDS),
+        fromId: z.string().min(1).max(200),
+        toKind: z.enum(ENTITY_KINDS),
+        toId: z.string().min(1).max(200),
+        relation: z.enum(RELATIONS),
+        note: z.string().max(400).optional(),
+        weight: z.number().min(0.1).max(10).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const edge = await graph.addEdge({
+          fromKind: args.fromKind as GraphEntityKind,
+          fromId: args.fromId,
+          toKind: args.toKind as GraphEntityKind,
+          toId: args.toId,
+          relation: args.relation as GraphRelation,
+          note: args.note,
+          weight: args.weight,
+          author: context.agent,
+        })
+        return okJson({ status: 'linked', edge })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'graph_neighbors',
+    {
+      title: 'Traverse connected knowledge and provenance nodes',
+      description: 'Walk up to N hops around an entity in the knowledge graph to inspect linked traces, skills, memories, tasks, and reflections.',
+      inputSchema: z.object({
+        kind: z.enum(ENTITY_KINDS),
+        id: z.string().min(1).max(200),
+        depth: z.number().int().min(1).max(4).default(2),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const result = await graph.neighbors(args.kind as GraphEntityKind, args.id, args.depth)
+        return okJson(result)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  // 3. Post-Session Reflection & Lessons Learned
+  server.registerTool(
+    'reflection_propose',
+    {
+      title: 'Record a structured post-session reflection with trace evidence',
+      description: 'Create a reflection report separating raw trace evidence, factual observations, and root-cause hypotheses, with candidate skill patches or memory rules awaiting operator approval.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(120).optional().describe('Defaults to current session'),
+        title: z.string().min(3).max(200),
+        severity: z.enum(['low', 'medium', 'high', 'critical']).default('medium'),
+        confidence: z.enum(['low', 'medium', 'high']).default('medium'),
+        observations: z.array(z.string().min(2).max(500)).min(1).max(15),
+        rootCauseHypothesis: z.string().min(5).max(2000),
+        traceIds: z.array(z.string().min(1).max(80)).max(25).default([]),
+        proposals: z
+          .array(
+            z.object({
+              kind: z.enum(['skill_patch', 'memory_rule']),
+              targetName: z.string().min(1).max(120),
+              title: z.string().min(2).max(160),
+              rationale: z.string().min(5).max(1000),
+              proposedContent: z.string().min(5).max(100_000),
+              proposedDescription: z.string().max(400).optional(),
+              tags: z.array(z.string().max(40)).max(10).optional(),
+            }),
+          )
+          .max(5)
+          .default([]),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const targetSession = args.sessionId ?? context.sessionId
+        const sessionTraces = await traces.read({ sessionId: targetSession, limit: 300 })
+        const matchedTraces =
+          args.traceIds.length > 0
+            ? sessionTraces.filter((t) => args.traceIds.includes(t.id))
+            : sessionTraces.filter((t) => t.status === 'error').slice(-8)
+
+        const evidence = matchedTraces.map((t) => ({
+          traceId: t.id,
+          tool: t.tool ?? t.kind,
+          ts: t.ts,
+          status: t.status,
+          rawExcerpt: t.error ?? t.args ?? 'brak dodatkowego komunikatu',
+          durationMs: t.durationMs ?? null,
+          tokens: t.tokens ?? null,
+        }))
+
+        const report = await reflections.create({
+          sessionId: targetSession,
+          title: args.title,
+          severity: args.severity,
+          confidence: args.confidence,
+          observations: args.observations,
+          rootCauseHypothesis: args.rootCauseHypothesis,
+          evidence,
+          proposals: args.proposals,
+          generatedBy: 'operator',
+        })
+
+        for (const ev of evidence) {
+          await graph.addEdge({
+            fromKind: 'reflection',
+            fromId: report.id,
+            toKind: 'trace',
+            toId: ev.traceId,
+            relation: 'derived_from_trace',
+            author: context.agent,
+          })
+        }
+
+        return okJson({
+          status: 'recorded',
+          verificationStatus: report.verificationStatus,
+          evidenceCount: report.evidence.length,
+          report,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'reflection_list',
+    {
+      title: 'List reflection reports and candidate lessons learned',
+      description: 'Read structured post-session reflection reports, their verification status, trace evidence count, and pending rule proposals.',
+      inputSchema: z.object({
+        sessionId: z.string().max(120).optional(),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const list = await reflections.list(args.sessionId)
+        return okJson({ count: list.length, reports: list })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  // 4. Evaluation Suites & Benchmark History
+  server.registerTool(
+    'eval_suite_save',
+    {
+      title: 'Create or update an agent skill benchmark suite',
+      description: 'Define a repeatable evaluation prompt, allowed tool groups, budget, and deterministic verification assertions for testing skill versions.',
+      inputSchema: z.object({
+        id: z.string().max(80).optional(),
+        name: z.string().min(2).max(120),
+        description: z.string().min(2).max(500),
+        targetSkillSlug: z.string().max(120).optional(),
+        prompt: z.string().min(5).max(10_000),
+        allowedToolGroups: z.array(z.string().max(40)).max(18).optional(),
+        maxSteps: z.number().int().min(1).max(20).optional(),
+        timeoutMs: z.number().int().min(5_000).max(180_000).optional(),
+        assertions: z
+          .array(
+            z.object({
+              kind: z.enum(['tool_called', 'no_tool_errors', 'output_contains', 'output_not_contains', 'file_exists', 'max_tokens']),
+              target: z.string().max(300),
+              description: z.string().min(2).max(300),
+            }),
+          )
+          .min(1)
+          .max(15),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const suite = await evals.saveSuite(args)
+        if (suite.targetSkillSlug) {
+          await graph.addEdge({
+            fromKind: 'eval',
+            fromId: suite.id,
+            toKind: 'skill',
+            toId: suite.targetSkillSlug,
+            relation: 'validates_skill',
+            author: context.agent,
+          })
+        }
+        return okJson({ status: 'saved', suite })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'eval_suite_list',
+    {
+      title: 'List evaluation suites and recent benchmark runs',
+      description: 'Inspect configured skill evaluation suites and historical pass/token metrics across versions.',
+      inputSchema: z.object({
+        skillSlug: z.string().max(120).optional(),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const [suites, results] = await Promise.all([
+          evals.listSuites(args.skillSlug),
+          evals.listResults({ skillSlug: args.skillSlug, limit: 40 }),
+        ])
+        return okJson({ suiteCount: suites.length, suites, recentResults: results })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  // 5. Approval Gates & Risk Policies
+  server.registerTool(
+    'policy_status',
+    {
+      title: 'Inspect active security policies and pending approvals',
+      description: 'List tool execution risk policies and any pending or decided human-in-the-loop approval requests.',
+      inputSchema: z.object({
+        status: z.enum(['pending', 'approved', 'rejected', 'expired']).optional(),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const [rules, approvals] = await Promise.all([
+          policies.listRules(),
+          policies.listApprovals({ status: args.status }),
+        ])
+        return okJson({ rules, approvalsCount: approvals.length, approvals: approvals.slice(0, 50) })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  // 6. Consolidated Knowledge Context Lookup
+  server.registerTool(
+    'knowledge_context',
+    {
+      title: 'Retrieve cross-store context for a topic (memories, skills, reflections, graph)',
+      description: 'Search memories, matching skills, verified reflections, and connected graph edges in a single low-token call before starting complex work.',
+      inputSchema: z.object({
+        query: z.string().min(1).max(300),
+        limit: z.number().int().min(1).max(20).default(6),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const needle = args.query.trim().toLowerCase()
+        const [memHits, allSkills, allReflections, edges] = await Promise.all([
+          memory.search({ query: args.query, limit: args.limit, offset: 0 }),
+          skills.list(),
+          reflections.list(),
+          graph.listEdges(),
+        ])
+        const matchedSkills = allSkills
+          .filter((s) => s.name.toLowerCase().includes(needle) || s.description.toLowerCase().includes(needle))
+          .slice(0, args.limit)
+        const matchedReflections = allReflections
+          .filter(
+            (r) =>
+              r.title.toLowerCase().includes(needle) ||
+              r.rootCauseHypothesis.toLowerCase().includes(needle) ||
+              r.observations.some((o) => o.toLowerCase().includes(needle)),
+          )
+          .slice(0, args.limit)
+        const relatedEdges = edges
+          .filter((e) => e.fromId.toLowerCase().includes(needle) || e.toId.toLowerCase().includes(needle) || (e.note ?? '').toLowerCase().includes(needle))
+          .slice(0, args.limit * 2)
+
+        return okJson({
+          query: args.query,
+          memories: memHits.hits,
+          skills: matchedSkills.map((s) => ({ name: s.name, slug: s.slug, latestVersion: s.latestVersion, description: s.description })),
+          reflections: matchedReflections.map((r) => ({
+            id: r.id,
+            title: r.title,
+            severity: r.severity,
+            verificationStatus: r.verificationStatus,
+            evidenceCount: r.evidence.length,
+          })),
+          graphEdges: relatedEdges,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+}

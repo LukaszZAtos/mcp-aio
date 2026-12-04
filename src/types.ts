@@ -1,0 +1,1145 @@
+export type NavSection =
+  | 'overview'
+  | 'inference'
+  | 'workflows'
+  | 'prompts'
+  | 'mcp-catalog'
+  | 'dojo'
+  | 'batches'
+  | 'approvals'
+  | 'git'
+  | 'database'
+  | 'automations'
+  | 'skills'
+  | 'reflections'
+  | 'health'
+  | 'graph'
+  | 'workspace'
+  | 'cloudflare'
+  | 'access'
+
+export interface AuthStatusResponse {
+  configured: boolean
+  envTokenConfigured: boolean
+  claimedAt: string | null
+  geminiConfigured: boolean
+  aiConfigured?: boolean
+}
+
+export interface SessionInfo {
+  sessionToken: string
+  role: 'admin' | 'agent'
+  label: string
+  scopes: string[]
+}
+
+export type AgentRunStatus =
+  | 'queued'
+  | 'running'
+  | 'awaiting_approval'
+  | 'cancelling'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+  | 'timed_out'
+
+export interface AgentRunStep {
+  index: number
+  ts: string
+  kind: 'thought' | 'tool_call' | 'approval_wait' | 'tool_result' | 'final_answer' | 'error' | 'system'
+  title: string
+  tool?: string
+  argsSummary?: string
+  outputExcerpt?: string
+  truncated?: boolean
+  durationMs?: number
+  tokens?: number
+  traceId?: string
+  approvalId?: string
+}
+
+export interface AgentRunRecord {
+  id: string
+  idempotencyKey: string | null
+  sessionId: string
+  title: string
+  prompt: string
+  skillSlug: string | null
+  skillVersion: string | null
+  evalSuiteId: string | null
+  providerId?: string | null
+  model?: string | null
+  allowedToolGroups: string[]
+  status: AgentRunStatus
+  maxSteps: number
+  maxDurationMs: number
+  maxTokenBudget: number
+  stepsUsed: number
+  tokensUsed: number
+  pendingApprovalId: string | null
+  finalOutput: string | null
+  errorReason: string | null
+  budgetExceeded: 'steps' | 'duration' | 'tokens' | null
+  steps: AgentRunStep[]
+  createdAt: string
+  startedAt: string | null
+  updatedAt: string
+  finishedAt: string | null
+}
+
+export type BatchTaskStatus =
+  | 'pending'
+  | 'running'
+  | 'awaiting_approval'
+  | 'succeeded'
+  | 'failed'
+  | 'blocked'
+  | 'cancelled'
+
+export type BatchStatus =
+  | 'queued'
+  | 'running'
+  | 'succeeded'
+  | 'partial'
+  | 'failed'
+  | 'cancelled'
+
+export type BatchFailurePolicy = 'skip_dependents' | 'fail_fast'
+
+export interface BatchTaskRecord {
+  key: string
+  title: string
+  prompt: string
+  dependsOn: string[]
+  wave: number
+  skillSlug: string | null
+  skillVersion: string | null
+  providerId: string | null
+  model: string | null
+  allowedToolGroups: string[]
+  maxSteps: number
+  maxDurationMs: number
+  maxTokenBudget: number
+  status: BatchTaskStatus
+  runId: string | null
+  stepsUsed: number
+  tokensUsed: number
+  outputExcerpt: string | null
+  error: string | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+export interface BatchRecord {
+  id: string
+  name: string
+  description: string
+  status: BatchStatus
+  concurrency: number
+  failurePolicy: BatchFailurePolicy
+  passUpstreamContext: boolean
+  tasks: BatchTaskRecord[]
+  totalWaves: number
+  totalTokensUsed: number
+  createdBy: string
+  createdAt: string
+  startedAt: string | null
+  updatedAt: string
+  finishedAt: string | null
+}
+
+export interface BatchDetailResponse {
+  batch: BatchRecord
+  runsByTaskKey: Record<string, AgentRunRecord>
+}
+
+export type PolicyAction = 'allow' | 'require_approval' | 'deny'
+export type RiskLevel = 'low' | 'medium' | 'high'
+
+export interface ToolPolicyRule {
+  id: string
+  toolPattern: string
+  riskLevel: RiskLevel
+  action: PolicyAction
+  description: string
+  matchCondition?: 'always' | 'http_mutating' | 'workspace_write' | 'git_mutating'
+  updatedAt: string
+}
+
+export interface ApprovalRequestRecord {
+  id: string
+  runId: string | null
+  sessionId: string
+  agent: string
+  tool: string
+  target: string
+  argsSummary: string
+  paramsHash: string
+  riskLevel: RiskLevel
+  reason: string
+  status: 'pending' | 'approved' | 'rejected' | 'expired'
+  createdAt: string
+  expiresAt: string
+  decidedAt: string | null
+  decidedBy: string | null
+  decisionNote: string | null
+  consumedAt: string | null
+}
+
+export interface SkillMeta {
+  name: string
+  slug: string
+  description: string
+  updatedAt: string
+  files: string[]
+  author: string | null
+  authors: string[]
+  source: string | null
+  sourceUrl: string | null
+  versionCount?: number
+  latestVersion?: string
+}
+
+export interface SkillRecord extends SkillMeta {
+  instructions: string
+}
+
+export interface SkillVersionRecord {
+  version: number
+  versionId: string
+  name: string
+  slug: string
+  description: string
+  instructions: string
+  author: string | null
+  reason: string | null
+  reflectionId: string | null
+  contentHash: string
+  chars: number
+  createdAt: string
+}
+
+export interface SkillDiffLine {
+  type: 'context' | 'add' | 'remove'
+  lineNumberOld: number | null
+  lineNumberNew: number | null
+  text: string
+}
+
+export interface SkillDiffResult {
+  slug: string
+  fromVersion: string
+  toVersion: string
+  addedLines: number
+  removedLines: number
+  descriptionChanged: boolean
+  fromDescription: string
+  toDescription: string
+  lines: SkillDiffLine[]
+}
+
+export type EvalAssertionKind =
+  | 'tool_called'
+  | 'no_tool_errors'
+  | 'output_contains'
+  | 'output_not_contains'
+  | 'file_exists'
+  | 'max_tokens'
+
+export interface EvalAssertion {
+  id: string
+  kind: EvalAssertionKind
+  target: string
+  description: string
+}
+
+export interface EvalSuite {
+  id: string
+  name: string
+  description: string
+  targetSkillSlug: string | null
+  prompt: string
+  allowedToolGroups: string[]
+  maxSteps: number
+  timeoutMs: number
+  assertions: EvalAssertion[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface EvalAssertionOutcome {
+  assertionId: string
+  kind: EvalAssertionKind
+  description: string
+  passed: boolean
+  evidence: string
+}
+
+export interface EvalRunRecord {
+  id: string
+  suiteId: string
+  suiteName: string
+  skillSlug: string | null
+  skillVersion: string | null
+  runId: string
+  sessionId: string
+  passed: boolean
+  passedAssertions: number
+  totalAssertions: number
+  assertionOutcomes: EvalAssertionOutcome[]
+  tokensUsed: number
+  durationMs: number
+  stepsUsed: number
+  createdAt: string
+}
+
+export interface TraceEvent {
+  id: string
+  ts: string
+  sessionId: string
+  agent: string
+  kind: 'session-start' | 'session-end' | 'tool' | 'custom'
+  tool?: string
+  status: 'ok' | 'error'
+  durationMs?: number
+  args?: string
+  error?: string
+  outputChars?: number
+  tokens?: number
+}
+
+export interface TraceAnalysis {
+  generatedAt: string
+  totals: {
+    events: number
+    calls: number
+    errors: number
+    errorRate: number
+    averageMs: number
+    p50Ms: number
+    p95Ms: number
+    maxMs: number
+    tokens: number
+    averageTokens: number
+    errorTokens: number
+  }
+  tools: Array<{
+    tool: string
+    calls: number
+    errors: number
+    errorRate: number
+    p50Ms: number
+    p95Ms: number
+    tokens: number
+    averageTokens: number
+  }>
+  sessions: Array<{
+    sessionId: string
+    agent: string
+    startedAt: string
+    endedAt: string | null
+    calls: number
+    errors: number
+    durationMs: number
+    active: boolean
+    tokens: number
+  }>
+  duplicates: Array<{
+    tool: string
+    args: string
+    count: number
+    tokens: number
+    saving: number
+  }>
+  failures: Array<{
+    tool: string
+    count: number
+    message: string
+    lastAt: string
+  }>
+  insights: string[]
+}
+
+export interface AgentHealthDailyPoint {
+  date: string
+  totalCalls: number
+  okCalls: number
+  errorCount: number
+  successRate: number | null
+  skillUsageCount: number
+  skillBreakdown: Record<string, number>
+  avgLatencyMs: number
+  tokens: number
+}
+
+export interface AgentSkillUsageStat {
+  skill: string
+  count: number
+  successCount: number
+  errorCount: number
+  lastUsedAt: string
+}
+
+export interface AgentErrorCluster {
+  tool: string
+  message: string
+  count: number
+  lastAt: string
+}
+
+export interface AgentHealthProfile {
+  agent: string
+  status: 'healthy' | 'degraded' | 'critical' | 'idle'
+  totalCalls: number
+  okCalls: number
+  errorCount: number
+  successRate: number | null
+  errorRate: number
+  errorsPerDay: number
+  skillUsageTotal: number
+  uniqueSkillsUsed: number
+  avgLatencyMs: number
+  p95LatencyMs: number
+  totalTokens: number
+  sessionsCount: number
+  runsCount: number
+  lastActiveAt: string | null
+  daily: AgentHealthDailyPoint[]
+  skillUsage: AgentSkillUsageStat[]
+  topSkillNames: string[]
+  topErrors: AgentErrorCluster[]
+}
+
+export interface AgentHealthResponse {
+  generatedAt: string
+  days: number
+  selectedAgent: string | null
+  agents: Array<{
+    agent: string
+    status: 'healthy' | 'degraded' | 'critical' | 'idle'
+    totalCalls: number
+    errorCount: number
+    successRate: number | null
+    skillUsageTotal: number
+    lastActiveAt: string | null
+  }>
+  profile: AgentHealthProfile
+}
+
+export interface ReflectionEvidenceItem {
+  traceId: string
+  tool: string
+  ts: string
+  status: 'ok' | 'error'
+  rawExcerpt: string
+  durationMs: number | null
+  tokens: number | null
+}
+
+export interface CandidateRuleProposal {
+  id: string
+  kind: 'skill_patch' | 'memory_rule'
+  targetName: string
+  title: string
+  rationale: string
+  proposedContent: string
+  proposedDescription?: string
+  tags?: string[]
+  status: 'pending' | 'applied' | 'rejected'
+  appliedAt: string | null
+  appliedVersionId: string | null
+}
+
+export interface ReflectionReport {
+  id: string
+  sessionId: string
+  title: string
+  severity: 'low' | 'medium' | 'high' | 'critical'
+  confidence: 'low' | 'medium' | 'high'
+  verificationStatus: 'observation_only' | 'hypothesis' | 'verified_by_eval' | 'applied_to_skill'
+  observations: string[]
+  rootCauseHypothesis: string
+  evidence: ReflectionEvidenceItem[]
+  proposals: CandidateRuleProposal[]
+  generatedBy: 'deterministic-analyzer' | 'gemini-reflection' | 'operator'
+  createdAt: string
+  updatedAt: string
+}
+
+export type GraphEntityKind =
+  | 'memory'
+  | 'skill'
+  | 'task'
+  | 'trace'
+  | 'session'
+  | 'handover'
+  | 'reflection'
+  | 'eval'
+  | 'run'
+
+export type GraphRelation =
+  | 'derived_from_trace'
+  | 'validates_skill'
+  | 'improves_skill'
+  | 'relates_to'
+  | 'blocks_task'
+  | 'produced_by_run'
+  | 'evidences_finding'
+  | 'authored_in_session'
+
+export interface KnowledgeNode {
+  ref: string
+  kind: GraphEntityKind
+  id: string
+  label: string
+  subtitle: string
+  updatedAt: string
+  degree: number
+}
+
+export interface KnowledgeEdge {
+  id: string
+  fromKind: GraphEntityKind
+  fromId: string
+  toKind: GraphEntityKind
+  toId: string
+  relation: GraphRelation
+  note: string | null
+  weight: number
+  author: string
+  createdAt: string
+}
+
+export interface GraphSearchNeighbor {
+  ref: string
+  kind: GraphEntityKind
+  id: string
+  label: string
+  relation: GraphRelation
+  direction: 'out' | 'in'
+  note: string | null
+}
+
+export interface GraphFullTextHit {
+  ref: string
+  kind: GraphEntityKind
+  id: string
+  label: string
+  subtitle: string
+  excerpt: string
+  score: number
+  matchedFields: string[]
+  tags: string[]
+  updatedAt: string
+  degree: number
+  neighbors: GraphSearchNeighbor[]
+}
+
+export interface GraphFullTextSearchResponse {
+  query: string
+  terms: string[]
+  total: number
+  countsByKind: Partial<Record<GraphEntityKind, number>>
+  hits: GraphFullTextHit[]
+  matchedEdgeIds: string[]
+  matchedNodes: KnowledgeNode[]
+  lexicalHits: Array<{ key: string; excerpt: string; score: number }>
+  semanticUsed: boolean
+  semanticHits: Array<{ ref: string; kind: string; id: string; title: string; excerpt: string; similarity: number }>
+}
+
+export interface MemoryRecord {
+  key: string
+  value: string
+  tags: string[]
+  author: string | null
+  authors: string[]
+  sessionId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type TaskStatus = 'todo' | 'doing' | 'done' | 'dropped'
+
+export interface TaskRecord {
+  id: string
+  title: string
+  status: TaskStatus
+  note: string
+  agent: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface HandoverRecord {
+  id: string
+  sessionId: string
+  agent: string
+  title: string
+  summary: string
+  done: string[]
+  next: string[]
+  blockers: string[]
+  artifacts: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface WorkspaceWalkEntry {
+  path: string
+  size: number
+  type: 'file' | 'directory'
+}
+
+export interface SourceRecordView {
+  id: string
+  kind: 'github' | 'git' | 'url' | 'skills-sh' | 'mcp'
+  label: string
+  target: string
+  path: string
+  ref: string
+  builtin: boolean
+  lastSyncAt: string | null
+  lastError: string | null
+  cachedCount: number | null
+}
+
+export interface TokenPublicRecord {
+  id: string
+  label: string
+  role: 'admin' | 'agent'
+  scopes: string[]
+  prefix: string
+  createdAt: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+  uses: number
+  revokedAt: string | null
+  expired: boolean
+  active: boolean
+}
+
+export interface SecretMetaRecord {
+  name: string
+  description: string
+  length: number
+  author: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface HostedAppsResponse {
+  engine: {
+    available: boolean
+    binary?: string
+    serverVersion?: string
+    clientVersion?: string
+    error?: string
+    hint?: string
+  }
+  apps: Array<{
+    name: string
+    mode: 'container' | 'compose'
+    status: string
+    url: string | null
+    image: string
+    container: string | null
+    project: string | null
+    updatedAt: string
+    lastError: string | null
+  }>
+}
+
+export interface OverviewResponse {
+  caller: { role: 'admin' | 'agent'; label: string; scopes: string[] }
+  geminiConfigured: boolean
+  aiConfigured?: boolean
+  activeInferenceProvider?: {
+    id: string
+    name: string
+    apiFormat: 'gemini' | 'openai-compatible' | 'anthropic'
+    defaultModel: string
+    configured: boolean
+  } | null
+  toolGroups: Array<{ group: string; tools: string[] }>
+  totalTools: number
+  endpoints: {
+    mcpHttpUrl: string
+    stdioSnippet: string
+  }
+  counts: {
+    memories: number
+    skills: number
+    tasks: { total: number; todo: number; doing: number; done: number; dropped: number; open: number }
+    traces: { events: number; sessions: number; lastAt: string | null; errors: number }
+    handovers: number
+    runs: number
+    activeRuns: number
+    pendingApprovals: number
+    reflections: number
+    evalSuites: number
+    evalPassRate: number | null
+    graphEdges: number
+    sources: number
+    secrets: number
+    tokens: number
+    dockerAvailable: boolean
+  }
+  recentRuns: AgentRunRecord[]
+  pendingApprovals: ApprovalRequestRecord[]
+  openTasks: TaskRecord[]
+  recentReflections: ReflectionReport[]
+}
+
+export type CloudflareCredentialSource = 'env' | 'secret_store' | 'missing'
+
+export interface CloudflareStatusView {
+  configured: boolean
+  tokenConfigured: boolean
+  accountConfigured: boolean
+  tokenSource: CloudflareCredentialSource
+  accountSource: CloudflareCredentialSource
+  verified: boolean
+  verificationError: string | null
+  projectsCount: number | null
+  localDeploymentsCount: number
+}
+
+export interface CloudflareProjectSummary {
+  id: string
+  name: string
+  subdomain: string | null
+  productionUrl: string | null
+  productionBranch: string
+  domains: string[]
+  createdOn: string | null
+  latestDeploymentUrl: string | null
+  latestDeploymentStatus: string | null
+  latestDeploymentCreatedAt: string | null
+}
+
+export interface CloudflareDeploymentSummary {
+  id: string
+  shortId: string
+  projectName: string
+  environment: 'production' | 'preview'
+  url: string | null
+  aliases: string[]
+  branch: string | null
+  commitMessage: string | null
+  status: string
+  createdOn: string | null
+  modifiedOn: string | null
+  localRecordId: string | null
+  buildRan: boolean
+}
+
+export interface PagesLocalDeploymentRecord {
+  id: string
+  cloudflareId: string | null
+  projectName: string
+  branch: string | null
+  environment: 'production' | 'preview'
+  url: string | null
+  productionUrl: string | null
+  sourceScope: 'workspace' | 'sandbox'
+  sourcePath: string
+  outputPath: string
+  buildRan: boolean
+  buildScript: string | null
+  buildLogs: string
+  filesUploaded: number
+  totalBytes: number
+  status: 'succeeded' | 'failed'
+  error: string | null
+  author: string
+  createdAt: string
+}
+
+export interface CloudflareDeploymentLogsView {
+  projectName: string
+  deploymentId: string
+  total: number
+  lines: Array<{ ts: string; line: string }>
+  localBuildLogs: string | null
+  localRecord: PagesLocalDeploymentRecord | null
+}
+
+export interface CatalogToolItem {
+  name: string
+  title: string
+  description: string
+  inputSchema?: Record<string, unknown>
+  annotations?: Record<string, unknown> | null
+  policy?: { action: PolicyAction; riskLevel: RiskLevel }
+}
+
+export interface BridgedToolMeta {
+  name: string
+  description: string
+  inputSchema?: Record<string, unknown>
+}
+
+export interface BridgedServerRecord {
+  id: string
+  name: string
+  transport: 'streamable-http' | 'sse' | 'stdio'
+  url: string | null
+  command: string | null
+  args: string[]
+  secretName: string | null
+  authHeaderName: string
+  authPrefix: string
+  envVarName: string | null
+  enabled: boolean
+  tools: BridgedToolMeta[]
+  lastSyncAt: string | null
+  lastError: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface GitFileStatus {
+  path: string
+  indexStatus: string
+  worktreeStatus: string
+}
+
+export interface GitStatusView {
+  isRepo: boolean
+  branch: string | null
+  upstream: string | null
+  ahead: number
+  behind: number
+  clean: boolean
+  staged: GitFileStatus[]
+  unstaged: GitFileStatus[]
+  untracked: string[]
+}
+
+export interface GitBranchEntry {
+  name: string
+  current: boolean
+  commit: string
+  subject: string
+}
+
+export interface GitCommitEntry {
+  hash: string
+  shortHash: string
+  authorName: string
+  authorEmail: string
+  date: string
+  subject: string
+}
+
+export interface SqliteDatabaseSummary {
+  name: string
+  bytes: number
+  updatedAt: string
+  tablesCount: number
+}
+
+export interface SqliteColumnInfo {
+  cid: number
+  name: string
+  type: string
+  notnull: boolean
+  defaultValue: string | null
+  pk: boolean
+}
+
+export interface SqliteTableSchema {
+  name: string
+  type: 'table' | 'view'
+  sql: string
+  rowCount: number | null
+  columns: SqliteColumnInfo[]
+}
+
+export interface SqliteSchemaView {
+  database: string
+  bytes: number
+  tables: SqliteTableSchema[]
+  indexes: Array<{ name: string; tableName: string; sql: string }>
+}
+
+export interface SqliteQueryResult {
+  database: string
+  columns: string[]
+  rows: Record<string, unknown>[]
+  rowCount: number
+  truncated: boolean
+  durationMs: number
+}
+
+export interface CronJobRecord {
+  id: string
+  name: string
+  intervalMinutes: number
+  cronExpr: string | null
+  actionType: 'agent_run' | 'mcp_tool'
+  prompt: string | null
+  toolName: string | null
+  toolArgs: Record<string, unknown>
+  allowedToolGroups: string[]
+  enabled: boolean
+  lastRunAt: string | null
+  nextRunAt: string | null
+  lastStatus: 'idle' | 'running' | 'ok' | 'error'
+  lastOutput: string | null
+  runCount: number
+  author: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface WebhookRecord {
+  id: string
+  slug: string
+  name: string
+  actionType: 'agent_run' | 'mcp_tool'
+  promptTemplate: string | null
+  toolName: string | null
+  toolArgs: Record<string, unknown>
+  allowedToolGroups: string[]
+  secretPrefix: string
+  enabled: boolean
+  triggerCount: number
+  lastTriggeredAt: string | null
+  lastStatus: 'idle' | 'ok' | 'error'
+  lastError: string | null
+  author: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AutomationExecutionRecord {
+  id: string
+  sourceType: 'cron' | 'webhook'
+  sourceId: string
+  sourceName: string
+  actionType: 'agent_run' | 'mcp_tool'
+  status: 'ok' | 'error'
+  runId: string | null
+  summary: string
+  durationMs: number
+  createdAt: string
+}
+
+export interface BrowserSessionSummary {
+  id: string
+  url: string
+  title: string
+  width: number
+  height: number
+  createdAt: string
+  lastActivityAt: string
+}
+
+export interface BrowserInspectResult {
+  sessionId: string
+  url: string
+  title: string
+  text: string
+  truncated: boolean
+  interactiveElements: Array<{
+    tag: string
+    type: string | null
+    text: string
+    name: string | null
+    id: string | null
+    href: string | null
+    selector: string
+  }>
+}
+
+export type InferenceApiFormat = 'gemini' | 'openai-compatible' | 'anthropic'
+
+export interface InferenceProviderPreset {
+  presetId: string
+  name: string
+  apiFormat: InferenceApiFormat
+  baseUrl: string
+  defaultModel: string
+  suggestedModels: string[]
+  defaultEnvVar: string
+  defaultSecretName: string
+  description: string
+  docsHint: string
+}
+
+export interface InferenceProviderView {
+  id: string
+  presetId: string | null
+  name: string
+  apiFormat: InferenceApiFormat
+  baseUrl: string
+  defaultModel: string
+  models: string[]
+  secretName: string | null
+  envVarName: string | null
+  extraHeaders: Record<string, string>
+  enabled: boolean
+  builtin: boolean
+  configured: boolean
+  credentialSource: 'env' | 'secret_store' | 'missing'
+  isDefault: boolean
+  lastTestedAt: string | null
+  lastTestOk: boolean | null
+  lastTestError: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface InferenceProvidersResponse {
+  providers: InferenceProviderView[]
+  defaultProviderId: string
+  anyConfigured: boolean
+  presets: InferenceProviderPreset[]
+  availableSecrets: string[]
+}
+
+export interface InferenceTestResult {
+  ok: boolean
+  providerId: string
+  providerName: string
+  model: string
+  latencyMs: number
+  replyExcerpt: string | null
+  discoveredModelsCount: number | null
+  error: string | null
+}
+
+export interface RagCollectionSummary {
+  name: string
+  documentsCount: number
+  chunksCount: number
+  totalChars: number
+  updatedAt: string
+}
+
+export interface RagDocumentRecord {
+  id: string
+  collection: string
+  title: string
+  sourcePath: string | null
+  tags: string[]
+  contentHash: string
+  chunkCount: number
+  charCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface RagSearchHit {
+  score: number
+  docId: string
+  collection: string
+  title: string
+  sourcePath: string | null
+  chunkIndex: number
+  startLine: number
+  endLine: number
+  excerpt: string
+  tags: string[]
+}
+
+export type WorkflowStepKind = 'mcp_tool' | 'ai_prompt' | 'agent_run'
+
+export interface WorkflowStepDefinition {
+  id: string
+  title: string
+  kind: WorkflowStepKind
+  toolName?: string | null
+  toolArgs?: Record<string, unknown>
+  prompt?: string | null
+  systemPrompt?: string | null
+  providerId?: string | null
+  model?: string | null
+  allowedToolGroups?: string[]
+  continueOnError?: boolean
+}
+
+export interface WorkflowDefinition {
+  id: string
+  name: string
+  description: string
+  tags: string[]
+  steps: WorkflowStepDefinition[]
+  author: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface WorkflowStepOutcome {
+  stepId: string
+  title: string
+  kind: WorkflowStepKind
+  status: 'ok' | 'error' | 'skipped'
+  output: string
+  error: string | null
+  durationMs: number
+  providerId?: string | null
+  model?: string | null
+  runId?: string | null
+}
+
+export interface WorkflowRunRecord {
+  id: string
+  workflowId: string
+  workflowName: string
+  status: 'running' | 'succeeded' | 'failed'
+  inputs: Record<string, string>
+  stepResults: WorkflowStepOutcome[]
+  triggeredBy: string
+  startedAt: string
+  finishedAt: string | null
+  durationMs: number
+}
+
+export interface PromptArgumentSpec {
+  name: string
+  description: string
+  required: boolean
+  defaultValue?: string
+}
+
+export interface PromptTemplateRecord {
+  slug: string
+  title: string
+  description: string
+  category: string
+  template: string
+  arguments: PromptArgumentSpec[]
+  builtin: boolean
+  author: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface McpResourceCatalogItem {
+  uri: string
+  title: string
+  mimeType: string
+  group: string
+}
+
+export interface ManagedProcessSummary {
+  id: string
+  name: string
+  command: string
+  workdir: 'sandbox' | 'workspace'
+  cwd: string
+  pid: number | null
+  status: 'running' | 'exited' | 'stopped' | 'error'
+  exitCode: number | null
+  signal: string | null
+  startedAt: string
+  endedAt: string | null
+  logLinesCount: number
+}
+
+
+
+
