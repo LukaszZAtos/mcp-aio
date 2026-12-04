@@ -1,0 +1,285 @@
+import type { SkillRecord } from '../store/skills.js'
+
+const VECTOR_DIM = 256
+
+/**
+ * Bilingual (PL/EN) domain concept clusters so intent queries like
+ * "schema rollback safety sql tables" or "bezpieczny audyt repozytorium"
+ * map into shared semantic dimensions even without exact keyword overlap.
+ */
+const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
+  security_audit: [
+    'security', 'audit', 'bezpieczen', 'audyt', 'secret', 'sekret', 'token', 'auth', 'policy',
+    'polityk', 'guard', 'straznik', 'safe', 'bezpieczn', 'permission', 'uprawnien', 'redact',
+    'vulnerability', 'podatnosc', 'approval', 'zgod', 'compliance', 'review',
+  ],
+  database_sql: [
+    'sql', 'sqlite', 'database', 'baza', 'danych', 'table', 'tabel', 'schema', 'schemat',
+    'migration', 'migracj', 'rollback', 'cofniec', 'query', 'zapytan', 'index', 'indeks',
+    'postgres', 'transaction', 'transakcj', 'backup', 'kopia',
+  ],
+  frontend_ui: [
+    'frontend', 'ui', 'ux', 'react', 'css', 'tailwind', 'a11y', 'accessibility', 'dostepnosc',
+    'component', 'komponent', 'layout', 'uklad', 'chart', 'wykres', 'd3', 'svg', 'browser',
+    'przegladark', 'dom', 'screenshot', 'zrzut', 'aria', 'contrast', 'kontrast', 'responsive',
+  ],
+  git_repo: [
+    'git', 'repo', 'repository', 'repozytorium', 'branch', 'galaz', 'commit', 'diff', 'merge',
+    'pull', 'push', 'pr', 'codebase', 'kod', 'source', 'zrodlo', 'changelog', 'release', 'wydan',
+  ],
+  testing_eval: [
+    'test', 'eval', 'benchmark', 'assert', 'asercj', 'verify', 'weryfikacj', 'qa', 'regression',
+    'regresj', 'coverage', 'pokryc', 'lint', 'typecheck', 'ci', 'pipeline', 'check', 'sprawdz',
+  ],
+  performance_profiling: [
+    'profile', 'profiler', 'optimiz', 'optymaliz', 'perf', 'wydajnosc', 'latency', 'opoznien',
+    'token', 'cost', 'koszt', 'cache', 'dedup', 'duplikat', 'redundant', 'nadmiar', 'bottleneck',
+    'waskie', 'gardlo', 'retry', 'ponowien', 'loop', 'petl', 'refactor', 'refaktoryz',
+  ],
+  memory_knowledge: [
+    'memory', 'pamiec', 'graph', 'graf', 'knowledge', 'wiedz', 'note', 'notatk', 'fact', 'fakt',
+    'handover', 'przekazan', 'summary', 'podsumowan', 'context', 'kontekst', 'rag', 'document',
+    'dokument', 'search', 'szukaj', 'wyszuk', 'semantic', 'semantyczn', 'vector', 'wektor',
+  ],
+  deploy_ops: [
+    'deploy', 'wdrozen', 'cloudflare', 'pages', 'worker', 'app', 'aplikacj', 'server', 'serwer',
+    'process', 'proces', 'cron', 'webhook', 'automat', 'schedule', 'harmonogram', 'monitor',
+    'health', 'zdrow', 'uptime', 'incident', 'incydent', 'log', 'trace', 'slad',
+  ],
+  web_http: [
+    'http', 'api', 'rest', 'endpoint', 'fetch', 'scrape', 'web', 'url', 'request', 'zadani',
+    'integration', 'integracj', 'mcp', 'bridge', 'most', 'client', 'klient', 'proxy',
+  ],
+}
+
+const CONCEPT_LABEL_PL: Record<string, string> = {
+  security_audit: 'bezpieczeństwo i audyt',
+  database_sql: 'bazy danych i migracje SQL',
+  frontend_ui: 'interfejs UI i dostępność',
+  git_repo: 'repozytorium i Git',
+  testing_eval: 'testy i ewaluacja',
+  performance_profiling: 'wydajność i optymalizacja',
+  memory_knowledge: 'pamięć i graf wiedzy',
+  deploy_ops: 'wdrożenia i operacje',
+  web_http: 'API, HTTP i integracje',
+}
+
+function normalizePolish(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/g, 'l')
+    .replace(/[^a-z0-9_\-/\s]/g, ' ')
+}
+
+function tokenize(input: string): string[] {
+  return normalizePolish(input)
+    .split(/[\s/_-]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2)
+}
+
+function fnv1aHash(str: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < str.length; i += 1) {
+    hash ^= str.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+function addFeature(vec: Float64Array, feature: string, weight: number): void {
+  const h1 = fnv1aHash(feature)
+  const h2 = fnv1aHash(`${feature}#sign`)
+  const idx = h1 % VECTOR_DIM
+  const sign = (h2 & 1) === 0 ? 1 : -1
+  vec[idx] += sign * weight
+}
+
+export function extractConcepts(text: string): string[] {
+  const tokens = tokenize(text)
+  const found = new Set<string>()
+  for (const [concept, stems] of Object.entries(INTENT_CONCEPT_CLUSTERS)) {
+    for (const tok of tokens) {
+      if (stems.some((stem) => tok.startsWith(stem) || (stem.length >= 4 && tok.includes(stem)))) {
+        found.add(concept)
+        break
+      }
+    }
+  }
+  return [...found]
+}
+
+export function buildLocalSemanticVector(text: string): number[] {
+  const vec = new Float64Array(VECTOR_DIM)
+  const tokens = tokenize(text)
+  const termCounts = new Map<string, number>()
+
+  for (const tok of tokens) {
+    termCounts.set(tok, (termCounts.get(tok) ?? 0) + 1)
+  }
+
+  // 1. Sublinear TF word features + stemmed prefixes + character 3-grams
+  for (const [tok, count] of termCounts.entries()) {
+    const tf = 1 + Math.log(count)
+    addFeature(vec, `w:${tok}`, tf * 1.4)
+    if (tok.length >= 4) {
+      addFeature(vec, `p4:${tok.slice(0, 4)}`, tf * 0.9)
+    }
+    if (tok.length >= 5) {
+      addFeature(vec, `p5:${tok.slice(0, 5)}`, tf * 0.7)
+    }
+    const padded = `_${tok}_`
+    for (let i = 0; i <= padded.length - 3; i += 1) {
+      addFeature(vec, `g3:${padded.slice(i, i + 3)}`, tf * 0.25)
+    }
+  }
+
+  // 2. Word bigrams for multi-word intent phrases
+  for (let i = 0; i < tokens.length - 1; i += 1) {
+    addFeature(vec, `bi:${tokens[i]}_${tokens[i + 1]}`, 1.1)
+  }
+
+  // 3. Semantic intent concept clusters (heavily weighted so conceptual synonyms align)
+  for (const [concept, stems] of Object.entries(INTENT_CONCEPT_CLUSTERS)) {
+    let matches = 0
+    for (const tok of tokens) {
+      if (stems.some((stem) => tok.startsWith(stem) || (stem.length >= 4 && tok.includes(stem)))) {
+        matches += 1
+      }
+    }
+    if (matches > 0) {
+      const weight = 2.4 * (1 + Math.log(matches))
+      addFeature(vec, `concept:${concept}:a`, weight)
+      addFeature(vec, `concept:${concept}:b`, weight * 0.85)
+    }
+  }
+
+  // L2 normalize
+  let normSq = 0
+  for (let i = 0; i < VECTOR_DIM; i += 1) {
+    normSq += vec[i] * vec[i]
+  }
+  const norm = Math.sqrt(normSq)
+  if (norm === 0) return Array.from(vec)
+  const out = new Array<number>(VECTOR_DIM)
+  for (let i = 0; i < VECTOR_DIM; i += 1) {
+    out[i] = vec[i] / norm
+  }
+  return out
+}
+
+export function cosineSimilarity(a: number[], b: number[]): number {
+  const len = Math.min(a.length, b.length)
+  if (len === 0) return 0
+  let dot = 0
+  let na = 0
+  let nb = 0
+  for (let i = 0; i < len; i += 1) {
+    dot += a[i] * b[i]
+    na += a[i] * a[i]
+    nb += b[i] * b[i]
+  }
+  const denom = Math.sqrt(na) * Math.sqrt(nb)
+  if (denom === 0) return 0
+  return Math.max(0, Math.min(1, dot / denom))
+}
+
+export interface LocalSkillMatch {
+  skill: SkillRecord
+  similarity: number
+  similarityPct: number
+  matchedConcepts: string[]
+  matchedTerms: string[]
+  excerpt: string
+}
+
+export function buildSkillDocumentText(skill: SkillRecord): string {
+  return [
+    skill.name,
+    skill.name,
+    skill.slug.replace(/-/g, ' '),
+    skill.description,
+    skill.description,
+    skill.instructions.slice(0, 4000),
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+export function buildSkillMatchReason(
+  query: string,
+  skill: SkillRecord,
+): { matchedConcepts: string[]; matchedTerms: string[]; excerpt: string } {
+  const queryTerms = new Set(tokenize(query))
+  const skillText = buildSkillDocumentText(skill)
+  const skillTerms = new Set(tokenize(skillText))
+
+  const matchedTerms = [...queryTerms].filter(
+    (qt) => skillTerms.has(qt) || (qt.length >= 4 && [...skillTerms].some((st) => st.startsWith(qt.slice(0, 4)))),
+  )
+
+  const qConcepts = new Set(extractConcepts(query))
+  const sConcepts = extractConcepts(skillText)
+  const sharedConcepts = sConcepts
+    .filter((c) => qConcepts.has(c))
+    .map((c) => CONCEPT_LABEL_PL[c] ?? c)
+
+  // Pick most relevant non-empty line from instructions or description
+  const lines = skill.instructions
+    .split('\n')
+    .map((l) => l.replace(/^#+\s*/, '').trim())
+    .filter((l) => l.length > 15)
+  let bestLine = skill.description || lines[0] || ''
+  let bestOverlap = -1
+  for (const line of lines.slice(0, 40)) {
+    const lineTokens = tokenize(line)
+    let overlap = 0
+    for (const lt of lineTokens) {
+      if (queryTerms.has(lt)) overlap += 2
+      else if (lt.length >= 4 && [...queryTerms].some((qt) => qt.startsWith(lt.slice(0, 4)))) overlap += 1
+    }
+    if (overlap > bestOverlap) {
+      bestOverlap = overlap
+      bestLine = line
+    }
+  }
+
+  return {
+    matchedConcepts: sharedConcepts.slice(0, 4),
+    matchedTerms: matchedTerms.slice(0, 6),
+    excerpt: bestLine.slice(0, 220),
+  }
+}
+
+export function searchSkillsLocalVector(
+  skills: SkillRecord[],
+  query: string,
+  limit = 8,
+  minSimilarity = 0.04,
+): LocalSkillMatch[] {
+  const trimmed = query.trim()
+  if (!trimmed || skills.length === 0) return []
+
+  const qVec = buildLocalSemanticVector(trimmed)
+  const scored: LocalSkillMatch[] = []
+
+  for (const skill of skills) {
+    const docText = buildSkillDocumentText(skill)
+    const sVec = buildLocalSemanticVector(docText)
+    const similarity = cosineSimilarity(qVec, sVec)
+    if (similarity < minSimilarity) continue
+    const reason = buildSkillMatchReason(trimmed, skill)
+    scored.push({
+      skill,
+      similarity: Number(similarity.toFixed(4)),
+      similarityPct: Math.round(similarity * 100),
+      matchedConcepts: reason.matchedConcepts,
+      matchedTerms: reason.matchedTerms,
+      excerpt: reason.excerpt,
+    })
+  }
+
+  return scored.sort((a, b) => b.similarity - a.similarity).slice(0, Math.max(1, Math.min(limit, 30)))
+}

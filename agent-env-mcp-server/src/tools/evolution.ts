@@ -2,13 +2,16 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { AgentContext } from '../lib/context.js'
+import { analyzeAgentExecutionPatterns } from '../lib/profiler.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { searchSkillsLocalVector } from '../lib/skill-vectors.js'
 import type { EvalStore } from '../store/evals.js'
 import type { GraphEntityKind, GraphRelation, GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { PolicyStore } from '../store/policies.js'
 import type { ReflectionStore } from '../store/reflections.js'
-import type { SkillStore } from '../store/skills.js'
+import type { RunStore } from '../store/runs.js'
+import type { SkillRecord, SkillStore } from '../store/skills.js'
 import type { TraceStore } from '../store/traces.js'
 
 const ENTITY_KINDS = ['memory', 'skill', 'task', 'trace', 'session', 'handover', 'reflection', 'eval', 'run'] as const
@@ -33,10 +36,11 @@ export function registerEvolutionTools(
     policies: PolicyStore
     reflections: ReflectionStore
     evals: EvalStore
+    runs: RunStore
   },
   context: AgentContext,
 ): void {
-  const { skills, memory, traces, graph, policies, reflections, evals } = deps
+  const { skills, memory, traces, graph, policies, reflections, evals, runs } = deps
 
   // 1. Skill Versioning & Diff / Rollback
   server.registerTool(
@@ -425,4 +429,77 @@ export function registerEvolutionTools(
       }
     },
   )
+
+  // 7. Vector Semantic Skill Search (Intent-Based Discovery)
+  server.registerTool(
+    'skill_semantic_search',
+    {
+      title: 'Discover reusable skills by intent using vector cosine similarity',
+      description: 'Find skills whose purpose matches a natural-language task intent even without exact keyword matches, ranked by vector cosine similarity.',
+      inputSchema: z.object({
+        query: z.string().min(2).max(500).describe('Natural language intent or task description'),
+        limit: z.number().int().min(1).max(20).default(6),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const list = await skills.list()
+        const loaded = (await Promise.all(list.map((s) => skills.read(s.slug)))).filter(
+          (r): r is SkillRecord => r !== null,
+        )
+        const hits = searchSkillsLocalVector(loaded, args.query, args.limit, 0.04)
+        return okJson({
+          query: args.query,
+          engine: 'local-vector-cosine',
+          totalSkills: loaded.length,
+          count: hits.length,
+          hits: hits.map((h) => ({
+            slug: h.skill.slug,
+            name: h.skill.name,
+            latestVersion: h.skill.latestVersion ?? 'v1',
+            description: h.skill.description,
+            similarity: h.similarity,
+            similarityPct: h.similarityPct,
+            matchedConcepts: h.matchedConcepts,
+            matchedTerms: h.matchedTerms,
+            excerpt: h.excerpt,
+          })),
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  // 8. Real-Time Agent Execution Profiler
+  server.registerTool(
+    'profiler_analyze',
+    {
+      title: 'Profile agent execution patterns and propose optimizations or skill refactorings',
+      description: 'Inspect recent Dojo runs and execution traces to detect duplicate tool calls, repeated multi-step tool chains, error retry loops, and latency bottlenecks, generating concrete skill extraction or deduplication proposals.',
+      inputSchema: z.object({
+        runId: z.string().max(120).optional().describe('Optional Dojo run id to scope profiling'),
+        sessionId: z.string().max(120).optional().describe('Optional session id to scope profiling'),
+        limitRuns: z.number().int().min(5).max(150).default(60),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const report = await analyzeAgentExecutionPatterns(
+          { traces, runs, skills },
+          {
+            runId: args.runId ?? null,
+            sessionId: args.sessionId ?? null,
+            limitRuns: args.limitRuns,
+          },
+        )
+        return okJson(report)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
 }
+

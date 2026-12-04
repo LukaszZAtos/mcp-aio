@@ -1140,6 +1140,106 @@ export interface ManagedProcessSummary {
   logLinesCount: number
 }
 
+export type ProfilerPatternKind =
+  | 'duplicate_call'
+  | 'repeated_sequence'
+  | 'retry_loop'
+  | 'latency_bottleneck'
+
+export type ProfilerSeverity = 'low' | 'medium' | 'high'
+
+export interface ProfilerPattern {
+  id: string
+  kind: ProfilerPatternKind
+  severity: ProfilerSeverity
+  title: string
+  description: string
+  occurrences: number
+  wastedTokens: number
+  wastedDurationMs: number
+  tools: string[]
+  affectedRunIds: string[]
+  affectedSessionIds: string[]
+  evidenceSample: string
+}
+
+export type ProfilerSuggestionKind =
+  | 'extract_skill'
+  | 'refactor_skill'
+  | 'cache_memory_rule'
+  | 'retry_guard'
+
+export interface ProfilerSuggestion {
+  id: string
+  kind: ProfilerSuggestionKind
+  impact: ProfilerSeverity
+  title: string
+  rationale: string
+  estimatedTokenSavings: number
+  targetName: string
+  proposedDescription: string
+  proposedContent: string
+  sourcePatternId: string
+  alreadyExists: boolean
+}
+
+export interface ProfilerRunOption {
+  id: string
+  sessionId: string
+  title: string
+  status: string
+  skillSlug: string | null
+  stepsUsed: number
+  tokensUsed: number
+  createdAt: string
+}
+
+export interface AgentProfilerReport {
+  generatedAt: string
+  scope: {
+    runId: string | null
+    sessionId: string | null
+  }
+  summary: {
+    runsAnalyzed: number
+    sessionsAnalyzed: number
+    totalToolCalls: number
+    redundantCalls: number
+    wastedTokens: number
+    wastedDurationMs: number
+    efficiencyScore: number | null
+    repeatedSequencesCount: number
+    retryLoopsCount: number
+    activeRunsCount: number
+  }
+  patterns: ProfilerPattern[]
+  suggestions: ProfilerSuggestion[]
+  recentRuns: ProfilerRunOption[]
+}
+
+export interface SkillSemanticHit {
+  slug: string
+  name: string
+  description: string
+  latestVersion: string
+  updatedAt: string
+  similarity: number
+  similarityPct: number
+  matchedConcepts: string[]
+  matchedTerms: string[]
+  excerpt: string
+  vectorSource: 'gemini-embedding-2' | 'local-vector-cosine'
+}
+
+export interface SkillSemanticSearchResponse {
+  query: string
+  engine: 'gemini-embedding-2' | 'local-vector-cosine'
+  totalSkills: number
+  indexedSkills: number
+  hits: SkillSemanticHit[]
+}
+
+
 
 
 

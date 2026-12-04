@@ -1,12 +1,17 @@
 import {
+  ArrowUpRight,
   CheckCircle2,
   GitCompare,
   History,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
+  Search,
+  Sparkles,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
@@ -20,6 +25,7 @@ import type {
   SkillDiffResult,
   SkillMeta,
   SkillRecord,
+  SkillSemanticSearchResponse,
   SkillVersionRecord,
 } from '../types'
 
@@ -72,6 +78,12 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
+  // Semantic Vector Search state
+  const [semanticQuery, setSemanticQuery] = useState('')
+  const [semanticSearching, setSemanticSearching] = useState(false)
+  const [reindexingVectors, setReindexingVectors] = useState(false)
+  const [semanticResult, setSemanticResult] = useState<SkillSemanticSearchResponse | null>(null)
+
   const loadSkills = useCallback(async () => {
     try {
       const [sRes, eRes] = await Promise.all([
@@ -89,6 +101,59 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       setLoading(false)
     }
   }, [])
+
+  const runSemanticSearch = useCallback(async (queryText: string) => {
+    const clean = queryText.trim()
+    if (clean.length < 2) {
+      setSemanticResult(null)
+      return
+    }
+    setSemanticSearching(true)
+    setError(null)
+    try {
+      const res = await apiRequest<SkillSemanticSearchResponse>('/api/skills/semantic-search', {
+        method: 'POST',
+        body: { query: clean, limit: 8 },
+      })
+      setSemanticResult(res)
+      if (res.hits[0]) {
+        setSelectedSlug(res.hits[0].slug)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Błąd wyszukiwania semantycznego skilli.')
+    } finally {
+      setSemanticSearching(false)
+    }
+  }, [])
+
+  async function handleSemanticSubmit(e: FormEvent) {
+    e.preventDefault()
+    await runSemanticSearch(semanticQuery)
+  }
+
+  async function handleReindexVectors() {
+    setReindexingVectors(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const res = await apiRequest<{
+        engine: 'gemini-embedding-2' | 'local-vector-cosine'
+        totalSkills: number
+        indexedCount: number
+        failedCount: number
+      }>('/api/skills/reindex-vectors', { method: 'POST' })
+      setFeedback(
+        `Zindeksowano wektory dla ${res.indexedCount}/${res.totalSkills} skilli (silnik: ${res.engine}).`,
+      )
+      if (semanticQuery.trim().length >= 2) {
+        await runSemanticSearch(semanticQuery)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się przeindeksować wektorów skilli.')
+    } finally {
+      setReindexingVectors(false)
+    }
+  }
 
   const loadSkillDetail = useCallback(async (slug: string) => {
     try {
@@ -366,6 +431,168 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         </form>
       )}
 
+      {/* Vector Semantic Search Bar */}
+      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <h2 className="text-sm font-semibold">Wyszukiwanie semantyczne skilli (podobieństwo wektorowe)</h2>
+          </div>
+          <button
+            type="button"
+            disabled={reindexingVectors}
+            onClick={() => void handleReindexVectors()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          >
+            <RefreshCw className={`w-3 h-3 ${reindexingVectors ? 'animate-spin' : ''}`} />
+            {reindexingVectors ? 'Indeksowanie…' : 'Przeindeksuj wektory'}
+          </button>
+        </div>
+
+        <form onSubmit={handleSemanticSubmit} className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={semanticQuery}
+              onChange={(e) => setSemanticQuery(e.target.value)}
+              placeholder='Opisz intencję lub cel agenta, np. "bezpieczny audyt repozytorium i zapis wniosków"…'
+              aria-label="Semantyczne wyszukiwanie skilli po intencji"
+              className="w-full pl-9 pr-8 py-2 text-sm rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-blue-500"
+            />
+            {semanticQuery && (
+              <button
+                type="button"
+                aria-label="Wyczyść wyszukiwanie"
+                onClick={() => {
+                  setSemanticQuery('')
+                  setSemanticResult(null)
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            disabled={semanticSearching || semanticQuery.trim().length < 2}
+            className="px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          >
+            {semanticSearching ? 'Dopasowuję wektory…' : 'Szukaj po intencji'}
+          </button>
+        </form>
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <span>Przykładowe intencje:</span>
+          {[
+            'bezpieczny audyt repozytorium i kontrola kodu',
+            'migracje bazy danych SQL i plan rollbacku',
+            'optymalizacja tokenów i eliminacja powtórzeń narzędzi',
+          ].map((example) => (
+            <button
+              key={example}
+              type="button"
+              onClick={() => {
+                setSemanticQuery(example)
+                void runSemanticSearch(example)
+              }}
+              className="px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+            >
+              {example}
+            </button>
+          ))}
+        </div>
+
+        {semanticResult && (
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <span>
+                Dopasowania: {semanticResult.hits.length} / {semanticResult.totalSkills} skilli · Silnik wektorowy:{' '}
+                <strong className="text-slate-800 dark:text-slate-200">{semanticResult.engine}</strong> ({semanticResult.indexedSkills} zindeksowanych)
+              </span>
+              <button
+                type="button"
+                onClick={() => setSemanticResult(null)}
+                className="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline cursor-pointer font-sans"
+              >
+                Zamknij wyniki
+              </button>
+            </div>
+
+            {semanticResult.hits.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-1">
+                Nie znaleziono skilli o wystarczającym podobieństwie wektorowym dla podanej intencji. Spróbuj opisać zadanie szerszymi pojęciami lub utwórz nowy skill.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
+                {semanticResult.hits.map((hit) => (
+                  <div
+                    key={hit.slug}
+                    className={`p-3 flex flex-wrap items-start justify-between gap-3 transition-colors ${
+                      selectedSlug === hit.slug
+                        ? 'bg-blue-50/60 dark:bg-blue-950/25'
+                        : 'bg-slate-50/40 dark:bg-[#0B0F17]/60'
+                    }`}
+                  >
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSlug(hit.slug)}
+                          className="text-xs font-semibold font-mono text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                        >
+                          {hit.name}
+                        </button>
+                        <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                          {hit.latestVersion}
+                        </span>
+                        <span className="text-[11px] font-mono tabular-nums font-semibold text-blue-600 dark:text-blue-400">
+                          cosine {hit.similarityPct}% ({hit.similarity.toFixed(2)})
+                        </span>
+                      </div>
+                      <div className="w-40 h-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full bg-blue-600 dark:bg-blue-400"
+                          style={{ width: `${Math.max(4, Math.min(100, hit.similarityPct))}%` }}
+                        />
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                        {hit.excerpt || hit.description}
+                      </p>
+                      {(hit.matchedConcepts.length > 0 || hit.matchedTerms.length > 0) && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {hit.matchedConcepts.length > 0 ? `Obszar intencji: ${hit.matchedConcepts.join(', ')}` : ''}
+                          {hit.matchedConcepts.length > 0 && hit.matchedTerms.length > 0 ? ' · ' : ''}
+                          {hit.matchedTerms.length > 0 ? `Sygnały: ${hit.matchedTerms.join(', ')}` : ''}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSlug(hit.slug)}
+                        className="px-2.5 py-1 text-xs font-medium rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Inspekcjonuj
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('dojo')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer"
+                      >
+                        Dojo <ArrowUpRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Master-Detail Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Skills List */}
@@ -385,24 +612,32 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             </div>
           ) : (
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
-              {skills.map((s) => (
-                <button
-                  key={s.slug}
-                  type="button"
-                  onClick={() => setSelectedSlug(s.slug)}
-                  className={`w-full px-4 py-3.5 text-left transition-colors cursor-pointer ${
-                    selectedSlug === s.slug ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold font-mono truncate">{s.name}</span>
-                    <span className="text-[11px] font-mono tabular-nums text-slate-500 shrink-0">
-                      {s.latestVersion ?? 'v1'} · {s.versionCount ?? 1} wer.
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{s.description}</p>
-                </button>
-              ))}
+              {skills.map((s) => {
+                const semHit = semanticResult?.hits.find((h) => h.slug === s.slug)
+                return (
+                  <button
+                    key={s.slug}
+                    type="button"
+                    onClick={() => setSelectedSlug(s.slug)}
+                    className={`w-full px-4 py-3.5 text-left transition-colors cursor-pointer ${
+                      selectedSlug === s.slug ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold font-mono truncate">{s.name}</span>
+                      <span className="text-[11px] font-mono tabular-nums text-slate-500 shrink-0">
+                        {semHit ? (
+                          <span className="text-blue-600 dark:text-blue-400 font-semibold mr-1.5">
+                            {semHit.similarityPct}%
+                          </span>
+                        ) : null}
+                        {s.latestVersion ?? 'v1'} · {s.versionCount ?? 1} wer.
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{s.description}</p>
+                  </button>
+                )
+              })}
             </div>
           )}
         </aside>

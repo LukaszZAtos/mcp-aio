@@ -368,6 +368,7 @@ export function buildMcpServerInstance(
       policies: stores.policies,
       reflections: stores.reflections,
       evals: stores.evals,
+      runs: stores.runs,
     },
     context,
   )

@@ -38,6 +38,7 @@ export interface RealtimeEvent {
     | 'automation_triggered'
     | 'database_updated'
     | 'git_updated'
+    | 'profiler_updated'
     | 'heartbeat'
   ts: string
   payload: Record<string, unknown>

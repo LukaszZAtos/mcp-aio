@@ -39,10 +39,12 @@ import {
   querySemanticEmbeddings,
   ServerEventHub,
 } from './src/server/ai-engine.js'
+import { analyzeAgentExecutionPatterns, applyProfilerSuggestion } from './agent-env-mcp-server/src/lib/profiler.js'
 import { buildAgentHealthReport } from './src/server/agent-health.js'
 import { BatchRunnerManager } from './src/server/batch-runner.js'
 import { buildGraphSnapshot, searchMemoryGraph } from './src/server/graph-search.js'
 import { seedInitialWorkspaceIfEmpty } from './src/server/seed.js'
+import { reindexAllSkillVectors, semanticSearchSkills } from './src/server/skill-semantic.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -847,10 +849,101 @@ export async function createMcpAioApp(
     }
   })
 
-  // --- Skills, Versions, Diffs, Rollback & Evals ---
+  // --- Skills, Versions, Diffs, Rollback, Semantic Vector Search & Evals ---
   app.get('/api/skills', requireScope('memory:read'), async (_req, res) => {
     const skills = await stores.skills.list()
     sendRedactedJson(res, 200, { skills })
+  })
+
+  app.post('/api/skills/semantic-search', requireScope('memory:read'), async (req, res) => {
+    const schema = z.object({
+      query: z.string().trim().min(2, 'Opisz intencję wyszukiwania (min. 2 znaki).').max(600),
+      limit: z.number().int().min(1).max(25).optional(),
+      minSimilarity: z.number().min(0).max(1).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe zapytanie semantyczne.' })
+      return
+    }
+    try {
+      const result = await semanticSearchSkills(stores, parsed.data)
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/skills/reindex-vectors', requireScope('admin'), async (_req, res) => {
+    try {
+      const result = await reindexAllSkillVectors(stores)
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // --- Agent Profiler (Real-Time Redundancy & Skill Refactoring) ---
+  app.get('/api/profiler/report', requireScope('traces:read'), async (req, res) => {
+    const runId = typeof req.query.runId === 'string' && req.query.runId.trim() ? req.query.runId.trim() : null
+    const sessionId = typeof req.query.sessionId === 'string' && req.query.sessionId.trim() ? req.query.sessionId.trim() : null
+    const limitRaw = typeof req.query.limitRuns === 'string' ? Number.parseInt(req.query.limitRuns, 10) : 80
+    const limitRuns = Number.isFinite(limitRaw) ? Math.max(10, Math.min(limitRaw, 200)) : 80
+    try {
+      const report = await analyzeAgentExecutionPatterns(
+        { traces: stores.traces, runs: stores.runs, skills: stores.skills },
+        { runId, sessionId, limitRuns },
+      )
+      sendRedactedJson(res, 200, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/profiler/apply', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      kind: z.enum(['extract_skill', 'refactor_skill', 'cache_memory_rule', 'retry_guard']),
+      targetName: z.string().trim().min(1).max(160),
+      title: z.string().trim().min(2).max(200),
+      rationale: z.string().trim().min(2).max(1200),
+      proposedDescription: z.string().max(400).optional(),
+      proposedContent: z.string().trim().min(5).max(100_000),
+      sourcePatternId: z.string().max(80).optional(),
+      affectedRunIds: z.array(z.string().max(80)).max(20).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowe dane propozycji optymalizacji.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await applyProfilerSuggestion(
+        { skills: stores.skills, memory: stores.memory, graph: stores.graph },
+        parsed.data,
+        caller.label,
+      )
+      if (result.appliedKind === 'skill' && isGeminiConfigured()) {
+        const savedSkill = await stores.skills.read(result.target)
+        if (savedSkill) {
+          void indexEntityEmbedding(stores, {
+            kind: 'skill',
+            id: savedSkill.slug,
+            title: savedSkill.name,
+            excerpt: savedSkill.description,
+            text: `${savedSkill.name}\n${savedSkill.description}\n${savedSkill.instructions}`,
+          }).catch(() => undefined)
+        }
+      }
+      hub.publish('profiler_updated', {
+        appliedKind: result.appliedKind,
+        target: result.target,
+        versionId: result.versionId,
+      })
+      sendRedactedJson(res, result.created ? 201 : 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
   })
 
   app.get('/api/skills/:slug', requireScope('memory:read'), async (req, res) => {

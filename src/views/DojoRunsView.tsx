@@ -1,4 +1,5 @@
 import {
+  Activity,
   AlertCircle,
   ArrowDown,
   Check,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { AgentProfiler } from '../components/AgentProfiler'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   AgentRunRecord,
@@ -49,7 +51,8 @@ const ALL_STATUSES: Array<{ value: 'all' | AgentRunStatus; label: string }> = [
 ]
 
 export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRunsViewProps) {
-  const [mode, setMode] = useState<'runner' | 'toolbench'>('runner')
+  const [mode, setMode] = useState<'runner' | 'profiler' | 'toolbench'>('runner')
+  const [profilerRunId, setProfilerRunId] = useState<string | null>(null)
   const [runs, setRuns] = useState<AgentRunRecord[]>([])
   const [selectedRunId, setSelectedRunId] = useState<string | null>(initialRunId)
   const [selectedDetail, setSelectedDetail] = useState<{
@@ -390,6 +393,21 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
           </button>
           <button
             type="button"
+            onClick={() => {
+              setProfilerRunId(null)
+              setMode('profiler')
+            }}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              mode === 'profiler'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" />
+            Agent Profiler
+          </button>
+          <button
+            type="button"
             onClick={() => setMode('toolbench')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'toolbench'
@@ -431,7 +449,17 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
         </div>
       )}
 
-      {mode === 'toolbench' ? (
+      {mode === 'profiler' ? (
+        <AgentProfiler
+          initialRunId={profilerRunId}
+          refreshSignal={refreshSignal}
+          onSelectRun={(runId) => {
+            setSelectedRunId(runId)
+            setMode('runner')
+          }}
+          onNavigate={onNavigate}
+        />
+      ) : mode === 'toolbench' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleInvokeTool}
@@ -871,7 +899,18 @@ export function DojoRunsView({ initialRunId, refreshSignal, onNavigate }: DojoRu
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfilerRunId(selectedDetail.run.id)
+                          setMode('profiler')
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <Activity className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Profiluj przebieg
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => void loadRunDetail(selectedDetail.run.id)}

@@ -22,8 +22,8 @@ export interface ToolGroupEntry {
 export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'environment', tools: ['env_overview', 'env_check'] },
   { group: 'memory', tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'] },
-  { group: 'skills', tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete'] },
-  { group: 'evolution', tools: ['skill_versions', 'skill_diff', 'skill_rollback', 'reflection_propose', 'reflection_list', 'eval_suite_save', 'eval_suite_list'] },
+  { group: 'skills', tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete', 'skill_semantic_search'] },
+  { group: 'evolution', tools: ['skill_versions', 'skill_diff', 'skill_rollback', 'reflection_propose', 'reflection_list', 'eval_suite_save', 'eval_suite_list', 'profiler_analyze'] },
   { group: 'graph', tools: ['graph_link', 'graph_neighbors', 'knowledge_context'] },
   { group: 'governance', tools: ['policy_status'] },
   { group: 'sources', tools: ['source_list', 'source_add', 'source_remove', 'skill_browse', 'skill_import', 'skill_sync', 'tool_search'] },

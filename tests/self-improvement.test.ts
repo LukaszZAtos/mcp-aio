@@ -2059,6 +2059,251 @@ async function runTests(): Promise<void> {
           batchAiMock.closeAllConnections?.()
           await new Promise<void>((r) => batchAiMock.close(() => r()))
         }
+
+        // 11j. Agent Profiler (Redundancy Detection + Skill Refactoring Apply) & Skill Semantic Vector Search + MCP Tools
+        {
+          // Seed realistic traces with duplicate calls, a repeated 2-step sequence across 2 sessions, and a retry loop
+          const profSessA = 'sess_profiler_alpha'
+          const profSessB = 'sess_profiler_beta'
+          const nowMs = Date.now()
+          const isoAt = (offsetMs: number) => new Date(nowMs + offsetMs).toISOString()
+
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'fs_read',
+            status: 'ok',
+            args: JSON.stringify({ path: 'package.json' }),
+            durationMs: 40,
+            tokens: 210,
+            ts: isoAt(-10_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'fs_read',
+            status: 'ok',
+            args: JSON.stringify({ path: 'package.json' }),
+            durationMs: 45,
+            tokens: 215,
+            ts: isoAt(-9_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'fs_read',
+            status: 'ok',
+            args: JSON.stringify({ path: 'package.json' }),
+            durationMs: 50,
+            tokens: 220,
+            ts: isoAt(-8_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'env_overview',
+            status: 'ok',
+            args: '{}',
+            durationMs: 30,
+            tokens: 140,
+            ts: isoAt(-7_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'memory_set',
+            status: 'ok',
+            args: JSON.stringify({ key: 'audit/a' }),
+            durationMs: 25,
+            tokens: 110,
+            ts: isoAt(-6_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'http_request',
+            status: 'error',
+            args: JSON.stringify({ url: 'https://example.invalid' }),
+            error: 'HTTP 503 Service Unavailable',
+            durationMs: 120,
+            tokens: 180,
+            ts: isoAt(-5_000),
+          })
+          stores.traces.record({
+            sessionId: profSessA,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'http_request',
+            status: 'error',
+            args: JSON.stringify({ url: 'https://example.invalid' }),
+            error: 'HTTP 503 Service Unavailable',
+            durationMs: 130,
+            tokens: 185,
+            ts: isoAt(-4_000),
+          })
+
+          stores.traces.record({
+            sessionId: profSessB,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'env_overview',
+            status: 'ok',
+            args: '{}',
+            durationMs: 35,
+            tokens: 150,
+            ts: isoAt(-3_000),
+          })
+          stores.traces.record({
+            sessionId: profSessB,
+            agent: 'dojo-agent',
+            kind: 'tool',
+            tool: 'memory_set',
+            status: 'ok',
+            args: JSON.stringify({ key: 'audit/b' }),
+            durationMs: 28,
+            tokens: 115,
+            ts: isoAt(-2_000),
+          })
+          await stores.traces.waitForPending()
+
+          const profRes = await fetch(`${base}/api/profiler/report`, { headers: authHeaders })
+          assert.equal(profRes.status, 200)
+          const profBody = (await profRes.json()) as {
+            summary: {
+              redundantCalls: number
+              wastedTokens: number
+              efficiencyScore: number | null
+              repeatedSequencesCount: number
+              retryLoopsCount: number
+            }
+            patterns: Array<{ kind: string; tools: string[] }>
+            suggestions: Array<{
+              kind: string
+              targetName: string
+              title: string
+              rationale: string
+              proposedDescription: string
+              proposedContent: string
+              sourcePatternId: string
+            }>
+          }
+          assert.ok(profBody.summary.redundantCalls >= 2, 'Expected profiler to detect redundant calls')
+          assert.ok(profBody.summary.wastedTokens > 0, 'Expected positive wastedTokens estimate')
+          assert.ok(profBody.summary.efficiencyScore !== null && profBody.summary.efficiencyScore < 100)
+          assert.ok(profBody.patterns.some((p) => p.kind === 'duplicate_call'))
+          assert.ok(profBody.patterns.some((p) => p.kind === 'repeated_sequence'))
+          assert.ok(profBody.patterns.some((p) => p.kind === 'retry_loop'))
+
+          const extractSug = profBody.suggestions.find((s) => s.kind === 'extract_skill')
+          assert.ok(extractSug, 'Expected an extract_skill suggestion for repeated tool sequence')
+
+          const applyProfRes = await fetch(`${base}/api/profiler/apply`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              kind: extractSug.kind,
+              targetName: extractSug.targetName,
+              title: extractSug.title,
+              rationale: extractSug.rationale,
+              proposedDescription: extractSug.proposedDescription,
+              proposedContent: extractSug.proposedContent,
+              sourcePatternId: extractSug.sourcePatternId,
+            }),
+          })
+          assert.equal(applyProfRes.status, 201)
+          const applyProfBody = (await applyProfRes.json()) as {
+            appliedKind: string
+            target: string
+            versionId: string | null
+          }
+          assert.equal(applyProfBody.appliedKind, 'skill')
+          assert.equal(applyProfBody.versionId, 'v1')
+          const savedFromProfiler = await stores.skills.read(applyProfBody.target)
+          assert.ok(savedFromProfiler, 'Expected profiler-extracted skill to be persisted in SkillStore')
+
+          // Save 2 distinct domain skills for Vector Semantic Search test
+          const saveDbSkill = await fetch(`${base}/api/skills`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'database-migration-guard',
+              description: 'Bezpieczne migracje bazy danych SQL z transakcjami i planem rollbacku tabel.',
+              instructions: '# Database Migration Guard\n1. Sprawdź schemat SQL i kopię zapasową tabel.\n2. Przygotuj skrypt rollback przed zmianą kolumn.',
+            }),
+          })
+          assert.equal(saveDbSkill.status, 201)
+
+          const saveUiSkill = await fetch(`${base}/api/skills`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'frontend-a11y-checker',
+              description: 'Kontrola dostępności ARIA, kontrastu kolorów oraz układu komponentów React UI.',
+              instructions: '# Frontend A11y Checker\n1. Sprawdź role ARIA, kontrast WCAG oraz nawigację klawiaturą w przeglądarce.',
+            }),
+          })
+          assert.equal(saveUiSkill.status, 201)
+
+          const reindexRes = await fetch(`${base}/api/skills/reindex-vectors`, {
+            method: 'POST',
+            headers: authHeaders,
+          })
+          assert.equal(reindexRes.status, 200)
+          const reindexBody = (await reindexRes.json()) as { indexedCount: number; totalSkills: number }
+          assert.ok(reindexBody.indexedCount >= 2 && reindexBody.totalSkills >= 2)
+
+          const semRes = await fetch(`${base}/api/skills/semantic-search`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({ query: 'schema rollback safety sql tables', limit: 5 }),
+          })
+          assert.equal(semRes.status, 200)
+          const semBody = (await semRes.json()) as {
+            engine: string
+            hits: Array<{ slug: string; similarity: number; similarityPct: number }>
+          }
+          assert.ok(
+            semBody.engine === 'gemini-embedding-2' || semBody.engine === 'local-vector-cosine',
+            `Unexpected vector engine: ${semBody.engine}`,
+          )
+          assert.ok(semBody.hits.length >= 1, 'Expected at least 1 semantic skill hit')
+          assert.equal(
+            semBody.hits[0]?.slug,
+            'database-migration-guard',
+            `Expected database-migration-guard ranked #1, got ${semBody.hits[0]?.slug}`,
+          )
+          assert.ok((semBody.hits[0]?.similarity ?? 0) > 0)
+
+          // Verify native MCP tools profiler_analyze and skill_semantic_search via /api/tools/invoke
+          const mcpProfRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({ tool: 'profiler_analyze', args: {} }),
+          })
+          assert.equal(mcpProfRes.status, 200)
+          const mcpProfBody = (await mcpProfRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpProfBody.isError, false)
+          assert.ok(mcpProfBody.output.includes('duplicate_call'))
+
+          const mcpSemRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'skill_semantic_search',
+              args: { query: 'aria contrast react component accessibility', limit: 3 },
+            }),
+          })
+          assert.equal(mcpSemRes.status, 200)
+          const mcpSemBody = (await mcpSemRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpSemBody.isError, false)
+          assert.ok(mcpSemBody.output.includes('frontend-a11y-checker'))
+        }
       } finally {
         await stopBackground()
         srv.closeAllConnections?.()
