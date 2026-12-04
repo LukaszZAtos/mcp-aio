@@ -1,6 +1,7 @@
 import {
   Activity,
   Blocks,
+  CalendarClock,
   Clock,
   Compass,
   Cpu,
@@ -20,6 +21,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareText,
   Moon,
   Network,
   Play,
@@ -46,12 +48,14 @@ import type { AuthStatusResponse, DojoRunPrefillDraft, NavSection, OverviewRespo
 import { AccessSecretsView } from './views/AccessSecretsView'
 import { AgentCollaborationView } from './views/AgentCollaborationView'
 import { AgentHealthView } from './views/AgentHealthView'
+import { AgentInteractionLogView } from './views/AgentInteractionLogView'
 import { AgentTimelineDebuggerView } from './views/AgentTimelineDebuggerView'
 import { ApprovalsPoliciesView } from './views/ApprovalsPoliciesView'
 import { AutomationsBrowserView } from './views/AutomationsBrowserView'
 import { BatchRunnerView } from './views/BatchRunnerView'
 import { CloudflarePagesView } from './views/CloudflarePagesView'
 import { DojoRunsView } from './views/DojoRunsView'
+import { DojoSchedulerView } from './views/DojoSchedulerView'
 import { GitControlView } from './views/GitControlView'
 import { GraphMemoryView } from './views/GraphMemoryView'
 import { InferenceProvidersView } from './views/InferenceProvidersView'
@@ -84,8 +88,10 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'prompts', label: 'Prompty i Procesy', icon: FileCode2, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
   { id: 'mcp-catalog', label: 'Katalog i Mostek MCP', icon: Blocks, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
   { id: 'dojo', label: 'Poligon i Runner', icon: Play, primaryActionLabel: 'Timeline Debugger', primaryActionTarget: 'timeline' },
-  { id: 'orchestrator', label: 'Orkiestrator Projektów', icon: Compass, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
-  { id: 'collaboration', label: 'Współpraca Agentów', icon: Users, primaryActionLabel: 'Timeline Debugger', primaryActionTarget: 'timeline' },
+  { id: 'orchestrator', label: 'Orkiestrator Projektów', icon: Compass, primaryActionLabel: 'Harmonogram Dojo', primaryActionTarget: 'dojo-scheduler' },
+  { id: 'collaboration', label: 'Współpraca Agentów', icon: Users, primaryActionLabel: 'Log Interakcji', primaryActionTarget: 'interaction-log' },
+  { id: 'interaction-log', label: 'Log Interakcji Agentów', icon: MessageSquareText, primaryActionLabel: 'Współpraca Agentów', primaryActionTarget: 'collaboration' },
+  { id: 'dojo-scheduler', label: 'Harmonogram Dojo', icon: CalendarClock, primaryActionLabel: 'Orkiestrator Projektów', primaryActionTarget: 'orchestrator' },
   { id: 'timeline', label: 'Timeline Debugger', icon: History, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'batches', label: 'Batch Runner', icon: Layers, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'approvals', label: 'Bramka Zgód', icon: ShieldCheck, primaryActionLabel: 'Poligon AI', primaryActionTarget: 'dojo' },
@@ -465,6 +471,20 @@ export default function App() {
           )}
           {section === 'collaboration' && (
             <AgentCollaborationView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+          )}
+          {section === 'interaction-log' && (
+            <AgentInteractionLogView
+              initialCollaborationId={selectedEntityId}
+              refreshSignal={refreshSignal}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {section === 'dojo-scheduler' && (
+            <DojoSchedulerView
+              initialProjectId={selectedEntityId}
+              refreshSignal={refreshSignal}
+              onNavigate={handleNavigate}
+            />
           )}
           {section === 'timeline' && (
             <AgentTimelineDebuggerView

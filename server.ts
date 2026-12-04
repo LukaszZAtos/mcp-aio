@@ -44,7 +44,6 @@ import {
   applyProfilerSuggestion,
   estimateTaskCost,
 } from './agent-env-mcp-server/src/lib/profiler.js'
-import { CollaborationStore } from './agent-env-mcp-server/src/store/collaborations.js'
 import { buildAgentHealthReport } from './src/server/agent-health.js'
 import { BatchRunnerManager } from './src/server/batch-runner.js'
 import { CollaborationRunnerManager } from './src/server/collab-runner.js'
@@ -58,6 +57,7 @@ import { MemoryFusionStore } from './src/server/memory-fusion.js'
 import { TracePromptOptimizerStore } from './src/server/trace-prompt-optimizer.js'
 import { TrainingSessionStore } from './src/server/training-sessions.js'
 import { GlobalResourceGovernorService } from './src/server/resource-governor.js'
+import { DojoTaskSchedulerService } from './src/server/dojo-scheduler.js'
 import { ALL_AUTO_MILESTONES } from './agent-env-mcp-server/src/store/snapshots.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -112,8 +112,7 @@ export async function createMcpAioApp(
   const hub = new ServerEventHub()
   const runner = new AgentRunnerManager(stores, hub)
   const batchRunner = new BatchRunnerManager(stores, runner, hub)
-  const collabStore = new CollaborationStore(join(stores.config.home, 'collaborations.json'))
-  await collabStore.init()
+  const collabStore = stores.collaborations
   const collabRunner = new CollaborationRunnerManager(stores, collabStore, hub)
   const trainingSessions = new TrainingSessionStore(stores)
   const latencyMonitor = new InferenceLatencyMonitorStore(stores)
@@ -127,6 +126,18 @@ export async function createMcpAioApp(
   runner.setGovernorGuard((runId, sessionId, stepIndex) =>
     resourceGovernor.checkRunExecutionAllowance(runId, sessionId, stepIndex),
   )
+  let activeSseClients = 0
+  const dojoSchedulerService = new DojoTaskSchedulerService(
+    stores,
+    runner,
+    resourceGovernor,
+    hub,
+    () => activeSseClients,
+  )
+  stores.dojoTriggerHook = (taskId, src) => dojoSchedulerService.triggerTaskNow(taskId, src)
+  if (!options?.disableScheduler) {
+    dojoSchedulerService.startBackgroundLoop(15_000)
+  }
 
   const operatorAuthFile = join(stores.config.home, 'operator-auth.json')
   const authLockDir = join(stores.config.home, '.locks')
@@ -384,6 +395,7 @@ export async function createMcpAioApp(
     })
     res.write(`data: ${JSON.stringify({ type: 'connected', ts: new Date().toISOString() })}\n\n`)
 
+    activeSseClients += 1
     const unsubscribe = hub.subscribe((event) => {
       res.write(`data: ${redactText(JSON.stringify(event))}\n\n`)
     })
@@ -392,6 +404,7 @@ export async function createMcpAioApp(
     }, 20_000)
 
     req.on('close', () => {
+      activeSseClients = Math.max(0, activeSseClients - 1)
       clearInterval(heartbeat)
       unsubscribe()
     })
@@ -1171,7 +1184,20 @@ export async function createMcpAioApp(
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const session = await collabStore.enqueueOperatorMessage(req.params.id!, parsed.data.message, caller.label)
+      await stores.interactionLogs.record({
+        collaborationId: session.id,
+        sessionId: session.sessionId,
+        round: session.currentRound || 1,
+        turnIndex: session.turns.at(-1)?.index ?? null,
+        fromAgent: caller.label,
+        toAgent: `${session.agentAlpha.name} & ${session.agentBeta.name}`,
+        speakerRole: 'operator',
+        kind: 'operator_note',
+        content: parsed.data.message,
+        source: 'collab_runner',
+      })
       hub.publish('collab_updated', { collabId: session.id, operatorNote: true })
+      hub.publish('interaction_log_updated', { collaborationId: session.id })
       sendRedactedJson(res, 200, { session })
     } catch (error) {
       sendRedactedJson(res, 404, { error: describeError(error) })
@@ -1182,6 +1208,169 @@ export async function createMcpAioApp(
     try {
       const session = await collabRunner.requestCancel(req.params.id!)
       sendRedactedJson(res, 200, { session })
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
+    }
+  })
+
+  // --- Agent Interaction Log (Multi-Agent Dialogue & Task Partitioning Audit) ---
+  app.get('/api/interaction-logs', requireScope('traces:read'), async (req, res) => {
+    try {
+      const collaborationId =
+        typeof req.query.collaborationId === 'string' && req.query.collaborationId.trim()
+          ? req.query.collaborationId.trim()
+          : undefined
+      const projectId =
+        typeof req.query.projectId === 'string' && req.query.projectId.trim()
+          ? req.query.projectId.trim()
+          : undefined
+      const speaker =
+        typeof req.query.speaker === 'string' && req.query.speaker.trim() ? req.query.speaker.trim() : undefined
+      const kind = typeof req.query.kind === 'string' && req.query.kind.trim() ? req.query.kind.trim() : undefined
+      const search = typeof req.query.q === 'string' && req.query.q.trim() ? req.query.q.trim() : undefined
+      const limitRaw = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 200
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(limitRaw, 500)) : 200
+
+      const result = await stores.interactionLogs.query({
+        collaborations: collabStore,
+        orchestrator: stores.orchestrator,
+        collaborationId,
+        projectId,
+        speaker,
+        kind,
+        search,
+        limit,
+      })
+      sendRedactedJson(res, 200, result)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // --- Dojo Task Scheduler Service (Persistent Cron / Offline Orchestrator Execution) ---
+  app.get('/api/dojo-scheduler/tasks', requireScope('traces:read'), async (req, res) => {
+    try {
+      const projectId =
+        typeof req.query.projectId === 'string' && req.query.projectId.trim()
+          ? req.query.projectId.trim()
+          : undefined
+      const [all, projects, skills, inferenceState] = await Promise.all([
+        stores.dojoScheduler.listAll(projectId),
+        stores.orchestrator.listProjects(),
+        stores.skills.list(),
+        stores.inference.list(),
+      ])
+      sendRedactedJson(res, 200, {
+        tasks: all.tasks,
+        executions: all.executions,
+        schedulerLoopActive: dojoSchedulerService.isLoopActive(),
+        activeUiClients: activeSseClients,
+        orchestratorProjects: projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          status: p.status,
+          workstreams: p.workstreams.map((w) => ({ id: w.id, agentId: w.agentId, agentName: w.agentName })),
+        })),
+        skills: skills.map((s) => ({ slug: s.slug, name: s.name })),
+        providers: inferenceState.providers.map((p) => ({ id: p.id, name: p.name, defaultModel: p.defaultModel })),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/dojo-scheduler/tasks', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().trim().min(2).max(120),
+      description: z.string().max(500).optional().nullable(),
+      cronExpr: z.string().max(60).optional().nullable(),
+      intervalMinutes: z.number().int().min(1).max(10_080).default(30),
+      enabled: z.boolean().default(true),
+      prompt: z.string().trim().min(6).max(8000),
+      skillSlug: z.string().max(120).optional().nullable(),
+      allowedToolGroups: z.array(z.string().max(40)).max(25).optional(),
+      maxSteps: z.number().int().min(2).max(30).default(8),
+      maxTokenBudget: z.number().int().min(1000).max(150_000).default(24_000),
+      providerId: z.string().max(120).optional().nullable(),
+      model: z.string().max(120).optional().nullable(),
+      projectId: z.string().max(80).optional().nullable(),
+      workstreamId: z.string().max(80).optional().nullable(),
+      priority: z.enum(['critical', 'high', 'normal', 'low']).default('normal'),
+      catchUpMissedRuns: z.boolean().default(true),
+      nextRunAtOverride: z.string().optional().nullable(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa definicja harmonogramu Dojo.' })
+      return
+    }
+    try {
+      if (parsed.data.projectId) {
+        const proj = await stores.orchestrator.getProject(parsed.data.projectId)
+        if (!proj) {
+          sendRedactedJson(res, 404, { error: `Nie znaleziono projektu orkiestratora "${parsed.data.projectId}".` })
+          return
+        }
+      }
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const task = await stores.dojoScheduler.createTask({
+        ...parsed.data,
+        registeredByAgent: caller.label,
+      })
+      hub.publish('dojo_schedule_updated', { action: 'task_created', taskId: task.id })
+      sendRedactedJson(res, 201, { task })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.patch('/api/dojo-scheduler/tasks/:id', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      enabled: z.boolean().optional(),
+      cronExpr: z.string().max(60).optional().nullable(),
+      intervalMinutes: z.number().int().min(1).max(10_080).optional(),
+      priority: z.enum(['critical', 'high', 'normal', 'low']).optional(),
+      projectId: z.string().max(80).optional().nullable(),
+      workstreamId: z.string().max(80).optional().nullable(),
+      prompt: z.string().min(6).max(8000).optional(),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa aktualizacja harmonogramu Dojo.' })
+      return
+    }
+    try {
+      const task = await stores.dojoScheduler.updateTask(req.params.id!, parsed.data)
+      hub.publish('dojo_schedule_updated', { action: 'task_updated', taskId: task.id })
+      sendRedactedJson(res, 200, { task })
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/dojo-scheduler/tasks/:id/trigger', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await dojoSchedulerService.triggerTaskNow(req.params.id!, 'manual_ui')
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/dojo-scheduler/tick', requireScope('admin'), async (_req, res) => {
+    try {
+      const outcome = await dojoSchedulerService.tickDueTasks(Date.now(), 'cron_tick')
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.delete('/api/dojo-scheduler/tasks/:id', requireScope('admin'), async (req, res) => {
+    try {
+      const outcome = await stores.dojoScheduler.deleteTask(req.params.id!)
+      hub.publish('dojo_schedule_updated', { action: 'task_deleted', taskId: outcome.id })
+      sendRedactedJson(res, 200, outcome)
     } catch (error) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
@@ -4368,12 +4557,29 @@ export async function createMcpAioApp(
     }
   })
 
+  app.post('/api/orchestrator/projects/:id/trigger-scheduled', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      onlyDue: z.boolean().optional().default(false),
+    })
+    const parsed = schema.safeParse(req.body ?? {})
+    try {
+      const outcome = await dojoSchedulerService.triggerProjectScheduledTasks(req.params.id!, {
+        onlyDue: parsed.success ? parsed.data.onlyDue : false,
+        triggerSource: 'orchestrator_offline',
+      })
+      sendRedactedJson(res, 200, outcome)
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
+    }
+  })
+
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'Nieznany endpoint API.' })
   })
 
   const stopBackground = async () => {
     if (schedulerTimer) clearInterval(schedulerTimer)
+    dojoSchedulerService.stop()
     await Promise.all([
       runner.stopAll(),
       batchRunner.stopAll(),
@@ -4394,6 +4600,7 @@ export async function createMcpAioApp(
     memoryFusionStore,
     tracePromptOptimizer,
     resourceGovernor,
+    dojoSchedulerService,
     hub,
     stopBackground,
   }

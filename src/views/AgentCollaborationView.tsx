@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   History,
   MessageSquarePlus,
+  MessageSquareText,
   Play,
   RefreshCw,
   Send,
@@ -700,6 +701,14 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('interaction-log', activeSession.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                  >
+                    <MessageSquareText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    Log Interakcji ({activeSession.id})
+                  </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('timeline', activeSession.sessionId)}

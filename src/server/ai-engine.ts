@@ -47,6 +47,8 @@ export interface RealtimeEvent {
     | 'memory_fusion_updated'
     | 'prompt_optimizer_updated'
     | 'orchestrator_updated'
+    | 'dojo_schedule_updated'
+    | 'interaction_log_updated'
     | 'heartbeat'
   ts: string
   payload: Record<string, unknown>

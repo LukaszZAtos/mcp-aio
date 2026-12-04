@@ -7,6 +7,8 @@ export type NavSection =
   | 'dojo'
   | 'orchestrator'
   | 'collaboration'
+  | 'interaction-log'
+  | 'dojo-scheduler'
   | 'timeline'
   | 'batches'
   | 'approvals'
@@ -2384,4 +2386,154 @@ export interface GlobalResourceGovernorReport {
   }>
   projects: ProjectResourceGovernorSnapshot[]
 }
+
+export type InteractionLogKind =
+  | 'task_partition'
+  | 'reasoning'
+  | 'handoff'
+  | 'contract_publish'
+  | 'tool_call'
+  | 'tool_result'
+  | 'memory_share'
+  | 'approval_wait'
+  | 'operator_note'
+  | 'synthesis'
+  | 'error'
+
+export interface AgentInteractionEntry {
+  id: string
+  ts: string
+  collaborationId: string | null
+  sessionId: string | null
+  projectId: string | null
+  workstreamId: string | null
+  round: number | null
+  turnIndex: number | null
+  fromAgent: string
+  toAgent: string | null
+  speakerRole: 'alpha' | 'beta' | 'operator' | 'system' | 'orchestrator_agent'
+  kind: InteractionLogKind
+  tool: string | null
+  argsSummary: string | null
+  sharedMemoryKeys: string[]
+  partitionPaths: string[]
+  content: string
+  tokens: number
+  durationMs: number | null
+  source: 'collab_runner' | 'orchestrator' | 'manual_mcp' | 'collab_backfill'
+}
+
+export interface AgentPartitionBreakdown {
+  agent: string
+  turns: number
+  toolCalls: number
+  handoffs: number
+  memoryShares: number
+  errors: number
+  tokens: number
+}
+
+export interface InteractionLogQueryResponse {
+  entries: AgentInteractionEntry[]
+  summary: {
+    totalMatched: number
+    totalTokens: number
+    uniqueCollaborationsCount: number
+    uniqueProjectsCount: number
+    sharedMemoryKeys: string[]
+    partitionPaths: string[]
+    agentBreakdown: AgentPartitionBreakdown[]
+  }
+  collaborations: Array<{
+    id: string
+    sessionId: string
+    title: string
+    status: string
+    agentAlphaName: string
+    agentAlphaRole: string
+    agentBetaName: string
+    agentBetaRole: string
+    currentRound: number
+    maxRounds: number
+    tokensUsed: number
+    maxTokenBudget: number
+    sharedSynthesis: string | null
+    createdAt: string
+  }>
+  projects: Array<{
+    id: string
+    name: string
+    status: string
+  }>
+}
+
+export type DojoScheduleLastStatus =
+  | 'idle'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'skipped_paused'
+  | 'skipped_budget'
+
+export interface DojoScheduledTaskRecord {
+  id: string
+  name: string
+  description: string
+  cronExpr: string | null
+  intervalMinutes: number
+  enabled: boolean
+  prompt: string
+  skillSlug: string | null
+  allowedToolGroups: string[]
+  maxSteps: number
+  maxTokenBudget: number
+  providerId: string | null
+  model: string | null
+  projectId: string | null
+  workstreamId: string | null
+  priority: WorkstreamPriority
+  registeredByAgent: string
+  catchUpMissedRuns: boolean
+  lastRunAt: string | null
+  nextRunAt: string | null
+  lastRunId: string | null
+  lastStatus: DojoScheduleLastStatus
+  lastError: string | null
+  consecutiveFailures: number
+  runCount: number
+  offlineRunCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DojoScheduleExecutionRecord {
+  id: string
+  taskId: string
+  taskName: string
+  projectId: string | null
+  workstreamId: string | null
+  triggerSource: 'cron_tick' | 'orchestrator_offline' | 'manual_ui' | 'mcp_tool'
+  offlineExecution: boolean
+  status: 'started' | 'succeeded' | 'failed' | 'skipped_paused' | 'skipped_budget'
+  runId: string | null
+  summary: string
+  durationMs: number
+  createdAt: string
+}
+
+export interface DojoSchedulerListResponse {
+  tasks: DojoScheduledTaskRecord[]
+  executions: DojoScheduleExecutionRecord[]
+  schedulerLoopActive: boolean
+  activeUiClients: number
+  orchestratorProjects: Array<{
+    id: string
+    name: string
+    status: ProjectMissionStatus
+    workstreams: Array<{ id: string; agentId: string; agentName: string }>
+  }>
+  skills: Array<{ slug: string; name: string }>
+  providers: Array<{ id: string; name: string; defaultModel: string }>
+}
+
 

@@ -154,6 +154,15 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       updatedAt: now,
     },
     {
+      id: 'pol_dojo_scheduler',
+      toolPattern: 'dojo_schedule_create,dojo_schedule_toggle,dojo_schedule_run_now,dojo_schedule_delete',
+      riskLevel: 'medium',
+      action: 'require_approval',
+      description: 'Rejestrowanie, przełączanie, ręczne wyzwalanie i usuwanie cyklicznych zadań tła Dojo wymaga zgody operatora.',
+      matchCondition: 'always',
+      updatedAt: now,
+    },
+    {
       id: 'pol_mcp_bridge',
       toolPattern: 'mcp_bridge_add,mcp_bridge_remove,mcp_bridge_call',
       riskLevel: 'high',

@@ -50,7 +50,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
       'sandbox_destroy',
     ],
   },
-  { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report'] },
+  { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report', 'interaction_log_query'] },
   { group: 'handovers', tools: ['handover_save', 'handover_list', 'handover_read'] },
   { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },
   { group: 'apps', tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'] },
@@ -94,6 +94,16 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
       'orchestrator_handoff',
       'orchestrator_checkpoint_workstream',
       'orchestrator_status',
+    ],
+  },
+  {
+    group: 'dojo_scheduler',
+    tools: [
+      'dojo_schedule_list',
+      'dojo_schedule_create',
+      'dojo_schedule_toggle',
+      'dojo_schedule_run_now',
+      'dojo_schedule_delete',
     ],
   },
 ]

@@ -17,10 +17,13 @@ import { AppStore } from './store/apps.js'
 import { AutomationStore } from './store/automations.js'
 import { McpBridgeService } from './store/bridge.js'
 import { CloudflarePagesStore } from './store/cloudflare.js'
+import { CollaborationStore } from './store/collaborations.js'
+import { DojoScheduleStore } from './store/dojo-scheduler.js'
 import { EvalStore } from './store/evals.js'
 import { GraphStore } from './store/graph.js'
 import { HandoverStore } from './store/handovers.js'
 import { InferenceProviderStore } from './store/inference.js'
+import { InteractionLogStore } from './store/interaction-log.js'
 import { MemoryStore } from './store/memory.js'
 import { OrchestratorStore } from './store/orchestrator.js'
 import { PolicyStore } from './store/policies.js'
@@ -43,6 +46,7 @@ import { registerAutomationTools } from './tools/automations.js'
 import { registerBridgeTools } from './tools/bridge.js'
 import { registerBrowserTools } from './tools/browser.js'
 import { registerCloudflareTools } from './tools/cloudflare.js'
+import { registerDojoSchedulerAndInteractionTools } from './tools/dojo-scheduler.js'
 import { registerEnvTools, TOOL_GROUPS } from './tools/env.js'
 import { registerEvolutionTools } from './tools/evolution.js'
 import { registerGitTools } from './tools/git.js'
@@ -98,6 +102,10 @@ export interface UnifiedStores {
   snapshots: SnapshotStore
   sandboxes: SandboxStore
   orchestrator: OrchestratorStore
+  collaborations: CollaborationStore
+  interactionLogs: InteractionLogStore
+  dojoScheduler: DojoScheduleStore
+  dojoTriggerHook?: (taskId: string, source: 'mcp_tool') => Promise<unknown>
 }
 
 export async function prepareAgentHome(cfg: Config = config): Promise<void> {
@@ -151,6 +159,9 @@ export async function createUnifiedStores(
   const automations = new AutomationStore(cfg.automationsFile)
   const browserSessions = new InteractiveBrowserManager(cfg)
   const orchestrator = new OrchestratorStore(cfg.orchestratorFile ?? join(cfg.home, 'orchestrator.json'))
+  const collaborations = new CollaborationStore(cfg.collaborationsFile ?? join(cfg.home, 'collaborations.json'))
+  const interactionLogs = new InteractionLogStore(cfg.interactionLogsFile ?? join(cfg.home, 'interaction-logs.json'))
+  const dojoScheduler = new DojoScheduleStore(cfg.dojoSchedulesFile ?? join(cfg.home, 'dojo-schedules.json'))
 
   await Promise.all([
     memory.init(),
@@ -178,6 +189,9 @@ export async function createUnifiedStores(
     snapshots.init(),
     sandboxes.init(),
     orchestrator.init(),
+    collaborations.init(),
+    interactionLogs.init(),
+    dojoScheduler.init(),
   ])
 
   return {
@@ -212,6 +226,9 @@ export async function createUnifiedStores(
     snapshots,
     sandboxes,
     orchestrator,
+    collaborations,
+    interactionLogs,
+    dojoScheduler,
   }
 }
 
@@ -385,6 +402,17 @@ export function buildMcpServerInstance(
   registerCloudflareTools(server, stores.pages, stores.traces, stores.graph, context)
   registerBrowserTools(server, stores.config, stores.browserSessions)
   registerOrchestratorTools(server, stores.orchestrator, stores.memory, stores.graph, context)
+  registerDojoSchedulerAndInteractionTools(
+    server,
+    {
+      dojoScheduler: stores.dojoScheduler,
+      interactionLogs: stores.interactionLogs,
+      collaborations: stores.collaborations,
+      orchestrator: stores.orchestrator,
+      onTriggerScheduledTask: stores.dojoTriggerHook,
+    },
+    context,
+  )
   registerEnvTools(
     server,
     stores.config,

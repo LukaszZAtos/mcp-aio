@@ -61,6 +61,9 @@ export interface Config {
   workflowsFile: string
   promptsFile: string
   orchestratorFile?: string
+  collaborationsFile?: string
+  interactionLogsFile?: string
+  dojoSchedulesFile?: string
   browserSessionTtlMs: number
   maxBrowserSessions: number
   cloudflareApiBase: string
@@ -138,6 +141,9 @@ export const config: Config = {
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),
   promptsFile: resolve(process.env.AGENT_ENV_PROMPTS_FILE?.trim() || join(home, 'prompts.json')),
   orchestratorFile: resolve(process.env.AGENT_ENV_ORCHESTRATOR_FILE?.trim() || join(home, 'orchestrator.json')),
+  collaborationsFile: resolve(process.env.AGENT_ENV_COLLABORATIONS_FILE?.trim() || join(home, 'collaborations.json')),
+  interactionLogsFile: resolve(process.env.AGENT_ENV_INTERACTION_LOGS_FILE?.trim() || join(home, 'interaction-logs.json')),
+  dojoSchedulesFile: resolve(process.env.AGENT_ENV_DOJO_SCHEDULES_FILE?.trim() || join(home, 'dojo-schedules.json')),
   browserSessionTtlMs: intEnv('AGENT_ENV_BROWSER_SESSION_TTL_MS', 10 * 60_000),
   maxBrowserSessions: intEnv('AGENT_ENV_MAX_BROWSER_SESSIONS', 4),
   cloudflareApiBase: process.env.CLOUDFLARE_API_BASE?.trim() || 'https://api.cloudflare.com/client/v4',

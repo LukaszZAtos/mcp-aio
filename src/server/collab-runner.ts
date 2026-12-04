@@ -250,7 +250,7 @@ export class CollaborationRunnerManager {
           finalAgentText = turn.text.trim()
           const isResolved = finalAgentText.includes('[COLLAB_RESOLVED]')
           const cleanDisplay = finalAgentText.replace('[COLLAB_RESOLVED]', '').trim()
-          await this.collaborations.appendTurn(collab.id, {
+          const updatedCollab = await this.collaborations.appendTurn(collab.id, {
             round,
             speaker: agent.id,
             speakerName: `${agent.name} (${agent.role})`,
@@ -258,7 +258,22 @@ export class CollaborationRunnerManager {
             content: cleanDisplay,
             tokens: Math.max(1, turn.usageTokens || Math.ceil(cleanDisplay.length / 4)),
           })
+          const turnIdx = updatedCollab.turns.at(-1)?.index ?? null
+          await this.stores.interactionLogs.record({
+            collaborationId: collab.id,
+            sessionId: collab.sessionId,
+            round,
+            turnIndex: turnIdx,
+            fromAgent: `${agent.name} (${agent.role})`,
+            toAgent: `${partner.name} (${partner.role})`,
+            speakerRole: agent.id,
+            kind: isResolved && turn.toolCalls.length === 0 ? 'synthesis' : 'reasoning',
+            content: cleanDisplay,
+            tokens: Math.max(1, turn.usageTokens || Math.ceil(cleanDisplay.length / 4)),
+            source: 'collab_runner',
+          })
           this.hub.publish('collab_updated', { collabId: collab.id, round, speaker: agent.id })
+          this.hub.publish('interaction_log_updated', { collaborationId: collab.id })
         }
 
         if (turn.toolCalls.length === 0) {
@@ -272,14 +287,30 @@ export class CollaborationRunnerManager {
           const rawArgs = { ...call.args }
           delete rawArgs._context
 
-          await this.collaborations.appendTurn(collab.id, {
+          const serializedArgs = JSON.stringify(rawArgs)
+          const callKind = toolName.startsWith('memory_') ? 'memory_share' : 'tool_call'
+          const updatedCallCollab = await this.collaborations.appendTurn(collab.id, {
             round,
             speaker: agent.id,
             speakerName: agent.name,
             kind: 'tool_call',
             content: `Wywołanie narzędzia ${toolName}`,
             tool: toolName,
-            argsSummary: JSON.stringify(rawArgs),
+            argsSummary: serializedArgs,
+          })
+          await this.stores.interactionLogs.record({
+            collaborationId: collab.id,
+            sessionId: collab.sessionId,
+            round,
+            turnIndex: updatedCallCollab.turns.at(-1)?.index ?? null,
+            fromAgent: agent.name,
+            toAgent: partner.name,
+            speakerRole: agent.id,
+            kind: callKind,
+            tool: toolName,
+            argsSummary: serializedArgs,
+            content: `Wywołanie narzędzia ${toolName}`,
+            source: 'collab_runner',
           })
           this.hub.publish('collab_updated', { collabId: collab.id, round, tool: toolName })
 
@@ -294,7 +325,7 @@ export class CollaborationRunnerManager {
           const approvalMatch = /APPROVAL_REQUIRED:(apr_[a-z0-9_]+)/i.exec(textOut)
           if (mcpRes.isError && approvalMatch) {
             const approvalId = approvalMatch[1]!
-            await this.collaborations.appendTurn(collab.id, {
+            const updatedAprCollab = await this.collaborations.appendTurn(collab.id, {
               round,
               speaker: agent.id,
               speakerName: agent.name,
@@ -302,6 +333,19 @@ export class CollaborationRunnerManager {
               content: textOut,
               tool: toolName,
               approvalId,
+            })
+            await this.stores.interactionLogs.record({
+              collaborationId: collab.id,
+              sessionId: collab.sessionId,
+              round,
+              turnIndex: updatedAprCollab.turns.at(-1)?.index ?? null,
+              fromAgent: agent.name,
+              toAgent: 'operator',
+              speakerRole: agent.id,
+              kind: 'approval_wait',
+              tool: toolName,
+              content: textOut,
+              source: 'collab_runner',
             })
             await this.collaborations.updateStatus(collab.id, 'awaiting_approval', {
               pendingApprovalId: approvalId,
@@ -333,7 +377,7 @@ export class CollaborationRunnerManager {
 
           const durMs = Date.now() - t0
           const tokEst = Math.max(1, Math.ceil(textOut.length / 4))
-          await this.collaborations.appendTurn(collab.id, {
+          const updatedResCollab = await this.collaborations.appendTurn(collab.id, {
             round,
             speaker: agent.id,
             speakerName: agent.name,
@@ -343,7 +387,24 @@ export class CollaborationRunnerManager {
             durationMs: durMs,
             tokens: tokEst,
           })
+          await this.stores.interactionLogs.record({
+            collaborationId: collab.id,
+            sessionId: collab.sessionId,
+            round,
+            turnIndex: updatedResCollab.turns.at(-1)?.index ?? null,
+            fromAgent: agent.name,
+            toAgent: partner.name,
+            speakerRole: agent.id,
+            kind: mcpRes.isError ? 'error' : 'tool_result',
+            tool: toolName,
+            argsSummary: serializedArgs,
+            content: textOut.slice(0, 3000),
+            durationMs: durMs,
+            tokens: tokEst,
+            source: 'collab_runner',
+          })
           this.hub.publish('collab_updated', { collabId: collab.id, round })
+          this.hub.publish('interaction_log_updated', { collaborationId: collab.id })
 
           sharedTranscript.push(
             `[${agent.name} -> TOOL ${toolName}(${JSON.stringify(rawArgs).slice(0, 160)})]: ${textOut.slice(0, 900)}`,
@@ -390,6 +451,20 @@ export class CollaborationRunnerManager {
         status: 'ok',
         meta: { collabId, title: initial.title },
       })
+
+      await this.stores.interactionLogs.record({
+        collaborationId: collabId,
+        sessionId: initial.sessionId,
+        round: 0,
+        turnIndex: 0,
+        fromAgent: initial.agentAlpha.name,
+        toAgent: initial.agentBeta.name,
+        speakerRole: 'system',
+        kind: 'task_partition',
+        content: `Podział ról sesji "${initial.title}": ${initial.agentAlpha.name} [${initial.agentAlpha.role}] ⇄ ${initial.agentBeta.name} [${initial.agentBeta.role}]. Budżet: ${initial.maxTokenBudget} tok., max rund: ${initial.maxRounds}.`,
+        source: 'collab_runner',
+      })
+      this.hub.publish('interaction_log_updated', { collaborationId: collabId })
 
       const sharedTranscript: string[] = []
       let finalSynthesis = ''
@@ -439,6 +514,20 @@ export class CollaborationRunnerManager {
         'overwrite',
         { author: `${initial.agentAlpha.name}+${initial.agentBeta.name}`, sessionId: initial.sessionId },
       )
+      await this.stores.interactionLogs.record({
+        collaborationId: collabId,
+        sessionId: initial.sessionId,
+        round: initial.maxRounds,
+        fromAgent: `${initial.agentAlpha.name} & ${initial.agentBeta.name}`,
+        toAgent: 'operator',
+        speakerRole: 'system',
+        kind: 'memory_share',
+        tool: 'memory_set',
+        sharedMemoryKeys: [`collab/${collabId}/synthesis`],
+        content: finalSynthesis || 'Sesja współpracy zakończona.',
+        source: 'collab_runner',
+      })
+      this.hub.publish('interaction_log_updated', { collaborationId: collabId })
 
       await this.stores.graph.addEdge({
         fromKind: 'memory',

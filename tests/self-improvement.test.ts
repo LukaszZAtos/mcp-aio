@@ -4004,6 +4004,327 @@ async function runTests(): Promise<void> {
           assert.ok(Array.isArray(mcpProjSnap.bottlenecks))
           assert.ok(Array.isArray(mcpProjSnap.cycles))
         }
+
+        // 11l-10: Agent Interaction Log (Collaboration ID audit) + Dojo Task Scheduler (Offline Project Orchestrator execution)
+        {
+          // A. Verify Agent Interaction Log aggregates earlier collaboration sessions & allows exact Collaboration ID filtering
+          const collabSessions = await stores.collaborations.list(20)
+          assert.ok(collabSessions.length >= 1, 'Expected at least 1 collaboration session from earlier dual-agent test')
+          const targetCollab = collabSessions[0]!
+
+          const ilogAllRes = await fetch(`${base}/api/interaction-logs`, { headers: authHeaders })
+          assert.equal(ilogAllRes.status, 200)
+          const ilogAll = (await ilogAllRes.json()) as {
+            entries: Array<{ collaborationId: string | null; kind: string; sharedMemoryKeys: string[] }>
+            summary: { totalMatched: number }
+          }
+          assert.ok(ilogAll.summary.totalMatched >= 2)
+
+          const ilogFilteredRes = await fetch(
+            `${base}/api/interaction-logs?collaborationId=${encodeURIComponent(targetCollab.id)}`,
+            { headers: authHeaders },
+          )
+          assert.equal(ilogFilteredRes.status, 200)
+          const ilogFiltered = (await ilogFilteredRes.json()) as {
+            entries: Array<{
+              collaborationId: string | null
+              fromAgent: string
+              kind: string
+              sharedMemoryKeys: string[]
+            }>
+            summary: {
+              totalMatched: number
+              sharedMemoryKeys: string[]
+              agentBreakdown: Array<{ agent: string; turns: number; toolCalls: number }>
+            }
+          }
+          assert.ok(ilogFiltered.entries.length >= 3, 'Expected multiple multi-agent dialogue/tool turns')
+          assert.ok(
+            ilogFiltered.entries.every((e) => e.collaborationId === targetCollab.id),
+            'Every returned entry must match filtered Collaboration ID',
+          )
+          assert.ok(
+            ilogFiltered.summary.sharedMemoryKeys.some((k) => k === `collab/${targetCollab.id}/synthesis`),
+            'Expected shared synthesis memory key extracted in audit summary',
+          )
+          assert.ok(
+            ilogFiltered.summary.agentBreakdown.length >= 2,
+            'Expected per-agent task partitioning breakdown across Alpha & Beta',
+          )
+
+          // Verify MCP tool interaction_log_query
+          const mcpIlogRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'interaction_log_query',
+              args: { collaborationId: targetCollab.id, limit: 25 },
+            }),
+          })
+          assert.equal(mcpIlogRes.status, 200)
+          const mcpIlogBody = (await mcpIlogRes.json()) as { isError: boolean; output: string }
+          assert.equal(mcpIlogBody.isError, false)
+          const mcpIlogParsed = JSON.parse(mcpIlogBody.output) as {
+            entries: Array<{ collaborationId: string | null }>
+            summary: { totalMatched: number }
+          }
+          assert.ok(mcpIlogParsed.summary.totalMatched >= 3)
+          assert.ok(mcpIlogParsed.entries.every((e) => e.collaborationId === targetCollab.id))
+
+          // B. Verify PolicyGate protects dojo_schedule_create when enforcePolicyGates=true
+          const gateEval = await stores.policies.evaluateToolCall('dojo_schedule_create', {
+            name: 'Policy test task',
+            prompt: 'Check status',
+          })
+          assert.equal(gateEval.action, 'require_approval')
+          assert.equal(gateEval.rule.id, 'pol_dojo_scheduler')
+
+          // C. Dojo Task Scheduler with persistent cron recurrence & offline Project Orchestrator triggering
+          const schedAiMock = createHttpServer((req, res) => {
+            let body = ''
+            req.on('data', (chunk) => {
+              body += chunk
+            })
+            req.on('end', () => {
+              if (req.url === '/v1/chat/completions') {
+                res.writeHead(200, { 'Content-Type': 'application/json' })
+                res.end(
+                  JSON.stringify({
+                    id: 'chatcmpl_sched_ok',
+                    choices: [
+                      {
+                        index: 0,
+                        message: {
+                          role: 'assistant',
+                          content: 'OFFLINE_SCHEDULED_DOJO_OK: Zakończono cykliczne zadanie orkiestratora w tle.',
+                        },
+                        finish_reason: 'stop',
+                      },
+                    ],
+                    usage: { total_tokens: 92 },
+                  }),
+                )
+                return
+              }
+              res.writeHead(404).end()
+            })
+          })
+          await new Promise<void>((r) => schedAiMock.listen(0, '127.0.0.1', () => r()))
+          try {
+            const mockPort = (schedAiMock.address() as { port: number }).port
+            const provRes = await fetch(`${base}/api/inference/providers`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                name: 'Scheduler Mock OpenAI',
+                apiFormat: 'openai-compatible',
+                baseUrl: `http://127.0.0.1:${mockPort}/v1`,
+                defaultModel: 'sched-mock-model',
+                apiKey: 'sk-sched-mock-secret',
+                enabled: true,
+              }),
+            })
+            assert.equal(provRes.status, 201)
+            const provBody = (await provRes.json()) as { provider: { id: string } }
+
+            // Create an active Orchestrator Project + Workstream
+            const schedProjRes = await fetch(`${base}/api/orchestrator/projects`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                name: 'Offline Scheduler Test Mission',
+                goal: 'Weryfikacja cyklicznych zadań Dojo wyzwalanych offline przez Orkiestratora',
+                workstreams: [
+                  {
+                    agentId: 'ws-night-auditor',
+                    agentName: 'Night Auditor',
+                    role: 'Background QA',
+                    goal: 'Cykliczna kontrola stanu projektu',
+                    priority: 'high',
+                    ownedPaths: ['reports/**'],
+                    readOnlyPaths: ['src/**'],
+                  },
+                ],
+              }),
+            })
+            assert.equal(schedProjRes.status, 201)
+            const schedProjBody = (await schedProjRes.json()) as {
+              project: { id: string; workstreams: Array<{ id: string; agentId: string }> }
+            }
+
+            // First confirm PolicyGate blocks unapproved dojo_schedule_create
+            const gatedRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                tool: 'dojo_schedule_create',
+                args: {
+                  name: 'MCP Nightly Auditor',
+                  cronExpr: '*/15 * * * *',
+                  prompt: 'Wykonaj nocny przegląd raportów i podsumuj stan projektu.',
+                  projectId: schedProjBody.project.id,
+                },
+              }),
+            })
+            assert.equal(gatedRes.status, 200)
+            const gatedBody = (await gatedRes.json()) as { isError: boolean; output: string }
+            assert.equal(gatedBody.isError, true)
+            assert.ok(gatedBody.output.includes('APPROVAL_REQUIRED:'))
+
+            // Register persistent recurring Dojo task via MCP tool dojo_schedule_create (operator-approved / bypass gate)
+            const mcpCreateRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                tool: 'dojo_schedule_create',
+                bypassApprovalGate: true,
+                args: {
+                  name: 'MCP Nightly Auditor',
+                  cronExpr: '*/15 * * * *',
+                  prompt: 'Wykonaj nocny przegląd raportów i podsumuj stan projektu.',
+                  projectId: schedProjBody.project.id,
+                  workstreamId: 'ws-night-auditor',
+                  priority: 'high',
+                  maxSteps: 4,
+                  maxTokenBudget: 8000,
+                },
+              }),
+            })
+            assert.equal(mcpCreateRes.status, 200)
+            const mcpCreateBody = (await mcpCreateRes.json()) as { isError: boolean; output: string }
+            assert.equal(mcpCreateBody.isError, false, `Expected MCP tool success, got: ${mcpCreateBody.output}`)
+            const mcpCreateOut = JSON.parse(mcpCreateBody.output) as {
+              registered: boolean
+              task: { id: string; cronExpr: string; projectId: string }
+            }
+            assert.equal(mcpCreateOut.registered, true)
+            assert.equal(mcpCreateOut.task.cronExpr, '*/15 * * * *')
+            assert.equal(mcpCreateOut.task.projectId, schedProjBody.project.id)
+
+            // Create a due task via REST API configured to use the local mock inference provider (with nextRunAtOverride in the past)
+            const pastIso = new Date(Date.now() - 120_000).toISOString()
+            const dueTaskRes = await fetch(`${base}/api/dojo-scheduler/tasks`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                name: 'Due Offline Dojo Job',
+                cronExpr: '*/10 * * * *',
+                prompt: 'Przeprowadź okresową weryfikację projektu bez udziału operatora.',
+                projectId: schedProjBody.project.id,
+                workstreamId: 'ws-night-auditor',
+                providerId: provBody.provider.id,
+                model: 'sched-mock-model',
+                priority: 'high',
+                nextRunAtOverride: pastIso,
+              }),
+            })
+            assert.equal(dueTaskRes.status, 201)
+            const dueTaskBody = (await dueTaskRes.json()) as { task: { id: string } }
+
+            // Trigger due tick while 0 browser SSE clients are connected (offlineExecution = true)
+            const tickRes = await fetch(`${base}/api/dojo-scheduler/tick`, {
+              method: 'POST',
+              headers: authHeaders,
+            })
+            assert.equal(tickRes.status, 200)
+            const tickBody = (await tickRes.json()) as {
+              offlineMode: boolean
+              triggered: Array<{
+                runId: string | null
+                skipped: boolean
+                execution: { offlineExecution: boolean; triggerSource: string; taskId: string }
+              }>
+            }
+            assert.equal(tickBody.offlineMode, true, 'Expected offlineMode=true with zero SSE UI clients')
+            const triggeredDue = tickBody.triggered.find((t) => t.execution.taskId === dueTaskBody.task.id)
+            assert.ok(triggeredDue && triggeredDue.runId, 'Expected due task to trigger real Dojo run')
+            assert.equal(triggeredDue.execution.offlineExecution, true)
+            assert.equal(triggeredDue.execution.triggerSource, 'orchestrator_offline')
+
+            // Wait for background Dojo run to finish against mock AI provider
+            let finalRunStatus = ''
+            for (let attempt = 0; attempt < 40; attempt += 1) {
+              const rRes = await fetch(`${base}/api/runs/${encodeURIComponent(triggeredDue.runId)}`, {
+                headers: authHeaders,
+              })
+              const rBody = (await rRes.json()) as { run: { status: string; finalOutput: string | null } }
+              finalRunStatus = rBody.run.status
+              if (['succeeded', 'failed', 'cancelled', 'timed_out'].includes(finalRunStatus)) {
+                assert.equal(finalRunStatus, 'succeeded')
+                assert.ok(rBody.run.finalOutput?.includes('OFFLINE_SCHEDULED_DOJO_OK'))
+                break
+              }
+              await new Promise((r) => setTimeout(r, 100))
+            }
+            assert.equal(finalRunStatus, 'succeeded')
+
+            // Allow terminal event hub hook to persist final status & workstream update
+            await new Promise((r) => setTimeout(r, 150))
+
+            const schedListAfter = await fetch(
+              `${base}/api/dojo-scheduler/tasks?projectId=${encodeURIComponent(schedProjBody.project.id)}`,
+              { headers: authHeaders },
+            )
+            assert.equal(schedListAfter.status, 200)
+            const schedDataAfter = (await schedListAfter.json()) as {
+              tasks: Array<{ id: string; runCount: number; offlineRunCount: number; lastRunId: string | null }>
+            }
+            const persistedTask = schedDataAfter.tasks.find((t) => t.id === dueTaskBody.task.id)!
+            assert.equal(persistedTask.runCount, 1)
+            assert.equal(persistedTask.offlineRunCount, 1)
+            assert.equal(persistedTask.lastRunId, triggeredDue.runId)
+
+            // Verify Project Orchestrator workstream was updated and posted status message
+            const orchAfterRes = await fetch(`${base}/api/orchestrator/projects`, { headers: authHeaders })
+            assert.equal(orchAfterRes.status, 200)
+            const orchList = (await orchAfterRes.json()) as {
+              projects: Array<{
+                id: string
+                workstreams: Array<{ agentId: string; lastRunId: string | null }>
+                messages: Array<{ fromAgent: string; content: string }>
+              }>
+            }
+            const orchProjAfter = orchList.projects.find((p) => p.id === schedProjBody.project.id)!
+            assert.ok(orchProjAfter)
+            const nightWs = orchProjAfter.workstreams.find((w) => w.agentId === 'ws-night-auditor')!
+            assert.equal(nightWs.lastRunId, triggeredDue.runId)
+            assert.ok(
+              orchProjAfter.messages.some(
+                (m) => m.fromAgent === 'dojo-scheduler' && m.content.includes('OFFLINE'),
+              ),
+              'Expected orchestrator message bus to record offline Dojo Scheduler dispatch',
+            )
+
+            // Verify Project Orchestrator explicit offline scheduled trigger endpoint works too
+            const orchTrigRes = await fetch(
+              `${base}/api/orchestrator/projects/${encodeURIComponent(schedProjBody.project.id)}/trigger-scheduled`,
+              {
+                method: 'POST',
+                headers: authHeaders,
+                body: JSON.stringify({ onlyDue: false }),
+              },
+            )
+            assert.equal(orchTrigRes.status, 200)
+            const orchTrigBody = (await orchTrigRes.json()) as {
+              projectId: string
+              offlineMode: boolean
+              triggered: Array<{ runId: string | null; skipped: boolean }>
+            }
+            assert.equal(orchTrigBody.projectId, schedProjBody.project.id)
+            assert.equal(orchTrigBody.offlineMode, true)
+            assert.ok(orchTrigBody.triggered.length >= 1)
+
+            // Verify persistence across a fresh DojoScheduleStore instance reload
+            const { DojoScheduleStore } = await import('../agent-env-mcp-server/src/store/dojo-scheduler.js')
+            const reloadedStore = new DojoScheduleStore(stores.config.dojoSchedulesFile!)
+            const reloaded = await reloadedStore.listAll(schedProjBody.project.id)
+            assert.ok(reloaded.tasks.some((t) => t.id === dueTaskBody.task.id && t.offlineRunCount >= 2))
+            assert.ok(reloaded.tasks.some((t) => t.id === mcpCreateOut.task.id))
+          } finally {
+            schedAiMock.closeAllConnections?.()
+            await new Promise<void>((r) => schedAiMock.close(() => r()))
+          }
+        }
       } finally {
         await stopBackground()
         srv.closeAllConnections?.()

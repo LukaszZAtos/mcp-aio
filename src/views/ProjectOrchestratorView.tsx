@@ -2,6 +2,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowRightLeft,
+  CalendarClock,
   Check,
   Compass,
   Copy,
@@ -746,6 +747,33 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     }
   }
 
+  async function handleTriggerProjectScheduled() {
+    if (!selectedProject) return
+    setBusyKey(`sched-trigger:${selectedProject.id}`)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await apiRequest<{
+        offlineMode: boolean
+        triggered: Array<{ runId: string | null; skipped: boolean; task: { name: string } | null }>
+      }>(`/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/trigger-scheduled`, {
+        method: 'POST',
+        body: { onlyDue: false },
+      })
+      const started = res.triggered.filter((t) => !t.skipped).length
+      setNotice(
+        res.triggered.length === 0
+          ? `Projekt "${selectedProject.name}" nie ma jeszcze przypisanych cyklicznych zadań w Harmonogramie Dojo.`
+          : `Orkiestrator przetworzył ${res.triggered.length} zadań harmonogramu (uruchomiono: ${started}).`,
+      )
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się wyzwolić zadań harmonogramu projektu.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
   function handleSendWorkstreamDraftToDojo(ws: AgentWorkstream) {
     if (!selectedProject) return
     const peerDoNotEdit = selectedProject.workstreams
@@ -1099,6 +1127,25 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     >
                       {selectedProject.autoEnforceLeases ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                       {selectedProject.autoEnforceLeases ? 'MCP Write Leases: WYMUSZANE' : 'MCP Write Leases: LUŹNE'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('dojo-scheduler', selectedProject.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <CalendarClock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      Harmonogram Dojo
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyKey === `sched-trigger:${selectedProject.id}`}
+                      onClick={() => void handleTriggerProjectScheduled()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5 text-amber-500" />
+                      Wyzwól cykliczne
                     </button>
 
                     <button
