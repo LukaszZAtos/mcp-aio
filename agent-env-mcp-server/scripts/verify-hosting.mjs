@@ -554,9 +554,10 @@ async function main() {
   )
 
   // 6b. A restart made outside this server moves the host port Docker picked.
-  // app_list must report the URL that answers now, not the deploy-time one.
+  // app_list must report the URL that answers now, not the deploy-time one. The
+  // restart is preparation for that promise, not one of its own, so its result
+  // is part of this check's detail rather than a separate line.
   const outsideRestart = dockerTry(['restart', 'agent-env-verify-site'], 60_000)
-  check('a restart from outside this server leaves the container running', 'apps.md#managing', outsideRestart.ok, outsideRestart.out)
   const dockerPortLine = dockerTry(['port', 'agent-env-verify-site', '80'], 30_000).out.split('\n')[0]?.trim() ?? ''
   const reportedPort = /:(\d+)$/.exec(dockerPortLine)?.[1] ?? ''
   const expectedUrl = reportedPort ? `http://127.0.0.1:${reportedPort}` : ''
@@ -568,8 +569,12 @@ async function main() {
   check(
     'app_list reports the URL Docker has after a restart from outside',
     'apps.md#ports-and-the-url',
-    Boolean(expectedUrl) && outsideUrl === expectedUrl && storedAfterOutside === expectedUrl && outsidePage.status === 200,
-    `docker port ${JSON.stringify(dockerPortLine)} -> ${JSON.stringify(expectedUrl)}, app_list -> ${JSON.stringify(outsideUrl)}, registry -> ${JSON.stringify(storedAfterOutside)}, HTTP ${outsidePage.status} ${outsidePage.error ?? ''}`,
+    outsideRestart.ok &&
+      Boolean(expectedUrl) &&
+      outsideUrl === expectedUrl &&
+      storedAfterOutside === expectedUrl &&
+      outsidePage.status === 200,
+    `docker restart ${outsideRestart.ok ? 'ok' : JSON.stringify(outsideRestart.out)}, docker port ${JSON.stringify(dockerPortLine)} -> ${JSON.stringify(expectedUrl)}, app_list -> ${JSON.stringify(outsideUrl)}, registry -> ${JSON.stringify(storedAfterOutside)}, HTTP ${outsidePage.status} ${outsidePage.error ?? ''}`,
   )
 
   // 7. A container deleted by hand reads `missing`, and app_remove clears it.

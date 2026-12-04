@@ -29,6 +29,7 @@ agent-env console 0.1.0
 3. Open the URL and paste the `token` value into the Connect form. The page keeps it in `sessionStorage` for that tab and sends it as `Authorization: Bearer …` on every request.
 4. You land on Overview with every count at zero. That is the expected state: start an MCP session or POST to `/api/traces`, and the numbers fill in. `http://127.0.0.1:4319/#token=…` fills the form in for you.
 5. Behind a dev preview, port-forward or reverse proxy, start with `--host 0.0.0.0` so the proxy can reach the port and open the proxy's origin. The page calls `/api/*` relatively, so it works there unchanged, but `sessionStorage` is per origin: paste the token again on the proxy hostname (and again on `localhost` or a different `--port`). A reload keeps it; a new origin does not. If the preview forwards only one reserved port, pass it with `--port` — the default is 4319.
+6. An embedded preview panel that fetches `/` itself and forwards neither the path, the query string nor `#token=…` always lands on Connect: paste the token there once (the local convention is `.agent-env/ui-token`, the file you pass as `AGENT_ENV_UI_TOKEN`) and that tab keeps the session through reloads. A plain tab at `http://<origin>/#token=…` signs in without pasting. There is no URL carrier the panel itself preserves, so the panel cannot arrive pre-authenticated.
 
 Only the SHA-256 hash reaches `$AGENT_ENV_HOME/tokens.json`. A later start does not print the token again — that is what "shown once" means:
 

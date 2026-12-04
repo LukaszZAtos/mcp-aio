@@ -169,6 +169,7 @@ ul.plain li { margin-bottom: 3px; }
   <form id="gate-form">
     <h1>Connect</h1>
     <p class="dim" style="margin:0">Paste a token. The console prints a fresh admin token the first time it starts; agent tokens only unlock what their scopes allow.</p>
+    <p class="dim" style="font-size:11.5px;margin:0">Started with <code>AGENT_ENV_UI_TOKEN</code>? Paste that value — a local convention keeps it in <code>.agent-env/ui-token</code>. An embedded preview panel cannot carry <code>#token=…</code>, so paste it once here: this tab keeps it, and a plain tab can use <code>/#token=…</code> instead.</p>
     <input id="token-input" type="password" placeholder="aenv_..." autocomplete="off" spellcheck="false">
     <button class="primary" type="submit">Open console</button>
     <p id="gate-error" class="error"></p>
