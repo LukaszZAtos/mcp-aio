@@ -87,6 +87,8 @@ Once the URL exists, look at it: `browser_open` returns the rendered title, text
 
 Status values: `running`, `stopped` (exists but not running), `missing` (the container is gone, for example after `docker rm` by hand), `unknown` (the engine did not answer). `app_list` re-reads each status from Docker, so the number on screen is the number now.
 
+`app_deploy` never replaces a running app by accident. Pass `redeploy: false` and a deploy for a name that is already deployed is refused before the build or the pull — the error says nothing was touched — so that container keeps answering on its URL. That is how to ask for "this app, only if it is not there yet". Without it, `redeploy` defaults to `true`: a fresh tag is built and the container is replaced. Use `app_remove` to clear the name, or `redeploy: true` to say you mean it.
+
 If the host cancels `app_deploy`, the Docker command is stopped and the container (or compose project) that call started is removed, so a cancelled deploy does not leave a service running. The result is `cancelled: true` with a hint; the image and any named volumes remain on the machine. What each tool stops: [Cancellation and progress](tools.md#cancellation-and-progress).
 
 ```sh

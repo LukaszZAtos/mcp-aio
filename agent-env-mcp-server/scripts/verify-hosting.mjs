@@ -55,10 +55,16 @@ const DOC_CLAIMS = [
     doc: 'apps.md#environment-data-and-mounts',
     phrases: ['mode `0600`', 'Only the variable *names*', '`unless-stopped` by default'],
   },
-  { doc: 'apps.md#managing', phrases: ['the container is gone', '`start`, `stop`, `restart` without rebuilding'] },
+  {
+    doc: 'apps.md#managing',
+    phrases: ['the container is gone', '`start`, `stop`, `restart` without rebuilding', '`redeploy: false`', 'is refused before the build or the pull', 'keeps answering on its URL'],
+  },
   { doc: 'apps.md#compose', phrases: ['The project name is fixed', 'first published TCP port'] },
   { doc: 'apps.md#the-registry', phrases: ['agent-env.managed=1', 'agent-env.app=<name>'] },
-  { doc: 'tools.md#app_deploy', phrases: ['`health_path`', '`restart_policy`', '`env` | object: name → value', '`redeploy`'] },
+  {
+    doc: 'tools.md#app_deploy',
+    phrases: ['`health_path`', '`restart_policy`', '`env` | object: name → value', '`redeploy`', '`redeploy: false` asks to deploy only when the name is free', 'nothing was touched'],
+  },
   {
     doc: 'tools.md#cancellation-and-progress',
     phrases: ['cancelled: true', '`app_deploy`', '`pages_deploy`', '`browser_open`', 'process group'],

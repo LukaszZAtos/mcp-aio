@@ -559,8 +559,9 @@ Builds `project` as `agent-env/<name>:<timestamp>` and runs it, pulls and runs `
 - Environment values go into `$AGENT_ENV_HOME/apps/<name>.env` (mode `0600`, read by Docker) and are never written to the registry or the trace log — only the names are.
 - `binds.source` is resolved inside the workspace; escapes are refused. Targets must be absolute container paths.
 - A non-zero Docker exit is an error result carrying the tail of the build or run output. The container keeps `restart_policy` after the session ends.
+- `redeploy: false` asks to deploy only when the name is free: called for a name that is already deployed, it fails with `… redeploy is false, so nothing was touched` before the image is built or pulled, and the existing container keeps its URL. `redeploy: true` (the default) builds a fresh tag and replaces it; `app_remove` clears the name first.
 
-Errors: no Docker engine; no Dockerfile at the path; a folder or mount source outside the workspace; a port outside 1–65535; an invalid app name or env key; `docker build`/`run`/`compose up` failing.
+Errors: no Docker engine; no Dockerfile at the path; a folder or mount source outside the workspace; a port outside 1–65535; an invalid app name or env key; `redeploy: false` against a name that is already deployed; `docker build`/`run`/`compose up` failing.
 
 ### `app_list`
 
