@@ -22,6 +22,7 @@ export const TOOL_GROUPS = [
   { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
   { group: 'git', tools: ['git_status', 'git_diff', 'git_log', 'git_branch'] },
   { group: 'sandbox', tools: ['sandbox_exec', 'sandbox_info', 'sandbox_reset'] },
+  { group: 'processes', tools: ['proc_start', 'proc_list', 'proc_logs', 'proc_stop'] },
   { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report'] },
   { group: 'handovers', tools: ['handover_save', 'handover_list', 'handover_read'] },
   { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },

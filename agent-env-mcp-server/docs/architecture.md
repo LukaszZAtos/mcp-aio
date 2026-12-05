@@ -20,6 +20,8 @@ src/
     engine.ts       headless browser: discovery, launch flags, dump-dom, screenshot, HTML -> text/links
   env/
     toolchain.ts    tool catalogue, version probes, required tools, install hints
+  proc/
+    manager.ts      ProcessManager: background spawn, ring-buffered logs, SIGTERM/SIGKILL
   sources/
     types.ts        source kinds, catalog entries, MCP server records
     github.ts       repository tree, raw reads, SKILL.md discovery, skill fetch
@@ -46,6 +48,7 @@ src/
     workspace.ts    fs_list/read/write/edit/grep/delete
     git.ts          git_status/diff/log/branch: read-only repository state over argv
     sandbox.ts      sandbox_exec/info/reset
+    processes.ts    proc_start/list/logs/stop
     telemetry.ts    trace_record/query/analyze, usage_report, session ids
     handovers.ts    handover_save/list/read
     tokens.ts       token_create/list/revoke
@@ -111,7 +114,7 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 3. Construct the six stores (directories already created).
 4. Build `McpServer` with `name`, `version` and `instructions` (the manual summary).
 5. Wrap `registerTool` for tracing, mint a session id and record `session-start`.
-6. Register 74 tools, 3 resources, 1 prompt.
+6. Register 78 tools, 3 resources, 1 prompt.
 7. Connect `StdioServerTransport`, print one line to stderr.
 8. On SIGINT/SIGTERM: record `session-end`, flush the trace queue, close the server, exit 0.
 

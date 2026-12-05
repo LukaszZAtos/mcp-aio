@@ -20,7 +20,8 @@ Start here:
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
 | [AI inference](ai.md) | OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: chat, `stream: true`, `ai_embeddings`, keys, errors, limits |
 | [Git](git.md) | The read-only git tools: status, diff, log, branches, and what they refuse |
-| [Tool reference](tools.md) | All 74 tools: arguments, returns, errors, annotations |
+| [Long-running processes](processes.md) | Start a background process, read its logs by offset, stop it, and the limits |
+| [Tool reference](tools.md) | All 78 tools: arguments, returns, errors, annotations |
 | [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |

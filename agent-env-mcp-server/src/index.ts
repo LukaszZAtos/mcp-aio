@@ -15,6 +15,7 @@ import { installStderrRedaction } from './lib/redact.js'
 import { installToolTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import { CloudflarePages } from './pages/cloudflare.js'
+import { ProcessManager } from './proc/manager.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { AppStore } from './store/apps.js'
@@ -36,6 +37,7 @@ import { registerEnvTools } from './tools/env.js'
 import { registerGitTools } from './tools/git.js'
 import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
+import { registerProcessTools } from './tools/processes.js'
 import { registerSandboxTools } from './tools/sandbox.js'
 import { registerSkillTools } from './tools/skills.js'
 import { registerHttpTools } from './tools/http.js'
@@ -108,6 +110,11 @@ Git:     git_status, git_diff, git_log and git_branch read the repository that
          unstaged paths, a capped diff, the commit history and the branches.
          Read-only: commit, reset, checkout and push stay in sandbox_exec.
 
+Processes: proc_start runs a program in the background with argv and no shell,
+         proc_list shows state, pid and uptime, proc_logs reads stdout/stderr
+         from an offset, and proc_stop sends SIGTERM then SIGKILL. The registry
+         is memory only: stopping the server stops the processes.
+
 Tasks:   task_add, task_update, task_list and task_remove keep one shared plan
          that survives the context window; the console shows it in its Tasks tab.
 
@@ -136,6 +143,8 @@ Environment:
   AGENT_ENV_SHELL                 shell for sandbox_exec (default bash, powershell on Windows)
   AGENT_ENV_COMMAND_TIMEOUT_MS    default command timeout, 1000-300000 (default 30000)
   AGENT_ENV_MAX_OUTPUT_CHARS      output cap returned by tools (default 20000)
+  AGENT_ENV_MAX_PROCESSES         long-running processes kept alive at once (default 8)
+  AGENT_ENV_PROCESS_LOG_CHARS     stdout+stderr kept per process (default 200000)
   AGENT_ENV_ALLOW_UNSAFE_COMMANDS 1 to lift the destructive-command guard
   AGENT_ENV_UI_HOST               dashboard bind address (default 127.0.0.1)
   AGENT_ENV_UI_PORT               dashboard port (default 4319, 0 picks a free one)
@@ -170,11 +179,12 @@ Environment:
   AGENT_ENV_SOURCE_MAX_SKILLS     skills listed per source, 1-2000 (default 200)
   AGENT_ENV_SOURCE_MAX_FILES      extra files imported per skill, 0-200 (default 20)
 
-Tools: memory_* (5), skill_* (4), fs_* (6), git_* (4), sandbox_* (3), trace_* (4),
-       handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (5), browser_* (2),
-       source_* (3), task_* (4), secret_* (3), skill_browse, skill_import,
-       skill_sync, tool_search, web_fetch, http_request, env_overview, env_check.
-       74 in total.
+Tools: memory_* (5), skill_* (4), fs_* (6), git_* (4), sandbox_* (3), proc_* (4),
+       trace_* (4), handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (5),
+       browser_* (2), source_* (3), task_* (4), secret_* (3), skill_browse,
+       skill_import, skill_sync, tool_search, web_fetch, http_request,
+       env_overview, env_check.
+       78 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -447,6 +457,10 @@ async function serveMcp(): Promise<void> {
   const sessionId = newSessionId()
   const agent = config.agentLabel
   const startedAt = Date.now()
+  const processes = new ProcessManager(config)
+  // A dev server must not outlive the session that started it, even when the
+  // host kills this process without a signal handler running to completion.
+  process.once('exit', () => processes.killAllSync())
 
   const server = new McpServer({ name: config.name, version: config.version }, { instructions: MANUAL_SUMMARY })
 
@@ -473,6 +487,7 @@ async function serveMcp(): Promise<void> {
   registerWorkspaceTools(server, config)
   registerSandboxTools(server, config)
   registerGitTools(server, config)
+  registerProcessTools(server, processes, config)
   registerTraceTools(server, traces, context, handovers)
   registerHandoverTools(server, handovers, traces, context)
   registerTokenTools(server, tokens, config)
@@ -507,6 +522,7 @@ async function serveMcp(): Promise<void> {
       meta: { signal },
     })
     try {
+      await processes.stopAll()
       await traces.waitForPending()
       await server.close()
     } finally {

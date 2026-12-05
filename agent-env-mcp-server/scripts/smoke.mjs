@@ -21,6 +21,15 @@ const serverEntry = process.env.AGENT_ENV_MCP_BIN ? resolve(process.env.AGENT_EN
 const failures = []
 const notes = []
 
+async function waitUntil(predicate, timeoutMs) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await predicate()) return true
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  return false
+}
+
 function check(label, condition, detail) {
   if (condition) {
     notes.push(`ok   ${label}`)
@@ -1819,6 +1828,155 @@ async function gitChecks() {
   }
 }
 
+async function processChecks() {
+  const scriptPath = join(workspace, 'proc-fixture.mjs')
+  await writeFile(
+    scriptPath,
+    [
+      "let n = 0",
+      "console.log('fixture up')",
+      "const timer = setInterval(() => { n += 1; console.log('tick ' + n) }, 120)",
+      "process.on('SIGTERM', () => { clearInterval(timer); console.error('stopping'); process.exit(0) })",
+      '',
+    ].join('\n'),
+  )
+  try {
+    const started = await call('proc_start', { argv: [process.execPath, 'proc-fixture.mjs'], cwd: '.', name: 'fixture' })
+    const id = started.json?.id
+    check(
+      'proc_start runs a program in the background and returns an id and a pid',
+      !started.isError && /^proc_/.test(id ?? '') && started.json?.state === 'running' && started.json?.pid > 0,
+      started.text.slice(0, 300),
+    )
+
+    const listed = await call('proc_list', {})
+    const seen = listed.json?.processes?.find((process) => process.id === id)
+    check(
+      'proc_list shows the started process as running',
+      listed.json?.running >= 1 && seen?.state === 'running' && seen?.uptimeMs >= 0,
+      listed.text.slice(0, 300),
+    )
+
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    const firstLogs = await call('proc_logs', { id, offset: 0 })
+    check(
+      'proc_logs returns the output the process wrote',
+      !firstLogs.isError && firstLogs.json?.stdout?.includes('fixture up') && firstLogs.json?.nextOffset > 0,
+      firstLogs.text.slice(0, 300),
+    )
+
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    const secondLogs = await call('proc_logs', { id, offset: firstLogs.json?.nextOffset ?? 0 })
+    check(
+      'a second proc_logs continues from the offset without repeating',
+      secondLogs.json?.offset === firstLogs.json?.nextOffset &&
+        secondLogs.json?.nextOffset > firstLogs.json?.nextOffset &&
+        !(secondLogs.json?.stdout ?? '').includes('fixture up') &&
+        /tick/.test(secondLogs.json?.stdout ?? ''),
+      secondLogs.text.slice(0, 300),
+    )
+
+    const stopped = await call('proc_stop', { id })
+    check(
+      'proc_stop ends the process and reports it as killed with its exit code',
+      !stopped.isError && stopped.json?.already_stopped === false && stopped.json?.process?.state === 'killed' && stopped.json?.process?.exitCode === 0,
+      stopped.text.slice(0, 300),
+    )
+
+    const afterStop = await call('proc_list', {})
+    const ended = afterStop.json?.processes?.find((process) => process.id === id)
+    check('proc_list shows the stopped process as ended, with no uptime', ended?.state === 'killed' && ended?.uptimeMs === null, afterStop.text.slice(0, 300))
+
+    const lateLogs = await call('proc_logs', { id, offset: 0 })
+    check(
+      'logs stay readable after the process ended',
+      lateLogs.json?.stdout?.includes('fixture up') && lateLogs.json?.state === 'killed',
+      lateLogs.text.slice(0, 300),
+    )
+
+    const stoppedAgain = await call('proc_stop', { id })
+    check('proc_stop is idempotent on a process that already ended', !stoppedAgain.isError && stoppedAgain.json?.already_stopped === true, stoppedAgain.text.slice(0, 300))
+
+    const missing = await call('proc_logs', { id: 'proc_does_not_exist' })
+    check(
+      'an unknown process id is an error that lists the ids that exist',
+      missing.isError && /No process with id/.test(missing.text) && missing.text.includes(id ?? 'proc_'),
+      missing.text.slice(0, 300),
+    )
+
+    const quick = await call('proc_start', { argv: [process.execPath, '-e', 'process.exit(0)'], name: 'quick' })
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const quickList = await call('proc_list', {})
+    const finished = quickList.json?.processes?.find((process) => process.id === quick.json?.id)
+    check(
+      'a process that finished on its own is listed as exited with code 0',
+      !quick.isError && finished?.state === 'exited' && finished?.exitCode === 0,
+      quickList.text.slice(0, 300),
+    )
+
+    const outside = await call('proc_start', { argv: [process.execPath, '-e', '0'], cwd: '..' })
+    check('a process cannot be started outside the workspace', outside.isError && /workspace/i.test(outside.text), outside.text.slice(0, 200))
+
+    let leakPid = null
+    const limited = await openAlt({ AGENT_ENV_MAX_PROCESSES: '1', AGENT_ENV_PROCESS_LOG_CHARS: '10000' })
+    try {
+      const held = await limited.call('proc_start', { argv: [process.execPath, '-e', 'setInterval(() => {}, 1000)'], name: 'holder' })
+      const overflow = await limited.call('proc_start', { argv: [process.execPath, '-e', '0'], name: 'overflow' })
+      check(
+        'the parallel process limit refuses another start and names the setting',
+        held.json?.state === 'running' && overflow.isError && /AGENT_ENV_MAX_PROCESSES/.test(overflow.text) && overflow.text.includes(held.json?.id ?? 'proc_'),
+        overflow.text.slice(0, 300),
+      )
+      await limited.call('proc_stop', { id: held.json?.id })
+
+      // This server keeps only 10 000 characters per process, so one 30 000
+      // character write is trimmed to its tail and the skipped head is reported.
+      const noisy = await limited.call('proc_start', {
+        argv: [process.execPath, '-e', 'process.stdout.write("x".repeat(30000)); setTimeout(() => {}, 300);'],
+        name: 'noisy',
+      })
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      const cropped = await limited.call('proc_logs', { id: noisy.json?.id, offset: 0 })
+      check(
+        'the log ring keeps a bounded tail and reports what it dropped',
+        !cropped.isError && cropped.json?.dropped > 0 && cropped.json?.retainedChars <= 10000 && (cropped.json?.stdout ?? '').length <= 10000,
+        cropped.text.slice(0, 300),
+      )
+
+      const cut = await limited.call('proc_logs', { id: noisy.json?.id, offset: 0, limit_chars: 100 })
+      check(
+        'limit_chars cuts the delta and points at the next offset',
+        cut.json?.truncated === true && (cut.json?.stdout ?? '').length === 100 && cut.json?.nextOffset === (cut.json?.offset ?? 0) + 100,
+        cut.text.slice(0, 300),
+      )
+
+      // Left running on purpose: closing the client ends that server, and it
+      // must take its processes with it.
+      const leak = await limited.call('proc_start', { argv: [process.execPath, '-e', 'setInterval(() => {}, 1000)'], name: 'leak' })
+      leakPid = leak.json?.pid ?? null
+    } finally {
+      await limited.close()
+    }
+
+    const gone = await waitUntil(() => {
+      if (!leakPid) return true
+      try {
+        process.kill(leakPid, 0)
+        return false
+      } catch {
+        return true
+      }
+    }, 10_000)
+    check(
+      'a process started by a server is stopped when that server shuts down',
+      Boolean(leakPid) && gone,
+      `pid ${leakPid} was still alive 10 s after the server closed`,
+    )
+  } finally {
+    await rm(scriptPath, { force: true })
+  }
+}
+
 async function documentationChecks() {
   const alt = await openAlt()
   try {
@@ -1829,7 +1987,7 @@ async function documentationChecks() {
     const grouped = groups.flatMap((group) => group.tools ?? []).sort()
     check(
       'every registered tool is in exactly one group and no group names a missing tool',
-      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 74 && groups.length === 19,
+      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 78 && groups.length === 20,
       `${names.length} tools, ${grouped.length} grouped, ${groups.length} groups`,
     )
 
@@ -1838,7 +1996,7 @@ async function documentationChecks() {
     check('docs/tools.md has a section for every registered tool', missingSections.length === 0, missingSections.join(', '))
     check(
       'docs/tools.md states the same tool count and group total',
-      toolsDoc.includes(`${names.length} tools in nineteen groups`),
+      toolsDoc.includes(`${names.length} tools in twenty groups`),
       toolsDoc.slice(0, 120),
     )
 
@@ -4257,6 +4415,10 @@ try {
     'git_diff',
     'git_log',
     'git_branch',
+    'proc_start',
+    'proc_list',
+    'proc_logs',
+    'proc_stop',
   ]) {
     check(`tool ${expected} present`, names.includes(expected))
   }
@@ -4498,6 +4660,7 @@ try {
   await webChecks()
   await tasksChecks()
   await gitChecks()
+  await processChecks()
   await secretChecks()
   await tokenChecks()
   await dashboardChecks()

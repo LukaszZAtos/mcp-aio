@@ -8,6 +8,18 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- **A long-running process group.** `proc_start` (argv, no shell, a working
+  directory inside the workspace), `proc_list` (state, pid, uptime or total
+  duration, exit code), `proc_logs` (stdout and stderr from an offset, so a
+  second call appends instead of repeating, with the ring's dropped characters
+  and a cap per call) and `proc_stop` (SIGTERM to the process group, SIGKILL
+  after 3 seconds, idempotent). The registry is memory, it keeps 32 ended
+  records with their logs, it is capped by `AGENT_ENV_MAX_PROCESSES` and
+  `AGENT_ENV_PROCESS_LOG_CHARS`, and it stops every process when the server
+  shuts down. With `docs/processes.md`, the `docs/tools.md` entries and fifteen
+  checks: a script that prints and ticks through the whole lifecycle, plus the
+  ring's dropped characters, a `limit_chars` cut and a process stopped when its
+  server shuts down.
 - **A read-only git group.** `git_status` (branch, upstream, ahead/behind,
   staged, unstaged, untracked and conflicted paths), `git_diff` (the patch or
   the `--numstat` totals, for the working tree or the index), `git_log`

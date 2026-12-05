@@ -162,7 +162,7 @@ export const commands: { name: string; usage?: string; text: string }[] = [
 
 export const about = [
   'AGENT-ENV-MCP-SERVER IS AN MCP SERVER THAT GIVES A CODING AGENT A PLACE TO WORK.',
-  'Memory, skills, file tools, read-only git, a shell sandbox, a headless browser, an encrypted secret store, a shared plan, traces, Docker hosting, Cloudflare Pages and DNS: 74 tools in 19 groups.',
+  'Memory, skills, file tools, read-only git, a shell sandbox, background processes that outlive the call, a headless browser, an encrypted secret store, a shared plan, traces, Docker hosting, Cloudflare Pages and DNS: 78 tools in 20 groups.',
   'One process speaks MCP to the agent over stdio, a second serves the dashboard on loopback, and everything it owns is a plain file on disk you can read, diff or delete.',
 ]
 
@@ -232,7 +232,7 @@ export const docs: Doc[] = [
   {
     slug: 'tools',
     title: 'THE TOOLS',
-    summary: 'What 74 tools in 19 groups actually do.',
+    summary: 'What 78 tools in 20 groups actually do.',
     body: [
       { p: 'The groups are memory, skills, sources, files, sandbox, traces, handovers, tokens, apps, pages, browser, web, tasks, secrets, HTTP, environment and AI inference.' },
       { code: ['memory_set / memory_get / memory_search', 'fs_read / fs_edit / fs_grep / fs_write', 'sandbox_exec / sandbox_info / sandbox_reset'] },
@@ -315,7 +315,7 @@ export const plans: Plan[] = [
     blurb: 'Build from source and run the suite against your own machine.',
     cta: 'SHOW THE COMMAND',
     featured: true,
-    features: ['FULL SOURCE AND DOCS', 'npm test: 441 END-TO-END CHECKS', 'verify:hosting ON REAL DOCKER', '--ui, --check, --print-config', 'A FOLDER YOU OWN'],
+    features: ['FULL SOURCE AND DOCS', 'npm test: 460 END-TO-END CHECKS', 'verify:hosting ON REAL DOCKER', '--ui, --check, --print-config', 'A FOLDER YOU OWN'],
     cmd: ['$ git clone https://github.com/LukaszZAtos/mcp-aio', '$ cd mcp-aio/agent-env-mcp-server', '$ npm ci && npm test'],
   },
   {
@@ -355,7 +355,7 @@ export const changelog: Change[] = [
     date: '2026-12-04',
     title: 'FIRST RELEASE',
     items: [
-      { tag: 'NEW', text: '74 tools in 19 groups over stdio, with the agentenv:// resources and the briefing prompt.' },
+      { tag: 'NEW', text: '78 tools in 20 groups over stdio, with the agentenv:// resources and the briefing prompt.' },
       { tag: 'NEW', text: 'Docker hosting, Cloudflare Pages with rollback and custom domains, and the DNS records they need.' },
       { tag: 'NEW', text: 'A loopback dashboard with traces, analysis, apps, pages, memory and scoped API tokens.' },
       { tag: 'IMPROVED', text: 'Secrets are exchanged inside the process and redacted on every way out.' },

@@ -22,6 +22,8 @@ Everything is an environment variable. Nothing else is read: no config file and 
 | `AGENT_ENV_SHELL` | `bash`, `powershell.exe` on Windows | executable | Shell used by `sandbox_exec`. |
 | `AGENT_ENV_COMMAND_TIMEOUT_MS` | `30000` | 1000–300000 | Default timeout for a command. A tool call may ask for less, never more than 300000. |
 | `AGENT_ENV_MAX_OUTPUT_CHARS` | `20000` | 2000–200000 | Cap on text returned by a single tool result. Longer output keeps its head and tail and says how much was cut. |
+| `AGENT_ENV_MAX_PROCESSES` | `8` | 1–64 | How many `proc_start` processes may stay alive at once. A start past the limit fails and names the running ids. |
+| `AGENT_ENV_PROCESS_LOG_CHARS` | `200000` | 10000–5000000 | Characters of stdout and stderr kept per background process. Older output is dropped and `proc_logs` reports it as `dropped`. |
 | `AGENT_ENV_ALLOW_UNSAFE_COMMANDS` | unset | `1`/`true`/`yes`/`on` | Lifts the destructive-command guard. Leave it unset. |
 | `AGENT_ENV_UI_HOST` | `127.0.0.1` | address | Dashboard bind address. Loopback unless you mean to expose it. |
 | `AGENT_ENV_UI_PORT` | `4319` | 0–65535 | Dashboard port. `0` picks a free one and prints it. |

@@ -1,6 +1,6 @@
 # Tool reference
 
-74 tools in nineteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+78 tools in twenty groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -397,6 +397,80 @@ Returns `{current, local: [{name, current, upstream, updatedAt, subject}], remot
 - `remote: false` skips `git branch --remotes`, which is the cheaper call on a repository with many remotes.
 
 Errors: no `git`, not a repository, a path outside the workspace.
+
+## Processes
+
+Long-running programs — a dev server, a watch build, a database — that must
+outlive the call that started them. Every call is argv, never a shell line, and
+runs inside the workspace. The registry lives in the server process; see
+[Long-running processes](processes.md).
+
+### `proc_start`
+
+Start a program in the background. R: no · D: no · I: no · O: yes
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `argv` | string[] 1–50, each ≤2000 | yes | |
+| `cwd` | string, ≤500 | no | `"."` |
+| `name` | string, ≤80 | no | the program's file name |
+
+Returns `{id, name, command, argv, cwd, pid, state, startedAt, durationMs, uptimeMs, exitCode, signal, hint}`.
+
+- `argv` is executed directly: `npm run dev` is `["npm", "run", "dev"]`, and quoting, globbing and pipes are not interpreted.
+- `cwd` is resolved inside `AGENT_ENV_WORKSPACE_DIR`; `..` and absolute paths are refused before anything starts.
+- The child gets the reduced environment `sandbox_exec` uses (`PATH`, `HOME` in the sandbox, `TMPDIR`, `TERM`, `LANG`, `AGENT_ENV_*`), not the host's tokens.
+- At most `AGENT_ENV_MAX_PROCESSES` processes (8 by default) may run at once; `state` is `running` only after a successful spawn.
+
+Errors: an empty `argv`; a program not on `PATH`; a `cwd` outside the workspace or missing; the parallel limit reached (names the running ids); a command the destructive guard refuses.
+
+### `proc_list`
+
+Every process this server started, oldest first. R: yes · D: no · I: yes · O: no
+
+Args: none.
+
+Returns `{count, running, processes: [{id, name, command, argv, cwd, pid, state, startedAt, endedAt, durationMs, uptimeMs, exitCode, signal, error?}], limits: {max_processes, log_chars, retained_records}}`.
+
+- `state` is `running`, `exited` (the program finished on its own) or `killed` (this server stopped it, with `proc_stop` or on shutdown).
+- `uptimeMs` is set while it runs and `null` afterwards; `durationMs` is always the full span.
+- An ended record keeps its logs until 32 newer ended records push it out.
+
+### `proc_logs`
+
+stdout and stderr since an offset. R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `id` | string, ≤120 | yes | |
+| `offset` | number ≥0 | no | `0` |
+| `limit_chars` | number, 100–200000 | no | `20000` |
+
+Returns `{id, name, state, command, offset, nextOffset, stdout, stderr, dropped, truncated, totalChars, retainedChars, hint?}`.
+
+- One cursor covers both streams in arrival order: pass the previous `nextOffset` as `offset` and nothing is repeated.
+- `dropped` is what the ring had already discarded before `offset` — gone, not hidden. The ring keeps `AGENT_ENV_PROCESS_LOG_CHARS` characters per process (200 000 by default); a single write larger than the ring keeps its tail.
+- `truncated: true` means this delta was cut at `limit_chars` and more waits at `nextOffset`.
+- Logs stay readable after the process ends, until the record is pruned.
+
+Errors: an unknown id (lists the ids that exist), an id prefix that matches more than one process.
+
+### `proc_stop`
+
+SIGTERM to the process group, then SIGKILL after 3 seconds. R: no · D: yes · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `id` | string, ≤120 | yes | |
+
+Returns `{stopped: true, already_stopped, signal, process: {id, name, state, exitCode, signal, durationMs, ...}, hint?}`.
+
+- The whole process group is signalled, so a script's `npm` and its `vite` child both stop.
+- `state: "killed"` means this server ended it; `exitCode` is what the program exited with.
+- Stopping a process that already ended is not an error: `already_stopped: true` with the final record, so a retry is safe.
+- On shutdown the server stops every running process, which is why a dev server cannot outlive the session that started it.
+
+Errors: an unknown id (lists the ids that exist), an ambiguous prefix.
 
 ## Sandbox
 

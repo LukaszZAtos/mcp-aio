@@ -128,6 +128,10 @@ export const config = {
   commandTimeoutMs: envInt('AGENT_ENV_COMMAND_TIMEOUT_MS', 30_000, 1_000, 300_000),
   maxTimeoutMs: 300_000,
   maxOutputChars: envInt('AGENT_ENV_MAX_OUTPUT_CHARS', 20_000, 2_000, 200_000),
+  /** How many long-running processes proc_start may keep alive at once. */
+  maxProcesses: envInt('AGENT_ENV_MAX_PROCESSES', 8, 1, 64),
+  /** Characters of stdout+stderr kept per process; older output is dropped. */
+  processLogChars: envInt('AGENT_ENV_PROCESS_LOG_CHARS', 200_000, 10_000, 5_000_000),
   allowUnsafeCommands: envFlag('AGENT_ENV_ALLOW_UNSAFE_COMMANDS'),
 } as const
 

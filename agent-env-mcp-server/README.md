@@ -1,6 +1,6 @@
 # agent-env MCP server
 
-An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, a **headless browser** with **browser-free page reading**, an **encrypted secret store** with authenticated HTTP calls, **AI inference** across OpenAI, Anthropic, Gemini, a local Ollama and OpenAI-compatible gateways, a **shared task plan**, a **session trace log**, **handovers**, **Docker hosting** for the apps it builds, **Cloudflare Pages** for the static sites it publishes and rolls back, and **Cloudflare DNS** for the CNAME that puts a site on a custom hostname, changed in place when the target moves — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents. Every tool result is measured for estimated token cost, and `usage_report` turns that record into cheaper next calls.
+An MCP server that gives an AI agent a complete working environment — **memory**, **skills**, **file tools**, a **command sandbox**, **background processes** that outlive the call that started them, a **headless browser** with **browser-free page reading**, an **encrypted secret store** with authenticated HTTP calls, **AI inference** across OpenAI, Anthropic, Gemini, a local Ollama and OpenAI-compatible gateways, a **shared task plan**, a **session trace log**, **handovers**, **Docker hosting** for the apps it builds, **Cloudflare Pages** for the static sites it publishes and rolls back, and **Cloudflare DNS** for the CNAME that puts a site on a custom hostname, changed in place when the target moves — plus a local **dashboard** for the human on the other side: live traces, analysis, handovers, hosted apps and scoped tokens for other agents. Every tool result is measured for estimated token cost, and `usage_report` turns that record into cheaper next calls.
 
 Skills and MCP tool servers can also be imported on demand — from GitHub repositories, any git remote, a JSON catalog, the skills.sh search catalog and the official MCP registry — so a procedure or a capability that already exists somewhere is one call away instead of a new integration.
 
@@ -68,6 +68,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 | Sources | `source_list`, `source_add`, `source_remove`, `skill_browse`, `skill_import`, `skill_sync`, `tool_search` | Remote catalogs: browse a GitHub repo, git remote, JSON index or skills.sh, pull a skill with its files and provenance, re-sync it later, and find MCP tool servers with a ready host-registration snippet. |
 | Files | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete` | Workspace-scoped file work: line numbers, targeted replace, regex search that skips binaries and `node_modules`. |
 | Git | `git_status`, `git_diff`, `git_log`, `git_branch` | Read the repository the workspace lives in: branch, ahead/behind, staged and unstaged paths, a capped diff, history and branches. Read-only on purpose, so committing stays a command the user can see. |
+| Processes | `proc_start`, `proc_list`, `proc_logs`, `proc_stop` | Start a dev server, a watch build or a database in the background with argv and no shell, read its stdout and stderr from an offset, and stop it with SIGTERM then SIGKILL. The registry lives in the server process and stops with it. |
 | Sandbox | `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Run a shell line with a timeout, a minimal environment and output caps. |
 | Traces | `trace_record`, `trace_query`, `trace_analyze`, `usage_report` | Every tool call is traced automatically, with the size and estimated tokens of its output; these record extra steps, read or analyse the log, and turn measured usage into cheaper next calls. |
 | Handovers | `handover_save`, `handover_list`, `handover_read` | The note one session leaves for the next: done, next, blockers, artifacts. |
@@ -85,7 +86,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sharing.md).
 
-74 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+78 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -153,7 +154,8 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Browsing pages](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
 | [AI inference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/ai.md) | Chat, streaming and embeddings per provider, keys, errors, limits, what is tested |
 | [Git](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/git.md) | The read-only git tools: status, diff, log, branches, and what they refuse |
-| [Tool reference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/tools.md) | All 74 tools: arguments, returns, errors |
+| [Long-running processes](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/processes.md) | Start a background process, read its logs by offset, stop it, and the limits |
+| [Tool reference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/tools.md) | All 78 tools: arguments, returns, errors |
 | [Context budget](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
 | [Resources and prompts](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/security.md) | What is contained, what is not |
@@ -193,7 +195,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 441 end-to-end checks over stdio and HTTP
+npm test              # build + 460 end-to-end checks over stdio and HTTP
 npm run verify:docs   # every doc link, anchor and tool count, checked against src/tools/env.ts
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets
@@ -250,6 +252,8 @@ Or commit this as `.mcp.json` (this repository ships one at its root, and `mcp.e
 | `AGENT_ENV_SHELL` | `bash` (`powershell.exe` on Windows) | Shell for `sandbox_exec` |
 | `AGENT_ENV_COMMAND_TIMEOUT_MS` | `30000` | Default command timeout, max 5 minutes |
 | `AGENT_ENV_MAX_OUTPUT_CHARS` | `20000` | Output cap per tool result |
+| `AGENT_ENV_MAX_PROCESSES` | `8` | Background processes kept alive at once |
+| `AGENT_ENV_PROCESS_LOG_CHARS` | `200000` | Characters of stdout+stderr kept per process |
 | `AGENT_ENV_ALLOW_UNSAFE_COMMANDS` | unset | `1` lifts the destructive-command guard |
 | `AGENT_ENV_UI_HOST` | `127.0.0.1` | Dashboard bind address |
 | `AGENT_ENV_UI_PORT` | `4319` | Dashboard port (`0` picks a free one) |

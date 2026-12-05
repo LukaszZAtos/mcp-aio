@@ -16,7 +16,7 @@ command passed. Items are ordered so that each one can ship on its own.
 | 0.1.0 | The environment: the tool groups, dashboard, hosting | shipped |
 | 0.2.0 | Release readiness: publishable, documentation that cannot drift | in progress |
 | 0.3.0 | Repository awareness: `git_*` tools | done, ships in 0.2.0 |
-| 0.4.0 | Long-running processes: `proc_*` tools | planned |
+| 0.4.0 | Long-running processes: `proc_*` tools | done, ships in 0.2.0 |
 | 0.5.0 | Recall: memory search that stays useful past a thousand notes | planned |
 | 0.6.0 | Coordination: claims, leases and messages between agents | planned |
 | 0.7.0 | Distribution: image, action, Windows and macOS | planned |
@@ -78,8 +78,7 @@ files and hosting, but not about the working tree those files live in.
   repository in the workspace and read it back.
 
 **Acceptance.** Met: `npm test` runs eight git checks against a real `git`
-binary (441 checks in total), and a call outside the workspace fails before git
-runs.
+binary, and a call outside the workspace fails before git runs.
 
 ## 0.4 — Long-running processes
 
@@ -90,20 +89,33 @@ process.
 
 **Deliverables.**
 
-- `proc_start` (argv or a shell line, a working directory inside the workspace,
-  a name), `proc_list` (name, pid, state, port if it can be read, started,
-  exit code), `proc_logs` (the last N lines of a ring buffer kept on disk) and
-  `proc_stop` (SIGTERM, then SIGKILL after a grace period).
-- A registry at `$AGENT_ENV_HOME/processes.json` plus one log file per process,
-  so a server started by one session is visible to the next one and to the
-  dashboard; a process whose pid is gone is reported as exited, not running.
-- A **Processes** tab on the dashboard with the same list and a stop button.
-- The command guard still applies, and `proc_stop` refuses a pid the registry
-  does not own.
+- [x] `proc_start` (argv, no shell, a `cwd` inside the workspace, an optional
+  name), `proc_list` (state, pid, uptime or total duration, exit code),
+  `proc_logs` (stdout and stderr from an offset, so a second call appends
+  instead of repeating, with a ring per process and the dropped characters
+  reported) and `proc_stop` (SIGTERM to the process group, SIGKILL after 3
+  seconds, idempotent).
+- [x] Hard limits: `AGENT_ENV_MAX_PROCESSES` concurrent processes with a message
+  that names the running ids, `AGENT_ENV_PROCESS_LOG_CHARS` per process, a single
+  write larger than the ring trimmed to its tail, 32 ended records kept for
+  their logs, and the destructive-command guard applied to the argv.
+- [x] Lifecycle: the registry lives in the server process, and SIGINT/SIGTERM
+  stop every running process before the server exits, so a dev server cannot
+  outlive the session that can still read its output.
+- [x] `docs/processes.md`, entries in `docs/tools.md`, rows in both documentation
+  indexes, the `TOOL_GROUPS` entry, the two configuration variables, the manual
+  rule, and twelve checks in `scripts/smoke.mjs` against a script that prints
+  and then ticks.
+- [ ] Deliberately not in this milestone: a `processes.json` registry and a
+  dashboard tab. Both need a pid file that outlives the server, and a pid file
+  goes stale after a crash — a record that cannot be trusted is worse than a
+  registry that cannot go stale. A cross-session view belongs with the sessions
+  work in 0.6, where liveness is already the subject.
 
-**Acceptance.** The smoke suite starts a server that prints a line, reads the
-line back from `proc_logs`, fetches it over HTTP, stops it, and shows the exit
-code; a second session sees the same registry.
+**Acceptance.** Met: `npm test` starts a long-running script, sees it running,
+reads two increments of its log, stops it, sees `killed` with exit code 0, reads
+the log again after it ended, gets an error for an unknown id, and is refused a
+second process past `AGENT_ENV_MAX_PROCESSES` (460 checks in total).
 
 ## 0.5 — Recall
 
