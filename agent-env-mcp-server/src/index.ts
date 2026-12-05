@@ -192,10 +192,11 @@ Environment:
 Tools: memory_* (7), skill_* (4), fs_* (6), git_* (4), sandbox_* (3), proc_* (4),
        trace_* (4), handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (5),
        browser_* (2), source_* (3), task_* (6), secret_* (3), skill_browse,
-       agent_inbox, ai_summarize, diff_review, commit_message,
+       agent_inbox, ai_summarize, diff_review, commit_message, explain_error,
+       changelog_draft,
        skill_import, skill_sync, tool_search, web_fetch, http_request,
        env_overview, env_check.
-       86 in total.
+       88 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 

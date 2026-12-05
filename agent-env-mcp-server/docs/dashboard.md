@@ -46,6 +46,7 @@ The console reads the files directly, so it shows the state of a session that is
 | Overview | sessions, calls, failures, p50/p95, the open tasks, the stored secrets, memory, skills, handovers, API tokens, estimated context tokens, roots, limits, the toolchain (browser, Docker and every runtime), tool groups | — |
 | Traces | the newest events with time, session, tool, kind, status, duration and a detail column; filters by status and tool; refreshes every 5 s | — |
 | Analysis | plain-language findings, totals, per-tool calls/errors/latencies/tokens with a share bar, token-heavy calls, daily timeline, slowest calls, grouped failures, sessions without a handover | — |
+| Assist | the five assistance tools with what each does locally and with a model, whether a provider is configured, and a file picker over the workspace | run any of the five — paste a log or text, or point at a file / the repository: the result shows its `local`/`model` badge, provider, tokens, truncation, findings, causes, explanation, next step or Markdown, and the raw JSON. The local modes need `memory:read`; naming a provider needs `admin` because it spends quota |
 | Handovers | one entry per session, most recently updated first | read the full handover, delete |
 | Tasks | the shared plan with a status pill per task, its agent and the time it moved; open, in progress, done and dropped are counted above it | add a task, move one to another status, remove one (`admin`) |
 | Secrets | stored names with description, length, author and age, the file, its mode and whether the key comes from `AGENT_ENV_SECRET_KEY` or a generated file. No value is ever rendered | store a secret (the input is a password field and never comes back), delete one (`admin`) |
@@ -163,6 +164,9 @@ Everything the page does is a JSON call, so the same operations work from a scri
 | GET | `/api/traces?limit=&tool=&status=&session_id=` | `traces:read` | recent events |
 | POST | `/api/traces` | `traces:write` | record a step |
 | GET | `/api/analysis?limit=&session_id=` | `traces:read` | the analysis above |
+| GET | `/api/assist` | `memory:read` | the five assist tools, their fields and the provider state (`ready_providers`, `model_mode`) |
+| GET | `/api/assist/files` | `memory:read` | workspace files for the picker, four levels deep, at most 400 |
+| POST | `/api/assist/{tool}` | `memory:read`, or `admin` when `provider` is set | run one assist tool with the arguments of the MCP tool; the response is its result plus `tool` |
 | GET | `/api/handovers`, `/api/handovers/{id}` | `handovers:read` | list, read |
 | POST | `/api/handovers` | `handovers:write` | create or update |
 | DELETE | `/api/handovers/{id}` | `admin` | delete |

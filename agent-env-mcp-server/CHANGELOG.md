@@ -8,6 +8,28 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- **`explain_error`.** A pasted stack trace, build log or workspace log file
+  becomes the failure signal: the error type and message (and the next four), the
+  frames resolved on disk against the repository with `exists`/`in_workspace`/
+  `internal`, the command the log shows, the exit code, and up to five ranked
+  candidate causes with the lines that matched and a next step. A clean log is a
+  success with no causes. Model mode sends that signal (not the whole log) and
+  returns `explanation` and `next_step` beside the local extraction.
+- **`changelog_draft`.** Release notes from a commit range: `from`/`to`, the last
+  tag by default or the newest commits when there is no tag, an optional
+  pathspec, conventional grouping (`feat`, `fix`, `perf`, `refactor`, `docs`,
+  `test`, `chore`, `other`) with `build`/`ci`/`style`/`revert` folded into chores,
+  the scope inherited from the prefix, and breaking changes first from a `!` or a
+  `BREAKING CHANGE:` paragraph. Empty ranges and repositories with no commits are
+  successful empty notes; nothing is tagged, committed or written. Model mode may
+  reword the lines but `sections` and `breaking` stay exactly as git produced
+  them.
+- **An Assist tab in the console.** `GET /api/assist` lists the five tools with
+  their fields and the provider state, `GET /api/assist/files` lists workspace
+  files for the picker, and `POST /api/assist/{tool}` runs any of them through
+  the same runner the MCP tools use. The panel shows the `local`/`model` badge,
+  provider, tokens and truncation, and works with no provider at all; the local
+  modes need `memory:read` and a model run needs `admin`.
 - **`ai_summarize`.** Condense a text or a workspace file into at most
   `max_points` points. Without a provider it is a local extractive summary —
   sentences scored by content-word frequency, length and position, kept in

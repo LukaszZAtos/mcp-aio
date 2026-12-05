@@ -146,7 +146,7 @@ fast nor useful — there is no ranking, and a hit returns a whole note.
   a store of that size is normal enough to pay for it.
 
 **Acceptance.** Met: `npm run bench:memory` reports the timings `docs/memory.md`
-quotes, and `memory_search` returns ranked snippets over the fixture (503 checks
+quotes, and `memory_search` returns ranked snippets over the fixture (523 checks
 in total).
 
 ## 0.6 — Coordination
@@ -172,7 +172,7 @@ report success.
   refused with the holder's label, renewal, release, a `0.02`-minute lease that
   expires and is taken over, a fresh process that still sees the lease and the
   read message, two processes claiming concurrently with exactly one winner,
-  and the inbox isolation above (503 checks in total).
+  and the inbox isolation above (523 checks in total).
 - [ ] Deliberately deferred: the sessions view (which agents are running, since
   when, last trace) and an **Agents** tab with a rendered lease column. A lease
   answers *who holds this task* and `trace_query` answers *who was active*; live
@@ -212,13 +212,26 @@ exists, so an air-gapped or first-run install has no help at all.
   subject naming the file or the file count and their shared folder, and a body
   listing every path with its line counts; or a subject and body written by a
   model from the diff. It proposes a message and writes nothing.
-- [x] One rule across the three: no provider means local, naming a provider
+- [x] `explain_error`: the error, every frame resolved on disk against the
+  repository, the command and the exit code, plus ranked candidate causes
+  (module, type, assertion, network, permission, file, syntax, port, undefined,
+  memory, exit code); clean logs succeed with no causes, and model mode receives
+  the extracted signal rather than the log.
+- [x] `changelog_draft`: `from`/`to`, the last tag by default, a pathspec, and
+  conventional grouping with breaking changes first and the scope kept; empty
+  ranges and repositories with no commits are successful empty notes, and model
+  mode may only reword the git facts.
+- [x] The console's **Assist** tab: `GET /api/assist`, `GET /api/assist/files`
+  and `POST /api/assist/{tool}`, all calling the same runner as the MCP tools,
+  with the local/model badge, tokens and truncation, and the local mode working
+  with no provider at all.
+- [x] One rule across the five: no provider means local, naming a provider
   without a model is an error rather than a silent fallback, and a failed model
   call suggests the local mode.
 - [x] `docs/assist.md`, entries in `docs/tools.md`, a row in both documentation
-  indexes, the `assist` group, the manual rule, and fourteen checks in
-  `scripts/smoke.mjs` against a throwaway repository and the local AI stand-in
-  (503 checks in total).
+  indexes, the `assist` group, the manual rule, the dashboard guide and the API
+  table, and checks in `scripts/smoke.mjs` against throwaway repositories, the
+  local AI stand-in and the running console.
 - [ ] Deliberately deferred: rewriting or "improve this text", summarising the
   live conversation (the server has no transcript), and any notion of the local
   mode being as good as a model. It is not: it selects and matches, and says so.
@@ -226,7 +239,11 @@ exists, so an air-gapped or first-run install has no help at all.
 **Acceptance.** Met: `npm test` summarizes a text and a workspace file, refuses
 bad input, reports truncation, finds the seven local review rules, returns no
 findings for a clean tree, types a docs-only change, refuses an empty commit
-message, and drives all three tools through the local AI stand-in in model mode.
+message, explains a realistic vitest log with a resolved frame and a clean one
+with no causes, groups five commits with the breaking change first, honours a
+pathspec and an explicit range, and drives all five tools through the local AI
+stand-in in model mode. The console serves `/api/assist`, lists the workspace
+files and runs three of the tools locally over HTTP.
 
 ## 0.8 — Distribution
 

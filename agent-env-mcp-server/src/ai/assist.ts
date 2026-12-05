@@ -359,3 +359,40 @@ export function commitPrompt(diff: string, files: DiffFile[]): string {
   const stat = files.map((file) => `${file.path} (+${file.additions}/-${file.deletions})`).join('\n')
   return `Write the commit message for this change.\n\nFiles:\n${stat}\n\n<<<DIFF\n${diff}\nDIFF>>>`
 }
+
+export const EXPLAIN_SYSTEM = `You explain a software failure to a developer who has the log but not the cause. You are given the extracted signal as JSON: the error, the frames resolved inside the repository, the command and the candidate causes. Reply with JSON only, no code fences: {"explanation": "2-4 sentences in plain language: what failed and why, using only the given facts", "next_step": "one concrete action to take next"}. Do not invent files, line numbers, tests or errors that are not in the signal. If the signal is too thin to explain, say so in explanation and make next_step the command that would show more.`
+
+export function explainPrompt(signal: unknown): string {
+  return `Explain this failure.\n\n<<<SIGNAL\n${JSON.stringify(signal, null, 2)}\nSIGNAL>>>`
+}
+
+export interface ParsedExplanation {
+  explanation: string
+  nextStep: string
+}
+
+/** The JSON the explain prompt asks for, or a prose reply kept as the explanation. */
+export function parseExplanation(text: string): ParsedExplanation | null {
+  const withoutFences = text.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim()
+  const start = withoutFences.indexOf('{')
+  const end = withoutFences.lastIndexOf('}')
+  if (start === -1 || end <= start) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(withoutFences.slice(start, end + 1))
+  } catch {
+    return null
+  }
+  if (!parsed || typeof parsed !== 'object') return null
+  const record = parsed as Record<string, unknown>
+  const explanation = typeof record.explanation === 'string' ? record.explanation.trim() : ''
+  const nextStep = typeof record.next_step === 'string' ? record.next_step.trim() : ''
+  if (!explanation && !nextStep) return null
+  return { explanation, nextStep }
+}
+
+export const CHANGELOG_SYSTEM = `You rewrite release notes. You are given commits already grouped by type, with breaking changes first. Reply with Markdown only, no code fences and no preamble: keep every entry, keep the breaking-changes section first, keep the short hashes and the scopes, and improve only the wording of each line. Never add a commit, a feature or a breaking change that is not in the input.`
+
+export function changelogPrompt(grouped: unknown, range: unknown): string {
+  return `Rewrite these release notes.\n\n<<<NOTES\n${JSON.stringify({ range, grouped }, null, 2)}\nNOTES>>>`
+}

@@ -1,4 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
+
+import { assistCatalog, assistFiles, runAssistTool } from '../ai/assist-runner.js'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 
 import type { AppsManager } from '../apps/manager.js'
@@ -663,6 +665,35 @@ export async function startUi(context: UiContext, options: { host: string; port:
         sendJson(res, 200, await context.dns.remove(dnsZone, dnsRecordId, true))
         return
       }
+    }
+
+    // The five assistance tools, run through the same functions the MCP tools
+    // use. The local modes read only; a model call spends the user's quota, so
+    // it needs an admin token instead of a read-only one.
+    if (path === '/api/assist' || path.startsWith('/api/assist/')) {
+      if (method === 'GET' && path === '/api/assist') {
+        requireScope(record, 'memory:read')
+        sendJson(res, 200, await assistCatalog({ config, secrets: context.secrets }))
+        return
+      }
+      if (method === 'GET' && path === '/api/assist/files') {
+        requireScope(record, 'memory:read')
+        sendJson(res, 200, await assistFiles(config))
+        return
+      }
+      const assistTool = path.startsWith('/api/assist/') ? decodeURIComponent(path.slice('/api/assist/'.length)) : ''
+      if (method === 'POST' && assistTool) {
+        const body = await readBody(req)
+        const wantsModel = typeof body.provider === 'string' && body.provider.length > 0
+        requireScope(record, wantsModel ? 'admin' : 'memory:read')
+        const outcome = await runAssistTool(assistTool, { config, secrets: context.secrets }, body)
+        if (!outcome.ok) {
+          throw new HttpError(400, outcome.hint ? `${outcome.message}\n\n${outcome.hint}` : outcome.message)
+        }
+        sendJson(res, 200, { tool: assistTool, ...outcome.value })
+        return
+      }
+      throw new HttpError(405, 'Use GET /api/assist, GET /api/assist/files or POST /api/assist/{tool}.')
     }
 
     if (path === '/api/memory' || path.startsWith('/api/memory/')) {

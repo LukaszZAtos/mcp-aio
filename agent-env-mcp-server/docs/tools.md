@@ -1,6 +1,6 @@
 # Tool reference
 
-86 tools in twenty-two groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+88 tools in twenty-two groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -1272,11 +1272,12 @@ Errors: `anthropic` (no embeddings API, no request sent); no model (names the va
 
 ## AI assistance
 
-Three calls that turn raw material into something an agent can act on: a long
-text into a summary, a diff into a review, a change into a commit message. Each
-runs **locally by default** — deterministic heuristics, no key, no network — and
-sends the same input to a model only when `provider` and `model` are named. Full
-guide: [AI assistance](assist.md).
+Five calls that turn raw material into something an agent can act on: a long
+text into a summary, a diff into a review, a change into a commit message, a
+stack trace into a failure signal and a commit range into release notes. Each
+runs **locally by default** — deterministic extraction, no key, no network — and
+sends the same input to a model only when `provider` and `model` are named. The
+console's **Assist** tab runs all five. Full guide: [AI assistance](assist.md).
 
 ### `ai_summarize`
 
@@ -1374,6 +1375,94 @@ first line of the reply is the subject and the rest the body.
 Errors: nothing changed for this scope (says to make a change or pass
 `staged: true`), no `git`, not a repository, a path outside the workspace, a
 provider without a model, a provider that refuses the key.
+
+### `explain_error`
+
+**O** · Read a stack trace, build log or test output and extract the failure:
+the error type and message, the frames that resolve to real files, the command,
+the exit code and a ranked list of likely causes.
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `text` | string, ≤200000 | one of the two | |
+| `path` | string, ≤500 | one of the two | |
+| `cwd` | string, ≤500 | no | `"."` (resolves relative frames) |
+| `max_frames` | int 1–50 | no | `8` |
+| `max_chars` | int 500–200000 | no | `40000` |
+| `provider` / `model` / `base_url` | see [AI inference](#ai-inference) | no | local mode |
+
+Returns `{mode, source, stats: {chars, lines, truncated, original_chars},
+ signal: {error, errors, command, exit_code, frames, code_frames}, causes,
+ clean, summary, explanation?, next_step?, parsed?, provider?, model?, usage?,
+ latency_ms?, hint}`.
+
+`signal.error` is the first error line the log states — `TypeError: …`,
+`AssertionError: …`, `error TS2345: …`, `error[E0382]: …`, a Python exception or
+`npm ERR! code …` — and `signal.errors` keeps up to five in the order they
+appeared. `signal.frames` holds every `at … (file:line:column)`, `File "…", line
+N`, `file:line:column - error TS…` and vitest `❯ file:line:column` line, each
+with `exists` (was the path found on disk?), `in_workspace`, `in_repo` and
+`internal` (`node:`, `internal/`, `node_modules/`). `code_frames` keeps the
+resolved frames inside the workspace, in stack order — those are the clickable
+ones. `signal.command` is the command the log shows (`> npm test`, `$ …`, a CI
+`Run …` step) and `signal.exit_code` the status when one is stated.
+
+`causes` matches patterns in the text, most specific first, and each entry
+carries `rule`, `confidence` (`high`/`medium`), the lines that matched as
+`evidence` and a `next` step: `module-not-found`, `type-error`, `assertion`,
+`network`, `permission`, `missing-file`, `syntax`, `address-in-use`,
+`undefined-access`, `out-of-memory` and, only when nothing more specific matched,
+`exit-code`. Up to five are returned.
+
+A log with no error is a success: `clean: true`, `signal.error: null`, no causes
+and a summary saying so. Model mode sends that extracted signal (not the whole
+log) and returns `explanation` and `next_step` as separate fields, with `parsed:
+false` when the reply was prose.
+
+Errors: neither `text` nor `path`, both at once, an empty log, a path outside
+the workspace or missing, a folder outside the workspace, a provider without a
+model, a provider that refuses the key.
+
+### `changelog_draft`
+
+**O** · Release notes from git history: breaking changes first, then features,
+fixes, performance, refactoring, documentation, tests, chores and everything
+that is not a conventional commit.
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `cwd` | string, ≤500 | no | `"."` |
+| `from` | string, ≤200 | no | the last tag, else recent commits |
+| `to` | string, ≤200 | no | `"HEAD"` |
+| `path` | string, ≤500 | no | whole history (a git pathspec) |
+| `limit` | int 1–1000 | no | `200` (only without a tag) |
+| `provider` / `model` / `base_url` | see [AI inference](#ai-inference) | no | local mode |
+
+Returns `{mode, root, range: {from, to, kind: "explicit"|"tag"|"recent"},
+ counts: {commits, breaking, conventional}, breaking, sections: [{type, title,
+ entries}], summary, stats: {commits, limit, truncated}, markdown,
+ local_markdown?, provider?, model?, usage?, latency_ms?, hint}`.
+
+Each entry has `hash`, `short`, `author`, `date`, `subject`, `description`
+(without the prefix), `type`, `scope` (from `type(scope):`) and `breaking`,
+which is set by a `!` after the scope or a `BREAKING CHANGE:` paragraph, whose
+text is kept as `breakNote`. Types map to sections in this order: `feat`, `fix`,
+`perf`, `refactor`, `docs`, `test`, `chore`, and `other`; `build`, `ci`, `style`
+and `revert` fold into `chore`. The default range is the last tag..`to`, falling
+back to the newest `limit` commits when the repository has no tag.
+
+`markdown` is the rendered note (`## Breaking changes`, `### Features`, … with
+`- **scope:** text (\`hash\`)` and a range footer). An empty range is a success
+with zero commits and a note saying so; a repository with no commits yet is the
+same, and staged changes are not history. Model mode keeps `sections`,
+`breaking` and the order exactly as git produced them and returns the reworded
+`markdown`, with the untouched version in `local_markdown`.
+
+Read-only: nothing is tagged, committed or written, and no file is created.
+
+Errors: no `git`, not a repository, a folder or path outside the workspace, a
+`from` or `to` that is not a revision, a provider without a model, a provider
+that refuses the key.
 
 ## Environment
 

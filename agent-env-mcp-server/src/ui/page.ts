@@ -184,6 +184,7 @@ ul.plain li { margin-bottom: 3px; }
   <button type="button" data-view="dns">DNS</button>
   <button type="button" data-view="traces">Traces</button>
   <button type="button" data-view="analysis">Analysis</button>
+  <button type="button" data-view="assist">Assist</button>
       <button type="button" data-view="handovers">Handovers</button>
     <button type="button" data-view="tasks">Tasks</button>
   <button type="button" data-view="tokens">Tokens</button>
@@ -992,6 +993,160 @@ ul.plain li { margin-bottom: 3px; }
           }).catch(function (error) { toast(error.message, true); });
         });
       }
+    });
+  };
+
+  var ASSIST_NUMBERS = {
+    ai_summarize: 'assist-max-points',
+    explain_error: 'assist-max-frames',
+    diff_review: 'assist-max-findings',
+    commit_message: 'assist-max-length',
+    changelog_draft: 'assist-limit'
+  };
+
+  views.assist = function (renderId) {
+    return Promise.all([api('/api/assist'), api('/api/assist/files')]).then(function (results) {
+      var catalog = results[0];
+      var listing = results[1];
+      var tools = catalog.tools || [];
+      var html = '<h2>Assist</h2>' +
+        '<div class="split"><section class="card"><h3>Run a tool</h3>' +
+        '<p class="dim" style="margin:0 0 10px">' + esc(catalog.hint) + '</p>' +
+        '<form id="assist-form" style="display:flex;flex-direction:column;gap:10px">' +
+        '<label class="dim">tool<select id="assist-tool">' +
+        tools.map(function (tool) {
+          return '<option value="' + esc(tool.name) + '">' + esc(tool.name) + ' — ' + esc(tool.title) + '</option>';
+        }).join('') + '</select></label>' +
+        '<div class="mono-small dim" id="assist-desc"></div>' +
+        '<label class="dim assist-field" data-field="text">text or log<textarea id="assist-text" rows="7" placeholder="paste a stack trace, a build log, notes or a page…"></textarea></label>' +
+        '<label class="dim assist-field" data-field="path">file in the workspace<input id="assist-path" list="assist-files" placeholder="logs/build.log">' +
+        '<datalist id="assist-files">' + (listing.files || []).map(function (file) { return '<option value="' + esc(file) + '"></option>'; }).join('') + '</datalist></label>' +
+        '<label class="dim assist-field" data-field="cwd">folder<input id="assist-cwd" value="."></label>' +
+        '<div class="assist-field" data-field="from" style="display:flex;gap:8px">' +
+        '<label class="dim" style="flex:1">from<input id="assist-from" placeholder="v1.2.0"></label>' +
+        '<label class="dim" style="flex:1">to<input id="assist-to" placeholder="HEAD"></label></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<label class="assist-field dim" data-field="max_points" style="width:110px">max_points<input id="assist-max-points" type="number" value="5" min="1" max="20"></label>' +
+        '<label class="assist-field dim" data-field="max_frames" style="width:110px">max_frames<input id="assist-max-frames" type="number" value="8" min="1" max="50"></label>' +
+        '<label class="assist-field dim" data-field="max_findings" style="width:110px">max_findings<input id="assist-max-findings" type="number" value="20" min="1" max="100"></label>' +
+        '<label class="assist-field dim" data-field="max_length" style="width:110px">max_length<input id="assist-max-length" type="number" value="72" min="20" max="200"></label>' +
+        '<label class="assist-field dim" data-field="limit" style="width:110px">limit<input id="assist-limit" type="number" value="200" min="1" max="1000"></label>' +
+        '</div>' +
+        '<label class="assist-field" data-field="staged" style="display:flex;align-items:center;gap:6px"><input id="assist-staged" type="checkbox" style="width:auto"> <span class="dim">staged — the index, not the working tree</span></label>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<label class="dim" style="flex:1">provider<select id="assist-provider"><option value="">local (no provider)</option>' +
+        (catalog.ready_providers || []).map(function (provider) {
+          return '<option value="' + esc(provider) + '"' + (catalog.default_provider === provider ? ' selected' : '') + '>' + esc(provider) + '</option>';
+        }).join('') + '</select></label>' +
+        '<label class="dim" style="flex:1">model<input id="assist-model" placeholder="required with a provider"></label>' +
+        '</div>' +
+        '<div class="toolbar" style="margin:0"><button type="submit" class="primary">run</button><span class="dim mono-small" id="assist-note"></span></div>' +
+        '</form></section>' +
+        '<section class="card"><h3>Result</h3><div id="assist-result"><div class="muted-box">Nothing run yet. The local modes need no provider and no key; naming a provider and a model is optional.</div></div></section></div>';
+      paint(renderId, html);
+
+      function syncFields() {
+        var chosen = el('assist-tool').value;
+        var info = null;
+        tools.forEach(function (tool) { if (tool.name === chosen) info = tool; });
+        var fields = (info && info.fields) || [];
+        var nodes = document.querySelectorAll('#assist-form .assist-field');
+        for (var i = 0; i < nodes.length; i += 1) {
+          if (fields.indexOf(nodes[i].getAttribute('data-field')) >= 0) nodes[i].classList.remove('hidden');
+          else nodes[i].classList.add('hidden');
+        }
+        el('assist-desc').textContent = info ? info.summary + ' Local: ' + info.local + ' Model: ' + info.model_mode : '';
+        el('assist-note').textContent = catalog.model_mode ? '' : 'no provider key — the local mode is the only one available';
+      }
+
+      function renderResult(data) {
+        var meta = [];
+        if (data.provider) meta.push(data.provider + ' · ' + (data.model || ''));
+        if (data.usage) meta.push('tokens ' + (data.usage.input === null || data.usage.input === undefined ? '?' : data.usage.input) + ' in / ' + (data.usage.output === null || data.usage.output === undefined ? '?' : data.usage.output) + ' out');
+        if (data.stats && data.stats.truncated) meta.push('input truncated');
+        var html = '<div class="toolbar" style="margin-bottom:8px">' +
+          (data.cancelled ? '<span class="pill warn">cancelled</span>' : (data.mode === 'model' ? '<span class="pill ok">model</span>' : '<span class="pill">local</span>')) +
+          '<span class="dim mono-small">' + esc(meta.join(' · ')) + '</span></div>';
+        if (data.summary) html += '<p style="margin:0 0 8px">' + esc(data.summary) + '</p>';
+        if (data.clean) html += '<div class="pill ok">no error signal</div>';
+        if (data.explanation) html += '<h4>Explanation</h4><pre>' + esc(data.explanation) + '</pre>';
+        if (data.next_step) html += '<h4>Next step</h4><pre>' + esc(data.next_step) + '</pre>';
+        if (data.markdown) html += '<h4>Release notes</h4><pre>' + esc(data.markdown) + '</pre>';
+        if (data.sections && data.sections.length) {
+          html += '<div class="chips" style="margin-top:8px">' + data.sections.map(function (section) {
+            return '<span class="chip"><b>' + esc(section.title) + '</b> ' + esc(section.entries.length) + '</span>';
+          }).join('') + '</div>';
+        }
+        if (data.findings && data.findings.length) {
+          html += '<h4>Findings</h4><table><thead><tr><th>finding</th><th>where</th><th>detail</th></tr></thead><tbody>' +
+            data.findings.map(function (finding) {
+              var pill = finding.severity === 'high' ? 'bad' : (finding.severity === 'medium' ? 'warn' : '');
+              return '<tr><td><span class="pill ' + pill + '">' + esc(finding.severity) + '</span> ' + esc(finding.rule) + '</td>' +
+                '<td class="mono-small">' + esc((finding.file || '—') + (finding.line ? ':' + finding.line : '')) + '</td>' +
+                '<td>' + esc(finding.detail) + '</td></tr>';
+            }).join('') + '</tbody></table>';
+        }
+        if (data.causes && data.causes.length) {
+          html += '<h4>Candidate causes</h4><ul class="plain">' + data.causes.map(function (cause) {
+            return '<li><span class="pill ' + (cause.confidence === 'high' ? 'warn' : '') + '">' + esc(cause.confidence) + '</span> <b>' + esc(cause.rule) + '</b> ' + esc(cause.cause) +
+              (cause.evidence && cause.evidence.length ? '<div class="mono-small dim">' + esc(cause.evidence.join(' | ')) + '</div>' : '') +
+              '<div class="mono-small">next: ' + esc(cause.next) + '</div></li>';
+          }).join('') + '</ul>';
+        }
+        if (data.signal && data.signal.error) {
+          html += '<h4>Signal</h4><pre>' + esc(data.signal.error.type + ': ' + data.signal.error.message) + '</pre>' +
+            (data.signal.code_frames && data.signal.code_frames.length
+              ? '<div class="mono-small dim">resolved frames: ' + esc(data.signal.code_frames.map(function (frame) { return frame.file + ':' + frame.line; }).join(', ')) + '</div>'
+              : '');
+        }
+        if (data.subject) html += '<h4>Commit message</h4><pre>' + esc(data.subject + (data.body ? '\n\n' + data.body : '')) + '</pre>';
+        if (data.points && data.points.length) {
+          html += '<h4>Points</h4><ul class="plain">' + data.points.map(function (point) { return '<li>' + esc(point) + '</li>'; }).join('') + '</ul>';
+        }
+        html += '<details style="margin-top:10px"><summary class="dim mono-small">raw JSON</summary><pre>' + esc(JSON.stringify(data, null, 2)) + '</pre></details>';
+        el('assist-result').innerHTML = html;
+      }
+
+      el('assist-tool').addEventListener('change', syncFields);
+      syncFields();
+
+      el('assist-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        var tool = el('assist-tool').value;
+        var body = {};
+        var text = el('assist-text').value;
+        var path = el('assist-path').value.trim();
+        if (tool === 'ai_summarize' || tool === 'explain_error') {
+          if (text.trim()) body.text = text;
+          if (path) body.path = path;
+        } else if (path) {
+          body.path = path;
+        }
+        var cwd = el('assist-cwd').value.trim();
+        if (cwd) body.cwd = cwd;
+        var numeric = ASSIST_NUMBERS[tool];
+        if (numeric && el(numeric)) body[numeric.replace(/^assist-/, '').replace(/-/g, '_')] = Number(el(numeric).value);
+        if (tool === 'changelog_draft') {
+          var from = el('assist-from').value.trim();
+          var to = el('assist-to').value.trim();
+          if (from) body.from = from;
+          if (to) body.to = to;
+        }
+        if (tool === 'diff_review' || tool === 'commit_message') body.staged = el('assist-staged').checked;
+        var provider = el('assist-provider').value;
+        if (provider) {
+          var model = el('assist-model').value.trim();
+          if (!model) { toast('A provider needs a model id', true); return; }
+          body.provider = provider;
+          body.model = model;
+        }
+        el('assist-result').innerHTML = '<div class="dim">Running…</div>';
+        api('/api/assist/' + encodeURIComponent(tool), { method: 'POST', body: body })
+          .then(renderResult)
+          .catch(function (error) {
+            el('assist-result').innerHTML = '<div class="bad">' + esc(error.message) + '</div>';
+          });
+      });
     });
   };
 

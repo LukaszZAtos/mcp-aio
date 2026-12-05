@@ -2072,7 +2072,7 @@ async function documentationChecks() {
     const grouped = groups.flatMap((group) => group.tools ?? []).sort()
     check(
       'every registered tool is in exactly one group and no group names a missing tool',
-      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 86 && groups.length === 22,
+      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 88 && groups.length === 22,
       `${names.length} tools, ${grouped.length} grouped, ${groups.length} groups`,
     )
 
@@ -2867,6 +2867,192 @@ async function assistChecks() {
         modelMessage.json?.subject === 'reply from gpt-smoke' &&
         modelMessage.json?.type === 'feat',
       modelMessage.text.slice(0, 300),
+    )
+
+    // explain_error: a realistic vitest log with one frame that really exists,
+    // one inside node and one relative path that does not.
+    const nodeLog = [
+      '> app@1.0.0 test',
+      '> vitest run',
+      '',
+      ' RUN  v2.1.0 /workspace/project',
+      '',
+      ' FAIL  src/math.test.ts > adds numbers',
+      'AssertionError: expected 3 to be 4 // Object.is equality',
+      ' ❯ src/math.test.ts:12:18',
+      ' ❯ node_modules/vitest/dist/chunks/runner.js:1:2',
+      '',
+      "Error: Cannot find module './missing.js'",
+      'Require stack:',
+      `- ${join(repo, 'app.js')}`,
+      '    at Module._resolveFilename (node:internal/modules/cjs/loader:1144:19)',
+      `    at Object.<anonymous> (${join(repo, 'app.js')}:2:3)`,
+      '',
+      ' Test Files  1 failed (1)',
+      '      Tests  1 failed (1)',
+      'Process completed with exit code 1',
+    ].join('\n')
+
+    const explained = await alt.call('explain_error', { text: nodeLog })
+    check(
+      'explain_error extracts the error, the command, the exit code and a frame that resolves on disk',
+      !explained.isError &&
+        explained.json?.mode === 'local' &&
+        explained.json.signal?.error?.type === 'AssertionError' &&
+        /expected 3 to be 4/.test(explained.json.signal.error.message) &&
+        explained.json.signal.errors.some((entry) => /Cannot find module/.test(entry.message)) &&
+        /test/.test(explained.json.signal.command?.command ?? '') &&
+        explained.json.signal.exit_code === 1 &&
+        explained.json.signal.code_frames.some((frame) => frame.file === 'assist-fixture/app.js' && frame.line === 2) &&
+        explained.json.signal.frames.some((frame) => frame.internal === true) &&
+        explained.json.signal.frames.some((frame) => frame.file === 'src/math.test.ts' && frame.exists === false) &&
+        explained.json.stats?.truncated === false &&
+        explained.json.clean === false,
+      explained.text.slice(0, 500),
+    )
+
+    const causes = explained.json?.causes ?? []
+    check(
+      'explain_error ranks the module and assertion causes with the lines that matched',
+      ['module-not-found', 'assertion'].every((rule) => causes.some((cause) => cause.rule === rule && cause.confidence === 'high')) &&
+        causes[0]?.evidence?.length > 0 &&
+        causes.every((cause) => typeof cause.next === 'string' && cause.next.length > 0),
+      JSON.stringify(causes.map((cause) => cause.rule)),
+    )
+
+    const cleanLog = [
+      '> app@1.0.0 test',
+      '> vitest run',
+      '',
+      ' Test Files  3 passed (3)',
+      '      Tests  12 passed (12)',
+      '',
+      'Process completed with exit code 0',
+    ].join('\n')
+    const cleanRun = await alt.call('explain_error', { text: cleanLog })
+    check(
+      'a log with no failure is a success with no causes, not an error',
+      !cleanRun.isError && cleanRun.json?.clean === true && cleanRun.json?.signal?.error === null && cleanRun.json?.causes?.length === 0 && /No error signal/.test(cleanRun.json?.summary ?? ''),
+      cleanRun.text.slice(0, 260),
+    )
+
+    const traversal = await alt.call('explain_error', { path: '../outside.log' })
+    const missingLog = await alt.call('explain_error', { path: 'assist-fixture/nope.log' })
+    const noExplainModel = await alt.call('explain_error', { text: nodeLog, provider: 'openai' })
+    check(
+      'explain_error refuses a path outside the workspace, a missing log and a provider without a model',
+      traversal.isError && missingLog.isError && noExplainModel.isError && /Name the model/.test(noExplainModel.text),
+      `${traversal.text.slice(0, 80)} | ${missingLog.text.slice(0, 80)} | ${noExplainModel.text.slice(0, 80)}`,
+    )
+
+    const explainedByModel = await alt.call('explain_error', { text: nodeLog, provider: 'openai', model: 'gpt-smoke' })
+    const explainCall = fake.calls.findLast((entry) => entry.path === '/openai/chat/completions')
+    check(
+      'explain_error model mode sends the extracted signal and returns explanation and next_step separately',
+      !explainedByModel.isError &&
+        explainedByModel.json?.mode === 'model' &&
+        explainedByModel.json.signal?.error?.type === 'AssertionError' &&
+        explainedByModel.json.explanation === 'reply from gpt-smoke' &&
+        explainedByModel.json.next_step === null &&
+        explainedByModel.json.parsed === false &&
+        explainedByModel.json.usage?.total === 12 &&
+        String(explainCall?.body?.messages?.[1]?.content ?? '').includes('AssertionError') &&
+        !String(explainCall?.body?.messages?.[1]?.content ?? '').includes("Require stack"),
+      explainedByModel.text.slice(0, 340),
+    )
+
+    // changelog_draft: a repository with conventional commits, no tag at first.
+    const releaseRepo = join(workspace, 'release-fixture')
+    await mkdir(join(releaseRepo, 'src'), { recursive: true })
+    git(releaseRepo, ['init', '-q'])
+    const commitFile = async (message, file, content) => {
+      await writeFile(join(releaseRepo, file), content)
+      git(releaseRepo, ['add', '-A'])
+      git(releaseRepo, ['commit', '-qm', message])
+    }
+    await commitFile('feat(api): add the /health endpoint', 'src/api.js', 'export const health = true\n')
+    await commitFile('fix: handle a missing token', 'src/auth.js', 'export const auth = 1\n')
+    await commitFile('feat!: drop node 16 support', 'package.json', '{}\n')
+    await commitFile('docs: explain the setup', 'README.md', '# setup\n')
+    await commitFile('chore: bump the lockfile', 'lock.json', '{}\n')
+
+    const notes = await alt.call('changelog_draft', { cwd: 'release-fixture' })
+    check(
+      'changelog_draft groups a tag-less history by type with breaking changes first',
+      !notes.isError &&
+        notes.json?.mode === 'local' &&
+        notes.json.range?.kind === 'recent' &&
+        notes.json.counts?.commits === 5 &&
+        notes.json.counts?.breaking === 1 &&
+        /drop node 16/.test(notes.json.breaking?.[0]?.description ?? '') &&
+        notes.json.sections?.map((section) => section.type).join(',') === 'feat,fix,docs,chore' &&
+        notes.json.sections?.find((section) => section.type === 'feat')?.entries?.[0]?.scope === 'api' &&
+        notes.json.markdown?.startsWith('## Breaking changes') &&
+        notes.json.markdown.indexOf('### Features') > notes.json.markdown.indexOf('## Breaking changes'),
+      notes.text.slice(0, 420),
+    )
+
+    const filtered = await alt.call('changelog_draft', { cwd: 'release-fixture', path: 'src/api.js' })
+    check(
+      'changelog_draft filters the history by a pathspec',
+      !filtered.isError && filtered.json?.counts?.commits === 1 && /health endpoint/.test(filtered.json?.markdown ?? ''),
+      filtered.text.slice(0, 260),
+    )
+
+    const explicitRange = await alt.call('changelog_draft', { cwd: 'release-fixture', from: 'HEAD~1', to: 'HEAD' })
+    check(
+      'changelog_draft honours an explicit from..to range',
+      !explicitRange.isError && explicitRange.json?.range?.kind === 'explicit' && explicitRange.json?.counts?.commits === 1 && /bump the lockfile/.test(explicitRange.json?.markdown ?? ''),
+      explicitRange.text.slice(0, 260),
+    )
+
+    const emptyRange = await alt.call('changelog_draft', { cwd: 'release-fixture', from: 'HEAD', to: 'HEAD' })
+    check(
+      'an empty range is a success with no commits and a note saying so',
+      !emptyRange.isError && emptyRange.json?.counts?.commits === 0 && /No commits in range/.test(emptyRange.json?.markdown ?? ''),
+      emptyRange.text.slice(0, 240),
+    )
+
+    const rootHash = git(releaseRepo, ['rev-list', '--max-parents=0', 'HEAD']).trim()
+    git(releaseRepo, ['tag', 'v0.1.0', rootHash])
+    const tagged = await alt.call('changelog_draft', { cwd: 'release-fixture' })
+    check(
+      'changelog_draft defaults to the last tag..HEAD once a tag exists',
+      !tagged.isError && tagged.json?.range?.kind === 'tag' && tagged.json?.range?.from === 'v0.1.0' && tagged.json?.counts?.commits === 4,
+      tagged.text.slice(0, 260),
+    )
+
+    const stagedRepo = join(workspace, 'staged-fixture')
+    await mkdir(stagedRepo, { recursive: true })
+    git(stagedRepo, ['init', '-q'])
+    await writeFile(join(stagedRepo, 'README.md'), '# staged only\n')
+    git(stagedRepo, ['add', '-A'])
+    const noCommits = await alt.call('changelog_draft', { cwd: 'staged-fixture' })
+    check(
+      'a repository whose only change is staged has no history to release',
+      !noCommits.isError && noCommits.json?.counts?.commits === 0 && /no commits yet/i.test(noCommits.json?.hint ?? ''),
+      noCommits.text.slice(0, 260),
+    )
+
+    const badRange = await alt.call('changelog_draft', { cwd: 'release-fixture', from: '--all' })
+    const noNotesModel = await alt.call('changelog_draft', { cwd: 'release-fixture', provider: 'openai' })
+    check(
+      'changelog_draft refuses a revision that is not one and a provider without a model',
+      badRange.isError && /not a revision/.test(badRange.text) && noNotesModel.isError && /Name the model/.test(noNotesModel.text),
+      `${badRange.text.slice(0, 90)} | ${noNotesModel.text.slice(0, 90)}`,
+    )
+
+    const notesByModel = await alt.call('changelog_draft', { cwd: 'release-fixture', from: 'HEAD~3', to: 'HEAD', provider: 'openai', model: 'gpt-smoke' })
+    check(
+      'changelog_draft model mode keeps the git facts and returns the model wording',
+      !notesByModel.isError &&
+        notesByModel.json?.mode === 'model' &&
+        notesByModel.json.counts?.commits === 3 &&
+        notesByModel.json.sections?.length >= 1 &&
+        notesByModel.json.markdown === 'reply from gpt-smoke' &&
+        typeof notesByModel.json.local_markdown === 'string' &&
+        notesByModel.json.usage?.total === 12,
+      notesByModel.text.slice(0, 340),
     )
   } finally {
     await alt.close()
@@ -4596,6 +4782,74 @@ async function dashboardChecks() {
     memoryList.items?.some((item) => item.key === 'team/decision' && item.authors?.includes('planner') && item.authors?.includes('reviewer')),
     JSON.stringify(memoryList.items?.find((item) => item.key === 'team/decision') ?? memoryList).slice(0, 250),
   )
+
+  const assistCatalogResponse = await fetch(`${base}/api/assist`, { headers: adminHeaders })
+  const assistCatalog = await assistCatalogResponse.json()
+  check(
+    'the assist API lists all five tools and says whether a model is available',
+    assistCatalogResponse.status === 200 &&
+      Array.isArray(assistCatalog.tools) &&
+      assistCatalog.tools.length === 5 &&
+      assistCatalog.tools.every((tool) => typeof tool.name === 'string' && Array.isArray(tool.fields) && typeof tool.local === 'string') &&
+      typeof assistCatalog.model_mode === 'boolean',
+    JSON.stringify(assistCatalog).slice(0, 260),
+  )
+
+  const assistFilesResponse = await fetch(`${base}/api/assist/files`, { headers: adminHeaders })
+  const assistFiles = await assistFilesResponse.json()
+  check(
+    'the assist API lists workspace files for the picker',
+    assistFilesResponse.status === 200 && Array.isArray(assistFiles.files) && assistFiles.files.includes('assist-fixture/app.js') && assistFiles.root === workspace,
+    JSON.stringify(assistFiles.files ?? assistFiles).slice(0, 220),
+  )
+
+  const assistRunResponse = await fetch(`${base}/api/assist/ai_summarize`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      text: 'The build runs on every push. The build runs the type check first. A failure stops the build before it publishes anything.',
+      max_points: 2,
+    }),
+  })
+  const assistRun = await assistRunResponse.json()
+  check(
+    'the dashboard runs an assist tool in local mode through the same handler',
+    assistRunResponse.status === 200 && assistRun.tool === 'ai_summarize' && assistRun.mode === 'local' && assistRun.points?.length === 2,
+    JSON.stringify(assistRun).slice(0, 280),
+  )
+
+  const assistErrorResponse = await fetch(`${base}/api/assist/explain_error`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ text: 'TypeError: x is not a function\n    at main (src/app.js:1:1)\nProcess completed with exit code 1' }),
+  })
+  const assistError = await assistErrorResponse.json()
+  check(
+    'the dashboard explains an error locally without any provider',
+    assistErrorResponse.status === 200 && assistError.mode === 'local' && assistError.signal?.error?.type === 'TypeError' && assistError.causes?.length >= 1,
+    JSON.stringify(assistError).slice(0, 280),
+  )
+
+  const assistChangelogResponse = await fetch(`${base}/api/assist/changelog_draft`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ cwd: 'release-fixture', from: 'HEAD', to: 'HEAD' }),
+  })
+  const assistChangelog = await assistChangelogResponse.json()
+  check(
+    'the dashboard drafts release notes from the same git handler',
+    assistChangelogResponse.status === 200 && assistChangelog.counts?.commits === 0 && /No commits in range/.test(assistChangelog.markdown ?? ''),
+    JSON.stringify(assistChangelog).slice(0, 240),
+  )
+
+  const assistBadTool = await fetch(`${base}/api/assist/no_such_tool`, { method: 'POST', headers: adminHeaders, body: '{}' })
+  const assistBadToolBody = await assistBadTool.json()
+  check(
+    'the assist API names an unknown tool instead of guessing',
+    assistBadTool.status === 400 && /No assist tool/.test(assistBadToolBody.error ?? ''),
+    `status ${assistBadTool.status}`,
+  )
+  check('the console page has an Assist tab', pageHtml.includes('data-view="assist"'), 'no assist tab in the page')
 
   const health = await fetch(`${base}/api/health`)
   check('dashboard health endpoint answers without a token', health.status === 200)
