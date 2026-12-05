@@ -8,6 +8,17 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- **`docs/first-session.md`, and the check that keeps it true.** One host
+  (Claude Code), one path from an empty machine to a session that remembers:
+  the registration line `--print-host-config claude-code` prints, `initialize`,
+  `tools/list`, the `briefing` prompt, `memory_set`, reading the note back with
+  `memory_get`, and `handover_save`, each with the output that means it worked.
+  It also separates the two failures that look alike from outside — a
+  registration pointing at a path that is gone exits with `Cannot find module`
+  before any tool exists, while a tool that refuses answers with a hint and
+  leaves the server running. `npm test` walks that path over real stdio against
+  a home directory that does not exist yet, and then re-reads every `text`
+  block the page quotes: a fragment the run did not produce fails the suite.
 - **`explain_error`.** A pasted stack trace, build log or workspace log file
   becomes the failure signal: the error type and message (and the next four), the
   frames resolved on disk against the repository with `exists`/`in_workspace`/

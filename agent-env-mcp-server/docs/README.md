@@ -9,6 +9,7 @@ Start here:
 | Document | Read it for |
 | --- | --- |
 | [Getting started](getting-started.md) | Install, build, register with a host, first session in five minutes |
+| [First session](first-session.md) | The one path from nothing to a working session — register, `briefing`, `memory_set`, read it back, `handover_save` — and the two failures worth telling apart |
 | [Configuration](configuration.md) | Every environment variable, the on-disk layout, multiple projects |
 | [Dashboard](dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
 | [Memory](memory.md) | Ranking, snippets, the export/import archive and the search benchmark |

@@ -374,6 +374,247 @@ async function firstRunChecks() {
   }
 }
 
+/**
+ * `docs/first-session.md` is the page a new user follows from nothing to a
+ * working session, and a page like that is only worth having if it is true.
+ * This walks its path over real stdio against a home that does not exist yet —
+ * initialize, tools/list, briefing, memory_set, memory_get, handover_save —
+ * and then holds the page to its own words: every line it prints in a ```text
+ * block has to appear in what this run actually produced, so an invented
+ * fragment fails the suite instead of confusing a reader.
+ *
+ * The two failure stories belong to the path as well, because "the server never
+ * registered" and "a tool refused" look nothing alike to someone who has never
+ * seen this repository: the first is a process that exits before a tool exists,
+ * the second is a server that answers, with a hint.
+ */
+async function firstSessionChecks() {
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-first-session-doc-'))
+  const freshHome = join(root, 'data')
+  const project = join(root, 'project')
+  const transcript = { text: '' }
+  const session = new Client({ name: 'first-session', version: '1.0.0' })
+  const sessionTransport = new StdioClientTransport({
+    command: process.execPath,
+    args: [serverEntry],
+    cwd: dirname(serverEntry),
+    stderr: 'pipe',
+    env: { ...process.env, AGENT_ENV_HOME: freshHome, AGENT_ENV_WORKSPACE_DIR: project, AGENT_ENV_AGENT_LABEL: 'claude-code' },
+  })
+  sessionTransport.stderr?.on('data', (chunk) => {
+    transcript.text += chunk.toString('utf8')
+  })
+
+  const tool = async (name, args) => {
+    const result = await session.callTool({ name, arguments: args })
+    const text = (result.content ?? [])
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text)
+      .join('\n')
+    transcript.text += `\n${text}\n`
+    let json = null
+    try {
+      json = JSON.parse(text)
+    } catch {
+      json = null
+    }
+    return { isError: Boolean(result.isError), text, json }
+  }
+
+  const version = JSON.parse(await readFile(join(here, 'package.json'), 'utf8')).version
+  let sessionId = ''
+  let handoverId = ''
+
+  try {
+    const absent = await stat(freshHome).then(
+      () => false,
+      () => true,
+    )
+    check('the first session begins with no home directory at all', absent, freshHome)
+
+    await session.connect(sessionTransport)
+
+    const announced = await waitUntil(() => transcript.text.includes(`agent-env ${version} ready`), 15_000)
+    check(
+      'the server announces itself on stderr before the first tool call',
+      announced && transcript.text.includes('agent=claude-code'),
+      transcript.text.slice(0, 300),
+    )
+
+    const info = session.getServerVersion()
+    check('initialize names the server and its version', info?.name === 'agent-env' && info?.version === version, JSON.stringify(info))
+
+    const { tools } = await session.listTools()
+    const names = tools.map((entry) => entry.name)
+    check(
+      'tools/list lists the 88 tools, including the four the page uses',
+      tools.length === 88 && ['briefing', 'memory_set', 'memory_get', 'handover_save'].every((name) => name === 'briefing' || names.includes(name)),
+      `${tools.length} tools`,
+    )
+    check(
+      'the page\'s tools are described, not only named',
+      tools.every((entry) => typeof entry.description === 'string' && entry.description.length > 20) && names.includes('memory_set'),
+      names.slice(0, 5).join(', '),
+    )
+
+    const prompt = await session.getPrompt({ name: 'briefing', arguments: { goal: 'remember the stack of this project' } })
+    const briefing = prompt.messages.map((message) => (message.content?.type === 'text' ? message.content.text : '')).join('\n')
+    transcript.text += `\n${briefing}\n`
+    check(
+      'the briefing opens the session with the empty state spelled out',
+      briefing.startsWith('# Briefing') &&
+        briefing.includes('## Handovers') &&
+        briefing.includes('- none yet; write one with handover_save before this session ends') &&
+        briefing.includes('## Memory') &&
+        briefing.includes('- nothing saved yet'),
+      briefing.slice(0, 300),
+    )
+
+    const saved = await tool('memory_set', { key: 'first-session/stack', value: 'Bun + Vite, deployed to Workers.', tags: ['project'] })
+    sessionId = saved.json?.sessionId ?? ''
+    check(
+      'memory_set saves the note and attributes it to this agent',
+      !saved.isError && saved.json?.status === 'saved' && saved.json?.key === 'first-session/stack' && saved.json?.author === 'claude-code' && sessionId.startsWith('s_'),
+      saved.text.slice(0, 300),
+    )
+    check(
+      'the note is one JSON file on disk, named after its key',
+      await stat(join(freshHome, 'memory', 'first-session-stack.json')).then(
+        () => true,
+        () => false,
+      ),
+      join(freshHome, 'memory', 'first-session-stack.json'),
+    )
+
+    const read = await tool('memory_get', { key: 'first-session/stack' })
+    check(
+      'memory_get reads the note back, word for word',
+      !read.isError && read.json?.value === 'Bun + Vite, deployed to Workers.' && read.json?.tags?.[0] === 'project',
+      read.text.slice(0, 300),
+    )
+
+    const missing = await tool('memory_get', { key: 'first-session/missing' })
+    check(
+      'a missing key is a tool error that says what to run instead',
+      missing.isError &&
+        missing.text.includes('No memory stored under "first-session/missing".') &&
+        missing.text.includes('Run memory_list to see every stored key, or memory_search with a word from the note.'),
+      missing.text.slice(0, 300),
+    )
+    const afterRefusal = await session.listTools()
+    check(
+      'a refused call leaves the same server answering',
+      afterRefusal.tools.length === 88,
+      `${afterRefusal.tools.length} tools after the error`,
+    )
+
+    const handover = await tool('handover_save', {
+      title: 'First session on this project',
+      summary: 'Registered the server and saved the stack.',
+      done: ['memory_set'],
+      next: ['read the plan'],
+      artifacts: ['first-session/stack'],
+    })
+    handoverId = handover.json?.id ?? ''
+    check(
+      'handover_save creates the handover and counts what it holds',
+      !handover.isError &&
+        handover.json?.status === 'created' &&
+        handover.json?.sessionId === sessionId &&
+        handover.json?.counts?.done === 1 &&
+        handover.json?.counts?.next === 1 &&
+        handover.json?.counts?.artifacts === 1,
+      handover.text.slice(0, 300),
+    )
+    const handoverFile = join(freshHome, 'handovers', `${handoverId}.json`)
+    check(
+      'the handover lands beside the traces, named after the session',
+      handoverId === sessionId &&
+        (await stat(handoverFile).then(
+          () => true,
+          () => false,
+        )) &&
+        (await stat(join(freshHome, 'traces', 'events.jsonl')).then(
+          () => true,
+          () => false,
+        )),
+      handoverFile,
+    )
+
+    // The registration line the page tells the reader to paste, and the entry
+    // point in it, are the same file this session is running.
+    const snippet = spawnSync(process.execPath, [serverEntry, '--print-host-config', 'claude-code'], { encoding: 'utf8' })
+    const registration = /^\s*claude mcp add agent-env -- node "(.+)"$/m.exec(snippet.stdout ?? '')
+    const entryPoint = registration?.[1] ?? ''
+    check(
+      '--print-host-config claude-code prints a registration whose entry point exists',
+      snippet.status === 0 && entryPoint !== '' && resolve(entryPoint) === resolve(serverEntry),
+      `exit ${snippet.status}: ${entryPoint || snippet.stdout?.slice(0, 160)}`,
+    )
+    check(
+      'the same snippet offers the form that names the roots',
+      (snippet.stdout ?? '').includes('--env AGENT_ENV_HOME=') && (snippet.stdout ?? '').includes('--env AGENT_ENV_WORKSPACE_DIR='),
+      (snippet.stdout ?? '').slice(0, 300),
+    )
+    const versionRun = spawnSync(process.execPath, [entryPoint || serverEntry, '--version'], { encoding: 'utf8' })
+    transcript.text += `\n${versionRun.stdout ?? ''}${versionRun.stderr ?? ''}\n`
+    check(
+      'the entry point the registration names runs on its own',
+      versionRun.status === 0 && versionRun.stdout?.trim() === `agent-env ${version}`,
+      `exit ${versionRun.status}: ${versionRun.stdout?.trim()} ${versionRun.stderr?.slice(0, 160)}`,
+    )
+
+    // The other failure: a host that points at a path which is gone never starts
+    // a server, so the host shows a failed server instead of a tool error.
+    const goneEntry = join(root, 'gone', 'dist', 'index.js')
+    const gone = spawnSync(process.execPath, [goneEntry], { encoding: 'utf8' })
+    transcript.text += `\n${gone.stderr ?? ''}\n`
+    check(
+      'a registration pointing at a path that is gone exits before any tool exists',
+      gone.status === 1 && (gone.stderr ?? '').includes(`Cannot find module '${goneEntry}'`),
+      `exit ${gone.status}: ${(gone.stderr ?? '').split('\n').slice(0, 5).join(' | ')}`,
+    )
+
+    const doc = await readFile(join(here, 'docs', 'first-session.md'), 'utf8').catch(() => null)
+    check('docs/first-session.md exists', doc !== null, join(here, 'docs', 'first-session.md'))
+    const readme = await readFile(join(here, 'README.md'), 'utf8')
+    check(
+      'the package README links the page from the npx quickstart',
+      /first-session\.md\)/.test(readme) && readme.includes('agent-env-mcp-server/docs/first-session.md'),
+      'no docs/first-session.md link in README.md',
+    )
+
+    if (doc !== null) {
+      // Every line the page prints inside a ```text fence has to be something
+      // this run produced. Placeholders are written as `…`, so each fragment
+      // around them still has to match exactly.
+      const blocks = [...doc.matchAll(/^```text\n([\s\S]*?)^```$/gm)].map((match) => match[1])
+      const invented = []
+      for (const block of blocks) {
+        for (const line of block.split('\n')) {
+          for (const part of line.split('…')) {
+            const wanted = part.trim()
+            if (wanted.length < 3) continue
+            if (!transcript.text.includes(wanted)) invented.push(wanted)
+          }
+        }
+      }
+      check(
+        'every output line the page quotes came out of this run',
+        blocks.length >= 4 && invented.length === 0,
+        invented.length > 0 ? `not produced: ${invented.slice(0, 6).map((line) => JSON.stringify(line)).join(', ')}` : `${blocks.length} quoted blocks`,
+      )
+    }
+  } finally {
+    try {
+      await session.close()
+    } catch {
+      /* already closed */
+    }
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
 async function appsChecks() {
   await call('fs_write', { path: 'webapp/Dockerfile', content: 'FROM nginx:alpine\nCOPY index.html /usr/share/nginx/html/\n' })
   await call('fs_write', { path: 'webapp/index.html', content: '<h1>hosted</h1>\n' })
@@ -5434,6 +5675,7 @@ try {
 
   await cliPipeChecks()
   await firstRunChecks()
+  await firstSessionChecks()
   await appsChecks()
   await pagesChecks()
   await dnsChecks()

@@ -88,7 +88,7 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.2.0.tgz` (180 files, ~456 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
+`npm pack` writes `agent-env-mcp-server-0.2.0.tgz` (181 files, ~460 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
 
 ## 5. Install it in a clean folder
 
@@ -124,7 +124,7 @@ Expected: `agent-env 0.2.0`, the usage text, a `--check` report naming the brows
 
 ```sh
 cd agent-env-mcp-server
-npm test        # build + 529 end-to-end checks over stdio, HTTP, Docker hosting, Cloudflare Pages and DNS, the browser, web_fetch, secrets and redaction, the plan, shared knowledge, imports and the first-run path
+npm test        # build + 549 end-to-end checks over stdio, HTTP, Docker hosting, Cloudflare Pages and DNS, the browser, web_fetch, secrets and redaction, the plan, shared knowledge, imports and the first-run path
 ```
 
 `npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
@@ -187,6 +187,8 @@ Then restart the host (or reload its window) and check that `agent-env` appears 
 
 ## 10. First session
 
+For one host and one path, with the exact registration line, the real output of each step and the two failures worth telling apart, follow [First session](first-session.md) instead of this section.
+
 In a fresh chat, ask the agent to run `env_overview`. It returns the resolved roots, what memory, skills, handovers, tasks and traces already exist, the workspace top level and the active limits.
 
 Then walk through the loop this server exists for:
@@ -233,6 +235,7 @@ Plain JSON and Markdown. Back it up with `tar`, read it with `cat`, delete it wi
 
 ## Next
 
+- [First session](first-session.md) — register, open a briefing, save and read a note, leave a handover, and what a failed registration looks like
 - [Dashboard](dashboard.md) — the console, tokens, traces, handovers and the HTTP API
 - [Configuration](configuration.md) — every variable and how to keep one memory across several projects
 - [Hosting apps](apps.md) — Docker: build, run, compose, logs, cleanup

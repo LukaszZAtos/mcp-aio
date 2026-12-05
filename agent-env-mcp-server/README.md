@@ -37,6 +37,8 @@ The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp
 
 `-y` skips the one-time install prompt, which a host cannot answer. This route needs the release on npm — `npm view agent-env-mcp-server version` names it. From a clone that is not published yet, the next section builds the same server, and [Install as a package](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/README.md#install-as-a-package) installs a tarball you packed yourself.
 
+Next: [First session](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/first-session.md). One host, one path from an empty machine to a session that remembers — register the server, open the `briefing`, save a note, read it back, leave a handover — and what to check when the server did not register instead of a tool refusing.
+
 ## Quickstart from a source checkout
 
 Node.js 20 or newer and npm are the only prerequisites for the console. From this folder:
@@ -145,6 +147,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | Document | Read it for |
 | --- | --- |
 | [Getting started](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/getting-started.md) | Install, register, first session, first handover |
+| [First session](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/first-session.md) | The one path from an empty machine to a working session: register with Claude Code, `briefing`, `memory_set`, read it back, `handover_save` — and how to tell a server that never started from a tool that refused |
 | [Configuration](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/configuration.md) | Every environment variable, on-disk layout, multiple projects |
 | [Dashboard](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
 | [Memory](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/memory.md) | Ranking, snippets, the export/import archive and the search benchmark |
@@ -200,7 +203,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 529 end-to-end checks over stdio and HTTP
+npm test              # build + 549 end-to-end checks over stdio and HTTP
 npm run verify:docs   # every doc link, anchor and tool count, checked against src/tools/env.ts
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets

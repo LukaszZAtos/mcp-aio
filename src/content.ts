@@ -315,7 +315,7 @@ export const plans: Plan[] = [
     blurb: 'Build from source and run the suite against your own machine.',
     cta: 'SHOW THE COMMAND',
     featured: true,
-    features: ['FULL SOURCE AND DOCS', 'npm test: 529 END-TO-END CHECKS', 'verify:hosting ON REAL DOCKER', '--ui, --check, --print-config', 'A FOLDER YOU OWN'],
+    features: ['FULL SOURCE AND DOCS', 'npm test: 549 END-TO-END CHECKS', 'verify:hosting ON REAL DOCKER', '--ui, --check, --print-config', 'A FOLDER YOU OWN'],
     cmd: ['$ git clone https://github.com/LukaszZAtos/mcp-aio', '$ cd mcp-aio/agent-env-mcp-server', '$ npm ci && npm test'],
   },
   {
