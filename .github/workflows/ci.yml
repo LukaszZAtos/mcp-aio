@@ -245,10 +245,12 @@ jobs:
       # fetches the package into its cache, links the executable and runs it.
       # Nothing on the registry matches the name before the first publish, so
       # the same npx machinery runs against the packed tarball instead, from an
-      # empty directory with no local bin to shadow it. The bin count is checked
-      # too: npx infers the executable from a single `bin` entry, and a second
-      # one named something else would make the documented command exit with
-      # "could not determine executable to run".
+      # empty directory with no local bin to shadow it. The tarball goes in as
+      # `file:<path>`, a package spec that names no executable, so npx has to
+      # infer the bin from package.json exactly as it does for the documented
+      # name; a second `bin` entry would make it exit with "could not determine
+      # executable to run", which is why the bin count is checked first. A
+      # plain path (no `file:`) is not a spec — npx tries to execute it.
       - name: Run it the way `npx agent-env-mcp-server` does
         shell: bash
         run: |
@@ -261,14 +263,17 @@ jobs:
           npx_dir="$RUNNER_TEMP/npx-check"
           mkdir -p "$npx_dir"
           cd "$npx_dir"
-          reported="$(npx --yes --package "$TARBALL" agent-env-mcp --version)"
+          reported="$(npx --yes "file:$TARBALL" --version)"
           echo "npx reported: $reported"
           if [ "$reported" != "$expected" ]; then
             echo "::error::The npx-installed copy did not run: expected '$expected', got '$reported'."
             exit 1
           fi
-          npx --yes --package "$TARBALL" agent-env-mcp --print-config >/dev/null
-          echo "::notice::npx installed the tarball, ran its single bin and resolved its config outside any checkout."
+          npx --yes "file:$TARBALL" --print-config >/dev/null
+          # The same install through `--package` plus the executable's name,
+          # which is the shape a host's args resolve to.
+          npx --yes --package "$TARBALL" agent-env-mcp --version >/dev/null
+          echo "::notice::npx installed the tarball, ran its inferred bin and resolved its config outside any checkout."
       - name: Run the same suite against the installed copy
         run: npm run smoke
 

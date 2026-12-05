@@ -35,7 +35,7 @@ The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp
 }
 ```
 
-`-y` skips the one-time install prompt, which a host cannot answer. This route needs the release on npm — `npm view agent-env-mcp-server version` names it. From a clone that is not published yet, the next section builds the same server, and [Install as a package](#install-as-a-package) installs a tarball you packed yourself.
+`-y` skips the one-time install prompt, which a host cannot answer. This route needs the release on npm — `npm view agent-env-mcp-server version` names it. From a clone that is not published yet, the next section builds the same server, and [Install as a package](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/README.md#install-as-a-package) installs a tarball you packed yourself.
 
 ## Quickstart from a source checkout
 
@@ -112,7 +112,7 @@ agent-env console 0.2.0
   stop       Ctrl+C
 ```
 
-Copy the `token` line into the page's Connect form; it stays in that tab's `sessionStorage`. Only its SHA-256 is stored, so a later start does not print it again — if you missed it, mint another admin token with `node dist/index.js --token-create "dashboard" --role admin` (or delete `$AGENT_ENV_HOME/tokens.json` to reset every token). For a token that survives restarts without the one-time print, use the [quickstart](#quickstart-from-a-source-checkout); `sessionStorage` is per origin, so a proxy hostname needs the token pasted again there.
+Copy the `token` line into the page's Connect form; it stays in that tab's `sessionStorage`. Only its SHA-256 is stored, so a later start does not print it again — if you missed it, mint another admin token with `node dist/index.js --token-create "dashboard" --role admin` (or delete `$AGENT_ENV_HOME/tokens.json` to reset every token). For a token that survives restarts without the one-time print, use the [quickstart](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/README.md#quickstart-from-a-source-checkout); `sessionStorage` is per origin, so a proxy hostname needs the token pasted again there.
 
 | Tab | What it answers |
 | --- | --- |

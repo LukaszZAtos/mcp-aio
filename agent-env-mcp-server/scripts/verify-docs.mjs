@@ -7,7 +7,9 @@
  *  - every `#anchor` names a heading in the file it points at;
  *  - the absolute GitHub links the package README uses (npm renders only that
  *    one file, so a relative `docs/…` path would 404 on npmjs.com) point at
- *    files that exist in this repository;
+ *    files that exist in this repository, and that README carries no link
+ *    without a scheme — a `docs/…` path or a `#anchor` has nothing to resolve
+ *    against on npmjs.com, which is served from the package page, not a repo;
  *  - every tool registered in `src/tools/env.ts` has its `docs/tools.md` entry,
  *    and no entry describes a tool that no longer exists;
  *  - every number the docs state about the registry matches the registry, and
@@ -120,6 +122,9 @@ function checkLinks(file) {
     counts.links += 1
     index += 1
     const where = `${short}:${line}`
+    if (short === 'README.md' && match[1] !== '!' && !/^[a-z][a-z0-9+.-]*:/i.test(match[2].replace(/^<|>$/g, ''))) {
+      fail(where, `relative link in the package README, which npm renders alone: ${match[2]}`)
+    }
     if (!exists(resolved.path)) {
       fail(where, `link target does not exist: ${match[2]}`)
       continue
