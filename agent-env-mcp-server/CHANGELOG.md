@@ -8,6 +8,16 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- **`.github/workflows/release.yml`, a release that cannot lie about npm.**
+  Pushing a `v*` tag now publishes the package: the tag has to name the
+  `version` in `package.json` and sit on `main`, the same gate `npm test` runs
+  has to pass, and a version already on the registry is refused. Publishing uses
+  OIDC trusted publishing — `id-token: write`, no stored secret, provenance
+  generated from the workflow identity — with the `NPM_TOKEN` secret as the one
+  path the first release needs, because npm cannot trust a package that does not
+  exist yet. The run ends by reading the version back from the registry.
+  [docs/releasing.md](docs/releasing.md) has the npm side: the token, the trusted
+  publisher fields, and the failures worth telling apart.
 - **`AGENT_ENV_TOOL_GROUPS`, a narrower manifest.** Every tool definition is
   context the model pays for before it reads the task: the 88 tools are 132 800
   characters of `tools/list` JSON, about 33 200 estimated tokens. The variable

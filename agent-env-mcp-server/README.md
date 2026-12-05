@@ -171,6 +171,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Architecture](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/architecture.md) | Modules, storage formats, trade-offs |
 | [Roadmap](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/roadmap.md) | What ships next, milestone by milestone, and what proves each one |
 | [Troubleshooting](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/troubleshooting.md) | Symptom → cause → fix |
+| [Releasing](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/releasing.md) | The `v*` tag that publishes to npm: OIDC trusted publishing, the first release through `NPM_TOKEN`, and every setting the npm side needs |
 
 ## Install as a package
 

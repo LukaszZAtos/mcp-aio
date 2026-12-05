@@ -32,6 +32,7 @@ Start here:
 | [Integrations](integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
 | [Architecture](architecture.md) | Module map, storage formats, design decisions |
 | [Troubleshooting](troubleshooting.md) | Symptom → cause → fix |
+| [Releasing](releasing.md) | The `v*` tag that publishes to npm: OIDC trusted publishing, the first release through `NPM_TOKEN`, and every setting the npm side needs |
 | [Roadmap](roadmap.md) | What ships next, milestone by milestone, and what proves each one |
 
 For the short version, see the [README](../README.md).

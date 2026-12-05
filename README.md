@@ -126,6 +126,7 @@ The full documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-ser
 | [Integrations](agent-env-mcp-server/docs/integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
 | [Architecture](agent-env-mcp-server/docs/architecture.md) | Modules, storage formats, trade-offs |
 | [Troubleshooting](agent-env-mcp-server/docs/troubleshooting.md) | Symptom → cause → fix |
+| [Releasing](agent-env-mcp-server/docs/releasing.md) | The `v*` tag that publishes to npm: OIDC trusted publishing, the first release through `NPM_TOKEN`, and every setting the npm side needs |
 
 ## Repository layout
 
