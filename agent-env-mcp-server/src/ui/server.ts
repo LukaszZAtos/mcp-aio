@@ -19,7 +19,7 @@ import type { MemoryStore } from '../store/memory.js'
 import type { SkillStore } from '../store/skills.js'
 import { SecretNameError, SecretValueError, type SecretStore } from '../store/secrets.js'
 import type { SourceStore } from '../store/sources.js'
-import { TASK_STATUSES, type TaskStatus, type TaskStore } from '../store/tasks.js'
+import { TASK_STATUSES, leaseView, type Task, type TaskStatus, type TaskStore } from '../store/tasks.js'
 import { hasScope, type Scope, type TokenRecord, type TokenStore } from '../store/tokens.js'
 import type { TraceStatus, TraceStore } from '../store/traces.js'
 import { TOOL_GROUPS } from '../tools/env.js'
@@ -143,6 +143,15 @@ function num(body: Record<string, unknown>, key: string): number | undefined {
   if (value === undefined || value === null) return undefined
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new HttpError(400, `"${key}" must be a number.`)
   return value
+}
+
+/**
+ * A task as the console reads it: the lease carries `active` and `secondsLeft`,
+ * so the Tasks tab can show who holds it and how long is left without doing
+ * the clock arithmetic against a timestamp the browser clock might disagree with.
+ */
+function taskView(task: Task): Task & { lease: ReturnType<typeof leaseView> } {
+  return { ...task, lease: leaseView(task.lease) }
 }
 
 function adminRecord(): TokenRecord {
@@ -834,7 +843,10 @@ export async function startUi(context: UiContext, options: { host: string; port:
     }
 
     if (path === '/api/tasks' || path.startsWith('/api/tasks/')) {
-      const taskId = path.startsWith('/api/tasks/') ? decodeURIComponent(path.slice('/api/tasks/'.length)) : ''
+      const rest = path.startsWith('/api/tasks/') ? decodeURIComponent(path.slice('/api/tasks/'.length)) : ''
+      const slash = rest.indexOf('/')
+      const taskId = slash >= 0 ? rest.slice(0, slash) : rest
+      const taskAction = slash >= 0 ? rest.slice(slash + 1) : ''
 
       if (method === 'POST' && !taskId) {
         requireScope(record, 'admin')
@@ -855,7 +867,62 @@ export async function startUi(context: UiContext, options: { host: string; port:
         return
       }
 
-      if (taskId && method === 'DELETE') {
+      // The console's lease column: taking a task runs the same store call the
+      // `task_claim` tool runs, so a claim made here blocks an agent and the
+      // other way round. A live lease owned by somebody else is a 409 that names
+      // the holder and the time left, never a silent takeover; the page renders
+      // that message and leaves the lease column as it was.
+      if (taskId && taskAction === 'claim' && method === 'POST') {
+        requireScope(record, 'admin')
+        const body = await readBody(req)
+        const ttlMinutes = num(body, 'ttl_minutes') ?? num(body, 'ttlMinutes') ?? 30
+        if (!(ttlMinutes >= 0.01 && ttlMinutes <= 1440)) {
+          throw new HttpError(400, '"ttl_minutes" must be between 0.01 and 1440.')
+        }
+        const result = await context.tasks.claim(taskId, {
+          owner: `dashboard:${record.label}`,
+          sessionId: null,
+          ttlMinutes,
+        })
+        if (!result.task) throw new HttpError(404, `No task with id "${taskId}".`)
+        if (result.heldBy) {
+          const held = leaseView(result.heldBy)!
+          throw new HttpError(
+            409,
+            `"${result.task.title}" is leased by ${held.owner} until ${held.expiresAt} (${held.secondsLeft}s left). Only the holder can renew it; it is free once the lease expires.`,
+          )
+        }
+        sendJson(res, 200, {
+          status: result.outcome,
+          task: taskView(result.task),
+          lease: leaseView(result.task.lease),
+          previous_owner: result.previousOwner,
+          counts: await context.tasks.counts(),
+        })
+        return
+      }
+
+      if (taskId && taskAction === 'release' && method === 'POST') {
+        requireScope(record, 'admin')
+        const result = await context.tasks.release(taskId, { owner: `dashboard:${record.label}` })
+        if (!result.task) throw new HttpError(404, `No task with id "${taskId}".`)
+        if (result.heldBy) {
+          const held = leaseView(result.heldBy)!
+          throw new HttpError(409, `"${result.task.title}" is leased by ${held.owner} (${held.secondsLeft}s left); only the holder can release it before it expires.`)
+        }
+        sendJson(res, 200, {
+          released: result.released,
+          task: taskView(result.task),
+          counts: await context.tasks.counts(),
+        })
+        return
+      }
+
+      if (taskId && taskAction && method === 'POST') {
+        throw new HttpError(405, 'Use POST /api/tasks/{id}/claim or POST /api/tasks/{id}/release.')
+      }
+
+      if (taskId && !taskAction && method === 'DELETE') {
         requireScope(record, 'admin')
         const removed = await context.tasks.remove(taskId)
         if (!removed) throw new HttpError(404, `No task with id "${taskId}".`)
@@ -883,13 +950,13 @@ export async function startUi(context: UiContext, options: { host: string; port:
             dropped: all.filter((task) => task.status === 'dropped').length,
             open: all.filter((task) => task.status === 'todo' || task.status === 'doing').length,
           },
-          tasks: matched,
+          tasks: matched.map(taskView),
           file: config.tasksFile,
         })
         return
       }
 
-      if (taskId && method === 'POST') {
+      if (taskId && !taskAction && method === 'POST') {
         requireScope(record, 'admin')
         const body = await readBody(req)
         const status = str(body, 'status', 20)
@@ -898,7 +965,7 @@ export async function startUi(context: UiContext, options: { host: string; port:
         }
         const updated = await context.tasks.update(taskId, { status: status as TaskStatus, agent: `dashboard:${record.label}` })
         if (!updated) throw new HttpError(404, `No task with id "${taskId}".`)
-        sendJson(res, 200, { task: updated.task, before: updated.before, counts: await context.tasks.counts() })
+        sendJson(res, 200, { task: taskView(updated.task), before: taskView(updated.before), counts: await context.tasks.counts() })
         return
       }
     }

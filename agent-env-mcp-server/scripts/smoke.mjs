@@ -4931,6 +4931,83 @@ async function dashboardChecks() {
   const agentAddsTask = await fetch(`${base}/api/tasks`, { method: 'POST', headers: agentHeaders, body: JSON.stringify({ title: 'nope' }) })
   check('an agent token cannot add a task from the console', agentAddsTask.status === 403, String(agentAddsTask.status))
 
+  // The lease column: who holds the task and how long is left. The claim and
+  // release buttons post to the same store call the tools use, so a console
+  // claim blocks an agent, and the column's data is whatever the next
+  // GET /api/tasks returns — which is what the page re-reads after a click.
+  check(
+    'the Tasks tab renders a lease column with claim and release actions',
+    pageHtml.includes('<th>lease</th>') && pageHtml.includes('data-action="claim-task"') && pageHtml.includes('data-action="release-task"'),
+    'the page carries no lease column or no claim/release buttons',
+  )
+
+  const leaseTaskId = encodeURIComponent(addedTaskJson.task?.id)
+  const claimedTask = await fetch(`${base}/api/tasks/${leaseTaskId}/claim`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ ttl_minutes: 5 }),
+  })
+  const claimedTaskJson = await claimedTask.json()
+  check(
+    'an admin claims a task from the console and the lease names the holder and the time left',
+    claimedTask.status === 200 &&
+      claimedTaskJson.status === 'claimed' &&
+      claimedTaskJson.task?.status === 'doing' &&
+      claimedTaskJson.lease?.owner === 'dashboard:AGENT_ENV_UI_TOKEN' &&
+      claimedTaskJson.lease?.active === true &&
+      claimedTaskJson.lease?.secondsLeft > 0 &&
+      claimedTaskJson.lease?.secondsLeft <= 300,
+    JSON.stringify(claimedTaskJson).slice(0, 300),
+  )
+
+  const relistedTasks = await fetch(`${base}/api/tasks`, { headers: adminHeaders }).then((response) => response.json())
+  const relistedLease = relistedTasks.tasks?.find((task) => task.id === addedTaskJson.task?.id)?.lease
+  check(
+    'the refreshed plan lists that lease, so the column updates after the click',
+    relistedLease?.owner === 'dashboard:AGENT_ENV_UI_TOKEN' && relistedLease?.active === true && relistedLease?.secondsLeft > 0,
+    JSON.stringify(relistedLease).slice(0, 250),
+  )
+
+  const otherAdminResponse = await fetch(`${base}/api/tokens`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ label: 'smoke-admin-2', role: 'admin' }),
+  })
+  const otherAdmin = await otherAdminResponse.json()
+  const otherAdminHeaders = { authorization: `Bearer ${otherAdmin.token}`, 'content-type': 'application/json' }
+  const contestedClaim = await fetch(`${base}/api/tasks/${leaseTaskId}/claim`, {
+    method: 'POST',
+    headers: otherAdminHeaders,
+    body: JSON.stringify({ ttl_minutes: 5 }),
+  })
+  const contestedClaimJson = await contestedClaim.json()
+  check(
+    'a second console admin cannot break a live lease and is told who holds it',
+    contestedClaim.status === 409 && /leased by dashboard:AGENT_ENV_UI_TOKEN/.test(contestedClaimJson.error ?? ''),
+    `status ${contestedClaim.status}: ${JSON.stringify(contestedClaimJson).slice(0, 200)}`,
+  )
+
+  const agentClaimsTask = await fetch(`${base}/api/tasks/${leaseTaskId}/claim`, {
+    method: 'POST',
+    headers: agentHeaders,
+    body: JSON.stringify({ ttl_minutes: 5 }),
+  })
+  check('an agent token cannot claim a task from the console', agentClaimsTask.status === 403, String(agentClaimsTask.status))
+
+  const releasedLease = await fetch(`${base}/api/tasks/${leaseTaskId}/release`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({}),
+  })
+  const releasedLeaseJson = await releasedLease.json()
+  const afterRelease = await fetch(`${base}/api/tasks`, { headers: adminHeaders }).then((response) => response.json())
+  const afterReleaseTask = afterRelease.tasks?.find((task) => task.id === addedTaskJson.task?.id)
+  check(
+    'releasing from the console clears the lease and the refreshed column shows nobody holding it',
+    releasedLease.status === 200 && releasedLeaseJson.released === true && releasedLeaseJson.task?.lease === null && afterReleaseTask?.lease === null,
+    JSON.stringify(releasedLeaseJson).slice(0, 250),
+  )
+
   const removedTask = await fetch(`${base}/api/tasks/${encodeURIComponent(addedTaskJson.task?.id)}`, { method: 'DELETE', headers: adminHeaders })
   const removedTaskJson = await removedTask.json()
   check(

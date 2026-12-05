@@ -255,6 +255,14 @@ ul.plain li { margin-bottom: 3px; }
   }
 
   function fmtPct(value) { return (Number(value || 0) * 100).toFixed(1) + '%'; }
+
+  // What is left of a lease, in the largest unit that stays readable.
+  function fmtLeft(seconds) {
+    var s = Math.max(0, Math.round(Number(seconds || 0)));
+    if (s >= 3600) return Math.floor(s / 3600) + 'h ' + Math.round((s % 3600) / 60) + 'm';
+    if (s >= 60) return Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+    return s + 's';
+  }
   function fmtTokens(value) {
     var n = Number(value || 0);
     if (n < 1000) return String(n);
@@ -900,7 +908,7 @@ ul.plain li { margin-bottom: 3px; }
         kpi('Done', counts.done, counts.total + ' on the plan') +
         kpi('Dropped', counts.dropped, 'kept as a record') +
         '</div><section class="card"><h3>Plan</h3>' +
-        '<div class="dim" style="margin-bottom:8px">One list every agent reads and writes: <b>task_add</b>, <b>task_update</b>, <b>task_list</b>, <b>task_remove</b>. It is a plain file, <span class="mono-small">' + esc(data.file) + '</span>.</div>';
+        '<div class="dim" style="margin-bottom:8px">One list every agent reads and writes: <b>task_add</b>, <b>task_update</b>, <b>task_list</b>, <b>task_remove</b>, and <b>task_claim</b>/<b>task_release</b> for the lease. It is a plain file, <span class="mono-small">' + esc(data.file) + '</span>.</div>';
       if (can('admin')) {
         html += '<form id="new-task-form" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
           '<input id="new-task-title" placeholder="what needs doing" style="flex:2;min-width:170px" />' +
@@ -910,13 +918,27 @@ ul.plain li { margin-bottom: 3px; }
       if (!data.count) {
         html += '<div class="muted-box">No tasks yet. An agent puts the first step on the plan with <b>task_add</b>.</div>';
       } else {
-        html += '<table><thead><tr><th>task</th><th class="medium-hide">agent</th><th></th></tr></thead><tbody>';
+        html += '<table><thead><tr><th>task</th><th class="medium-hide">agent</th><th>lease</th><th></th></tr></thead><tbody>';
         data.tasks.forEach(function (task) {
           var pill = task.status === 'done' ? 'ok' : (task.status === 'doing' ? 'warn' : (task.status === 'dropped' ? 'bad' : ''));
+          var lease = task.lease;
+          var mine = !!lease && lease.owner === 'dashboard:' + state.label;
+          var leaseCell = !lease
+            ? '<span class="dim mono-small">—</span>'
+            : '<b>' + esc(lease.owner) + '</b><div class="mono-small">' +
+              (lease.active ? esc(fmtLeft(lease.secondsLeft)) + ' left' : 'expired') +
+              ' · until ' + esc(fmtTime(lease.expiresAt)) + '</div>';
+          var leaseButtons = !can('admin') ? ''
+            : !lease || !lease.active
+              ? ' <button type="button" class="ghost" data-action="claim-task" data-id="' + esc(task.id) + '">' + (lease ? 'take over' : 'claim') + '</button>'
+              : mine
+                ? ' <button type="button" class="ghost" data-action="release-task" data-id="' + esc(task.id) + '">release</button>'
+                : '';
           html += '<tr><td><span class="pill ' + pill + '">' + esc(task.status) + '</span> <b>' + esc(task.title) + '</b>' +
             (task.note ? '<div class="mono-small">' + esc(task.note) + '</div>' : '') +
             '<div class="mono-small dim">' + esc(fmtTime(task.updatedAt)) + '</div></td>' +
             '<td class="medium-hide mono-small">' + esc(task.agent) + '</td>' +
+            '<td>' + leaseCell + leaseButtons + '</td>' +
             '<td>' + (can('admin')
               ? '<select data-action="set-task" data-id="' + esc(task.id) + '" aria-label="status of ' + esc(task.title) + '">' +
                 TASK_STATUSES.map(function (status) {
@@ -1656,6 +1678,25 @@ ul.plain li { margin-bottom: 3px; }
       state.view = 'skills';
       state.tokenReveal = null;
       render();
+      return;
+    }
+    if (action === 'claim-task') {
+      var claimTaskId = target.getAttribute('data-id');
+      target.disabled = true;
+      api('/api/tasks/' + encodeURIComponent(claimTaskId) + '/claim', { method: 'POST', body: { ttl_minutes: 30 } })
+        .then(function (result) {
+          toast('Lease ' + result.status + ' with ' + fmtLeft(result.lease.secondsLeft) + ' left');
+          render();
+        })
+        .catch(function (error) { toast(error.message, true); target.disabled = false; });
+      return;
+    }
+    if (action === 'release-task') {
+      var releaseTaskId = target.getAttribute('data-id');
+      target.disabled = true;
+      api('/api/tasks/' + encodeURIComponent(releaseTaskId) + '/release', { method: 'POST', body: {} })
+        .then(function (result) { toast(result.released ? 'Lease released' : 'Nobody held that task'); render(); })
+        .catch(function (error) { toast(error.message, true); target.disabled = false; });
       return;
     }
     if (action === 'set-task') return;

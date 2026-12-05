@@ -152,7 +152,7 @@ fast nor useful — there is no ranking, and a hit returns a whole note.
   a store of that size is normal enough to pay for it.
 
 **Acceptance.** Met: `npm run bench:memory` reports the timings `docs/memory.md`
-quotes, and `memory_search` returns ranked snippets over the fixture (523 checks
+quotes, and `memory_search` returns ranked snippets over the fixture (529 checks
 in total).
 
 ## 0.6 — Coordination
@@ -178,12 +178,11 @@ report success.
   refused with the holder's label, renewal, release, a `0.02`-minute lease that
   expires and is taken over, a fresh process that still sees the lease and the
   read message, two processes claiming concurrently with exactly one winner,
-  and the inbox isolation above (523 checks in total).
+  and the inbox isolation above (529 checks in total).
 - [ ] Deliberately deferred: the sessions view (which agents are running, since
-  when, last trace) and an **Agents** tab with a rendered lease column. A lease
-  answers *who holds this task* and `trace_query` answers *who was active*; live
-  presence needs heartbeats, and a stale heartbeat is the problem the TTL lease
-  already solves. The dashboard still renders the plan without the lease field.
+  when, last trace) and an **Agents** tab. A lease answers *who holds this task*
+  and `trace_query` answers *who was active*; live presence needs heartbeats,
+  and a stale heartbeat is the problem the TTL lease already solves.
 - [ ] Deliberately deferred: reclaiming a lease because its owner stopped
   writing traces. Expiry is the rule instead - predictable, local and
   independent of another store; reclaim on silence would punish an agent that is
@@ -191,8 +190,11 @@ report success.
 
 **Acceptance.** Met: the two-client scenario runs in `npm test` (claim,
 refusal, renewal, release, expiry, takeover, restart durability, concurrent
-claim, inbox isolation). The dashboard shows the task row; the lease field is in
-the API response the Tasks tab reads, not yet a rendered column.
+claim, inbox isolation). The Tasks tab renders the lease column — holder, time
+left, expiry — and its claim, take-over and release buttons run the same store
+calls as the tools and re-read the plan afterwards; six console checks in
+`npm test` cover the claim, the refusal that names the holder, the refreshed
+column, the agent-token refusal and the release.
 
 ## 0.7 — Assistance
 

@@ -109,6 +109,12 @@ Notable changes to `agent-env-mcp-server`. The format follows
 - `npx agent-env-mcp-server` as the first install path in the README, Getting
   started and Integrations, and a CI step that runs the packed tarball through
   the same `npx` install-and-run path from an empty directory.
+- The console's **Tasks** tab renders a **lease** column: who holds each task,
+  how long is left of the lease and when it expires, with claim, take-over and
+  release buttons that run the same store calls as `task_claim` and
+  `task_release` and re-read the plan afterwards. A live lease held by another
+  console label is refused with the holder named, and `/api/tasks` returns the
+  lease view (`active`, `secondsLeft`) the column shows.
 - A test for the second red case of the `SMOKE_REQUIRE_REAL_BROWSER` gate: a
   run that named a browser still fails when the live checks never ran
   (`scripts/smoke-gate.test.mjs`, run by `npm test`).
