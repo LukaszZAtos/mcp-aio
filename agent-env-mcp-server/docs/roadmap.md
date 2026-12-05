@@ -53,7 +53,11 @@ are typed by hand in six places.
 - [x] A guard for the end-to-end check count: the suite reads its own total
       back from the files that quote it — the package README, every `docs/*.md`
       and the root site's copy — and fails the run when a number disagrees with
-      its `N passed`, so a new check the docs do not describe cannot ship.
+      its `N passed`, so a new check the docs do not describe cannot ship. The
+      same pass packs the tarball with `--dry-run` and compares the quoted file
+      count (exact), packed size (within 10%) and tarball version against what
+      the source actually produces, because the root README kept naming the
+      previous version's `.tgz` while every other number was right.
 
 **Acceptance.** `npm run verify:docs && npm test` is green, and
 `npm view agent-env-mcp-server version` prints the released version.

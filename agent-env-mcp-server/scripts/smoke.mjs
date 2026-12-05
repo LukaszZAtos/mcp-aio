@@ -5432,7 +5432,65 @@ if (requireRealBrowser && !liveChecksRan) {
   )
 }
 
+/**
+ * The docs also state what the tarball contains — its file count, its packed
+ * size and its version — and those were the numbers a release could leave
+ * stale without anything noticing (the root README once still named the
+ * previous version's tarball). Packing here, with `--dry-run` so nothing is
+ * written, compares the claim with the archive the same source produces. The
+ * size is approximate in prose, so it gets a 10% band; the file count is exact.
+ */
+async function checkPackageFacts() {
+  const version = JSON.parse(await readFile(join(here, 'package.json'), 'utf8')).version
+  const files = [join(here, 'README.md'), join(here, '..', 'README.md'), join(here, '..', 'src', 'content.ts')]
+  for (const name of (await readdir(join(here, 'docs'))).sort()) {
+    if (name.endsWith('.md')) files.push(join(here, 'docs', name))
+  }
+  const tarballNames = []
+  const sizeClaims = []
+  for (const file of files) {
+    const text = await readFile(file, 'utf8')
+    const short = file.replace(`${here}/`, '')
+    for (const match of text.matchAll(/agent-env-mcp-server-(\d+\.\d+\.\d+)\.tgz/g)) {
+      const line = text.slice(0, match.index).split('\n').length
+      tarballNames.push({ stated: match[1], where: `${short}:${line}` })
+    }
+    for (const match of text.matchAll(/\((\d+) files, ~(\d+) kB\)/g)) {
+      const line = text.slice(0, match.index).split('\n').length
+      sizeClaims.push({ files: Number(match[1]), kB: Number(match[2]), where: `${short}:${line}` })
+    }
+  }
+  for (const claim of tarballNames) {
+    if (claim.stated !== version) {
+      failures.push(`FAIL ${claim.where} names agent-env-mcp-server-${claim.stated}.tgz, but package.json says ${version}`)
+    }
+  }
+  if (sizeClaims.length === 0) return
+  let packed
+  try {
+    const output = execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const [entry] = JSON.parse(output)
+    packed = { files: entry.entryCount ?? entry.files.length, bytes: entry.size }
+  } catch (error) {
+    failures.push(`FAIL the tarball could not be packed to check the documented package facts: ${error.message}`)
+    return
+  }
+  for (const claim of sizeClaims) {
+    const bytes = claim.kB * 1024
+    if (claim.files !== packed.files) {
+      failures.push(`FAIL ${claim.where} says the tarball holds ${claim.files} files; \`npm pack\` writes ${packed.files}`)
+    }
+    if (Math.abs(packed.bytes - bytes) > bytes * 0.1) {
+      failures.push(
+        `FAIL ${claim.where} says the tarball is ~${claim.kB} kB; \`npm pack\` writes ${Math.round(packed.bytes / 1024)} kB`,
+      )
+    }
+  }
+  console.log(`  package    ${packed.files} files, ${Math.round(packed.bytes / 1024)} kB packed, quoted the same in ${sizeClaims.length} place(s)`)
+}
+
 await checkQuotedTotals(notes.length)
+await checkPackageFacts()
 
 for (const line of notes) console.log(line)
 for (const line of failures) console.log(line)

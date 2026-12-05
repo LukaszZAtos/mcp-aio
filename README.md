@@ -46,11 +46,11 @@ Open <http://127.0.0.1:4319> and paste the token into the **Connect** gate. The 
 ```sh
 cd agent-env-mcp-server
 npm install
-npm pack                                    # -> agent-env-mcp-server-0.1.0.tgz
+npm pack                                    # -> agent-env-mcp-server-0.2.0.tgz
 
 mkdir -p "$HOME/agent-env" && cd "$HOME/agent-env"
 npm init -y
-npm install /path/to/agent-env-mcp-server-0.1.0.tgz
+npm install /path/to/agent-env-mcp-server-0.2.0.tgz
 
 ./node_modules/.bin/agent-env-mcp --check              # browser, Docker and toolchains: ready or missing
 ./node_modules/.bin/agent-env-mcp --print-host-config all
