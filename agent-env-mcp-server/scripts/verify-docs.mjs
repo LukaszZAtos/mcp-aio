@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+/**
+ * Checks the documentation the way a reader uses it, without a build and
+ * without a server, so the `docs` CI job can afford to run it on every push:
+ *
+ *  - every link between the Markdown files resolves to a file that exists;
+ *  - every `#anchor` names a heading in the file it points at;
+ *  - the absolute GitHub links the package README uses (npm renders only that
+ *    one file, so a relative `docs/…` path would 404 on npmjs.com) point at
+ *    files that exist in this repository;
+ *  - every tool registered in `src/tools/env.ts` has its `docs/tools.md` entry,
+ *    and no entry describes a tool that no longer exists;
+ *  - every number the docs state about the registry matches the registry, and
+ *    the "end-to-end checks" count agrees with itself wherever it is quoted.
+ *
+ * Exit code 1 on any problem, with `file:line: what is wrong`.
+ */
+import { readFileSync, statSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
+import { dirname, extname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const scriptDir = dirname(fileURLToPath(import.meta.url))
+const packageRoot = resolve(scriptDir, '..')
+const repoRoot = resolve(packageRoot, '..')
+const REPO = 'LukaszZAtos/mcp-aio'
+const BRANCH = 'main'
+
+const problems = []
+const counts = { files: 0, links: 0, anchors: 0, claims: 0, repositoryLinks: 0 }
+
+function fail(where, message) {
+  problems.push(`${where}: ${message}`)
+}
+
+/** GitHub's heading slug: lowercase, tags and emphasis dropped, spaces to hyphens. */
+function slugify(heading) {
+  return heading
+    .toLowerCase()
+    .replace(/<[^>]*>/g, '')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    // Underscores stay: GitHub keeps them inside a name like `memory_set`.
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-')
+}
+
+/** Fenced blocks blanked out, newlines kept, so line numbers stay true. */
+function stripFences(text) {
+  return text.replace(/^[ \t]*```[\s\S]*?^[ \t]*```/gm, (block) => block.replace(/[^\n]/g, ''))
+}
+
+const headingCache = new Map()
+
+function headingsOf(path) {
+  const cached = headingCache.get(path)
+  if (cached) return cached
+  const text = stripFences(readFileSync(path, 'utf8'))
+  const seen = new Map()
+  const slugs = new Set()
+  for (const line of text.split('\n')) {
+    const match = /^(#{1,6})\s+(.*?)\s*$/.exec(line)
+    if (!match) continue
+    const base = slugify(match[2].replace(/\s+#+\s*$/, ''))
+    const times = (seen.get(base) ?? 0) + 1
+    seen.set(base, times)
+    slugs.add(times === 1 ? base : `${base}-${times - 1}`)
+  }
+  headingCache.set(path, slugs)
+  return slugs
+}
+
+function exists(path) {
+  try {
+    statSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** `docs/a.md#x` -> `{ path, anchor }`; `null` for a link this checker leaves alone. */
+function resolveTarget(fromFile, rawTarget) {
+  const target = rawTarget.replace(/^<|>$/g, '')
+  if (!target) return null
+  if (target.startsWith('#')) return { path: fromFile, anchor: target.slice(1) }
+
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(target)
+  if (scheme) {
+    if (scheme[1].toLowerCase() !== 'https' && scheme[1].toLowerCase() !== 'http') return null
+    const repository = new RegExp(`^https://github\\.com/${REPO}/(?:blob|tree)/${BRANCH}/(.+)$`).exec(target)
+    if (!repository) return null
+    const [pathPart, anchor] = splitAnchor(repository[1])
+    counts.repositoryLinks += 1
+    return { path: resolve(repoRoot, decodeURIComponent(pathPart)), anchor }
+  }
+
+  const [pathPart, anchor] = splitAnchor(target)
+  if (!pathPart) return { path: fromFile, anchor }
+  return { path: resolve(dirname(fromFile), decodeURIComponent(pathPart)), anchor }
+}
+
+function splitAnchor(target) {
+  const hash = target.indexOf('#')
+  if (hash === -1) return [target, undefined]
+  return [target.slice(0, hash), target.slice(hash + 1)]
+}
+
+const LINK = /(!?)\[[^\]]*\]\(\s*(<[^>]*>|[^\s)]+)(?:\s+"[^"]*")?\s*\)/g
+
+function checkLinks(file) {
+  const text = stripFences(readFileSync(file, 'utf8'))
+  const short = file.slice(packageRoot.length + 1)
+  let index = 0
+  for (const match of text.matchAll(LINK)) {
+    const line = text.slice(0, match.index).split('\n').length
+    const resolved = resolveTarget(file, match[2])
+    if (!resolved) continue
+    counts.links += 1
+    index += 1
+    const where = `${short}:${line}`
+    if (!exists(resolved.path)) {
+      fail(where, `link target does not exist: ${match[2]}`)
+      continue
+    }
+    if (resolved.anchor) {
+      const targetPath = resolved.path
+      if (extname(targetPath) !== '.md') {
+        fail(where, `anchor "${resolved.anchor}" on a file that is not Markdown: ${match[2]}`)
+        continue
+      }
+      counts.anchors += 1
+      if (!headingsOf(targetPath).has(resolved.anchor)) {
+        const near = [...headingsOf(targetPath)].slice(0, 8).join(', ')
+        fail(where, `no heading "${resolved.anchor}" in ${targetPath.slice(packageRoot.length + 1)} (it has: ${near}, …)`)
+      }
+    }
+  }
+  return index
+}
+
+const NUMBER_WORDS = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty',
+]
+
+function registry() {
+  const source = readFileSync(resolve(packageRoot, 'src/tools/env.ts'), 'utf8')
+  const start = source.indexOf('export const TOOL_GROUPS')
+  if (start === -1) throw new Error('src/tools/env.ts no longer declares TOOL_GROUPS')
+  const end = source.indexOf('\n]', start)
+  const block = source.slice(start, end === -1 ? undefined : end)
+  const groups = [...block.matchAll(/\{\s*group:\s*'([^']+)'/g)].map((match) => match[1])
+  const tools = [...block.matchAll(/tools:\s*\[([^\]]*)\]/g)].flatMap((match) =>
+    [...match[1].matchAll(/'([^']+)'/g)].map((name) => name[1]),
+  )
+  if (tools.length < 50) throw new Error(`only ${tools.length} tools parsed from TOOL_GROUPS; the parser is out of date`)
+  return { groups, tools }
+}
+
+function checkClaims(file, toolCount, groupCount) {
+  const text = stripFences(readFileSync(file, 'utf8'))
+  const short = file.slice(packageRoot.length + 1)
+  for (const match of text.matchAll(/(\d+)\s+tools\b/g)) {
+    counts.claims += 1
+    const line = text.slice(0, match.index).split('\n').length
+    if (Number(match[1]) !== toolCount) {
+      fail(`${short}:${line}`, `says ${match[1]} tools; the registry has ${toolCount}`)
+    }
+  }
+  for (const match of text.matchAll(/\bin\s+([a-z]+)\s+groups\b/g)) {
+    const word = match[1]
+    const index = NUMBER_WORDS.indexOf(word)
+    if (index === -1) continue
+    counts.claims += 1
+    const line = text.slice(0, match.index).split('\n').length
+    if (index !== groupCount) fail(`${short}:${line}`, `says ${word} groups; the registry has ${groupCount}`)
+  }
+  return text
+}
+
+function checkToolReference(tools) {
+  const path = resolve(packageRoot, 'docs/tools.md')
+  const text = readFileSync(path, 'utf8')
+  const documented = new Set([...text.matchAll(/^###\s+`?([a-z][a-z0-9_]*)`?/gm)].map((match) => match[1]))
+  const registered = new Set(tools)
+  for (const tool of registered) {
+    if (!documented.has(tool)) fail('docs/tools.md', `no \`### ${tool}\` entry for a registered tool`)
+  }
+  for (const tool of documented) {
+    if (!registered.has(tool)) fail('docs/tools.md', `documents \`${tool}\`, which is not registered in src/tools/env.ts`)
+  }
+  return documented.size
+}
+
+/** One number everywhere, so a bump cannot leave two files disagreeing. */
+function checkCheckCounts(files) {
+  const seen = new Map()
+  for (const file of files) {
+    const text = stripFences(readFileSync(file, 'utf8'))
+    const short = file.slice(packageRoot.length + 1)
+    for (const match of text.matchAll(/(\d+)\s+end-to-end checks/g)) {
+      counts.claims += 1
+      const line = text.slice(0, match.index).split('\n').length
+      const value = Number(match[1])
+      if (!seen.has(value)) seen.set(value, [])
+      seen.get(value).push(`${short}:${line}`)
+    }
+  }
+  if (seen.size > 1) {
+    const groups = [...seen.entries()].map(([value, where]) => `${value} (${where.join(', ')})`)
+    fail('end-to-end checks', `the documented count disagrees: ${groups.join(' vs ')}`)
+  }
+  return seen.size === 1 ? [...seen.keys()][0] : null
+}
+
+const markdown = [resolve(packageRoot, 'README.md')]
+for (const name of readdirSync(resolve(packageRoot, 'docs')).sort()) {
+  if (name.endsWith('.md')) markdown.push(resolve(packageRoot, 'docs', name))
+}
+
+const { groups, tools } = registry()
+let longest = 0
+for (const file of markdown) {
+  counts.files += 1
+  longest = Math.max(longest, checkLinks(file))
+  checkClaims(file, tools.length, groups.length)
+}
+const documented = checkToolReference(tools)
+const checks = checkCheckCounts(markdown)
+
+console.log(`verify:docs  ${counts.files} files`)
+console.log(`  links      ${counts.links} relative and repository links, ${counts.anchors} with an anchor`)
+console.log(`  claims     ${counts.claims} numbers (${tools.length} tools, ${groups.length} groups${checks === null ? '' : `, ${checks} end-to-end checks`})`)
+console.log(`  reference  ${documented} documented tools for ${tools.length} registered`)
+
+if (problems.length > 0) {
+  for (const problem of problems.slice(0, 40)) console.log(`FAIL ${problem}`)
+  if (problems.length > 40) console.log(`… ${problems.length - 40} more`)
+  console.log(`\n${problems.length} problem(s)`)
+  process.exit(1)
+}
+console.log('\nEvery link resolves, every anchor exists and every number matches the registry.')

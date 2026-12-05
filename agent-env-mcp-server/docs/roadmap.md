@@ -1,0 +1,225 @@
+# Roadmap
+
+Where `agent-env-mcp-server` is going, milestone by milestone, and what proves
+each milestone is done. The short version: 0.1.0 is a working environment an
+agent can use today; 0.2 makes it installable and keeps its documentation
+honest; 0.3 to 0.7 add the four capabilities an agent hits next — repository
+awareness, long-running processes, recall over a large memory and coordination
+between several agents; 1.0 freezes the contracts.
+
+A roadmap item is not a wish. Every milestone below names the command that
+decides whether it is finished, and the checkbox is only ticked when that
+command passed. Items are ordered so that each one can ship on its own.
+
+| Milestone | Theme | Status |
+| --- | --- | --- |
+| 0.1.0 | The environment: the tool groups, dashboard, hosting | shipped |
+| 0.2.0 | Release readiness: publishable, documentation that cannot drift | in progress |
+| 0.3.0 | Repository awareness: `git_*` tools | done, ships in 0.2.0 |
+| 0.4.0 | Long-running processes: `proc_*` tools | planned |
+| 0.5.0 | Recall: memory search that stays useful past a thousand notes | planned |
+| 0.6.0 | Coordination: claims, leases and messages between agents | planned |
+| 0.7.0 | Distribution: image, action, Windows and macOS | planned |
+| 1.0.0 | Stability: schema versions, deprecation policy, frozen APIs | planned |
+
+## 0.2 — Release readiness
+
+**Problem.** The package builds, tests and packs, but a user who is not sitting
+in this checkout cannot install it: `npm view agent-env-mcp-server` still
+answers 404. The documentation has the second problem: npm renders only the
+package's root README, so every `docs/…` relative link in it becomes a 404 on
+npmjs.com, and the numbers the docs promise (tools, groups, end-to-end checks)
+are typed by hand in six places.
+
+**Deliverables.**
+
+- [x] Absolute documentation links in the package README, so npm and GitHub
+      resolve the same targets.
+- [x] `LICENSE` at the repository root, next to the one the package ships.
+- [x] `npm run verify:docs`: every link resolves, every `#anchor` names a
+      heading, the absolute GitHub links point at files that exist, every
+      registered tool has a `docs/tools.md` entry and no entry describes a tool
+      that no longer exists, and every number the docs state about the registry
+      matches `src/tools/env.ts`.
+- [x] `verify:docs` in the `docs` CI job and in `npm test`, so a renamed heading
+      fails a build instead of a reader.
+- [x] This roadmap, linked from both documentation indexes.
+- [ ] Publish 0.2.0 to npm, tag `v0.2.0`, open the GitHub Release, and update
+      `CHANGELOG.md`'s compare links. Blocked on an npm token in this
+      environment, not on code.
+- [ ] A guard for the end-to-end check count (`429`): the suite would have to
+      print its own total for the docs to compare against. The suite prints it
+      (`N passed`), so the remaining step is to read that line back.
+
+**Acceptance.** `npm run verify:docs && npm test` is green, and
+`npm view agent-env-mcp-server version` prints the released version.
+
+## 0.3 — Repository awareness
+
+**Problem.** An agent that has to touch a repository falls back to
+`sandbox_exec` and parses `git status` text itself, and nothing stops it from
+running a destructive git command by accident. The environment knows about
+files and hosting, but not about the working tree those files live in.
+
+**Deliverables.**
+
+- [x] A `git` group of four tools over `AGENT_ENV_WORKSPACE_DIR`, run with argv only
+  (no shell): `git_status` (branch, upstream, ahead/behind, staged, unstaged,
+  untracked, conflicts), `git_diff` (a path or the whole tree, `staged: true`,
+  `stat: true`), `git_log` (commit, author, date, subject, optionally for one
+  path) and `git_branch` (local and remote branches, current one marked).
+- [x] Refusals that name the fix: no repository, no `git` binary, a path outside the
+  workspace, a shallow clone that cannot answer a log range.
+- [x] The destructive side of git — commit, reset, checkout, push — stays out of
+  reach of a tool call. It belongs to `sandbox_exec`, behind its guard, where the
+  user can see the command line in the trace.
+- [x] `docs/git.md`, entries in `docs/tools.md`, a row in the README table, a
+  `TOOL_GROUPS` entry, and checks in `scripts/smoke.mjs` that build a throwaway
+  repository in the workspace and read it back.
+
+**Acceptance.** Met: `npm test` runs eight git checks against a real `git`
+binary (441 checks in total), and a call outside the workspace fails before git
+runs.
+
+## 0.4 — Long-running processes
+
+**Problem.** `sandbox_exec` is one command with a timeout. A dev server, a
+watch build or a database an agent needs for the next twenty minutes cannot
+survive the call that started it, so the agent either blocks or loses the
+process.
+
+**Deliverables.**
+
+- `proc_start` (argv or a shell line, a working directory inside the workspace,
+  a name), `proc_list` (name, pid, state, port if it can be read, started,
+  exit code), `proc_logs` (the last N lines of a ring buffer kept on disk) and
+  `proc_stop` (SIGTERM, then SIGKILL after a grace period).
+- A registry at `$AGENT_ENV_HOME/processes.json` plus one log file per process,
+  so a server started by one session is visible to the next one and to the
+  dashboard; a process whose pid is gone is reported as exited, not running.
+- A **Processes** tab on the dashboard with the same list and a stop button.
+- The command guard still applies, and `proc_stop` refuses a pid the registry
+  does not own.
+
+**Acceptance.** The smoke suite starts a server that prints a line, reads the
+line back from `proc_logs`, fetches it over HTTP, stops it, and shows the exit
+code; a second session sees the same registry.
+
+## 0.5 — Recall
+
+**Problem.** `memory_search` is a substring scan over one JSON file per note.
+At a few hundred notes that is correct and fast; at a few thousand it is neither
+fast nor useful — there is no ranking, and a hit returns a whole note.
+
+**Deliverables.**
+
+- Ranking in `memory_search`: exact key, then tag match, then title, then body,
+  with recency as the tie-break, and a `snippet` per hit instead of the full
+  value.
+- `memory_export` / `memory_import`: one tarball of the memory directory with a
+  manifest, for moving a store between machines.
+- An optional vector index built from `ai_embeddings` and cached under
+  `$AGENT_ENV_HOME/memory-index/`, off by default, rebuilt when a note's hash
+  changes, so a user without an AI provider loses nothing.
+- A benchmark script (`npm run bench:memory`) that reports p50/p95 over a
+  10,000-note fixture, and the `docs/context-budget.md` numbers updated from its
+  output instead of from a guess.
+
+**Acceptance.** `npm run bench:memory` reports the timings the docs quote, and
+`memory_search` returns ranked snippets for the fixture.
+
+## 0.6 — Coordination
+
+**Problem.** Several agents can share one store today, and nothing tells them
+who is doing what: two sessions pick the same task, write the same file and
+report success.
+
+**Deliverables.**
+
+- `task_claim` / `task_release` with a lease (`ttl_minutes`, default 30) and a
+  reclaim rule for a lease whose owner stopped writing traces.
+- `agent_inbox`: send, list and acknowledge a short message between agent
+  labels, with the same attribution the stores already record.
+- A sessions view: which agents are running, on which workspace, since when,
+  with the pid and the last trace.
+- Dashboard: an **Agents** tab and a lease state on every task.
+- Smoke: two clients, one claim each, a third attempt refused with the holder's
+  label, and a lease that expires and is reclaimed.
+
+**Acceptance.** The two-client scenario passes in `npm test` and the dashboard
+shows the lease on the task row.
+
+## 0.7 — Distribution
+
+**Problem.** Installing means `npx` from npm, a tarball or a checkout. There is
+no image for a machine without Node, no action for a CI job, and CI only proves
+Ubuntu.
+
+**Deliverables.**
+
+- An OCI image published from a tagged release, running the server on stdio and
+  the dashboard on a loopback port, with `AGENT_ENV_HOME` as a volume.
+- A reusable GitHub Action that runs the server for one job and uploads the
+  handover and the trace log as artifacts.
+- The `test` job matrix extended to macOS and Windows (the sandbox shell,
+  paths and process-group kill are the parts that differ), with the browser job
+  staying on Linux.
+- The root site's `/docs` page linking the published package and the roadmap.
+
+**Acceptance.** The release workflow pushes an image that answers `--version`,
+and the Windows job passes the same `npm test` the Linux job does.
+
+## 1.0 — Stability
+
+**Problem.** Every store is a plain file with no version, so a format change
+either breaks an existing home or needs a migration written after the fact.
+There is also no promise about how a tool is removed.
+
+**Deliverables.**
+
+- `schemaVersion` in `memory`, `skills`, `handovers`, `tasks`, `secrets`,
+  `sources`, `apps`, `pages` and `tokens`, a migration step that runs at boot,
+  and a `--migrate` command that reports what it changed. A newer file than the
+  binary understands is refused with the version named, never rewritten.
+- A deprecation policy: a tool marked `deprecated` in its description keeps
+  working for one minor version, warns in every result, and is listed in
+  `CHANGELOG.md`.
+- `--print-schema`: the JSON Schema of every tool and of every store file, so a
+  client can validate without starting the server.
+- A security review pass over the guard, the path containment, the redaction
+  filter and the dashboard auth, with its findings written into
+  `docs/security.md`.
+- `npm run verify:all`: build, typecheck, docs, gate, smoke and hosting in one
+  command, which is what a release runs.
+
+**Acceptance.** A home written by 0.7 opens in 1.0 after one migration, and a
+home written by 1.1 is refused by 1.0 with the version in the message.
+
+## Non-goals
+
+- **A hosted service.** The server is one process next to the agent, and the
+  data is files the user owns. No account, no sync, no control plane.
+- **A remote MCP transport.** stdio keeps the protocol off the network; the
+  dashboard's loopback HTTP is the only socket.
+- **A database.** Directories of files stay inspectable, diffable and
+  backup-able with `tar`, and at the scale a session reaches they are faster
+  than a query.
+- **Running arbitrary plugin code.** An extension point that executes a third
+  party's JavaScript inside the server would hand it the secret store.
+- **Its own container runtime.** `app_deploy` drives the Docker CLI the user
+  already has.
+
+## How a milestone lands
+
+1. The tools and the store change, with the smallest surface that solves the
+   stated problem.
+2. `docs/tools.md` gets an entry per tool and a `docs/<group>.md` explains the
+   group; `verify:docs` proves both.
+3. `scripts/smoke.mjs` gets a check per promise, against a stand-in where the
+   real dependency would be needed (Docker, Cloudflare, a browser) and against
+   the real thing where CI has it.
+4. `CHANGELOG.md` gets an entry under `[Unreleased]`, the README's count and
+   table row are updated, and the roadmap checkbox is ticked in the same commit
+   as the code that earns it.
+
+`npm run verify:docs && npm test` is the bar for every step.

@@ -1744,6 +1744,81 @@ async function dnsChecks() {
  * READMEs, the DNS guide and the pages that carry the scopes, so a new tool
  * cannot ship with a stale section or count.
  */
+async function gitChecks() {
+  const repo = join(workspace, 'git-fixture')
+  const identity = ['-c', 'user.email=smoke@example.invalid', '-c', 'user.name=Smoke Test']
+  const run = (args) => execFileSync('git', [...identity, ...args], { cwd: repo, stdio: 'ignore' })
+  try {
+    await mkdir(repo, { recursive: true })
+    execFileSync('git', ['init', '-q', '--initial-branch=main'], { cwd: repo, stdio: 'ignore' })
+    await writeFile(join(repo, 'app.txt'), 'one\ntwo\n')
+    run(['add', '.'])
+    run(['commit', '-q', '-m', 'Add app.txt'])
+
+    const clean = await call('git_status', { cwd: 'git-fixture' })
+    check(
+      'git_status reports a clean tree on the branch git is on',
+      !clean.isError && clean.json?.clean === true && clean.json?.branch === 'main' && clean.json?.counts?.unstaged === 0,
+      clean.text.slice(0, 300),
+    )
+
+    await writeFile(join(repo, 'app.txt'), 'one\ntwo\nthree\n')
+    const changed = await call('git_status', { cwd: 'git-fixture' })
+    check(
+      'git_status lists a changed file as unstaged',
+      changed.json?.clean === false && changed.json?.counts?.unstaged === 1 && changed.json?.unstaged?.[0]?.path === 'app.txt',
+      changed.text.slice(0, 300),
+    )
+
+    const diff = await call('git_diff', { cwd: 'git-fixture' })
+    check(
+      'git_diff returns the added line with its file and line totals',
+      !diff.isError && diff.json?.diff?.includes('+three') && diff.json?.files === 1 && diff.json?.additions === 1,
+      diff.text.slice(0, 300),
+    )
+
+    run(['add', 'app.txt'])
+    const staged = await call('git_diff', { cwd: 'git-fixture', staged: true })
+    check(
+      'git_diff with staged: true reads the index, not the working tree',
+      staged.json?.diff?.includes('+three') && staged.json?.files === 1,
+      staged.text.slice(0, 300),
+    )
+
+    const log = await call('git_log', { cwd: 'git-fixture' })
+    check(
+      'git_log returns the commit with its author and subject',
+      log.json?.count === 1 && log.json?.commits?.[0]?.subject === 'Add app.txt' && log.json?.commits?.[0]?.author === 'Smoke Test',
+      log.text.slice(0, 300),
+    )
+
+    const branches = await call('git_branch', { cwd: 'git-fixture' })
+    check(
+      'git_branch marks the current branch',
+      branches.json?.current === 'main' && branches.json?.local?.[0]?.current === true,
+      branches.text.slice(0, 300),
+    )
+
+    const outside = await call('git_status', { cwd: '..' })
+    check(
+      'a git call outside the workspace is refused before git runs',
+      outside.isError && /outside|escape/i.test(outside.text),
+      outside.text.slice(0, 200),
+    )
+
+    await mkdir(join(workspace, 'not-a-repo'), { recursive: true })
+    const plain = await call('git_status', { cwd: 'not-a-repo' })
+    check(
+      'a folder that is not a repository says so and names the fix',
+      plain.isError && /not inside a git repository/i.test(plain.text) && /git init/.test(plain.text),
+      plain.text.slice(0, 300),
+    )
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+    await rm(join(workspace, 'not-a-repo'), { recursive: true, force: true })
+  }
+}
+
 async function documentationChecks() {
   const alt = await openAlt()
   try {
@@ -1754,7 +1829,7 @@ async function documentationChecks() {
     const grouped = groups.flatMap((group) => group.tools ?? []).sort()
     check(
       'every registered tool is in exactly one group and no group names a missing tool',
-      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 70 && groups.length === 18,
+      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 74 && groups.length === 19,
       `${names.length} tools, ${grouped.length} grouped, ${groups.length} groups`,
     )
 
@@ -1763,7 +1838,7 @@ async function documentationChecks() {
     check('docs/tools.md has a section for every registered tool', missingSections.length === 0, missingSections.join(', '))
     check(
       'docs/tools.md states the same tool count and group total',
-      toolsDoc.includes(`${names.length} tools in eighteen groups`),
+      toolsDoc.includes(`${names.length} tools in nineteen groups`),
       toolsDoc.slice(0, 120),
     )
 
@@ -4178,6 +4253,10 @@ try {
     'secret_list',
     'secret_remove',
     'http_request',
+    'git_status',
+    'git_diff',
+    'git_log',
+    'git_branch',
   ]) {
     check(`tool ${expected} present`, names.includes(expected))
   }
@@ -4418,6 +4497,7 @@ try {
   await sourcesChecks()
   await webChecks()
   await tasksChecks()
+  await gitChecks()
   await secretChecks()
   await tokenChecks()
   await dashboardChecks()

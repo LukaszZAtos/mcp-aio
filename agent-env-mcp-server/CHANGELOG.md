@@ -8,12 +8,35 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- **A read-only git group.** `git_status` (branch, upstream, ahead/behind,
+  staged, unstaged, untracked and conflicted paths), `git_diff` (the patch or
+  the `--numstat` totals, for the working tree or the index), `git_log`
+  (records, optionally for one path or since a date) and `git_branch` (local and
+  remote branches, current one marked). Every call is argv with no shell, no
+  credential prompt and no index lock; a folder outside a repository fails with
+  the fix. Committing and pushing stay in `sandbox_exec`, where the command is
+  visible in the trace and behind the guard. With `docs/git.md`, the
+  `docs/tools.md` entries and eight checks against a throwaway repository.
+- `docs/roadmap.md`: the development plan from 0.2 to 1.0, one milestone per
+  capability, each with the command that decides whether it is finished.
+- `npm run verify:docs`: every Markdown link, every `#anchor`, every absolute
+  GitHub link in the package README, every `docs/tools.md` entry and every tool
+  count the docs state, all read from the files and from `src/tools/env.ts`. It
+  runs in `npm test` and as its own job in CI, so a renamed heading or a stale
+  count fails a build instead of a reader.
+- `LICENSE` at the repository root, next to the one the package ships.
 - `npx agent-env-mcp-server` as the first install path in the README, Getting
   started and Integrations, and a CI step that runs the packed tarball through
   the same `npx` install-and-run path from an empty directory.
 - A test for the second red case of the `SMOKE_REQUIRE_REAL_BROWSER` gate: a
   run that named a browser still fails when the live checks never ran
   (`scripts/smoke-gate.test.mjs`, run by `npm test`).
+
+### Changed
+
+- The package README links its documents with absolute GitHub URLs. npm renders
+  only the root README and has no repository to resolve `docs/…` against, so
+  every relative path there was a 404 on npmjs.com; GitHub resolves both forms.
 
 ## [0.1.0] - 2026-12-04
 

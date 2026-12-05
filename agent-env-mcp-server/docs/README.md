@@ -19,13 +19,15 @@ Start here:
 | [Verifying hosting](hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
 | [AI inference](ai.md) | OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: chat, `stream: true`, `ai_embeddings`, keys, errors, limits |
-| [Tool reference](tools.md) | All 70 tools: arguments, returns, errors, annotations |
+| [Git](git.md) | The read-only git tools: status, diff, log, branches, and what they refuse |
+| [Tool reference](tools.md) | All 74 tools: arguments, returns, errors, annotations |
 | [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |
 | [Integrations](integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
 | [Architecture](architecture.md) | Module map, storage formats, design decisions |
 | [Troubleshooting](troubleshooting.md) | Symptom → cause → fix |
+| [Roadmap](roadmap.md) | What ships next, milestone by milestone, and what proves each one |
 
 For the short version, see the [README](../README.md).
 
@@ -47,6 +49,7 @@ Quick commands:
 npm install
 npm run build          # tsc -> dist/
 npm test               # build + end-to-end smoke test
+npm run verify:docs    # links, anchors and the tool counts the docs state
 npm run verify:hosting # real Docker: build, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup          # test, then print host registration snippets
 node dist/index.js --check         # browser, Docker and toolchains: ready or missing

@@ -44,6 +44,7 @@ src/
     skills.ts       skill_create/list/read/delete
     sources.ts      source_list/add/remove, skill_browse/import/sync, tool_search
     workspace.ts    fs_list/read/write/edit/grep/delete
+    git.ts          git_status/diff/log/branch: read-only repository state over argv
     sandbox.ts      sandbox_exec/info/reset
     telemetry.ts    trace_record/query/analyze, usage_report, session ids
     handovers.ts    handover_save/list/read
@@ -110,7 +111,7 @@ Nothing is cached between calls. Every read hits the filesystem, so a note writt
 3. Construct the six stores (directories already created).
 4. Build `McpServer` with `name`, `version` and `instructions` (the manual summary).
 5. Wrap `registerTool` for tracing, mint a session id and record `session-start`.
-6. Register 70 tools, 3 resources, 1 prompt.
+6. Register 74 tools, 3 resources, 1 prompt.
 7. Connect `StdioServerTransport`, print one line to stderr.
 8. On SIGINT/SIGTERM: record `session-end`, flush the trace queue, close the server, exit 0.
 

@@ -89,6 +89,11 @@ jobs:
           cache-dependency-path: agent-env-mcp-server/package-lock.json
       - name: Install exactly what the lockfile records
         run: npm ci
+      # No build and no Docker either: this one reads the Markdown and the tool
+      # registry, so a link that points nowhere, an anchor that outlived its
+      # heading or a count that drifted fails in about a second.
+      - name: Documentation links, anchors and counts
+        run: npm run verify:docs
       # No build and no Docker: this half only re-reads the sentences the
       # hosting checks rely on, so a renamed heading fails in seconds.
       - name: verify:hosting --docs-only

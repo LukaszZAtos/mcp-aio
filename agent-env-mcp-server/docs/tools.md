@@ -1,6 +1,6 @@
 # Tool reference
 
-70 tools in eighteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+74 tools in nineteen groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -320,6 +320,83 @@ Skips `node_modules`, `.git`, `dist`, `.next`, `.wrangler`, binary files (a NUL 
 Returns `{deleted: true, path, kind}`. Refuses the workspace root (`.`), and refuses a non-empty folder without `recursive: true`.
 
 ---
+
+## Git
+
+Read-only repository awareness over `AGENT_ENV_WORKSPACE_DIR`: every call is
+argv, no shell, and nothing here writes. `commit`, `reset`, `checkout` and
+`push` stay in `sandbox_exec`, behind its guard. See [Git](git.md).
+
+### `git_status`
+
+What changed and where the branch stands. R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `cwd` | string, ≤500 | no | `"."` |
+
+Returns `{root, branch, upstream, ahead, behind, clean, counts: {staged, unstaged, untracked, conflicts}, staged: [{status, path}], unstaged: [{status, path}], untracked, conflicts, hint}`.
+
+- `status` is git's porcelain column: `M`, `A`, `D`, `R`. `clean` is true only when all four counts are zero.
+- `ahead` and `behind` are `null` when the branch has no upstream, so the two cases stay distinguishable from `0`.
+- The repository is found upwards from `cwd`, and `root` names what git answered.
+
+Errors: no `git` on `PATH` (says where to install it); a folder that is not a repository (names it and suggests `git init`); a path outside the workspace.
+
+### `git_diff`
+
+The unified diff, or the summary with `stat: true`. R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `cwd` | string, ≤500 | no | `"."` |
+| `path` | string, ≤500 | no | whole tree |
+| `staged` | boolean | no | `false` |
+| `stat` | boolean | no | `false` |
+| `context` | number, 0–20 | no | `3` |
+
+Returns `{diff, files, additions, deletions, truncated, empty, hint}`.
+
+- `files`, `additions` and `deletions` come from a second `git diff --numstat` in the same call, so a capped patch still reports the full size. A binary file counts as a file with no line totals.
+- `truncated` is true when the patch hit `AGENT_ENV_MAX_OUTPUT_CHARS`; head and tail are kept.
+- `empty` carries the hint: pass `staged: true` for the index, or read `git_status` first.
+
+Errors: no `git`, not a repository, a path outside the workspace, an unknown path (git's message is passed through).
+
+### `git_log`
+
+The newest commits as records. R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `cwd` | string, ≤500 | no | `"."` |
+| `limit` | number, 1–200 | no | `20` |
+| `path` | string, ≤500 | no | whole history |
+| `since` | string, ≤120 | no | |
+
+Returns `{commits: [{hash, short, author, date, subject}], count, truncated, hint}`.
+
+- `since` accepts a date or any git date expression (`"2 weeks ago"`).
+- A shallow clone stops at its boundary; that is git's answer, not an error.
+- An unborn branch returns `count: 0` with the hint, not a failure.
+
+Errors: no `git`, not a repository, a path outside the workspace, an unparsable `since` (git's message is passed through).
+
+### `git_branch`
+
+Local and remote branches with the current one marked. R: yes · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `cwd` | string, ≤500 | no | `"."` |
+| `remote` | boolean | no | `true` |
+
+Returns `{current, local: [{name, current, upstream, updatedAt, subject}], remote: [{name, updatedAt, subject}], hint}`.
+
+- `current` is repeated at the top level and as `current: true` on the record.
+- `remote: false` skips `git branch --remotes`, which is the cheaper call on a repository with many remotes.
+
+Errors: no `git`, not a repository, a path outside the workspace.
 
 ## Sandbox
 

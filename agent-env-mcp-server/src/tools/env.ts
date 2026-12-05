@@ -20,6 +20,7 @@ export const TOOL_GROUPS = [
   { group: 'skills', tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete'] },
   { group: 'sources', tools: ['source_list', 'source_add', 'source_remove', 'skill_browse', 'skill_import', 'skill_sync', 'tool_search'] },
   { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
+  { group: 'git', tools: ['git_status', 'git_diff', 'git_log', 'git_branch'] },
   { group: 'sandbox', tools: ['sandbox_exec', 'sandbox_info', 'sandbox_reset'] },
   { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report'] },
   { group: 'handovers', tools: ['handover_save', 'handover_list', 'handover_read'] },

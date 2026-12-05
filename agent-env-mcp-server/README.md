@@ -57,7 +57,7 @@ Open `http://127.0.0.1:4319`. The page starts on the **Connect** gate: paste the
 
 `AGENT_ENV_UI_TOKEN` is read from the environment, not from the file — the file is only where you keep it. Without the variable, a first start with no admin token in `./.agent-env/tokens.json` prints one token once; copy it then, because only its hash is stored. `--host` and `--port` override `AGENT_ENV_UI_HOST` and `AGENT_ENV_UI_PORT` for that run; `--host 0.0.0.0` is what a dev preview, port-forward or reverse proxy needs.
 
-A session token lives in the tab's `sessionStorage`, which is per origin: `localhost:4319`, `127.0.0.1:4319` and a proxy hostname each need the token pasted once. Behind a proxy, open the proxy's origin; the page's API calls are relative, so they follow it. More: [Getting started](docs/getting-started.md#3-quickstart-from-this-checkout) and [Dashboard](docs/dashboard.md#first-start-from-nothing).
+A session token lives in the tab's `sessionStorage`, which is per origin: `localhost:4319`, `127.0.0.1:4319` and a proxy hostname each need the token pasted once. Behind a proxy, open the proxy's origin; the page's API calls are relative, so they follow it. More: [Getting started](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/getting-started.md#3-quickstart-from-this-checkout) and [Dashboard](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/dashboard.md#first-start-from-nothing).
 
 ## What is inside
 
@@ -67,6 +67,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 | Skills | `skill_create`, `skill_list`, `skill_read`, `skill_delete` | Named procedures stored as `SKILL.md` plus optional template files. One shared library, with the agents that wrote and revised each skill. |
 | Sources | `source_list`, `source_add`, `source_remove`, `skill_browse`, `skill_import`, `skill_sync`, `tool_search` | Remote catalogs: browse a GitHub repo, git remote, JSON index or skills.sh, pull a skill with its files and provenance, re-sync it later, and find MCP tool servers with a ready host-registration snippet. |
 | Files | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete` | Workspace-scoped file work: line numbers, targeted replace, regex search that skips binaries and `node_modules`. |
+| Git | `git_status`, `git_diff`, `git_log`, `git_branch` | Read the repository the workspace lives in: branch, ahead/behind, staged and unstaged paths, a capped diff, history and branches. Read-only on purpose, so committing stays a command the user can see. |
 | Sandbox | `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Run a shell line with a timeout, a minimal environment and output caps. |
 | Traces | `trace_record`, `trace_query`, `trace_analyze`, `usage_report` | Every tool call is traced automatically, with the size and estimated tokens of its output; these record extra steps, read or analyse the log, and turn measured usage into cheaper next calls. |
 | Handovers | `handover_save`, `handover_list`, `handover_read` | The note one session leaves for the next: done, next, blockers, artifacts. |
@@ -74,7 +75,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 | Apps | `app_deploy`, `app_list`, `app_logs`, `app_control`, `app_remove` | Host a web app or anything else in Docker: build a Dockerfile, run an image or a compose file, publish a port and get a URL. |
 | Pages | `pages_deploy`, `pages_list`, `pages_deployments`, `pages_rollback`, `pages_domains`, `pages_domain_add`, `pages_domain_remove`, `pages_remove` | Publish a built static site to Cloudflare Pages with its Direct Upload API: `https://<project>.pages.dev`, project list, deployment history, rollback of a bad publish, custom domains, delete. No wrangler, no Git repository. |
 | DNS | `dns_zones`, `dns_records`, `dns_record_create`, `dns_record_update`, `dns_record_delete` | Cloudflare DNS on the same token: the zones the account holds, a zone's records, the CNAME a Pages custom domain needs, changing an existing record with `confirm: true`, and deleting one. |
-| Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. Works without root — unpack the libraries, see [Browsing pages](docs/browser.md#running-without-root). |
+| Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. Works without root — unpack the libraries, see [Browsing pages](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/browser.md#running-without-root). |
 | Web | `web_fetch` | Read any page as text without a browser: title, text, absolute links, HTTP status. The cheap default for docs and APIs; `browser_open` is for pages that need JavaScript. |
 | Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. It survives the context window and shows up on the console's Tasks tab. |
 | Secrets | `secret_set`, `secret_list`, `secret_remove` | API keys encrypted with AES-256-GCM at rest, listed by name and length only. Values are at least 8 characters, the shortest the redaction filter is trusted to catch. Every string the server returns — tool result, resource, prompt, listing metadata, trace, log line, API response — has a stored value replaced with `«redacted:name»`; binary payloads such as screenshots are not text and are passed through unchanged. |
@@ -82,9 +83,9 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 | AI inference | `ai_providers`, `ai_models`, `ai_chat`, `ai_embeddings` | Ask OpenAI, Anthropic, Google Gemini, a local Ollama or any OpenAI-compatible gateway with one call shape, optionally streaming the reply as progress with `stream: true`; embed texts with `ai_embeddings` where the family offers it (Anthropic does not, and says so). Keys come from the environment or the encrypted store; every reply carries its token usage. |
 | Environment | `env_overview`, `env_check` | "Where am I, what do I have, what are the limits" and "what can this machine actually run". |
 
-Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](docs/sharing.md).
+Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sharing.md).
 
-70 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+74 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -134,30 +135,32 @@ curl -s -X POST http://127.0.0.1:4319/api/traces \
   -d '{"sessionId":"ci-1042","name":"npm test","status":"ok","durationMs":4213}'
 ```
 
-Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `memory:read` (memory, skills, tasks, secret names), `apps:read`, `apps:write`, `admin`. Full detail: [Dashboard](docs/dashboard.md).
+Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `memory:read` (memory, skills, tasks, secret names), `apps:read`, `apps:write`, `admin`. Full detail: [Dashboard](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/dashboard.md).
 
 ## Documentation
 
 | Document | Read it for |
 | --- | --- |
-| [Getting started](docs/getting-started.md) | Install, register, first session, first handover |
-| [Configuration](docs/configuration.md) | Every environment variable, on-disk layout, multiple projects |
-| [Dashboard](docs/dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
-| [Sharing knowledge](docs/sharing.md) | One store for several agents: attribution, concurrent writes, shared folders, git |
-| [Imported skills and tools](docs/sources.md) | Source registry: browse, import, re-sync, provenance, MCP tool search, air-gapped catalogs |
-| [Hosting apps](docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
-| [Cloudflare Pages](docs/pages.md) | Publishing a static site, reading its deployments, rolling a bad publish back and attaching a custom domain: credentials, the Direct Upload flow, limits, what the tests prove |
-| [Cloudflare DNS](docs/dns.md) | Zones, records, creating the CNAME a Pages custom domain needs, deleting one: credentials, the console tab, limits, what the tests prove |
-| [Verifying hosting](docs/hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
-| [Browsing pages](docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
-| [AI inference](docs/ai.md) | Chat, streaming and embeddings per provider, keys, errors, limits, what is tested |
-| [Tool reference](docs/tools.md) | All 70 tools: arguments, returns, errors |
-| [Context budget](docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
-| [Resources and prompts](docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
-| [Security](docs/security.md) | What is contained, what is not |
-| [Integrations](docs/integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
-| [Architecture](docs/architecture.md) | Modules, storage formats, trade-offs |
-| [Troubleshooting](docs/troubleshooting.md) | Symptom → cause → fix |
+| [Getting started](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/getting-started.md) | Install, register, first session, first handover |
+| [Configuration](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/configuration.md) | Every environment variable, on-disk layout, multiple projects |
+| [Dashboard](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
+| [Sharing knowledge](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sharing.md) | One store for several agents: attribution, concurrent writes, shared folders, git |
+| [Imported skills and tools](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sources.md) | Source registry: browse, import, re-sync, provenance, MCP tool search, air-gapped catalogs |
+| [Hosting apps](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
+| [Cloudflare Pages](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/pages.md) | Publishing a static site, reading its deployments, rolling a bad publish back and attaching a custom domain: credentials, the Direct Upload flow, limits, what the tests prove |
+| [Cloudflare DNS](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/dns.md) | Zones, records, creating the CNAME a Pages custom domain needs, deleting one: credentials, the console tab, limits, what the tests prove |
+| [Verifying hosting](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
+| [Browsing pages](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/browser.md) | The headless browser: install, browser_open, screenshots, limits |
+| [AI inference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/ai.md) | Chat, streaming and embeddings per provider, keys, errors, limits, what is tested |
+| [Git](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/git.md) | The read-only git tools: status, diff, log, branches, and what they refuse |
+| [Tool reference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/tools.md) | All 74 tools: arguments, returns, errors |
+| [Context budget](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
+| [Resources and prompts](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
+| [Security](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/security.md) | What is contained, what is not |
+| [Integrations](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/integrations.md) | Claude Code, Claude Desktop, Cursor, VS Code, custom clients |
+| [Architecture](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/architecture.md) | Modules, storage formats, trade-offs |
+| [Roadmap](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/roadmap.md) | What ships next, milestone by milestone, and what proves each one |
+| [Troubleshooting](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/troubleshooting.md) | Symptom → cause → fix |
 
 ## Install as a package
 
@@ -190,7 +193,8 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 429 end-to-end checks over stdio and HTTP
+npm test              # build + 441 end-to-end checks over stdio and HTTP
+npm run verify:docs   # every doc link, anchor and tool count, checked against src/tools/env.ts
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help
@@ -327,4 +331,4 @@ You get `env_overview` → `memory_set` → `handover_save`; the notes land in `
 - **Timeouts and guards.** The whole process group is killed when `timeout_ms` runs out, and host-destroying commands are refused unless `AGENT_ENV_ALLOW_UNSAFE_COMMANDS=1`.
 - **The sandbox is a directory, not a container.** A command that deliberately walks the filesystem still can, within your user's permissions. Run the server as a user with only the access you want an agent to have.
 - **The browser opens the pages it is asked to.** Only `http://` and `https://`, one page per call, in an empty temporary profile that never sees your own cookies or passwords. Page bodies are not traced. A page can still say anything, so treat what it returns as data.
-- **Docker hosting is Docker.** `app_deploy` runs the Docker CLI, so it can do what the Docker socket allows: publish ports, mount workspace folders, run privileged images. Every call is either a documented argument or a validation failure; there is no shell in the path, and app names, image tags, env keys and ports are checked before they reach Docker. See [Hosting apps](docs/apps.md#what-it-does-not-do) for the limits.
+- **Docker hosting is Docker.** `app_deploy` runs the Docker CLI, so it can do what the Docker socket allows: publish ports, mount workspace folders, run privileged images. Every call is either a documented argument or a validation failure; there is no shell in the path, and app names, image tags, env keys and ports are checked before they reach Docker. See [Hosting apps](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/apps.md#what-it-does-not-do) for the limits.

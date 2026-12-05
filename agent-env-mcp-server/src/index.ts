@@ -33,6 +33,7 @@ import { registerBrowserTools } from './tools/browser.js'
 import { registerDnsTools } from './tools/dns.js'
 import { registerPagesTools } from './tools/pages.js'
 import { registerEnvTools } from './tools/env.js'
+import { registerGitTools } from './tools/git.js'
 import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
 import { registerSandboxTools } from './tools/sandbox.js'
@@ -102,6 +103,11 @@ Web:     web_fetch reads any http(s) page as text - title, text and links - with
          no browser and no install. Use browser_open for pages that need
          JavaScript; web_fetch is the cheap default for docs and APIs.
 
+Git:     git_status, git_diff, git_log and git_branch read the repository that
+         AGENT_ENV_WORKSPACE_DIR lives in: branch, ahead/behind, staged and
+         unstaged paths, a capped diff, the commit history and the branches.
+         Read-only: commit, reset, checkout and push stay in sandbox_exec.
+
 Tasks:   task_add, task_update, task_list and task_remove keep one shared plan
          that survives the context window; the console shows it in its Tasks tab.
 
@@ -164,11 +170,11 @@ Environment:
   AGENT_ENV_SOURCE_MAX_SKILLS     skills listed per source, 1-2000 (default 200)
   AGENT_ENV_SOURCE_MAX_FILES      extra files imported per skill, 0-200 (default 20)
 
-Tools: memory_* (5), skill_* (4), fs_* (6), sandbox_* (3), trace_* (4),
+Tools: memory_* (5), skill_* (4), fs_* (6), git_* (4), sandbox_* (3), trace_* (4),
        handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (5), browser_* (2),
        source_* (3), task_* (4), secret_* (3), skill_browse, skill_import,
        skill_sync, tool_search, web_fetch, http_request, env_overview, env_check.
-       70 in total.
+       74 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -466,6 +472,7 @@ async function serveMcp(): Promise<void> {
   registerAiTools(server, config, secrets)
   registerWorkspaceTools(server, config)
   registerSandboxTools(server, config)
+  registerGitTools(server, config)
   registerTraceTools(server, traces, context, handovers)
   registerHandoverTools(server, handovers, traces, context)
   registerTokenTools(server, tokens, config)
