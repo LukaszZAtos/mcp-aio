@@ -13,7 +13,7 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 Node.js 20 or newer is the only prerequisite, and nothing is installed globally: `npx` fetches the package into its cache, runs the command you asked for and stops there.
 
 ```sh
-npx agent-env-mcp-server --version    # agent-env 0.1.0
+npx agent-env-mcp-server --version    # agent-env 0.2.0
 npx agent-env-mcp-server --check      # what this machine can actually run
 npx agent-env-mcp-server --ui         # dashboard on http://127.0.0.1:4319
 ```
@@ -100,7 +100,7 @@ node dist/index.js --ui                 # http://127.0.0.1:4319; --port and --ho
 With no data yet, the first start creates `AGENT_ENV_HOME` (default `./.agent-env` in the current directory) and prints an admin token **once**:
 
 ```
-agent-env console 0.1.0
+agent-env console 0.2.0
   url        http://127.0.0.1:4319
   roots      memory=/path/to/.agent-env/memory
              traces=/path/to/.agent-env/traces
@@ -176,12 +176,12 @@ The offline route behind the `npx` quickstart: build the tarball once, then inst
 ```sh
 cd agent-env-mcp-server
 npm install
-npm pack                                   # -> agent-env-mcp-server-0.1.0.tgz
+npm pack                                   # -> agent-env-mcp-server-0.2.0.tgz
 
 mkdir -p "$HOME/agent-env"
 cd "$HOME/agent-env"
 npm init -y
-npm install /path/to/agent-env-mcp-server-0.1.0.tgz
+npm install /path/to/agent-env-mcp-server-0.2.0.tgz
 
 ./node_modules/.bin/agent-env-mcp --version
 ./node_modules/.bin/agent-env-mcp --help

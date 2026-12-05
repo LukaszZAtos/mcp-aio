@@ -88,7 +88,7 @@ AGENT_ENV_HOME=~/agent-env node dist/index.js --print-config
 ```json
 {
   "name": "agent-env",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "home": "/home/you/agent-env",
   "memoryDir": "/home/you/agent-env/memory",
   "skillsDir": "/home/you/agent-env/skills",

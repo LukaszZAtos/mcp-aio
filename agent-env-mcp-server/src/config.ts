@@ -30,7 +30,7 @@ const defaultShellLabel = process.env.AGENT_ENV_AGENT_LABEL?.trim() || 'local'
  */
 export const config = {
   name: 'agent-env',
-  version: '0.1.0',
+  version: '0.2.0',
   home,
   /** Persistent key/value notes that survive restarts. */
   memoryDir: envPath('AGENT_ENV_MEMORY_DIR', join(home, 'memory')),

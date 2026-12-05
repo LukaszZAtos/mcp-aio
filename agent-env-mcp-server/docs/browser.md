@@ -25,7 +25,7 @@ node dist/index.js --check
 On a machine with Docker and a system Chromium it looks like this (values differ per machine):
 
 ```
-agent-env check 0.1.0
+agent-env check 0.2.0
   platform   linux x64 · node v22.11.0
   browser    ready · Chromium 131.0.6778.85 · /usr/bin/chromium
   docker     ready · server 27.4.0 · client 27.4.0

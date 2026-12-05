@@ -14,7 +14,7 @@ node dist/index.js --ui --port 5000 --host 127.0.0.1
 2. It prints the URL and, because no admin token exists yet, exactly one secret:
 
 ```
-agent-env console 0.1.0
+agent-env console 0.2.0
   url        http://127.0.0.1:4319
   roots      memory=/home/you/agent-data/memory
              traces=/home/you/agent-data/traces

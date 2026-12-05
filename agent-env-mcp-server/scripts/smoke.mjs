@@ -5392,11 +5392,47 @@ try {
   await rm(fakeBrowser.dir, { recursive: true, force: true })
 }
 
+/**
+ * The docs quote this suite's total in several places, and a hand-typed number
+ * is wrong the moment a check is added. Reading it back from the files that
+ * state it — the package README, every `docs/*.md`, and the site's copy — makes
+ * the run itself the judge: a new check the docs do not mention fails here.
+ */
+async function checkQuotedTotals(total) {
+  const files = [join(here, 'README.md'), join(here, '..', 'README.md'), join(here, '..', 'src', 'content.ts')]
+  for (const name of (await readdir(join(here, 'docs'))).sort()) {
+    if (name.endsWith('.md')) files.push(join(here, 'docs', name))
+  }
+  const quoted = []
+  for (const file of files) {
+    const text = await readFile(file, 'utf8')
+    for (const match of text.matchAll(/(\d+)\s+end-to-end checks/gi)) {
+      const line = text.slice(0, match.index).split('\n').length
+      quoted.push({ value: Number(match[1]), where: `${file.replace(`${here}/`, '')}:${line}` })
+    }
+  }
+  if (quoted.length === 0) {
+    failures.push('FAIL no document quotes the end-to-end check count, so this run cannot be compared with the docs')
+    return
+  }
+  const wrong = quoted.filter((entry) => entry.value !== total)
+  if (wrong.length > 0) {
+    const stated = [...new Set(wrong.map((entry) => entry.value))].join(' and ')
+    failures.push(
+      `FAIL the docs quote ${stated} end-to-end checks, this run passed ${total} (${wrong.map((entry) => entry.where).join(', ')})`,
+    )
+    return
+  }
+  console.log(`  count      ${total} end-to-end checks, quoted the same in ${quoted.length} places`)
+}
+
 if (requireRealBrowser && !liveChecksRan) {
   failures.push(
     'FAIL SMOKE_REQUIRE_REAL_BROWSER is set but the live checks never ran, so browser_open and browser_screenshot were not proven on a real engine',
   )
 }
+
+await checkQuotedTotals(notes.length)
 
 for (const line of notes) console.log(line)
 for (const line of failures) console.log(line)

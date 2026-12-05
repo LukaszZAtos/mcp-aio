@@ -59,7 +59,7 @@ one JSON file per note under `notes/`:
  "notes":37,
  "manifest":{"format":"agent-env-memory","version":1,
    "createdAt":"2026-12-05T12:44:10.004Z","notes":37,
-   "source":"/home/you/.agent-env/memory","tool":"agent-env 0.1.0"}}
+   "source":"/home/you/.agent-env/memory","tool":"agent-env 0.2.0"}}
 ```
 
 It is a real tarball, not a private format:

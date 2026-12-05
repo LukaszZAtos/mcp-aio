@@ -5,7 +5,7 @@ One server, several hosts. The published package needs no path at all: every hos
 ## npx, the shortest route
 
 ```sh
-npx agent-env-mcp-server --version                 # agent-env 0.1.0
+npx agent-env-mcp-server --version                 # agent-env 0.2.0
 npx agent-env-mcp-server --print-host-config all
 ```
 
@@ -203,10 +203,10 @@ The full route list and scope table: [Dashboard](dashboard.md). The dashboard ne
 
 ```sh
 cd agent-env-mcp-server
-npm pack                                  # agent-env-mcp-server-0.1.0.tgz
+npm pack                                  # agent-env-mcp-server-0.2.0.tgz
 
 # global install: puts agent-env-mcp on PATH
-npm install -g ./agent-env-mcp-server-0.1.0.tgz
+npm install -g ./agent-env-mcp-server-0.2.0.tgz
 agent-env-mcp --version
 ```
 
@@ -217,7 +217,7 @@ A local install works too, without touching the global prefix:
 ```sh
 mkdir -p "$HOME/agent-env" && cd "$HOME/agent-env"
 npm init -y
-npm install /path/to/agent-env-mcp-server-0.1.0.tgz
+npm install /path/to/agent-env-mcp-server-0.2.0.tgz
 ./node_modules/.bin/agent-env-mcp --version
 ```
 

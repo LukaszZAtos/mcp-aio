@@ -6,7 +6,7 @@ export const brand = {
   domain: 'NPM / AGENT-ENV-MCP-SERVER',
   domainUrl: 'https://www.npmjs.com/package/agent-env-mcp-server',
   status: 'STDIO + LOOPBACK UI',
-  version: 'v0.1.0',
+  version: 'v0.2.0',
   tagline: 'ONE MCP SERVER. 70 TOOLS. PLAIN FILES ON DISK.',
 }
 
@@ -351,7 +351,7 @@ export type Change = { version: string; date: string; title: string; items: { ta
 
 export const changelog: Change[] = [
   {
-    version: 'v0.1.0',
+    version: 'v0.2.0',
     date: '2026-12-04',
     title: 'FIRST RELEASE',
     items: [

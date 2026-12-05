@@ -17,7 +17,7 @@ Every command in steps 4–7 was run against the packed tarball, installed in an
 The shortest path, and the one most people want: `npx` fetches `agent-env-mcp-server` from npm into its cache and runs the single executable the package declares, so nothing is installed globally and nothing is cloned. Node.js 20 or newer is all it takes.
 
 ```sh
-npx agent-env-mcp-server --version     # agent-env 0.1.0
+npx agent-env-mcp-server --version     # agent-env 0.2.0
 npx agent-env-mcp-server --check       # what this machine can run
 npx agent-env-mcp-server --ui          # the dashboard from step 7
 ```
@@ -88,7 +88,7 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.1.0.tgz` (152 files, ~360 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
+`npm pack` writes `agent-env-mcp-server-0.2.0.tgz` (180 files, ~456 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
 
 ## 5. Install it in a clean folder
 
@@ -96,7 +96,7 @@ npm pack
 mkdir -p "$HOME/agent-env"
 cd "$HOME/agent-env"
 npm init -y
-npm install /path/to/agent-env-mcp-server-0.1.0.tgz
+npm install /path/to/agent-env-mcp-server-0.2.0.tgz
 ```
 
 The tarball brings its own runtime dependencies (`@modelcontextprotocol/server`, `zod`). Nothing else from this repository is needed or reachable — the installed copy runs from its own `node_modules`.
@@ -114,7 +114,7 @@ cd "$HOME/agent-env"
 ./node_modules/.bin/agent-env-mcp --token-list
 ```
 
-Expected: `agent-env 0.1.0`, the usage text, a `--check` report naming the browser, Docker and every toolchain it found (`result ok` when `AGENT_ENV_REQUIRED_TOOLS` are present), the resolved roots (pointing at `$HOME/agent-env/.agent-env`), registration snippets for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, and one token shown once (then listed by id and prefix, never by secret).
+Expected: `agent-env 0.2.0`, the usage text, a `--check` report naming the browser, Docker and every toolchain it found (`result ok` when `AGENT_ENV_REQUIRED_TOOLS` are present), the resolved roots (pointing at `$HOME/agent-env/.agent-env`), registration snippets for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, and one token shown once (then listed by id and prefix, never by secret).
 
 `--check` is also available to the agent as `env_check`, which returns the same list as JSON with an install hint per missing tool. Add `--json` for machine-readable output, and set `AGENT_ENV_REQUIRED_TOOLS=node,npm,git,browser` to make it fail when one of those is absent.
 
@@ -144,7 +144,7 @@ cd "$HOME/agent-env"
 Open `http://127.0.0.1:4319`. With no data yet, this first start creates `./.agent-env` in the package folder and prints an admin token once; paste it into the Connect form. Tokens are stored hashed, so that is the only chance to copy it — a later start prints no secret. Missed it? `./node_modules/.bin/agent-env-mcp --token-create "dashboard" --role admin`.
 
 ```
-agent-env console 0.1.0
+agent-env console 0.2.0
   url        http://127.0.0.1:4319
   admin      created now, shown once below
   token      aenv_1a2b3c4d_5e6f…

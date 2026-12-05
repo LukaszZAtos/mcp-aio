@@ -15,7 +15,7 @@ command passed. Items are ordered so that each one can ship on its own.
 | Milestone | Theme | Status |
 | --- | --- | --- |
 | 0.1.0 | The environment: the tool groups, dashboard, hosting | shipped |
-| 0.2.0 | Release readiness: publishable, documentation that cannot drift | in progress |
+| 0.2.0 | Release readiness: publishable, documentation that cannot drift | release ready; publish pending an npm token |
 | 0.3.0 | Repository awareness: `git_*` tools | done, ships in 0.2.0 |
 | 0.4.0 | Long-running processes: `proc_*` tools | done, ships in 0.2.0 |
 | 0.5.0 | Recall: memory search that stays useful past a thousand notes | done, ships in 0.2.0 |
@@ -46,12 +46,14 @@ are typed by hand in six places.
 - [x] `verify:docs` in the `docs` CI job and in `npm test`, so a renamed heading
       fails a build instead of a reader.
 - [x] This roadmap, linked from both documentation indexes.
-- [ ] Publish 0.2.0 to npm, tag `v0.2.0`, open the GitHub Release, and update
-      `CHANGELOG.md`'s compare links. Blocked on an npm token in this
-      environment, not on code.
-- [ ] A guard for the end-to-end check count (`429`): the suite would have to
-      print its own total for the docs to compare against. The suite prints it
-      (`N passed`), so the remaining step is to read that line back.
+- [ ] Publish 0.2.0 to npm, tag `v0.2.0` and open the GitHub Release. Blocked on
+      an npm token in this environment, not on code: `package.json` already says
+      `0.2.0`, `CHANGELOG.md` carries the notes under `[0.2.0]`, the tarball
+      packs and installs, and the name is still free on the registry.
+- [x] A guard for the end-to-end check count: the suite reads its own total
+      back from the files that quote it — the package README, every `docs/*.md`
+      and the root site's copy — and fails the run when a number disagrees with
+      its `N passed`, so a new check the docs do not describe cannot ship.
 
 **Acceptance.** `npm run verify:docs && npm test` is green, and
 `npm view agent-env-mcp-server version` prints the released version.
