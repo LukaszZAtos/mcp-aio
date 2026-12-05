@@ -21,7 +21,7 @@ printf '' | node dist/index.js    # should print one line to stderr and exit
 
 **Cause:** `AGENT_ENV_TOOL_GROUPS` is set in the host's environment and that group is not in the list. This is a filter, not a failure: `tools/list` carries only the groups named there.
 
-**Fix:** call `env_overview` and read `tools.exposed`, `tools.groups` and `tools.hidden_groups`, then add the group to the variable and restart the server. `AGENT_ENV_TOOL_GROUPS=all` (or removing it) exposes everything. A misspelled group name is a different case: the process refuses to start and prints `unknown group(s) in AGENT_ENV_TOOL_GROUPS` with the real names.
+**Fix:** call `env_overview` and read `tools.exposed`, `tools.groups` and `tools.hidden_groups`, then add the group to the variable and restart the server. Keep the `environment` group in the list, or `env_overview` is hidden too and the check is `--print-config`. `AGENT_ENV_TOOL_GROUPS=all` (or removing it) exposes everything. A misspelled group name is a different case: the process refuses to start and prints `unknown group(s) in AGENT_ENV_TOOL_GROUPS` with the real names.
 
 ## `Cannot find module` on start
 

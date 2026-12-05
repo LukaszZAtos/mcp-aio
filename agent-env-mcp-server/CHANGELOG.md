@@ -22,6 +22,17 @@ Notable changes to `agent-env-mcp-server`. The format follows
   it — one stdio server per configuration, `tools/list` over the protocol — and
   prints the total plus each group's marginal cost in tokens, which is what
   hiding that group saves.
+- **`npm run verify:install`, the outside-in proof.** Packs this checkout,
+  installs the tarball with its dependencies into an empty temporary folder the
+  way getting-started says, then runs every documented step against that
+  installed copy: the CLI flags, the JSON and Claude Code host snippets, a stdio
+  session (`initialize`, `tools/list`, `briefing`, `memory_set`, `memory_get`,
+  the missing-key error, `handover_save`), `AGENT_ENV_TOOL_GROUPS` (narrowed,
+  `all`, a typo, `env_overview`'s `tools` block, the 53-tool subset), and a
+  first `--ui` start with its one-time token. Each assertion is a sentence the
+  documentation makes, so a page that drifts from the product fails here. It
+  needs npm registry access, so it is not part of `npm test`.
+
 - **`docs/first-session.md`, and the check that keeps it true.** One host
   (Claude Code), one path from an empty machine to a session that remembers:
   the registration line `--print-host-config claude-code` prints, `initialize`,

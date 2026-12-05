@@ -1,0 +1,353 @@
+#!/usr/bin/env node
+/**
+ * The proof that the documentation works from the outside.
+ *
+ * Packs this checkout, installs the tarball into an empty temporary directory
+ * the way the getting-started page says, then follows that page and the pages
+ * it links — CLI checks, host registration, a stdio session, the tool-group
+ * filter, the dashboard — using only the installed copy. Every assertion is a
+ * sentence the documentation makes, so a doc that drifts from the product
+ * fails here instead of in someone's first ten minutes.
+ *
+ * Needs npm registry access (the tarball's dependencies are installed) and a
+ * build machine; it is not part of `npm test` for that reason.
+ *
+ *   npm run verify:install            # transcript to stdout and a log file
+ *   npm run verify:install -- --keep  # keep the temporary install directory
+ */
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+
+const here = fileURLToPath(new URL('..', import.meta.url))
+const keep = process.argv.includes('--keep')
+const startedAt = new Date().toISOString().replace(/[:.]/g, '-')
+const logPath = join(tmpdir(), `agent-env-verify-install-${startedAt}.log`)
+const transcript = []
+const failures = []
+
+function say(line = '') {
+  transcript.push(line)
+  console.log(line)
+}
+
+function check(label, condition, detail) {
+  if (condition) {
+    say(`ok   ${label}`)
+  } else {
+    failures.push(`${label}${detail ? ` -> ${detail}` : ''}`)
+    say(`FAIL ${label}${detail ? ` -> ${detail}` : ''}`)
+  }
+}
+
+/** A user's environment: none of this repo's AGENT_ENV_* variables. */
+function cleanEnv(extra = {}) {
+  const env = {}
+  for (const [key, value] of Object.entries(process.env)) {
+    if (!key.startsWith('AGENT_ENV_')) env[key] = value
+  }
+  return { ...env, ...extra }
+}
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, { encoding: 'utf8', ...options })
+  return { status: result.status, out: result.stdout ?? '', err: result.stderr ?? '' }
+}
+
+async function waitFor(read, pattern, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const match = pattern.exec(read())
+    if (match) return match
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${pattern}`)
+    await new Promise((done) => setTimeout(done, 100))
+  }
+}
+
+async function freePort() {
+  return new Promise((done, fail) => {
+    const server = createServer()
+    server.once('error', fail)
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => done(port))
+    })
+  })
+}
+
+/** A fresh stdio client, spawned exactly as the host snippet says. */
+async function openSession(env) {
+  const client = new Client({ name: 'verify-install', version: '1.0.0' })
+  const stderr = { text: '' }
+  const transport = new StdioClientTransport({
+    command: 'node',
+    args: [installedEntry],
+    cwd: installDir,
+    stderr: 'pipe',
+    env: cleanEnv(env),
+  })
+  transport.stderr?.on('data', (chunk) => {
+    stderr.text += chunk.toString('utf8')
+  })
+  await client.connect(transport)
+  const call = async (name, args = {}) => {
+    const result = await client.callTool({ name, arguments: args })
+    const text = (result.content ?? [])
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text)
+      .join('\n')
+    return { isError: Boolean(result.isError), text }
+  }
+  return { client, stderr, call }
+}
+
+const packDir = await mkdtemp(join(tmpdir(), 'agent-env-pack-'))
+const installDir = await mkdtemp(join(tmpdir(), 'agent-env-install-'))
+let installedEntry = ''
+let pkgVersion = ''
+
+try {
+  say(`agent-env install verification, ${startedAt}`)
+  say(`repository: ${here}`)
+  say('')
+
+  // 1. `npm pack`, then install the tarball in an empty directory.
+  const packed = JSON.parse(
+    execFileSync('npm', ['pack', '--json', '--pack-destination', packDir], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
+  )
+  const tarball = join(packDir, packed[0].filename)
+  say(`$ npm pack                     # ${packed[0].filename}, ${packed[0].files.length} files, ${Math.round(packed[0].size / 1024)} kB`)
+
+  const init = run('npm', ['init', '-y'], { cwd: installDir, env: cleanEnv() })
+  check('npm init -y works in the empty folder', init.status === 0, init.err.slice(0, 200))
+  const install = run('npm', ['install', tarball, '--silent'], { cwd: installDir, env: cleanEnv() })
+  check('the tarball installs with its dependencies from the registry', install.status === 0, install.err.slice(0, 400))
+
+  const installedPackage = join(installDir, 'node_modules', 'agent-env-mcp-server')
+  const installedManifest = JSON.parse(await readFile(join(installedPackage, 'package.json'), 'utf8'))
+  pkgVersion = installedManifest.version
+  installedEntry = await realpath(join(installedPackage, 'dist', 'index.js'))
+  const bin = join(installDir, 'node_modules', '.bin', 'agent-env-mcp')
+  say(`installed: ${installedEntry}`)
+  check('the binary is the one in the temporary install, not this checkout', installedEntry.startsWith(await realpath(installDir)) && !installedEntry.startsWith(here))
+  check('the installed package reports its own version', pkgVersion === '0.2.0', pkgVersion)
+
+  // 2. The CLI commands getting-started step 6 lists, run from the install dir.
+  say('')
+  const version = run(bin, ['--version'], { cwd: installDir, env: cleanEnv() })
+  say(`$ ./node_modules/.bin/agent-env-mcp --version\n${version.out.trim()}`)
+  check('--version prints agent-env 0.2.0', version.out.trim() === `agent-env ${pkgVersion}`, version.out.trim())
+
+  const help = run(bin, ['--help'], { cwd: installDir, env: cleanEnv() })
+  check(
+    '--help documents the flags the pages use',
+    help.status === 0 && ['--ui', '--check', '--print-config', '--print-host-config', '--token-create', '--token-list'].every((flag) => help.out.includes(flag)),
+    help.out.slice(0, 160),
+  )
+
+  const checkRun = run(bin, ['--check'], { cwd: installDir, env: cleanEnv() })
+  check('--check reports every toolchain and a result line', checkRun.status === 0 && /result\s+ok/.test(checkRun.out), checkRun.out.slice(0, 200))
+
+  const printed = run(bin, ['--print-config'], { cwd: installDir, env: cleanEnv() })
+  const printedConfig = JSON.parse(printed.out)
+  check(
+    '--print-config resolves the roots under the folder the user ran it from',
+    printedConfig.home === join(installDir, '.agent-env') && Array.isArray(printedConfig.toolGroups) && printedConfig.toolGroups.length === 0,
+    `${printedConfig.home} tools=${JSON.stringify(printedConfig.toolGroups)}`,
+  )
+
+  const hostJson = run(bin, ['--print-host-config', 'json'], { cwd: installDir, env: cleanEnv() })
+  const snippet = JSON.parse(hostJson.out.slice(hostJson.out.indexOf('{')))
+  const server = snippet.mcpServers['agent-env']
+  say('')
+  say(`$ agent-env-mcp --print-host-config json\n${JSON.stringify(snippet, null, 2)}`)
+  check(
+    'the JSON host snippet starts the installed entry point with the resolved roots',
+    server.command === 'node' && resolve(server.args[0]) === installedEntry && server.env.AGENT_ENV_HOME === join(installDir, '.agent-env'),
+    JSON.stringify(server),
+  )
+
+  const claude = run(bin, ['--print-host-config', 'claude-code'], { cwd: installDir, env: cleanEnv() })
+  const claudeLine = /^\s*claude mcp add agent-env -- node "(.+)"$/m.exec(claude.out)
+  check(
+    'the Claude Code line the first-session page quotes names the same entry point',
+    Boolean(claudeLine) && resolve(claudeLine[1]) === installedEntry && claude.out.includes('--env AGENT_ENV_HOME='),
+    claude.out.slice(0, 200),
+  )
+
+  const everyHost = run(bin, ['--print-host-config', 'all'], { cwd: installDir, env: cleanEnv() })
+  const sections = (everyHost.out.match(/^# /gm) ?? []).length
+  check(
+    '--print-host-config all prints the five hosts getting-started names',
+    sections === 5 && ['Claude Code', 'Claude Desktop', 'Cursor', 'VS Code', 'Any MCP host'].every((name) => everyHost.out.includes(name)),
+    `${sections} sections`,
+  )
+
+  const created = run(bin, ['--token-create', 'verify-agent', '--scopes', 'traces:read'], { cwd: installDir, env: cleanEnv() })
+  const token = /aenv_[0-9a-f]{8}_[0-9a-f]{32}/.exec(created.out)?.[0] ?? ''
+  const listed = run(bin, ['--token-list'], { cwd: installDir, env: cleanEnv() })
+  check(
+    'a token is shown once, then listed by id only',
+    token !== '' && created.out.includes('shown this once') && listed.out.includes('verify-agent') && !listed.out.includes(token),
+    created.out.slice(0, 160),
+  )
+
+  // 3. The session itself, over the protocol, exactly as the host would run it.
+  say('')
+  say('$ node <installed dist/index.js>            # as the host snippet says, over stdio')
+  const main = await openSession({ AGENT_ENV_AGENT_LABEL: 'claude-code' })
+  try {
+    const info = main.client.getServerVersion()
+    check('initialize answers with the installed server and version', info?.name === 'agent-env' && info?.version === pkgVersion, JSON.stringify(info))
+
+    const { tools } = await main.client.listTools()
+    check('tools/list carries all 88 tools', tools.length === 88, `${tools.length} tools`)
+
+    const prompt = await main.client.getPrompt({ name: 'briefing', arguments: { goal: 'remember the stack of this project' } })
+    const briefing = prompt.messages.map((message) => (message.content?.type === 'text' ? message.content.text : '')).join('\n')
+    check(
+      'the briefing opens with the environment and the empty state',
+      briefing.startsWith('# Briefing') && briefing.includes('- nothing saved yet') && briefing.includes('- none yet; write one with handover_save before this session ends'),
+      briefing.slice(0, 200),
+    )
+
+    const saved = await main.call('memory_set', { key: 'first-session/stack', value: 'Bun + Vite, deployed to Workers.', tags: ['project'] })
+    const read = await main.call('memory_get', { key: 'first-session/stack' })
+    check(
+      'memory_set saves and memory_get reads it back',
+      !saved.isError && saved.text.includes('"status":"saved"') && read.text.includes('Bun + Vite, deployed to Workers.'),
+      read.text.slice(0, 200),
+    )
+    const absent = await main.call('memory_get', { key: 'first-session/missing' })
+    check(
+      'a missing key answers the error the page quotes',
+      absent.isError && absent.text.includes('No memory stored under "first-session/missing".') && absent.text.includes('Run memory_list to see every stored key'),
+      absent.text.slice(0, 200),
+    )
+    const handover = await main.call('handover_save', { title: 'First session on this project', summary: 'Registered the server and saved the stack.', done: ['memory_set'] })
+    check(
+      'handover_save writes one handover and counts it',
+      !handover.isError && handover.text.includes('"status":"created"') && handover.text.includes('"counts":{"done":1'),
+      handover.text.slice(0, 200),
+    )
+    const notes = await readdir(join(installDir, '.agent-env', 'memory'))
+    check('the data lands in the home the snippet named', notes.includes('first-session-stack.json'), notes.join(', '))
+  } finally {
+    await main.client.close()
+  }
+
+  // 4. AGENT_ENV_TOOL_GROUPS, as context-budget.md describes it.
+  say('')
+  const narrowed = await openSession({ AGENT_ENV_TOOL_GROUPS: 'memory,handovers,environment' })
+  try {
+    const { tools } = await narrowed.client.listTools()
+    const names = tools.map((entry) => entry.name)
+    check(
+      'AGENT_ENV_TOOL_GROUPS exposes only the named groups',
+      tools.length === 12 && names.includes('memory_set') && !names.includes('fs_read'),
+      `${tools.length} tools`,
+    )
+    const overview = await narrowed.call('env_overview')
+    const parsed = JSON.parse(overview.text)
+    check(
+      'env_overview reports exposed, total, groups and hidden_groups',
+      parsed.tools.exposed === 12 && parsed.tools.total === 88 && parsed.tools.groups.includes('memory') && parsed.tools.hidden_groups.includes('files'),
+      JSON.stringify(parsed.tools).slice(0, 240),
+    )
+    let hidden = { isError: false, text: '' }
+    try {
+      hidden = await narrowed.call('fs_read', { path: 'package.json' })
+    } catch (error) {
+      hidden = { isError: true, text: error instanceof Error ? error.message : String(error) }
+    }
+    check('a hidden tool is unknown to the protocol', hidden.isError, hidden.text.slice(0, 200))
+  } finally {
+    await narrowed.client.close()
+  }
+
+  const typo = run('node', [installedEntry], {
+    cwd: installDir,
+    env: cleanEnv({ AGENT_ENV_TOOL_GROUPS: 'memory,files,typo' }),
+    input: '',
+    timeout: 20_000,
+  })
+  check(
+    'a misspelled group stops the server and names the real ones',
+    typo.status === 1 && /unknown group\(s\) in AGENT_ENV_TOOL_GROUPS: typo/.test(typo.err) && /Known groups: .*memory/.test(typo.err),
+    `exit ${typo.status}: ${typo.err.slice(0, 200)}`,
+  )
+
+  // `all` is the documented escape hatch, so it has to mean the full registry.
+  const everything = await openSession({ AGENT_ENV_TOOL_GROUPS: 'all' })
+  try {
+    const { tools } = await everything.client.listTools()
+    check('AGENT_ENV_TOOL_GROUPS=all exposes the whole registry', tools.length === 88, `${tools.length} tools`)
+  } finally {
+    await everything.client.close()
+  }
+
+  const core = 'memory,skills,files,git,sandbox,processes,traces,handovers,tasks,environment,web,secrets,http,assist'
+  const coreSession = await openSession({ AGENT_ENV_TOOL_GROUPS: core })
+  try {
+    const { tools } = await coreSession.client.listTools()
+    const tokens = Math.ceil(JSON.stringify(tools).length / 4)
+    check(
+      'the coding subset is the 53 tools and ~18 000 tokens the page states',
+      tools.length === 53 && Math.abs(tokens - 18_000) <= 18_000 * 0.15,
+      `${tools.length} tools, ~${tokens} tokens`,
+    )
+  } finally {
+    await coreSession.client.close()
+  }
+
+  // 5. The dashboard the page sends the reader to.
+  say('')
+  const port = await freePort()
+  const uiEnv = cleanEnv()
+  const ui = spawn(bin, ['--ui', '--port', String(port)], { cwd: installDir, env: uiEnv, stdio: ['ignore', 'pipe', 'pipe'] })
+  const uiOutput = { text: '' }
+  ui.stdout.on('data', (chunk) => (uiOutput.text += chunk.toString('utf8')))
+  ui.stderr.on('data', (chunk) => (uiOutput.text += chunk.toString('utf8')))
+  try {
+    const tokenMatch = await waitFor(() => uiOutput.text, /(aenv_[0-9a-f]{8}_[0-9a-f]{32})/)
+    const urlMatch = /(http:\/\/127\.0\.0\.1:\d+)/.exec(uiOutput.text)
+    check(
+      'a first --ui start prints the URL and one admin token',
+      /admin\s+created now/.test(uiOutput.text) && Boolean(urlMatch),
+      uiOutput.text.trim().slice(0, 200),
+    )
+    const me = await fetch(`${urlMatch[1]}/api/me`, { headers: { authorization: `Bearer ${tokenMatch[1]}` } })
+    const body = await me.json()
+    check('the printed token logs in as admin', me.status === 200 && body.role === 'admin', JSON.stringify(body).slice(0, 160))
+  } finally {
+    ui.kill('SIGTERM')
+  }
+} catch (error) {
+  failures.push(`verifier threw: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)
+  say(`FAIL verifier threw: ${error instanceof Error ? error.message : String(error)}`)
+} finally {
+  if (!keep) {
+    await rm(packDir, { recursive: true, force: true })
+    await rm(installDir, { recursive: true, force: true })
+  } else {
+    say(`kept: pack=${packDir} install=${installDir}`)
+  }
+}
+
+say('')
+if (failures.length > 0) {
+  say(`${failures.length} failed`)
+  for (const failure of failures) say(`  ${failure}`)
+} else {
+  say('all checks passed against the installed tarball')
+}
+say(`transcript: ${logPath}`)
+await writeFile(logPath, `${transcript.join('\n')}\n`, 'utf8')
+process.exit(failures.length > 0 ? 1 : 0)

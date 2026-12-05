@@ -1485,6 +1485,7 @@ No arguments. One call to orient a session:
   "apps": {"count": 1, "running": 1, "docker": {"command": "docker", "available": true, "version": "27.4.0"}, "hosted": [{"name": "preview", "status": "running", "url": "http://127.0.0.1:49153"}]},
   "capabilities": {"platform": {"os": "linux", "arch": "x64", "node": "v22.11.0"}, "browser": {"available": true, "command": "/usr/bin/chromium", "version": "Chromium 131.0.6778.85"}, "docker": {"available": true, "serverVersion": "27.4.0"}, "shell": "bash", "required_tools": ["node"]},
   "limits": {"shell": "bash", "command_timeout_ms": 30000, "max_output_chars": 20000, "unsafe_commands_allowed": false, "trace_retention": 5000, "agent_label": "local", "dashboard": "agent-env-mcp --ui (default http://127.0.0.1:4319)"},
+  "tools": {"exposed": 88, "total": 88, "groups": ["memory", "..."], "hidden_groups": [], "hint": "AGENT_ENV_TOOL_GROUPS narrows the manifest; a tool that is not listed here is not registered at all."},
   "tool_groups": [{"group": "memory", "tools": ["memory_set", "..."]}]
 }
 ```

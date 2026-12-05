@@ -205,6 +205,7 @@ npm install
 npm run build         # tsc -> dist/
 npm test              # build + 555 end-to-end checks over stdio and HTTP
 npm run verify:docs   # every doc link, anchor and tool count, checked against src/tools/env.ts
+npm run verify:install # pack, install into an empty folder, then walk the documented first session
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets
 node dist/index.js --help

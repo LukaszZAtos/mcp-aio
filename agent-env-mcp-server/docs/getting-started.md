@@ -134,6 +134,8 @@ AGENT_ENV_MCP_BIN="$HOME/agent-env/node_modules/agent-env-mcp-server/dist/index.
   node scripts/smoke.mjs
 ```
 
+To prove the pages above rather than the checkout, `npm run verify:install` packs this build, installs the tarball into an empty temporary folder with its dependencies from the registry, and then runs every documented step against that installed copy — the CLI, the host snippet, a stdio session, `AGENT_ENV_TOOL_GROUPS` and the dashboard — asserting the output the pages quote. It needs npm registry access, so it is not part of `npm test`.
+
 ## 7. Start the dashboard
 
 ```sh
