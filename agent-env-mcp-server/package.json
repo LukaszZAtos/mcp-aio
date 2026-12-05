@@ -50,6 +50,7 @@
     "verify:hosting": "node scripts/verify-hosting.mjs",
     "verify:docs": "node scripts/verify-docs.mjs",
     "bench:memory": "node scripts/bench-memory.mjs",
+    "bench:manifest": "node scripts/bench-manifest.mjs",
     "test": "npm run build && npm run test:gate && npm run verify:docs && npm run smoke",
     "setup": "npm run test && node dist/index.js --print-host-config",
     "config": "node dist/index.js --print-host-config",

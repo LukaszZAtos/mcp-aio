@@ -14,6 +14,7 @@ import type { SecretStore } from '../store/secrets.js'
 import type { SourceStore } from '../store/sources.js'
 import type { TaskStore } from '../store/tasks.js'
 import type { TraceStore } from '../store/traces.js'
+import { allGroups, resolveToolSelection } from './selection.js'
 
 export const TOOL_GROUPS = [
   { group: 'memory', tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete', 'memory_export', 'memory_import'] },
@@ -39,6 +40,18 @@ export const TOOL_GROUPS = [
   { group: 'coordination', tools: ['agent_inbox'] },
   { group: 'environment', tools: ['env_overview', 'env_check'] },
 ]
+
+/** The groups this process exposes; every group when the environment names none. */
+function selectedGroups(requested: string[]): string[] {
+  const selection = resolveToolSelection(requested)
+  return selection.groups.length > 0 ? selection.groups : allGroups()
+}
+
+/** How many tools `tools/list` carries, which is what a session pays for. */
+function exposedToolCount(requested: string[]): number {
+  const selection = resolveToolSelection(requested)
+  return selection.groups.length > 0 ? selection.tools.length : TOOL_GROUPS.reduce((sum, entry) => sum + entry.tools.length, 0)
+}
 
 export function registerEnvTools(
   server: McpServer,
@@ -163,6 +176,13 @@ Follow up with memory_search, skill_read or fs_list to go deeper.`,
             web_max_bytes: config.webMaxBytes,
             agent_label: config.agentLabel,
             dashboard: `agent-env-mcp --ui (default http://${config.uiHost}:${config.uiPort})`,
+          },
+          tools: {
+            exposed: exposedToolCount(config.toolGroups),
+            total: TOOL_GROUPS.reduce((sum, entry) => sum + entry.tools.length, 0),
+            groups: selectedGroups(config.toolGroups),
+            hidden_groups: allGroups().filter((name) => !selectedGroups(config.toolGroups).includes(name)),
+            hint: 'AGENT_ENV_TOOL_GROUPS narrows the manifest; a tool that is not listed here is not registered at all.',
           },
           tool_groups: TOOL_GROUPS,
         })

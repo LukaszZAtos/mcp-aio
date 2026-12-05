@@ -52,6 +52,8 @@ import { registerTokenTools } from './tools/tokens.js'
 import { registerWebTools } from './tools/web.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
 import { startUi } from './ui/server.js'
+import { installToolFilter } from './lib/tool-filter.js'
+import { resolveToolSelection, unknownGroupsMessage } from './tools/selection.js'
 
 // A closed pipe (`agent-env-mcp --help | head`) must end the command quietly
 // instead of crashing with an unhandled EPIPE on stdout.
@@ -479,6 +481,18 @@ async function serveMcp(): Promise<void> {
 
   const server = new McpServer({ name: config.name, version: config.version }, { instructions: MANUAL_SUMMARY })
 
+  // A narrowed registry is a deliberate choice, so a typo in it must stop the
+  // process with the list of real group names instead of starting a server that
+  // is missing tools the user believes they asked for.
+  const selection = resolveToolSelection(config.toolGroups)
+  if (selection.unknown.length > 0) {
+    process.stderr.write(unknownGroupsMessage(selection.unknown))
+    process.exit(1)
+  }
+  const narrowed = selection.groups.length > 0
+  // Installed before tracing, so a hidden tool costs no tokens and no trace event.
+  installToolFilter(server, narrowed ? new Set(selection.tools) : null)
+
   // Install before registering: every tool call of every session lands in the trace log.
   installToolTracing(server, traces, sessionId, agent, secrets)
   traces.record({
@@ -486,7 +500,12 @@ async function serveMcp(): Promise<void> {
     agent,
     kind: 'session-start',
     status: 'ok',
-    meta: { pid: process.pid, workspace: config.workspaceDir, version: config.version },
+    meta: {
+      pid: process.pid,
+      workspace: config.workspaceDir,
+      version: config.version,
+      ...(narrowed ? { tools: selection.groups.join(',') } : {}),
+    },
   })
 
   const context = { sessionId, agent }
@@ -525,7 +544,9 @@ async function serveMcp(): Promise<void> {
 
   // stdout carries the protocol; diagnostics go to stderr.
   process.stderr.write(
-    `agent-env ${config.version} ready | session=${sessionId} agent=${agent} workspace=${config.workspaceDir} traces=${config.tracesDir}\n`,
+    `agent-env ${config.version} ready | session=${sessionId} agent=${agent} workspace=${config.workspaceDir} traces=${config.tracesDir}${
+      narrowed ? ` tools=${selection.tools.length} (${selection.groups.join(',')})` : ''
+    }\n`,
   )
 
   const shutdown = async (signal: string) => {

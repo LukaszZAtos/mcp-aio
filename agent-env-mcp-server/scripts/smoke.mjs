@@ -615,6 +615,129 @@ async function firstSessionChecks() {
   }
 }
 
+/**
+ * Every tool definition is context the model pays for before it reads the task,
+ * so `AGENT_ENV_TOOL_GROUPS` is worth having only if a narrowed process really
+ * is narrower: fewer tools over the protocol, the remaining ones still working,
+ * a hidden tool answering the protocol's own error, and a typo stopping the
+ * process instead of starting a server that silently lacks tools. The numbers
+ * `docs/context-budget.md` quotes are checked here too, against a real
+ * `tools/list`, so the page cannot claim a saving the server does not produce.
+ */
+async function toolFilterChecks() {
+  const filteredHome = await mkdtemp(join(tmpdir(), 'agent-env-tool-groups-'))
+  const open = async (groups) => {
+    const session = new Client({ name: 'tool-groups-smoke', version: '1.0.0' })
+    const sessionTransport = new StdioClientTransport({
+      command: process.execPath,
+      args: [serverEntry],
+      cwd: dirname(serverEntry),
+      stderr: 'pipe',
+      env: { ...process.env, AGENT_ENV_HOME: filteredHome, AGENT_ENV_WORKSPACE_DIR: filteredHome, AGENT_ENV_TOOL_GROUPS: groups },
+    })
+    const stderr = { text: '' }
+    sessionTransport.stderr?.on('data', (chunk) => {
+      stderr.text += chunk.toString('utf8')
+    })
+    await session.connect(sessionTransport)
+    const tool = async (name, args = {}) => {
+      const result = await session.callTool({ name, arguments: args })
+      const text = (result.content ?? [])
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('\n')
+      return { isError: Boolean(result.isError), text }
+    }
+    return { session, stderr, tool }
+  }
+
+  // The environment group stays exposed on purpose: a narrowed session still
+  // needs one call that explains what it cannot see.
+  const narrowed = await open('memory,handovers,environment')
+  try {
+    const { tools } = await narrowed.session.listTools()
+    const names = tools.map((entry) => entry.name)
+    check(
+      'a narrowed process lists only the groups it was given',
+      tools.length === 12 && names.includes('memory_set') && names.includes('handover_save') && names.includes('env_overview') && !names.includes('fs_read') && !names.includes('git_status'),
+      `${tools.length} tools: ${names.join(', ')}`,
+    )
+
+    const saved = await narrowed.tool('memory_set', { key: 'filter/probe', value: 'narrowed registries still work' })
+    const read = await narrowed.tool('memory_get', { key: 'filter/probe' })
+    check(
+      'the tools that remain are fully functional',
+      !saved.isError && !read.isError && read.text.includes('narrowed registries still work'),
+      read.text.slice(0, 200),
+    )
+
+    let hidden = { isError: false, text: '' }
+    try {
+      hidden = await narrowed.tool('fs_read', { path: 'package.json' })
+    } catch (error) {
+      hidden = { isError: true, text: error instanceof Error ? error.message : String(error) }
+    }
+    check(
+      'a hidden tool answers the protocol error instead of running',
+      hidden.isError && /unknown tool|not found|fs_read/i.test(hidden.text),
+      hidden.text.slice(0, 200),
+    )
+
+    const overview = await narrowed.tool('env_overview')
+    const parsed = (() => {
+      try {
+        return JSON.parse(overview.text)
+      } catch {
+        return null
+      }
+    })()
+    check(
+      'env_overview says which groups are exposed and which are hidden',
+      Boolean(
+        parsed?.tools &&
+          parsed.tools.exposed === 12 &&
+          parsed.tools.total === 88 &&
+          Array.isArray(parsed.tools.groups) &&
+          parsed.tools.groups.includes('memory') &&
+          parsed.tools.hidden_groups.includes('files'),
+      ),
+      overview.text.slice(0, 300),
+    )
+  } finally {
+    await narrowed.session.close()
+  }
+
+  // A typo must stop the process: a server missing the tools someone asked for
+  // is worse than one that refuses to start and says which names are real.
+  const typo = spawnSync(process.execPath, [serverEntry], {
+    encoding: 'utf8',
+    cwd: dirname(serverEntry),
+    env: { ...process.env, AGENT_ENV_HOME: filteredHome, AGENT_ENV_WORKSPACE_DIR: filteredHome, AGENT_ENV_TOOL_GROUPS: 'memory,files,typo' },
+    input: '',
+    timeout: 20_000,
+  })
+  check(
+    'an unknown group stops the server and lists the real ones',
+    typo.status === 1 && /unknown group\(s\) in AGENT_ENV_TOOL_GROUPS: typo/.test(typo.stderr ?? '') && /Known groups: .*memory/.test(typo.stderr ?? ''),
+    `exit ${typo.status}: ${(typo.stderr ?? '').slice(0, 240)}`,
+  )
+
+  // The measured manifest, against the number the context-budget page states.
+  const { tools: allTools } = await client.listTools()
+  const chars = JSON.stringify(allTools).length
+  const measuredTokens = Math.ceil(chars / 4)
+  const page = await readFile(join(here, 'docs', 'context-budget.md'), 'utf8')
+  const quoted = /All 88 tools[^.]*?~([\d\s]+) estimated tokens/.exec(page)
+  const stated = quoted ? Number(quoted[1].replace(/\s+/g, '')) : null
+  check(
+    'the context-budget page quotes the manifest this build produces',
+    stated !== null && Math.abs(stated - measuredTokens) <= measuredTokens * 0.15,
+    `page says ${stated}, this build measures ~${measuredTokens} tokens (${chars} chars) for ${allTools.length} tools`,
+  )
+
+  await rm(filteredHome, { recursive: true, force: true })
+}
+
 async function appsChecks() {
   await call('fs_write', { path: 'webapp/Dockerfile', content: 'FROM nginx:alpine\nCOPY index.html /usr/share/nginx/html/\n' })
   await call('fs_write', { path: 'webapp/index.html', content: '<h1>hosted</h1>\n' })
@@ -5676,6 +5799,7 @@ try {
   await cliPipeChecks()
   await firstRunChecks()
   await firstSessionChecks()
+  await toolFilterChecks()
   await appsChecks()
   await pagesChecks()
   await dnsChecks()

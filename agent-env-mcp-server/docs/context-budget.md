@@ -19,6 +19,55 @@ Only tool results are counted. System prompts, the conversation history, images 
 
 Every tool result is already compact JSON — no indentation whitespace — which removes a few percent of tokens from every JSON response compared with pretty-printing.
 
+## The manifest is part of the budget
+
+Every result below is measured after a call. The list of tool definitions is different: it is sent before the first question, on every connection, and nothing in a tool result shows it. All 88 tools together are 132 800 characters of JSON, about ~33 200 estimated tokens — a sixth of a 200 000-token window spent before the model has read the task, and the reason MCP clients recommend loading definitions on demand once they outgrow a few percent of the window.
+
+`npm run bench:manifest` measures it the way a host receives it, one stdio server per configuration and `tools/list` over the protocol:
+
+```
+agent-env manifest, 88 tools
+  chars      132800
+  tokens     ~33200 (chars / 4, the estimate the trace log uses)
+
+  group          tools  tokens  saved when hidden
+  assist             5   29747     3453
+  pages              8   29814     3386
+  dns                5   30307     2893
+  sources            7   30509     2691
+  memory             7   30937     2263
+  apps               5   31018     2182
+  ai                 4   31374     1826
+  tasks              6   31634     1566
+  files              6   31657     1543
+  processes          4   31829     1371
+  git                4   31899     1301
+  traces             4   31932     1268
+```
+
+`saved when hidden` is the marginal cost of one group: the tokens a session stops paying when that group is not exposed. The five assist tools are the most expensive per tool, because a long description is what makes an unfamiliar tool usable.
+
+### Expose only what the session needs
+
+`AGENT_ENV_TOOL_GROUPS` takes a comma-separated list of group names. A coding session that never deploys anything can leave `pages`, `dns`, `apps` and `browser` out:
+
+```sh
+AGENT_ENV_TOOL_GROUPS=memory,skills,files,git,sandbox,processes,traces,handovers,tasks,environment,web,secrets,http,assist \
+  node dist/index.js
+```
+
+That is 53 of the 88 tools and ~18 000 tokens instead of ~33 200: 54% of the manifest, with every tool a coding session reaches for still registered. The saving is real in the same currency the rest of this page uses, and it is the only cost this server can remove before the model starts working.
+
+Rules that make the switch safe:
+
+- **A hidden tool is not registered at all.** `tools/list` does not mention it, and a call to it answers the protocol's unknown-tool error. There is no half-present tool that fails later.
+- **A typo stops the process.** `AGENT_ENV_TOOL_GROUPS=memory,files,typo` exits with `unknown group(s) in AGENT_ENV_TOOL_GROUPS: typo` and the list of real names, instead of starting a server that silently lacks a group.
+- **The agent can see the difference.** `env_overview` reports `tools.exposed`, `tools.total`, `tools.groups` and `tools.hidden_groups`, so an agent that expected `pages_deploy` learns why it is absent.
+- **Groups, not tools.** A group is the unit because `tools/list` is paid per definition and a hand-picked list of 40 names is a config nobody maintains. `all` (or an unset variable) exposes everything.
+- **It costs nothing at call time.** Removing a group does not make the remaining tools slower, and the dashboard, resources and prompts are unaffected.
+
+One caveat: the filter is a manifest decision, not a policy. Every registered tool is still allowed to run whatever the host permits; use scoped dashboard tokens and the command guard for permissions.
+
 ## Seeing the numbers
 
 `trace_analyze` now reports tokens alongside latency:

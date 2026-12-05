@@ -8,6 +8,20 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- **`AGENT_ENV_TOOL_GROUPS`, a narrower manifest.** Every tool definition is
+  context the model pays for before it reads the task: the 88 tools are 132 800
+  characters of `tools/list` JSON, about 33 200 estimated tokens. The variable
+  takes a comma list of groups; a hidden tool is not registered at all, so it
+  costs nothing and a call to it answers the protocol's unknown-tool error. A
+  coding subset (`memory,skills,files,git,sandbox,processes,traces,handovers,
+  tasks,environment,web,secrets,http,assist`) is 53 tools and ~18 000 tokens,
+  54% of the full manifest. A misspelled group stops the process with the real
+  names, `env_overview` reports `tools.exposed`/`groups`/`hidden_groups`, and
+  `--print-config` shows the resolved list.
+- **`npm run bench:manifest`.** Measures the manifest the way a host receives
+  it — one stdio server per configuration, `tools/list` over the protocol — and
+  prints the total plus each group's marginal cost in tokens, which is what
+  hiding that group saves.
 - **`docs/first-session.md`, and the check that keeps it true.** One host
   (Claude Code), one path from an empty machine to a session that remembers:
   the registration line `--print-host-config claude-code` prints, `initialize`,

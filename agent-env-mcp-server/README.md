@@ -203,7 +203,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 549 end-to-end checks over stdio and HTTP
+npm test              # build + 555 end-to-end checks over stdio and HTTP
 npm run verify:docs   # every doc link, anchor and tool count, checked against src/tools/env.ts
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets
@@ -285,6 +285,7 @@ Or commit this as `.mcp.json` (this repository ships one at its root, and `mcp.e
 | `AGENT_ENV_SOURCE_MAX_SKILLS` | `200` | Skills listed per source |
 | `AGENT_ENV_SOURCE_MAX_FILES` | `20` | Extra files imported per skill |
 | `AGENT_ENV_REQUIRED_TOOLS` | `node` | Comma list that must exist for `env_check` and `--check` to report ok |
+| `AGENT_ENV_TOOL_GROUPS` | unset (every group) | Comma list of groups to expose; a hidden tool costs no context and cannot be called. See [Context budget](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/context-budget.md#the-manifest-is-part-of-the-budget) |
 
 `node dist/index.js --print-config` prints the resolved values (the UI token is shown as `[set]`, never in clear).
 

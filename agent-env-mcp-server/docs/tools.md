@@ -6,6 +6,8 @@ Every result is a single `text` block. The tools that return data return compact
 
 Every result is measured: the trace records its characters and an estimated token count, and [`usage_report`](#usage_report) turns that history into advice. See [Context budget](context-budget.md).
 
+The 88 tools below are the registry. One process can expose a subset of it with `AGENT_ENV_TOOL_GROUPS`, because every definition here is context a session pays for before it starts; the groups and the measured cost are in [Context budget](context-budget.md#the-manifest-is-part-of-the-budget).
+
 Annotations in the tables: **R** read-only, **D** destructive, **I** idempotent, **O** open-world (touches things outside the server's own data).
 
 ## Cancellation and progress

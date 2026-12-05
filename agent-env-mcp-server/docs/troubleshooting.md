@@ -15,6 +15,14 @@ node dist/index.js --print-config
 printf '' | node dist/index.js    # should print one line to stderr and exit
 ```
 
+## A tool is missing from `tools/list`
+
+**Symptom:** the agent sees `memory_set` but not `pages_deploy`, and its call fails as an unknown tool.
+
+**Cause:** `AGENT_ENV_TOOL_GROUPS` is set in the host's environment and that group is not in the list. This is a filter, not a failure: `tools/list` carries only the groups named there.
+
+**Fix:** call `env_overview` and read `tools.exposed`, `tools.groups` and `tools.hidden_groups`, then add the group to the variable and restart the server. `AGENT_ENV_TOOL_GROUPS=all` (or removing it) exposes everything. A misspelled group name is a different case: the process refuses to start and prints `unknown group(s) in AGENT_ENV_TOOL_GROUPS` with the real names.
+
 ## `Cannot find module` on start
 
 The build did not run or was cleaned. `npm install && npm run build` inside `agent-env-mcp-server/`. Dependencies are not committed.
@@ -217,7 +225,7 @@ A cached listing keeps answering while a source is down; `refresh: true` forces 
 
 ```sh
 npm run typecheck
-npm test        # build + 549 end-to-end checks over stdio, HTTP, Docker hosting, Cloudflare Pages and DNS, the browser, shared knowledge, imports and the first-run path
+npm test        # build + 555 end-to-end checks over stdio, HTTP, Docker hosting, Cloudflare Pages and DNS, the browser, shared knowledge, imports and the first-run path
 ```
 
 The smoke test uses a temporary `AGENT_ENV_HOME`, so it never touches your real memory, and it drives Docker hosting through a stand-in CLI, so it needs no daemon. To check hosting against a real engine — build, URL, logs, stop/start, compose — run `npm run verify:hosting` on a machine with Docker; without one it exits `2` and changes nothing. Each line names the paragraph it was checked against: see [Verifying Docker hosting](hosting.md).

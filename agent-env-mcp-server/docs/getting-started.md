@@ -88,7 +88,7 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.2.0.tgz` (181 files, ~460 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
+`npm pack` writes `agent-env-mcp-server-0.2.0.tgz` (185 files, ~465 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
 
 ## 5. Install it in a clean folder
 
@@ -124,7 +124,7 @@ Expected: `agent-env 0.2.0`, the usage text, a `--check` report naming the brows
 
 ```sh
 cd agent-env-mcp-server
-npm test        # build + 549 end-to-end checks over stdio, HTTP, Docker hosting, Cloudflare Pages and DNS, the browser, web_fetch, secrets and redaction, the plan, shared knowledge, imports and the first-run path
+npm test        # build + 555 end-to-end checks over stdio, HTTP, Docker hosting, Cloudflare Pages and DNS, the browser, web_fetch, secrets and redaction, the plan, shared knowledge, imports and the first-run path
 ```
 
 `npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:

@@ -124,6 +124,15 @@ export const config = {
     .split(',')
     .map((name) => name.trim())
     .filter(Boolean),
+  /**
+   * Groups exposed over MCP; empty means every group. Every tool definition is
+   * context the model pays for on each turn, so a session that only needs
+   * memory, files and git can say so. See AGENT_ENV_TOOL_GROUPS.
+   */
+  toolGroups: (process.env.AGENT_ENV_TOOL_GROUPS?.trim() || '')
+    .split(',')
+    .map((name) => name.trim().toLowerCase())
+    .filter((name) => name !== '' && name !== 'all'),
   /** The project the agent works on; default is the server's working directory. */
   workspaceDir: envPath('AGENT_ENV_WORKSPACE_DIR', process.cwd()),
   shell: process.env.AGENT_ENV_SHELL?.trim() || defaultShell,

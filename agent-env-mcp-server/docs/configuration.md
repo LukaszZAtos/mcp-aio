@@ -44,6 +44,7 @@ Everything is an environment variable. Nothing else is read: no config file and 
 | `AGENT_ENV_BROWSER_DIR` | `$AGENT_ENV_HOME/browser` | path | Where a screenshot goes when the tool call does not name a `path`. |
 | `AGENT_ENV_BROWSER_TIMEOUT_MS` | `30000` | 5000–120000 | How long one render or screenshot may take. |
 | `AGENT_ENV_REQUIRED_TOOLS` | `node` | comma list | Tools that must be available for `env_check` and `--check` to report `ok`. `browser` means the browser tools. Example: `node,npm,git,browser,docker`. |
+| `AGENT_ENV_TOOL_GROUPS` | unset (every group) | comma list of groups | Which `TOOL_GROUPS` this process registers. A hidden tool is not in `tools/list` and cannot be called; an unknown name stops the process and lists the real ones. `all` or unset exposes everything. See [Context budget](context-budget.md#the-manifest-is-part-of-the-budget). |
 | `AGENT_ENV_SOURCES_FILE` | `$AGENT_ENV_HOME/sources.json` | path | Source registry: kind, target, path, ref, last sync and last error. |
 | `AGENT_ENV_SOURCES_CACHE_DIR` | `$AGENT_ENV_HOME/sources` | path | Cached listings (one JSON per source) and shallow git clones. |
 | `AGENT_ENV_GITHUB_API` | `https://api.github.com` | URL | GitHub API base; point it at GitHub Enterprise or a mirror. |
