@@ -1,6 +1,6 @@
 # Tool reference
 
-80 tools in twenty groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+83 tools in twenty-one groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -1339,7 +1339,7 @@ R: no · D: no · I: no · O: no
 | `note` | string ≤4000 | no | empty |
 | `status` | `todo` \| `doing` \| `done` \| `dropped` | no | `todo` |
 
-Returns `{status: "created", task, counts}` where `task` is `{id, title, status, note, agent, createdAt, updatedAt}` and `counts` is `{total, todo, doing, done, dropped, open}`. The id is stable for the life of the task.
+Returns `{status: "created", task, counts}` where `task` is `{id, title, status, note, agent, createdAt, updatedAt, lease}` (`lease` is null until somebody claims it) and `counts` is `{total, todo, doing, done, dropped, open}`. The id is stable for the life of the task.
 
 ### `task_update`
 
@@ -1365,7 +1365,30 @@ R: yes · D: no · I: yes · O: no
 | `agent` | string ≤120 | no | |
 | `limit` | int 1–500 | no | `100` |
 
-Returns `{count, total, counts, tasks}`, oldest first. Start a resumed session here, next to `handover_list`.
+Returns `{count, total, counts, tasks}`, oldest first. Each task carries `lease: {owner, expiresAt, active, secondsLeft} | null`, so who is on what is visible without a second call. Start a resumed session here, next to `handover_list`.
+
+### `task_claim`
+
+R: no · D: no · I: no · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `id` | string, 1–120 | yes | |
+| `ttl_minutes` | number, 0.01–1440 | no | `30` |
+
+Returns `{status: "claimed" | "renewed" | "took-over", id, task, lease, previous_owner?, counts}`. `lease` is the same view `task_list` returns: `{owner, expiresAt, secondsLeft, active, expired}`.
+
+A claim never breaks a live lease held by another agent: it fails with the holder and the expiry and writes nothing. Claiming a task you already hold renews it — `claimedAt` stays, `expiresAt` moves out — which is how a long job keeps its place without asking for hours up front. Claiming an expired lease takes it over and reports `previous_owner`. Expiry is checked when a claim or a list reads the file; no timer runs. The model, examples and limits: [Coordination](coordination.md#the-lease).
+
+### `task_release`
+
+R: no · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `id` | string, 1–120 | yes | |
+
+Returns `{released, id, task, counts}`. The holder frees the task and a `doing` task goes back to `todo`; releasing what nobody holds returns `released: false`, so a retry is safe. A non-holder cannot release a live lease, and nobody has to — it expires.
 
 ### `task_remove`
 
@@ -1378,6 +1401,30 @@ R: no · D: yes · I: yes · O: no
 Returns `{removed: true, id, title, counts}`. Prefer `status: "dropped"` when the reason is worth keeping; remove for a duplicate or a mistake.
 
 The console moves a task with `POST /api/tasks/{id}`, adds one with `POST /api/tasks` and removes one with `DELETE /api/tasks/{id}`, all with an `admin` token — an agent token can read the plan (`memory:read`) but not rewrite it from the browser.
+
+## Inbox (coordination)
+
+Messages between agent labels: one file (`AGENT_ENV_INBOX_FILE`, default `$AGENT_ENV_HOME/inbox.json`), written under the same lock as the plan. A label reads only its own mail. Model and limits: [Coordination](coordination.md#the-inbox).
+
+### `agent_inbox`
+
+R: no · D: no · I: no · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `action` | `send` \| `list` \| `read` | yes | |
+| `to` | string, 1–120 (send) | for `send` | |
+| `subject` | string, 1–200 (send) | for `send` | |
+| `body` | string ≤4000 (send) | for `send` | |
+| `status` | `unread` \| `read` \| `all` (list) | no | `all` |
+| `as` | string, 1–120 (list) | no | your label; another label is refused |
+| `limit` | int 1–100 (list) | no | `20` |
+| `offset` | int ≥0 (list) | no | `0` |
+| `id` | string, 1–120 (read) | for `read` | |
+
+Returns `{sent: true, message}` for `send`, `{for, status, total, unread, count, messages}` for `list` (newest first) and `{message, already_read}` for `read`.
+
+Isolation: `list` returns only messages addressed to the caller's label, `read` refuses an id addressed to somebody else ("not addressed to"), and `as` naming another agent is refused. A sender cannot read its own message back through the inbox. The newest 500 messages are kept; older ones are dropped. There is no push, no thread and no delivery callback — the other agent sees the message on its next call.
 
 ## Secrets
 

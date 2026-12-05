@@ -21,6 +21,7 @@ import { registerResources } from './resources.js'
 import { AppStore } from './store/apps.js'
 import { HandoverStore } from './store/handovers.js'
 import { PagesStore } from './store/pages.js'
+import { InboxStore } from './store/inbox.js'
 import { MemoryStore } from './store/memory.js'
 import { SkillStore } from './store/skills.js'
 import { SecretStore } from './store/secrets.js'
@@ -34,6 +35,7 @@ import { registerBrowserTools } from './tools/browser.js'
 import { registerDnsTools } from './tools/dns.js'
 import { registerPagesTools } from './tools/pages.js'
 import { registerEnvTools } from './tools/env.js'
+import { registerInboxTools } from './tools/inbox.js'
 import { registerGitTools } from './tools/git.js'
 import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
@@ -116,7 +118,13 @@ Processes: proc_start runs a program in the background with argv and no shell,
          is memory only: stopping the server stops the processes.
 
 Tasks:   task_add, task_update, task_list and task_remove keep one shared plan
-         that survives the context window; the console shows it in its Tasks tab.
+         that survives the context window; task_claim takes one with a lease
+         (renew by claiming again, task_release gives it back) so two agents do
+         not work on the same task; the console shows the plan in its Tasks tab.
+
+Inbox:   agent_inbox sends a short message to another agent label, lists the
+         caller's own mailbox (status unread/read/all) and marks one read. Each
+         label reads only its own mail; the inbox file survives restarts.
 
 Secrets: secret_set, secret_list and secret_remove keep API keys encrypted in
          $AGENT_ENV_HOME/secrets.json (AES-256-GCM; the key comes from
@@ -133,6 +141,7 @@ Environment:
   AGENT_ENV_TRACES_DIR            trace log (default $AGENT_ENV_HOME/traces)
   AGENT_ENV_HANDOVERS_DIR         session handovers (default $AGENT_ENV_HOME/handovers)
   AGENT_ENV_TASKS_FILE            the shared task plan (default $AGENT_ENV_HOME/tasks.json)
+  AGENT_ENV_INBOX_FILE            messages between agent labels (default $AGENT_ENV_HOME/inbox.json)
   AGENT_ENV_SECRETS_FILE          encrypted secrets (default $AGENT_ENV_HOME/secrets.json)
   AGENT_ENV_SECRET_KEY            key material for the secret store; unset means
                                   a generated secrets.json.key (mode 0600)
@@ -181,10 +190,11 @@ Environment:
 
 Tools: memory_* (7), skill_* (4), fs_* (6), git_* (4), sandbox_* (3), proc_* (4),
        trace_* (4), handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (5),
-       browser_* (2), source_* (3), task_* (4), secret_* (3), skill_browse,
+       browser_* (2), source_* (3), task_* (6), secret_* (3), skill_browse,
+       agent_inbox,
        skill_import, skill_sync, tool_search, web_fetch, http_request,
        env_overview, env_check.
-       80 in total.
+       83 in total.
 Resources: agentenv://manual, agentenv://memory/{key}, agentenv://skills/{name}.
 Prompts: briefing.
 
@@ -239,10 +249,11 @@ function openStores() {
   const apps = new AppsManager(config, appStore)
   const sources = new SourceStore(config.sourcesFile, config.sourcesCacheDir, defaultSources(config))
   const tasks = new TaskStore(config.tasksFile)
+  const inbox = new InboxStore(config.inboxFile)
   const secrets = new SecretStore(config.secretsFile, config.secretKey)
   const pages = new CloudflarePages(config, new PagesStore(config.pagesFile), secrets)
   const dns = new CloudflareDns(config, secrets)
-  return { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets, pages, dns }
+  return { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, inbox, secrets, pages, dns }
 }
 
 async function prepareHome(): Promise<void> {
@@ -289,6 +300,7 @@ async function runUi(flags: Map<string, string>): Promise<void> {
     stores.appStore.init(),
     stores.sources.init(),
     stores.tasks.init(),
+    stores.inbox.init(),
     stores.pages.init(),
     stores.secrets.init(),
   ])
@@ -439,7 +451,7 @@ async function runCheck(flags: Map<string, string>): Promise<number> {
 
 async function serveMcp(): Promise<void> {
   await prepareHome()
-  const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, secrets, pages, dns } = openStores()
+  const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, inbox, secrets, pages, dns } = openStores()
   await Promise.all([
     memory.init(),
     skills.init(),
@@ -449,6 +461,7 @@ async function serveMcp(): Promise<void> {
     appStore.init(),
     sources.init(),
     tasks.init(),
+    inbox.init(),
     pages.init(),
     // Loads the key and feeds the redaction filter before any tool can run.
     secrets.init(),
@@ -480,6 +493,7 @@ async function serveMcp(): Promise<void> {
   registerSkillTools(server, skills, config, context)
   registerSourceTools(server, sources, skills, config, context)
   registerTaskTools(server, tasks, traces, context)
+  registerInboxTools(server, inbox, traces, context)
   registerSecretTools(server, secrets, traces, context)
   registerHttpTools(server, secrets, config)
   registerWebTools(server, config)

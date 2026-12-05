@@ -8,6 +8,20 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- **Task leases.** `task_claim` takes a task for `ttl_minutes` (default 30): a
+  live lease refuses another agent and names the holder, claiming your own
+  renews it, and an expired lease is taken over with `previous_owner` reported.
+  `task_release` gives it back early. Claims are serialized by the tasks-file
+  lock, so two processes claiming at once end with exactly one winner, and the
+  lease lives in `tasks.json`, so a restart keeps it. Setting a task done or
+  dropped drops its lease.
+- **`agent_inbox`.** Send, list (unread/read/all) and mark read between agent
+  labels, in `$AGENT_ENV_HOME/inbox.json`; a label can read only its own mail,
+  and the sender cannot read a message back through the inbox. The newest 500
+  messages are kept.
+- **Coordination documentation.** `docs/coordination.md`: the lease model, the
+  request/response examples, expiry and takeover, inbox isolation, and what is
+  deliberately not here (a sessions view, trace-based reclaim, push).
 - **Ranked memory search.** `memory_search` scores an exact key above a key
   prefix, a tag, the body and an author label, sums the score over every word of
   the query, requires each word to match the same note and breaks ties by

@@ -2072,7 +2072,7 @@ async function documentationChecks() {
     const grouped = groups.flatMap((group) => group.tools ?? []).sort()
     check(
       'every registered tool is in exactly one group and no group names a missing tool',
-      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 80 && groups.length === 20,
+      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 83 && groups.length === 21,
       `${names.length} tools, ${grouped.length} grouped, ${groups.length} groups`,
     )
 
@@ -2081,7 +2081,7 @@ async function documentationChecks() {
     check('docs/tools.md has a section for every registered tool', missingSections.length === 0, missingSections.join(', '))
     check(
       'docs/tools.md states the same tool count and group total',
-      toolsDoc.includes(`${names.length} tools in twenty groups`),
+      toolsDoc.includes(`${names.length} tools in twenty-one groups`),
       toolsDoc.slice(0, 120),
     )
 
@@ -3744,6 +3744,187 @@ async function tasksChecks() {
   }
 }
 
+/**
+ * Two agents, one plan: a lease keeps them off the same task, an inbox carries
+ * notes between them, and both survive a restart because they live in files.
+ */
+async function coordinationChecks() {
+  const planner = await openAlt({ AGENT_ENV_AGENT_LABEL: 'planner' })
+  const reviewer = await openAlt({ AGENT_ENV_AGENT_LABEL: 'reviewer' })
+  try {
+    const added = await planner.call('task_add', { title: 'Coordinate the release' })
+    const id = added.json?.task?.id
+
+    const claimed = await reviewer.call('task_claim', { id, ttl_minutes: 5 })
+    check(
+      'task_claim takes a task for the caller and records a live lease',
+      !claimed.isError &&
+        claimed.json?.status === 'claimed' &&
+        claimed.json?.task?.status === 'doing' &&
+        claimed.json?.task?.lease?.owner === 'reviewer' &&
+        claimed.json?.task?.lease?.active === true &&
+        (claimed.json?.lease?.secondsLeft ?? 0) > 200,
+      claimed.text.slice(0, 400),
+    )
+
+    const blocked = await planner.call('task_claim', { id, ttl_minutes: 5 })
+    check(
+      'a live lease refuses another agent and names its holder',
+      blocked.isError && blocked.text.includes('leased by') && blocked.text.includes('reviewer'),
+      blocked.text.slice(0, 300),
+    )
+
+    const unchanged = await planner.call('task_list', { query: 'Coordinate the release' })
+    check(
+      'the refused claim wrote nothing',
+      unchanged.json?.tasks?.[0]?.lease?.owner === 'reviewer' &&
+        unchanged.json?.tasks?.[0]?.status === 'doing' &&
+        unchanged.json?.tasks?.length === 1,
+      unchanged.text.slice(0, 400),
+    )
+
+    const renewed = await reviewer.call('task_claim', { id, ttl_minutes: 30 })
+    check(
+      'the holder renews its own lease and the expiry moves out',
+      !renewed.isError &&
+        renewed.json?.status === 'renewed' &&
+        (renewed.json?.lease?.secondsLeft ?? 0) > (claimed.json?.lease?.secondsLeft ?? 0) + 600,
+      renewed.text.slice(0, 400),
+    )
+
+    const foreignRelease = await planner.call('task_release', { id })
+    check(
+      'a non-holder cannot release a live lease',
+      foreignRelease.isError && foreignRelease.text.includes('reviewer'),
+      foreignRelease.text.slice(0, 300),
+    )
+
+    const released = await reviewer.call('task_release', { id })
+    check(
+      'the holder releases the task and it goes back to todo',
+      !released.isError && released.json?.released === true && released.json?.task?.lease === null && released.json?.task?.status === 'todo',
+      released.text.slice(0, 400),
+    )
+
+    const shortLease = await planner.call('task_claim', { id, ttl_minutes: 0.02 })
+    const expired = await waitUntil(async () => {
+      const seen = await planner.call('task_list', { query: 'Coordinate the release' })
+      return seen.json?.tasks?.[0]?.lease?.active === false
+    }, 6_000)
+    check(
+      'a short lease expires and reads back as inactive',
+      !shortLease.isError && shortLease.json?.lease?.active === true && expired,
+      `${shortLease.text.slice(0, 200)} expired=${expired}`,
+    )
+
+    const takeover = await reviewer.call('task_claim', { id, ttl_minutes: 5 })
+    check(
+      'an expired lease is taken over and names the previous owner',
+      !takeover.isError &&
+        takeover.json?.status === 'took-over' &&
+        takeover.json?.previous_owner === 'planner' &&
+        takeover.json?.lease?.owner === 'reviewer',
+      takeover.text.slice(0, 400),
+    )
+
+    const sent = await planner.call('agent_inbox', {
+      action: 'send',
+      to: 'reviewer',
+      subject: 'migration done',
+      body: 'Tests are green; take the release task.',
+    })
+    check(
+      'agent_inbox sends a message to another label',
+      !sent.isError && sent.json?.sent === true && sent.json?.message?.to === 'reviewer' && sent.json?.message?.unread === true,
+      sent.text.slice(0, 300),
+    )
+
+    const ownInbox = await planner.call('agent_inbox', { action: 'list' })
+    check(
+      'the sender does not see its own message in its inbox',
+      !ownInbox.isError && ownInbox.json?.for === 'planner' && ownInbox.json?.total === 0 && ownInbox.json?.messages?.length === 0,
+      ownInbox.text.slice(0, 300),
+    )
+
+    const inbox = await reviewer.call('agent_inbox', { action: 'list', status: 'unread' })
+    check(
+      'the recipient lists its unread mail with the sender and subject',
+      !inbox.isError &&
+        inbox.json?.total === 1 &&
+        inbox.json?.unread === 1 &&
+        inbox.json?.messages?.[0]?.from === 'planner' &&
+        inbox.json?.messages?.[0]?.subject === 'migration done',
+      inbox.text.slice(0, 400),
+    )
+
+    const messageId = inbox.json?.messages?.[0]?.id
+    const peek = await planner.call('agent_inbox', { action: 'read', id: messageId })
+    check(
+      'a sender cannot read the message it sent',
+      peek.isError && peek.text.includes('not addressed to'),
+      peek.text.slice(0, 250),
+    )
+
+    const read = await reviewer.call('agent_inbox', { action: 'read', id: messageId })
+    check(
+      'the recipient marks a message read',
+      !read.isError && typeof read.json?.message?.readAt === 'string' && read.json?.already_read === true,
+      read.text.slice(0, 300),
+    )
+
+    const unreadAfter = await reviewer.call('agent_inbox', { action: 'list', status: 'unread' })
+    const readAfter = await reviewer.call('agent_inbox', { action: 'list', status: 'read' })
+    check(
+      'listing filters by status once a message is read',
+      unreadAfter.json?.total === 0 && readAfter.json?.total === 1 && readAfter.json?.messages?.[0]?.id === messageId,
+      `${unreadAfter.text.slice(0, 150)} / ${readAfter.text.slice(0, 150)}`,
+    )
+
+    const borrowed = await planner.call('agent_inbox', { action: 'list', as: 'reviewer' })
+    check(
+      "listing another agent's inbox is refused",
+      borrowed.isError && borrowed.text.includes('Refusing to read the inbox'),
+      borrowed.text.slice(0, 250),
+    )
+
+    const restarted = await openAlt({ AGENT_ENV_AGENT_LABEL: 'reviewer' })
+    try {
+      const afterRestart = await restarted.call('task_list', { query: 'Coordinate the release' })
+      check(
+        'a lease survives a new server process',
+        afterRestart.json?.tasks?.[0]?.lease?.owner === 'reviewer' && afterRestart.json?.tasks?.[0]?.lease?.active === true,
+        afterRestart.text.slice(0, 300),
+      )
+      const mailAfterRestart = await restarted.call('agent_inbox', { action: 'list', status: 'read' })
+      check(
+        'an inbox message and its read state survive a new server process',
+        mailAfterRestart.json?.total === 1 && mailAfterRestart.json?.messages?.[0]?.id === messageId && Boolean(mailAfterRestart.json?.messages?.[0]?.readAt),
+        mailAfterRestart.text.slice(0, 300),
+      )
+    } finally {
+      await restarted.close()
+    }
+
+    const contested = await planner.call('task_add', { title: 'Only one of us' })
+    const contestedId = contested.json?.task?.id
+    const [left, right] = await Promise.all([
+      planner.call('task_claim', { id: contestedId, ttl_minutes: 5 }),
+      reviewer.call('task_claim', { id: contestedId, ttl_minutes: 5 }),
+    ])
+    const winners = [left, right].filter((result) => !result.isError && result.json?.status === 'claimed')
+    const losers = [left, right].filter((result) => result.isError)
+    const holders = await planner.call('task_list', { query: 'Only one of us' })
+    check(
+      'two processes claim the same task at once: exactly one wins',
+      winners.length === 1 && losers.length === 1 && holders.json?.tasks?.length === 1 && holders.json?.tasks?.[0]?.lease?.owner === winners[0]?.json?.lease?.owner,
+      `${left.text.slice(0, 120)} | ${right.text.slice(0, 120)}`,
+    )
+  } finally {
+    await planner.close()
+    await reviewer.close()
+  }
+}
+
 /** Records what a request actually carried, so a test can prove the real value arrived. */
 async function setupEchoServer() {
   const state = { count: 0, headers: null, body: '' }
@@ -4492,6 +4673,9 @@ try {
     'task_update',
     'task_list',
     'task_remove',
+    'task_claim',
+    'task_release',
+    'agent_inbox',
     'secret_set',
     'secret_list',
     'secret_remove',
@@ -4744,6 +4928,7 @@ try {
   await sourcesChecks()
   await webChecks()
   await tasksChecks()
+  await coordinationChecks()
   await gitChecks()
   await processChecks()
   await memoryRecallChecks()

@@ -7,6 +7,23 @@ import { withLock } from '../lib/lock.js'
 export const TASK_STATUSES = ['todo', 'doing', 'done', 'dropped'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 
+export interface TaskLease {
+  /** Agent label that holds the task. The label is the identity across processes. */
+  owner: string
+  sessionId: string | null
+  ttlMinutes: number
+  claimedAt: string
+  renewedAt: string
+  expiresAt: string
+}
+
+/** A lease as a reader sees it: still valid, or expired and open to a takeover. */
+export interface TaskLeaseView extends TaskLease {
+  active: boolean
+  expired: boolean
+  secondsLeft: number
+}
+
 export interface Task {
   id: string
   title: string
@@ -15,6 +32,19 @@ export interface Task {
   agent: string
   createdAt: string
   updatedAt: string
+  lease: TaskLease | null
+}
+
+export type ClaimOutcome = 'claimed' | 'renewed' | 'took-over'
+
+export interface ClaimResult {
+  /** Null when there is no task with that id. */
+  task: Task | null
+  /** Someone else holds an unexpired lease; nothing was written. */
+  heldBy: TaskLease | null
+  outcome: ClaimOutcome | null
+  /** The owner whose lease had expired when this claim took the task over. */
+  previousOwner: string | null
 }
 
 export interface TaskCounts {
@@ -46,6 +76,22 @@ function isStatus(value: unknown): value is TaskStatus {
   return typeof value === 'string' && (TASK_STATUSES as readonly string[]).includes(value)
 }
 
+function normalizeLease(value: unknown): TaskLease | null {
+  if (typeof value !== 'object' || value === null) return null
+  const candidate = value as Partial<TaskLease>
+  if (typeof candidate.owner !== 'string' || !candidate.owner.trim()) return null
+  if (typeof candidate.expiresAt !== 'string' || Number.isNaN(Date.parse(candidate.expiresAt))) return null
+  const now = new Date(0).toISOString()
+  return {
+    owner: candidate.owner.trim(),
+    sessionId: typeof candidate.sessionId === 'string' && candidate.sessionId.trim() ? candidate.sessionId.trim() : null,
+    ttlMinutes: typeof candidate.ttlMinutes === 'number' && Number.isFinite(candidate.ttlMinutes) && candidate.ttlMinutes > 0 ? candidate.ttlMinutes : 30,
+    claimedAt: typeof candidate.claimedAt === 'string' ? candidate.claimedAt : now,
+    renewedAt: typeof candidate.renewedAt === 'string' ? candidate.renewedAt : now,
+    expiresAt: candidate.expiresAt,
+  }
+}
+
 function normalize(record: unknown): Task | null {
   if (typeof record !== 'object' || record === null) return null
   const candidate = record as Partial<Task>
@@ -59,6 +105,20 @@ function normalize(record: unknown): Task | null {
     agent: typeof candidate.agent === 'string' ? candidate.agent : 'unknown',
     createdAt: typeof candidate.createdAt === 'string' ? candidate.createdAt : now,
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : now,
+    lease: normalizeLease(candidate.lease),
+  }
+}
+
+/** `active` is the only field a caller has to trust; the rest explains it. */
+export function leaseView(lease: TaskLease | null, now = Date.now()): TaskLeaseView | null {
+  if (!lease) return null
+  const expiresMs = Date.parse(lease.expiresAt)
+  const active = expiresMs > now
+  return {
+    ...lease,
+    active,
+    expired: !active,
+    secondsLeft: active ? Math.max(0, Math.round((expiresMs - now) / 1000)) : 0,
   }
 }
 
@@ -147,6 +207,7 @@ export class TaskStore {
         agent: input.agent,
         createdAt: now,
         updatedAt: now,
+        lease: null,
       }
       tasks.push(task)
       await this.write(tasks)
@@ -171,10 +232,90 @@ export class TaskStore {
         status: patch.status ?? before.status,
         agent: patch.agent,
         updatedAt: new Date().toISOString(),
+        // Marking a task done or dropped also lets the lease go: the work is over.
+        lease: patch.status === 'done' || patch.status === 'dropped' ? null : before.lease,
       }
       tasks[index] = task
       await this.write(tasks)
       return { task, before }
+    })
+  }
+
+  /**
+   * Take a task for a while. A live lease owned by somebody else is never
+   * broken: the caller gets `heldBy` instead. An expired lease is taken over,
+   * and the caller learns whose it was.
+   */
+  async claim(
+    id: string,
+    options: { owner: string; sessionId: string | null; ttlMinutes: number },
+  ): Promise<ClaimResult> {
+    await this.init()
+    const empty: ClaimResult = { task: null, heldBy: null, outcome: null, previousOwner: null }
+    return withLock(this.lockDir, 'tasks', async () => {
+      const tasks = await this.read()
+      const index = tasks.findIndex((task) => task.id === id.trim())
+      if (index < 0) return empty
+      const before = tasks[index]!
+      const now = new Date()
+      const lease = before.lease
+      if (lease && Date.parse(lease.expiresAt) > now.getTime() && lease.owner !== options.owner) {
+        return { ...empty, task: before, heldBy: lease }
+      }
+      const outcome: ClaimOutcome = !lease ? 'claimed' : Date.parse(lease.expiresAt) > now.getTime() ? 'renewed' : 'took-over'
+      const expiresAt = new Date(now.getTime() + options.ttlMinutes * 60_000).toISOString()
+      const task: Task = {
+        ...before,
+        status: before.status === 'done' || before.status === 'dropped' ? before.status : 'doing',
+        agent: options.owner,
+        updatedAt: now.toISOString(),
+        lease: {
+          owner: options.owner,
+          sessionId: options.sessionId,
+          ttlMinutes: options.ttlMinutes,
+          claimedAt: lease?.claimedAt ?? now.toISOString(),
+          renewedAt: now.toISOString(),
+          expiresAt,
+        },
+      }
+      tasks[index] = task
+      await this.write(tasks)
+      return {
+        task,
+        heldBy: null,
+        outcome,
+        previousOwner: lease && outcome === 'took-over' ? lease.owner : null,
+      }
+    })
+  }
+
+  /**
+   * Give a lease up. The holder (or anyone, once it has expired) may release;
+   * a live lease held by another agent is left alone.
+   */
+  async release(id: string, options: { owner: string }): Promise<{ task: Task | null; heldBy: TaskLease | null; released: boolean }> {
+    await this.init()
+    return withLock(this.lockDir, 'tasks', async () => {
+      const tasks = await this.read()
+      const index = tasks.findIndex((task) => task.id === id.trim())
+      if (index < 0) return { task: null, heldBy: null, released: false }
+      const before = tasks[index]!
+      const now = new Date()
+      const lease = before.lease
+      if (!lease) return { task: before, heldBy: null, released: false }
+      if (Date.parse(lease.expiresAt) > now.getTime() && lease.owner !== options.owner) {
+        return { task: before, heldBy: lease, released: false }
+      }
+      const task: Task = {
+        ...before,
+        status: before.status === 'doing' ? 'todo' : before.status,
+        agent: options.owner,
+        updatedAt: now.toISOString(),
+        lease: null,
+      }
+      tasks[index] = task
+      await this.write(tasks)
+      return { task, heldBy: null, released: true }
     })
   }
 

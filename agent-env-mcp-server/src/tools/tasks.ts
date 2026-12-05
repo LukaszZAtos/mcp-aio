@@ -2,13 +2,13 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { describeError, fail, okJson } from '../lib/result.js'
-import { TASK_STATUSES, type Task, type TaskStore } from '../store/tasks.js'
+import { TASK_STATUSES, leaseView, type Task, type TaskStore } from '../store/tasks.js'
 import type { TraceStore } from '../store/traces.js'
 import type { TraceContext } from './telemetry.js'
 
 const Status = z.enum(TASK_STATUSES)
 
-function shape(task: Task): Record<string, unknown> {
+function shape(task: Task, now = Date.now()): Record<string, unknown> {
   return {
     id: task.id,
     title: task.title,
@@ -17,6 +17,7 @@ function shape(task: Task): Record<string, unknown> {
     agent: task.agent,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
+    lease: leaseView(task.lease, now),
   }
 }
 
@@ -135,7 +136,7 @@ Args:
   - agent (string): only tasks last touched by that agent label.
   - limit (number): 1-500, default 100.
 
-Returns: JSON {count, total, counts: {total, todo, doing, done, dropped, open}, tasks: [{id, title, status, note, agent, createdAt, updatedAt}]}.
+Returns: JSON {count, total, counts: {total, todo, doing, done, dropped, open}, tasks: [{id, title, status, note, agent, createdAt, updatedAt, lease: {owner, expiresAt, active, secondsLeft} | null}]}.
 "open" is todo plus doing: the number to drive to zero before stopping.`,
       inputSchema: z.object({
         status: Status.optional(),
@@ -165,8 +166,102 @@ Returns: JSON {count, total, counts: {total, todo, doing, done, dropped, open}, 
             dropped: all.filter((task) => task.status === 'dropped').length,
             open: all.filter((task) => task.status === 'todo' || task.status === 'doing').length,
           },
-          tasks: matched.map(shape),
+          tasks: matched.map((task) => shape(task)),
         })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'task_claim',
+    {
+      title: 'Claim a task for a while',
+      description: `Take one task so no other agent works on it at the same time. While your lease runs, every other agent's claim is refused with your label; when it expires the task is free again and the next claim takes it over. Claim again to renew; that is how a long job keeps its place.\n\nArgs:\n  - id (string): the task id from task_add or task_list.\n  - ttl_minutes (number): 0.01-1440, default 30. Short leases are for a test or a quick step; a long job should renew rather than ask for hours.\n\nReturns: JSON {status: "claimed" | "renewed" | "took-over", task, lease: {owner, expiresAt, secondsLeft, active}, previous_owner}.\nErrors: an unknown id lists the ids that exist; a live lease owned by another agent is refused with its holder and expiry, and nothing is written.\nLeases survive a restart because they live in the task plan; expiry is checked when a claim or a list reads the file, so no timer has to run. task_release gives one up early.`,
+      inputSchema: z.object({
+        id: z.string().min(1).max(120).describe('Task id'),
+        ttl_minutes: z.number().min(0.01).max(1440).default(30).describe('How long the lease lasts, in minutes'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const result = await tasks.claim(args.id, {
+          owner: context.agent,
+          sessionId: context.sessionId,
+          ttlMinutes: args.ttl_minutes,
+        })
+        if (!result.task) {
+          const known = await tasks.list({ limit: 20 })
+          const hint =
+            known.length > 0
+              ? `Open tasks: ${known.map((task) => `${task.id} (${task.status})`).join(', ')}.`
+              : 'The plan is empty; add one with task_add.'
+          return fail(`No task with id "${args.id}".`, hint)
+        }
+        if (result.heldBy) {
+          return fail(
+            `"${result.task.title}" is leased by ${result.heldBy.owner} until ${result.heldBy.expiresAt}.`,
+            `Nothing was changed. Work on another task, or claim this one again after the lease expires (${leaseView(result.heldBy)?.secondsLeft ?? 0}s left).`,
+          )
+        }
+        const lease = leaseView(result.task.lease)
+        traces.record({
+          sessionId: context.sessionId,
+          agent: context.agent,
+          kind: 'custom',
+          tool: 'task_claim',
+          status: 'ok',
+          args: `${result.task.id} ${result.outcome}${result.previousOwner ? ` from ${result.previousOwner}` : ''}`,
+        })
+        return okJson({
+          status: result.outcome,
+          id: result.task.id,
+          task: shape(result.task),
+          lease,
+          ...(result.previousOwner ? { previous_owner: result.previousOwner } : {}),
+          counts: await tasks.counts(),
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'task_release',
+    {
+      title: 'Give a claimed task back',
+      description: `Drop your lease before it expires, so the next agent can pick the task up immediately instead of waiting.\n\nArgs:\n  - id (string): the task id.\n\nReturns: JSON {released: true, id, task, counts}; a task that was "doing" goes back to "todo". Releasing a task nobody holds is a no-op with released: false, so it is safe to repeat.\nErrors: a live lease held by another agent is refused and left alone; once it expires, anyone may release it.`,
+      inputSchema: z.object({
+        id: z.string().min(1).max(120).describe('Task id'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const result = await tasks.release(args.id, { owner: context.agent })
+        if (!result.task) {
+          const known = await tasks.list({ limit: 20 })
+          const hint = known.length > 0 ? `Known tasks: ${known.map((task) => task.id).join(', ')}.` : 'The plan is empty.'
+          return fail(`No task with id "${args.id}".`, hint)
+        }
+        if (result.heldBy) {
+          return fail(
+            `"${result.task.title}" is leased by ${result.heldBy.owner} until ${result.heldBy.expiresAt}; not releasing it.`,
+            'Only the holder can release a live lease. It can be released by anyone once it expires.',
+          )
+        }
+        traces.record({
+          sessionId: context.sessionId,
+          agent: context.agent,
+          kind: 'custom',
+          tool: 'task_release',
+          status: 'ok',
+          args: `${result.task.id} released=${result.released}`,
+        })
+        return okJson({ released: result.released, id: result.task.id, task: shape(result.task), counts: await tasks.counts() })
       } catch (error) {
         return fail(describeError(error))
       }

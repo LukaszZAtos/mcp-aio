@@ -18,7 +18,7 @@ command passed. Items are ordered so that each one can ship on its own.
 | 0.3.0 | Repository awareness: `git_*` tools | done, ships in 0.2.0 |
 | 0.4.0 | Long-running processes: `proc_*` tools | done, ships in 0.2.0 |
 | 0.5.0 | Recall: memory search that stays useful past a thousand notes | done, ships in 0.2.0 |
-| 0.6.0 | Coordination: claims, leases and messages between agents | planned |
+| 0.6.0 | Coordination: claims, leases and messages between agents | done, ships in 0.2.0 |
 | 0.7.0 | Distribution: image, action, Windows and macOS | planned |
 | 1.0.0 | Stability: schema versions, deprecation policy, frozen APIs | planned |
 
@@ -144,7 +144,7 @@ fast nor useful — there is no ranking, and a hit returns a whole note.
   a store of that size is normal enough to pay for it.
 
 **Acceptance.** Met: `npm run bench:memory` reports the timings `docs/memory.md`
-quotes, and `memory_search` returns ranked snippets over the fixture (468 checks
+quotes, and `memory_search` returns ranked snippets over the fixture (489 checks
 in total).
 
 ## 0.6 — Coordination
@@ -155,18 +155,36 @@ report success.
 
 **Deliverables.**
 
-- `task_claim` / `task_release` with a lease (`ttl_minutes`, default 30) and a
-  reclaim rule for a lease whose owner stopped writing traces.
-- `agent_inbox`: send, list and acknowledge a short message between agent
-  labels, with the same attribution the stores already record.
-- A sessions view: which agents are running, on which workspace, since when,
-  with the pid and the last trace.
-- Dashboard: an **Agents** tab and a lease state on every task.
-- Smoke: two clients, one claim each, a third attempt refused with the holder's
-  label, and a lease that expires and is reclaimed.
+- [x] `task_claim` / `task_release` with a lease (`ttl_minutes`, default 30,
+  0.01-1440): a live lease refuses another agent with the holder and expiry and
+  writes nothing, claiming your own renews it, an expired lease is taken over
+  with `previous_owner`, and `task_release` returns a `doing` task to `todo`.
+  The lease is part of the task in `tasks.json` and every write goes through the
+  tasks-file lock, so two processes claiming at once end with exactly one
+  winner and a restart keeps the lease.
+- [x] `agent_inbox`: `send`, `list` (`unread` / `read` / `all`) and `read`
+  between agent labels, in `$AGENT_ENV_HOME/inbox.json` under the same lock.
+  A label reads only its own mail: `list` filters by recipient, `read` refuses
+  another label's id, and naming another label in `as` is refused.
+- [x] Smoke: two clients - one claim each on a shared task, the third attempt
+  refused with the holder's label, renewal, release, a `0.02`-minute lease that
+  expires and is taken over, a fresh process that still sees the lease and the
+  read message, two processes claiming concurrently with exactly one winner,
+  and the inbox isolation above (489 checks in total).
+- [ ] Deliberately deferred: the sessions view (which agents are running, since
+  when, last trace) and an **Agents** tab with a rendered lease column. A lease
+  answers *who holds this task* and `trace_query` answers *who was active*; live
+  presence needs heartbeats, and a stale heartbeat is the problem the TTL lease
+  already solves. The dashboard still renders the plan without the lease field.
+- [ ] Deliberately deferred: reclaiming a lease because its owner stopped
+  writing traces. Expiry is the rule instead - predictable, local and
+  independent of another store; reclaim on silence would punish an agent that is
+  thinking rather than calling tools.
 
-**Acceptance.** The two-client scenario passes in `npm test` and the dashboard
-shows the lease on the task row.
+**Acceptance.** Met: the two-client scenario runs in `npm test` (claim,
+refusal, renewal, release, expiry, takeover, restart durability, concurrent
+claim, inbox isolation). The dashboard shows the task row; the lease field is in
+the API response the Tasks tab reads, not yet a rendered column.
 
 ## 0.7 — Distribution
 

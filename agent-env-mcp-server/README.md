@@ -78,7 +78,8 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 | DNS | `dns_zones`, `dns_records`, `dns_record_create`, `dns_record_update`, `dns_record_delete` | Cloudflare DNS on the same token: the zones the account holds, a zone's records, the CNAME a Pages custom domain needs, changing an existing record with `confirm: true`, and deleting one. |
 | Browser | `browser_open`, `browser_screenshot` | Load a URL in a headless Chromium-family browser: rendered text, title, links and HTTP status, or a PNG. Works without root — unpack the libraries, see [Browsing pages](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/browser.md#running-without-root). |
 | Web | `web_fetch` | Read any page as text without a browser: title, text, absolute links, HTTP status. The cheap default for docs and APIs; `browser_open` is for pages that need JavaScript. |
-| Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. It survives the context window and shows up on the console's Tasks tab. |
+| Tasks | `task_add`, `task_update`, `task_list`, `task_remove`, `task_claim`, `task_release` | One plan shared by every agent: todo, doing, done, dropped. It survives the context window and shows up on the console's Tasks tab. `task_claim` leases a task for a while so two agents do not work on the same one; a live lease refuses the other agent, an expired one is taken over, and claiming again renews. |
+| Inbox | `agent_inbox` | Short messages between agent labels: send, list (unread/read/all), mark read. Each label reads only its own mail; the file survives restarts. |
 | Secrets | `secret_set`, `secret_list`, `secret_remove` | API keys encrypted with AES-256-GCM at rest, listed by name and length only. Values are at least 8 characters, the shortest the redaction filter is trusted to catch. Every string the server returns — tool result, resource, prompt, listing metadata, trace, log line, API response — has a stored value replaced with `«redacted:name»`; binary payloads such as screenshots are not text and are passed through unchanged. |
 | HTTP | `http_request` | One request of any method with `{{secret:name}}` resolved in headers or body inside this process; the answer comes back with the value replaced by `«redacted:name»`. |
 | AI inference | `ai_providers`, `ai_models`, `ai_chat`, `ai_embeddings` | Ask OpenAI, Anthropic, Google Gemini, a local Ollama or any OpenAI-compatible gateway with one call shape, optionally streaming the reply as progress with `stream: true`; embed texts with `ai_embeddings` where the family offers it (Anthropic does not, and says so). Keys come from the environment or the encrypted store; every reply carries its token usage. |
@@ -86,7 +87,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sharing.md).
 
-80 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+83 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -156,7 +157,8 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [AI inference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/ai.md) | Chat, streaming and embeddings per provider, keys, errors, limits, what is tested |
 | [Git](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/git.md) | The read-only git tools: status, diff, log, branches, and what they refuse |
 | [Long-running processes](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/processes.md) | Start a background process, read its logs by offset, stop it, and the limits |
-| [Tool reference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/tools.md) | All 80 tools: arguments, returns, errors |
+| [Coordination](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/coordination.md) | Leases on tasks and mail between agents: the model, the limits, what expires |
+| [Tool reference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/tools.md) | All 83 tools: arguments, returns, errors |
 | [Context budget](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
 | [Resources and prompts](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/security.md) | What is contained, what is not |
@@ -196,7 +198,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 468 end-to-end checks over stdio and HTTP
+npm test              # build + 489 end-to-end checks over stdio and HTTP
 npm run verify:docs   # every doc link, anchor and tool count, checked against src/tools/env.ts
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets
