@@ -33,6 +33,7 @@ export const TOOL_GROUPS = [
   { group: 'web', tools: ['web_fetch'] },
   { group: 'http', tools: ['http_request'] },
   { group: 'ai', tools: ['ai_providers', 'ai_models', 'ai_chat', 'ai_embeddings'] },
+  { group: 'assist', tools: ['ai_summarize', 'diff_review', 'commit_message'] },
   { group: 'tasks', tools: ['task_add', 'task_update', 'task_list', 'task_remove', 'task_claim', 'task_release'] },
   { group: 'secrets', tools: ['secret_set', 'secret_list', 'secret_remove'] },
   { group: 'coordination', tools: ['agent_inbox'] },

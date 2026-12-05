@@ -20,10 +20,11 @@ Start here:
 | [Verifying hosting](hosting.md) | The real-Docker check for `app_deploy`: how to run it, what each result proves |
 | [Browsing pages](browser.md) | The headless browser: install, `browser_open`, screenshots, limits |
 | [AI inference](ai.md) | OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: chat, `stream: true`, `ai_embeddings`, keys, errors, limits |
+| [AI assistance](assist.md) | `ai_summarize`, `diff_review` and `commit_message`: what the local modes do with no key, and the same three through a model |
 | [Git](git.md) | The read-only git tools: status, diff, log, branches, and what they refuse |
 | [Long-running processes](processes.md) | Start a background process, read its logs by offset, stop it, and the limits |
 | [Coordination](coordination.md) | Leases on tasks (`task_claim`, renew, release, takeover) and messages between agent labels (`agent_inbox`) |
-| [Tool reference](tools.md) | All 83 tools: arguments, returns, errors, annotations |
+| [Tool reference](tools.md) | All 86 tools: arguments, returns, errors, annotations |
 | [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |

@@ -25,7 +25,7 @@ interface GitResult {
   timedOut: boolean
 }
 
-async function runGit(cwd: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): Promise<GitResult> {
+export async function runGit(cwd: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): Promise<GitResult> {
   const result = await runExecutable(['git', '--no-pager', ...args], {
     cwd,
     // No editor, no prompt, no lazy index refresh, and C collation so the output
@@ -44,7 +44,7 @@ async function runGit(cwd: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): 
 }
 
 /** The workspace folder a call asked for, or the failure to return instead. */
-async function resolveDir(config: Config, path: string): Promise<{ dir: string } | { error: ToolResult }> {
+export async function resolveDir(config: Config, path: string): Promise<{ dir: string } | { error: ToolResult }> {
   try {
     const dir = resolveInside(config.workspaceDir, path)
     const info = await stat(dir).catch(() => null)
@@ -59,7 +59,7 @@ async function resolveDir(config: Config, path: string): Promise<{ dir: string }
 }
 
 /** Fails early with the fix, instead of letting every call report a raw git error. */
-async function requireRepository(dir: string): Promise<{ root: string } | { error: ToolResult }> {
+export async function requireRepository(dir: string): Promise<{ root: string } | { error: ToolResult }> {
   const result = await runGit(dir, ['rev-parse', '--show-toplevel'])
   if (result.missing) {
     return {

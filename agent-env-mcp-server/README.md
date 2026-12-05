@@ -83,11 +83,12 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 | Secrets | `secret_set`, `secret_list`, `secret_remove` | API keys encrypted with AES-256-GCM at rest, listed by name and length only. Values are at least 8 characters, the shortest the redaction filter is trusted to catch. Every string the server returns — tool result, resource, prompt, listing metadata, trace, log line, API response — has a stored value replaced with `«redacted:name»`; binary payloads such as screenshots are not text and are passed through unchanged. |
 | HTTP | `http_request` | One request of any method with `{{secret:name}}` resolved in headers or body inside this process; the answer comes back with the value replaced by `«redacted:name»`. |
 | AI inference | `ai_providers`, `ai_models`, `ai_chat`, `ai_embeddings` | Ask OpenAI, Anthropic, Google Gemini, a local Ollama or any OpenAI-compatible gateway with one call shape, optionally streaming the reply as progress with `stream: true`; embed texts with `ai_embeddings` where the family offers it (Anthropic does not, and says so). Keys come from the environment or the encrypted store; every reply carries its token usage. |
+| AI assistance | `ai_summarize`, `diff_review`, `commit_message` | Condense a text, review a diff and write a commit message. Each runs locally with no key and no network — sentences are selected, added lines are checked for debug output, merge markers, secret-looking assignments, skipped tests and TODOs, and the type comes from the paths — and each sends the same input to a named provider and model when you want it written instead. |
 | Environment | `env_overview`, `env_check` | "Where am I, what do I have, what are the limits" and "what can this machine actually run". |
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sharing.md).
 
-83 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+86 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -158,7 +159,8 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Git](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/git.md) | The read-only git tools: status, diff, log, branches, and what they refuse |
 | [Long-running processes](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/processes.md) | Start a background process, read its logs by offset, stop it, and the limits |
 | [Coordination](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/coordination.md) | Leases on tasks and mail between agents: the model, the limits, what expires |
-| [Tool reference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/tools.md) | All 83 tools: arguments, returns, errors |
+| [AI assistance](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/assist.md) | Local summaries, diff review and commit messages, and the same three through a model |
+| [Tool reference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/tools.md) | All 86 tools: arguments, returns, errors |
 | [Context budget](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
 | [Resources and prompts](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/security.md) | What is contained, what is not |
@@ -198,7 +200,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 489 end-to-end checks over stdio and HTTP
+npm test              # build + 503 end-to-end checks over stdio and HTTP
 npm run verify:docs   # every doc link, anchor and tool count, checked against src/tools/env.ts
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets

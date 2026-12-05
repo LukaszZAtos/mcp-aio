@@ -6,13 +6,13 @@
 
 One process speaks MCP to the agent over stdio. A second, optional process serves the dashboard on loopback. Everything the server owns is a plain file on disk, so you can read it, diff it, back it up or delete it with normal tools.
 
-- **83 tools in 21 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md). AI inference spans OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: `ai_chat` with `stream: true`, plus `ai_embeddings` where the family supports vectors.
+- **86 tools in 22 groups**, all documented in the [tool reference](agent-env-mcp-server/docs/tools.md). AI inference spans OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: `ai_chat` with `stream: true`, plus `ai_embeddings` where the family supports vectors. Three assist calls — `ai_summarize`, `diff_review`, `commit_message` — work with no key at all and use a model when you name one.
 - **Processes that outlive the call.** `proc_start` runs a dev server or a watch build with argv and no shell, `proc_logs` returns stdout and stderr from an offset so a second call appends instead of repeating, and `proc_stop` sends SIGTERM then SIGKILL. The registry is capped, and every process is stopped when the server shuts down.
 - **Shared, not per-session.** Two agents pointed at the same data folder read and write the same memory, skills, plan and handovers, with attribution and locked appends.
 - **Measured context.** Every tool result records its size and estimated token cost; `usage_report` turns that into cheaper next calls.
 - **Secrets stay inside.** API keys are encrypted with AES-256-GCM at rest, and one filtered exit (`src/lib/outbound.ts`) replaces stored values with `«redacted:name»` in every result, resource, prompt, trace and API response.
 - **Hosting with a real URL.** `app_deploy` builds a Dockerfile, runs an image or brings up a compose project, publishes a port and reports the URL it answers on, with logs and start/stop/remove. `pages_deploy` puts a built static site on Cloudflare Pages at `https://<project>.pages.dev` with the Direct Upload API — no wrangler, no Git repository — and `pages_rollback` restores an earlier deployment when a publish goes wrong, and `pages_domain_add` puts the project on your own hostname; `dns_zones` and `dns_record_create` create the CNAME that hostname needs when its DNS is on Cloudflare.
-- **Verified, not just compiled.** 489 end-to-end checks over stdio and HTTP, plus a separate real-Docker check for every hosting promise.
+- **Verified, not just compiled.** 503 end-to-end checks over stdio and HTTP, plus a separate real-Docker check for every hosting promise.
 
 ## Requirements
 
@@ -111,7 +111,8 @@ The full documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-ser
 | [Configuration](agent-env-mcp-server/docs/configuration.md) | Every environment variable, the on-disk layout, multiple projects |
 | [AI inference](agent-env-mcp-server/docs/ai.md) | OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: chat, `stream: true`, and `ai_embeddings` (Anthropic has no embeddings API) |
 | [Coordination](agent-env-mcp-server/docs/coordination.md) | Leases on tasks (`task_claim`, renew, release, takeover) and messages between agent labels (`agent_inbox`) |
-| [Tool reference](agent-env-mcp-server/docs/tools.md) | All 83 tools: arguments, returns, errors, annotations |
+| [AI assistance](agent-env-mcp-server/docs/assist.md) | Local summaries, diff review and commit messages, and the same three through a model |
+| [Tool reference](agent-env-mcp-server/docs/tools.md) | All 86 tools: arguments, returns, errors, annotations |
 | [Cloudflare DNS](agent-env-mcp-server/docs/dns.md) | Zones, records, the CNAME a Pages domain needs, the console tab, limits |
 | [Dashboard](agent-env-mcp-server/docs/dashboard.md) | The console, tokens and scopes, traces, the HTTP API |
 | [Hosting apps](agent-env-mcp-server/docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
@@ -145,7 +146,7 @@ The MCP server is self-contained under `agent-env-mcp-server/` and does not depe
 From `agent-env-mcp-server/`:
 
 ```sh
-npm test               # build + 489 end-to-end checks over stdio, HTTP and stand-ins for Docker and Cloudflare
+npm test               # build + 503 end-to-end checks over stdio, HTTP and stand-ins for Docker and Cloudflare
 npm run verify:hosting # real Docker: build, URL, health, logs, stop/start, compose, cleanup
 npm run setup          # test, then print host registration snippets
 ```

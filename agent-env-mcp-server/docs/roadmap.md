@@ -3,9 +3,10 @@
 Where `agent-env-mcp-server` is going, milestone by milestone, and what proves
 each milestone is done. The short version: 0.1.0 is a working environment an
 agent can use today; 0.2 makes it installable and keeps its documentation
-honest; 0.3 to 0.7 add the four capabilities an agent hits next — repository
-awareness, long-running processes, recall over a large memory and coordination
-between several agents; 1.0 freezes the contracts.
+honest; 0.3 to 0.8 add the capabilities an agent hits next — repository
+awareness, long-running processes, recall over a large memory, coordination
+between several agents, and assistance that works without an API key; 1.0
+freezes the contracts.
 
 A roadmap item is not a wish. Every milestone below names the command that
 decides whether it is finished, and the checkbox is only ticked when that
@@ -19,7 +20,8 @@ command passed. Items are ordered so that each one can ship on its own.
 | 0.4.0 | Long-running processes: `proc_*` tools | done, ships in 0.2.0 |
 | 0.5.0 | Recall: memory search that stays useful past a thousand notes | done, ships in 0.2.0 |
 | 0.6.0 | Coordination: claims, leases and messages between agents | done, ships in 0.2.0 |
-| 0.7.0 | Distribution: image, action, Windows and macOS | planned |
+| 0.7.0 | Assistance: summaries, diff review, commit messages | done, ships in 0.2.0 |
+| 0.8.0 | Distribution: image, action, Windows and macOS | planned |
 | 1.0.0 | Stability: schema versions, deprecation policy, frozen APIs | planned |
 
 ## 0.2 — Release readiness
@@ -144,7 +146,7 @@ fast nor useful — there is no ranking, and a hit returns a whole note.
   a store of that size is normal enough to pay for it.
 
 **Acceptance.** Met: `npm run bench:memory` reports the timings `docs/memory.md`
-quotes, and `memory_search` returns ranked snippets over the fixture (489 checks
+quotes, and `memory_search` returns ranked snippets over the fixture (503 checks
 in total).
 
 ## 0.6 — Coordination
@@ -170,7 +172,7 @@ report success.
   refused with the holder's label, renewal, release, a `0.02`-minute lease that
   expires and is taken over, a fresh process that still sees the lease and the
   read message, two processes claiming concurrently with exactly one winner,
-  and the inbox isolation above (489 checks in total).
+  and the inbox isolation above (503 checks in total).
 - [ ] Deliberately deferred: the sessions view (which agents are running, since
   when, last trace) and an **Agents** tab with a rendered lease column. A lease
   answers *who holds this task* and `trace_query` answers *who was active*; live
@@ -186,7 +188,47 @@ refusal, renewal, release, expiry, takeover, restart durability, concurrent
 claim, inbox isolation). The dashboard shows the task row; the lease field is in
 the API response the Tasks tab reads, not yet a rendered column.
 
-## 0.7 — Distribution
+## 0.7 — Assistance
+
+**Problem.** The four inference calls are a transport, not an answer. An agent
+that has to read a 40 000-character log, decide whether a diff is safe to commit
+or name what it just changed still writes the prompt itself, on every session,
+with a different result each time — and none of that works before an API key
+exists, so an air-gapped or first-run install has no help at all.
+
+**Deliverables.**
+
+- [x] `ai_summarize`: an extractive summary with no provider (sentence scoring,
+  keywords, reading order kept), or a written one from a named model. Reads a
+  `text` or a workspace `path`, caps the input at `max_chars` and reports what it
+  did not read.
+- [x] `diff_review`: the working tree or the index, checked locally for merge
+  markers, private keys, secret-looking assignments, debug output, skipped
+  tests, `.env` files, TODOs and very wide changes, each with file, line and
+  severity; or sent to a model that is asked for JSON and whose prose reply is
+  returned with `parsed: false` instead of being dropped. A clean tree is a
+  success with no findings.
+- [x] `commit_message`: a conventional-commit type from the changed paths, a
+  subject naming the file or the file count and their shared folder, and a body
+  listing every path with its line counts; or a subject and body written by a
+  model from the diff. It proposes a message and writes nothing.
+- [x] One rule across the three: no provider means local, naming a provider
+  without a model is an error rather than a silent fallback, and a failed model
+  call suggests the local mode.
+- [x] `docs/assist.md`, entries in `docs/tools.md`, a row in both documentation
+  indexes, the `assist` group, the manual rule, and fourteen checks in
+  `scripts/smoke.mjs` against a throwaway repository and the local AI stand-in
+  (503 checks in total).
+- [ ] Deliberately deferred: rewriting or "improve this text", summarising the
+  live conversation (the server has no transcript), and any notion of the local
+  mode being as good as a model. It is not: it selects and matches, and says so.
+
+**Acceptance.** Met: `npm test` summarizes a text and a workspace file, refuses
+bad input, reports truncation, finds the seven local review rules, returns no
+findings for a clean tree, types a docs-only change, refuses an empty commit
+message, and drives all three tools through the local AI stand-in in model mode.
+
+## 0.8 — Distribution
 
 **Problem.** Installing means `npx` from npm, a tarball or a checkout. There is
 no image for a machine without Node, no action for a CI job, and CI only proves
@@ -229,7 +271,7 @@ There is also no promise about how a tool is removed.
 - `npm run verify:all`: build, typecheck, docs, gate, smoke and hosting in one
   command, which is what a release runs.
 
-**Acceptance.** A home written by 0.7 opens in 1.0 after one migration, and a
+**Acceptance.** A home written by 0.8 opens in 1.0 after one migration, and a
 home written by 1.1 is refused by 1.0 with the version in the message.
 
 ## Non-goals

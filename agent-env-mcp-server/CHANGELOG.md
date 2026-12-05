@@ -8,6 +8,28 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- **`ai_summarize`.** Condense a text or a workspace file into at most
+  `max_points` points. Without a provider it is a local extractive summary —
+  sentences scored by content-word frequency, length and position, kept in
+  reading order, with keywords — so it needs no key and no network; with
+  `provider` and `model` the text goes to the model and its written summary comes
+  back with usage. `max_chars` caps the input and `stats.truncated` says what it
+  did not read.
+- **`diff_review`.** The working tree, or the index with `staged: true`, is
+  checked for merge markers, private keys, secret-looking assignments, debug output,
+  skipped tests, `.env` files, TODOs and very wide changes, each finding with
+  file, line, severity and the added line. A clean tree is a success with no
+  findings. With a provider the diff goes to a model that is asked for JSON; a
+  prose reply comes back as `review` with `parsed: false` rather than an empty
+  list.
+- **`commit_message`.** A conventional-commit type from the changed paths, a
+  subject naming the file or the file count and their shared folder, and a body
+  listing each path with its line counts — or the same from a model. It proposes
+  a message and stages, commits and writes nothing.
+- **One rule for all three:** no provider means local mode, a provider without a
+  model is an error instead of a silent fallback, and a failed model call points
+  back at the local mode. `docs/assist.md` documents the scoring, the rules and
+  what the modes deliberately cannot do.
 - **Task leases.** `task_claim` takes a task for `ttl_minutes` (default 30): a
   live lease refuses another agent and names the holder, claiming your own
   renews it, and an expired lease is taken over with `previous_owner` reported.

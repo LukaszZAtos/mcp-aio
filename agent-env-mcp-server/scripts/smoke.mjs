@@ -2072,7 +2072,7 @@ async function documentationChecks() {
     const grouped = groups.flatMap((group) => group.tools ?? []).sort()
     check(
       'every registered tool is in exactly one group and no group names a missing tool',
-      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 83 && groups.length === 21,
+      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 86 && groups.length === 22,
       `${names.length} tools, ${grouped.length} grouped, ${groups.length} groups`,
     )
 
@@ -2081,7 +2081,7 @@ async function documentationChecks() {
     check('docs/tools.md has a section for every registered tool', missingSections.length === 0, missingSections.join(', '))
     check(
       'docs/tools.md states the same tool count and group total',
-      toolsDoc.includes(`${names.length} tools in twenty-one groups`),
+      toolsDoc.includes(`${names.length} tools in twenty-two groups`),
       toolsDoc.slice(0, 120),
     )
 
@@ -2682,6 +2682,191 @@ async function aiChecks() {
       'embeddings fall back to the encrypted secret store and never return the key',
       !vaultEmbedding.isError && vaultEmbedding.json?.count === 1 && !vaultEmbedding.text.includes('sk-from-the-vault'),
       vaultEmbedding.text.slice(0, 220),
+    )
+  } finally {
+    await alt.close()
+    await fake.close()
+  }
+}
+
+/**
+ * The assist group: a summary, a diff review and a commit message, each in its
+ * local mode (no key, no network) and through a provider. The repository is a
+ * throwaway one in the workspace, so the diff reviewed is a real diff.
+ */
+async function assistChecks() {
+  const fake = await setupFakeAiApi()
+  const alt = await openAlt({
+    AGENT_ENV_OPENAI_BASE_URL: `${fake.base}/openai`,
+    AGENT_ENV_OPENAI_API_KEY: fake.keys.openai,
+  })
+  const repo = join(workspace, 'assist-fixture')
+  const cleanRepo = join(workspace, 'assist-clean')
+  const git = (cwd, args) =>
+    execFileSync('git', ['-c', 'user.email=smoke@example.com', '-c', 'user.name=smoke', ...args], { cwd, stdio: 'pipe' }).toString()
+  try {
+    for (const dir of [repo, cleanRepo]) {
+      await mkdir(dir, { recursive: true })
+      git(dir, ['init', '-q'])
+      await writeFile(join(dir, 'README.md'), '# fixture\n')
+      await writeFile(join(dir, 'app.js'), 'export const port = 3000\n')
+      git(dir, ['add', '-A'])
+      git(dir, ['commit', '-qm', 'fixture'])
+    }
+
+    await writeFile(join(repo, 'README.md'), '# fixture\n\nA new paragraph about the setup.\n')
+    const local = await alt.call('commit_message', { cwd: 'assist-fixture' })
+    check(
+      'commit_message types a docs-only change as docs and names the file',
+      !local.isError &&
+        local.json?.mode === 'local' &&
+        local.json?.type === 'docs' &&
+        local.json?.subject === 'docs: update README' &&
+        String(local.json?.body ?? '').includes('README.md') &&
+        local.json?.stats?.files === 1,
+      local.text.slice(0, 320),
+    )
+
+    await writeFile(
+      join(repo, 'app.js'),
+      [
+        'export const port = 3000',
+        "const apiKey = 'sk-live-abcdef123456'",
+        "console.log('debugging', apiKey)",
+        '// TODO: remove the debug line',
+        '.only("runs alone", () => {})',
+        '<<<<<<< HEAD',
+        '=======',
+        '>>>>>>> branch',
+        '',
+      ].join('\n'),
+    )
+
+    const review = await alt.call('diff_review', { cwd: 'assist-fixture' })
+    const rules = new Set((review.json?.findings ?? []).map((finding) => finding.rule))
+    check(
+      'diff_review reports debug output, a secret, a merge marker, a skipped test and a TODO',
+      !review.isError &&
+        review.json?.mode === 'local' &&
+        ['debug', 'secret', 'merge-marker', 'skipped-test', 'todo'].every((rule) => rules.has(rule)) &&
+        (review.json?.counts?.high ?? 0) >= 2 &&
+        (review.json?.findings ?? []).every((finding) => finding.file === 'app.js' || finding.file === 'README.md') &&
+        (review.json?.findings ?? []).some((finding) => finding.rule === 'debug' && finding.line > 0 && finding.file === 'app.js'),
+      review.text.slice(0, 420),
+    )
+
+    const cleanReview = await alt.call('diff_review', { cwd: 'assist-clean' })
+    check(
+      'diff_review on a clean tree is a success with no findings',
+      !cleanReview.isError && cleanReview.json?.findings?.length === 0 && /No findings/.test(cleanReview.json?.summary ?? ''),
+      cleanReview.text.slice(0, 260),
+    )
+
+    const outside = await alt.call('diff_review', { cwd: '../..' })
+    check('diff_review refuses a folder outside the workspace', outside.isError && /escapes/.test(outside.text), outside.text.slice(0, 200))
+
+    const noModel = await alt.call('diff_review', { cwd: 'assist-fixture', provider: 'openai' })
+    check(
+      'naming a provider without a model is refused instead of silently going local',
+      noModel.isError && /Name the model/.test(noModel.text),
+      noModel.text.slice(0, 200),
+    )
+
+    git(repo, ['add', 'README.md', 'app.js'])
+    const staged = await alt.call('commit_message', { cwd: 'assist-fixture', staged: true })
+    check(
+      'commit_message with staged: true describes the index',
+      !staged.isError && staged.json?.stats?.files === 2 && String(staged.json?.body ?? '').includes('app.js'),
+      staged.text.slice(0, 300),
+    )
+
+    const nothing = await alt.call('commit_message', { cwd: 'assist-clean' })
+    check('commit_message says there is nothing to describe', nothing.isError && /Nothing changed/.test(nothing.text), nothing.text.slice(0, 220))
+
+    const longText = [
+      'The release pipeline builds the server on every push.',
+      'It runs the type check first, then the unit checks, then the smoke suite.',
+      'The smoke suite starts a real server over stdio and drives every tool group.',
+      'A failure in any stage stops the pipeline before a package is published.',
+      'The published package is installed into a fresh folder to prove it runs alone.',
+      'Publishing needs a token that the CI environment provides as a secret.',
+      'Without that token the pipeline stops and says which variable is missing.',
+      'The dashboard is built from the same source and deployed as a static site.',
+    ].join(' ')
+
+    const before = fake.calls.length
+    const localSummary = await alt.call('ai_summarize', { text: longText, max_points: 3 })
+    check(
+      'ai_summarize selects at most max_points sentences locally, without a provider',
+      !localSummary.isError &&
+        localSummary.json?.mode === 'local' &&
+        localSummary.json?.points?.length === 3 &&
+        localSummary.json.summary.length < longText.length &&
+        localSummary.json.stats.sentences === 8 &&
+        localSummary.json.keywords.length > 0 &&
+        fake.calls.length === before,
+      localSummary.text.slice(0, 320),
+    )
+
+    const fromFile = await alt.call('ai_summarize', { path: 'assist-fixture/README.md', max_points: 2 })
+    check(
+      'ai_summarize reads a workspace file and names it as the source',
+      !fromFile.isError &&
+        fromFile.json?.source?.kind === 'file' &&
+        fromFile.json?.source?.path === 'assist-fixture/README.md' &&
+        fromFile.json?.stats?.chars > 0,
+      fromFile.text.slice(0, 240),
+    )
+
+    const neither = await alt.call('ai_summarize', {})
+    const both = await alt.call('ai_summarize', { text: 'some text', path: 'assist-fixture/README.md' })
+    const escaping = await alt.call('ai_summarize', { path: '../outside.txt' })
+    check(
+      'ai_summarize refuses neither input, both at once, and a path outside the workspace',
+      neither.isError && both.isError && escaping.isError && !fake.calls.some((entry) => entry.path === '/openai/chat/completions'),
+      `${neither.text.slice(0, 80)} | ${both.text.slice(0, 80)} | ${escaping.text.slice(0, 80)}`,
+    )
+
+    const cut = await alt.call('ai_summarize', { text: longText.repeat(2), max_points: 2, max_chars: 500 })
+    check(
+      'a summary reports the input it did not read',
+      !cut.isError && cut.json?.stats?.truncated === true && cut.json?.stats?.original_chars === longText.length * 2,
+      cut.text.slice(0, 240),
+    )
+
+    const modelSummary = await alt.call('ai_summarize', { text: longText, provider: 'openai', model: 'gpt-smoke' })
+    const summaryCall = fake.calls.findLast((entry) => entry.path === '/openai/chat/completions')
+    check(
+      'ai_summarize sends the text to a named provider and returns its reply with usage',
+      !modelSummary.isError &&
+        modelSummary.json?.mode === 'model' &&
+        modelSummary.json?.summary === 'reply from gpt-smoke' &&
+        modelSummary.json?.usage?.total === 12 &&
+        String(summaryCall?.body?.messages?.[1]?.content ?? '').includes('The release pipeline builds the server'),
+      modelSummary.text.slice(0, 300),
+    )
+
+    const modelReview = await alt.call('diff_review', { cwd: 'assist-fixture', staged: true, provider: 'openai', model: 'gpt-smoke' })
+    const reviewCall = fake.calls.findLast((entry) => entry.path === '/openai/chat/completions')
+    check(
+      'diff_review returns prose as review text when the reply is not the JSON it asked for',
+      !modelReview.isError &&
+        modelReview.json?.mode === 'model' &&
+        modelReview.json?.parsed === false &&
+        modelReview.json?.review === 'reply from gpt-smoke' &&
+        modelReview.json?.findings?.length === 0 &&
+        String(reviewCall?.body?.messages?.[1]?.content ?? '').includes("console.log('debugging'"),
+      modelReview.text.slice(0, 340),
+    )
+
+    const modelMessage = await alt.call('commit_message', { cwd: 'assist-fixture', staged: true, provider: 'openai', model: 'gpt-smoke' })
+    check(
+      'commit_message with a provider uses its subject line',
+      !modelMessage.isError &&
+        modelMessage.json?.mode === 'model' &&
+        modelMessage.json?.subject === 'reply from gpt-smoke' &&
+        modelMessage.json?.type === 'feat',
+      modelMessage.text.slice(0, 300),
     )
   } finally {
     await alt.close()
@@ -4924,6 +5109,7 @@ try {
   await documentationChecks()
   await browserChecks()
   await aiChecks()
+  await assistChecks()
   await sharedKnowledgeChecks()
   await sourcesChecks()
   await webChecks()

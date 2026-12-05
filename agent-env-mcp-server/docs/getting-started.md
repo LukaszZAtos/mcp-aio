@@ -124,7 +124,7 @@ Expected: `agent-env 0.1.0`, the usage text, a `--check` report naming the brows
 
 ```sh
 cd agent-env-mcp-server
-npm test        # build + 489 end-to-end checks over stdio, HTTP, Docker hosting, Cloudflare Pages and DNS, the browser, web_fetch, secrets and redaction, the plan, shared knowledge, imports and the first-run path
+npm test        # build + 503 end-to-end checks over stdio, HTTP, Docker hosting, Cloudflare Pages and DNS, the browser, web_fetch, secrets and redaction, the plan, shared knowledge, imports and the first-run path
 ```
 
 `npm test` builds and runs `scripts/smoke.mjs`, which starts the server over stdio and exercises every tool group, the resources and the `briefing` prompt, then starts the dashboard on a free port and checks its page, its auth and its API — all against a temporary home directory. To run the same suite against an installed copy instead of `dist/`:
@@ -236,6 +236,6 @@ Plain JSON and Markdown. Back it up with `tar`, read it with `cat`, delete it wi
 - [Dashboard](dashboard.md) — the console, tokens, traces, handovers and the HTTP API
 - [Configuration](configuration.md) — every variable and how to keep one memory across several projects
 - [Hosting apps](apps.md) — Docker: build, run, compose, logs, cleanup
-- [Tool reference](tools.md) — the full contract of each of the 83 tools
+- [Tool reference](tools.md) — the full contract of each of the 86 tools
 - [Imported skills and tools](sources.md) — pull a skill from a public repository, or find an MCP server to register
 - [Security](security.md) — read this before pointing the sandbox at anything important

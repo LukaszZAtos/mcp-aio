@@ -1,6 +1,6 @@
 # Tool reference
 
-83 tools in twenty-one groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+86 tools in twenty-two groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -1269,6 +1269,111 @@ Args:
 Returns: `{provider, model, count, dimensions, vectors, preview, truncated, values_total, usage: {input, total}, latency_ms, hint?}`. By default each vector is cut to its first `preview` values, so a 1536-dimension batch does not flood the transcript; `dimensions` always states the real size and `hint` says how many numbers `full: true` would return.
 
 Errors: `anthropic` (no embeddings API, no request sent); no model (names the variable to set); no key; a provider returning fewer vectors or mixed dimensions (refused); the provider's 401/403/404/429 with its message. Cancellation returns `{cancelled: true}`; embeddings may already have been computed and billed.
+
+## AI assistance
+
+Three calls that turn raw material into something an agent can act on: a long
+text into a summary, a diff into a review, a change into a commit message. Each
+runs **locally by default** — deterministic heuristics, no key, no network — and
+sends the same input to a model only when `provider` and `model` are named. Full
+guide: [AI assistance](assist.md).
+
+### `ai_summarize`
+
+**O** · Condense a text without losing its facts. Local mode selects the
+highest-scoring sentences, keeps them in their original order and joins them, so
+nothing is rewritten; model mode sends the text and returns the written summary.
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `text` | string, ≤200000 | one of the two | |
+| `path` | string, ≤500 | one of the two | |
+| `max_points` | int 1–20 | no | `5` |
+| `max_chars` | int 500–200000 | no | `20000` |
+| `provider` / `model` / `base_url` | see [AI inference](#ai-inference) | no | local mode |
+
+Returns `{mode, source: {kind: "text"|"file", path?}, stats: {chars, words,
+ sentences, truncated, original_chars}, summary, points, keywords: [{term,
+ count}], provider?, model?, usage?, latency_ms?, hint?}`. Local scoring sums the
+frequency of a sentence's content words (English and Polish stopwords removed),
+divides by the square root of its length and adds 2 for the first sentence and 1
+for the second. `points` is empty in model mode when the reply was prose;
+`summary` always holds the whole answer.
+
+Errors: neither `text` nor `path`; both at once; an empty text; a workspace path
+that escapes the root, is missing or is not a file; `provider` without `model`;
+a model without a provider and no `AGENT_ENV_AI_PROVIDER`; the provider's own
+401/404/429. A missing key never falls back to another provider, and the error
+suggests the local mode.
+
+### `diff_review`
+
+**O** · Review the working tree, or the index with `staged: true`, before a
+commit.
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `cwd` | string, ≤500 | no | `"."` |
+| `path` | string, ≤500 | no | whole tree |
+| `staged` | boolean | no | `false` |
+| `max_findings` | int 1–100 | no | `20` |
+| `max_chars` | int 2000–200000 | no | `20000` |
+| `provider` / `model` / `base_url` | see [AI inference](#ai-inference) | no | local mode |
+
+Returns `{mode, root, stats: {files, additions, deletions, truncated,
+ original_chars}, findings: [{severity, rule, file, line, detail}], counts:
+ {high, medium, low}, summary, provider?, model?, usage?, latency_ms?,
+ parsed?, review?, hint}`.
+
+Local rules, first match on each added line: `merge-marker` (high),
+`private-key` (high), `secret` (high: a key-like name assigned a quoted value of
+8+ characters), `debug` (medium: `console.log`, `debugger`, `print`,
+`fmt.Print`, `System.out.print`, `dbg!`), `skipped-test` (medium), `env-file`
+(medium, once per file), `todo` (low), and `wide-change` (low, more than 400
+changed lines). `line` is the line in the new file and `detail` the added line,
+cut to 160 characters.
+
+A clean tree is a success with no findings and a summary saying so. In model mode
+the prompt asks for `{summary, findings}`; a reply that is not that JSON comes
+back as `review` with `parsed: false` and an empty `findings` list instead of
+being dropped.
+
+The rules are patterns, not judgement: they find leftovers, and they cannot tell
+whether a change is correct. Run the tests.
+
+Errors: no `git`, not a repository, a path outside the workspace, a provider
+without a model, a provider that refuses the key.
+
+### `commit_message`
+
+**O** · The commit message for what changed — a proposal, never a commit.
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `cwd` | string, ≤500 | no | `"."` |
+| `path` | string, ≤500 | no | whole tree |
+| `staged` | boolean | no | `false` |
+| `max_length` | int 20–200 | no | `72` |
+| `provider` / `model` / `base_url` | see [AI inference](#ai-inference) | no | local mode |
+
+Returns `{mode, root, type, subject, body, files: [{path, additions, deletions}],
+ stats, provider?, model?, usage?, latency_ms?, hint}`.
+
+The local type comes from the paths: every workflow → `ci`; every manifest →
+`build`; every test → `test`; every Markdown/README/CHANGELOG/LICENSE → `docs`;
+a removal-only change → `chore`; deletions more than twice the additions →
+`refactor`; anything else → `feat`. The subject names the file when one changed
+or the file count and their common top-level folder when several did, cut at a
+word boundary to `max_length`; the body lists each path with `(+added/-removed)`
+up to 20 and states the totals.
+
+Nothing is staged, committed, pushed or written. The local mode knows what
+changed and where, not why: read the subject before using it. In model mode the
+first line of the reply is the subject and the rest the body.
+
+Errors: nothing changed for this scope (says to make a change or pass
+`staged: true`), no `git`, not a repository, a path outside the workspace, a
+provider without a model, a provider that refuses the key.
 
 ## Environment
 
