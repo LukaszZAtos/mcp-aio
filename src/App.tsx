@@ -540,7 +540,7 @@ export default function App() {
           {section === 'cloudflare' && (
             <CloudflarePagesView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
-          {section === 'access' && <AccessSecretsView refreshSignal={refreshSignal} />}
+          {section === 'access' && <AccessSecretsView refreshSignal={refreshSignal} onNavigate={handleNavigate} />}
         </main>
       </div>
     </div>

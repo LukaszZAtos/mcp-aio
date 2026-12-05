@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { MCP_PROFILE_IDS, sanitizeSessionId, TOOL_GROUPS, type McpProfileId } from '../tools/env.js'
 
 export const SCOPES = [
   'admin',
@@ -22,6 +23,9 @@ export interface TokenPublicRecord {
   label: string
   role: 'admin' | 'agent'
   scopes: Scope[]
+  mcpProfile: McpProfileId | null
+  mcpAllowedGroups: string[] | null
+  defaultSessionId: string | null
   prefix: string
   createdAt: string
   expiresAt: string | null
@@ -37,6 +41,9 @@ interface StoredTokenRecord {
   label: string
   role: 'admin' | 'agent'
   scopes: Scope[]
+  mcpProfile?: McpProfileId | null
+  mcpAllowedGroups?: string[] | null
+  defaultSessionId?: string | null
   prefix: string
   tokenHash: string
   createdAt: string
@@ -50,6 +57,9 @@ interface TokensFileShape {
   version: 1
   tokens: StoredTokenRecord[]
 }
+
+const KNOWN_TOOL_GROUP_SET = new Set(TOOL_GROUPS.map((g) => g.group))
+const KNOWN_PROFILE_SET = new Set<string>(MCP_PROFILE_IDS)
 
 function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex')
@@ -94,11 +104,21 @@ export class TokenStore {
   private toPublic(rec: StoredTokenRecord): TokenPublicRecord {
     const expired = Boolean(rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now())
     const active = !rec.revokedAt && !expired
+    const mcpProfile =
+      rec.mcpProfile && KNOWN_PROFILE_SET.has(rec.mcpProfile) ? (rec.mcpProfile as McpProfileId) : null
+    const mcpAllowedGroups =
+      Array.isArray(rec.mcpAllowedGroups) && rec.mcpAllowedGroups.length > 0
+        ? rec.mcpAllowedGroups.filter((g) => KNOWN_TOOL_GROUP_SET.has(g))
+        : null
+    const defaultSessionId = sanitizeSessionId(rec.defaultSessionId ?? null)
     return {
       id: rec.id,
       label: rec.label,
       role: rec.role,
       scopes: rec.scopes,
+      mcpProfile,
+      mcpAllowedGroups: mcpAllowedGroups && mcpAllowedGroups.length > 0 ? mcpAllowedGroups : null,
+      defaultSessionId,
       prefix: rec.prefix,
       createdAt: rec.createdAt,
       expiresAt: rec.expiresAt,
@@ -114,6 +134,9 @@ export class TokenStore {
     label: string
     role?: 'admin' | 'agent'
     scopes?: Scope[]
+    mcpProfile?: McpProfileId | null
+    mcpAllowedGroups?: string[] | null
+    defaultSessionId?: string | null
     expiresInDays?: number | null
   }): Promise<{ record: TokenPublicRecord; token: string }> {
     const role = input.role ?? 'agent'
@@ -122,6 +145,17 @@ export class TokenStore {
         ? [...SCOPES]
         : ['memory:read', 'memory:write', 'traces:read', 'traces:write', 'skills:read', 'mcp:call']
     const scopes = Array.from(new Set(input.scopes && input.scopes.length > 0 ? input.scopes : defaultScopes))
+    const mcpProfile =
+      input.mcpProfile && KNOWN_PROFILE_SET.has(input.mcpProfile) ? (input.mcpProfile as McpProfileId) : null
+    const cleanedGroups = Array.isArray(input.mcpAllowedGroups)
+      ? Array.from(new Set(input.mcpAllowedGroups.map((g) => g.trim().toLowerCase()).filter((g) => KNOWN_TOOL_GROUP_SET.has(g))))
+      : []
+    const mcpAllowedGroups = cleanedGroups.length > 0 ? cleanedGroups : null
+    const defaultSessionId = input.defaultSessionId ? sanitizeSessionId(input.defaultSessionId) : null
+    if (input.defaultSessionId && !defaultSessionId) {
+      throw new Error('Domyślne ID sesji musi mieć 3–64 znaki (litery, cyfry, ._:- bez ..).')
+    }
+
     const rawToken = `aenv_${randomBytes(24).toString('base64url')}`
     const prefix = rawToken.slice(0, 12)
     const now = new Date()
@@ -135,6 +169,9 @@ export class TokenStore {
       label: input.label.trim(),
       role,
       scopes,
+      mcpProfile,
+      mcpAllowedGroups,
+      defaultSessionId,
       prefix,
       tokenHash: sha256Hex(rawToken),
       createdAt: now.toISOString(),

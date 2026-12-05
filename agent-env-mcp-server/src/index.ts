@@ -7,12 +7,40 @@ import { config } from './config.js'
 import { checkToolchain } from './env/toolchain.js'
 import { renderHostConfig } from './hostconfig.js'
 import { createUnifiedStores } from './runtime.js'
+import { resolveMcpProfileSelection, sanitizeAgentLabel, sanitizeSessionId } from './tools/env.js'
 import { startUi } from './ui/server.js'
 
-export async function serveMcp(): Promise<void> {
+export interface ServeMcpOptions {
+  profile?: string | null
+  groups?: string | null
+  sessionId?: string | null
+  agent?: string | null
+}
+
+function readFlagValue(args: string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag)
+  if (idx >= 0 && args[idx + 1] && !args[idx + 1].startsWith('--')) {
+    return args[idx + 1]
+  }
+  const prefix = `${flag}=`
+  const inline = args.find((arg) => arg.startsWith(prefix))
+  return inline ? inline.slice(prefix.length) : undefined
+}
+
+export async function serveMcp(options?: ServeMcpOptions): Promise<void> {
   const stores = await createUnifiedStores(config)
+  const resolved = resolveMcpProfileSelection({
+    profile: options?.profile ?? process.env.AGENT_ENV_PROFILE ?? null,
+    groups: options?.groups ?? process.env.AGENT_ENV_GROUPS ?? null,
+  })
+  const safeSessionId = sanitizeSessionId(options?.sessionId ?? process.env.AGENT_ENV_SESSION ?? null) ?? undefined
+  const safeAgent = sanitizeAgentLabel(options?.agent ?? process.env.AGENT_ENV_AGENT_LABEL ?? null) ?? undefined
+
   const { server } = (await import('./runtime.js')).buildMcpServerInstance(stores, {
     enforcePolicyGates: true,
+    allowedGroups: resolved.groups,
+    sessionId: safeSessionId,
+    agent: safeAgent,
   })
   const transport = new StdioServerTransport()
   await server.connect(transport)
@@ -20,15 +48,20 @@ export async function serveMcp(): Promise<void> {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2)
+  const profileFlag = readFlagValue(args, '--profile')
+  const groupsFlag = readFlagValue(args, '--groups')
+  const sessionFlag = readFlagValue(args, '--session')
+  const agentFlag = readFlagValue(args, '--agent')
 
   if (args.includes('--help') || args.includes('-h')) {
     process.stdout.write(
       `mcp-aio / agent-env-mcp v${config.version}\n\n` +
         `Usage:\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts             Start MCP server over stdio\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts [--profile <id>] [--groups <a,b>] [--session <id>] [--agent <name>]\n` +
+        `      Profiles: minimal, coding, orchestrator, research, ops, full\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --ui        Start legacy standalone HTTP console\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --check     Check available CLI runtimes & browser\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts --config <host>  Print MCP host config snippet\n`,
+        `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n`,
     )
     return
   }
@@ -45,9 +78,16 @@ async function main(): Promise<void> {
 
   const cfgIdx = args.indexOf('--config')
   if (cfgIdx >= 0) {
-    const host = args[cfgIdx + 1] ?? 'all'
+    const host = args[cfgIdx + 1] && !args[cfgIdx + 1].startsWith('--') ? args[cfgIdx + 1] : 'all'
     const entry = resolve(fileURLToPath(import.meta.url))
-    process.stdout.write(renderHostConfig(host, entry))
+    process.stdout.write(
+      renderHostConfig(host, entry, {
+        profile: profileFlag,
+        groups: groupsFlag,
+        session: sanitizeSessionId(sessionFlag) ?? undefined,
+        agent: sanitizeAgentLabel(agentFlag) ?? undefined,
+      }),
+    )
     return
   }
 
@@ -75,7 +115,12 @@ async function main(): Promise<void> {
     return
   }
 
-  await serveMcp()
+  await serveMcp({
+    profile: profileFlag,
+    groups: groupsFlag,
+    sessionId: sessionFlag,
+    agent: agentFlag,
+  })
 }
 
 const isDirect = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)

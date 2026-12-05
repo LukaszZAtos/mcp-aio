@@ -17,6 +17,9 @@ export interface WorkflowStepDefinition {
   providerId?: string | null
   model?: string | null
   allowedToolGroups?: string[]
+  skillSlug?: string | null
+  maxSteps?: number
+  waitForCompletion?: boolean
   continueOnError?: boolean
 }
 
@@ -240,6 +243,9 @@ export class WorkflowStore {
         providerId: s.providerId?.trim() || null,
         model: s.model?.trim() || null,
         allowedToolGroups: Array.isArray(s.allowedToolGroups) ? s.allowedToolGroups.slice(0, 25) : undefined,
+        skillSlug: s.skillSlug?.trim() || null,
+        maxSteps: typeof s.maxSteps === 'number' ? Math.min(Math.max(s.maxSteps, 1), 30) : undefined,
+        waitForCompletion: s.waitForCompletion !== false,
         continueOnError: Boolean(s.continueOnError),
       }
     })

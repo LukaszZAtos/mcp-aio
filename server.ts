@@ -27,7 +27,18 @@ import { nodeRef, type GraphEntityKind, type GraphRelation } from './agent-env-m
 import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.js'
 import { TASK_STATUSES, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
-import { TOOL_GROUPS } from './agent-env-mcp-server/src/tools/env.js'
+import {
+  CURSOR_TOOL_LIMIT,
+  enforceTokenMcpPolicy,
+  ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
+  MCP_CLIENT_PROFILES,
+  MCP_PROFILE_IDS,
+  resolveMcpProfileSelection,
+  sanitizeAgentLabel,
+  sanitizeSessionId,
+  TOOL_GROUPS,
+  type McpProfileId,
+} from './agent-env-mcp-server/src/tools/env.js'
 import { newSessionId } from './agent-env-mcp-server/src/tools/telemetry.js'
 import { executeWorkflowDefinition } from './agent-env-mcp-server/src/tools/workflows.js'
 import {
@@ -86,6 +97,29 @@ interface AuthenticatedCaller {
   role: 'admin' | 'agent'
   label: string
   scopes: Scope[]
+  tokenId?: string | null
+  mcpProfile?: McpProfileId | null
+  mcpAllowedGroups?: string[] | null
+  defaultSessionId?: string | null
+}
+
+interface ExternalMcpSessionSummary {
+  sessionId: string
+  agent: string
+  tokenId: string | null
+  tokenLabel: string
+  profileId: string
+  clampedByToken: boolean
+  toolCount: number
+  estimatedSchemaTokens: number
+  requestCount: number
+  toolCallCount: number
+  errorCount: number
+  approvalWaitCount: number
+  lastMethod: string | null
+  lastTool: string | null
+  firstSeenAt: string
+  lastSeenAt: string
 }
 
 function constantTimeMatch(a: string, b: string): boolean {
@@ -135,6 +169,42 @@ export async function createMcpAioApp(
     () => activeSseClients,
   )
   stores.dojoTriggerHook = (taskId, src) => dojoSchedulerService.triggerTaskNow(taskId, src)
+  const startWorkflowAgentRun = async (input: {
+    title: string
+    prompt: string
+    providerId?: string | null
+    model?: string | null
+    allowedToolGroups?: string[]
+    skillSlug?: string | null
+    maxSteps?: number
+    waitForCompletion?: boolean
+  }) => {
+    const started = await runner.startRun({
+      title: input.title,
+      prompt: input.prompt,
+      providerId: input.providerId ?? undefined,
+      model: input.model ?? undefined,
+      allowedToolGroups: input.allowedToolGroups,
+      skillSlug: input.skillSlug ?? undefined,
+      maxSteps: input.maxSteps ?? 6,
+    })
+    let finalRun = started.run
+    if (input.waitForCompletion !== false) {
+      try {
+        finalRun = await runner.waitForCompletion(started.run.id, Math.min(stores.config.inferenceTimeoutMs, 120_000))
+      } catch (err) {
+        finalRun = (await stores.runs.get(started.run.id)) ?? finalRun
+      }
+    }
+    const finalOutput = finalRun.finalOutput || (finalRun.steps && finalRun.steps.length > 0 ? (finalRun.steps[finalRun.steps.length - 1]?.outputExcerpt || '') : '')
+    return {
+      runId: finalRun.id,
+      summary: `Proces agentowy ${finalRun.id} zakończony z statusem ${finalRun.status}.`,
+      finalOutput,
+      status: finalRun.status,
+    }
+  }
+  stores.agentRunHook = startWorkflowAgentRun
   if (!options?.disableScheduler) {
     dojoSchedulerService.startBackgroundLoop(15_000)
   }
@@ -143,6 +213,7 @@ export async function createMcpAioApp(
   const authLockDir = join(stores.config.home, '.locks')
   const memorySessions = new Map<string, ActiveSessionGrant>()
   const sseTickets = new Map<string, SseStreamTicket>()
+  const externalMcpSessions = new Map<string, ExternalMcpSessionSummary>()
 
   async function readClaimedAuth(): Promise<OperatorAuthRecord | null> {
     const raw = await readTextFile(operatorAuthFile)
@@ -204,7 +275,15 @@ export async function createMcpAioApp(
     // 3. Check persistent SHA-256 TokenStore (aenv_... agent/admin tokens)
     const record = await stores.tokens.verify(trimmed)
     if (record) {
-      return { role: record.role, label: record.label, scopes: record.scopes }
+      return {
+        role: record.role,
+        label: record.label,
+        scopes: record.scopes,
+        tokenId: record.id,
+        mcpProfile: record.mcpProfile,
+        mcpAllowedGroups: record.mcpAllowedGroups,
+        defaultSessionId: record.defaultSessionId,
+      }
     }
 
     return null
@@ -423,14 +502,66 @@ export async function createMcpAioApp(
         return
       }
 
-      const transport = new WebStandardStreamableHTTPServerTransport({
-        sessionIdGenerator: undefined, // Stateless per-request JSON-RPC mode for resilient cloud HTTP clients
+      if (!hasScope(caller, 'mcp:call')) {
+        res.status(403).json({
+          jsonrpc: '2.0',
+          error: {
+            code: -32003,
+            message: 'Forbidden: Token lacks required "mcp:call" scope for /mcp endpoint.',
+          },
+          id: null,
+        })
+        return
+      }
+
+      const firstString = (value: unknown): string | null => {
+        if (typeof value === 'string') return value
+        if (Array.isArray(value) && typeof value[0] === 'string') return value[0]
+        return null
+      }
+
+      const rawProfile = firstString(req.query.profile) ?? firstString(req.headers['x-mcp-profile'])
+      const rawGroups = firstString(req.query.groups) ?? firstString(req.headers['x-mcp-groups'])
+      const rawSession =
+        firstString(req.query.session) ??
+        firstString(req.headers['x-mcp-session-id']) ??
+        firstString(req.headers['mcp-session-id'])
+      const rawAgent = firstString(req.query.agent) ?? firstString(req.headers['x-mcp-agent'])
+
+      const sanitizedSession = sanitizeSessionId(rawSession)
+      const sessionId = sanitizedSession ?? caller.defaultSessionId ?? `http_${Date.now().toString(36)}`
+      const agentLabel = sanitizeAgentLabel(rawAgent) ?? caller.label
+
+      const extraBridgeToolCount = stores.bridge
+        .listCached()
+        .filter((srv) => srv.enabled && srv.exposeNativeTools)
+        .reduce((sum, srv) => sum + srv.tools.length, 0)
+
+      const requestedProfile = resolveMcpProfileSelection({
+        profile: rawProfile,
+        groups: rawGroups,
+        extraBridgeToolCount,
       })
-      const { server } = buildMcpServerInstance(stores, {
-        sessionId: `http_${Date.now().toString(36)}`,
-        agent: caller.label,
+      const enforcedProfile = enforceTokenMcpPolicy(
+        requestedProfile,
+        {
+          mcpProfile: caller.mcpProfile ?? null,
+          mcpAllowedGroups: caller.mcpAllowedGroups ?? null,
+        },
+        extraBridgeToolCount,
+      )
+
+      let approvalTriggered = false
+      const transport = new WebStandardStreamableHTTPServerTransport({
+        sessionIdGenerator: undefined, // Stateless per-request HTTP transport with persistent logical sessionId
+      })
+      const { server, registeredToolsCount } = buildMcpServerInstance(stores, {
+        sessionId,
+        agent: agentLabel,
+        allowedGroups: enforcedProfile.groups,
         enforcePolicyGates: true,
         onApprovalRequired: (approvalId, tool, reason) => {
+          approvalTriggered = true
           hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
         },
       })
@@ -461,8 +592,81 @@ export async function createMcpAioApp(
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value)
       })
+      const estimatedTokens = registeredToolsCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA
+      res.setHeader('X-MCP-Session-Id', sessionId)
+      res.setHeader('X-MCP-Profile', enforcedProfile.profileId)
+      res.setHeader('X-MCP-Tool-Count', String(registeredToolsCount))
+      res.setHeader('X-MCP-Estimated-Schema-Tokens', String(estimatedTokens))
+      if (enforcedProfile.clampedByToken) {
+        res.setHeader('X-MCP-Token-Policy-Clamped', 'true')
+      }
+      if (rawSession && !sanitizedSession) {
+        res.setHeader('X-MCP-Session-Warning', 'invalid-session-id-replaced')
+      }
       const text = await webRes.text()
-      res.send(redactText(text))
+      const redactedResponse = redactText(text)
+
+      // Record live external MCP session telemetry
+      const rpcBody = req.body && typeof req.body === 'object' ? (req.body as { method?: unknown; params?: { name?: unknown } }) : null
+      const rpcMethod = typeof rpcBody?.method === 'string' ? rpcBody.method.slice(0, 64) : req.method
+      const rpcTool = rpcMethod === 'tools/call' && typeof rpcBody?.params?.name === 'string' ? rpcBody.params.name.slice(0, 80) : null
+      const nowIso = new Date().toISOString()
+      const responseHadError =
+        webRes.status >= 400 ||
+        redactedResponse.includes('"isError":true') ||
+        redactedResponse.includes('"isError": true')
+
+      const existing = externalMcpSessions.get(sessionId)
+      if (existing) {
+        existing.agent = agentLabel
+        existing.tokenId = caller.tokenId ?? existing.tokenId
+        existing.tokenLabel = caller.label
+        existing.profileId = enforcedProfile.profileId
+        existing.clampedByToken = existing.clampedByToken || enforcedProfile.clampedByToken
+        existing.toolCount = registeredToolsCount
+        existing.estimatedSchemaTokens = estimatedTokens
+        existing.requestCount += 1
+        if (rpcMethod === 'tools/call') existing.toolCallCount += 1
+        if (responseHadError) existing.errorCount += 1
+        if (approvalTriggered) existing.approvalWaitCount += 1
+        existing.lastMethod = rpcMethod
+        if (rpcTool) existing.lastTool = rpcTool
+        existing.lastSeenAt = nowIso
+      } else {
+        if (externalMcpSessions.size >= 200) {
+          const oldestKey = externalMcpSessions.keys().next().value
+          if (oldestKey) externalMcpSessions.delete(oldestKey)
+        }
+        externalMcpSessions.set(sessionId, {
+          sessionId,
+          agent: agentLabel,
+          tokenId: caller.tokenId ?? null,
+          tokenLabel: caller.label,
+          profileId: enforcedProfile.profileId,
+          clampedByToken: enforcedProfile.clampedByToken,
+          toolCount: registeredToolsCount,
+          estimatedSchemaTokens: estimatedTokens,
+          requestCount: 1,
+          toolCallCount: rpcMethod === 'tools/call' ? 1 : 0,
+          errorCount: responseHadError ? 1 : 0,
+          approvalWaitCount: approvalTriggered ? 1 : 0,
+          lastMethod: rpcMethod,
+          lastTool: rpcTool,
+          firstSeenAt: nowIso,
+          lastSeenAt: nowIso,
+        })
+      }
+      if (rpcMethod === 'tools/call') {
+        hub.publish('mcp_session_activity', {
+          sessionId,
+          agent: agentLabel,
+          profileId: enforcedProfile.profileId,
+          tool: rpcTool,
+          clampedByToken: enforcedProfile.clampedByToken,
+        })
+      }
+
+      res.send(redactedResponse)
       await server.close().catch(() => undefined)
     } catch (error) {
       res.status(500).json({
@@ -470,6 +674,72 @@ export async function createMcpAioApp(
         error: { code: -32603, message: describeError(error) },
         id: null,
       })
+    }
+  })
+
+  app.get('/api/mcp/sessions', requireScope('traces:read'), (_req, res) => {
+    const now = Date.now()
+    const sessions = [...externalMcpSessions.values()].sort(
+      (a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt),
+    )
+    const activeLast5m = sessions.filter((s) => now - Date.parse(s.lastSeenAt) <= 5 * 60_000).length
+    sendRedactedJson(res, 200, {
+      sessions,
+      summary: {
+        totalSessions: sessions.length,
+        activeLast5m,
+        totalRequests: sessions.reduce((sum, s) => sum + s.requestCount, 0),
+        totalToolCalls: sessions.reduce((sum, s) => sum + s.toolCallCount, 0),
+        totalErrors: sessions.reduce((sum, s) => sum + s.errorCount, 0),
+        totalApprovalWaits: sessions.reduce((sum, s) => sum + s.approvalWaitCount, 0),
+        clampedSessions: sessions.filter((s) => s.clampedByToken).length,
+      },
+    })
+  })
+
+  app.get('/api/mcp/profiles', requireScope('traces:read'), async (req, res) => {
+    try {
+      const stdioEntry = resolve(__dirname, 'agent-env-mcp-server', 'src', 'index.ts')
+      const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
+      const mcpHttpBaseUrl = `${publicBaseUrl.replace(/\/+$/, '')}/mcp`
+
+      const extraBridgeToolCount = stores.bridge
+        .listCached()
+        .filter((srv) => srv.enabled && srv.exposeNativeTools)
+        .reduce((sum, srv) => sum + srv.tools.length, 0)
+
+      const profiles = MCP_CLIENT_PROFILES.map((profile) => {
+        const resolved = resolveMcpProfileSelection({
+          profile: profile.id,
+          extraBridgeToolCount,
+        })
+        const query = profile.id === 'full' ? '' : `?profile=${encodeURIComponent(profile.id)}`
+        return {
+          ...profile,
+          toolCount: resolved.toolCount,
+          estimatedSchemaTokensPerTurn: resolved.estimatedSchemaTokensPerTurn,
+          cursorCompatible: resolved.cursorCompatible,
+          includesNativeBridgeTools: profile.groups.includes('mcp_bridge') ? extraBridgeToolCount : 0,
+          httpUrl: `${mcpHttpBaseUrl}${query}`,
+          stdioSnippet: renderHostConfig('json', stdioEntry, { profile: profile.id }),
+        }
+      })
+
+      sendRedactedJson(res, 200, {
+        profiles,
+        toolGroups: TOOL_GROUPS.map((g) => ({
+          group: g.group,
+          count: g.tools.length,
+          tools: g.tools,
+        })),
+        extraBridgeToolCount,
+        cursorToolLimit: CURSOR_TOOL_LIMIT,
+        estimatedTokensPerToolSchema: ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
+        mcpHttpBaseUrl,
+        stdioEntryPath: stdioEntry,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
 
@@ -815,7 +1085,12 @@ export async function createMcpAioApp(
       closeServer = () => server.close()
       client = new Client({ name: 'catalog-reader', version: stores.config.version })
       await client.connect(clientTransport)
-      const [{ tools }, bridgeServers] = await Promise.all([client.listTools(), stores.bridge.list()])
+      const [{ tools }, bridgeServers, traceAnalysis] = await Promise.all([
+        client.listTools(),
+        stores.bridge.list(),
+        stores.traces.analyze({ limit: 1000 }),
+      ])
+      const statsByTool = new Map(traceAnalysis.tools.map((item) => [item.tool, item]))
       const policyMap = new Map<string, { action: string; riskLevel: string }>()
       for (const t of tools) {
         const evalRes = await stores.policies.evaluateToolCall(t.name, {})
@@ -823,14 +1098,27 @@ export async function createMcpAioApp(
       }
       sendRedactedJson(res, 200, {
         groups: TOOL_GROUPS,
-        tools: tools.map((t) => ({
-          name: t.name,
-          title: t.title ?? t.name,
-          description: t.description ?? '',
-          inputSchema: t.inputSchema,
-          annotations: t.annotations ?? null,
-          policy: policyMap.get(t.name) ?? { action: 'allow', riskLevel: 'low' },
-        })),
+        bridgeNativeToolsCount: tools.filter((t) => t.name.startsWith('bridge_')).length,
+        tools: tools.map((t) => {
+          const toolStat = statsByTool.get(t.name)
+          return {
+            name: t.name,
+            title: t.title ?? t.name,
+            description: t.description ?? '',
+            inputSchema: t.inputSchema,
+            annotations: t.annotations ?? null,
+            policy: policyMap.get(t.name) ?? { action: 'allow', riskLevel: 'low' },
+            isBridgedNative: t.name.startsWith('bridge_'),
+            stats: toolStat
+              ? {
+                  calls: toolStat.calls,
+                  errors: toolStat.errors,
+                  p50Ms: toolStat.p50Ms,
+                  averageTokens: toolStat.averageTokens,
+                }
+              : null,
+          }
+        }),
         bridgeServers,
       })
     } catch (error) {
@@ -838,6 +1126,96 @@ export async function createMcpAioApp(
     } finally {
       await client?.close().catch(() => undefined)
       await closeServer?.().catch(() => undefined)
+    }
+  })
+
+  // --- Live MCP Resources & Prompts Explorer ---
+  async function withInMemoryMcpClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+    let client: Client | null = null
+    let closeServer: (() => Promise<void>) | null = null
+    try {
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+      const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
+      await server.connect(serverTransport)
+      closeServer = () => server.close()
+      client = new Client({ name: 'operator-inspector', version: stores.config.version })
+      await client.connect(clientTransport)
+      return await fn(client)
+    } finally {
+      await client?.close().catch(() => undefined)
+      await closeServer?.().catch(() => undefined)
+    }
+  }
+
+  app.get('/api/mcp/resources', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const data = await withInMemoryMcpClient(async (client) => {
+        const [resList, tmplList] = await Promise.all([
+          client.listResources(),
+          client.listResourceTemplates().catch(() => ({ resourceTemplates: [] })),
+        ])
+        return {
+          resources: resList.resources ?? [],
+          resourceTemplates: tmplList.resourceTemplates ?? [],
+        }
+      })
+      sendRedactedJson(res, 200, data)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/mcp/resources/read', requireScope('traces:read'), async (req, res) => {
+    const schema = z.object({
+      uri: z
+        .string()
+        .min(1)
+        .max(500)
+        .refine((val) => val.startsWith('agentenv://'), 'Obsługiwane są wyłącznie zasoby agentenv://'),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowy URI zasobu MCP.' })
+      return
+    }
+    try {
+      const result = await withInMemoryMcpClient((client) => client.readResource({ uri: parsed.data.uri }))
+      sendRedactedJson(res, 200, { uri: parsed.data.uri, contents: result.contents ?? [] })
+    } catch (error) {
+      sendRedactedJson(res, 404, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/mcp/prompts', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const result = await withInMemoryMcpClient((client) => client.listPrompts())
+      sendRedactedJson(res, 200, { prompts: result.prompts ?? [] })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/mcp/prompts/get', requireScope('traces:read'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(1).max(120),
+      arguments: z.record(z.string(), z.string()).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'Podaj nazwę promptu MCP oraz opcjonalne argumenty tekstowe.' })
+      return
+    }
+    try {
+      const result = await withInMemoryMcpClient((client) =>
+        client.getPrompt({ name: parsed.data.name, arguments: parsed.data.arguments }),
+      )
+      sendRedactedJson(res, 200, {
+        name: parsed.data.name,
+        description: result.description ?? null,
+        messages: result.messages ?? [],
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
 
@@ -2178,13 +2556,25 @@ export async function createMcpAioApp(
   })
 
   // --- Access Tokens & Encrypted Secrets ---
-  app.get('/api/access', requireScope('memory:read'), async (_req, res) => {
+  app.get('/api/access', requireScope('memory:read'), async (req, res) => {
     const [tokens, secrets, apps] = await Promise.all([
       stores.tokens.list(),
       stores.secrets.list(),
       stores.apps.list(),
     ])
-    sendRedactedJson(res, 200, { tokens, secrets, scopes: SCOPES, apps })
+    const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
+    sendRedactedJson(res, 200, {
+      tokens,
+      secrets,
+      scopes: SCOPES,
+      apps,
+      mcpProfiles: MCP_CLIENT_PROFILES.map((p) => ({
+        id: p.id,
+        name: p.name,
+        groups: p.groups,
+      })),
+      mcpHttpBaseUrl: `${publicBaseUrl.replace(/\/+$/, '')}/mcp`,
+    })
   })
 
   app.post('/api/tokens', requireScope('admin'), async (req, res) => {
@@ -2192,6 +2582,9 @@ export async function createMcpAioApp(
       label: z.string().min(1).max(80),
       role: z.enum(['admin', 'agent']).default('agent'),
       scopes: z.array(z.enum(SCOPES)).optional(),
+      mcpProfile: z.enum(MCP_PROFILE_IDS).nullable().optional(),
+      mcpAllowedGroups: z.array(z.string().min(1).max(40)).max(32).nullable().optional(),
+      defaultSessionId: z.string().max(64).nullable().optional(),
       expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
     })
     const parsed = schema.safeParse(req.body)
@@ -2200,7 +2593,10 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const created = await stores.tokens.create(parsed.data)
+      const created = await stores.tokens.create({
+        ...parsed.data,
+        defaultSessionId: parsed.data.defaultSessionId?.trim() || null,
+      })
       // Plaintext token returned ONCE directly without redaction of the newly minted token string
       res.status(201).setHeader('Cache-Control', 'no-store').json({
         record: created.record,
@@ -2611,6 +3007,7 @@ export async function createMcpAioApp(
       authPrefix: z.string().max(40).optional(),
       envVarName: z.string().max(64).optional().nullable(),
       syncNow: z.boolean().default(true),
+      exposeNativeTools: z.boolean().default(false),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -2637,15 +3034,22 @@ export async function createMcpAioApp(
   })
 
   app.patch('/api/mcp-bridge/servers/:id', requireScope('admin'), async (req, res) => {
-    const schema = z.object({ enabled: z.boolean() })
+    const schema = z
+      .object({
+        enabled: z.boolean().optional(),
+        exposeNativeTools: z.boolean().optional(),
+      })
+      .refine((v) => v.enabled !== undefined || v.exposeNativeTools !== undefined, {
+        message: 'Podaj przynajmniej jedno pole: "enabled" lub "exposeNativeTools".',
+      })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
-      sendRedactedJson(res, 400, { error: 'Podaj pole boolean "enabled".' })
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Nieprawidłowa aktualizacja mostka MCP.' })
       return
     }
     try {
-      const serverRecord = await stores.bridge.toggle(req.params.id!, parsed.data.enabled)
-      hub.publish('mcp_bridge_updated', { action: 'toggled', serverId: serverRecord.id })
+      const serverRecord = await stores.bridge.updateOptions(req.params.id!, parsed.data)
+      hub.publish('mcp_bridge_updated', { action: 'updated', serverId: serverRecord.id })
       sendRedactedJson(res, 200, { server: serverRecord })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -3418,6 +3822,9 @@ export async function createMcpAioApp(
       providerId: z.string().max(80).nullable().optional(),
       model: z.string().max(160).nullable().optional(),
       allowedToolGroups: z.array(z.string().max(40)).max(25).optional(),
+      skillSlug: z.string().max(80).nullable().optional(),
+      maxSteps: z.number().int().min(1).max(30).optional(),
+      waitForCompletion: z.boolean().optional(),
       continueOnError: z.boolean().optional(),
     })
     const schema = z.object({
@@ -3494,20 +3901,7 @@ export async function createMcpAioApp(
         inference: stores.inference,
         timeoutMs: stores.config.inferenceTimeoutMs,
         invokeTool,
-        startAgentRun: async (input) => {
-          const started = await runner.startRun({
-            title: input.title,
-            prompt: input.prompt,
-            providerId: input.providerId ?? undefined,
-            model: input.model ?? undefined,
-            allowedToolGroups: input.allowedToolGroups,
-            maxSteps: 6,
-          })
-          return {
-            runId: started.run.id,
-            summary: `Uruchomiono proces agentowy ${started.run.id} (status: ${started.run.status}).`,
-          }
-        },
+        startAgentRun: startWorkflowAgentRun,
       })
       hub.publish('workflows_updated', { action: 'ran', workflowId: wf.id, runId: run.id, status: run.status })
       sendRedactedJson(res, 200, { run })

@@ -5,7 +5,9 @@ import type { Config } from './config.js'
 import { walk } from './lib/fsx.js'
 import type { HandoverStore } from './store/handovers.js'
 import type { MemoryStore } from './store/memory.js'
+import type { OrchestratorStore } from './store/orchestrator.js'
 import { renderPromptTemplate, type PromptStore } from './store/prompts.js'
+import type { ReflectionStore } from './store/reflections.js'
 import type { SecretStore } from './store/secrets.js'
 import type { SkillStore } from './store/skills.js'
 import type { TaskStore } from './store/tasks.js'
@@ -22,6 +24,10 @@ export function registerPrompts(
   tasks: TaskStore,
   secrets: SecretStore,
   promptStore?: PromptStore,
+  extra?: {
+    orchestrator?: OrchestratorStore
+    reflections?: ReflectionStore
+  },
 ): void {
   server.registerPrompt(
     'briefing',
@@ -156,4 +162,126 @@ export function registerPrompts(
       },
     )
   }
+
+  if (extra?.orchestrator) {
+    const orchestrator = extra.orchestrator
+    server.registerPrompt(
+      'orchestrator_briefing',
+      {
+        title: 'Multi-agent orchestrator coordination briefing',
+        description:
+          'Generate an authoritative coordination briefing with exclusive ownedPaths leases, read-only boundaries, active shared contracts, and handoff rules for a multi-agent project.',
+        argsSchema: z.object({
+          projectId: z.string().max(80).optional().describe('Target orchestrator project ID (defaults to latest active project)'),
+          agentId: z.string().max(80).optional().describe('Your workstream agentId to highlight owned paths and dependencies'),
+        }),
+      },
+      async (args) => {
+        const projects = await orchestrator.listProjects()
+        const project =
+          (args.projectId ? projects.find((p) => p.id === args.projectId) : null) ??
+          projects.find((p) => p.status === 'active') ??
+          projects[0]
+
+        if (!project) {
+          return {
+            messages: [
+              {
+                role: 'user',
+                content: {
+                  type: 'text',
+                  text: '# Orchestrator Briefing\n\nBrak aktywnych projektów orkiestracji. Utwórz projekt w panelu Orkiestrator Projektów lub sprawdź zasób `agentenv://orchestrator/projects`.',
+                },
+              },
+            ],
+          }
+        }
+
+        const myStream = args.agentId ? project.workstreams.find((w) => w.agentId === args.agentId) : null
+        const lines = [
+          `# Orchestrator Briefing: ${project.name} (${project.id})`,
+          `Status: ${project.status} · Exclusive Leases: ${project.autoEnforceLeases ? 'ENFORCED' : 'advisory'}`,
+          `Goal: ${project.goal}`,
+          '',
+          '## Workstreams & Path Leases',
+          ...project.workstreams.map((w) => {
+            const marker = myStream && w.id === myStream.id ? ' [YOU]' : ''
+            return `- **${w.agentName}** (\`${w.agentId}\`${marker}, status: ${w.status}): ownedPaths=[${w.ownedPaths.join(', ') || 'none'}], readOnly=[${w.readOnlyPaths.join(', ') || 'none'}] — ${w.goal}`
+          }),
+          '',
+          '## Shared Contracts',
+          ...(project.contracts.length > 0
+            ? project.contracts.map(
+                (c) =>
+                  `- **${c.name}** (memory: \`${c.memoryKey ?? 'n/a'}\`, owner: ${c.ownerAgentId}, v${c.version}): ${c.summary}`,
+              )
+            : ['- Brak opublikowanych kontraktów. Użyj `orchestrator_publish_contract` przed zmianą współdzielonych interfejsów.']),
+          '',
+          '## Coordination Rules',
+          '1. Wywołaj `orchestrator_sync` przed rozpoczęciem edycji, aby powiązać bieżącą sesję ze strumieniem prac.',
+          '2. Zapisuj wyłącznie w swoich ścieżkach `ownedPaths` — zapis w cudzej ścieżce zostanie odrzucony przez strażnika runtime.',
+          '3. Publikuj kontrakty API/typów przez `orchestrator_publish_contract` i przekazuj gotowe moduły przez `orchestrator_handoff`.',
+          '4. Zapisuj kamienie milowe przez `orchestrator_checkpoint_workstream`.',
+        ]
+        return {
+          messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],
+        }
+      },
+    )
+  }
+
+  server.registerPrompt(
+    'post_mortem',
+    {
+      title: 'Evidence-based session post-mortem & skill evolution prompt',
+      description:
+        'Assemble recent execution trace errors, latency hotspots, and prior reflections to guide a root-cause post-mortem and concrete SKILL.md improvement.',
+      argsSchema: z.object({
+        sessionId: z.string().max(80).optional().describe('Optional sessionId to focus trace analysis on'),
+      }),
+    },
+    async (args) => {
+      const sessionId = args.sessionId?.trim() || undefined
+      const [events, handoverList, recentReflections] = await Promise.all([
+        traces.read({ sessionId, limit: 200 }),
+        handovers.list(50),
+        extra?.reflections ? extra.reflections.list(sessionId) : Promise.resolve([]),
+      ])
+      const analysis = await traces.analyze(
+        { sessionId, limit: 500 },
+        new Set(handoverList.map((h) => h.sessionId)),
+      )
+      const errorEvents = events.filter((ev) => ev.status === 'error').slice(-10)
+      const lines = [
+        `# Session Post-Mortem${sessionId ? ` (${sessionId})` : ' (Global)'}`,
+        '',
+        '## Trace Telemetry',
+        `- Events analyzed: ${analysis.totals.events} · Calls: ${analysis.totals.calls}`,
+        `- Errors: ${analysis.totals.errors} (errorRate: ${(analysis.totals.errorRate * 100).toFixed(1)}%) · Total tokens: ${analysis.totals.tokens}`,
+        '',
+        '## Recent Error Events',
+        ...(errorEvents.length > 0
+          ? errorEvents.map(
+              (ev) =>
+                `- [${ev.ts}] session=\`${ev.sessionId}\` tool=\`${ev.tool ?? ev.kind}\` (${ev.durationMs}ms): ${(ev.error ?? 'unknown error').slice(0, 180)}`,
+            )
+          : ['- Brak zarejestrowanych błędów w analizowanym zakresie.']),
+        '',
+        '## Recent Reflections',
+        ...(recentReflections.length > 0
+          ? recentReflections
+              .slice(0, 5)
+              .map((r) => `- **${r.title}** (${r.severity} / ${r.verificationStatus}): ${r.rootCauseHypothesis.slice(0, 160)}`)
+          : ['- Brak wcześniejszych refleksji.']),
+        '',
+        '## Post-Mortem Checklist',
+        '1. Zidentyfikuj główną przyczynę (root cause) powtarzających się błędów lub pętli ponowień z podaniem konkretnych ID śladów.',
+        '2. Zapisz raport refleksji narzędziem `reflection_propose` z dowodami ze śladów.',
+        '3. Jeśli problem dotyczy procedury, zaktualizuj odpowiedni `SKILL.md` narzędziem `skill_create` (nowa wersja) i utrwal wniosek w `memory_set`.',
+      ]
+      return {
+        messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],
+      }
+    },
+  )
 }

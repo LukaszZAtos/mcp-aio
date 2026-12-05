@@ -49,6 +49,7 @@ export interface RealtimeEvent {
     | 'orchestrator_updated'
     | 'dojo_schedule_updated'
     | 'interaction_log_updated'
+    | 'mcp_session_activity'
     | 'heartbeat'
   ts: string
   payload: Record<string, unknown>

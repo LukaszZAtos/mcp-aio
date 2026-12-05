@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/server'
+import { z } from 'zod'
 
 import { AppsManager } from './apps/manager.js'
 import { InteractiveBrowserManager } from './browser/cdp.js'
@@ -15,7 +16,7 @@ import { registerResources } from './resources.js'
 import { ProcessManager } from './runtime/processes.js'
 import { AppStore } from './store/apps.js'
 import { AutomationStore } from './store/automations.js'
-import { McpBridgeService } from './store/bridge.js'
+import { bridgedNativeToolName, buildBridgedToolZodSchema, McpBridgeService } from './store/bridge.js'
 import { CloudflarePagesStore } from './store/cloudflare.js'
 import { CollaborationStore } from './store/collaborations.js'
 import { DojoScheduleStore } from './store/dojo-scheduler.js'
@@ -61,7 +62,7 @@ import { registerRagTools } from './tools/rag.js'
 import { registerSandboxTools } from './tools/sandbox.js'
 import { registerSecretTools } from './tools/secrets.js'
 import { registerSkillTools } from './tools/skills.js'
-import { registerSourceTools } from './tools/sources.js'
+import { registerSourceTools, type RegisteredToolCatalogEntry } from './tools/sources.js'
 import { registerSqliteTools } from './tools/sqlite.js'
 import { registerTaskTools } from './tools/tasks.js'
 import { newSessionId, registerTraceTools } from './tools/telemetry.js'
@@ -106,6 +107,16 @@ export interface UnifiedStores {
   interactionLogs: InteractionLogStore
   dojoScheduler: DojoScheduleStore
   dojoTriggerHook?: (taskId: string, source: 'mcp_tool') => Promise<unknown>
+  agentRunHook?: (input: {
+    title: string
+    prompt: string
+    providerId?: string | null
+    model?: string | null
+    allowedToolGroups?: string[]
+    skillSlug?: string | null
+    maxSteps?: number
+    waitForCompletion?: boolean
+  }) => Promise<{ runId: string; summary: string; finalOutput?: string; status: string }>
 }
 
 export async function prepareAgentHome(cfg: Config = config): Promise<void> {
@@ -236,6 +247,18 @@ interface PatchableMcpServer {
   registerTool: (name: string, toolConfig: unknown, handler: (...callArgs: unknown[]) => unknown) => unknown
 }
 
+function toSafeJsonSchema(schema: unknown): Record<string, unknown> | undefined {
+  if (!schema || typeof schema !== 'object') return undefined
+  if ('_zod' in schema || '_def' in schema) {
+    try {
+      return z.toJSONSchema(schema as z.ZodTypeAny, { unrepresentable: 'any' }) as Record<string, unknown>
+    } catch {
+      return undefined
+    }
+  }
+  return schema as Record<string, unknown>
+}
+
 function installPolicyGuardAndFilter(
   server: McpServer,
   stores: UnifiedStores,
@@ -247,6 +270,7 @@ function installPolicyGuardAndFilter(
     allowedGroups?: string[]
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
     handlerRegistry?: Map<string, (...callArgs: unknown[]) => unknown>
+    catalogRegistry?: RegisteredToolCatalogEntry[]
   },
 ): void {
   const allowedTools = options.allowedGroups
@@ -254,14 +278,27 @@ function installPolicyGuardAndFilter(
         TOOL_GROUPS.filter((g) => options.allowedGroups!.includes(g.group)).flatMap((g) => g.tools),
       )
     : null
+  const allowNativeBridge = !options.allowedGroups || options.allowedGroups.includes('mcp_bridge')
 
   const target = server as unknown as PatchableMcpServer
   const original = target.registerTool.bind(server)
 
   target.registerTool = (name, toolConfig, handler) => {
-    if (allowedTools && !allowedTools.has(name)) {
+    const isNativeBridgeTool = name.startsWith('bridge_')
+    if (allowedTools && !allowedTools.has(name) && !(isNativeBridgeTool && allowNativeBridge)) {
       return undefined
     }
+
+    if (options.catalogRegistry && toolConfig && typeof toolConfig === 'object') {
+      const cfg = toolConfig as { title?: string; description?: string; inputSchema?: unknown }
+      options.catalogRegistry.push({
+        name,
+        title: typeof cfg.title === 'string' ? cfg.title : name,
+        description: typeof cfg.description === 'string' ? cfg.description : '',
+        inputSchema: toSafeJsonSchema(cfg.inputSchema),
+      })
+    }
+
     const isWorkspaceWriteTool = name === 'fs_write' || name === 'fs_edit' || name === 'fs_delete'
     if (!options.enforcePolicyGates && !isWorkspaceWriteTool) {
       options.handlerRegistry?.set(name, handler)
@@ -337,7 +374,7 @@ export function buildMcpServerInstance(
     allowedGroups?: string[]
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
   },
-): { server: McpServer; sessionId: string; agent: string } {
+): { server: McpServer; sessionId: string; agent: string; registeredToolsCount: number; registeredTools: string[] } {
   const sessionId = options?.sessionId ?? newSessionId()
   const agent = options?.agent ?? stores.config.agentLabel
   const enforcePolicyGates = options?.enforcePolicyGates ?? false
@@ -348,6 +385,7 @@ export function buildMcpServerInstance(
   )
 
   const handlerRegistry = new Map<string, (...callArgs: unknown[]) => unknown>()
+  const catalogRegistry: RegisteredToolCatalogEntry[] = []
 
   installToolTracing(server, stores.traces, sessionId, agent, stores.secrets)
   installPolicyGuardAndFilter(server, stores, {
@@ -358,6 +396,7 @@ export function buildMcpServerInstance(
     allowedGroups: options?.allowedGroups,
     onApprovalRequired: options?.onApprovalRequired,
     handlerRegistry,
+    catalogRegistry,
   })
 
   const invokeLocalTool = async (
@@ -379,7 +418,10 @@ export function buildMcpServerInstance(
   const context = { sessionId, agent }
   registerMemoryTools(server, stores.memory, stores.config, context)
   registerSkillTools(server, stores.skills, stores.config, context)
-  registerSourceTools(server, stores.sources, stores.skills, stores.config, context)
+  registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
+    bridge: stores.bridge,
+    getToolCatalog: () => catalogRegistry,
+  })
   registerTaskTools(server, stores.tasks, stores.traces, context)
   registerSecretTools(server, stores.secrets, stores.traces, context)
   registerHttpTools(server, stores.secrets, stores.config)
@@ -388,9 +430,54 @@ export function buildMcpServerInstance(
   registerGitTools(server, stores.git, context)
   registerSqliteTools(server, stores.sqlite)
   registerBridgeTools(server, stores.bridge)
+  // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled
+  const mountedBridgeNames = new Set<string>(handlerRegistry.keys())
+  for (const srv of stores.bridge.listCached()) {
+    if (!srv.enabled || !srv.exposeNativeTools) continue
+    for (const bt of srv.tools) {
+      let localName = bridgedNativeToolName(srv.name, srv.id, bt.name)
+      if (mountedBridgeNames.has(localName)) {
+        let suffix = 2
+        while (mountedBridgeNames.has(`${localName.slice(0, 58)}_${suffix}`)) {
+          suffix += 1
+        }
+        localName = `${localName.slice(0, 58)}_${suffix}`
+      }
+      mountedBridgeNames.add(localName)
+      server.registerTool(
+        localName,
+        {
+          title: `[${srv.name}] ${bt.name}`,
+          description: `[External MCP: ${srv.name} -> ${bt.name}] ${bt.description || 'Bridged external MCP tool'}. Protected by Approval Gate.`,
+          inputSchema: buildBridgedToolZodSchema(bt.inputSchema),
+          annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+        },
+        async (rawArgs) => {
+          try {
+            const safeArgs = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? (rawArgs as Record<string, unknown>) : {}
+            const outcome = await stores.bridge.callTool(srv.id, bt.name, safeArgs)
+            return {
+              isError: outcome.isError,
+              content: [{ type: 'text' as const, text: outcome.text || JSON.stringify(outcome.content, null, 2) }],
+            }
+          } catch (error) {
+            return fail(error instanceof Error ? error.message : String(error))
+          }
+        },
+      )
+    }
+  }
   registerInferenceTools(server, stores.inference, stores.config)
   registerRagTools(server, stores.rag)
-  registerWorkflowTools(server, stores.workflows, stores.inference, stores.config.inferenceTimeoutMs, invokeLocalTool, context)
+  registerWorkflowTools(
+    server,
+    stores.workflows,
+    stores.inference,
+    stores.config.inferenceTimeoutMs,
+    invokeLocalTool,
+    context,
+    stores.agentRunHook,
+  )
   registerPromptTools(server, stores.prompts, context)
   registerProcessTools(server, stores.processes)
   registerAutomationTools(server, stores.automations, context)
@@ -445,6 +532,10 @@ export function buildMcpServerInstance(
     workflows: stores.workflows,
     inference: stores.inference,
     prompts: stores.prompts,
+    tasks: stores.tasks,
+    handovers: stores.handovers,
+    orchestrator: stores.orchestrator,
+    policies: stores.policies,
   })
   registerPrompts(
     server,
@@ -456,7 +547,17 @@ export function buildMcpServerInstance(
     stores.tasks,
     stores.secrets,
     stores.prompts,
+    {
+      orchestrator: stores.orchestrator,
+      reflections: stores.reflections,
+    },
   )
 
-  return { server, sessionId, agent }
+  return {
+    server,
+    sessionId,
+    agent,
+    registeredToolsCount: catalogRegistry.length,
+    registeredTools: catalogRegistry.map((entry) => entry.name),
+  }
 }

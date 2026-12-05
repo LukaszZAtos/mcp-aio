@@ -27,6 +27,7 @@ import type {
   InferenceProvidersResponse,
   InferenceProviderView,
   NavSection,
+  OptimizePromptResult,
   SkillMeta,
   SkillVersionRecord,
   TraceEvent,
@@ -115,6 +116,14 @@ export function DojoRunsView({
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
   const [draftBannerLabel, setDraftBannerLabel] = useState<string | null>(null)
   const [activeSourceForkId, setActiveSourceForkId] = useState<string | null>(null)
+  const [optimizingPrompt, setOptimizingPrompt] = useState(false)
+  const [inlineOptimization, setInlineOptimization] = useState<{
+    result: OptimizePromptResult
+    previousPrompt: string
+    previousGroups: string[]
+    previousMaxSteps: number
+    previousSkill: string
+  } | null>(null)
 
   // Direct MCP Tool Tester state
   const [benchTool, setBenchTool] = useState('env_overview')
@@ -275,6 +284,81 @@ export function DojoRunsView({
         (s.argsSummary ?? '').toLowerCase().includes(q),
     )
   }, [selectedDetail?.run.steps, stepSearch])
+
+  const schemaOverhead = useMemo(() => {
+    const selectedToolsCount = toolGroups
+      .filter((g) => selectedGroups.includes(g.group))
+      .reduce((acc, g) => acc + g.tools.length, 0)
+    const estimatedTokensPerTurn = selectedToolsCount * 65
+    return {
+      selectedToolsCount,
+      estimatedTokensPerTurn,
+      isHigh: estimatedTokensPerTurn > 4500,
+    }
+  }, [toolGroups, selectedGroups])
+
+  function applyGroupPreset(targetGroups: string[]) {
+    const available = new Set(toolGroups.map((g) => g.group))
+    const filtered = available.size > 0 ? targetGroups.filter((g) => available.has(g)) : targetGroups
+    setSelectedGroups(filtered.length > 0 ? filtered : targetGroups)
+  }
+
+  async function handleOptimizeDraftPrompt() {
+    setActionError(null)
+    setActionSuccess(null)
+    if (!prompt.trim()) {
+      setActionError('Wprowadź najpierw treść polecenia zadania, aby zoptymalizować prompt.')
+      return
+    }
+    setOptimizingPrompt(true)
+    const prevSnapshot = {
+      previousPrompt: prompt,
+      previousGroups: selectedGroups,
+      previousMaxSteps: maxSteps,
+      previousSkill: chosenSkill,
+    }
+    try {
+      const res = await apiRequest<OptimizePromptResult>('/api/traces/prompt-optimizer/optimize', {
+        method: 'POST',
+        body: {
+          prompt: prompt.trim(),
+          skillSlug: chosenSkill || null,
+          allowedToolGroups: selectedGroups.length > 0 ? selectedGroups : undefined,
+          maxSteps,
+          includeMemoryHints: true,
+        },
+      })
+      setPrompt(res.optimization.optimizedPrompt)
+      if (res.optimization.recommendedToolGroups.length > 0) {
+        setSelectedGroups(res.optimization.recommendedToolGroups)
+      }
+      setMaxSteps(Math.min(20, Math.max(1, res.optimization.recommendedMaxSteps)))
+      if (res.matchedSkill?.slug) {
+        setChosenSkill(res.matchedSkill.slug)
+        setChosenVersion('latest')
+      }
+      setInlineOptimization({
+        result: res,
+        ...prevSnapshot,
+      })
+      setActionSuccess(
+        `Zoptymalizowano prompt ze śladów: szacowana redukcja tokenów -${res.optimization.tokenSavingsPct}%, kroków: ${res.optimization.originalMaxSteps} → ${res.optimization.recommendedMaxSteps}.`,
+      )
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Nie udało się zoptymalizować promptu na podstawie śladów.')
+    } finally {
+      setOptimizingPrompt(false)
+    }
+  }
+
+  function handleRevertInlineOptimization() {
+    if (!inlineOptimization) return
+    setPrompt(inlineOptimization.previousPrompt)
+    setSelectedGroups(inlineOptimization.previousGroups)
+    setMaxSteps(inlineOptimization.previousMaxSteps)
+    setChosenSkill(inlineOptimization.previousSkill)
+    setInlineOptimization(null)
+  }
 
   async function handleStartRun(e: FormEvent) {
     e.preventDefault()
@@ -748,16 +832,64 @@ export function DojoRunsView({
               </div>
 
               <div>
-                <label htmlFor="run-prompt" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Polecenie wejściowe zadania
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label htmlFor="run-prompt" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Polecenie wejściowe zadania
+                  </label>
+                  <button
+                    type="button"
+                    disabled={optimizingPrompt || !prompt.trim()}
+                    onClick={() => void handleOptimizeDraftPrompt()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/30 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {optimizingPrompt ? 'Analizowanie śladów…' : 'Optymalizuj prompt i grupy ze śladów'}
+                  </button>
+                </div>
                 <textarea
                   id="run-prompt"
-                  rows={3}
+                  rows={inlineOptimization ? 6 : 3}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
                 />
+                {inlineOptimization && (
+                  <div className="mt-2 p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-medium text-slate-800 dark:text-slate-200">
+                        Zastosowano dyrektywy Trace Auto-Optimizer ({inlineOptimization.result.appliedDirectives.length})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleRevertInlineOptimization}
+                        className="text-[11px] text-slate-600 dark:text-slate-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        Cofnij do oryginału
+                      </button>
+                    </div>
+                    <p className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
+                      Tokeny: {inlineOptimization.result.optimization.estimatedTokensBefore.toLocaleString('pl-PL')} →{' '}
+                      {inlineOptimization.result.optimization.estimatedTokensAfter.toLocaleString('pl-PL')} (
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        -{inlineOptimization.result.optimization.tokenSavingsPct}%
+                      </span>
+                      ) · Czas: {inlineOptimization.result.optimization.estimatedDurationMsBefore} →{' '}
+                      {inlineOptimization.result.optimization.estimatedDurationMsAfter} ms (
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        -{inlineOptimization.result.optimization.speedupPct}%
+                      </span>
+                      ) · Kotwice pamięci: {inlineOptimization.result.matchedMemories.length}
+                      {inlineOptimization.result.matchedSkill
+                        ? ` · Skill: ${inlineOptimization.result.matchedSkill.slug} (${inlineOptimization.result.matchedSkill.similarityPct}%)`
+                        : ''}
+                    </p>
+                    {inlineOptimization.result.matchedMemories.length > 0 && (
+                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                        Wstrzyknięte klucze: {inlineOptimization.result.matchedMemories.map((m) => m.key).join(', ')}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
@@ -808,10 +940,52 @@ export function DojoRunsView({
                 </div>
               </div>
 
-              <div>
-                <p className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  Dozwolone grupy narzędzi MCP w tym uruchomieniu:
-                </p>
+              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Dozwolone grupy narzędzi MCP w tym uruchomieniu
+                    </p>
+                    <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      Aktywne grupy: {selectedGroups.length} · Narzędzia: {schemaOverhead.selectedToolsCount} · Szacowany narzut schematu:{' '}
+                      <span
+                        className={
+                          schemaOverhead.isHigh
+                            ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                            : 'text-slate-700 dark:text-slate-300'
+                        }
+                      >
+                        ~{schemaOverhead.estimatedTokensPerTurn.toLocaleString('pl-PL')} tok/turę
+                        {schemaOverhead.isHigh ? ' (wysoki narzut — rozważ zawężenie grup)' : ''}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => applyGroupPreset(['memory', 'skills', 'evolution'])}
+                      className="px-2.5 py-1 text-[11px] rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Minimalny (3 grupy)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyGroupPreset(['environment', 'files', 'memory', 'skills', 'sandbox', 'git'])}
+                      className="px-2.5 py-1 text-[11px] rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Audyt + Sandbox + Git
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyGroupPreset(['memory', 'skills', 'orchestrator', 'graph', 'tasks', 'handovers'])
+                      }
+                      className="px-2.5 py-1 text-[11px] rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Orkiestracja
+                    </button>
+                  </div>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {toolGroups.map((g) => {
                     const checked = selectedGroups.includes(g.group)
@@ -820,7 +994,7 @@ export function DojoRunsView({
                         key={g.group}
                         type="button"
                         onClick={() => toggleGroup(g.group)}
-                        className={`px-2.5 py-1 text-xs font-mono rounded-md border transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded-md border transition-colors cursor-pointer ${
                           checked
                             ? 'bg-blue-600/15 border-blue-500 text-blue-700 dark:text-blue-300'
                             : 'bg-slate-50 dark:bg-[#0B0F17] border-slate-300 dark:border-slate-700 text-slate-500'

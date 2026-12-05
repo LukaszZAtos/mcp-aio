@@ -34,7 +34,10 @@ export async function executeWorkflowDefinition(params: {
     providerId?: string | null
     model?: string | null
     allowedToolGroups?: string[]
-  }) => Promise<{ runId: string; summary: string }>
+    skillSlug?: string | null
+    maxSteps?: number
+    waitForCompletion?: boolean
+  }) => Promise<{ runId: string; summary: string; finalOutput?: string; status: string }>
 }): Promise<WorkflowRunRecord> {
   const startedAt = new Date().toISOString()
   const startedMs = Date.now()
@@ -131,21 +134,27 @@ export async function executeWorkflowDefinition(params: {
           providerId: step.providerId ?? null,
           model: step.model ?? null,
           allowedToolGroups: step.allowedToolGroups,
+          skillSlug: step.skillSlug ?? null,
+          maxSteps: step.maxSteps ?? undefined,
+          waitForCompletion: step.waitForCompletion !== false,
         })
+        const isErr = started.status === 'failed' || started.status === 'timed_out' || started.status === 'cancelled'
+        const outputVal = started.finalOutput || started.summary
         const outcome: WorkflowStepOutcome = {
           stepId: step.id,
           title: step.title,
           kind: step.kind,
-          status: 'ok',
-          output: started.summary,
-          error: null,
+          status: isErr ? 'error' : 'ok',
+          output: outputVal.slice(0, 16_000),
+          error: isErr ? outputVal.slice(0, 600) : null,
           durationMs: Date.now() - stepStart,
           runId: started.runId,
           providerId: step.providerId ?? null,
           model: step.model ?? null,
         }
         stepResults.push(outcome)
-        stepContext[step.id] = { output: started.summary, status: 'ok' }
+        stepContext[step.id] = { output: outputVal, status: outcome.status }
+        if (isErr && !step.continueOnError) failed = true
       }
     } catch (err) {
       const msg = describeError(err)
@@ -190,6 +199,9 @@ const stepSchema = z.object({
   providerId: z.string().max(80).optional(),
   model: z.string().max(160).optional(),
   allowedToolGroups: z.array(z.string().max(40)).max(25).optional(),
+  skillSlug: z.string().max(80).optional(),
+  maxSteps: z.number().int().min(1).max(30).optional(),
+  waitForCompletion: z.boolean().optional(),
   continueOnError: z.boolean().optional(),
 })
 
@@ -200,6 +212,16 @@ export function registerWorkflowTools(
   timeoutMs: number,
   invokeTool: WorkflowToolInvoker,
   context: { agent: string },
+  startAgentRun?: (input: {
+    title: string
+    prompt: string
+    providerId?: string | null
+    model?: string | null
+    allowedToolGroups?: string[]
+    skillSlug?: string | null
+    maxSteps?: number
+    waitForCompletion?: boolean
+  }) => Promise<{ runId: string; summary: string; finalOutput?: string; status: string }>,
 ): void {
   server.registerTool(
     'workflow_list',
@@ -295,6 +317,7 @@ export function registerWorkflowTools(
           inference,
           timeoutMs,
           invokeTool,
+          startAgentRun,
         })
         return okJson(outcome)
       } catch (err) {

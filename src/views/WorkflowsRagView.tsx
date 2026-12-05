@@ -1,6 +1,7 @@
 import {
   BookOpen,
   FolderSearch,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -18,6 +19,7 @@ import type {
   RagCollectionSummary,
   RagDocumentRecord,
   RagSearchHit,
+  SkillMeta,
   WorkflowDefinition,
   WorkflowRunRecord,
   WorkflowStepDefinition,
@@ -38,7 +40,18 @@ interface StepDraft {
   prompt: string
   providerId: string
   model: string
+  skillSlug: string
+  allowedToolGroups: string[]
+  maxSteps: number
+  waitForCompletion: boolean
   continueOnError: boolean
+}
+
+interface CatalogToolOption {
+  name: string
+  title: string
+  group?: string
+  isBridgedNative?: boolean
 }
 
 function emptyStep(idx: number): StepDraft {
@@ -51,29 +64,16 @@ function emptyStep(idx: number): StepDraft {
     prompt: '',
     providerId: '',
     model: '',
+    skillSlug: '',
+    allowedToolGroups: ['environment', 'files', 'memory', 'skills'],
+    maxSteps: 6,
+    waitForCompletion: true,
     continueOnError: false,
   }
 }
 
-export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagViewProps) {
-  const [subTab, setSubTab] = useState<'workflows' | 'rag'>('workflows')
-  const [error, setError] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<string | null>(null)
-
-  // Workflows state
-  const [workflows, setWorkflows] = useState<WorkflowDefinition[]>([])
-  const [runs, setRuns] = useState<WorkflowRunRecord[]>([])
-  const [providers, setProviders] = useState<InferenceProviderView[]>([])
-  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null)
-  const [runInputsRaw, setRunInputsRaw] = useState('{\n  "focus": "przegląd stanu repozytorium"\n}')
-  const [runningWorkflowId, setRunningWorkflowId] = useState<string | null>(null)
-  const [selectedRun, setSelectedRun] = useState<WorkflowRunRecord | null>(null)
-
-  // Workflow builder state
-  const [showBuilder, setShowBuilder] = useState(false)
-  const [wfName, setWfName] = useState('')
-  const [wfDesc, setWfDesc] = useState('')
-  const [wfSteps, setWfSteps] = useState<StepDraft[]>([
+function defaultStarterSteps(): StepDraft[] {
+  return [
     {
       id: 'search_code',
       title: 'Przeszukaj bazę RAG',
@@ -83,6 +83,10 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       prompt: '',
       providerId: '',
       model: '',
+      skillSlug: '',
+      allowedToolGroups: [],
+      maxSteps: 6,
+      waitForCompletion: true,
       continueOnError: false,
     },
     {
@@ -94,9 +98,38 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       prompt: 'Podsumuj najważniejsze informacje dla tematu "{{inputs.topic}}" na podstawie kontekstu:\n\n{{steps.search_code.output}}',
       providerId: '',
       model: '',
+      skillSlug: '',
+      allowedToolGroups: [],
+      maxSteps: 6,
+      waitForCompletion: true,
       continueOnError: false,
     },
-  ])
+  ]
+}
+
+export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagViewProps) {
+  const [subTab, setSubTab] = useState<'workflows' | 'rag'>('workflows')
+  const [error, setError] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<string | null>(null)
+
+  // Workflows state
+  const [workflows, setWorkflows] = useState<WorkflowDefinition[]>([])
+  const [runs, setRuns] = useState<WorkflowRunRecord[]>([])
+  const [providers, setProviders] = useState<InferenceProviderView[]>([])
+  const [skills, setSkills] = useState<SkillMeta[]>([])
+  const [toolGroups, setToolGroups] = useState<Array<{ group: string; tools: string[] }>>([])
+  const [catalogTools, setCatalogTools] = useState<CatalogToolOption[]>([])
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null)
+  const [runInputsRaw, setRunInputsRaw] = useState('{\n  "focus": "przegląd stanu repozytorium"\n}')
+  const [runningWorkflowId, setRunningWorkflowId] = useState<string | null>(null)
+  const [selectedRun, setSelectedRun] = useState<WorkflowRunRecord | null>(null)
+
+  // Workflow builder state
+  const [showBuilder, setShowBuilder] = useState(false)
+  const [editingWorkflowId, setEditingWorkflowId] = useState<string | null>(null)
+  const [wfName, setWfName] = useState('')
+  const [wfDesc, setWfDesc] = useState('')
+  const [wfSteps, setWfSteps] = useState<StepDraft[]>(() => defaultStarterSteps())
   const [savingWorkflow, setSavingWorkflow] = useState(false)
 
   // RAG state
@@ -120,10 +153,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
 
   const loadAll = useCallback(async () => {
     try {
-      const [wfRes, ragRes, infRes] = await Promise.all([
+      const [wfRes, ragRes, infRes, skillsRes, catRes] = await Promise.all([
         apiRequest<{ workflows: WorkflowDefinition[]; runs: WorkflowRunRecord[] }>('/api/workflows'),
         apiRequest<{ collections: RagCollectionSummary[]; documents: RagDocumentRecord[]; totalChunks: number }>('/api/rag'),
         apiRequest<InferenceProvidersResponse>('/api/inference/providers').catch(() => null),
+        apiRequest<{ skills: SkillMeta[] }>('/api/skills').catch(() => null),
+        apiRequest<{ groups: Array<{ group: string; tools: string[] }>; tools: CatalogToolOption[] }>('/api/tools/catalog').catch(
+          () => null,
+        ),
       ])
       setWorkflows(wfRes.workflows)
       setRuns(wfRes.runs)
@@ -133,6 +170,11 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       setDocuments(ragRes.documents)
       setTotalChunks(ragRes.totalChunks)
       if (infRes) setProviders(infRes.providers.filter((p) => p.enabled))
+      if (skillsRes) setSkills(skillsRes.skills)
+      if (catRes) {
+        setToolGroups(catRes.groups)
+        setCatalogTools(catRes.tools)
+      }
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się pobrać danych Workflows i RAG.')
@@ -142,6 +184,55 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
   useEffect(() => {
     void loadAll()
   }, [loadAll, refreshSignal])
+
+  function openNewBuilder() {
+    setEditingWorkflowId(null)
+    setWfName('')
+    setWfDesc('')
+    setWfSteps(defaultStarterSteps())
+    setShowBuilder(true)
+    setError(null)
+  }
+
+  function openEditBuilder(wf: WorkflowDefinition) {
+    setEditingWorkflowId(wf.id)
+    setWfName(wf.name)
+    setWfDesc(wf.description)
+    setWfSteps(
+      wf.steps.map((st) => ({
+        id: st.id,
+        title: st.title,
+        kind: st.kind,
+        toolName: st.toolName ?? '',
+        toolArgsJson: JSON.stringify(st.toolArgs ?? {}, null, 0),
+        prompt: st.prompt ?? '',
+        providerId: st.providerId ?? '',
+        model: st.model ?? '',
+        skillSlug: st.skillSlug ?? '',
+        allowedToolGroups: Array.isArray(st.allowedToolGroups) ? st.allowedToolGroups : [],
+        maxSteps: st.maxSteps ?? 6,
+        waitForCompletion: st.waitForCompletion !== false,
+        continueOnError: Boolean(st.continueOnError),
+      })),
+    )
+    setShowBuilder(true)
+    setError(null)
+  }
+
+  function toggleStepGroup(stepIdx: number, group: string) {
+    setWfSteps((prev) =>
+      prev.map((step, idx) => {
+        if (idx !== stepIdx) return step
+        const exists = step.allowedToolGroups.includes(group)
+        return {
+          ...step,
+          allowedToolGroups: exists
+            ? step.allowedToolGroups.filter((g) => g !== group)
+            : [...step.allowedToolGroups, group],
+        }
+      }),
+    )
+  }
 
   async function handleRunWorkflow(workflowId: string) {
     setError(null)
@@ -204,6 +295,11 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
         prompt: s.kind !== 'mcp_tool' ? s.prompt.trim() : null,
         providerId: s.providerId || null,
         model: s.model.trim() || null,
+        skillSlug: s.kind === 'agent_run' && s.skillSlug ? s.skillSlug : null,
+        allowedToolGroups:
+          s.kind === 'agent_run' && s.allowedToolGroups.length > 0 ? s.allowedToolGroups : undefined,
+        maxSteps: s.kind === 'agent_run' ? Math.min(30, Math.max(1, s.maxSteps || 6)) : undefined,
+        waitForCompletion: s.kind === 'agent_run' ? s.waitForCompletion : undefined,
         continueOnError: s.continueOnError,
       })
     }
@@ -213,6 +309,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       const res = await apiRequest<{ workflow: WorkflowDefinition }>('/api/workflows', {
         method: 'POST',
         body: {
+          ...(editingWorkflowId ? { id: editingWorkflowId } : {}),
           name: wfName.trim(),
           description: wfDesc.trim(),
           steps: builtSteps,
@@ -220,9 +317,13 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       })
       setSelectedWorkflowId(res.workflow.id)
       setShowBuilder(false)
+      const wasEdit = Boolean(editingWorkflowId)
+      setEditingWorkflowId(null)
       setWfName('')
       setWfDesc('')
-      setFeedback(`Zapisano workflow "${res.workflow.name}" (${res.workflow.steps.length} kroków).`)
+      setFeedback(
+        `${wasEdit ? 'Zaktualizowano' : 'Zapisano'} workflow „${res.workflow.name}” (${res.workflow.steps.length} kroków).`,
+      )
       await loadAll()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się zapisać workflow.')
@@ -367,8 +468,8 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           {subTab === 'workflows' && (
             <button
               type="button"
-              onClick={() => setShowBuilder((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+              onClick={() => (showBuilder ? (setShowBuilder(false), setEditingWorkflowId(null)) : openNewBuilder())}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               {showBuilder ? 'Zamknij kreator' : 'Nowy Workflow'}
@@ -377,7 +478,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Odśwież
           </button>
@@ -402,12 +503,30 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               onSubmit={handleSaveWorkflow}
               className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
             >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">Kreator wieloetapowego Workflow (MCP + Multi-Provider AI)</h2>
+              <datalist id="wf-mcp-tools-datalist">
+                {catalogTools.map((t) => (
+                  <option
+                    key={t.name}
+                    value={t.name}
+                    label={`${t.title}${t.isBridgedNative ? ' [bridge]' : t.group ? ` [${t.group}]` : ''}`}
+                  />
+                ))}
+              </datalist>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold">
+                    {editingWorkflowId
+                      ? `Edycja Workflow (${editingWorkflowId})`
+                      : 'Kreator wieloetapowego Workflow (MCP + AI + Pod-agenci)'}
+                  </h2>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Katalog narzędzi zawiera <span className="font-mono tabular-nums">{catalogTools.length}</span> pozycji (w tym zamontowane narzędzia <code className="font-mono">bridge_*</code>).
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setWfSteps((prev) => [...prev, emptyStep(prev.length + 1)])}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Dodaj krok
                 </button>
@@ -509,14 +628,15 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     {step.kind === 'mcp_tool' ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[11px] font-medium mb-1">Nazwa narzędzia MCP</label>
+                          <label className="block text-[11px] font-medium mb-1">Nazwa narzędzia MCP (autouzupełnianie z katalogu)</label>
                           <input
                             type="text"
+                            list="wf-mcp-tools-datalist"
                             value={step.toolName}
                             onChange={(e) =>
                               setWfSteps((prev) => prev.map((it, i) => (i === idx ? { ...it, toolName: e.target.value } : it)))
                             }
-                            placeholder="np. rag_search, git_status, memory_set"
+                            placeholder="np. rag_search, git_status, memory_set, bridge_*"
                             className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
                           />
                         </div>
@@ -535,7 +655,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-2.5">
+                      <div className="space-y-3">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-[11px] font-medium mb-1">Dostawca AI (opcjonalnie)</label>
@@ -569,6 +689,89 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             />
                           </div>
                         </div>
+
+                        {step.kind === 'agent_run' && (
+                          <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                              <div>
+                                <label className="block text-[11px] font-medium mb-1">Skill pod-agenta (opcjonalnie)</label>
+                                <select
+                                  value={step.skillSlug}
+                                  onChange={(e) =>
+                                    setWfSteps((prev) =>
+                                      prev.map((it, i) => (i === idx ? { ...it, skillSlug: e.target.value } : it)),
+                                    )
+                                  }
+                                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                                >
+                                  <option value="">(Brak przypiętego skilla)</option>
+                                  {skills.map((sk) => (
+                                    <option key={sk.slug} value={sk.slug}>
+                                      {sk.name} ({sk.latestVersion ?? 'v1'})
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-medium mb-1">Limit kroków pod-agenta (1–30)</label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={30}
+                                  value={step.maxSteps}
+                                  onChange={(e) =>
+                                    setWfSteps((prev) =>
+                                      prev.map((it, i) =>
+                                        i === idx ? { ...it, maxSteps: Number.parseInt(e.target.value, 10) || 6 } : it,
+                                      ),
+                                    )
+                                  }
+                                  className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                                />
+                              </div>
+                              <label className="inline-flex items-center gap-2 text-xs pb-1.5 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={step.waitForCompletion}
+                                  onChange={(e) =>
+                                    setWfSteps((prev) =>
+                                      prev.map((it, i) => (i === idx ? { ...it, waitForCompletion: e.target.checked } : it)),
+                                    )
+                                  }
+                                />
+                                <span>Czekaj na wynik końcowy (do interpolacji)</span>
+                              </label>
+                            </div>
+
+                            {toolGroups.length > 0 && (
+                              <div>
+                                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1.5">
+                                  Dozwolone grupy narzędzi pod-agenta ({step.allowedToolGroups.length || 'domyślne wszystkie'}):
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {toolGroups.map((grp) => {
+                                    const active = step.allowedToolGroups.includes(grp.group)
+                                    return (
+                                      <button
+                                        key={grp.group}
+                                        type="button"
+                                        onClick={() => toggleStepGroup(idx, grp.group)}
+                                        className={`px-2 py-1 text-[11px] font-mono rounded border transition-colors cursor-pointer ${
+                                          active
+                                            ? 'bg-blue-600/15 border-blue-500 text-blue-700 dark:text-blue-300'
+                                            : 'bg-white dark:bg-[#111827] border-slate-300 dark:border-slate-700 text-slate-500'
+                                        }`}
+                                      >
+                                        {grp.group} ({grp.tools.length})
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         <div>
                           <label className="block text-[11px] font-medium mb-1">Treść promptu</label>
                           <textarea
@@ -589,7 +792,10 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowBuilder(false)}
+                  onClick={() => {
+                    setShowBuilder(false)
+                    setEditingWorkflowId(null)
+                  }}
                   className="px-3.5 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 cursor-pointer"
                 >
                   Anuluj
@@ -599,7 +805,11 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   disabled={savingWorkflow}
                   className="px-4 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
                 >
-                  {savingWorkflow ? 'Zapisywanie…' : 'Zapisz Workflow'}
+                  {savingWorkflow
+                    ? 'Zapisywanie…'
+                    : editingWorkflowId
+                      ? 'Zapisz zmiany'
+                      : 'Zapisz Workflow'}
                 </button>
               </div>
             </form>
@@ -643,15 +853,22 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         type="button"
                         disabled={runningWorkflowId === selectedWorkflow.id}
                         onClick={() => void handleRunWorkflow(selectedWorkflow.id)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5" />
                         {runningWorkflowId === selectedWorkflow.id ? 'Wykonywanie…' : 'Uruchom pipeline'}
                       </button>
                       <button
                         type="button"
+                        onClick={() => openEditBuilder(selectedWorkflow)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" /> Edytuj
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => void handleDeleteWorkflow(selectedWorkflow.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> Usuń
                       </button>
@@ -675,14 +892,32 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         key={st.id}
                         className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2"
                       >
-                        <div>
-                          <span className="font-mono text-slate-500 mr-2">#{idx + 1} [{st.id}]</span>
-                          <span className="font-semibold">{st.title}</span>
-                          <span className="ml-2 font-mono text-[11px] text-blue-600 dark:text-blue-400">
-                            {st.kind === 'mcp_tool' ? `MCP: ${st.toolName}` : `${st.kind}${st.model ? ` (${st.model})` : ''}`}
-                          </span>
+                        <div className="space-y-0.5">
+                          <div>
+                            <span className="font-mono tabular-nums text-slate-500 mr-2">#{idx + 1} [{st.id}]</span>
+                            <span className="font-semibold">{st.title}</span>
+                            <span className="ml-2 font-mono text-[11px] text-blue-600 dark:text-blue-400">
+                              {st.kind === 'mcp_tool'
+                                ? `MCP: ${st.toolName}`
+                                : `${st.kind}${st.model ? ` (${st.model})` : ''}`}
+                            </span>
+                          </div>
+                          {st.kind === 'agent_run' && (
+                            <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                              {[
+                                st.skillSlug ? `skill: ${st.skillSlug}` : null,
+                                `maxSteps: ${st.maxSteps ?? 6}`,
+                                st.waitForCompletion === false ? 'asynchroniczny' : 'oczekuje na wynik',
+                                st.allowedToolGroups && st.allowedToolGroups.length > 0
+                                  ? `grupy: ${st.allowedToolGroups.join(', ')}`
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </p>
+                          )}
                         </div>
-                        {st.continueOnError && <span className="text-[11px] text-slate-500">continueOnError</span>}
+                        {st.continueOnError && <span className="text-[11px] font-mono text-slate-500">continueOnError</span>}
                       </div>
                     ))}
                   </div>

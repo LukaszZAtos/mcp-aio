@@ -43,6 +43,10 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService)
         authPrefix: z.string().max(40).optional().describe('Header prefix (default: "Bearer ")'),
         envVarName: z.string().max(64).optional().describe('Environment variable name for stdio secret injection'),
         syncNow: z.boolean().default(true).describe('Immediately connect and discover tools after registration'),
+        exposeNativeTools: z
+          .boolean()
+          .default(false)
+          .describe('Mount discovered external tools directly as first-class bridge_* MCP tools'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
@@ -58,6 +62,7 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService)
           authHeaderName: args.authHeaderName,
           authPrefix: args.authPrefix,
           envVarName: args.envVarName ?? null,
+          exposeNativeTools: args.exposeNativeTools,
         })
         if (args.syncNow) {
           try {
@@ -114,6 +119,34 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService)
       try {
         const outcome = await bridge.callTool(args.serverId, args.toolName, args.arguments)
         return okJson(outcome)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'mcp_bridge_toggle',
+    {
+      title: 'Enable/disable a bridged MCP server or native tool mounting',
+      description: 'Update enabled or exposeNativeTools flags for a registered external MCP server. Protected by the Approval Gate.',
+      inputSchema: z.object({
+        serverId: z.string().min(1).max(80).describe('Bridged server ID'),
+        enabled: z.boolean().optional().describe('Enable or pause forwarding calls to this server'),
+        exposeNativeTools: z.boolean().optional().describe('Expose synced tools directly as bridge_* MCP tools'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (args.enabled === undefined && args.exposeNativeTools === undefined) {
+          return fail('Specify at least one of "enabled" or "exposeNativeTools".')
+        }
+        const updated = await bridge.updateOptions(args.serverId, {
+          enabled: args.enabled,
+          exposeNativeTools: args.exposeNativeTools,
+        })
+        return okJson({ server: updated })
       } catch (error) {
         return fail(describeError(error))
       }

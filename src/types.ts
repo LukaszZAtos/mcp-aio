@@ -618,6 +618,9 @@ export interface TokenPublicRecord {
   label: string
   role: 'admin' | 'agent'
   scopes: string[]
+  mcpProfile?: 'minimal' | 'coding' | 'orchestrator' | 'research' | 'ops' | 'full' | null
+  mcpAllowedGroups?: string[] | null
+  defaultSessionId?: string | null
   prefix: string
   createdAt: string
   expiresAt: string | null
@@ -781,6 +784,13 @@ export interface CatalogToolItem {
   inputSchema?: Record<string, unknown>
   annotations?: Record<string, unknown> | null
   policy?: { action: PolicyAction; riskLevel: RiskLevel }
+  isBridgedNative?: boolean
+  stats?: {
+    calls: number
+    errors: number
+    p50Ms: number
+    averageTokens: number
+  } | null
 }
 
 export interface BridgedToolMeta {
@@ -801,11 +811,39 @@ export interface BridgedServerRecord {
   authPrefix: string
   envVarName: string | null
   enabled: boolean
+  exposeNativeTools?: boolean
   tools: BridgedToolMeta[]
   lastSyncAt: string | null
   lastError: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface McpResourceItem {
+  uri: string
+  name: string
+  title?: string
+  description?: string
+  mimeType?: string
+}
+
+export interface McpResourceTemplateItem {
+  uriTemplate: string
+  name: string
+  title?: string
+  description?: string
+  mimeType?: string
+}
+
+export interface McpPromptItem {
+  name: string
+  title?: string
+  description?: string
+  arguments?: Array<{
+    name: string
+    description?: string
+    required?: boolean
+  }>
 }
 
 export interface GitFileStatus {
@@ -1067,6 +1105,9 @@ export interface WorkflowStepDefinition {
   providerId?: string | null
   model?: string | null
   allowedToolGroups?: string[]
+  skillSlug?: string | null
+  maxSteps?: number
+  waitForCompletion?: boolean
   continueOnError?: boolean
 }
 
@@ -2084,6 +2125,10 @@ export interface PromptOptimizationHistoryEntry {
   recommendedToolGroups: string[]
   originalMaxSteps: number
   recommendedMaxSteps: number
+  originalToolsCount?: number
+  recommendedToolsCount?: number
+  estimatedSchemaTokensBefore?: number
+  estimatedSchemaTokensAfter?: number
   estimatedTokensBefore: number
   estimatedTokensAfter: number
   tokenSavingsPct: number
@@ -2536,4 +2581,58 @@ export interface DojoSchedulerListResponse {
   providers: Array<{ id: string; name: string; defaultModel: string }>
 }
 
+export interface McpClientProfileSpec {
+  id: 'minimal' | 'coding' | 'orchestrator' | 'research' | 'ops' | 'full'
+  name: string
+  description: string
+  recommendedFor: string
+  groups: string[]
+  toolCount: number
+  estimatedSchemaTokensPerTurn: number
+  cursorCompatible: boolean
+  includesNativeBridgeTools: number
+  httpUrl: string
+  stdioSnippet: string
+}
 
+export interface McpProfilesResponse {
+  profiles: McpClientProfileSpec[]
+  toolGroups: Array<{ group: string; count: number; tools: string[] }>
+  extraBridgeToolCount: number
+  cursorToolLimit: number
+  estimatedTokensPerToolSchema: number
+  mcpHttpBaseUrl: string
+  stdioEntryPath: string
+}
+
+export interface ExternalMcpSessionSummary {
+  sessionId: string
+  agent: string
+  tokenId: string | null
+  tokenLabel: string
+  profileId: string
+  clampedByToken: boolean
+  toolCount: number
+  estimatedSchemaTokens: number
+  requestCount: number
+  toolCallCount: number
+  errorCount: number
+  approvalWaitCount: number
+  lastMethod: string | null
+  lastTool: string | null
+  firstSeenAt: string
+  lastSeenAt: string
+}
+
+export interface ExternalMcpSessionsResponse {
+  sessions: ExternalMcpSessionSummary[]
+  summary: {
+    totalSessions: number
+    activeLast5m: number
+    totalRequests: number
+    totalToolCalls: number
+    totalErrors: number
+    totalApprovalWaits: number
+    clampedSessions: number
+  }
+}

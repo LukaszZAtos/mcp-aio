@@ -43,6 +43,10 @@ export interface PromptOptimizationHistoryEntry {
   recommendedToolGroups: string[]
   originalMaxSteps: number
   recommendedMaxSteps: number
+  originalToolsCount?: number
+  recommendedToolsCount?: number
+  estimatedSchemaTokensBefore?: number
+  estimatedSchemaTokensAfter?: number
   estimatedTokensBefore: number
   estimatedTokensAfter: number
   tokenSavingsPct: number
@@ -111,23 +115,7 @@ interface PersistedOptimizerState {
   history: PromptOptimizationHistoryEntry[]
 }
 
-const DEFAULT_ALL_GROUPS = [
-  'environment',
-  'files',
-  'memory',
-  'skills',
-  'graph',
-  'tasks',
-  'telemetry',
-  'handovers',
-  'evolution',
-  'sandbox',
-  'workflows',
-  'rag',
-  'prompts',
-  'git',
-  'sqlite',
-]
+const DEFAULT_ALL_GROUPS = TOOL_GROUPS.map((g) => g.group)
 
 function extractNamespace(key: string): string {
   const clean = key.trim().replace(/^\/+/, '')
@@ -470,6 +458,52 @@ export class TracePromptOptimizerStore {
       recommendedSet.add('tasks')
       recommendedSet.add('handovers')
     }
+    if (lowerPrompt.includes('orkiestrator') || lowerPrompt.includes('orchestrat') || lowerPrompt.includes('agent') || lowerPrompt.includes('workstream')) {
+      recommendedSet.add('orchestrator')
+    }
+    if (lowerPrompt.includes('workflow') || lowerPrompt.includes('pipeline') || lowerPrompt.includes('krok')) {
+      recommendedSet.add('workflows')
+    }
+    if (lowerPrompt.includes('mcp') || lowerPrompt.includes('bridge') || lowerPrompt.includes('katalog')) {
+      recommendedSet.add('mcp_bridge')
+    }
+    if (lowerPrompt.includes('dojo') || lowerPrompt.includes('harmonogram') || lowerPrompt.includes('cron') || lowerPrompt.includes('sched')) {
+      recommendedSet.add('dojo_scheduler')
+    }
+    if (lowerPrompt.includes('browser') || lowerPrompt.includes('przeglądark') || lowerPrompt.includes('url')) {
+      recommendedSet.add('browser')
+    }
+    if (lowerPrompt.includes('automatyz') || lowerPrompt.includes('automation')) {
+      recommendedSet.add('automations')
+    }
+    if (lowerPrompt.includes('polic') || lowerPrompt.includes('governor') || lowerPrompt.includes('zasad') || lowerPrompt.includes('budget')) {
+      recommendedSet.add('governance')
+    }
+    if (lowerPrompt.includes('model') || lowerPrompt.includes('inference') || lowerPrompt.includes('ai') || lowerPrompt.includes('prompt')) {
+      recommendedSet.add('inference')
+      recommendedSet.add('prompts')
+    }
+    if (lowerPrompt.includes('rag') || lowerPrompt.includes('indeks') || lowerPrompt.includes('dokument') || lowerPrompt.includes('wiedz')) {
+      recommendedSet.add('rag')
+    }
+    if (lowerPrompt.includes('http') || lowerPrompt.includes('api') || lowerPrompt.includes('webhook') || lowerPrompt.includes('endpoint')) {
+      recommendedSet.add('http')
+    }
+    if (lowerPrompt.includes('web') || lowerPrompt.includes('stron') || lowerPrompt.includes('scrape') || lowerPrompt.includes('internet')) {
+      recommendedSet.add('web')
+    }
+    if (lowerPrompt.includes('cloudflare') || lowerPrompt.includes('pages') || lowerPrompt.includes('deploy')) {
+      recommendedSet.add('cloudflare')
+    }
+    if (lowerPrompt.includes('docker') || lowerPrompt.includes('kontener') || lowerPrompt.includes('aplikacj')) {
+      recommendedSet.add('apps')
+    }
+    if (lowerPrompt.includes('źródł') || lowerPrompt.includes('source') || lowerPrompt.includes('manual')) {
+      recommendedSet.add('sources')
+    }
+    if (lowerPrompt.includes('proces') || lowerPrompt.includes('serwer') || lowerPrompt.includes('log')) {
+      recommendedSet.add('processes')
+    }
 
     const recommendedToolGroups = Array.from(recommendedSet)
     const originalMaxSteps = input.maxSteps ?? 8
@@ -575,6 +609,10 @@ export class TracePromptOptimizerStore {
       recommendedToolGroups,
       originalMaxSteps,
       recommendedMaxSteps,
+      originalToolsCount: originalSchemaToolsCount,
+      recommendedToolsCount: prunedSchemaToolsCount,
+      estimatedSchemaTokensBefore: schemaTokensPerTurnBefore,
+      estimatedSchemaTokensAfter: schemaTokensPerTurnAfter,
       estimatedTokensBefore,
       estimatedTokensAfter: safeTokensAfter,
       tokenSavingsPct,

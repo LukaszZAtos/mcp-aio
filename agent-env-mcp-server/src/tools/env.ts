@@ -34,7 +34,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
   { group: 'git', tools: ['git_status', 'git_diff', 'git_log', 'git_branch', 'git_commit'] },
   { group: 'sqlite', tools: ['db_list', 'db_schema', 'db_query', 'db_execute'] },
-  { group: 'mcp_bridge', tools: ['mcp_bridge_list', 'mcp_bridge_add', 'mcp_bridge_sync', 'mcp_bridge_call', 'mcp_bridge_remove'] },
+  { group: 'mcp_bridge', tools: ['mcp_bridge_list', 'mcp_bridge_add', 'mcp_bridge_sync', 'mcp_bridge_call', 'mcp_bridge_toggle', 'mcp_bridge_remove'] },
   { group: 'inference', tools: ['ai_provider_list', 'ai_provider_models', 'ai_provider_test', 'ai_complete'] },
   { group: 'automations', tools: ['cron_list', 'cron_create', 'cron_toggle', 'cron_delete', 'webhook_list', 'webhook_create', 'webhook_delete'] },
   {
@@ -107,6 +107,234 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     ],
   },
 ]
+
+export const ESTIMATED_TOKENS_PER_TOOL_SCHEMA = 65
+export const CURSOR_TOOL_LIMIT = 40
+
+export interface McpClientProfile {
+  id: 'minimal' | 'coding' | 'orchestrator' | 'research' | 'ops' | 'full'
+  name: string
+  description: string
+  recommendedFor: string
+  groups: string[]
+}
+
+export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
+  {
+    id: 'minimal',
+    name: 'Minimalny (Ultra-lekki)',
+    description: 'Pamięć, skille, środowisko i tool_search. Najniższy narzut tokenów schematu na turę.',
+    recommendedFor: 'Szybkie sesje z dynamicznym wyszukiwaniem narzędzi',
+    groups: ['environment', 'memory', 'skills', 'sources'],
+  },
+  {
+    id: 'coding',
+    name: 'Kodowanie i Sandbox (Cursor ≤40)',
+    description: 'Pliki, Git, Sandbox, pamięć, skille i zadania — zoptymalizowany pod limit 40 narzędzi w Cursor i Claude Code.',
+    recommendedFor: 'Cursor, Claude Code, Windsurf, VS Code',
+    groups: ['environment', 'files', 'memory', 'skills', 'git', 'sandbox', 'tasks'],
+  },
+  {
+    id: 'orchestrator',
+    name: 'Orkiestracja Wieloagentowa',
+    description: 'Współpraca równoległa z dzierżawami ścieżek, kontraktami, handoverami i grafem wiedzy.',
+    recommendedFor: 'Zespoły agentów dzielące jedno repozytorium',
+    groups: ['environment', 'files', 'memory', 'skills', 'graph', 'tasks', 'handovers', 'orchestrator'],
+  },
+  {
+    id: 'research',
+    name: 'Badania, RAG i Wiedza',
+    description: 'RAG hybrydowy, graf wiedzy, web_fetch, HTTP, katalog źródeł oraz szablony promptów.',
+    recommendedFor: 'Analiza dokumentacji, synteza wiedzy i audyt',
+    groups: ['environment', 'memory', 'skills', 'graph', 'rag', 'web', 'http', 'sources', 'prompts'],
+  },
+  {
+    id: 'ops',
+    name: 'Operacje, Workflow i Most MCP',
+    description: 'Pipeline workflow, automatyzacje, procesy, SQLite, ślady, Bramka Zgód, AI oraz most zewnętrznych MCP.',
+    recommendedFor: 'Operatorzy DevOps, monitorowanie i integracje',
+    groups: ['environment', 'memory', 'traces', 'governance', 'workflows', 'automations', 'processes', 'sqlite', 'mcp_bridge', 'inference'],
+  },
+  {
+    id: 'full',
+    name: 'Pełny (Wszystkie grupy)',
+    description: 'Pełny zestaw wszystkich zarejestrowanych grup narzędzi MCP bez filtrowania.',
+    recommendedFor: 'Zaawansowane środowisko bez limitu narzędzi',
+    groups: TOOL_GROUPS.map((g) => g.group),
+  },
+]
+
+const KNOWN_GROUP_MAP = new Map(TOOL_GROUPS.map((g) => [g.group, g.tools.length]))
+const SESSION_ID_RE = /^[a-zA-Z0-9._:-]{3,64}$/
+
+export function sanitizeSessionId(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!SESSION_ID_RE.test(trimmed)) return null
+  if (trimmed.includes('..')) return null
+  return trimmed
+}
+
+export function sanitizeAgentLabel(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 64)
+  return cleaned.length > 0 ? cleaned : null
+}
+
+export interface ResolvedMcpProfileSelection {
+  profileId: string
+  groups: string[] | undefined
+  effectiveGroups: string[]
+  isFiltered: boolean
+  toolCount: number
+  estimatedSchemaTokensPerTurn: number
+  cursorCompatible: boolean
+  unknownGroups: string[]
+}
+
+export function resolveMcpProfileSelection(input: {
+  profile?: string | null
+  groups?: string | string[] | null
+  extraBridgeToolCount?: number
+}): ResolvedMcpProfileSelection {
+  const extraBridge = Math.max(0, input.extraBridgeToolCount ?? 0)
+  const rawProfile = typeof input.profile === 'string' ? input.profile.trim().toLowerCase() : ''
+  const matchedProfile = rawProfile ? MCP_CLIENT_PROFILES.find((p) => p.id === rawProfile) : undefined
+
+  const rawGroupTokens: string[] = Array.isArray(input.groups)
+    ? input.groups.map((item) => item.trim().toLowerCase()).filter(Boolean)
+    : typeof input.groups === 'string'
+      ? input.groups
+          .split(',')
+          .map((item) => item.trim().toLowerCase())
+          .filter(Boolean)
+      : []
+
+  const validExtraGroups: string[] = []
+  const unknownGroups: string[] = []
+  for (const token of rawGroupTokens) {
+    if (KNOWN_GROUP_MAP.has(token)) {
+      validExtraGroups.push(token)
+    } else {
+      unknownGroups.push(token)
+    }
+  }
+
+  let effectiveGroups: string[]
+  let isFiltered = false
+  let profileId = 'full'
+
+  if (matchedProfile && matchedProfile.id !== 'full') {
+    const merged = new Set<string>([...matchedProfile.groups, ...validExtraGroups])
+    effectiveGroups = [...merged]
+    isFiltered = true
+    profileId = validExtraGroups.length > 0 ? `${matchedProfile.id}+custom` : matchedProfile.id
+  } else if (validExtraGroups.length > 0) {
+    effectiveGroups = [...new Set(validExtraGroups)]
+    isFiltered = effectiveGroups.length < TOOL_GROUPS.length
+    profileId = 'custom'
+  } else {
+    effectiveGroups = TOOL_GROUPS.map((g) => g.group)
+    isFiltered = false
+    profileId = 'full'
+  }
+
+  let toolCount = effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0)
+  if (effectiveGroups.includes('mcp_bridge')) {
+    toolCount += extraBridge
+  }
+
+  return {
+    profileId,
+    groups: isFiltered ? effectiveGroups : undefined,
+    effectiveGroups,
+    isFiltered,
+    toolCount,
+    estimatedSchemaTokensPerTurn: toolCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
+    cursorCompatible: toolCount <= CURSOR_TOOL_LIMIT,
+    unknownGroups,
+  }
+}
+
+export const MCP_PROFILE_IDS = ['minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
+export type McpProfileId = (typeof MCP_PROFILE_IDS)[number]
+
+export interface TokenMcpPolicyConstraint {
+  mcpProfile?: McpProfileId | null
+  mcpAllowedGroups?: string[] | null
+}
+
+export interface EnforcedMcpProfileSelection extends ResolvedMcpProfileSelection {
+  clampedByToken: boolean
+  tokenPolicyProfile: McpProfileId | null
+}
+
+export function enforceTokenMcpPolicy(
+  requested: ResolvedMcpProfileSelection,
+  tokenPolicy?: TokenMcpPolicyConstraint | null,
+  extraBridgeToolCount = 0,
+): EnforcedMcpProfileSelection {
+  const extraBridge = Math.max(0, extraBridgeToolCount)
+  const hasProfileLock = Boolean(tokenPolicy?.mcpProfile && tokenPolicy.mcpProfile !== 'full')
+  const validTokenGroups = Array.isArray(tokenPolicy?.mcpAllowedGroups)
+    ? tokenPolicy!.mcpAllowedGroups
+        .map((g) => g.trim().toLowerCase())
+        .filter((g) => KNOWN_GROUP_MAP.has(g))
+    : []
+  const hasGroupLock = validTokenGroups.length > 0
+
+  if (!hasProfileLock && !hasGroupLock) {
+    return {
+      ...requested,
+      clampedByToken: false,
+      tokenPolicyProfile: tokenPolicy?.mcpProfile ?? null,
+    }
+  }
+
+  let ceilingSet: Set<string>
+  if (hasProfileLock) {
+    const prof = MCP_CLIENT_PROFILES.find((p) => p.id === tokenPolicy!.mcpProfile)
+    ceilingSet = new Set(prof ? prof.groups : TOOL_GROUPS.map((g) => g.group))
+    if (hasGroupLock) {
+      const explicit = new Set(validTokenGroups)
+      ceilingSet = new Set([...ceilingSet].filter((g) => explicit.has(g)))
+    }
+  } else {
+    ceilingSet = new Set(validTokenGroups)
+  }
+
+  const intersected = requested.effectiveGroups.filter((g) => ceilingSet.has(g))
+  const clampedByToken = intersected.length < requested.effectiveGroups.length
+  const effectiveGroups = intersected.length > 0 ? intersected : [...ceilingSet]
+  const isFiltered = effectiveGroups.length < TOOL_GROUPS.length
+
+  let toolCount = effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0)
+  if (effectiveGroups.includes('mcp_bridge')) {
+    toolCount += extraBridge
+  }
+
+  let profileId = requested.profileId
+  if (clampedByToken) {
+    if (tokenPolicy?.mcpProfile && !hasGroupLock) {
+      profileId = tokenPolicy.mcpProfile
+    } else {
+      profileId = 'token-scoped'
+    }
+  }
+
+  return {
+    profileId,
+    groups: isFiltered ? effectiveGroups : undefined,
+    effectiveGroups,
+    isFiltered,
+    toolCount,
+    estimatedSchemaTokensPerTurn: toolCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
+    cursorCompatible: toolCount <= CURSOR_TOOL_LIMIT,
+    unknownGroups: requested.unknownGroups,
+    clampedByToken,
+    tokenPolicyProfile: tokenPolicy?.mcpProfile ?? null,
+  }
+}
 
 export function registerEnvTools(
   server: McpServer,

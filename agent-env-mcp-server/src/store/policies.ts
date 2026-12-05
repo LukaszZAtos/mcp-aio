@@ -172,6 +172,15 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       updatedAt: now,
     },
     {
+      id: 'pol_mcp_bridge_native',
+      toolPattern: 'mcp_bridge_toggle,bridge_*',
+      riskLevel: 'high',
+      action: 'require_approval',
+      description: 'Przełączanie mostka MCP oraz bezpośrednie wywołania natywnie zamontowanych narzędzi bridge_* wymagają zgody operatora.',
+      matchCondition: 'always',
+      updatedAt: now,
+    },
+    {
       id: 'pol_workflows',
       toolPattern: 'workflow_save,workflow_run,workflow_delete',
       riskLevel: 'medium',

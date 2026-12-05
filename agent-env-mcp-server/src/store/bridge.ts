@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path'
 import { Client, SSEClientTransport, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 
+import { z } from 'zod'
+
 import type { Config } from '../config.js'
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
@@ -31,6 +33,7 @@ export interface BridgedServerRecord {
   authPrefix: string
   envVarName: string | null
   enabled: boolean
+  exposeNativeTools?: boolean
   tools: BridgedToolMeta[]
   lastSyncAt: string | null
   lastError: string | null
@@ -41,6 +44,73 @@ export interface BridgedServerRecord {
 interface BridgeFile {
   version: 1
   servers: BridgedServerRecord[]
+}
+
+function sanitizeToolSegment(raw: string, fallback: string, maxLen: number): string {
+  const clean = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  return (clean || fallback).slice(0, maxLen)
+}
+
+export function bridgedNativeToolName(serverName: string, serverId: string, remoteToolName: string): string {
+  const srvSlug = sanitizeToolSegment(serverName, sanitizeToolSegment(serverId, 'ext', 12), 16)
+  const toolSlug = sanitizeToolSegment(remoteToolName, 'tool', 38)
+  return `bridge_${srvSlug}_${toolSlug}`.slice(0, 64)
+}
+
+function jsonPropToZod(prop: unknown): z.ZodTypeAny {
+  if (!prop || typeof prop !== 'object') return z.unknown()
+  const schema = prop as Record<string, unknown>
+  const desc = typeof schema.description === 'string' && schema.description.trim() ? schema.description.trim().slice(0, 240) : null
+  let inner: z.ZodTypeAny
+  if (Array.isArray(schema.enum) && schema.enum.length > 0 && schema.enum.every((v) => typeof v === 'string')) {
+    const vals = schema.enum as [string, ...string[]]
+    inner = z.enum(vals)
+  } else {
+    switch (schema.type) {
+      case 'string':
+        inner = z.string()
+        break
+      case 'integer':
+        inner = z.number().int()
+        break
+      case 'number':
+        inner = z.number()
+        break
+      case 'boolean':
+        inner = z.boolean()
+        break
+      case 'array':
+        inner = z.array(schema.items ? jsonPropToZod(schema.items) : z.unknown())
+        break
+      case 'object':
+        inner = z.record(z.string(), z.unknown())
+        break
+      default:
+        inner = z.unknown()
+        break
+    }
+  }
+  return desc ? inner.describe(desc) : inner
+}
+
+export function buildBridgedToolZodSchema(inputSchema?: Record<string, unknown>): z.ZodObject<Record<string, z.ZodTypeAny>> {
+  const props =
+    inputSchema && typeof inputSchema.properties === 'object' && inputSchema.properties && !Array.isArray(inputSchema.properties)
+      ? (inputSchema.properties as Record<string, unknown>)
+      : {}
+  const required = new Set(
+    Array.isArray(inputSchema?.required) ? inputSchema!.required.filter((x): x is string => typeof x === 'string') : [],
+  )
+  const shape: Record<string, z.ZodTypeAny> = {}
+  for (const [key, propDef] of Object.entries(props).slice(0, 32)) {
+    const field = jsonPropToZod(propDef)
+    shape[key] = required.has(key) ? field : field.optional()
+  }
+  return z.object(shape).passthrough()
 }
 
 const ALLOWED_STDIO_BINARIES = new Set(['node', 'npx', 'uvx', 'python', 'python3', 'tsx', 'bun', 'deno'])
@@ -119,6 +189,7 @@ function validateStdioCommand(command: string): string {
 export class McpBridgeService {
   private readonly filePath: string
   private readonly allowLoopback: boolean
+  private cachedServers: BridgedServerRecord[] = []
 
   constructor(
     private readonly config: Config,
@@ -135,24 +206,49 @@ export class McpBridgeService {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    this.cachedServers = await this.load()
+  }
+
+  private normalizeRecord(raw: BridgedServerRecord): BridgedServerRecord {
+    return {
+      ...raw,
+      exposeNativeTools: Boolean(raw.exposeNativeTools),
+      args: Array.isArray(raw.args) ? raw.args : [],
+      tools: Array.isArray(raw.tools) ? raw.tools : [],
+    }
   }
 
   private async load(): Promise<BridgedServerRecord[]> {
     const raw = await readTextFile(this.filePath)
-    if (!raw) return []
+    if (!raw) {
+      this.cachedServers = []
+      return []
+    }
     try {
       const parsed = JSON.parse(raw) as Partial<BridgeFile> | null
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.servers)) return []
-      return parsed.servers
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.servers)) {
+        this.cachedServers = []
+        return []
+      }
+      const list = parsed.servers.map((s) => this.normalizeRecord(s))
+      this.cachedServers = list
+      return list
     } catch {
+      this.cachedServers = []
       return []
     }
   }
 
   private async save(servers: BridgedServerRecord[]): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const payload: BridgeFile = { version: 1, servers }
+    const normalized = servers.map((s) => this.normalizeRecord(s))
+    const payload: BridgeFile = { version: 1, servers: normalized }
     await writeFileAtomic(this.filePath, `${JSON.stringify(payload, null, 2)}\n`)
+    this.cachedServers = normalized
+  }
+
+  listCached(): BridgedServerRecord[] {
+    return this.cachedServers
   }
 
   async list(): Promise<BridgedServerRecord[]> {
@@ -175,6 +271,7 @@ export class McpBridgeService {
     authPrefix?: string
     envVarName?: string | null
     enabled?: boolean
+    exposeNativeTools?: boolean
   }): Promise<BridgedServerRecord> {
     const name = input.name.trim()
     if (!name || name.length > 80) {
@@ -221,6 +318,7 @@ export class McpBridgeService {
         authPrefix: input.authPrefix ?? 'Bearer ',
         envVarName,
         enabled: input.enabled ?? true,
+        exposeNativeTools: input.exposeNativeTools ?? false,
         tools: [],
         lastSyncAt: null,
         lastError: null,
@@ -233,16 +331,24 @@ export class McpBridgeService {
     })
   }
 
-  async toggle(id: string, enabled: boolean): Promise<BridgedServerRecord> {
+  async updateOptions(
+    id: string,
+    patch: { enabled?: boolean; exposeNativeTools?: boolean },
+  ): Promise<BridgedServerRecord> {
     return withLock(this.lockDir, 'mcp-bridge', async () => {
       const servers = await this.load()
       const target = servers.find((s) => s.id === id)
       if (!target) throw new Error(`Nie znaleziono zewnętrznego serwera MCP "${id}".`)
-      target.enabled = enabled
+      if (patch.enabled !== undefined) target.enabled = patch.enabled
+      if (patch.exposeNativeTools !== undefined) target.exposeNativeTools = patch.exposeNativeTools
       target.updatedAt = new Date().toISOString()
       await this.save(servers)
       return target
     })
+  }
+
+  async toggle(id: string, enabled: boolean): Promise<BridgedServerRecord> {
+    return this.updateOptions(id, { enabled })
   }
 
   async remove(id: string): Promise<{ removed: boolean; id: string }> {

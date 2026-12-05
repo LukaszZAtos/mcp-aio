@@ -3,6 +3,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { z } from 'zod'
 
 import { computeCloudflareAssetHash } from '../agent-env-mcp-server/src/cloudflare/pages.js'
 import { config, type Config } from '../agent-env-mcp-server/src/config.js'
@@ -4332,7 +4333,1207 @@ async function runTests(): Promise<void> {
       }
     }
 
-    process.stdout.write('ALL 11 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    // 12. MCP Gateway Upgrade: Native Bridged Tool Mounting, Schema-Aware tool_search, Catalog Stats & Resources/Prompts Explorer
+    {
+      const extHome = join(tempRoot, 'gateway-env')
+      const { McpServer } = await import('@modelcontextprotocol/server')
+      const { WebStandardStreamableHTTPServerTransport } = await import('@modelcontextprotocol/server')
+
+      // Spin up a real external MCP server over HTTP on 127.0.0.1
+      const extHttpServer = createHttpServer(async (req, res) => {
+        try {
+          const chunks: Buffer[] = []
+          for await (const c of req) chunks.push(c as Buffer)
+          const rawBody = Buffer.concat(chunks).toString('utf8')
+          const parsedBody = rawBody ? (JSON.parse(rawBody) as unknown) : undefined
+
+          const extMcp = new McpServer({ name: 'external-weather-mcp', version: '1.0.0' })
+          extMcp.registerTool(
+            'get_forecast',
+            {
+              title: 'Get city forecast',
+              description: 'Return simulated forecast telemetry for a requested city.',
+              inputSchema: z.object({
+                city: z.string().describe('Target city name'),
+                days: z.number().int().optional().describe('Number of forecast days'),
+              }),
+            },
+            async (toolArgs: { city: string; days?: number }) => ({
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({
+                    ok: true,
+                    city: toolArgs.city,
+                    days: toolArgs.days ?? 3,
+                    summary: `Sunny in ${toolArgs.city}`,
+                  }),
+                },
+              ],
+            }),
+          )
+
+          const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined })
+          await extMcp.connect(transport)
+          const headers = new Headers()
+          for (const [k, v] of Object.entries(req.headers)) {
+            if (typeof v === 'string') headers.set(k, v)
+          }
+          const webReq = new globalThis.Request(`http://127.0.0.1${req.url ?? '/mcp'}`, {
+            method: req.method ?? 'POST',
+            headers,
+            ...(rawBody ? { body: rawBody } : {}),
+          })
+          const webRes = await transport.handleRequest(webReq, parsedBody ? { parsedBody } : undefined)
+          res.statusCode = webRes.status
+          webRes.headers.forEach((v, k) => res.setHeader(k, v))
+          res.end(await webRes.text())
+          await extMcp.close().catch(() => undefined)
+        } catch (err) {
+          res.statusCode = 500
+          res.end(JSON.stringify({ error: String(err) }))
+        }
+      })
+
+      await new Promise<void>((r) => extHttpServer.listen(0, '127.0.0.1', r))
+      const extAddr = extHttpServer.address() as { port: number }
+      const extMcpUrl = `http://127.0.0.1:${extAddr.port}/mcp`
+
+      const gwCfg = testConfig(extHome)
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stores, stopBackground } = await createMcpAioApp(gwCfg, {
+        disableScheduler: true,
+        allowLocalBridge: true,
+      })
+      const gwSrv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((r) => gwSrv.once('listening', r))
+
+      try {
+        const gwAddr = gwSrv.address() as { port: number }
+        const gwBase = `http://127.0.0.1:${gwAddr.port}`
+
+        const claimRes = await fetch(`${gwBase}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'gateway-test-pass-123' }),
+        })
+        assert.equal(claimRes.status, 201)
+        const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+        const gwHeaders = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`,
+        }
+
+        // Register & sync external MCP server with exposeNativeTools: true
+        const addBridgeRes = await fetch(`${gwBase}/api/mcp-bridge/servers`, {
+          method: 'POST',
+          headers: gwHeaders,
+          body: JSON.stringify({
+            name: 'Weather Ext',
+            transport: 'streamable-http',
+            url: extMcpUrl,
+            syncNow: true,
+            exposeNativeTools: true,
+          }),
+        })
+        assert.equal(addBridgeRes.status, 201)
+        const addBridgeBody = (await addBridgeRes.json()) as {
+          server: { id: string; exposeNativeTools: boolean; tools: Array<{ name: string }> }
+          syncWarning: string | null
+        }
+        assert.equal(addBridgeBody.syncWarning, null)
+        assert.equal(addBridgeBody.server.exposeNativeTools, true)
+        assert.ok(addBridgeBody.server.tools.some((t) => t.name === 'get_forecast'))
+
+        // Verify native bridge_* tool appears in catalog and tool_search
+        const catRes = await fetch(`${gwBase}/api/tools/catalog`, { headers: gwHeaders })
+        assert.equal(catRes.status, 200)
+        const catBody = (await catRes.json()) as {
+          bridgeNativeToolsCount: number
+          tools: Array<{ name: string; isBridgedNative?: boolean; stats?: { calls: number } | null }>
+        }
+        assert.ok(catBody.bridgeNativeToolsCount >= 1)
+        const nativeBridgeTool = catBody.tools.find((t) => t.name === 'bridge_weather_ext_get_forecast')
+        assert.ok(nativeBridgeTool, 'Expected mounted native tool bridge_weather_ext_get_forecast in catalog')
+        assert.equal(nativeBridgeTool.isBridgedNative, true)
+
+        // Verify schema- and bridge-aware tool_search returns parameter details & callHint
+        const searchRes = await fetch(`${gwBase}/api/tools/invoke`, {
+          method: 'POST',
+          headers: gwHeaders,
+          body: JSON.stringify({
+            tool: 'tool_search',
+            args: { query: 'forecast', includeSchema: true, includeBridged: true },
+          }),
+        })
+        assert.equal(searchRes.status, 200)
+        const searchBody = (await searchRes.json()) as { isError: boolean; output: string }
+        assert.equal(searchBody.isError, false)
+        const parsedSearch = JSON.parse(searchBody.output) as {
+          matches: Array<{
+            tool: string
+            source: string
+            requiredParams: string[]
+            callHint: string
+            inputSchema?: Record<string, unknown>
+          }>
+        }
+        const forecastHit = parsedSearch.matches.find((m) => m.tool === 'bridge_weather_ext_get_forecast')
+        assert.ok(forecastHit, 'Expected tool_search to discover bridged forecast tool')
+        assert.equal(forecastHit.source, 'bridge')
+        assert.ok(forecastHit.requiredParams.includes('city'))
+        assert.ok(forecastHit.inputSchema, 'Expected includeSchema=true to return JSON schema')
+
+        // Verify PolicyGate (pol_mcp_bridge_native) blocks unapproved direct call to bridge_*
+        const unapprovedRes = await fetch(`${gwBase}/api/tools/invoke`, {
+          method: 'POST',
+          headers: gwHeaders,
+          body: JSON.stringify({
+            tool: 'bridge_weather_ext_get_forecast',
+            args: { city: 'Warsaw', days: 2 },
+            bypassApprovalGate: false,
+          }),
+        })
+        assert.equal(unapprovedRes.status, 200)
+        const unapprovedBody = (await unapprovedRes.json()) as { isError: boolean; output: string }
+        assert.equal(unapprovedBody.isError, true)
+        assert.ok(unapprovedBody.output.includes('APPROVAL_REQUIRED:'))
+
+        // Execute native bridged tool with operator bypass and verify remote execution + trace stats
+        const invokedBridgeRes = await fetch(`${gwBase}/api/tools/invoke`, {
+          method: 'POST',
+          headers: gwHeaders,
+          body: JSON.stringify({
+            tool: 'bridge_weather_ext_get_forecast',
+            args: { city: 'Gdansk', days: 4 },
+            bypassApprovalGate: true,
+          }),
+        })
+        assert.equal(invokedBridgeRes.status, 200)
+        const invokedBridgeBody = (await invokedBridgeRes.json()) as { isError: boolean; output: string }
+        assert.equal(invokedBridgeBody.isError, false)
+        assert.ok(invokedBridgeBody.output.includes('Sunny in Gdansk'))
+
+        // Toggle exposeNativeTools off via PATCH and verify tool unmounts cleanly
+        const patchOffRes = await fetch(
+          `${gwBase}/api/mcp-bridge/servers/${encodeURIComponent(addBridgeBody.server.id)}`,
+          {
+            method: 'PATCH',
+            headers: gwHeaders,
+            body: JSON.stringify({ exposeNativeTools: false }),
+          },
+        )
+        assert.equal(patchOffRes.status, 200)
+
+        await stores.traces.waitForPending()
+        const catAfterRes = await fetch(`${gwBase}/api/tools/catalog`, { headers: gwHeaders })
+        assert.equal(catAfterRes.status, 200)
+        const catAfterBody = (await catAfterRes.json()) as {
+          bridgeNativeToolsCount: number
+          tools: Array<{ name: string; stats?: { calls: number } | null }>
+        }
+        assert.equal(catAfterBody.bridgeNativeToolsCount, 0)
+        const toolSearchEntry = catAfterBody.tools.find((t) => t.name === 'tool_search')
+        assert.ok((toolSearchEntry?.stats?.calls ?? 0) >= 1, 'Expected catalog telemetry to reflect tool_search usage')
+
+        // Verify live MCP Resources & Prompts Explorer API endpoints
+        const mcpResList = await fetch(`${gwBase}/api/mcp/resources`, { headers: gwHeaders })
+        assert.equal(mcpResList.status, 200)
+        const mcpResData = (await mcpResList.json()) as {
+          resources: Array<{ uri: string }>
+          resourceTemplates: Array<{ uriTemplate: string }>
+        }
+        assert.ok(mcpResData.resources.some((r) => r.uri === 'agentenv://manual'))
+        assert.ok(mcpResData.resourceTemplates.some((t) => t.uriTemplate.includes('agentenv://memory/')))
+
+        const mcpReadManual = await fetch(`${gwBase}/api/mcp/resources/read`, {
+          method: 'POST',
+          headers: gwHeaders,
+          body: JSON.stringify({ uri: 'agentenv://manual' }),
+        })
+        assert.equal(mcpReadManual.status, 200)
+        const manualBody = (await mcpReadManual.json()) as { contents: Array<{ text?: string }> }
+        assert.ok((manualBody.contents[0]?.text ?? '').length > 50)
+
+        // Reject unsupported URI schemes on /api/mcp/resources/read
+        const badUriRes = await fetch(`${gwBase}/api/mcp/resources/read`, {
+          method: 'POST',
+          headers: gwHeaders,
+          body: JSON.stringify({ uri: 'file:///etc/passwd' }),
+        })
+        assert.equal(badUriRes.status, 400)
+
+        const mcpPromptsList = await fetch(`${gwBase}/api/mcp/prompts`, { headers: gwHeaders })
+        assert.equal(mcpPromptsList.status, 200)
+        const promptsListBody = (await mcpPromptsList.json()) as { prompts: Array<{ name: string }> }
+        assert.ok(promptsListBody.prompts.some((p) => p.name === 'briefing'))
+
+        const mcpPromptRender = await fetch(`${gwBase}/api/mcp/prompts/get`, {
+          method: 'POST',
+          headers: gwHeaders,
+          body: JSON.stringify({ name: 'briefing', arguments: { goal: 'Verify MCP Gateway' } }),
+        })
+        assert.equal(mcpPromptRender.status, 200)
+        const promptRenderBody = (await mcpPromptRender.json()) as {
+          messages: Array<{ content?: { text?: string } }>
+        }
+        assert.ok(promptRenderBody.messages[0]?.content?.text?.includes('Verify MCP Gateway'))
+      } finally {
+        await stopBackground()
+        gwSrv.closeAllConnections?.()
+        await new Promise<void>((r) => gwSrv.close(() => r()))
+        extHttpServer.closeAllConnections?.()
+        await new Promise<void>((r) => extHttpServer.close(() => r()))
+      }
+    }
+
+    // Suite 13: TracePromptOptimizer & Workflow agent_run Parity
+    {
+      const s13Home = join(tempRoot, 's13_home')
+      await mkdir(s13Home, { recursive: true })
+      const s13Cfg = testConfig(s13Home)
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stores, stopBackground } = await createMcpAioApp(s13Cfg, {
+        disableScheduler: true,
+        allowLocalBridge: true,
+        allowLocalInference: true,
+      })
+      const s13Srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((r) => s13Srv.once('listening', r))
+
+      let aiMock: ReturnType<typeof createHttpServer> | null = null
+      try {
+        const addr = s13Srv.address() as { port: number }
+        const base = `http://127.0.0.1:${addr.port}`
+
+        const claimRes = await fetch(`${base}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 's13-pass-123' }),
+        })
+        assert.equal(claimRes.status, 201)
+        const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+        const headers = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`,
+        }
+
+        // 1. Test Trace Prompt Optimizer Report and Optimize Endpoint
+        const optReportRes = await fetch(`${base}/api/traces/prompt-optimizer`, { headers })
+        assert.equal(optReportRes.status, 200)
+        const optReport = (await optReportRes.json()) as {
+          telemetrySummary: { totalMemoriesAvailable: number }
+          learnedDirectives: Array<{ id: string }>
+        }
+        assert.ok(optReport.learnedDirectives.length >= 5)
+
+        const optimizeRes = await fetch(`${base}/api/traces/prompt-optimizer/optimize`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            prompt: 'Zbadaj strukturę projektu, przeszukaj bazę RAG, zoptymalizuj ślady i uruchom workflow przez mcp_bridge oraz orkiestrator',
+            maxSteps: 8,
+          }),
+        })
+        assert.equal(optimizeRes.status, 200)
+        const optimizeBody = (await optimizeRes.json()) as {
+          optimization: {
+            recommendedMaxSteps: number
+            tokenSavingsPct: number
+            optimizedPrompt: string
+            originalToolGroups: string[]
+            recommendedToolGroups: string[]
+            originalToolsCount?: number
+            recommendedToolsCount?: number
+            estimatedSchemaTokensBefore?: number
+            estimatedSchemaTokensAfter?: number
+          }
+          appliedDirectives: Array<{ id: string }>
+        }
+        assert.equal(optimizeBody.optimization.recommendedMaxSteps, 5)
+        assert.ok(optimizeBody.optimization.tokenSavingsPct > 10)
+        assert.ok(optimizeBody.optimization.optimizedPrompt.includes('CEL ZADANIA'))
+        assert.ok(!optimizeBody.optimization.originalToolGroups.includes('telemetry'), 'Phantom telemetry group must not exist')
+        assert.ok(optimizeBody.optimization.originalToolGroups.includes('traces'))
+        assert.ok(optimizeBody.optimization.originalToolGroups.includes('orchestrator'))
+        assert.ok(optimizeBody.optimization.recommendedToolGroups.includes('rag'))
+        assert.ok(optimizeBody.optimization.recommendedToolGroups.includes('workflows'))
+        assert.ok(optimizeBody.optimization.recommendedToolGroups.includes('mcp_bridge'))
+        assert.ok(optimizeBody.optimization.recommendedToolGroups.includes('orchestrator'))
+        assert.ok(optimizeBody.optimization.recommendedToolGroups.includes('traces'))
+        assert.ok((optimizeBody.optimization.originalToolsCount ?? 0) > (optimizeBody.optimization.recommendedToolsCount ?? 0))
+        assert.ok(
+          (optimizeBody.optimization.estimatedSchemaTokensBefore ?? 0) >
+            (optimizeBody.optimization.estimatedSchemaTokensAfter ?? 0),
+        )
+
+        // Set up local mock AI provider for workflow agent_run test
+        aiMock = createHttpServer((req: any, res: any) => {
+          let body = ''
+          req.on('data', (chunk: any) => { body += chunk })
+          req.on('end', () => {
+            res.setHeader('Content-Type', 'application/json')
+            res.end(
+              JSON.stringify({
+                choices: [
+                  {
+                    message: {
+                      role: 'assistant',
+                      content: 'OK_SUB_AGENT_PARITY_SUCCESS',
+                    },
+                    finish_reason: 'stop',
+                  },
+                ],
+                usage: { total_tokens: 50 },
+              }),
+            )
+          })
+        })
+        await new Promise<void>((r) => aiMock!.listen(0, '127.0.0.1', () => r()))
+        const aiMockPort = (aiMock!.address() as { port: number }).port
+
+        const provRes = await fetch(`${base}/api/inference/providers`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            presetId: 'nous',
+            name: 'S13 Mock OpenAI',
+            apiFormat: 'openai-compatible',
+            baseUrl: `http://127.0.0.1:${aiMockPort}/v1`,
+            defaultModel: 's13-mock-model',
+            apiKey: 'sk-s13',
+            enabled: true,
+          }),
+        })
+        if (provRes.status !== 201) {
+          const errText = await provRes.text()
+          throw new Error(`Provider create failed (${provRes.status}): ${errText}`)
+        }
+        const provBody = (await provRes.json()) as { provider: { id: string } }
+
+        // 2. Test Workflow REST persistence (skillSlug, maxSteps, waitForCompletion) + in-place edit + execution
+        const wfSaveRes = await fetch(`${base}/api/workflows`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            name: 'Sub-Agent Parity Workflow',
+            description: 'Uruchamia pod-agent przez agent_run i zapisuje wynik w pamięci.',
+            steps: [
+              {
+                id: 'sub_agent',
+                title: 'Analiza pod-agenta',
+                kind: 'agent_run',
+                prompt: 'Napisz krótki testowy status sub-agenta i zwróć "OK_SUB_AGENT".',
+                providerId: provBody.provider.id,
+                model: 's13-mock-model',
+                skillSlug: 'workspace-audit-protocol',
+                allowedToolGroups: ['memory', 'skills'],
+                maxSteps: 3,
+                waitForCompletion: true,
+              },
+              {
+                id: 'save_step',
+                title: 'Zapisz wynik sub-agenta',
+                kind: 'mcp_tool',
+                toolName: 'memory_set',
+                toolArgs: {
+                  key: 'audit/sub-agent-latest',
+                  value: 'Wynik sub-agenta ({{inputs.tag}}): {{steps.sub_agent.output}}',
+                  tags: ['workflow', 'agent_run'],
+                },
+              },
+            ],
+          }),
+        })
+        assert.equal(wfSaveRes.status, 201)
+        const wfSaveBody = (await wfSaveRes.json()) as {
+          workflow: {
+            id: string
+            steps: Array<{ id: string; skillSlug?: string | null; maxSteps?: number; waitForCompletion?: boolean }>
+          }
+        }
+        assert.equal(wfSaveBody.workflow.steps[0]?.skillSlug, 'workspace-audit-protocol')
+        assert.equal(wfSaveBody.workflow.steps[0]?.maxSteps, 3)
+        assert.equal(wfSaveBody.workflow.steps[0]?.waitForCompletion, true)
+
+        // Verify in-place workflow edit preserves ID and updates fields
+        const wfEditRes = await fetch(`${base}/api/workflows`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            id: wfSaveBody.workflow.id,
+            name: 'Sub-Agent Parity Workflow (Edited)',
+            description: 'Zaktualizowany opis workflow.',
+            steps: [
+              {
+                id: 'sub_agent',
+                title: 'Analiza pod-agenta v2',
+                kind: 'agent_run',
+                prompt: 'Napisz krótki testowy status sub-agenta i zwróć "OK_SUB_AGENT".',
+                providerId: provBody.provider.id,
+                model: 's13-mock-model',
+                skillSlug: 'workspace-audit-protocol',
+                allowedToolGroups: ['memory', 'skills'],
+                maxSteps: 4,
+                waitForCompletion: true,
+              },
+              {
+                id: 'save_step',
+                title: 'Zapisz wynik sub-agenta',
+                kind: 'mcp_tool',
+                toolName: 'memory_set',
+                toolArgs: {
+                  key: 'audit/sub-agent-latest',
+                  value: 'Wynik sub-agenta ({{inputs.tag}}): {{steps.sub_agent.output}}',
+                  tags: ['workflow', 'agent_run'],
+                },
+              },
+            ],
+          }),
+        })
+        assert.equal(wfEditRes.status, 201)
+        const wfEditBody = (await wfEditRes.json()) as {
+          workflow: { id: string; name: string; steps: Array<{ maxSteps?: number }> }
+        }
+        assert.equal(wfEditBody.workflow.id, wfSaveBody.workflow.id)
+        assert.equal(wfEditBody.workflow.steps[0]?.maxSteps, 4)
+
+        // Run via REST API and verify downstream memory_set received real sub-agent finalOutput
+        const wfRunRes = await fetch(`${base}/api/workflows/${encodeURIComponent(wfSaveBody.workflow.id)}/run`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ inputs: { tag: 'rest' } }),
+        })
+        assert.equal(wfRunRes.status, 200)
+        const wfRunBody = (await wfRunRes.json()) as {
+          run: {
+            status: string
+            stepResults: Array<{ stepId: string; status: string; output: string; runId?: string | null }>
+          }
+        }
+        assert.equal(wfRunBody.run.status, 'succeeded')
+        const subAgentStep = wfRunBody.run.stepResults.find((s) => s.stepId === 'sub_agent')
+        assert.ok(subAgentStep)
+        assert.equal(subAgentStep.status, 'ok')
+        assert.ok(subAgentStep.runId)
+        assert.ok(subAgentStep.output.includes('OK_SUB_AGENT_PARITY_SUCCESS'))
+
+        const memAfterRest = await stores.memory.get('audit/sub-agent-latest')
+        assert.ok(memAfterRest?.value.includes('Wynik sub-agenta (rest):'))
+        assert.ok(memAfterRest?.value.includes('OK_SUB_AGENT_PARITY_SUCCESS'))
+
+        // 3. Verify MCP workflow_run PolicyGate block when bypassApprovalGate=false
+        const blockedWfRes = await fetch(`${base}/api/tools/invoke`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            tool: 'workflow_run',
+            args: { id: wfSaveBody.workflow.id, inputs: { tag: 'mcp-blocked' } },
+            bypassApprovalGate: false,
+          }),
+        })
+        assert.equal(blockedWfRes.status, 200)
+        const blockedWfBody = (await blockedWfRes.json()) as { isError: boolean; output: string }
+        assert.equal(blockedWfBody.isError, true)
+        assert.ok(blockedWfBody.output.includes('APPROVAL_REQUIRED:'))
+
+        // 4. Verify MCP workflow_run executes agent_run with full parity when bypassApprovalGate=true
+        const mcpWfRes = await fetch(`${base}/api/tools/invoke`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            tool: 'workflow_run',
+            args: { id: wfSaveBody.workflow.id, inputs: { tag: 'mcp-tool' } },
+            bypassApprovalGate: true,
+          }),
+        })
+        assert.equal(mcpWfRes.status, 200)
+        const mcpWfBody = (await mcpWfRes.json()) as { isError: boolean; output: string }
+        assert.equal(mcpWfBody.isError, false)
+        const parsedMcpWf = JSON.parse(mcpWfBody.output) as {
+          status: string
+          stepResults: Array<{ stepId: string; status: string; output: string; runId?: string | null }>
+        }
+        assert.equal(parsedMcpWf.status, 'succeeded')
+        const mcpSubAgent = parsedMcpWf.stepResults.find((s) => s.stepId === 'sub_agent')
+        assert.ok(mcpSubAgent?.runId)
+        assert.ok(mcpSubAgent?.output.includes('OK_SUB_AGENT_PARITY_SUCCESS'))
+
+        const memAfterMcp = await stores.memory.get('audit/sub-agent-latest')
+        assert.ok(memAfterMcp?.value.includes('Wynik sub-agenta (mcp-tool):'))
+        assert.ok(memAfterMcp?.value.includes('OK_SUB_AGENT_PARITY_SUCCESS'))
+      } finally {
+        await stopBackground()
+        s13Srv.closeAllConnections?.()
+        await new Promise<void>((r) => s13Srv.close(() => r()))
+        aiMock?.closeAllConnections?.()
+        if (aiMock) {
+          await new Promise<void>((r) => aiMock!.close(() => r()))
+        }
+      }
+    }
+
+    // 14. Scoped MCP Client Profiles, Persistent External /mcp Sessions, Approval Reuse & Lease Enforcement
+    {
+      const s14Home = join(tempRoot, 's14-home')
+      await mkdir(s14Home, { recursive: true })
+      const s14Cfg = testConfig(s14Home)
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stores, stopBackground } = await createMcpAioApp(s14Cfg, {
+        disableScheduler: true,
+      })
+
+      const s14Srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListen) => s14Srv.once('listening', () => resolveListen()))
+      const addr = s14Srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      const base = `http://127.0.0.1:${addr.port}`
+
+      const parseMcpHttpResponse = async (res: globalThis.Response): Promise<Record<string, unknown>> => {
+        const ct = res.headers.get('content-type') ?? ''
+        const text = await res.text()
+        if (ct.includes('text/event-stream')) {
+          const dataLines = text
+            .split('\n')
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.slice(5).trim())
+            .filter(Boolean)
+          assert.ok(dataLines.length > 0, `Expected SSE data line in MCP response: ${text}`)
+          return JSON.parse(dataLines[dataLines.length - 1]!) as Record<string, unknown>
+        }
+        return JSON.parse(text) as Record<string, unknown>
+      }
+
+      const mcpRpc = async (
+        path: string,
+        body: Record<string, unknown>,
+        extraHeaders: Record<string, string>,
+      ): Promise<{ status: number; headers: Headers; payload: Record<string, unknown> }> => {
+        const res = await fetch(`${base}${path}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            ...extraHeaders,
+          },
+          body: JSON.stringify(body),
+        })
+        const payload = await parseMcpHttpResponse(res)
+        return { status: res.status, headers: res.headers, payload }
+      }
+
+      try {
+        // Bootstrap operator & create an external MCP Bearer token (aenv_*)
+        const claimRes = await fetch(`${base}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'suite14-strong-password' }),
+        })
+        assert.equal(claimRes.status, 201)
+        const claimBody = (await claimRes.json()) as { sessionToken: string }
+        const adminHeaders = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${claimBody.sessionToken}`,
+        }
+
+        const tokRes = await fetch(`${base}/api/tokens`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({
+            label: 'cursor-external-client',
+            scopes: ['mcp:call', 'memory:read', 'memory:write', 'traces:read', 'traces:write', 'skills:read'],
+          }),
+        })
+        assert.equal(tokRes.status, 201)
+        const tokBody = (await tokRes.json()) as { token: string }
+        const mcpAuth = { Authorization: `Bearer ${tokBody.token}` }
+
+        // 14a. GET /api/mcp/profiles returns all 6 profiles with accurate counts & Cursor compatibility
+        const profilesRes = await fetch(`${base}/api/mcp/profiles`, { headers: adminHeaders })
+        assert.equal(profilesRes.status, 200)
+        const profilesBody = (await profilesRes.json()) as {
+          profiles: Array<{
+            id: string
+            toolCount: number
+            estimatedSchemaTokensPerTurn: number
+            cursorCompatible: boolean
+            httpUrl: string
+            stdioSnippet: string
+          }>
+          cursorToolLimit: number
+        }
+        assert.equal(profilesBody.profiles.length, 6)
+        assert.equal(profilesBody.cursorToolLimit, 40)
+        const minimalProfile = profilesBody.profiles.find((p) => p.id === 'minimal')
+        const codingProfile = profilesBody.profiles.find((p) => p.id === 'coding')
+        const fullProfile = profilesBody.profiles.find((p) => p.id === 'full')
+        assert.ok(minimalProfile && codingProfile && fullProfile)
+        assert.equal(minimalProfile.cursorCompatible, true)
+        assert.equal(codingProfile.cursorCompatible, true)
+        assert.ok(codingProfile.toolCount <= 40, `Expected coding <= 40 tools, got ${codingProfile.toolCount}`)
+        assert.ok(fullProfile.toolCount > 100, `Expected full > 100 tools, got ${fullProfile.toolCount}`)
+        assert.ok(codingProfile.httpUrl.includes('?profile=coding'))
+        assert.ok(codingProfile.stdioSnippet.includes('--profile'))
+
+        // 14b. /mcp?profile=minimal strictly filters tools/list and sets telemetry headers
+        const minList = await mcpRpc(
+          '/mcp?profile=minimal',
+          { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+          mcpAuth,
+        )
+        assert.equal(minList.status, 200)
+        assert.equal(minList.headers.get('x-mcp-profile'), 'minimal')
+        const minTools = ((minList.payload.result as { tools?: Array<{ name: string }> })?.tools ?? []).map((t) => t.name)
+        assert.equal(minTools.length, minimalProfile.toolCount)
+        assert.equal(Number(minList.headers.get('x-mcp-tool-count')), minTools.length)
+        assert.ok(minTools.includes('memory_set'))
+        assert.ok(minTools.includes('tool_search'))
+        assert.equal(minTools.includes('fs_write'), false, 'minimal profile must exclude fs_write')
+        assert.equal(minTools.includes('git_commit'), false, 'minimal profile must exclude git_commit')
+
+        // 14c. Persistent external session over /mcp?profile=coding&session=ext-cursor-dev-1
+        const extSession = 'ext-cursor-dev-1'
+        const codingList = await mcpRpc(
+          `/mcp?profile=coding&session=${extSession}`,
+          { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+          { ...mcpAuth, 'X-MCP-Agent': 'cursor-ide' },
+        )
+        assert.equal(codingList.status, 200)
+        assert.equal(codingList.headers.get('x-mcp-profile'), 'coding')
+        assert.equal(codingList.headers.get('x-mcp-session-id'), extSession)
+        const codingTools = ((codingList.payload.result as { tools?: Array<{ name: string }> })?.tools ?? []).map((t) => t.name)
+        assert.ok(codingTools.length <= 40)
+        assert.ok(codingTools.includes('fs_write'))
+        assert.ok(codingTools.includes('memory_delete'))
+
+        // Step 1: Write memory via /mcp under persistent session
+        const setRes = await mcpRpc(
+          `/mcp?profile=coding&session=${extSession}`,
+          {
+            jsonrpc: '2.0',
+            id: 3,
+            method: 'tools/call',
+            params: {
+              name: 'memory_set',
+              arguments: { key: 'ext/delete-me', value: 'temporary external value', tags: ['ext'] },
+            },
+          },
+          { ...mcpAuth, 'X-MCP-Agent': 'cursor-ide' },
+        )
+        assert.equal(setRes.status, 200)
+        const setResult = setRes.payload.result as { isError?: boolean }
+        assert.notEqual(setResult?.isError, true)
+        assert.ok(await stores.memory.get('ext/delete-me'))
+
+        // Step 2: Call gated memory_delete -> blocked with APPROVAL_REQUIRED:<id>
+        const delBlocked = await mcpRpc(
+          `/mcp?profile=coding&session=${extSession}`,
+          {
+            jsonrpc: '2.0',
+            id: 4,
+            method: 'tools/call',
+            params: {
+              name: 'memory_delete',
+              arguments: { key: 'ext/delete-me' },
+            },
+          },
+          { ...mcpAuth, 'X-MCP-Agent': 'cursor-ide' },
+        )
+        assert.equal(delBlocked.status, 200)
+        const delBlockedResult = delBlocked.payload.result as {
+          isError?: boolean
+          content?: Array<{ text?: string }>
+        }
+        assert.equal(delBlockedResult?.isError, true)
+        const blockedText = delBlockedResult?.content?.map((c) => c.text ?? '').join('\n') ?? ''
+        const aprMatch = blockedText.match(/APPROVAL_REQUIRED:([a-zA-Z0-9_-]+)/)
+        assert.ok(aprMatch && aprMatch[1], `Expected APPROVAL_REQUIRED:<id>, got: ${blockedText}`)
+        const approvalId = aprMatch[1]
+
+        // Step 3: Operator approves request in Approval Gate
+        const decideRes = await fetch(`${base}/api/approvals/${encodeURIComponent(approvalId)}/decide`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({ decision: 'approved', note: 'Approved for persistent external Cursor session' }),
+        })
+        assert.equal(decideRes.status, 200)
+
+        // Step 4: Retry exact same memory_delete call with same X-MCP-Session-Id -> SUCCEEDS!
+        const delRetry = await mcpRpc(
+          `/mcp?profile=coding`,
+          {
+            jsonrpc: '2.0',
+            id: 5,
+            method: 'tools/call',
+            params: {
+              name: 'memory_delete',
+              arguments: { key: 'ext/delete-me' },
+            },
+          },
+          { ...mcpAuth, 'X-MCP-Session-Id': extSession, 'X-MCP-Agent': 'cursor-ide' },
+        )
+        assert.equal(delRetry.status, 200)
+        const delRetryResult = delRetry.payload.result as { isError?: boolean }
+        assert.notEqual(delRetryResult?.isError, true, `Expected approved retry to succeed: ${JSON.stringify(delRetryResult)}`)
+        assert.equal(await stores.memory.get('ext/delete-me'), null)
+
+        // 14d. Verify all 3 tool calls share ONE coherent trace session with agent='cursor-ide'
+        await stores.traces.waitForPending()
+        const tracesRes = await fetch(`${base}/api/traces?sessionId=${encodeURIComponent(extSession)}`, {
+          headers: adminHeaders,
+        })
+        assert.equal(tracesRes.status, 200)
+        const tracesBody = (await tracesRes.json()) as { events: Array<{ sessionId: string; agent: string; tool?: string }> }
+        assert.ok(tracesBody.events.length >= 3, `Expected >= 3 traces in ${extSession}, got ${tracesBody.events.length}`)
+        assert.ok(tracesBody.events.every((ev) => ev.sessionId === extSession && ev.agent === 'cursor-ide'))
+
+        // 14e. Invalid/malicious session IDs are sanitized and never reflected
+        const badSessionRes = await mcpRpc(
+          '/mcp?profile=minimal&session=../bad;rm',
+          { jsonrpc: '2.0', id: 6, method: 'tools/list', params: {} },
+          mcpAuth,
+        )
+        assert.equal(badSessionRes.status, 200)
+        assert.equal(badSessionRes.headers.get('x-mcp-session-warning'), 'invalid-session-id-replaced')
+        const returnedSession = badSessionRes.headers.get('x-mcp-session-id') ?? ''
+        assert.ok(returnedSession.startsWith('http_'), `Expected safe fallback http_ session, got ${returnedSession}`)
+        assert.equal(returnedSession.includes('..'), false)
+
+        // 14f. External /mcp client obeys Orchestrator exclusive write-path leases
+        const orchCreateRes = await fetch(`${base}/api/orchestrator/projects`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({
+            name: 'External MCP Lease Test',
+            goal: 'Verify /mcp external agents respect exclusive ownedPaths.',
+            status: 'active',
+            autoEnforceLeases: true,
+            workstreams: [
+              {
+                agentId: 'owner-agent',
+                agentName: 'Owner Agent',
+                role: 'Backend',
+                goal: 'Own src/locked/** exclusively',
+                ownedPaths: ['src/locked/**'],
+              },
+            ],
+          }),
+        })
+        assert.equal(orchCreateRes.status, 201)
+
+        const intruderWrite = await mcpRpc(
+          '/mcp?profile=coding&session=ext-intruder-2',
+          {
+            jsonrpc: '2.0',
+            id: 7,
+            method: 'tools/call',
+            params: {
+              name: 'fs_write',
+              arguments: { path: 'src/locked/secret.ts', content: 'export const x = 1\n' },
+            },
+          },
+          { ...mcpAuth, 'X-MCP-Agent': 'intruder-client' },
+        )
+        assert.equal(intruderWrite.status, 200)
+        const intruderResult = intruderWrite.payload.result as {
+          isError?: boolean
+          content?: Array<{ text?: string }>
+        }
+        assert.equal(intruderResult?.isError, true)
+        const intruderMsg = intruderResult?.content?.map((c) => c.text ?? '').join('\n') ?? ''
+        assert.ok(
+          intruderMsg.includes('blokad') || intruderMsg.includes('wyłączn') || intruderMsg.includes('dzierżaw') || intruderMsg.includes('Owner Agent'),
+          `Expected exclusive lease block error, got: ${intruderMsg}`,
+        )
+      } finally {
+        await stopBackground()
+        s14Srv.closeAllConnections?.()
+        await new Promise<void>((r) => s14Srv.close(() => r()))
+      }
+    }
+
+    // 15. Token-Bound MCP Governance (mcp:call scope, profile/group ceiling clamping, defaultSessionId) & /api/mcp/sessions Telemetry
+    {
+      const s15Home = join(tempRoot, 's15-home')
+      await mkdir(s15Home, { recursive: true })
+      const s15Cfg = testConfig(s15Home)
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stopBackground } = await createMcpAioApp(s15Cfg, {
+        disableScheduler: true,
+      })
+
+      const s15Srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListen) => s15Srv.once('listening', () => resolveListen()))
+      const addr = s15Srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      const base = `http://127.0.0.1:${addr.port}`
+
+      const parseMcpHttp = async (res: globalThis.Response): Promise<Record<string, unknown>> => {
+        const ct = res.headers.get('content-type') ?? ''
+        const text = await res.text()
+        if (ct.includes('text/event-stream')) {
+          const dataLines = text
+            .split('\n')
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.slice(5).trim())
+            .filter(Boolean)
+          assert.ok(dataLines.length > 0, `Expected SSE data line in MCP response: ${text}`)
+          return JSON.parse(dataLines[dataLines.length - 1]!) as Record<string, unknown>
+        }
+        return JSON.parse(text) as Record<string, unknown>
+      }
+
+      try {
+        const claimRes = await fetch(`${base}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'suite15-strong-password' }),
+        })
+        assert.equal(claimRes.status, 201)
+        const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+        const adminHeaders = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`,
+        }
+
+        // 15a. Reject invalid defaultSessionId on token creation
+        const badTokRes = await fetch(`${base}/api/tokens`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({
+            label: 'bad-session-token',
+            scopes: ['mcp:call'],
+            defaultSessionId: '../escape',
+          }),
+        })
+        assert.equal(badTokRes.status, 400)
+
+        // 15b. Token WITHOUT mcp:call scope receives 403 Forbidden on /mcp
+        const noMcpTokRes = await fetch(`${base}/api/tokens`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({
+            label: 'readonly-rest-only',
+            scopes: ['memory:read'],
+          }),
+        })
+        assert.equal(noMcpTokRes.status, 201)
+        const noMcpTok = ((await noMcpTokRes.json()) as { token: string }).token
+
+        const forbiddenRes = await fetch(`${base}/mcp?profile=minimal`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${noMcpTok}`,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+        })
+        assert.equal(forbiddenRes.status, 403)
+        const forbiddenBody = (await forbiddenRes.json()) as { error?: { code?: number; message?: string } }
+        assert.equal(forbiddenBody.error?.code, -32003)
+
+        // 15c. Token locked to mcpProfile='minimal' + defaultSessionId='pinned-ci-bot-1' cannot escalate to ?profile=full
+        const lockedTokRes = await fetch(`${base}/api/tokens`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({
+            label: 'ci-locked-minimal',
+            scopes: ['mcp:call', 'memory:read', 'memory:write'],
+            mcpProfile: 'minimal',
+            defaultSessionId: 'pinned-ci-bot-1',
+          }),
+        })
+        assert.equal(lockedTokRes.status, 201)
+        const lockedTokBody = (await lockedTokRes.json()) as {
+          token: string
+          record: { mcpProfile: string | null; defaultSessionId: string | null }
+        }
+        assert.equal(lockedTokBody.record.mcpProfile, 'minimal')
+        assert.equal(lockedTokBody.record.defaultSessionId, 'pinned-ci-bot-1')
+
+        const escalationAttempt = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${lockedTokBody.token}`,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+        })
+        assert.equal(escalationAttempt.status, 200)
+        assert.equal(escalationAttempt.headers.get('x-mcp-token-policy-clamped'), 'true')
+        assert.equal(escalationAttempt.headers.get('x-mcp-profile'), 'minimal')
+        assert.equal(escalationAttempt.headers.get('x-mcp-session-id'), 'pinned-ci-bot-1')
+        const escPayload = await parseMcpHttp(escalationAttempt)
+        const escTools = ((escPayload.result as { tools?: Array<{ name: string }> })?.tools ?? []).map((t) => t.name)
+        assert.ok(escTools.includes('memory_set'))
+        assert.equal(escTools.includes('fs_write'), false, 'Locked minimal token must never expose fs_write')
+        assert.equal(escTools.includes('sandbox_exec'), false, 'Locked minimal token must never expose sandbox_exec')
+
+        // Group escalation attempt (?groups=files,sandbox) must also stay clamped to minimal
+        const groupEscalation = await fetch(`${base}/mcp?groups=files,sandbox`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${lockedTokBody.token}`,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} }),
+        })
+        assert.equal(groupEscalation.status, 200)
+        assert.equal(groupEscalation.headers.get('x-mcp-token-policy-clamped'), 'true')
+        const grpEscPayload = await parseMcpHttp(groupEscalation)
+        const grpEscTools = ((grpEscPayload.result as { tools?: Array<{ name: string }> })?.tools ?? []).map((t) => t.name)
+        assert.equal(grpEscTools.includes('fs_write'), false)
+        assert.equal(grpEscTools.includes('sandbox_exec'), false)
+
+        // 15d. Custom group-locked token exposes ONLY exact allowed groups
+        const customGrpTokRes = await fetch(`${base}/api/tokens`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({
+            label: 'memory-env-only',
+            scopes: ['mcp:call'],
+            mcpAllowedGroups: ['environment', 'memory'],
+          }),
+        })
+        assert.equal(customGrpTokRes.status, 201)
+        const customGrpTok = ((await customGrpTokRes.json()) as { token: string }).token
+
+        const customListRes = await fetch(`${base}/mcp?profile=coding`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${customGrpTok}`,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} }),
+        })
+        assert.equal(customListRes.status, 200)
+        assert.equal(customListRes.headers.get('x-mcp-token-policy-clamped'), 'true')
+        const customListPayload = await parseMcpHttp(customListRes)
+        const customTools = ((customListPayload.result as { tools?: Array<{ name: string }> })?.tools ?? []).map((t) => t.name)
+        assert.equal(customTools.length, 7, `Expected 2 environment + 5 memory = 7 tools, got ${customTools.length}`)
+        assert.ok(customTools.includes('memory_set'))
+        assert.equal(customTools.includes('skill_list'), false)
+
+        // 15e. Tool call over locked token populates GET /api/mcp/sessions live telemetry
+        const toolCallRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${lockedTokBody.token}`,
+            'X-MCP-Agent': 'github-ci-bot',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 5,
+            method: 'tools/call',
+            params: {
+              name: 'memory_set',
+              arguments: { key: 'ci/last-ping', value: 'ok-from-pinned-session', tags: ['ci'] },
+            },
+          }),
+        })
+        assert.equal(toolCallRes.status, 200)
+
+        const sessionsRes = await fetch(`${base}/api/mcp/sessions`, { headers: adminHeaders })
+        assert.equal(sessionsRes.status, 200)
+        const sessionsBody = (await sessionsRes.json()) as {
+          sessions: Array<{
+            sessionId: string
+            agent: string
+            tokenLabel: string
+            profileId: string
+            clampedByToken: boolean
+            toolCallCount: number
+            requestCount: number
+            lastTool: string | null
+          }>
+          summary: {
+            totalSessions: number
+            activeLast5m: number
+            totalToolCalls: number
+            clampedSessions: number
+          }
+        }
+        assert.ok(sessionsBody.summary.totalSessions >= 2)
+        assert.ok(sessionsBody.summary.activeLast5m >= 2)
+        assert.ok(sessionsBody.summary.totalToolCalls >= 1)
+        assert.ok(sessionsBody.summary.clampedSessions >= 2)
+        const pinnedSession = sessionsBody.sessions.find((s) => s.sessionId === 'pinned-ci-bot-1')
+        assert.ok(pinnedSession, 'Expected pinned-ci-bot-1 session in /api/mcp/sessions')
+        assert.equal(pinnedSession.agent, 'github-ci-bot')
+        assert.equal(pinnedSession.tokenLabel, 'ci-locked-minimal')
+        assert.equal(pinnedSession.profileId, 'minimal')
+        assert.equal(pinnedSession.clampedByToken, true)
+        assert.equal(pinnedSession.toolCallCount, 1)
+        assert.equal(pinnedSession.lastTool, 'memory_set')
+        assert.ok(pinnedSession.requestCount >= 3)
+      } finally {
+        await stopBackground()
+        s15Srv.closeAllConnections?.()
+        await new Promise<void>((r) => s15Srv.close(() => r()))
+      }
+    }
+
+    // 16. Expanded MCP Resources (tasks, handovers, orchestrator, policies, profiles) & Prompts (orchestrator_briefing, post_mortem)
+    {
+      const s16Home = join(tempRoot, 's16-home')
+      await mkdir(s16Home, { recursive: true })
+      const s16Cfg = testConfig(s16Home)
+      const { createMcpAioApp } = await import('../server.js')
+      const { app, stores, stopBackground } = await createMcpAioApp(s16Cfg, {
+        disableScheduler: true,
+      })
+
+      const s16Srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListen) => s16Srv.once('listening', () => resolveListen()))
+      const addr = s16Srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      const base = `http://127.0.0.1:${addr.port}`
+
+      try {
+        const claimRes = await fetch(`${base}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'suite16-strong-password' }),
+        })
+        assert.equal(claimRes.status, 201)
+        const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+        const adminHeaders = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`,
+        }
+
+        // Seed task, handover, orchestrator project, and error trace
+        await stores.tasks.add({ title: 'Audit MCP resource templates', note: 'Check all agentenv:// URIs' })
+        const savedHandover = await stores.handovers.save({
+          sessionId: 'ses_s16_handoff',
+          agent: 's16-agent',
+          title: 'MCP Resources Upgrade Handover',
+          summary: 'Added 5 new MCP resources and 2 prompts.',
+          done: ['Registered tasks, handovers, orchestrator, policies, profiles'],
+          next: ['Run E2E verification'],
+          blockers: [],
+          artifacts: ['agent-env-mcp-server/src/resources.ts'],
+        })
+        const orchProj = await stores.orchestrator.createProject({
+          name: 'Suite 16 MCP Mesh',
+          goal: 'Coordinate backend and frontend agents safely.',
+          status: 'active',
+          autoEnforceLeases: true,
+          createdBy: 'operator',
+          workstreams: [
+            {
+              agentId: 'api-agent',
+              agentName: 'API Agent',
+              role: 'Backend',
+              goal: 'Maintain server.ts',
+              ownedPaths: ['server.ts'],
+            },
+          ],
+        })
+        stores.traces.record({
+          sessionId: 'ses_s16_err',
+          agent: 's16-agent',
+          kind: 'tool',
+          tool: 'http_request',
+          status: 'error',
+          durationMs: 250,
+          error: 'Simulated upstream 503 for post-mortem prompt test',
+          tokens: 40,
+        })
+        await stores.traces.waitForPending()
+
+        // 16a. List resources & verify all new static resources and handover template appear
+        const resListRes = await fetch(`${base}/api/mcp/resources`, { headers: adminHeaders })
+        assert.equal(resListRes.status, 200)
+        const resListBody = (await resListRes.json()) as {
+          resources: Array<{ uri: string }>
+          resourceTemplates: Array<{ uriTemplate: string }>
+        }
+        const uris = new Set(resListBody.resources.map((r) => r.uri))
+        for (const expectedUri of [
+          'agentenv://tasks',
+          'agentenv://orchestrator/projects',
+          'agentenv://governance/policies',
+          'agentenv://profiles',
+          `agentenv://handovers/${encodeURIComponent(savedHandover.id)}`,
+        ]) {
+          assert.ok(uris.has(expectedUri), `Expected MCP resource URI ${expectedUri}`)
+        }
+        assert.ok(
+          resListBody.resourceTemplates.some((t) => t.uriTemplate === 'agentenv://handovers/{id}'),
+          'Expected agentenv://handovers/{id} template',
+        )
+
+        // 16b. Read tasks, orchestrator, policies, profiles, and handover resources
+        for (const [uri, expectedFragment] of [
+          ['agentenv://tasks', 'Audit MCP resource templates'],
+          ['agentenv://orchestrator/projects', 'Suite 16 MCP Mesh'],
+          ['agentenv://governance/policies', 'pol_sandbox_exec'],
+          ['agentenv://profiles', '"cursorCompatible": true'],
+          [`agentenv://handovers/${encodeURIComponent(savedHandover.id)}`, 'MCP Resources Upgrade Handover'],
+        ] as const) {
+          const readRes = await fetch(`${base}/api/mcp/resources/read`, {
+            method: 'POST',
+            headers: adminHeaders,
+            body: JSON.stringify({ uri }),
+          })
+          assert.equal(readRes.status, 200, `Failed reading ${uri}`)
+          const readBody = (await readRes.json()) as { contents: Array<{ text?: string }> }
+          const joined = readBody.contents.map((c) => c.text ?? '').join('\n')
+          assert.ok(joined.includes(expectedFragment), `Expected "${expectedFragment}" in ${uri}`)
+        }
+
+        // 16c. Verify orchestrator_briefing and post_mortem prompts appear and render accurately
+        const promptsListRes = await fetch(`${base}/api/mcp/prompts`, { headers: adminHeaders })
+        assert.equal(promptsListRes.status, 200)
+        const promptsBody = (await promptsListRes.json()) as { prompts: Array<{ name: string }> }
+        const promptNames = new Set(promptsBody.prompts.map((p) => p.name))
+        assert.ok(promptNames.has('orchestrator_briefing'))
+        assert.ok(promptNames.has('post_mortem'))
+
+        const orchPromptRes = await fetch(`${base}/api/mcp/prompts/get`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({
+            name: 'orchestrator_briefing',
+            arguments: { projectId: orchProj.id, agentId: 'api-agent' },
+          }),
+        })
+        assert.equal(orchPromptRes.status, 200)
+        const orchPromptBody = (await orchPromptRes.json()) as { messages: Array<{ content?: { text?: string } }> }
+        const orchPromptText = orchPromptBody.messages.map((m) => m.content?.text ?? '').join('\n')
+        assert.ok(orchPromptText.includes('Suite 16 MCP Mesh'))
+        assert.ok(orchPromptText.includes('[YOU]'))
+        assert.ok(orchPromptText.includes('server.ts'))
+
+        const pmPromptRes = await fetch(`${base}/api/mcp/prompts/get`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({
+            name: 'post_mortem',
+            arguments: { sessionId: 'ses_s16_err' },
+          }),
+        })
+        assert.equal(pmPromptRes.status, 200)
+        const pmPromptBody = (await pmPromptRes.json()) as { messages: Array<{ content?: { text?: string } }> }
+        const pmPromptText = pmPromptBody.messages.map((m) => m.content?.text ?? '').join('\n')
+        assert.ok(pmPromptText.includes('ses_s16_err'))
+        assert.ok(pmPromptText.includes('Simulated upstream 503'))
+        assert.ok(pmPromptText.includes('reflection_propose'))
+      } finally {
+        await stopBackground()
+        s16Srv.closeAllConnections?.()
+        await new Promise<void>((r) => s16Srv.close(() => r()))
+      }
+    }
+
+    process.stdout.write('ALL 16 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
