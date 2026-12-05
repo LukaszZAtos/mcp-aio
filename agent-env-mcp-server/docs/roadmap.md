@@ -17,7 +17,7 @@ command passed. Items are ordered so that each one can ship on its own.
 | 0.2.0 | Release readiness: publishable, documentation that cannot drift | in progress |
 | 0.3.0 | Repository awareness: `git_*` tools | done, ships in 0.2.0 |
 | 0.4.0 | Long-running processes: `proc_*` tools | done, ships in 0.2.0 |
-| 0.5.0 | Recall: memory search that stays useful past a thousand notes | planned |
+| 0.5.0 | Recall: memory search that stays useful past a thousand notes | done, ships in 0.2.0 |
 | 0.6.0 | Coordination: claims, leases and messages between agents | planned |
 | 0.7.0 | Distribution: image, action, Windows and macOS | planned |
 | 1.0.0 | Stability: schema versions, deprecation policy, frozen APIs | planned |
@@ -125,20 +125,27 @@ fast nor useful — there is no ranking, and a hit returns a whole note.
 
 **Deliverables.**
 
-- Ranking in `memory_search`: exact key, then tag match, then title, then body,
-  with recency as the tie-break, and a `snippet` per hit instead of the full
-  value.
-- `memory_export` / `memory_import`: one tarball of the memory directory with a
-  manifest, for moving a store between machines.
-- An optional vector index built from `ai_embeddings` and cached under
-  `$AGENT_ENV_HOME/memory-index/`, off by default, rebuilt when a note's hash
-  changes, so a user without an AI provider loses nothing.
-- A benchmark script (`npm run bench:memory`) that reports p50/p95 over a
-  10,000-note fixture, and the `docs/context-budget.md` numbers updated from its
-  output instead of from a guess.
+- [x] Ranking in `memory_search`: an exact key (100), a key prefix (30) or
+  substring (20), an exact tag (25) or tag substring (12), a body match (8, plus
+  2 near the start) and an author label (3), summed over the query's words, with
+  the newest note as the tie-break. Every word has to match the same note, each
+  hit carries a 200-character `snippet` and `matched` instead of the value.
+- [x] `memory_export` / `memory_import`: a real `.tar.gz` with a manifest and one
+  JSON file per note, readable by `tar`; import keyed by the note key, with
+  `overwrite: true` opt-in, unreadable notes counted instead of fatal, and the
+  archive's format and version checked first.
+- [x] `npm run bench:memory`: a 10 000-note fixture and 30 searches, reporting
+  p50/p95; the measured curve (1 000 notes 97 ms p50, 10 000 notes 1 010 ms p50)
+  is what `docs/memory.md` quotes.
+- [ ] Deliberately deferred: an optional vector index built from
+  `ai_embeddings`. Ranking fixes relevance at the sizes a session reaches, an
+  index is a second source of truth to keep correct, and it needs an embedding
+  provider to be more than dead code. The benchmark is what will decide whether
+  a store of that size is normal enough to pay for it.
 
-**Acceptance.** `npm run bench:memory` reports the timings the docs quote, and
-`memory_search` returns ranked snippets for the fixture.
+**Acceptance.** Met: `npm run bench:memory` reports the timings `docs/memory.md`
+quotes, and `memory_search` returns ranked snippets over the fixture (468 checks
+in total).
 
 ## 0.6 — Coordination
 

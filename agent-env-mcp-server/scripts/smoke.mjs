@@ -1828,6 +1828,91 @@ async function gitChecks() {
   }
 }
 
+async function memoryRecallChecks() {
+  const longValue = `release runbook: ${'step '.repeat(80)}end`
+  await call('memory_set', { key: 'alpha/release', value: longValue, tags: ['ops', 'release'] })
+  await call('memory_set', {
+    key: 'notes/rollout',
+    value: 'Deploy the worker first, then flip the flag; retry backoff is 30 s and alpha/release covers the rest.',
+    tags: ['ops'],
+  })
+
+  const ranked = await call('memory_search', { query: 'alpha/release' })
+  check(
+    'memory_search puts the exact key above a note that only mentions it',
+    ranked.json?.hits?.[0]?.key === 'alpha/release' && ranked.json?.hits?.[1]?.key === 'notes/rollout' && ranked.json?.hits?.[0]?.matched?.includes('key'),
+    ranked.text.slice(0, 300),
+  )
+
+  const snippet = await call('memory_search', { query: 'runbook' })
+  check(
+    'a hit carries a snippet of at most 200 characters, not the whole note',
+    snippet.json?.hits?.[0]?.snippet?.length > 0 && snippet.json?.hits?.[0]?.snippet?.length <= 200 && !(snippet.json?.hits?.[0]?.snippet ?? '').includes('end'),
+    snippet.text.slice(0, 300),
+  )
+
+  const bothWords = await call('memory_search', { query: 'deploy backoff' })
+  const wrongWord = await call('memory_search', { query: 'deploy kubernetes' })
+  check(
+    'every word of the query has to match the same note',
+    bothWords.json?.total >= 1 && bothWords.json?.hits?.some((hit) => hit.key === 'notes/rollout') && wrongWord.json?.total === 0,
+    `${bothWords.json?.total} vs ${wrongWord.json?.total}`,
+  )
+
+  const outsideExport = await call('memory_export', { path: '../escape.tar.gz' })
+  check('memory_export refuses a path outside the workspace', outsideExport.isError, outsideExport.text.slice(0, 200))
+
+  const exported = await call('memory_export', { path: 'memory-backup.tar.gz' })
+  const archive = join(workspace, 'memory-backup.tar.gz')
+  const entries = exported.isError ? [] : execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).split('\n').filter(Boolean)
+  const manifest = exported.isError ? null : JSON.parse(execFileSync('tar', ['-xzOf', archive, 'manifest.json'], { encoding: 'utf8' }))
+  check(
+    'memory_export writes a real tar.gz with a manifest and one file per note',
+    !exported.isError &&
+      exported.json?.notes >= 3 &&
+      entries.includes('manifest.json') &&
+      entries.some((name) => name.startsWith('notes/')) &&
+      manifest?.format === 'agent-env-memory' &&
+      manifest?.notes === exported.json?.notes,
+    exported.text.slice(0, 300),
+  )
+
+  const importedDir = join(home, 'imported-memory')
+  const reader = await openAlt({ AGENT_ENV_MEMORY_DIR: importedDir })
+  try {
+    const imported = await reader.call('memory_import', { path: 'memory-backup.tar.gz' })
+    const restored = await reader.call('memory_get', { key: 'alpha/release' })
+    check(
+      'memory_import restores the notes into a store that did not have them',
+      !imported.isError && imported.json?.imported >= 3 && imported.json?.overwritten === 0 && restored.json?.value === longValue,
+      imported.text.slice(0, 300),
+    )
+
+    await reader.call('memory_set', { key: 'alpha/release', value: 'local edit that must survive', tags: ['ops'] })
+    const skipped = await reader.call('memory_import', { path: 'memory-backup.tar.gz' })
+    const keptLocal = await reader.call('memory_get', { key: 'alpha/release' })
+    const forced = await reader.call('memory_import', { path: 'memory-backup.tar.gz', overwrite: true })
+    const replaced = await reader.call('memory_get', { key: 'alpha/release' })
+    check(
+      'memory_import skips an existing key unless overwrite: true replaces it',
+      skipped.json?.skipped >= 1 && keptLocal.json?.value === 'local edit that must survive' && forced.json?.overwritten >= 1 && replaced.json?.value === longValue,
+      `${skipped.text.slice(0, 120)} / ${forced.text.slice(0, 120)}`,
+    )
+
+    await writeFile(join(workspace, 'not-an-archive.txt'), 'plain text, not a tarball')
+    const bogus = await reader.call('memory_import', { path: 'not-an-archive.txt' })
+    check(
+      'memory_import refuses a file that is not an archive, with the reason',
+      bogus.isError && /not a gzip archive/i.test(bogus.text),
+      bogus.text.slice(0, 200),
+    )
+  } finally {
+    await reader.close()
+    await rm(join(workspace, 'not-an-archive.txt'), { force: true })
+    await rm(archive, { force: true })
+  }
+}
+
 async function processChecks() {
   const scriptPath = join(workspace, 'proc-fixture.mjs')
   await writeFile(
@@ -1987,7 +2072,7 @@ async function documentationChecks() {
     const grouped = groups.flatMap((group) => group.tools ?? []).sort()
     check(
       'every registered tool is in exactly one group and no group names a missing tool',
-      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 78 && groups.length === 20,
+      names.length === grouped.length && names.every((name, index) => name === grouped[index]) && names.length === 80 && groups.length === 20,
       `${names.length} tools, ${grouped.length} grouped, ${groups.length} groups`,
     )
 
@@ -4661,6 +4746,7 @@ try {
   await tasksChecks()
   await gitChecks()
   await processChecks()
+  await memoryRecallChecks()
   await secretChecks()
   await tokenChecks()
   await dashboardChecks()

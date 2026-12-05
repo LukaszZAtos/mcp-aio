@@ -63,7 +63,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 
 | Group | Tools | What it is for |
 | --- | --- | --- |
-| Memory | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable notes with tags, search, append mode and per-write attribution. Shared by every agent using this environment; survives restarts. |
+| Memory | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete`, `memory_export`, `memory_import` | Durable notes with tags, append mode and per-write attribution, shared by every agent using this environment. Search ranks an exact key above a tag and a tag above the body, returns a 200-character snippet and needs every word to match; an export is one real `.tar.gz` with a manifest. |
 | Skills | `skill_create`, `skill_list`, `skill_read`, `skill_delete` | Named procedures stored as `SKILL.md` plus optional template files. One shared library, with the agents that wrote and revised each skill. |
 | Sources | `source_list`, `source_add`, `source_remove`, `skill_browse`, `skill_import`, `skill_sync`, `tool_search` | Remote catalogs: browse a GitHub repo, git remote, JSON index or skills.sh, pull a skill with its files and provenance, re-sync it later, and find MCP tool servers with a ready host-registration snippet. |
 | Files | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete` | Workspace-scoped file work: line numbers, targeted replace, regex search that skips binaries and `node_modules`. |
@@ -86,7 +86,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sharing.md).
 
-78 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+80 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -145,6 +145,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [Getting started](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/getting-started.md) | Install, register, first session, first handover |
 | [Configuration](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/configuration.md) | Every environment variable, on-disk layout, multiple projects |
 | [Dashboard](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
+| [Memory](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/memory.md) | Ranking, snippets, the export/import archive and the search benchmark |
 | [Sharing knowledge](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sharing.md) | One store for several agents: attribution, concurrent writes, shared folders, git |
 | [Imported skills and tools](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sources.md) | Source registry: browse, import, re-sync, provenance, MCP tool search, air-gapped catalogs |
 | [Hosting apps](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
@@ -155,7 +156,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 | [AI inference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/ai.md) | Chat, streaming and embeddings per provider, keys, errors, limits, what is tested |
 | [Git](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/git.md) | The read-only git tools: status, diff, log, branches, and what they refuse |
 | [Long-running processes](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/processes.md) | Start a background process, read its logs by offset, stop it, and the limits |
-| [Tool reference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/tools.md) | All 78 tools: arguments, returns, errors |
+| [Tool reference](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/tools.md) | All 80 tools: arguments, returns, errors |
 | [Context budget](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/context-budget.md) | What a tool result costs in tokens, `usage_report`, and how to spend less |
 | [Resources and prompts](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/resources-and-prompts.md) | `agentenv://` resources, the `briefing` prompt |
 | [Security](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/security.md) | What is contained, what is not |
@@ -195,7 +196,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 460 end-to-end checks over stdio and HTTP
+npm test              # build + 468 end-to-end checks over stdio and HTTP
 npm run verify:docs   # every doc link, anchor and tool count, checked against src/tools/env.ts
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup         # build, test, then print host registration snippets

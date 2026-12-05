@@ -88,7 +88,7 @@ export function registerPrompts(
 
       if (relevant.hits.length > 0) {
         lines.push(`Most relevant to "${keyword}":`)
-        for (const hit of relevant.hits) lines.push(`- **${hit.key}** (${hit.tags.join(', ') || 'untagged'}): ${hit.excerpt}`)
+        for (const hit of relevant.hits) lines.push(`- **${hit.key}** (${hit.tags.join(', ') || 'untagged'}): ${hit.snippet}`)
       } else if (memories.length > 0) {
         lines.push(`Most recent:`)
         for (const record of memories.slice(0, 10)) {

@@ -11,6 +11,7 @@ Start here:
 | [Getting started](getting-started.md) | Install, build, register with a host, first session in five minutes |
 | [Configuration](configuration.md) | Every environment variable, the on-disk layout, multiple projects |
 | [Dashboard](dashboard.md) | The console, tokens and scopes, traces, handovers, the HTTP API |
+| [Memory](memory.md) | Ranking, snippets, the export/import archive and the search benchmark |
 | [Sharing knowledge](sharing.md) | One knowledge store for several agents: attribution, concurrent writes, shared folders, git |
 | [Imported skills and tools](sources.md) | Pull skills from GitHub, git, JSON catalogs and skills.sh, and find MCP tool servers with a registration snippet |
 | [Hosting apps](apps.md) | Docker hosting: build, run, compose, ports, logs, cleanup |
@@ -21,7 +22,7 @@ Start here:
 | [AI inference](ai.md) | OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways: chat, `stream: true`, `ai_embeddings`, keys, errors, limits |
 | [Git](git.md) | The read-only git tools: status, diff, log, branches, and what they refuse |
 | [Long-running processes](processes.md) | Start a background process, read its logs by offset, stop it, and the limits |
-| [Tool reference](tools.md) | All 78 tools: arguments, returns, errors, annotations |
+| [Tool reference](tools.md) | All 80 tools: arguments, returns, errors, annotations |
 | [Context budget](context-budget.md) | Estimated token cost of tool output, `usage_report`, and how to reduce it |
 | [Resources and prompts](resources-and-prompts.md) | `agentenv://` resources and the `briefing` prompt |
 | [Security](security.md) | What is contained, what is not, and how to run it safely |

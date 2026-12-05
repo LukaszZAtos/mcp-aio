@@ -1,10 +1,46 @@
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { promisify } from 'node:util'
+import { gunzip, gzip } from 'node:zlib'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
+import { ensureDir, PathError, resolveInside } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
-import type { MemoryStore } from '../store/memory.js'
+import { packTar, unpackTar } from '../lib/tar.js'
+import type { MemoryRecord, MemoryStore } from '../store/memory.js'
+
+const gzipAsync = promisify(gzip)
+const gunzipAsync = promisify(gunzip)
+
+const ARCHIVE_FORMAT = 'agent-env-memory'
+const ARCHIVE_VERSION = 1
+
+/** Turns one archived JSON file into a record this store is willing to write. */
+function sanitize(parsed: unknown): MemoryRecord | null {
+  if (typeof parsed !== 'object' || parsed === null) return null
+  const candidate = parsed as Partial<MemoryRecord>
+  if (typeof candidate.key !== 'string' || candidate.key.trim().length === 0 || candidate.key.length > 200) return null
+  if (typeof candidate.value !== 'string') return null
+  const tags = Array.isArray(candidate.tags) ? candidate.tags.filter((tag): tag is string => typeof tag === 'string').slice(0, 20) : []
+  const author = typeof candidate.author === 'string' && candidate.author.trim() ? candidate.author.trim() : null
+  const authors = Array.isArray(candidate.authors)
+    ? candidate.authors.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : []
+  const now = new Date().toISOString()
+  return {
+    key: candidate.key,
+    value: candidate.value,
+    tags,
+    author,
+    authors: author && !authors.includes(author) ? [...authors, author] : authors,
+    sessionId: typeof candidate.sessionId === 'string' && candidate.sessionId.trim() ? candidate.sessionId.trim() : null,
+    createdAt: typeof candidate.createdAt === 'string' ? candidate.createdAt : now,
+    updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : now,
+  }
+}
 
 const Tags = z.array(z.string().min(1).max(40)).max(20)
 
@@ -96,16 +132,17 @@ If the key does not exist it returns an error naming the closest matching keys, 
     'memory_search',
     {
       title: 'Search memory',
-      description: `Full-text and tag search over every saved memory note. Case-insensitive; matches inside keys, values and tags.
+      description: `Ranked search over every saved memory note. Case-insensitive; every word of the query has to match somewhere, in the key, the tags, the value or an author label.
 
 Args:
-  - query (string): word or phrase. Empty string means "any note" (use with tags to filter).
+  - query (string): words to match. Empty string means "any note", newest first (use with tags to filter).
   - tags (string[]): only notes carrying ALL of these tags.
   - author (string): only notes that agent has written, e.g. "reviewer" - useful for "what did the other agent learn?".
   - limit (number): 1-100, default 20.
   - offset (number): pagination offset.
 
-Returns: JSON {"total": number, "count": number, "offset": number, "hits": [{key, tags, author, updatedAt, excerpt, score}]} sorted by relevance.
+Returns: JSON {"total", "count", "offset", "query", "hits": [{key, tags, author, updatedAt, snippet, score, matched}]} best first.
+Ranking: an exact key 100, a key prefix 30, a key substring 20, an exact tag 25, a tag substring 12, a value match 8 (plus 2 near the start), an author label 3 - summed over the query's words, then newest wins a tie. "matched" lists which parts of the note matched (key, tag, value, author). "snippet" is a window around the first match, at most 200 characters, never the whole note.
 Call memory_get with a hit's key to read the full note.`,
       inputSchema: z.object({
         query: z.string().max(500).default('').describe('Text to match; empty matches every note'),
@@ -121,6 +158,163 @@ Call memory_get with a hit's key to read the full note.`,
         const { total, hits } = await store.search(args)
         return okJson({ total, count: hits.length, offset: args.offset, query: args.query, hits })
       } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'memory_export',
+    {
+      title: 'Export memory to an archive',
+      description: `Write every note into one \`.tar.gz\` you can move to another machine: \`manifest.json\` with the count and the source folder, plus one JSON file per note under \`notes/\`. The archive is a real tarball, so \`tar -tzf memory-export.tar.gz\` lists it and \`tar -xzf\` extracts it without this server.
+
+Args:
+  - path (string): where to write it, relative to the workspace, default "memory-export.tar.gz". Parent folders are created.
+
+Returns: JSON {exported: true, path, bytes, notes, manifest: {format, version, createdAt, notes, source, tool}}.
+The archive holds note values in clear text - it is a backup, not a secret store; treat it like one: do not commit it or publish it.
+
+Errors: a path outside the workspace, an empty memory directory (writes an archive with zero notes and says so), an unwritable folder.`,
+      inputSchema: z.object({
+        path: z.string().min(1).max(500).default('memory-export.tar.gz').describe('Archive path, relative to the workspace'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const target = resolveInside(config.workspaceDir, args.path)
+        await store.init()
+        const names = (await readdir(config.memoryDir)).filter((name) => name.endsWith('.json')).sort()
+        const entries: Array<{ name: string; data: Buffer }> = []
+        for (const name of names) {
+          const raw = await readFile(join(config.memoryDir, name), 'utf8').catch(() => null)
+          if (raw === null) continue
+          let parsed: unknown
+          try {
+            parsed = JSON.parse(raw)
+          } catch {
+            continue
+          }
+          if (!sanitize(parsed)) continue
+          entries.push({ name: `notes/${name}`, data: Buffer.from(raw, 'utf8') })
+        }
+        const manifest = {
+          format: ARCHIVE_FORMAT,
+          version: ARCHIVE_VERSION,
+          createdAt: new Date().toISOString(),
+          notes: entries.length,
+          source: config.memoryDir,
+          tool: `${config.name} ${config.version}`,
+        }
+        const archive = await gzipAsync(
+          packTar([{ name: 'manifest.json', data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8') }, ...entries]),
+        )
+        await ensureDir(dirname(target))
+        await writeFile(target, archive)
+        return okJson({
+          exported: true,
+          path: args.path,
+          absolute_path: target,
+          bytes: archive.length,
+          notes: entries.length,
+          manifest,
+          ...(entries.length === 0 ? { hint: 'The memory directory is empty; the archive has a manifest and no notes.' } : {}),
+        })
+      } catch (error) {
+        if (error instanceof PathError) return fail(error.message)
+        return fail(describeError(error), 'Pass a path inside the workspace; parent folders are created for you.')
+      }
+    },
+  )
+
+  server.registerTool(
+    'memory_import',
+    {
+      title: 'Import memory from an archive',
+      description: `Read an archive written by memory_export and write its notes into this memory directory. Each note keeps its key, value, tags, author, authors and timestamps.
+
+Args:
+  - path (string): the archive, relative to the workspace.
+  - overwrite (boolean): default false. Without it a note whose key already exists is skipped and counted; with it the archived value replaces the local one.
+
+Returns: JSON {imported, skipped, overwritten, invalid, total, directory, manifest: {format, version, createdAt, notes, source}}.
+An archive from another machine or another home imports the same way: the key is the identity, not the file name.
+
+Errors: no file at that path; not a gzip archive; not a tar; a manifest with another format or version (says which); unreadable notes are counted as "invalid" instead of aborting the import.`,
+      inputSchema: z.object({
+        path: z.string().min(1).max(500).describe('Archive path, relative to the workspace'),
+        overwrite: z.boolean().default(false).describe('Replace notes whose key already exists'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const source = resolveInside(config.workspaceDir, args.path)
+        const archive = await readFile(source).catch(() => null)
+        if (archive === null) {
+          return fail(
+            `No archive at "${args.path}" in the workspace.`,
+            `The workspace root is ${config.workspaceDir}; memory_export writes there by default.`,
+          )
+        }
+
+        let tar: Buffer
+        try {
+          tar = await gunzipAsync(archive)
+        } catch {
+          return fail(`"${args.path}" is not a gzip archive.`, 'Pass the .tar.gz memory_export wrote.')
+        }
+
+        let entries: Array<{ name: string; data: Buffer }>
+        try {
+          entries = unpackTar(tar)
+        } catch (error) {
+          return fail(`"${args.path}" is not a readable tar archive: ${describeError(error)}`, 'Pass the .tar.gz memory_export wrote.')
+        }
+
+        const manifestEntry = entries.find((entry) => entry.name === 'manifest.json')
+        if (!manifestEntry) return fail('The archive has no manifest.json, so it is not a memory export.')
+
+        let manifest: { format?: string; version?: number; createdAt?: string; notes?: number; source?: string }
+        try {
+          manifest = JSON.parse(manifestEntry.data.toString('utf8')) as typeof manifest
+        } catch {
+          return fail('The archive manifest is not valid JSON.')
+        }
+        if (manifest.format !== ARCHIVE_FORMAT) {
+          return fail(`The archive format is "${manifest.format ?? 'unknown'}", not "${ARCHIVE_FORMAT}".`)
+        }
+        if (manifest.version !== ARCHIVE_VERSION) {
+          return fail(`The archive version is ${manifest.version ?? 'unknown'}; this server reads version ${ARCHIVE_VERSION}.`)
+        }
+
+        const counts = { imported: 0, skipped: 0, overwritten: 0, invalid: 0 }
+        for (const entry of entries) {
+          if (!entry.name.startsWith('notes/') || !entry.name.endsWith('.json')) continue
+          let record: MemoryRecord | null = null
+          try {
+            record = sanitize(JSON.parse(entry.data.toString('utf8')))
+          } catch {
+            record = null
+          }
+          if (!record) {
+            counts.invalid += 1
+            continue
+          }
+          const outcome = await store.importRecord(record, { overwrite: args.overwrite })
+          counts[outcome] += 1
+        }
+
+        return okJson({
+          ...counts,
+          total: counts.imported + counts.skipped + counts.overwritten,
+          directory: config.memoryDir,
+          manifest,
+          ...(counts.skipped > 0 ? { hint: 'Pass overwrite: true to replace the notes this import skipped.' } : {}),
+        })
+      } catch (error) {
+        if (error instanceof PathError) return fail(error.message)
         return fail(describeError(error))
       }
     },

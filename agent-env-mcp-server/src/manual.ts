@@ -25,7 +25,7 @@ Run \`env_overview\` to print the exact paths and limits for this installation.
 ## How to work in this environment
 
 1. **Orient.** \`env_overview\` once at the start: roots, memory keys, skills, workspace top level.
-2. **Recall before you ask.** \`memory_search\` for the task's keywords, \`skill_list\` for a procedure that already covers it. A saved skill beats re-deriving the steps.
+2. **Recall before you ask.** \`memory_search\` for the task's keywords - it ranks an exact key above a tag and a tag above the body, needs every word to match the same note, and returns a 200-character snippet per hit, so two words are often enough. \`skill_list\` finds a procedure that already covers the task. A saved skill beats re-deriving the steps, and \`memory_export\` / \`memory_import\` move the whole store to another machine.
 3. **Explore with \`fs_list\` and \`fs_grep\`, not by guessing paths.** \`fs_grep\` skips \`node_modules\`, \`.git\` and binaries.
 4. **Read the web with \`web_fetch\`.** A docs page, a changelog or a JSON API comes back as title, text and links in one cheap call, no browser needed; \`browser_open\` is for pages that need JavaScript or a click.
 5. **Change files with \`fs_edit\`** for a targeted change and \`fs_write\` for a new file or a full rewrite. \`fs_edit\` fails loudly when the anchor text is missing, which is your signal to re-read the file.

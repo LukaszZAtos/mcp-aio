@@ -8,6 +8,17 @@ Notable changes to `agent-env-mcp-server`. The format follows
 
 ### Added
 
+- **Ranked memory search.** `memory_search` scores an exact key above a key
+  prefix, a tag, the body and an author label, sums the score over every word of
+  the query, requires each word to match the same note and breaks ties by
+  recency. A hit now carries a 200-character `snippet` and the `matched` fields
+  instead of an excerpt of the value.
+- **`memory_export` / `memory_import`.** A real `.tar.gz` (`manifest.json` plus
+  one JSON file per note, readable by `tar`), written into the workspace and
+  imported back by key, with `overwrite: true` opt-in and a format/version check
+  before anything is written.
+- **`npm run bench:memory`.** A 10 000-note fixture and 30 searches reporting
+  p50/p95; the numbers in `docs/memory.md` come from it.
 - **A long-running process group.** `proc_start` (argv, no shell, a working
   directory inside the workspace), `proc_list` (state, pid, uptime or total
   duration, exit code), `proc_logs` (stdout and stderr from an offset, so a

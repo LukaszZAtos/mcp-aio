@@ -18,13 +18,18 @@ export interface MemoryRecord {
   updatedAt: string
 }
 
+export type MatchField = 'key' | 'tag' | 'value' | 'author'
+
 export interface MemoryHit {
   key: string
   tags: string[]
   author: string | null
   updatedAt: string
-  excerpt: string
+  /** A window around the first match, never the whole note. */
+  snippet: string
   score: number
+  /** Which parts of the record the query matched, strongest first. */
+  matched: MatchField[]
 }
 
 export interface MemoryWriteContext {
@@ -55,14 +60,43 @@ function normalizeAuthors(value: unknown, fallback: string | null): string[] {
   return [...seen]
 }
 
-function excerptFor(record: MemoryRecord, query: string): string {
+const SNIPPET_CHARS = 200
+
+/** A window around the first matching term, or the head of the note. */
+function snippetFor(record: MemoryRecord, terms: string[]): string {
   const flat = record.value.replace(/\s+/g, ' ').trim()
-  if (!query) return flat.slice(0, 160)
-  const at = flat.toLowerCase().indexOf(query.toLowerCase())
-  if (at === -1) return flat.slice(0, 160)
+  if (flat.length === 0) return ''
+  const lower = flat.toLowerCase()
+  let at = -1
+  let length = 0
+  for (const term of terms) {
+    const index = lower.indexOf(term)
+    if (index === -1) continue
+    if (at === -1 || index < at) {
+      at = index
+      length = term.length
+    }
+  }
+  if (at === -1) return flat.slice(0, SNIPPET_CHARS)
   const start = Math.max(0, at - 60)
-  const end = Math.min(flat.length, at + query.length + 100)
-  return `${start > 0 ? '…' : ''}${flat.slice(start, end)}${end < flat.length ? '…' : ''}`
+  const end = Math.min(flat.length, at + length + 120)
+  const text = `${start > 0 ? '…' : ''}${flat.slice(start, end)}${end < flat.length ? '…' : ''}`
+  return text.length > SNIPPET_CHARS ? `${text.slice(0, SNIPPET_CHARS - 1)}…` : text
+}
+
+/** Runs `read` over `items` with a bounded number in flight. */
+async function mapLimit<T, R>(items: T[], limit: number, read: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length)
+  let cursor = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor
+      cursor += 1
+      results[index] = await read(items[index]!)
+    }
+  })
+  await Promise.all(workers)
+  return results
 }
 
 /** One JSON file per key under the memory directory. Small and greppable. */
@@ -110,12 +144,12 @@ export class MemoryStore {
     } catch {
       return []
     }
-    const records: MemoryRecord[] = []
-    for (const name of names) {
-      if (!name.endsWith('.json')) continue
-      const record = await this.readFile(join(this.dir, name))
-      if (record) records.push(record)
-    }
+    // Bounded concurrency: a thousand notes are read in one go, ten thousand
+    // still finish quickly without opening them all at once.
+    const files = names.filter((name) => name.endsWith('.json'))
+    const records = (await mapLimit(files, 32, (name) => this.readFile(join(this.dir, name)))).filter(
+      (record): record is MemoryRecord => record !== null,
+    )
     return records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
@@ -179,37 +213,101 @@ export class MemoryStore {
     return true
   }
 
+  /**
+   * Ranks notes instead of listing matches: an exact key beats a key prefix,
+   * which beats a tag, which beats the body. Every term of the query must match
+   * somewhere (key, tags, value or author), and the newest note wins a tie.
+   */
   async search(options: { query: string; tags?: string[]; author?: string; limit: number; offset: number }): Promise<{
     total: number
     hits: MemoryHit[]
   }> {
     const needle = options.query.trim().toLowerCase()
+    const terms = needle.split(/\s+/).filter(Boolean)
     const wanted = normalizeTags(options.tags)
     const author = options.author?.trim().toLowerCase() ?? ''
     const all = await this.list()
     const hits: MemoryHit[] = []
+
     for (const record of all) {
       if (wanted.length > 0 && !wanted.every((tag) => record.tags.includes(tag))) continue
       if (author && !record.authors.some((item) => item.toLowerCase() === author)) continue
+
+      const key = record.key.toLowerCase()
+      const tagList = record.tags.map((tag) => tag.toLowerCase())
+      const value = record.value.toLowerCase()
+      const authors = record.authors.map((item) => item.toLowerCase())
       let score = 0
-      if (needle) {
-        if (record.key.toLowerCase() === needle) score += 10
-        if (record.key.toLowerCase().includes(needle)) score += 5
-        if (record.tags.some((tag) => tag.includes(needle))) score += 3
-        if (record.value.toLowerCase().includes(needle)) score += 2
-        if (record.authors.some((item) => item.toLowerCase().includes(needle))) score += 1
-        if (score === 0) continue
+      let termsHit = 0
+      const matched = new Set<MatchField>()
+
+      for (const term of terms) {
+        let hit = false
+        // An exact key or a key prefix is the strongest signal: the caller
+        // already knows what the note is called.
+        if (key === term) score += 100
+        else if (key.startsWith(term)) score += 30
+        else if (key.includes(term)) score += 20
+        if (key === term || key.includes(term)) {
+          matched.add('key')
+          hit = true
+        }
+
+        if (tagList.includes(term)) score += 25
+        else if (tagList.some((tag) => tag.includes(term))) score += 12
+        if (tagList.some((tag) => tag.includes(term))) {
+          matched.add('tag')
+          hit = true
+        }
+
+        const at = value.indexOf(term)
+        if (at !== -1) {
+          score += 8
+          // A term that opens the note is usually what the note is about.
+          if (at < 120) score += 2
+          matched.add('value')
+          hit = true
+        }
+
+        if (authors.some((item) => item.includes(term))) {
+          score += 3
+          matched.add('author')
+          hit = true
+        }
+
+        if (hit) termsHit += 1
       }
+
+      // Every term has to land somewhere, otherwise "deploy kubernetes" would
+      // return every note that mentions either one.
+      if (terms.length > 0 && termsHit < terms.length) continue
       hits.push({
         key: record.key,
         tags: record.tags,
         author: record.author,
         updatedAt: record.updatedAt,
-        excerpt: excerptFor(record, needle),
+        snippet: snippetFor(record, terms),
         score,
+        matched: (['key', 'tag', 'value', 'author'] as MatchField[]).filter((field) => matched.has(field)),
       })
     }
+
+    // Without a query every note is a hit: recency is the only order that helps.
     hits.sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt))
     return { total: hits.length, hits: hits.slice(options.offset, options.offset + options.limit) }
+  }
+
+  /** One note from an archive, written the same way memory_set writes it. */
+  async importRecord(record: MemoryRecord, options: { overwrite: boolean }): Promise<'imported' | 'skipped' | 'overwritten'> {
+    await this.init()
+    const existing = await this.get(record.key)
+    if (existing && !options.overwrite) return 'skipped'
+    return withLock(join(this.dir, '.locks'), `note-${slugify(record.key, 'memory')}-${shortHash(record.key)}`, async () => {
+      const base = this.fileFor(record.key)
+      const occupant = await this.readFile(base)
+      const path = occupant && occupant.key !== record.key ? join(this.dir, `${slugify(record.key, 'memory')}-${shortHash(record.key)}.json`) : base
+      await writeFileAtomic(path, `${JSON.stringify(record, null, 2)}\n`)
+      return existing ? 'overwritten' : 'imported'
+    })
   }
 }

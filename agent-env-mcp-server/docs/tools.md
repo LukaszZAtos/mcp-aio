@@ -1,6 +1,6 @@
 # Tool reference
 
-78 tools in twenty groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
+80 tools in twenty groups. Names are stable; arguments are validated by Zod before a handler runs, so a bad argument comes back as an ordinary error result the model can read and correct.
 
 Every result is a single `text` block. The tools that return data return compact JSON (no indentation, which would be whitespace the model pays for); `fs_read` returns numbered lines as text. Failures set `isError: true` and the text starts with `Error:` and, where useful, a second paragraph saying what to do next.
 
@@ -73,7 +73,9 @@ Case-insensitive search across keys, values and tags. R: yes · D: no · I: yes 
 | `limit` | int 1–100 | no | `20` |
 | `offset` | int ≥0 | no | `0` |
 
-Returns `{total, count, offset, query, hits: [{key, tags, author, updatedAt, excerpt, score}]}`, best first. Scoring: exact key 10, key substring 5, tag 3, value 2, author label 1. With `tags`, a note must carry **all** of them; with `author`, that agent must be one of its contributors — use it to ask what another agent learned.
+Returns `{total, count, offset, query, hits: [{key, tags, author, updatedAt, snippet, score, matched}]}`, best first. Scoring per word: exact key 100, key prefix 30, key substring 20, exact tag 25, tag substring 12, value match 8 (plus 2 when it lands in the first 120 characters), author label 3 — summed, then the newest note wins a tie. Every word has to match somewhere, so `deploy kubernetes` does not return a note that only says `deploy`. `matched` names the parts that matched (`key`, `tag`, `value`, `author`); `snippet` is a window around the first match, at most 200 characters, never the whole note. With `tags`, a note must carry **all** of them; with `author`, that agent must be one of its contributors — use it to ask what another agent learned.
+
+Cost: a search reads the directory, so it is linear in the number of notes — 1 000 notes took 97 ms (p50) and 10 000 took 1 010 ms on the machine the [benchmark](memory.md#the-benchmark) was run on. Narrow with `tags` on a large store.
 
 ### `memory_list`
 
@@ -99,6 +101,39 @@ Delete one note permanently. R: no · D: yes · I: yes · O: no
 Returns `{deleted: true, key}`; an error when the key does not exist.
 
 ---
+
+### `memory_export`
+
+Write every note into one `.tar.gz`. R: no · D: no · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `path` | string, ≤500 | no | `"memory-export.tar.gz"` |
+
+Returns `{exported: true, path, absolute_path, bytes, notes, manifest: {format, version, createdAt, notes, source, tool}}`.
+
+- A real tarball: `tar -tzf memory-export.tar.gz` lists `manifest.json` and `notes/<file>.json`, and `tar -xzf` extracts it without this server.
+- `path` is relative to the workspace and parent folders are created.
+- The archive holds note values in clear text. It is a backup, not a secret store: do not commit or publish it.
+
+Errors: a path outside the workspace, an unwritable folder. An empty memory directory still writes a manifest-only archive and says so.
+
+### `memory_import`
+
+Restore notes from an archive `memory_export` wrote. R: no · D: yes · I: yes · O: no
+
+| Argument | Type | Required | Default |
+| --- | --- | --- | --- |
+| `path` | string, ≤500 | yes | |
+| `overwrite` | boolean | no | `false` |
+
+Returns `{imported, skipped, overwritten, invalid, total, directory, manifest, hint?}`.
+
+- Keys are the identity, not file names, so an archive from another machine or another home imports cleanly.
+- Without `overwrite`, a note whose key already exists is skipped and counted; with it, the archived value replaces the local one.
+- A note that is not a readable record is counted as `invalid` instead of aborting the import.
+
+Errors: no file at that path; not a gzip archive; not a tar; a manifest with another `format` or `version` (the message names it). There is no merge of two values: importing with `overwrite: true` replaces the local note.
 
 ## Skills
 

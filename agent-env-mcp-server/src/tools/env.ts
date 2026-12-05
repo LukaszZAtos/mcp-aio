@@ -16,7 +16,7 @@ import type { TaskStore } from '../store/tasks.js'
 import type { TraceStore } from '../store/traces.js'
 
 export const TOOL_GROUPS = [
-  { group: 'memory', tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'] },
+  { group: 'memory', tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete', 'memory_export', 'memory_import'] },
   { group: 'skills', tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete'] },
   { group: 'sources', tools: ['source_list', 'source_add', 'source_remove', 'skill_browse', 'skill_import', 'skill_sync', 'tool_search'] },
   { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
