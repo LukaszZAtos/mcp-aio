@@ -299,6 +299,261 @@ There is also no promise about how a tool is removed.
 **Acceptance.** A home written by 0.8 opens in 1.0 after one migration, and a
 home written by 1.1 is refused by 1.0 with the version in the message.
 
+## The next ten improvements, ranked
+
+The milestones above are themes. This list is the backlog inside them, ordered
+by what a user meets first: a package that cannot be installed, a listing no
+agent can find, a machine that is not Linux, a home that cannot be restored, two
+agents that overwrite each other, a trace log that forgets, a format that cannot
+move forward, a console that cannot search, a schema a client cannot read, and a
+review nobody wrote down.
+
+Positions 1–3 are already tracked elsewhere and are not repeated here: 1 is the
+pending publish in 0.2, 2 is the registry entry in
+[Releasing](releasing.md#publish-it-in-the-official-mcp-registry), and 3 is the
+distribution milestone in 0.8. Positions 4–7, 9 and 10 are specified below as
+tasks, each with the command that decides it is finished; 8 is deliberately not
+scheduled in this pass. The order of the list is the deployment order, and a task
+starts when the one above it is green. The three tasks marked as a first slice
+of 1.0 are promoted ahead of the rest of that milestone because they protect
+data a user already has; 1.0 keeps its full scope.
+
+| # | Task | Where it is tracked |
+| --- | --- | --- |
+| 1 | Publish 0.2.0 to npm | 0.2, blocked on an npm token |
+| 2 | List the server in the MCP Registry | [Releasing](releasing.md#publish-it-in-the-official-mcp-registry) |
+| 3 | An image, an Action, macOS and Windows | 0.8 |
+| 4 | Back up and restore the whole home | this section |
+| 5 | Memory updates that cannot be lost | this section |
+| 6 | Trace history that outlives retention | this section |
+| 7 | Versioned stores and `--migrate` | this section, first slice of 1.0 |
+| 8 | Search across the console | not scheduled |
+| 9 | `--print-schema` | this section, first slice of 1.0 |
+| 10 | A security review that is written down | this section, first slice of 1.0 |
+
+### 4. Back up and restore the whole home
+
+**Problem.** `memory_export` covers notes and nothing else. A home also holds
+skills, the task plan, the inbox, handovers, the source and app registries, the
+token hashes and the encrypted secret store, and the documented advice is still
+to back the directory up with `tar` by hand. A hand-made archive has no manifest,
+so a restore cannot tell which version wrote it, cannot tell a truncated file
+from a complete one, and cannot tell whether the secret key is inside it — a
+home with secrets is not restorable from an archive that left the key out, and a
+home without one is not opened by a copied key.
+
+**Deliverables.**
+
+- [ ] `--backup <file>` and `--restore <file>` in the CLI, one `.tar.gz` with a
+      `manifest.json`: a format id, the store versions from task 7, the
+      `agent-env` version that wrote it, the creation time, and one entry per
+      file with its size and SHA-256.
+- [ ] What the archive contains: memory, skills, tasks, inbox, handovers, the
+      source and app registries, and the token file with hashes only. Secrets
+      are opt-in (`--include-secrets`), because a backup that quietly copies
+      ciphertext invites it being restored somewhere the key does not belong;
+      `--include-key` adds `secrets.json.key` and the manifest records that the
+      backup is then as sensitive as the store itself.
+- [ ] A restore that changes nothing until it is certain: the manifest's format
+      id is checked first, a file whose SHA-256 does not match is refused with
+      its name, and a home that already holds data is refused unless
+      `--overwrite` is passed. Live processes and a running dashboard are the
+      user's problem to stop, and the refusal says so.
+- [ ] The counts are reported, not implied: files restored, files skipped, and
+      any store the archive did not carry.
+- [ ] [Configuration](configuration.md) gains a backup section beside the disk
+      layout, and [Troubleshooting](troubleshooting.md) gains the three failures
+      worth telling apart: a wrong format id, a checksum mismatch and a restore
+      into a non-empty home.
+
+**Acceptance.** `npm test` writes a home through the tools (a note, a skill, a
+task, a handover, an inbox message, a source, a token and a secret), backs it up,
+empties the directory, restores it, and reads every record back through the same
+tools; the secret still decrypts. A truncated archive fails with the file name
+and changes nothing, a manifest from another format id is refused with the id it
+found, and a restore into a populated home without `--overwrite` leaves every
+file byte-identical (checked by hash). The page states that a backup without the
+key can restore everything but the secret values.
+
+### 5. Memory updates that cannot be lost
+
+**Problem.** `memory_set` replaces the whole value, and the documented rule for
+two agents is "last write wins". Appending is safe; an overwrite is not, because
+the second writer never learns that the record moved under it. A per-key lock
+prevents a torn file, not a lost update, and at the point where several agents
+share one home that is the difference between a note and a rumour.
+
+**Deliverables.**
+
+- [ ] An optional `expected_updated_at` on `memory_set`. When it matches the
+      record's `updatedAt`, the write proceeds as it does today; when it does
+      not, the call fails, names the timestamp it expected and the one on disk,
+      and writes nothing.
+- [ ] The new `updatedAt` is returned by a successful write, so a caller can
+      chain read, merge and write without re-reading.
+- [ ] The refusal names the fix — read the note with `memory_get`, merge, retry
+      with the current timestamp — in the shape every other error uses.
+- [ ] Omitted `expected_updated_at` keeps today's behaviour, and the tool page
+      says so plainly rather than implying the guard is automatic. `mode:
+      "append"` is unchanged: it never needed the timestamp.
+- [ ] [Memory](memory.md) gains a "Concurrent writers" section and
+      `docs/tools.md` the new argument, with the error text quoted.
+
+**Acceptance.** Two clients read one note, both write with the timestamp they
+read, and exactly one write succeeds while the other fails naming the current
+timestamp and leaving the value intact; a retry with the fresh timestamp
+succeeds. Two appends still both land, and a write without the argument still
+overwrites. The docs quote the same error the suite produced.
+
+### 6. Trace history that outlives retention
+
+**Problem.** `AGENT_ENV_TRACE_RETENTION` keeps the newest events and drops older
+ones on the next read. The drop is silent, the advice is to copy `events.jsonl`
+by hand before that happens, and the events are exactly what an investigation
+after an incident needs. A log that forgets is also the reason `analysis` cannot
+compare this month with the last one.
+
+**Deliverables.**
+
+- [ ] Rotation before the drop: when retention is exceeded, the events that are
+      about to leave the live log are appended to a monthly archive under
+      `AGENT_ENV_TRACE_ARCHIVE_DIR` (a child of the traces directory by default,
+      `0` disables it) instead of being discarded. One file per month, gzip,
+      append-only, named for its month, and the read path keeps returning the
+      live window as it does now.
+- [ ] `trace_export`: filters by `from`/`to`, `tool`, `status` and `session`, and
+      writes plain JSONL or a `.tar.gz` with a manifest (event count, time range,
+      the retention in force, the archive files it read, `exportedAt`). A path
+      outside the workspace or the home is refused like any other path.
+- [ ] `--export-traces <file>` for a scheduled job, so the export does not need
+      an agent or a host in the loop.
+- [ ] The readback says what it is: `trace_query`'s window reports whether the
+      answer came from the live log, the archive or both, and how many events the
+      retention has already moved out.
+- [ ] [Dashboard](dashboard.md) and [Troubleshooting](troubleshooting.md) stop
+      telling the reader to copy the file by hand; both name the archive
+      directory and the export command instead.
+
+**Acceptance.** The suite lowers retention, writes more events than it allows,
+reads once to trigger compaction, and then finds the older events in the archive
+with their original ids and timestamps; an export with a filter contains exactly
+the matching events and a manifest whose range matches them. With the archive
+disabled the old drop behaviour returns and the refusal says the events are gone.
+A corrupt archive line is skipped like a partial last line in the live log, and
+the export reports how many lines it could not read.
+
+### 7. Versioned stores and `--migrate`
+
+**Problem.** Some files already carry `version: 1` (tokens, sources, tasks,
+inbox, secrets, apps, pages); a memory note, a skill and a handover carry
+nothing. A format change therefore either breaks an existing home or needs a
+migration written after the fact, and a newer home opened by an older binary is
+rewritten into the older shape instead of being refused.
+
+**Deliverables.**
+
+- [ ] `schemaVersion` in every store, including the three without one: a memory
+      note, a skill's frontmatter and a handover. One constant per store, read
+      and written through the store, never by a tool.
+- [ ] A migration step at boot: a known older version is migrated forward once
+      and written back atomically; a newer version is refused with the version
+      named and the file left byte-identical; an unknown older version is
+      refused with both versions named rather than guessed at.
+- [ ] `--migrate` (with `--dry-run`) reports per store: from → to, files changed,
+      files already current and files refused, and exits non-zero when anything
+      was refused.
+- [ ] Fixtures for the historical shapes under `scripts/fixtures/`, so the
+      migration is tested against files, not against a description of them.
+- [ ] [Configuration](configuration.md)'s layout section names each store's
+      version file and what a refusal looks like.
+
+**Acceptance.** `npm test` opens a home written in the 0.2 shape, migrates it
+once, reads every note, skill and handover back through the tools, and a second
+run reports every file already current and changes no bytes (checked by hash). A
+file marked newer than the binary is refused with its version, and the refusal
+leaves it identical. `--migrate --dry-run` on a fresh home reports nothing to do
+and exits 0.
+
+### 8. Not scheduled in this pass: search across the console
+
+The console lists and filters per tab, and each tab is the right size for the
+store behind it. A single search box over memory, skills, handovers and tasks is
+a real improvement once a home holds thousands of records, but it makes nothing
+safer and nothing installable, so it waits behind the six tasks above rather than
+competing with them.
+
+### 9. `--print-schema`
+
+**Problem.** A client that wants to validate an argument has to start the
+server, initialize a session and call `tools/list`; a script that wants to edit
+`tasks.json` has to read the TypeScript. Neither is a contract a tool can be
+built against, and the schemas the server already holds in Zod are the only
+truth.
+
+**Deliverables.**
+
+- [ ] `--print-schema` prints one JSON document: `tools` with each tool's input
+      and output schema, and `stores` with the JSON Schema of every versioned
+      store file from task 7. It comes from the same definitions the server
+      registers — no second copy to drift.
+- [ ] `--print-schema --tool memory_set` narrows the output to one tool, and the
+      command exits 0 without creating a home or reading one.
+- [ ] `AGENT_ENV_TOOL_GROUPS` is honoured: the document describes the manifest
+      this process would expose, and `--all` prints every group instead.
+- [ ] A check compares the printed tool set with the registry the docs already
+      validate against, so a tool added without a schema fails the suite.
+
+**Acceptance.** The printed document validates against JSON Schema draft
+2020-12; every exposed tool appears with a non-empty input schema; a sample of
+each store file validates and a deliberately broken one is rejected with the
+field named. `--print-schema --tool` for an unknown tool exits non-zero and lists
+the real names. The command writes no files and needs no `AGENT_ENV_HOME`.
+
+### 10. A security review that is written down
+
+**Problem.** [Security](security.md) states what the server guarantees and what
+it does not, and that is a good page. It is not a review: there is no threat
+model with assets and attackers, no findings with severity and status, and no
+test proving a fix stays fixed. The guarantees are also the place a review is
+most likely to find something, because they are the claims a reader relies on.
+
+**Deliverables.**
+
+- [ ] A threat-model table over the entry points: a tool argument, the sandbox,
+      the command guard, the dashboard token and scopes, the CSP, the secret
+      store and its key, path containment and symlinks, imported skills and
+      sources, the Docker socket, the browser and `web_fetch`. Each row names the
+      asset, the attacker, the current control and the residual risk.
+- [ ] A review pass over the code behind each control, with findings that carry
+      an id, a severity, a status (fixed, accepted, deferred) and the file and
+      function they concern. Accepted and deferred findings are named, not
+      softened into prose.
+- [ ] A regression check in the end-to-end suite for every finding marked fixed,
+      so closing one is a test name in the page and a line in the run.
+- [ ] [Security](security.md) gains a dated review log and the findings table,
+      and `CHANGELOG.md` an entry that says what changed because of it.
+
+**Acceptance.** The page names every entry point and its residual risk; every
+finding has an id, a severity, a status and either a test name or an explicit
+acceptance; the suite runs the tests of the fixed ones; and no finding is marked
+fixed without the check that proves it. The review changes code only where a
+finding says so — this is not a refactor task.
+
+### Deployment order
+
+4 → 5 → 6 → 7 → 9 → 10, one green `npm test` between each, landing the way a
+milestone does (docs entry, `docs/tools.md` where a tool changed, a smoke check,
+a `CHANGELOG.md` line and the roadmap box ticked in the same commit).
+
+4 comes first because it is the safety net the rest of the list makes necessary:
+every later task changes what is on disk, and a restore that has never been
+tested is not a backup. 5 is next because it changes write semantics in the one
+store every session touches, and it is cheap while the format is still 0.2. 6
+reuses 4's archive and manifest rules, so the two agree instead of inventing two
+archive shapes. 7 defines the versions that 9 publishes and 10 reviews, so it
+has to precede both. 10 is last on purpose: a review of a surface that is still
+moving produces findings that are stale before they are fixed.
+
 ## Non-goals
 
 - **A hosted service.** The server is one process next to the agent, and the
