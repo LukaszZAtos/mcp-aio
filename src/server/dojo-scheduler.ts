@@ -1,0 +1,376 @@
+import { describeError } from '../../agent-env-mcp-server/src/lib/result.js'
+import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
+import type {
+  DojoScheduleExecutionRecord,
+  DojoScheduledTaskRecord,
+  DojoScheduleTriggerSource,
+} from '../../agent-env-mcp-server/src/store/dojo-scheduler.js'
+import { newSessionId } from '../../agent-env-mcp-server/src/tools/telemetry.js'
+import type { AgentRunnerManager, ServerEventHub } from './ai-engine.js'
+import type { GlobalResourceGovernorService } from './resource-governor.js'
+
+export interface DojoSchedulerTriggerOutcome {
+  task: DojoScheduledTaskRecord | null
+  execution: DojoScheduleExecutionRecord
+  runId: string | null
+  skipped: boolean
+}
+
+export class DojoTaskSchedulerService {
+  private timer: NodeJS.Timeout | null = null
+  private tickBusy = false
+  private unsubscribeHub: (() => void) | null = null
+  private readonly trackedRunIds = new Set<string>()
+
+  constructor(
+    private readonly stores: UnifiedStores,
+    private readonly runner: AgentRunnerManager,
+    private readonly resourceGovernor: GlobalResourceGovernorService,
+    private readonly hub: ServerEventHub,
+    private readonly getActiveUiClients: () => number,
+  ) {
+    this.unsubscribeHub = this.hub.subscribe((evt) => {
+      if (evt.type !== 'run_updated') return
+      const runId = typeof evt.payload.runId === 'string' ? evt.payload.runId : null
+      const status = typeof evt.payload.status === 'string' ? evt.payload.status : null
+      if (!runId || !this.trackedRunIds.has(runId)) return
+      if (!status || !['succeeded', 'failed', 'cancelled', 'timed_out'].includes(status)) return
+
+      this.trackedRunIds.delete(runId)
+      void this.handleRunTerminalStatus(runId, status)
+    })
+  }
+
+  private async handleRunTerminalStatus(runId: string, status: string): Promise<void> {
+    try {
+      const run = await this.stores.runs.get(runId)
+      const outcomeStatus: 'succeeded' | 'failed' = status === 'succeeded' ? 'succeeded' : 'failed'
+      const durationMs =
+        run?.startedAt && run?.finishedAt
+          ? Math.max(0, Date.parse(run.finishedAt) - Date.parse(run.startedAt))
+          : 0
+      const summary =
+        run?.finalOutput?.slice(0, 600) ||
+        run?.errorReason ||
+        `Przebieg Dojo ${runId} zakończył się ze stanem ${status}.`
+
+      await this.stores.dojoScheduler.finalizeExecutionByRunId(runId, {
+        status: outcomeStatus,
+        summary,
+        durationMs,
+      })
+
+      // Update any linked workstream whose lastRunId matches this run
+      const projects = await this.stores.orchestrator.listProjects()
+      for (const proj of projects) {
+        const ws = proj.workstreams.find((w) => w.lastRunId === runId)
+        if (ws) {
+          await this.stores.orchestrator.upsertWorkstream(proj.id, {
+            workstreamId: ws.id,
+            agentId: ws.agentId,
+            status: outcomeStatus === 'succeeded' ? 'done' : 'blocked',
+            progressNote: `[Dojo Scheduler] Zakończono cykliczne wykonanie (${status}).`,
+          })
+          this.hub.publish('orchestrator_updated', {
+            action: 'scheduled_run_finished',
+            projectId: proj.id,
+            workstreamId: ws.id,
+            runId,
+            status,
+          })
+        }
+      }
+
+      this.hub.publish('dojo_schedule_updated', { action: 'execution_finished', runId, status })
+    } catch {
+      // Keep scheduler listener resilient
+    }
+  }
+
+  startBackgroundLoop(intervalMs = 15_000): void {
+    if (this.timer) return
+    this.timer = setInterval(() => {
+      if (this.tickBusy) return
+      void this.tickDueTasks(Date.now(), 'cron_tick')
+    }, Math.max(2_000, intervalMs))
+    this.timer.unref()
+  }
+
+  stop(): void {
+    if (this.timer) {
+      clearInterval(this.timer)
+      this.timer = null
+    }
+    if (this.unsubscribeHub) {
+      this.unsubscribeHub()
+      this.unsubscribeHub = null
+    }
+  }
+
+  isLoopActive(): boolean {
+    return this.timer !== null
+  }
+
+  async tickDueTasks(
+    nowMs = Date.now(),
+    triggerSource: DojoScheduleTriggerSource = 'cron_tick',
+  ): Promise<{ checkedAt: string; offlineMode: boolean; triggered: DojoSchedulerTriggerOutcome[] }> {
+    if (this.tickBusy) {
+      return {
+        checkedAt: new Date(nowMs).toISOString(),
+        offlineMode: this.getActiveUiClients() === 0,
+        triggered: [],
+      }
+    }
+    this.tickBusy = true
+    try {
+      const due = await this.stores.dojoScheduler.listDueTasks(nowMs)
+      const triggered: DojoSchedulerTriggerOutcome[] = []
+      for (const task of due) {
+        const effectiveSource: DojoScheduleTriggerSource =
+          task.projectId && this.getActiveUiClients() === 0 && triggerSource === 'cron_tick'
+            ? 'orchestrator_offline'
+            : triggerSource
+        const outcome = await this.executeScheduledTask(task, effectiveSource, nowMs)
+        triggered.push(outcome)
+      }
+      return {
+        checkedAt: new Date(nowMs).toISOString(),
+        offlineMode: this.getActiveUiClients() === 0,
+        triggered,
+      }
+    } finally {
+      this.tickBusy = false
+    }
+  }
+
+  async triggerTaskNow(
+    taskId: string,
+    triggerSource: DojoScheduleTriggerSource = 'manual_ui',
+  ): Promise<DojoSchedulerTriggerOutcome> {
+    const task = await this.stores.dojoScheduler.getTask(taskId)
+    if (!task) {
+      throw new Error(`Nie znaleziono zadania harmonogramu Dojo "${taskId}".`)
+    }
+    return this.executeScheduledTask(task, triggerSource, Date.now())
+  }
+
+  async triggerProjectScheduledTasks(
+    projectId: string,
+    options?: { onlyDue?: boolean; triggerSource?: DojoScheduleTriggerSource },
+  ): Promise<{ projectId: string; offlineMode: boolean; triggered: DojoSchedulerTriggerOutcome[] }> {
+    const project = await this.stores.orchestrator.getProject(projectId)
+    if (!project) {
+      throw new Error(`Nie znaleziono projektu orkiestratora "${projectId}".`)
+    }
+    const nowMs = Date.now()
+    const { tasks } = await this.stores.dojoScheduler.listAll(projectId)
+    const candidates = tasks.filter((t) => {
+      if (!t.enabled) return false
+      if (t.lastStatus === 'running') return false
+      if (options?.onlyDue) {
+        return Boolean(t.nextRunAt && Date.parse(t.nextRunAt) <= nowMs)
+      }
+      return true
+    })
+
+    const source = options?.triggerSource ?? 'orchestrator_offline'
+    const triggered: DojoSchedulerTriggerOutcome[] = []
+    for (const task of candidates) {
+      triggered.push(await this.executeScheduledTask(task, source, nowMs))
+    }
+    return {
+      projectId,
+      offlineMode: this.getActiveUiClients() === 0,
+      triggered,
+    }
+  }
+
+  private async executeScheduledTask(
+    task: DojoScheduledTaskRecord,
+    triggerSource: DojoScheduleTriggerSource,
+    nowMs: number,
+  ): Promise<DojoSchedulerTriggerOutcome> {
+    const offlineExecution = this.getActiveUiClients() === 0
+    await this.stores.dojoScheduler.markTaskStarted(task.id, nowMs)
+
+    let scopedPrompt = task.prompt
+    let boundSessionId = newSessionId()
+    let allowedGroups = [...task.allowedToolGroups]
+    let linkedProjectName: string | null = null
+    let linkedWsAgentId: string | null = null
+
+    if (task.projectId) {
+      const project = await this.stores.orchestrator.getProject(task.projectId)
+      if (!project) {
+        const res = await this.stores.dojoScheduler.recordExecutionStarted({
+          taskId: task.id,
+          runId: null,
+          triggerSource,
+          offlineExecution,
+          status: 'skipped_paused',
+          summary: `Projekt orkiestratora "${task.projectId}" nie istnieje — pominięto uruchomienie.`,
+        })
+        this.hub.publish('dojo_schedule_updated', { action: 'task_skipped', taskId: task.id })
+        return { ...res, runId: null, skipped: true }
+      }
+
+      linkedProjectName = project.name
+      if (project.status === 'paused' || project.status === 'completed') {
+        const res = await this.stores.dojoScheduler.recordExecutionStarted({
+          taskId: task.id,
+          runId: null,
+          triggerSource,
+          offlineExecution,
+          status: 'skipped_paused',
+          summary: `Projekt "${project.name}" ma stan ${project.status} — harmonogram wstrzymany.`,
+        })
+        this.hub.publish('dojo_schedule_updated', { action: 'task_skipped', taskId: task.id })
+        return { ...res, runId: null, skipped: true }
+      }
+
+      const governorReport = await this.resourceGovernor.computeReport(project.id)
+      const govSnap = governorReport.projects[0]
+      const targetWs = task.workstreamId
+        ? project.workstreams.find((w) => w.id === task.workstreamId || w.agentId === task.workstreamId)
+        : undefined
+
+      if (targetWs) {
+        linkedWsAgentId = targetWs.agentId
+        if (targetWs.governorAction === 'paused_by_governor' || targetWs.status === 'paused') {
+          const res = await this.stores.dojoScheduler.recordExecutionStarted({
+            taskId: task.id,
+            runId: null,
+            triggerSource,
+            offlineExecution,
+            status: 'skipped_paused',
+            summary: `Workstream ${targetWs.agentId} jest wstrzymany (${targetWs.governorAction !== 'none' ? 'Global Resource Governor' : 'stan paused'}).`,
+          })
+          this.hub.publish('dojo_schedule_updated', { action: 'task_skipped', taskId: task.id })
+          return { ...res, runId: null, skipped: true }
+        }
+        allowedGroups = Array.from(new Set([...allowedGroups, ...(targetWs.allowedToolGroups ?? []), 'orchestrator']))
+        const peerBlocked = project.workstreams
+          .filter((p) => p.id !== targetWs.id && p.ownedPaths.length > 0)
+          .flatMap((p) => p.ownedPaths.map((pt) => `${pt} (${p.agentId})`))
+        scopedPrompt = [
+          `[DOJO TASK SCHEDULER${offlineExecution ? ' · TRYB OFFLINE' : ''} | Projekt: ${project.name} (${project.id})]`,
+          `[Workstream: ${targetWs.agentName} (${targetWs.agentId}) | Priorytet: ${task.priority}]`,
+          `Wyłączne ścieżki zapisu (ownedPaths): ${targetWs.ownedPaths.join(', ') || '(brak)'}`,
+          `Zakaz edycji (zajęte przez innych): ${peerBlocked.join(', ') || 'brak'}`,
+          '',
+          task.prompt,
+        ].join('\n')
+
+        await this.stores.orchestrator.upsertWorkstream(project.id, {
+          workstreamId: targetWs.id,
+          agentId: targetWs.agentId,
+          status: 'running',
+          boundSessionId,
+          progressNote: `[Dojo Scheduler${offlineExecution ? ' · offline' : ''}] Uruchamianie zadania "${task.name}".`,
+        })
+      } else if (
+        govSnap &&
+        govSnap.throttlingActive &&
+        govSnap.budget.autoThrottleNonCritical &&
+        (task.priority === 'low' || task.priority === 'normal')
+      ) {
+        const res = await this.stores.dojoScheduler.recordExecutionStarted({
+          taskId: task.id,
+          runId: null,
+          triggerSource,
+          offlineExecution,
+          status: 'skipped_budget',
+          summary: `Global Resource Governor dławi niekrytyczne zadania projektu "${project.name}" (${govSnap.effectiveUtilizationPct}% zużycia).`,
+        })
+        this.hub.publish('dojo_schedule_updated', { action: 'task_throttled', taskId: task.id })
+        return { ...res, runId: null, skipped: true }
+      } else {
+        allowedGroups = Array.from(new Set([...allowedGroups, 'orchestrator']))
+        scopedPrompt = [
+          `[DOJO TASK SCHEDULER${offlineExecution ? ' · TRYB OFFLINE' : ''} | Projekt: ${project.name} (${project.id})]`,
+          task.prompt,
+        ].join('\n')
+      }
+    }
+
+    try {
+      const { run } = await this.runner.startRun({
+        sessionId: boundSessionId,
+        title: `[Scheduler${offlineExecution ? '·Offline' : ''}] ${task.name}`,
+        prompt: scopedPrompt,
+        skillSlug: task.skillSlug,
+        providerId: task.providerId,
+        model: task.model,
+        allowedToolGroups: allowedGroups,
+        maxSteps: task.maxSteps,
+        maxDurationMs: 90_000,
+        maxTokenBudget: task.maxTokenBudget,
+      })
+
+      this.trackedRunIds.add(run.id)
+
+      if (task.projectId) {
+        if (linkedWsAgentId) {
+          await this.stores.orchestrator.upsertWorkstream(task.projectId, {
+            agentId: linkedWsAgentId,
+            boundSessionId: run.sessionId,
+            lastRunId: run.id,
+          })
+        }
+        await this.stores.orchestrator.postMessage(task.projectId, {
+          fromAgent: 'dojo-scheduler',
+          toAgent: linkedWsAgentId ?? 'all',
+          kind: 'status_update',
+          content: `[Dojo Task Scheduler${offlineExecution ? ' · OFFLINE' : ''}] Wyzwolono zadanie "${task.name}" (${task.cronExpr ?? `co ${task.intervalMinutes} min`}) -> run ${run.id}.`,
+        })
+        await this.stores.interactionLogs.record({
+          projectId: task.projectId,
+          workstreamId: task.workstreamId,
+          sessionId: run.sessionId,
+          fromAgent: 'dojo-scheduler',
+          toAgent: linkedWsAgentId ?? 'orchestrator',
+          speakerRole: 'system',
+          kind: 'task_partition',
+          tool: 'dojo_schedule_trigger',
+          content: `Orkiestrator wyzwolił cykliczne zadanie Dojo "${task.name}" (${offlineExecution ? 'tryb offline — brak aktywnych klientów UI' : 'tryb aktywny'}) -> przebieg ${run.id}.`,
+          source: 'orchestrator',
+        })
+        this.hub.publish('orchestrator_updated', {
+          action: 'scheduled_run_started',
+          projectId: task.projectId,
+          taskId: task.id,
+          runId: run.id,
+        })
+      }
+
+      const recorded = await this.stores.dojoScheduler.recordExecutionStarted({
+        taskId: task.id,
+        runId: run.id,
+        triggerSource,
+        offlineExecution,
+        status: 'started',
+        summary: `Uruchomiono przebieg Dojo ${run.id}${linkedProjectName ? ` w projekcie "${linkedProjectName}"` : ''}${offlineExecution ? ' (offline)' : ''}.`,
+      })
+
+      this.hub.publish('dojo_schedule_updated', {
+        action: 'task_triggered',
+        taskId: task.id,
+        runId: run.id,
+        offlineExecution,
+      })
+      return { ...recorded, runId: run.id, skipped: false }
+    } catch (error) {
+      const recorded = await this.stores.dojoScheduler.recordExecutionStarted({
+        taskId: task.id,
+        runId: null,
+        triggerSource,
+        offlineExecution,
+        status: 'failed',
+        summary: describeError(error),
+      })
+      this.hub.publish('dojo_schedule_updated', { action: 'task_failed', taskId: task.id })
+      return { ...recorded, runId: null, skipped: false }
+    }
+  }
+}

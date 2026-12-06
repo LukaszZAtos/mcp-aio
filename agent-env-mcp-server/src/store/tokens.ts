@@ -1,0 +1,235 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { dirname, join } from 'node:path'
+
+import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
+import { MCP_PROFILE_IDS, sanitizeSessionId, TOOL_GROUPS, type McpProfileId } from '../tools/env.js'
+
+export const SCOPES = [
+  'admin',
+  'memory:read',
+  'memory:write',
+  'traces:read',
+  'traces:write',
+  'skills:read',
+  'skills:write',
+  'mcp:call',
+] as const
+
+export type Scope = (typeof SCOPES)[number]
+
+export interface TokenPublicRecord {
+  id: string
+  label: string
+  role: 'admin' | 'agent'
+  scopes: Scope[]
+  mcpProfile: McpProfileId | null
+  mcpAllowedGroups: string[] | null
+  defaultSessionId: string | null
+  prefix: string
+  createdAt: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+  uses: number
+  revokedAt: string | null
+  expired: boolean
+  active: boolean
+}
+
+interface StoredTokenRecord {
+  id: string
+  label: string
+  role: 'admin' | 'agent'
+  scopes: Scope[]
+  mcpProfile?: McpProfileId | null
+  mcpAllowedGroups?: string[] | null
+  defaultSessionId?: string | null
+  prefix: string
+  tokenHash: string
+  createdAt: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+  uses: number
+  revokedAt: string | null
+}
+
+interface TokensFileShape {
+  version: 1
+  tokens: StoredTokenRecord[]
+}
+
+const KNOWN_TOOL_GROUP_SET = new Set(TOOL_GROUPS.map((g) => g.group))
+const KNOWN_PROFILE_SET = new Set<string>(MCP_PROFILE_IDS)
+
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex')
+}
+
+export function hasScope(
+  caller: { role: 'admin' | 'agent'; scopes: readonly string[] },
+  required: Scope,
+): boolean {
+  if (caller.role === 'admin' || caller.scopes.includes('admin')) {
+    return true
+  }
+  return caller.scopes.includes(required)
+}
+
+export class TokenStore {
+  private readonly lockDir: string
+
+  constructor(private readonly filePath: string) {
+    this.lockDir = join(dirname(filePath), '.locks')
+  }
+
+  async init(): Promise<void> {
+    await ensureDir(dirname(this.filePath))
+  }
+
+  private async load(): Promise<StoredTokenRecord[]> {
+    const raw = await readTextFile(this.filePath)
+    if (!raw) return []
+    try {
+      const parsed = JSON.parse(raw) as Partial<TokensFileShape>
+      return Array.isArray(parsed.tokens) ? parsed.tokens : []
+    } catch {
+      return []
+    }
+  }
+
+  private async persist(tokens: StoredTokenRecord[]): Promise<void> {
+    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tokens }, null, 2))
+  }
+
+  private toPublic(rec: StoredTokenRecord): TokenPublicRecord {
+    const expired = Boolean(rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now())
+    const active = !rec.revokedAt && !expired
+    const mcpProfile =
+      rec.mcpProfile && KNOWN_PROFILE_SET.has(rec.mcpProfile) ? (rec.mcpProfile as McpProfileId) : null
+    const mcpAllowedGroups =
+      Array.isArray(rec.mcpAllowedGroups) && rec.mcpAllowedGroups.length > 0
+        ? rec.mcpAllowedGroups.filter((g) => KNOWN_TOOL_GROUP_SET.has(g))
+        : null
+    const defaultSessionId = sanitizeSessionId(rec.defaultSessionId ?? null)
+    return {
+      id: rec.id,
+      label: rec.label,
+      role: rec.role,
+      scopes: rec.scopes,
+      mcpProfile,
+      mcpAllowedGroups: mcpAllowedGroups && mcpAllowedGroups.length > 0 ? mcpAllowedGroups : null,
+      defaultSessionId,
+      prefix: rec.prefix,
+      createdAt: rec.createdAt,
+      expiresAt: rec.expiresAt,
+      lastUsedAt: rec.lastUsedAt,
+      uses: rec.uses,
+      revokedAt: rec.revokedAt,
+      expired,
+      active,
+    }
+  }
+
+  async create(input: {
+    label: string
+    role?: 'admin' | 'agent'
+    scopes?: Scope[]
+    mcpProfile?: McpProfileId | null
+    mcpAllowedGroups?: string[] | null
+    defaultSessionId?: string | null
+    expiresInDays?: number | null
+  }): Promise<{ record: TokenPublicRecord; token: string }> {
+    const role = input.role ?? 'agent'
+    const defaultScopes: Scope[] =
+      role === 'admin'
+        ? [...SCOPES]
+        : ['memory:read', 'memory:write', 'traces:read', 'traces:write', 'skills:read', 'mcp:call']
+    const scopes = Array.from(new Set(input.scopes && input.scopes.length > 0 ? input.scopes : defaultScopes))
+    const mcpProfile =
+      input.mcpProfile && KNOWN_PROFILE_SET.has(input.mcpProfile) ? (input.mcpProfile as McpProfileId) : null
+    const cleanedGroups = Array.isArray(input.mcpAllowedGroups)
+      ? Array.from(new Set(input.mcpAllowedGroups.map((g) => g.trim().toLowerCase()).filter((g) => KNOWN_TOOL_GROUP_SET.has(g))))
+      : []
+    const mcpAllowedGroups = cleanedGroups.length > 0 ? cleanedGroups : null
+    const defaultSessionId = input.defaultSessionId ? sanitizeSessionId(input.defaultSessionId) : null
+    if (input.defaultSessionId && !defaultSessionId) {
+      throw new Error('Domyślne ID sesji musi mieć 3–64 znaki (litery, cyfry, ._:- bez ..).')
+    }
+
+    const rawToken = `aenv_${randomBytes(24).toString('base64url')}`
+    const prefix = rawToken.slice(0, 12)
+    const now = new Date()
+    const expiresAt =
+      input.expiresInDays && input.expiresInDays > 0
+        ? new Date(now.getTime() + input.expiresInDays * 86_400_000).toISOString()
+        : null
+
+    const stored: StoredTokenRecord = {
+      id: `tok_${randomBytes(5).toString('hex')}`,
+      label: input.label.trim(),
+      role,
+      scopes,
+      mcpProfile,
+      mcpAllowedGroups,
+      defaultSessionId,
+      prefix,
+      tokenHash: sha256Hex(rawToken),
+      createdAt: now.toISOString(),
+      expiresAt,
+      lastUsedAt: null,
+      uses: 0,
+      revokedAt: null,
+    }
+
+    await withLock(this.lockDir, 'tokens', async () => {
+      const tokens = await this.load()
+      tokens.unshift(stored)
+      await this.persist(tokens)
+    })
+
+    return { record: this.toPublic(stored), token: rawToken }
+  }
+
+  async list(): Promise<TokenPublicRecord[]> {
+    const tokens = await this.load()
+    return tokens.map((t) => this.toPublic(t))
+  }
+
+  async verify(rawToken: string): Promise<TokenPublicRecord | null> {
+    if (!rawToken.startsWith('aenv_')) return null
+    const incomingHash = Buffer.from(sha256Hex(rawToken), 'hex')
+    const tokens = await this.load()
+    const match = tokens.find((t) => {
+      const candidate = Buffer.from(t.tokenHash, 'hex')
+      return candidate.length === incomingHash.length && timingSafeEqual(candidate, incomingHash)
+    })
+    if (!match) return null
+    const pub = this.toPublic(match)
+    if (!pub.active) return null
+
+    // Best-effort usage tracking
+    await withLock(this.lockDir, 'tokens', async () => {
+      const current = await this.load()
+      const target = current.find((t) => t.id === match.id)
+      if (!target) return
+      target.lastUsedAt = new Date().toISOString()
+      target.uses += 1
+      await this.persist(current)
+    }).catch(() => {})
+
+    return pub
+  }
+
+  async revoke(id: string): Promise<TokenPublicRecord | null> {
+    return withLock(this.lockDir, 'tokens', async () => {
+      const tokens = await this.load()
+      const target = tokens.find((t) => t.id === id)
+      if (!target) return null
+      if (!target.revokedAt) {
+        target.revokedAt = new Date().toISOString()
+        await this.persist(tokens)
+      }
+      return this.toPublic(target)
+    })
+  }
+}

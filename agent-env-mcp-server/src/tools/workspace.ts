@@ -1,0 +1,220 @@
+import { rm } from 'node:fs/promises'
+import type { McpServer } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+import type { Config } from '../config.js'
+import { readTextFile, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { capText, describeError, fail, okJson } from '../lib/result.js'
+
+function rootFor(config: Config, scope: 'workspace' | 'sandbox'): string {
+  return scope === 'sandbox' ? config.sandboxDir : config.workspaceDir
+}
+
+export function registerWorkspaceTools(server: McpServer, config: Config): void {
+  server.registerTool(
+    'fs_list',
+    {
+      title: 'List workspace or sandbox files',
+      description: 'List files and directories under a relative path inside the workspace or sandbox.',
+      inputSchema: z.object({
+        path: z.string().max(400).optional().default('.'),
+        scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
+        depth: z.number().int().min(1).max(8).optional().default(3),
+        limit: z.number().int().min(1).max(1000).optional().default(200),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const entries = await walk(target, { depth: args.depth, limit: args.limit })
+        return okJson({ scope: args.scope, path: args.path, count: entries.length, entries })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'fs_read',
+    {
+      title: 'Read a file inside workspace or sandbox',
+      description: 'Read text contents of a file with optional line range.',
+      inputSchema: z.object({
+        path: z.string().min(1).max(500),
+        scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
+        startLine: z.number().int().min(1).optional(),
+        endLine: z.number().int().min(1).optional(),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const content = await readTextFile(target)
+        if (content === null) return fail(`File "${args.path}" not found.`)
+        const lines = content.split('\n')
+        const start = Math.max(1, args.startLine ?? 1)
+        const end = Math.min(lines.length, args.endLine ?? lines.length)
+        const slice = lines.slice(start - 1, end).join('\n')
+        const capped = capText(slice, config.maxOutputChars)
+        return okJson({
+          scope: args.scope,
+          path: args.path,
+          totalLines: lines.length,
+          startLine: start,
+          endLine: end,
+          truncated: capped.truncated,
+          content: capped.text,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'fs_write',
+    {
+      title: 'Write a file inside workspace or sandbox',
+      description: 'Atomically create or overwrite a text file inside the workspace or sandbox.',
+      inputSchema: z.object({
+        path: z.string().min(1).max(500),
+        content: z.string().max(500_000),
+        scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const target = resolveInside(rootFor(config, args.scope), args.path)
+        await writeFileAtomic(target, args.content)
+        return okJson({
+          scope: args.scope,
+          path: args.path,
+          bytes: Buffer.byteLength(args.content, 'utf8'),
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'fs_edit',
+    {
+      title: 'Edit a file by exact string replacement',
+      description: 'Replace an exact text snippet inside an existing file.',
+      inputSchema: z.object({
+        path: z.string().min(1).max(500),
+        oldText: z.string().min(1).max(100_000),
+        newText: z.string().max(100_000),
+        replaceAll: z.boolean().optional().default(false),
+        scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const existing = await readTextFile(target)
+        if (existing === null) return fail(`File "${args.path}" not found.`)
+        if (!existing.includes(args.oldText)) {
+          return fail(`Target text was not found in "${args.path}".`)
+        }
+        const occurrences = existing.split(args.oldText).length - 1
+        if (occurrences > 1 && !args.replaceAll) {
+          return fail(`Target text matched ${occurrences} times in "${args.path}". Pass replaceAll=true or provide more context.`)
+        }
+        const updated = args.replaceAll
+          ? existing.split(args.oldText).join(args.newText)
+          : existing.replace(args.oldText, args.newText)
+        await writeFileAtomic(target, updated)
+        return okJson({
+          scope: args.scope,
+          path: args.path,
+          replacements: args.replaceAll ? occurrences : 1,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'fs_grep',
+    {
+      title: 'Search text across files',
+      description: 'Search workspace or sandbox text files for a substring or regular expression.',
+      inputSchema: z.object({
+        pattern: z.string().min(1).max(300),
+        path: z.string().max(400).optional().default('.'),
+        scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
+        regex: z.boolean().optional().default(false),
+        caseSensitive: z.boolean().optional().default(false),
+        limit: z.number().int().min(1).max(200).optional().default(50),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const entries = await walk(target, { depth: 6, limit: 600 })
+        const matcher = args.regex
+          ? new RegExp(args.pattern, args.caseSensitive ? 'g' : 'gi')
+          : null
+        const needle = args.caseSensitive ? args.pattern : args.pattern.toLowerCase()
+        const matches: Array<{ path: string; line: number; text: string }> = []
+
+        for (const entry of entries) {
+          if (matches.length >= args.limit) break
+          if (entry.type !== 'file' || entry.size > 512_000) continue
+          const filePath = resolveInside(target, entry.path)
+          const raw = await readTextFile(filePath)
+          if (!raw || raw.includes('\0')) continue
+          const lines = raw.split('\n')
+          for (let i = 0; i < lines.length; i++) {
+            if (matches.length >= args.limit) break
+            const line = lines[i]!
+            const hit = matcher
+              ? (matcher.lastIndex = 0, matcher.test(line))
+              : (args.caseSensitive ? line : line.toLowerCase()).includes(needle)
+            if (hit) {
+              matches.push({ path: entry.path, line: i + 1, text: line.trim().slice(0, 240) })
+            }
+          }
+        }
+        return okJson({ pattern: args.pattern, count: matches.length, matches })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'fs_delete',
+    {
+      title: 'Delete a file or directory',
+      description: 'Delete a file or directory inside the workspace or sandbox.',
+      inputSchema: z.object({
+        path: z.string().min(1).max(500),
+        scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
+        recursive: z.boolean().optional().default(false),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const root = rootFor(config, args.scope)
+        const target = resolveInside(root, args.path)
+        if (target === root) {
+          return fail('Cannot delete the root directory itself.')
+        }
+        await rm(target, { recursive: args.recursive, force: true })
+        return okJson({ scope: args.scope, path: args.path, deleted: true })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+}

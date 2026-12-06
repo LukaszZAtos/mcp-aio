@@ -1,0 +1,327 @@
+# MCP-AIO — All-in-One Workspace, Tooling & Agent Evolution Platform
+
+**MCP-AIO** is a unified execution environment, **Model Context Protocol (MCP)** server, and Operator Console for running, profiling, debugging, orchestrating, and evolving AI agents.
+
+The platform connects three access paths on a single shared, atomic disk store (`.agent-env`):
+1. **Local `stdio` MCP transport** — for CLI and IDE hosts (Claude Code, Cursor, Windsurf, Cline, Zed).
+2. **Remote `Streamable HTTP /mcp` transport** — for external orchestrators and MCP bridges authenticated with scoped Bearer tokens (`scopes`).
+3. **Built-in Multi-Agent Engine & Operator Web Console (React + SSE)** — Dojo AI Playground, Live Agent Collaboration, Agent Interaction Log, Dojo Task Scheduler, Project Orchestrator with Global Resource Governor & D3 Dependency Graph, Batch Runner DAG, Timeline Debugger & Dojo Replay, D3 Performance Heatmap, Ed25519 Signed Auto-Snapshots, Agent Profiler with Cost Estimator, and Approval Gate with What-If Policy Simulator.
+
+---
+
+## Table of Contents
+
+1. [System Architecture](#1-system-architecture)
+2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
+3. [MCP Tool Catalog (140+ Tools Across 30 Groups)](#3-mcp-tool-catalog-140-tools-across-30-groups)
+4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
+5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
+6. [Quick Start & Installation](#6-quick-start--installation)
+7. [MCP Client Configuration (`stdio` & `Streamable HTTP`)](#7-mcp-client-configuration-stdio--streamable-http)
+8. [Environment Variables](#8-environment-variables)
+9. [REST API & SSE Streaming Overview](#9-rest-api--sse-streaming-overview)
+10. [Repository Directory Structure](#10-repository-directory-structure)
+11. [Automated Tests & Verification](#11-automated-tests--verification)
+
+---
+
+## 1. System Architecture
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                       MCP-AIO Clients & Operators                            │
+│  ┌──────────────────────┐  ┌──────────────────────┐  ┌────────────────────┐  │
+│  │ Operator Web UI      │  │ Remote HTTP Clients  │  │ Local MCP Hosts    │  │
+│  │ REST /api/* + SSE    │  │ POST/GET /mcp        │  │ CLI stdio MCP      │  │
+│  └──────────┬───────────┘  └──────────┬───────────┘  └─────────┬──────────┘  │
+└─────────────┼─────────────────────────┼────────────────────────┼─────────────┘
+              │                         │                        │
+              ▼                         ▼                        ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                 Server & Orchestration Layer (Node.js / TS)                  │
+│  • Express API + Redaction Filter + Auth Scopes (admin / agent)              │
+│  • AgentRunnerManager (Dojo) + BatchRunnerManager (parallel DAG waves)       │
+│  • CollaborationRunnerManager (shared Alpha + Beta) + InteractionLogStore    │
+│  • Project Orchestrator + Global Resource Governor + DojoTaskScheduler       │
+│  • Independent Policy Gate (allow / require_approval / deny + SHA-256 hash)  │
+└───────────────────────────────────────┬──────────────────────────────────────┘
+                                        │
+                                        ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│               Shared `.agent-env` Disk Store (File Locks)                    │
+│  memory/ · skills/ (v1..vN) · traces/ (JSONL) · graph.json · embeddings.json │
+│  policies.json · approvals.json · runs.json · batches.json · collaborations  │
+│  interaction-logs.json · dojo-schedules.json · orchestrator.json             │
+│  secrets.json (AES-256-GCM) · tokens.json (SHA-256) · databases/*.sqlite     │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Core Architectural Principles
+- **Single source of truth on disk** — writes use atomic temp-file renames guarded by advisory file locks (`withLock`), allowing `stdio` MCP servers and the Express HTTP server to share `.agent-env` safely.
+- **Server-authoritative process lifecycles** — long-running operations (Dojo runs, Batch DAG waves, Dual-Agent Collaborations, scheduled background jobs) enforce explicit state machines (`queued`, `running`, `awaiting_approval`, `cancelling`, `succeeded`, `failed`, `cancelled`, `timed_out`) and stream state transitions over SSE (`/api/events`).
+- **No simulated integrations** — Docker container tooling (`app_*`), Chromium CDP browser automation (`browser_*`), and AI provider connections report real host availability and verifiable connection errors instead of fabricated output.
+
+---
+
+## 2. Platform Modules (27 Operational Views)
+
+1. **Overview (`OverviewView`)** — real-time environment inventory, active runs, pending approval requests, open tasks, and ready-to-copy MCP client snippets.
+2. **Dojo Playground & Runner (`DojoRunsView`)** — single-agent execution with pinned skill versions (`v1`, `v2`…), selectable MCP tool groups, step/token budgets, idempotency protection (`idempotencyKey`), Ed25519 auto-snapshot banner, and direct MCP Tool Tester.
+3. **Project Orchestrator, Global Resource Governor & Dependency Graph (`ProjectOrchestratorView`)** — splits multi-agent missions into isolated workstreams with exclusive write-path patterns (`ownedPaths`) and read boundaries (`readOnlyPaths`), static overlap detection + `autoPartitionPaths`, runtime MCP write-lease enforcement (`fs_write`/`fs_edit`/`fs_delete`), **Global Resource Governor** (real-time token and UTF-8 memory monitoring per project with automatic non-critical throttling/pausing to protect collaborative workflows), interactive **D3.js Agent Dependency Graph** detecting circular deadlocks (DFS) and downstream bottlenecks with one-click cycle breaking, shared contracts anchored in MCP Memory/Graph, handoff bus, and direct Dojo/Scheduler dispatch.
+4. **Agent Profiler & Cost Estimator (`AgentProfiler`)**:
+   - detects duplicate tool calls with identical arguments, error retry loops (`retry_loop`), latency bottlenecks, and recurring tool n-grams across sessions;
+   - extracts repeatable tool sequences directly into versioned `SKILL.md` files linked in the Knowledge Graph;
+   - **Pre-Run Cost Estimator** forecasts tokens and USD cost across three percentiles (`Expected p50`, `Conservative p90`, `maxSteps Ceiling`) and compares pricing across 6 AI models.
+5. **Live Agent Collaboration (`AgentCollaborationView`)** — shared server-side session between two specialized agents (**Agent Alpha** and **Agent Beta**) exchanging reasoning, MCP tool calls, and shared memory entries, with Approval Gate support, live operator note injection, and direct navigation to the filtered **Agent Interaction Log** for any Collaboration ID.
+6. **Agent Interaction Log (`AgentInteractionLogView`)** — dedicated multi-agent dialogue and task-partitioning audit view; filters by **Collaboration ID** (`col_*` from Agent Collaboration), Orchestrator project, agent speaker, or event kind (`task_partition`, `reasoning`, `handoff`, `contract_publish`, `tool_call`, `memory_share`, `synthesis`, `error`), displaying per-agent turn/token breakdown, shared memory keys, and partitioned file paths.
+7. **Dojo Task Scheduler (`DojoSchedulerView`)** — persistent background scheduler supporting 5-field UTC cron expressions (`*/15 * * * *`) and minute intervals; lets both agents (via MCP `dojo_schedule_create`) and operators register recurring Dojo tasks linked to **Project Orchestrator** workstreams so the server executes them automatically even when the user/browser is offline, respecting **Global Resource Governor** pauses and budgets.
+8. **Agent Timeline Debugger & Dojo Replay (`AgentTimelineDebuggerView`)** — frame-by-frame session timeline scrubbing (`<input type="range">` + autoplay) reconstructing working memory state (`memorySnapshot` highlighting mutated keys per step), tool outputs, and reflection evidence. **Dojo Replay** forks any historical branch at any step, lets operators modify prompt/context/skill/tool groups/budgets, runs a comparative simulation verified with `sandbox_vm_eval`, and diffs outcomes side by side.
+9. **Memory Fusion D3.js (`MemoryFusionView`)** — interactive **D3.js** cross-agent knowledge topology (`architect/*`, `security-auditor/*`, `dojo-runner/*`, `mcp-dogfood/*`, `shared-core/*`) supporting drag-and-drop cross-pollination between namespaces (`clone_and_link`, `synthesize_rule`, `move`), auto-fusion into `shared-core`, and a full audit trail.
+10. **Performance Heatmap D3.js (`PerformanceHeatmapView`)** — matrix visualization (`scaleBand`, `scaleLinear`) aggregating latency (`avg`, `p50`, `p95`, `max`), error rates, and Hotspot Index across skills, 5 execution stages, and individual MCP tools with a drill-down trace evidence inspector.
+11. **Batch Runner (`BatchRunnerView`)** — queues multi-task Directed Acyclic Graphs (DAGs), validates cycles via Kahn's algorithm, executes independent waves concurrently, and passes upstream results via `{{task.<key>.output}}` templates.
+12. **Approvals & What-If Policy Simulator (`ApprovalsPoliciesView`)** — manages cryptographic parameter-bound approval requests (`apr_*`) and tests hypothetical policy rules (`allow`, `require_approval`, `deny`) against custom scenarios and historical MCP traces before applying changes.
+13. **Secure Sandboxes (`SecureSandboxesView`)** — isolated execution cages (`strict` / `standard`, network `isolated` / `loopback-only`) separating binary from argument array (`shell: false`), zero-I/O **V8 `node:vm`** JS evaluation, automatic host secret scrubbing (`buildScrubbedSandboxEnv`), SHA-256 quarantined file inspection, and audit logs.
+14. **Skills, Evaluations & Semantic Search (`SkillsEvalsView`)** — versioned `SKILL.md` procedures with LCS line diffing, auditable rollback, external repository import, vector similarity search (`gemini-embedding-2` with deterministic local fallback), and deterministic `EvalSuite` assertions (`tool_called`, `no_tool_errors`, `output_contains`, `file_exists`, `max_tokens`).
+15. **Training Sessions (`TrainingSessionsView`)** — tracks `skill-evolution-checkpoints` showing how agent parameters (`maxSteps`, `maxTokenBudget`, `maxDurationMs`, `allowedToolGroups`, `skillVersion`, `model`) and `SKILL.md` diffs evolved after failed Dojo runs, plotted on a D3.js success-rate vs. token trajectory chart.
+16. **Agent Health Dashboard (`AgentHealthView`)** — 30-day per-agent reliability metrics, error rates, p95 latency, and skill usage breakdowns.
+17. **Reflections, Traces & Prompt Optimizer (`ReflectionsTracesView`)** — separates raw evidence (`evidence`) from observations and root-cause hypotheses, approves skill patches, and runs **Trace Prompt Optimizer** to pre-inject memory anchors, prune unnecessary tool groups, and tighten step budgets for future prompts.
+18. **Graph Memory with Timeline Mode (`GraphMemoryView`)** — D3.js knowledge graph linking memory notes, skills, traces, sessions, tasks, and evals with full-text search and bidirectional **Timeline Mode** integration with `AgentTimelineDebuggerView`.
+19. **AI Inference Providers & D3 Latency Monitor (`InferenceProvidersView`)** — configures and tests Gemini, OpenAI-compatible, and Anthropic endpoints alongside a real-time **D3.js Latency & Throughput Monitor** (`tok/s`, `latencyMs`, `ttftMs`) and active benchmark probing.
+20. **Workflows & Code RAG (`WorkflowsRagView`)** — hybrid workspace code RAG (excluding `.env*` and secrets, returning line-cited excerpts) and deterministic multi-step workflows (`{{steps.*.output}}`).
+21. **Prompts & Background Processes (`PromptsProcessesView`)** — MCP prompt template studio (`prompts/list`, `prompts/get`) and managed background processes with ring-buffered output logs.
+22. **MCP Catalog & Bridge (`McpCatalogBridgeView`)** — complete tool/resource registry (`resources/list`) and federated external MCP bridge (`Streamable HTTP`, `SSE`, `stdio`) with server-side secret injection.
+23. **Git & Repository Control (`GitControlView`)** — inspects status, diffs, commit history, and branch operations cleanly via `execFile`.
+24. **SQLite Databases (`SqliteDatabaseView`)** — built-in `node:sqlite` databases with schema inspection, parameterized queries, and safeguards blocking `ATTACH DATABASE` and multi-statement injection.
+25. **Automations & CDP Browser (`AutomationsBrowserView`)** — generic cron jobs, incoming token-authenticated webhooks (`/api/hooks/:slug`), and interactive headless Chromium CDP sessions.
+26. **Workspace, Tasks, Handovers & Ed25519 Auto-Snapshots (`WorkspaceTasksView`)** — path-jailed file browser, shared task board, session handover documents, and cryptographically signed **Ed25519 Auto-Snapshots** triggered on Dojo/Eval/Skill/Collaboration milestones with tamper verification and safe restore.
+27. **Cloudflare Pages & Access / Secrets (`CloudflarePagesView`, `AccessSecretsView`)** — Cloudflare Pages Direct Upload deployments, scoped `aenv_*` token management, and AES-256-GCM encrypted Secret Vault.
+
+---
+
+## 3. MCP Tool Catalog (140+ Tools Across 30 Groups)
+
+| Group | Example Tools | Purpose |
+| :--- | :--- | :--- |
+| `orchestrator` | `orchestrator_sync`, `orchestrator_claim_paths`, `orchestrator_publish_contract`, `orchestrator_handoff`, `orchestrator_checkpoint_workstream`, `orchestrator_status`, `orchestrator_resource_status` | Multi-agent project coordination, exclusive write-path leases, contracts, handoffs, and dependency/resource monitoring |
+| `dojo_scheduler` | `dojo_schedule_list`, `dojo_schedule_create`, `dojo_schedule_toggle`, `dojo_schedule_run_now`, `dojo_schedule_delete` | Persistent cron/interval Dojo background tasks triggered by Project Orchestrator even offline |
+| `traces` | `trace_record`, `trace_query`, `trace_analyze`, `usage_report`, `interaction_log_query` | Tool telemetry, p50/p95 latency, token usage, and multi-agent Collaboration ID dialogue audit |
+| `environment` | `env_overview`, `env_check` | Directory roots, resource counts, open tasks, and host toolchain diagnostics |
+| `evolution` | `skill_versions`, `skill_diff`, `skill_rollback`, `reflection_propose`, `eval_suite_save`, `profiler_analyze`, `profiler_estimate_cost`, `trace_optimize_prompt`, `memory_cross_pollinate`, `snapshot_create`, `snapshot_verify`, `snapshot_restore` | Skill versioning, reflections, evals, profiling, prompt optimization, Memory Fusion, and Ed25519 snapshots |
+| `governance` | `policy_status`, `policy_simulate` | Active policy rules inspection and What-If rule simulation |
+| `memory` | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable key-value memory with tags, authorship, and search |
+| `graph` | `graph_link`, `graph_neighbors`, `knowledge_context` | Relational graph linking memories, skills, traces, tasks, and evals |
+| `skills` | `skill_create`, `skill_list`, `skill_read`, `skill_delete`, `skill_semantic_search` | Versioned `SKILL.md` procedures and semantic vector search |
+| `files` | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete` | Workspace file operations with path-traversal protection and orchestrator write leases |
+| `sandbox` | `sandbox_create`, `sandbox_list`, `sandbox_run`, `sandbox_vm_eval`, `sandbox_destroy`, `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Isolated execution sandboxes (`shell: false`, zero-I/O V8 `node:vm`, scrubbed env, network blocking) |
+| `git` | `git_status`, `git_diff`, `git_log`, `git_branch`, `git_commit` | Safe repository inspection and commit tooling via `execFile` |
+| `sqlite` | `db_list`, `db_schema`, `db_query`, `db_execute` | Parameterized SQLite schema & query tooling |
+| `rag` | `rag_collections`, `rag_ingest_text`, `rag_index_workspace`, `rag_search`, `rag_delete_document` | Hybrid workspace code indexing and line-cited search |
+| `workflows` / `prompts` / `processes` | `workflow_*`, `prompt_*`, `process_*` | Deterministic pipelines, MCP prompt templates, and supervised background processes |
+| `inference` / `bridge` / `automations` | `ai_*`, `mcp_bridge_*`, `cron_*`, `webhook_*` | Multi-provider LLM inference, external MCP federation, and generic triggers |
+| `browser` / `http` / `web` | `browser_*`, `http_request`, `web_fetch` | Headless Chromium CDP automation and secret-injected HTTP requests |
+| `tasks` / `handovers` / `secrets` / `tokens` / `apps` / `cloudflare` | `task_*`, `handover_*`, `secret_*`, `token_*`, `app_*`, `pages_*` | Task coordination, handovers, encrypted vault, token scopes, Docker apps, and Cloudflare Pages |
+
+The server also exposes native **MCP resources (`resources/list`)** under `agentenv://...` (`agentenv://overview`, `agentenv://memory`, `agentenv://skills`, `agentenv://rag/collections`, `agentenv://workflows`, `agentenv://providers`) and **MCP prompts (`prompts/list`)**.
+
+---
+
+## 4. Multi-Provider AI Inference Router
+
+The inference layer supports three native API formats across any number of configured provider profiles:
+- **Google Gemini (`@google/genai`)** — function calling, structured JSON responses, and vector embeddings (`gemini-embedding-2`).
+- **OpenAI-Compatible (`/v1/chat/completions`, `/v1/models`)** — presets for OpenAI, OpenRouter, Nous Research (Hermes 4), UnoRouter, Mistral AI, DeepSeek, Groq, Together AI, Fireworks, xAI, and local Ollama / vLLM instances.
+- **Anthropic Messages API (`/v1/messages`)** — native Claude integration with MCP tool schema conversion.
+
+Provider API keys live exclusively on the server (inside AES-256-GCM encrypted `SecretStore` or whitelisted environment variables) and are never exposed to the browser.
+
+---
+
+## 5. Security Model & AI-Execution Separation
+
+1. **Independent Policy Gate (`PolicyStore`)** — AI models only propose tool calls; deterministic server code checks rules (`always`, `http_mutating`, `workspace_write`, `git_mutating`) and enforces `allow`, `require_approval`, or `deny` (including `pol_dojo_scheduler` for scheduled task mutations).
+2. **Cryptographic Parameter Binding (`paramsHash`)** — each approval grant is bound to a canonical **SHA-256** digest of `{ tool, target, args }`, session ID, and TTL. Any argument mutation invalidates prior consent.
+3. **AES-256-GCM Vault & Global Response Redaction** — secrets in `secrets.json` are encrypted with AES-256-GCM, and every API response passes through `sendRedactedJson` + `redactText`.
+4. **Scoped Auth & Memory-Only UI Sessions** — operator passcodes use `scrypt`, agent tokens (`aenv_*`) store only SHA-256 hashes with explicit scopes (`memory:read`, `traces:read`, `mcp:invoke`, `admin`), and UI bearer tokens reside solely in browser JS memory.
+5. **System & Network Boundary Guards** — file operations enforce `resolveInside` against symlink escapes, Git/process tools avoid shell interpolation (`shell: false` / `execFile`), SQLite blocks multi-statement/ATTACH attacks, and bridges/AI providers guard against cloud metadata SSRF.
+
+---
+
+## 6. Quick Start & Installation
+
+### Requirements
+- **Node.js** `>= 22.6` (required for built-in `node:sqlite`)
+- **npm** `>= 10`
+- Optional: **Git**, **Docker** (for `app_*`), **Chromium / Chrome** (for `browser_*`)
+
+### Development Setup
+
+```bash
+git clone https://github.com/LukaszZAtos/mcp-aio.git
+cd mcp-aio
+npm install
+cp .env.example .env
+npm run dev
+```
+
+The server listens on `http://localhost:3000`:
+- Operator Web Console: `http://localhost:3000`
+- Streamable HTTP MCP Endpoint: `http://localhost:3000/mcp`
+- Health Endpoint: `http://localhost:3000/api/health`
+
+On first visit to the Web UI (if `AGENT_ENV_TOKEN` is unset), an onboarding form creates the local operator passcode.
+
+### Production Build
+
+```bash
+npm run build
+npm start
+```
+
+---
+
+## 7. MCP Client Configuration (`stdio` & `Streamable HTTP`)
+
+### Option A: Local `stdio` MCP Server (Claude Code, Cursor, Windsurf, Desktop)
+
+```json
+{
+  "mcpServers": {
+    "mcp-aio": {
+      "command": "npx",
+      "args": ["tsx", "/absolute/path/to/mcp-aio/agent-env-mcp-server/src/index.ts"],
+      "env": {
+        "AGENT_ENV_HOME": "/absolute/path/to/mcp-aio/.agent-env",
+        "AGENT_ENV_WORKSPACE": "/absolute/path/to/your/project"
+      }
+    }
+  }
+}
+```
+
+Diagnostics:
+```bash
+npx tsx agent-env-mcp-server/src/index.ts --check
+npx tsx agent-env-mcp-server/src/index.ts --config
+```
+
+### Option B: Remote `Streamable HTTP` MCP (`/mcp`)
+
+1. Open **Access & Secrets** in the Operator Console and create a scoped token (e.g., `memory:read`, `traces:read`, `mcp:invoke`).
+2. Configure your MCP client:
+
+```json
+{
+  "mcpServers": {
+    "mcp-aio-remote": {
+      "type": "streamable-http",
+      "url": "http://localhost:3000/mcp",
+      "headers": {
+        "Authorization": "Bearer aenv_your_generated_token"
+      }
+    }
+  }
+}
+```
+
+---
+
+## 8. Environment Variables
+
+All variables are optional for local startup (see `.env.example` for defaults):
+
+| Variable | Description | Default |
+| :--- | :--- | :--- |
+| `PORT` | HTTP server & Web UI port | `3000` |
+| `AGENT_ENV_HOME` | Directory for persistent state, SQLite, and logs | `./.agent-env` |
+| `AGENT_ENV_WORKSPACE` | Workspace directory exposed to `fs_*` and `git_*` | current working directory |
+| `AGENT_ENV_TOKEN` | Optional operator master token (bypasses first-run setup) | *(unset — claim via UI)* |
+| `AGENT_ENV_SECRET_KEY` | AES-256-GCM encryption key for `SecretStore` | generated locally in `.agent-env` |
+| `GEMINI_API_KEY` | API key for Gemini inference & embeddings | *(optional)* |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` / `NOUS_API_KEY` / `MISTRAL_API_KEY` | Optional provider API keys (or store encrypted in UI Secret Vault) | *(optional)* |
+| `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | Credentials for Cloudflare Pages Direct Upload | *(optional)* |
+
+---
+
+## 9. REST API & SSE Streaming Overview
+
+All operational endpoints (except `/api/health`, `/api/auth/status`, `/api/auth/claim`, `/api/auth/login`, and token-verified webhooks `/api/hooks/:slug`) require `Authorization: Bearer <token>`:
+
+- **Auth & SSE**: `GET /api/auth/status`, `POST /api/auth/claim`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/events/ticket`, `GET /api/events?ticket=...`
+- **Dojo, Orchestrator, Interaction Log & Dojo Scheduler**:
+  - `GET /api/runs`, `POST /api/runs`, `GET /api/runs/:id`, `POST /api/runs/:id/cancel`
+  - `GET /api/orchestrator/projects`, `POST /api/orchestrator/projects`, `PATCH /api/orchestrator/projects/:id`, `DELETE /api/orchestrator/projects/:id`, `POST /api/orchestrator/projects/:id/workstreams`, `POST /api/orchestrator/projects/:id/auto-partition`, `POST /api/orchestrator/projects/:id/contracts`, `POST /api/orchestrator/projects/:id/messages`, `POST /api/orchestrator/projects/:id/workstreams/:wsId/launch-dojo`, `POST /api/orchestrator/projects/:id/trigger-scheduled`
+  - `GET /api/orchestrator/governor`, `PATCH /api/orchestrator/projects/:id/governor`, `POST /api/orchestrator/projects/:id/governor/enforce`, `POST /api/orchestrator/projects/:id/governor/restore`
+  - `GET /api/collaborations`, `POST /api/collaborations`, `GET /api/collaborations/:id`, `POST /api/collaborations/:id/message`, `POST /api/collaborations/:id/cancel`
+  - `GET /api/interaction-logs` (supports `?collaborationId=...&projectId=...&speaker=...&kind=...&q=...`)
+  - `GET /api/dojo-scheduler/tasks`, `POST /api/dojo-scheduler/tasks`, `PATCH /api/dojo-scheduler/tasks/:id`, `POST /api/dojo-scheduler/tasks/:id/trigger`, `POST /api/dojo-scheduler/tick`, `DELETE /api/dojo-scheduler/tasks/:id`
+- **Telemetry, Replay, Memory Fusion & Snapshots**:
+  - `GET /api/profiler/report`, `POST /api/profiler/apply`, `POST /api/profiler/estimate-cost`
+  - `GET /api/training/sessions`, `GET /api/training/checkpoints/:id/diff`, `POST /api/training/checkpoints`
+  - `GET /api/inference/latency-monitor`, `POST /api/inference/latency-monitor/probe`
+  - `GET /api/analytics/performance-heatmap`, `GET /api/agents/health`
+  - `GET /api/snapshots`, `POST /api/snapshots`, `PUT /api/snapshots/config`, `POST /api/snapshots/:id/verify`, `POST /api/snapshots/:id/restore`
+  - `GET /api/timeline/sessions`, `GET /api/timeline/sessions/:id`, `POST /api/timeline/sessions/:id/replay`
+  - `GET /api/memory-fusion/graph`, `POST /api/memory-fusion/cross-pollinate`, `POST /api/memory-fusion/auto-fuse`
+  - `GET /api/traces`, `GET /api/traces/prompt-optimizer`, `POST /api/traces/prompt-optimizer/optimize`, `GET /api/reflections`, `POST /api/reflections/generate`
+- **Policies, Sandboxes, Skills, Evals, RAG & Infrastructure**:
+  - `GET /api/policies`, `PUT /api/policies/:id`, `POST /api/policies/simulate`, `POST /api/approvals/:id/decide`
+  - `GET /api/sandboxes`, `POST /api/sandboxes`, `POST /api/sandboxes/:id/run`, `GET /api/sandboxes/:id/files/read`
+  - `GET /api/skills`, `POST /api/skills`, `POST /api/skills/semantic-search`, `GET /api/evals`, `POST /api/evals/suites/:id/run`
+  - `GET /api/graph`, `POST /api/graph/search`, `GET /api/memory`, `POST /api/memory`, `POST /api/rag/search`, `GET /api/workflows`, `POST /api/workflows/:id/run`
+  - `GET /api/tools/catalog`, `POST /api/tools/invoke`, `GET /api/git/status`, `GET /api/sqlite/databases`, `GET /api/automations`, `GET /api/processes`, `GET /api/browser/sessions`
+
+---
+
+## 10. Repository Directory Structure
+
+```text
+mcp-aio/
+├── server.ts                          # Express HTTP server, /mcp gateway, SSE hub & REST API
+├── src/
+│   ├── App.tsx                        # Operator Console shell (27 sections, Light/Dark themes)
+│   ├── types.ts                       # Shared TypeScript contracts across UI and API
+│   ├── components/                    # AuthGate, AgentProfiler & Cost Estimator, AgentDependencyGraph
+│   ├── views/                         # Domain views (Orchestrator, Interaction Log, Dojo Scheduler, Dojo, D3 views…)
+│   └── server/
+│       ├── ai-engine.ts               # AgentRunnerManager, Eval evaluator, reflections & SSE hub
+│       ├── dojo-scheduler.ts          # DojoTaskSchedulerService (persistent cron/offline background execution)
+│       ├── resource-governor.ts       # Global Resource Governor (per-project token/memory throttling)
+│       ├── training-sessions.ts       # Skill evolution checkpoints store & D3 trajectory analytics
+│       ├── latency-monitor.ts         # Real-time tok/s, TTFT & p50/p95 model endpoint telemetry
+│       ├── memory-fusion.ts           # Multi-agent knowledge namespaces & cross-pollination
+│       ├── trace-prompt-optimizer.ts  # Execution trace analysis & automated prompt optimization
+│       ├── batch-runner.ts            # Parallel DAG wave runner
+│       ├── collab-runner.ts           # Dual-agent Alpha + Beta shared session orchestrator
+│       ├── timeline-debugger.ts       # Frame-by-frame timeline reconstruction & Dojo Replay forks
+│       ├── inference-router.ts        # Multi-provider Gemini / OpenAI-compatible / Anthropic router
+│       ├── skill-semantic.ts          # Semantic skill vector indexing & search
+│       ├── agent-health.ts            # 30-day agent health & p95 metrics aggregation
+│       └── seed.ts                    # Initial workspace seeding when .agent-env is empty
+├── agent-env-mcp-server/
+│   └── src/
+│       ├── index.ts                   # CLI stdio MCP server entry point (--check / --config)
+│       ├── runtime.ts                 # UnifiedStores & McpServer factory
+│       ├── prompts.ts / resources.ts  # Native MCP prompts and agentenv:// resources
+│       ├── lib/                       # File locks, AES/Ed25519 crypto, profiler, vectors, tracing
+│       ├── store/                     # Atomic stores (orchestrator, interaction-log, dojo-scheduler, sandboxes…)
+│       └── tools/                     # Zod-validated MCP tools across 30 domain groups
+└── tests/
+    └── self-improvement.test.ts       # End-to-end unit, security & REST/MCP integration test suites
+```
+
+---
+
+## 11. Automated Tests & Verification
+
+The test suite boots the full platform in isolated temporary directories alongside local mock servers for AI providers and Cloudflare, verifying domain rules, cryptography, path boundaries, SQLite, RAG, Batch DAGs, Profiler, Cost Estimator, Policy Simulator, Timeline/Dojo Replay, Memory Fusion, Project Orchestrator + Governor, Agent Interaction Log, and offline Dojo Task Scheduler execution:
+
+```bash
+# Run full integration and security test suite
+npm test
+
+# TypeScript typechecking
+npm run lint
+
+# Build production frontend bundle
+npm run build
+```
