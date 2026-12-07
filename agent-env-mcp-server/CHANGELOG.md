@@ -200,19 +200,12 @@ Notable changes to `agent-env-mcp-server`. The format follows
 ### Notes
 
 - **0.2.0 is written but not published, so `server.json` is a draft, not a
-  listing.** The version lives only in this repository: `npm view
-  agent-env-mcp-server` answers 404, no `v*` tag exists on `origin` for the
-  release workflow to publish, and the MCP Registry therefore has no entry for
-  `io.github.LukaszZAtos/agent-env-mcp-server` — nothing has run
-  `mcp-publisher publish` against it. What is already true is the agreement the
-  registry checks when it is asked: `mcpName` in `package.json`, `name` in
-  `server.json` and both `version` fields say the same thing, and
-  `npm run verify:install` holds that agreement to the packed tarball. Closing
-  the gap is the order in
-  [docs/releasing.md](docs/releasing.md#publish-it-in-the-official-mcp-registry):
-  set `NPM_TOKEN`, push the `v0.2.0` tag so the workflow publishes, then
-  `mcp-publisher validate`, `login` and `publish`. Until that last step the
-  entry names a version no client can install.
+  listing.** Each part of that status is a check rather than an inference:
+  `npm view agent-env-mcp-server` answers 404, `git ls-remote --tags --refs
+  origin` lists no tag for the release workflow to publish, and the MCP
+  Registry's search answers no server named
+  `io.github.LukaszZAtos/agent-env-mcp-server`. Until the version reaches npm
+  there is nothing for a client to install, whatever the entry says.
 
 ## 0.1.0 - 2026-12-04
 
