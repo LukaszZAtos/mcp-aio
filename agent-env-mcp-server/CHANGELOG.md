@@ -4,7 +4,7 @@ Notable changes to `agent-env-mcp-server`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0] - 2026-12-05
+## 0.2.0 - 2026-12-05
 
 ### Added
 
@@ -185,10 +185,14 @@ Notable changes to `agent-env-mcp-server`. The format follows
   only the root README and has no repository to resolve `docs/…` against, so
   every relative path there was a 404 on npmjs.com; GitHub resolves both forms.
 
-## [0.1.0] - 2026-12-04
+## 0.1.0 - 2026-12-04
 
-First release. One stdio MCP server for the agent, one optional loopback HTTP
-server for the dashboard, and plain files on disk for everything they own.
+The first version written in this repository, and **not published**: npm never
+served it and no release was cut from it, so there is no release page and no
+comparison to point at. 0.2.0 is the first version this package ships.
+
+One stdio MCP server for the agent, one optional loopback HTTP server for the
+dashboard, and plain files on disk for everything they own.
 
 ### Added
 
@@ -242,6 +246,3 @@ server for the dashboard, and plain files on disk for everything they own.
 - Docker is needed only for `app_*`, a browser only for `browser_*`, Cloudflare
   credentials only for `pages_*` and `dns_*`, and provider keys only for
   `ai_*`. Everything else runs with Node and npm alone.
-
-[0.2.0]: https://github.com/LukaszZAtos/mcp-aio/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/LukaszZAtos/mcp-aio/releases/tag/v0.1.0
