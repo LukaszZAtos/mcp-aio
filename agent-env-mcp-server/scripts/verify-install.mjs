@@ -165,6 +165,17 @@ try {
     registryPackage.identifier === installedManifest.name,
     `${String(registryPackage.identifier)} vs ${installedManifest.name}`,
   )
+  // The registry's validator does not cross-check `registryType` against the
+  // identifier beside it: a `cargo` entry naming this npm package validated
+  // clean, and `verify:docs` never reads `server.json`, so that drift passed
+  // both gates. A client resolves the package through this field, so a value
+  // that does not describe the published artifact is a failure here instead of
+  // a listing nobody can install.
+  check(
+    'the registry entry resolves the package through npm',
+    registryPackage.registryType === 'npm',
+    `${String(registryPackage.registryType)} for ${String(registryPackage.identifier)}`,
+  )
 
   // 2. The CLI commands getting-started step 6 lists, run from the install dir.
   say('')
