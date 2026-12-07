@@ -18,6 +18,20 @@ Notable changes to `agent-env-mcp-server`. The format follows
   exist yet. The run ends by reading the version back from the registry.
   [docs/releasing.md](docs/releasing.md) has the npm side: the token, the trusted
   publisher fields, and the failures worth telling apart.
+- **`server.json` and `mcpName`, the entry the MCP Registry reads.** The registry
+  hosts metadata rather than artifacts, so its entry names the npm package and
+  the version a client should install, and it refuses one whose owner it cannot
+  prove: `mcpName` in `package.json` has to equal `name` in `server.json`
+  character for character, and the published tarball is where the registry reads
+  it from. The entry carries the npm identifier and version, the stdio
+  transport, the three environment variables a host may set, and the repository
+  subfolder the source lives in. [docs/releasing.md](docs/releasing.md#publish-it-in-the-official-mcp-registry)
+  has the order — npm first, because the entry repeats a version that has to
+  exist, then `mcp-publisher validate`, `login` and `publish` — the casing rule
+  that makes the namespace match the GitHub login, and the failures worth
+  telling apart. `npm run verify:install` now reads both files back out of the
+  installed tarball, so a `mcpName` that drifts fails there instead of at the
+  registry.
 - **`AGENT_ENV_TOOL_GROUPS`, a narrower manifest.** Every tool definition is
   context the model pays for before it reads the task: the 88 tools are 132 800
   characters of `tools/list` JSON, about 33 200 estimated tokens. The variable

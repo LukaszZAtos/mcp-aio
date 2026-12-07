@@ -139,6 +139,22 @@ try {
   check('the binary is the one in the temporary install, not this checkout', installedEntry.startsWith(await realpath(installDir)) && !installedEntry.startsWith(here))
   check('the installed package reports its own version', pkgVersion === '0.2.0', pkgVersion)
 
+  // The MCP Registry reads `mcpName` out of the published tarball to prove the
+  // publisher owns the name, and its entry has to agree with the package it
+  // names. Both files are read back from the install rather than from this
+  // checkout, because the checkout is not what the registry receives.
+  const registryEntry = JSON.parse(await readFile(join(here, 'server.json'), 'utf8'))
+  check(
+    'the packed manifest carries the mcpName the registry reads',
+    typeof installedManifest.mcpName === 'string' && installedManifest.mcpName === registryEntry.name,
+    `${String(installedManifest.mcpName)} vs ${String(registryEntry.name)}`,
+  )
+  check(
+    'the registry entry names the version and the npm package this tarball declares',
+    registryEntry.version === installedManifest.version && registryEntry.packages?.[0]?.identifier === installedManifest.name,
+    `${String(registryEntry.version)}/${String(registryEntry.packages?.[0]?.identifier)} vs ${installedManifest.version}/${installedManifest.name}`,
+  )
+
   // 2. The CLI commands getting-started step 6 lists, run from the install dir.
   say('')
   const version = run(bin, ['--version'], { cwd: installDir, env: cleanEnv() })
