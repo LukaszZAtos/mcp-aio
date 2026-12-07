@@ -18,6 +18,7 @@ git push origin v0.2.0
 | Toolchain | Node older than 22.14 or npm older than 11.5.1, because trusted publishing needs both and an older CLI silently falls back to token auth |
 | Tag | A tag that is not `v` + the `version` in `package.json`; a tag on a commit that is not on `origin/main` |
 | Gate | Anything `npm test` fails: the build, the end-to-end suite, `verify:docs`, the smoke checks |
+| Installed copy | Anything `npm run verify:install` fails: it packs the tagged commit, installs the tarball into an empty folder, and holds the getting-started pages to that copy |
 | Registry | A version that is already published — npm does not allow replacing one |
 
 Only after those pass does it publish. It then polls

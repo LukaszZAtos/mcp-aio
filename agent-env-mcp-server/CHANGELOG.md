@@ -59,7 +59,11 @@ Notable changes to `agent-env-mcp-server`. The format follows
   `all`, a typo, `env_overview`'s `tools` block, the 53-tool subset), and a
   first `--ui` start with its one-time token. Each assertion is a sentence the
   documentation makes, so a page that drifts from the product fails here. It
-  needs npm registry access, so it is not part of `npm test`.
+  needs npm registry access, so it is not part of `npm test`; the packed-tarball
+  job in `ci.yml` runs it on every push, and `release.yml` runs it before
+  `npm publish`, so a tag whose tarball contradicts a page never reaches the
+  registry. The version it holds the install to is read from `package.json`,
+  not written into the check, so a bump does not fail a correct tarball.
 
 - **`docs/first-session.md`, and the check that keeps it true.** One host
   (Claude Code), one path from an empty machine to a session that remembers:

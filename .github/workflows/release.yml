@@ -90,6 +90,12 @@ jobs:
       # commit the tag points at rather than one an earlier workflow saw.
       - name: Run the gate the tag has to pass
         run: npm test
+      # The tag names a version people install, and none of them will see this
+      # checkout: `verify:install` packs it, installs it into an empty folder and
+      # follows the getting-started pages against that copy, so a page the
+      # tarball contradicts stops the release before npm accepts it.
+      - name: Prove the tagged tarball matches the documented first run
+        run: npm run verify:install
       # One page, two questions: is this exact version already taken, and does
       # the name exist at all? The second decides which publish path is allowed,
       # because npm cannot hold a trusted publisher for a package that does not

@@ -108,6 +108,10 @@ async function openSession(env) {
   return { client, stderr, call }
 }
 
+// The version a release is about comes from this checkout, not from a literal:
+// the CI job that runs this on every push would otherwise fail the day after a
+// bump, on a tarball that is correct.
+const checkoutVersion = JSON.parse(await readFile(join(here, 'package.json'), 'utf8')).version
 const packDir = await mkdtemp(join(tmpdir(), 'agent-env-pack-'))
 const installDir = await mkdtemp(join(tmpdir(), 'agent-env-install-'))
 let installedEntry = ''
@@ -137,7 +141,11 @@ try {
   const bin = join(installDir, 'node_modules', '.bin', 'agent-env-mcp')
   say(`installed: ${installedEntry}`)
   check('the binary is the one in the temporary install, not this checkout', installedEntry.startsWith(await realpath(installDir)) && !installedEntry.startsWith(here))
-  check('the installed package reports its own version', pkgVersion === '0.2.0', pkgVersion)
+  check(
+    'the installed package reports the version this checkout declares',
+    pkgVersion === checkoutVersion,
+    `${pkgVersion} vs ${checkoutVersion}`,
+  )
 
   // The MCP Registry reads `mcpName` out of the published tarball to prove the
   // publisher owns the name, and its entry has to agree with the package it
@@ -181,7 +189,7 @@ try {
   say('')
   const version = run(bin, ['--version'], { cwd: installDir, env: cleanEnv() })
   say(`$ ./node_modules/.bin/agent-env-mcp --version\n${version.out.trim()}`)
-  check('--version prints agent-env 0.2.0', version.out.trim() === `agent-env ${pkgVersion}`, version.out.trim())
+  check(`--version prints agent-env ${pkgVersion}`, version.out.trim() === `agent-env ${pkgVersion}`, version.out.trim())
 
   const help = run(bin, ['--help'], { cwd: installDir, env: cleanEnv() })
   check(
