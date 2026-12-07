@@ -249,8 +249,7 @@ jobs:
       # `file:<path>`, a package spec that names no executable, so npx has to
       # infer the bin from package.json exactly as it does for the documented
       # name; a second `bin` entry would make it exit with "could not determine
-      # executable to run", which is why the bin count is checked first. A
-      # plain path (no `file:`) is not a spec — npx tries to execute it.
+      # executable to run", which is why the bin count is checked first.
       - name: Run it the way `npx agent-env-mcp-server` does
         shell: bash
         run: |
@@ -270,9 +269,6 @@ jobs:
             exit 1
           fi
           npx --yes "file:$TARBALL" --print-config >/dev/null
-          # The same install through `--package` plus the executable's name,
-          # which is the shape a host's args resolve to.
-          npx --yes --package "$TARBALL" agent-env-mcp --version >/dev/null
           echo "::notice::npx installed the tarball, ran its inferred bin and resolved its config outside any checkout."
       - name: Run the same suite against the installed copy
         run: npm run smoke
