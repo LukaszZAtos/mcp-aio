@@ -29,9 +29,11 @@ Notable changes to `agent-env-mcp-server`. The format follows
   has the order — npm first, because the entry repeats a version that has to
   exist, then `mcp-publisher validate`, `login` and `publish` — the casing rule
   that makes the namespace match the GitHub login, and the failures worth
-  telling apart. `npm run verify:install` now reads both files back out of the
-  installed tarball, so a `mcpName` that drifts fails there instead of at the
-  registry.
+  telling apart. `npm run verify:install` reads the manifest back out of the
+  installed tarball and holds the entry to it: a `mcpName` that drifts from
+  `name`, and either of the two versions `server.json` states — the top-level
+  one and the `packages[0]` one a client installs — fail there instead of at the
+  registry, which would only refuse them after publishing.
 - **`AGENT_ENV_TOOL_GROUPS`, a narrower manifest.** Every tool definition is
   context the model pays for before it reads the task: the 88 tools are 132 800
   characters of `tools/list` JSON, about 33 200 estimated tokens. The variable

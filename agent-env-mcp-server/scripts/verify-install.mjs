@@ -149,10 +149,21 @@ try {
     typeof installedManifest.mcpName === 'string' && installedManifest.mcpName === registryEntry.name,
     `${String(installedManifest.mcpName)} vs ${String(registryEntry.name)}`,
   )
+  // The registry resolves the package from `packages[0]`, so that entry's version
+  // is the one a client installs: the top-level version agreeing is not enough
+  // when the entry names another one. `server.json` states the version twice and
+  // a drift in either would only be refused after publishing, so both are read
+  // against the manifest inside the installed tarball.
+  const registryPackage = registryEntry.packages?.[0] ?? {}
   check(
-    'the registry entry names the version and the npm package this tarball declares',
-    registryEntry.version === installedManifest.version && registryEntry.packages?.[0]?.identifier === installedManifest.name,
-    `${String(registryEntry.version)}/${String(registryEntry.packages?.[0]?.identifier)} vs ${installedManifest.version}/${installedManifest.name}`,
+    'the registry entry names the version this tarball declares',
+    registryEntry.version === installedManifest.version && registryPackage.version === installedManifest.version,
+    `entry ${String(registryEntry.version)}/package ${String(registryPackage.version)} vs tarball ${installedManifest.version}`,
+  )
+  check(
+    'the registry entry names the npm package this tarball is',
+    registryPackage.identifier === installedManifest.name,
+    `${String(registryPackage.identifier)} vs ${installedManifest.name}`,
   )
 
   // 2. The CLI commands getting-started step 6 lists, run from the install dir.
