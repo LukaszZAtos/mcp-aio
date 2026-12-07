@@ -5839,7 +5839,9 @@ try {
  * The docs quote this suite's total in several places, and a hand-typed number
  * is wrong the moment a check is added. Reading it back from the files that
  * state it — the package README, every `docs/*.md`, and the site's copy — makes
- * the run itself the judge: a new check the docs do not mention fails here.
+ * the run itself the judge: a new check the docs do not mention fails here. The
+ * comparison holds for the configuration those files describe, which is the one
+ * `npm test` runs; a live-engine run registers a different total and says so.
  */
 async function checkQuotedTotals(total) {
   const files = [join(here, 'README.md'), join(here, '..', 'README.md'), join(here, '..', 'src', 'content.ts')]
@@ -5856,6 +5858,19 @@ async function checkQuotedTotals(total) {
   }
   if (quoted.length === 0) {
     failures.push('FAIL no document quotes the end-to-end check count, so this run cannot be compared with the docs')
+    return
+  }
+  // The quoted number describes the suite `npm test` runs, which drives the
+  // stand-in browser. `AGENT_ENV_BROWSER` swaps that group for the live-engine
+  // one and the two register different counts, so holding a live run to the
+  // number the docs state for the other command would report the docs as wrong
+  // when they are describing a command this run is not. The live path still has
+  // to find a number quoted somewhere; the runs that use the documented
+  // configuration are the ones that judge it.
+  if (liveBrowser) {
+    console.log(
+      `  count      ${total} end-to-end checks against ${liveBrowser}, ${[...new Set(quoted.map((entry) => entry.value))].join(' and ')} quoted for the stand-in run`,
+    )
     return
   }
   const wrong = quoted.filter((entry) => entry.value !== total)
