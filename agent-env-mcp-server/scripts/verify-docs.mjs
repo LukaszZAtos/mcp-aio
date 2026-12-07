@@ -14,9 +14,10 @@
  *    and no entry describes a tool that no longer exists;
  *  - every number the docs state about the registry matches the registry, and
  *    the "end-to-end checks" count agrees with itself wherever it is quoted;
- *  - every link to a GitHub release or comparison names a tag the repository
- *    actually publishes, because a URL with a scheme is otherwise invisible to
- *    a link walker and a 404 release page reads exactly like a real one.
+ *  - every link to a GitHub release or comparison names a tag origin publishes,
+ *    because a URL with a scheme is otherwise invisible to a link walker and a
+ *    404 release page reads exactly like a real one. Origin is asked only when
+ *    such a link exists, and a link that cannot be judged fails the run.
  *
  * Exit code 1 on any problem, with `file:line: what is wrong`.
  */
@@ -33,7 +34,7 @@ const REPO = 'LukaszZAtos/mcp-aio'
 const BRANCH = 'main'
 
 const problems = []
-const counts = { files: 0, links: 0, anchors: 0, claims: 0, repositoryLinks: 0, releaseLinks: 0 }
+const counts = { files: 0, links: 0, anchors: 0, claims: 0 }
 
 function fail(where, message) {
   problems.push(`${where}: ${message}`)
@@ -98,7 +99,6 @@ function resolveTarget(fromFile, rawTarget) {
     const repository = new RegExp(`^https://github\\.com/${REPO}/(?:blob|tree)/${BRANCH}/(.+)$`).exec(target)
     if (!repository) return null
     const [pathPart, anchor] = splitAnchor(repository[1])
-    counts.repositoryLinks += 1
     return { path: resolve(repoRoot, decodeURIComponent(pathPart)), anchor }
   }
 
@@ -118,13 +118,11 @@ const LINK = /(!?)\[[^\]]*\]\(\s*(<[^>]*>|[^\s)]+)(?:\s+"[^"]*")?\s*\)/g
 function checkLinks(file) {
   const text = stripFences(readFileSync(file, 'utf8'))
   const short = file.slice(packageRoot.length + 1)
-  let index = 0
   for (const match of text.matchAll(LINK)) {
     const line = text.slice(0, match.index).split('\n').length
     const resolved = resolveTarget(file, match[2])
     if (!resolved) continue
     counts.links += 1
-    index += 1
     const where = `${short}:${line}`
     if (short === 'README.md' && match[1] !== '!' && !/^[a-z][a-z0-9+.-]*:/i.test(match[2].replace(/^<|>$/g, ''))) {
       fail(where, `relative link in the package README, which npm renders alone: ${match[2]}`)
@@ -146,7 +144,6 @@ function checkLinks(file) {
       }
     }
   }
-  return index
 }
 
 const NUMBER_WORDS = [
@@ -186,7 +183,6 @@ function checkClaims(file, toolCount, groupCount) {
     const line = text.slice(0, match.index).split('\n').length
     if (index !== groupCount) fail(`${short}:${line}`, `says ${word} groups; the registry has ${groupCount}`)
   }
-  return text
 }
 
 function checkToolReference(tools) {
@@ -224,30 +220,6 @@ function checkCheckCounts(files) {
   return seen.size === 1 ? [...seen.keys()][0] : null
 }
 
-/**
- * The tags the remote actually has. A tag that exists only in this clone still
- * resolves to a 404 on github.com — that is exactly how a release link here
- * looked real while the repository published none — so the remote is asked, and
- * a checkout with no remote to ask falls back to its own tags.
- */
-function publishedTags() {
-  const remotes = spawnSync('git', ['remote'], { cwd: repoRoot, encoding: 'utf8' })
-  const hasOrigin = remotes.status === 0 && remotes.stdout.split('\n').map((line) => line.trim()).includes('origin')
-  const command = hasOrigin ? ['ls-remote', '--tags', 'origin'] : ['tag', '--list']
-  const output = spawnSync('git', command, { cwd: repoRoot, encoding: 'utf8', timeout: 20000 })
-  if (output.error || output.status !== 0) {
-    const reason = (output.error?.message ?? output.stderr ?? '').trim() || `exit ${output.status}`
-    fail(`git ${command.slice(0, 2).join(' ')}`, `could not read the published tags, so no release or comparison link can be judged: ${reason}`)
-    return null
-  }
-  const tags = new Set()
-  for (const line of output.stdout.split('\n')) {
-    const match = /refs\/tags\/(.+)$/.exec(line.trim().replace(/\^\{\}$/, ''))
-    if (match) tags.add(match[1])
-  }
-  return { tags, source: hasOrigin ? 'origin' : 'this checkout' }
-}
-
 const RELEASE_URL = /https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(releases\/tag|compare)\/([^\s)"'<>\]]+)/g
 
 /**
@@ -257,8 +229,8 @@ const RELEASE_URL = /https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)
  * "resolved". The changelog is read here and nowhere else, which is where the
  * only two such links in the repository were.
  */
-function checkReleaseLinks(files, published) {
-  if (!published) return
+function releaseLinksIn(files) {
+  const links = []
   for (const file of files) {
     const text = stripFences(readFileSync(file, 'utf8'))
     const short = relative(repoRoot, file)
@@ -267,16 +239,42 @@ function checkReleaseLinks(files, published) {
       if (`${owner}/${repo}` !== REPO) continue
       const line = text.slice(0, match.index).split('\n').length
       const wanted = kind === 'releases/tag' ? [target] : target.split('...').filter((part) => /^v?\d/.test(part))
-      counts.releaseLinks += 1
-      const missing = wanted.filter((tag) => !published.tags.has(tag))
-      if (missing.length === 0) continue
-      const known = published.tags.size === 0 ? 'none' : [...published.tags].sort().join(', ')
-      const verb = kind === 'releases/tag' ? 'links to the release' : 'compares the tags'
-      fail(
-        `${short}:${line}`,
-        `${verb} ${missing.join(' and ')}, which ${published.source} does not publish, so the page answers 404 (tags there: ${known})`,
-      )
+      links.push({ where: `${short}:${line}`, kind, wanted })
     }
+  }
+  return links
+}
+
+/**
+ * The tags origin has. Origin is asked rather than this clone, because a tag
+ * that lives only here still resolves to a 404 on github.com — that is exactly
+ * how a release link looked real while the repository published none. There is
+ * no fallback to the local tags for the same reason: they are the illusion.
+ */
+function publishedTags() {
+  const output = spawnSync('git', ['ls-remote', '--tags', '--refs', 'origin'], { cwd: repoRoot, encoding: 'utf8', timeout: 20000 })
+  if (output.error || output.status !== 0) {
+    const reason = (output.error?.message ?? output.stderr ?? '').trim() || `exit ${output.status}`
+    fail('git ls-remote --tags origin', `could not read the tags origin publishes, so no release or comparison link can be judged: ${reason}`)
+    return null
+  }
+  const tags = new Set()
+  for (const line of output.stdout.split('\n')) {
+    const ref = line.trim().split(/\s+/).pop()
+    if (ref?.startsWith('refs/tags/')) tags.add(ref.slice('refs/tags/'.length))
+  }
+  return tags
+}
+
+function checkReleaseLinks(links, published) {
+  for (const { where, kind, wanted } of links) {
+    // `publishedTags` already failed with the reason it could not ask.
+    if (!published) continue
+    const missing = wanted.filter((tag) => !published.has(tag))
+    if (missing.length === 0) continue
+    const known = published.size === 0 ? 'none' : [...published].sort().join(', ')
+    const verb = kind === 'releases/tag' ? 'links to the release' : 'compares the tags'
+    fail(`${where}`, `${verb} ${missing.join(' and ')}, which origin does not publish, so the page answers 404 (tags there: ${known})`)
   }
 }
 
@@ -286,23 +284,33 @@ for (const name of readdirSync(resolve(packageRoot, 'docs')).sort()) {
 }
 
 const { groups, tools } = registry()
-let longest = 0
 for (const file of markdown) {
   counts.files += 1
-  longest = Math.max(longest, checkLinks(file))
+  checkLinks(file)
   checkClaims(file, tools.length, groups.length)
 }
 const documented = checkToolReference(tools)
 const checks = checkCheckCounts(markdown)
-const published = publishedTags()
-checkReleaseLinks([...markdown, resolve(packageRoot, 'CHANGELOG.md'), resolve(repoRoot, 'README.md'), resolve(repoRoot, 'src/content.ts')], published)
+// Judging one of these means asking origin, so the remote is only asked when
+// there is a link to judge: a run whose docs name no release stays offline, and
+// a link that cannot be judged fails instead of passing.
+const releaseLinks = releaseLinksIn([
+  ...markdown,
+  resolve(packageRoot, 'CHANGELOG.md'),
+  resolve(repoRoot, 'README.md'),
+  resolve(repoRoot, 'src/content.ts'),
+])
+const published = releaseLinks.length > 0 ? publishedTags() : null
+checkReleaseLinks(releaseLinks, published)
 
 console.log(`verify:docs  ${counts.files} files`)
 console.log(`  links      ${counts.links} relative and repository links, ${counts.anchors} with an anchor`)
 console.log(`  claims     ${counts.claims} numbers (${tools.length} tools, ${groups.length} groups${checks === null ? '' : `, ${checks} end-to-end checks`})`)
 console.log(`  reference  ${documented} documented tools for ${tools.length} registered`)
 console.log(
-  `  releases   ${counts.releaseLinks} GitHub release and comparison links, judged against the tags on ${published ? `${published.source} (${published.tags.size})` : 'a remote that could not be read'}`,
+  releaseLinks.length === 0
+    ? '  releases   none, so no tag on origin had to be read'
+    : `  releases   ${releaseLinks.length} GitHub release and comparison links, judged against ${published ? `the ${published.size} tags on origin` : 'tags origin could not be read'}`,
 )
 
 if (problems.length > 0) {

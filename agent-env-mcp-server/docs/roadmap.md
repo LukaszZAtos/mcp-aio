@@ -41,8 +41,9 @@ are typed by hand in six places.
 - [x] `npm run verify:docs`: every link resolves, every `#anchor` names a
       heading, the absolute GitHub links point at files that exist, every
       registered tool has a `docs/tools.md` entry and no entry describes a tool
-      that no longer exists, and every number the docs state about the registry
-      matches `src/tools/env.ts`.
+      that no longer exists, every number the docs state about the registry
+      matches `src/tools/env.ts`, and every GitHub release or comparison link
+      names a tag origin publishes — asked only when such a link exists.
 - [x] `verify:docs` in the `docs` CI job and in `npm test`, so a renamed heading
       fails a build instead of a reader.
 - [x] This roadmap, linked from both documentation indexes.

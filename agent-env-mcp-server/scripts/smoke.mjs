@@ -5836,18 +5836,27 @@ try {
 }
 
 /**
- * The docs quote this suite's total in several places, and a hand-typed number
- * is wrong the moment a check is added. Reading it back from the files that
- * state it — the package README, every `docs/*.md`, and the site's copy — makes
- * the run itself the judge: a new check the docs do not mention fails here. The
- * comparison holds for the configuration those files describe, which is the one
- * `npm test` runs; a live-engine run registers a different total and says so.
+ * Every file that quotes the suite's own numbers back at it: the package README,
+ * the pages under `docs/`, the repository README and the site's copy.
  */
-async function checkQuotedTotals(total) {
+async function docFiles() {
   const files = [join(here, 'README.md'), join(here, '..', 'README.md'), join(here, '..', 'src', 'content.ts')]
   for (const name of (await readdir(join(here, 'docs'))).sort()) {
     if (name.endsWith('.md')) files.push(join(here, 'docs', name))
   }
+  return files
+}
+
+/**
+ * The docs quote this suite's total in several places, and a hand-typed number
+ * is wrong the moment a check is added. Reading it back from the files that
+ * state it makes the run itself the judge: a new check the docs do not mention
+ * fails here. The comparison holds for the configuration those files describe,
+ * which is the one `npm test` runs; a live-engine run registers a different
+ * total and says so.
+ */
+async function checkQuotedTotals(total) {
+  const files = await docFiles()
   const quoted = []
   for (const file of files) {
     const text = await readFile(file, 'utf8')
@@ -5900,10 +5909,7 @@ if (requireRealBrowser && !liveChecksRan) {
  */
 async function checkPackageFacts() {
   const version = JSON.parse(await readFile(join(here, 'package.json'), 'utf8')).version
-  const files = [join(here, 'README.md'), join(here, '..', 'README.md'), join(here, '..', 'src', 'content.ts')]
-  for (const name of (await readdir(join(here, 'docs'))).sort()) {
-    if (name.endsWith('.md')) files.push(join(here, 'docs', name))
-  }
+  const files = await docFiles()
   const tarballNames = []
   const sizeClaims = []
   for (const file of files) {
