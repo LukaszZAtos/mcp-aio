@@ -1,0 +1,43 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.LukaszZAtos/agent-env-mcp-server",
+  "title": "agent-env",
+  "description": "MCP server giving an agent memory, skills, a sandbox, a browser, Docker hosting and handovers.",
+  "version": "0.2.0",
+  "websiteUrl": "https://github.com/LukaszZAtos/mcp-aio/tree/main/agent-env-mcp-server",
+  "repository": {
+    "url": "https://github.com/LukaszZAtos/mcp-aio",
+    "source": "github",
+    "subfolder": "agent-env-mcp-server"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "agent-env-mcp-server",
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "AGENT_ENV_HOME",
+          "description": "Root for everything the server owns: memory, skills, traces, handovers, tokens. Defaults to ./.agent-env.",
+          "format": "string",
+          "isRequired": false
+        },
+        {
+          "name": "AGENT_ENV_WORKSPACE_DIR",
+          "description": "Project the fs_* tools and the sandbox work on. Defaults to the current directory.",
+          "format": "string",
+          "isRequired": false
+        },
+        {
+          "name": "AGENT_ENV_TOOL_GROUPS",
+          "description": "Comma list of tool groups to expose, so a session pays only for the tools it needs. Unset exposes every group.",
+          "format": "string",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

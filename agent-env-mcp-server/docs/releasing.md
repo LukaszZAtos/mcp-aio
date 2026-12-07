@@ -127,3 +127,64 @@ workflow log is gone. The `npx` line is the README's first install path and the
 only check that proves the published package declares the executable a host runs
 — [Install as a package](../README.md#install-as-a-package) covers the offline
 route.
+
+## Publish it in the official MCP Registry
+
+The [MCP Registry](https://modelcontextprotocol.io/registry) hosts metadata, not
+artifacts: its entry names the npm package and version a client should install.
+So the npm publish comes first, and the registry entry repeats that version.
+`agent-env-mcp-server/server.json` is the entry; it ships in the repository but
+not in the tarball.
+
+1. `package.json` carries `mcpName`, and it must equal `name` in `server.json`
+   character for character — the registry reads it out of the published package
+   to prove the publisher owns it. Both read
+   `io.github.LukaszZAtos/agent-env-mcp-server`.
+2. Publish the npm package: a `v0.2.0` tag through the workflow above, or
+   `npm publish --access public` by hand.
+3. Install the publisher CLI once (macOS and Linux; Homebrew is
+   `brew install mcp-publisher`):
+
+   ```sh
+   curl -L \
+     "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" \
+     | tar xz mcp-publisher && sudo mv mcp-publisher /usr/local/bin/
+   ```
+
+4. Validate and publish from the package folder:
+
+   ```sh
+   cd agent-env-mcp-server
+   mcp-publisher validate server.json   # schema and registry rules, no publish
+   mcp-publisher login github           # device flow in the browser
+   mcp-publisher publish server.json
+   ```
+
+5. Read it back from the public API:
+
+   ```sh
+   curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.LukaszZAtos/agent-env-mcp-server"
+   ```
+
+### Why the name has this exact casing
+
+GitHub authentication grants `io.github.<login>/*`, and the registry matches that
+prefix case-sensitively against the server name. The GitHub account here is
+`LukaszZAtos`, so `io.github.lukaszZatos/...` is refused with "You do not have
+permission to publish this server" even though GitHub treats the two logins as
+the same. Keep `LukaszZAtos` in `server.json`, in `mcpName`, and in the search
+query above.
+
+### What fails, and why
+
+| Message | Cause | Fix |
+| --- | --- | --- |
+| `Registry validation failed for package` | The npm package is missing `mcpName`, or it does not match `server.json` | Add or correct `mcpName`, then publish a new npm version — the registry reads the published tarball, not the working tree |
+| `You do not have permission to publish this server` | The namespace does not match the logged-in GitHub account, or its casing differs | Log in as `LukaszZAtos`; keep the name exactly as above |
+| `version ... already exists` | A registry entry for that version is already published | Bump the version in `package.json`, `server.json` and the npm release together |
+| `Invalid or expired Registry JWT token` | The login token aged out | `mcp-publisher login github` again |
+
+Two limits worth knowing before promising anything: the registry is in preview,
+so its schema can move (the `$schema` URL in `server.json` pins
+`2025-12-11`), and a published version is immutable just like on npm. The
+release workflow does not touch the registry — this step stays manual.
