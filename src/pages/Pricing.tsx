@@ -110,7 +110,7 @@ export function Pricing() {
 
 function InstallModal({ plan, onClose }: { plan: Plan | null; onClose: () => void }) {
   return (
-    <Modal open={plan !== null} onClose={onClose} title={`${pricingCopy.installTitle} / ${plan?.name ?? ''}`}>
+    <Modal open={plan !== null} onClose={onClose} title={`${pricingCopy.installTitle} / ${plan?.name ?? ''}`} wide>
       <div className="flex flex-col gap-4">
         <p className="m-0 text-lead normal-case text-ph-dim">{plan?.blurb}</p>
         <CodeBlock lines={plan?.cmd ?? []} />

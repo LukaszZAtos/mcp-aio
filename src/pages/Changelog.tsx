@@ -34,7 +34,11 @@ export function Changelog() {
 
   return (
     <Frame>
-      <PageHeader kicker={`CHANGELOG / ${changelog.length} RELEASES`} title="WHAT CHANGED" intro="EVERY RELEASE OF THE TERMINAL AND THE CLOUD, NEWEST FIRST." />
+      <PageHeader
+        kicker={`CHANGELOG / ${changelog.length} ${changelog.length === 1 ? 'VERSION' : 'VERSIONS'}`}
+        title="WHAT CHANGED"
+        intro="WHAT IS READY IN THIS CHECKOUT, NEWEST FIRST. 0.2.0 IS PACKED AND TESTED; NOTHING IS ON NPM YET."
+      />
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <Segmented label="Filter by kind" value={filter} options={FILTERS} onChange={setFilter} />
         <Field label="SEARCH" placeholder="deploys, sharing..." value={q} onChange={(e) => setQ(e.target.value)} className="md:w-72" />
@@ -63,6 +67,11 @@ export function Changelog() {
                 <time dateTime={c.date} className="text-body text-ph-dim">
                   {c.date}
                 </time>
+                {c.status && (
+                  <Tag tone="line" className="justify-center">
+                    {c.status}
+                  </Tag>
+                )}
               </div>
               <div className="flex flex-col gap-2">
                 <Leader className="text-lead">

@@ -153,7 +153,7 @@ export function Output({ input, onPick }: { input: string; onPick: (text: string
             </Leader>
           ))}
           <Dim>
-            EVERY RELEASE: <TLink to="/changelog">OPEN CHANGELOG</TLink>
+            EVERY VERSION, PUBLISHED OR NOT: <TLink to="/changelog">OPEN CHANGELOG</TLink>
           </Dim>
         </div>
       )

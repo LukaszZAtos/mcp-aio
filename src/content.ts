@@ -3,16 +3,17 @@
 
 export const brand = {
   name: 'AGENT-ENV',
-  domain: 'NPM / AGENT-ENV-MCP-SERVER',
-  domainUrl: 'https://www.npmjs.com/package/agent-env-mcp-server',
+  domain: 'GITHUB / MCP-AIO',
+  domainUrl: 'https://github.com/LukaszZAtos/mcp-aio',
   status: 'STDIO + LOOPBACK UI',
   version: 'v0.2.0',
-  tagline: 'ONE MCP SERVER. 70 TOOLS. PLAIN FILES ON DISK.',
+  release: 'NOT ON NPM YET',
+  tagline: 'ONE MCP SERVER. 88 TOOLS. PLAIN FILES ON DISK.',
 }
 
 export const banner = {
   title: 'AGENT-ENV-MCP-SERVER / MCP TERMINAL',
-  right: '70 TOOLS / 18 GROUPS',
+  right: '88 TOOLS / 22 GROUPS',
   lines: [
     'AN MCP SERVER THAT GIVES YOUR AGENT A PLACE TO WORK.',
     'MEMORY, SKILLS, FILES, A SHELL, A BROWSER, DOCKER AND PAGES.',
@@ -130,7 +131,7 @@ export const prompt = {
     'describe a task. keep the keys to yourself.',
   ],
   label: 'YOU',
-  placeholder: 'type help, or describe a task',
+  placeholder: 'ask or help',
   send: 'SEND',
   actions: [
     { label: 'EXAMPLES', key: 'E', external: false },
@@ -150,7 +151,7 @@ export const commands: { name: string; usage?: string; text: string }[] = [
   { name: 'about', text: 'what agent-env is' },
   { name: 'pricing', text: 'install routes and licence' },
   { name: 'docs', text: 'list the guides' },
-  { name: 'changelog', text: 'recent releases' },
+  { name: 'changelog', text: 'versions and their status' },
   { name: 'examples', text: 'tasks to try' },
   { name: 'color', usage: 'color [orange|amber|green]', text: 'change the phosphor' },
   { name: 'fx', usage: 'fx [on|off]', text: 'scanlines and flicker' },
@@ -219,7 +220,7 @@ export const docs: Doc[] = [
     title: 'QUICKSTART',
     summary: 'Install the package, register it with your host, start a session.',
     body: [
-      { p: 'agent-env-mcp-server is a stdio MCP server. npx is the shortest route: nothing is installed globally and the package runs from its own cache.' },
+      { p: 'agent-env-mcp-server is a stdio MCP server. Once 0.2.0 is on npm, npx is the shortest route: nothing is installed globally and the package runs from its own cache. Until then, pack the tarball from the checkout — the INSTALL page shows both routes and says which one works today.' },
       { code: ['$ npx -y agent-env-mcp-server --check', '$ npx -y agent-env-mcp-server --print-host-config all'] },
       { h: 'REGISTER IT' },
       { p: '--print-host-config writes ready-to-paste registration for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, with AGENT_ENV_HOME and AGENT_ENV_WORKSPACE_DIR resolved to absolute paths.' },
@@ -302,9 +303,9 @@ export const plans: Plan[] = [
     name: 'THE PACKAGE',
     price: 0,
     unit: 'FOREVER, MIT',
-    blurb: 'One install from the registry. No account, no key, no sign-up.',
+    blurb: 'The registry route: one install, no account, no key. Live once 0.2.0 is published — the command below answers 404 until then.',
     cta: 'SHOW THE COMMAND',
-    features: ['70 TOOLS IN 18 GROUPS', 'MEMORY, SKILLS, PLAN, HANDOVERS', 'FILES, SANDBOX, BROWSER, WEB', 'DASHBOARD ON LOOPBACK', 'NODE 20 OR NEWER'],
+    features: ['88 TOOLS IN 22 GROUPS', 'MEMORY, SKILLS, PLAN, HANDOVERS', 'FILES, SANDBOX, BROWSER, WEB', 'DASHBOARD ON LOOPBACK', 'NODE 20 OR NEWER'],
     cmd: ['$ npx -y agent-env-mcp-server --check', '$ npx -y agent-env-mcp-server --print-host-config all'],
   },
   {
@@ -331,7 +332,7 @@ export const plans: Plan[] = [
 ]
 
 export const compare: { row: string; values: [string, string, string] }[] = [
-  { row: 'TOOLS AVAILABLE', values: ['70', '70', '70'] },
+  { row: 'TOOLS AVAILABLE', values: ['88', '88', '88'] },
   { row: 'BUILD STEP', values: ['NONE', 'npm ci && npm test', 'NONE'] },
   { row: 'DOCKER NEEDED', values: ['ONLY app_*', 'ONLY app_*', 'ONLY app_*'] },
   { row: 'CLOUDFLARE TOKEN', values: ['ONLY pages_* / dns_*', 'ONLY pages_* / dns_*', 'ONLY pages_* / dns_*'] },
@@ -347,13 +348,14 @@ export const faq = [
 ]
 
 export type ChangeTag = 'NEW' | 'IMPROVED' | 'FIXED'
-export type Change = { version: string; date: string; title: string; items: { tag: ChangeTag; text: string }[] }
+export type Change = { version: string; date: string; status?: string; title: string; items: { tag: ChangeTag; text: string }[] }
 
 export const changelog: Change[] = [
   {
     version: 'v0.2.0',
-    date: '2026-12-04',
-    title: 'FIRST RELEASE',
+    date: '2026-12-08',
+    status: 'NOT PUBLISHED',
+    title: 'READY, NOT ON NPM YET',
     items: [
       { tag: 'NEW', text: '88 tools in 22 groups: ai_summarize, diff_review, commit_message, explain_error and changelog_draft run with no API key, from MCP or the console.' },
       { tag: 'NEW', text: 'Docker hosting, Cloudflare Pages with rollback and custom domains, and the DNS records they need.' },
@@ -371,12 +373,12 @@ export const notFound = {
 
 export const pricingCopy = {
   title: 'INSTALL / 3 ROUTES',
-  intro: 'ALL THREE ROUTES COST $0 AND RUN THE SAME 70 TOOLS. PICK THE ONE THAT MATCHES HOW YOU WORK.',
+  intro: 'ALL THREE ROUTES COST $0 AND RUN THE SAME 88 TOOLS. PICK THE ONE THAT MATCHES HOW YOU WORK.',
   compareTitle: 'COMPARE THE ROUTES',
   faqTitle: 'QUESTIONS',
   installTitle: 'RUN IT',
-  installNote: 'PASTE THE OUTPUT OF --print-host-config INTO YOUR HOST. THE PACKAGE ALSO HAS --check FOR DOCKER, A BROWSER AND THE TOOLCHAINS.',
-  installLink: 'THE PACKAGE PAGE',
+  installNote: 'THE npx ROUTE NEEDS THE NPM RELEASE, WHICH DOES NOT EXIST YET: 0.2.0 IS PACKED AND TESTED, NOT PUBLISHED. THE CHECKOUT ROUTE WORKS TODAY. PASTE THE OUTPUT OF --print-host-config INTO YOUR HOST; --check REPORTS DOCKER, A BROWSER AND THE TOOLCHAINS.',
+  installLink: 'THE REPOSITORY',
 }
 
 // Mirrors the tokens in src/styles.css for the /styleguide page.

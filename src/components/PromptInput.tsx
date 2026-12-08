@@ -33,41 +33,51 @@ export const PromptInput = forwardRef<HTMLInputElement, Props>(function PromptIn
         if (!busy && !disabled) onSubmit()
       }}
     >
-      <div className="flex items-center gap-3">
-        <label htmlFor={id} className="shrink-0 text-lead">
-          {prompt.label} <span aria-hidden="true">{'›'}</span>
-        </label>
-        <div
-          className={cx(
-            'relative flex min-h-11 min-w-0 flex-1 items-center border-b-[3px] border-dotted',
-            error ? 'border-ph' : focused || force === 'focus' ? 'border-ph-dim' : 'border-ph-faint',
-          )}
-        >
-          {!value && !focused && force !== 'focus' && <span className="cursor-block pointer-events-none absolute left-1" aria-hidden="true" />}
-          <input
-            ref={ref}
-            id={id}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={onKeyDown}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            disabled={disabled}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            enterKeyHint="send"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${id}-err` : undefined}
-            placeholder={prompt.placeholder}
-            data-force={force}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <label htmlFor={id} className="shrink-0 text-lead">
+            {prompt.label} <span aria-hidden="true">{'›'}</span>
+          </label>
+          <div
             className={cx(
-              'h-11 w-full min-w-0 bg-transparent pl-[1.1em] text-lead text-ph caret-[var(--ph)] placeholder:text-ph-dim',
-              'focus:pl-1 data-[force=focus]:pl-1 disabled:cursor-not-allowed disabled:opacity-50',
+              'relative flex min-h-11 min-w-0 flex-1 items-center border-b-[3px] border-dotted',
+              error ? 'border-ph' : focused || force === 'focus' ? 'border-ph-dim' : 'border-ph-faint',
             )}
-          />
+          >
+            {!value && !focused && force !== 'focus' && <span className="cursor-block pointer-events-none absolute left-1" aria-hidden="true" />}
+            <input
+              ref={ref}
+              id={id}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              onKeyDown={onKeyDown}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              disabled={disabled}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              enterKeyHint="send"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-err` : undefined}
+              placeholder={prompt.placeholder}
+              data-force={force}
+              className={cx(
+                'h-11 w-full min-w-0 bg-transparent pl-[1.1em] text-lead text-ph caret-[var(--ph)] placeholder:text-ph-dim',
+                'focus:pl-1 data-[force=focus]:pl-1 disabled:cursor-not-allowed disabled:opacity-50',
+              )}
+            />
+          </div>
         </div>
-        <Button type="submit" variant="fill" size="sm" loading={busy} disabled={disabled} force={force === 'focus' ? undefined : force} className="shrink-0 px-4">
+        <Button
+          type="submit"
+          variant="fill"
+          size="sm"
+          loading={busy}
+          disabled={disabled}
+          force={force === 'focus' ? undefined : force}
+          className="shrink-0 px-4 max-sm:self-end"
+        >
           {prompt.send} <span aria-hidden="true">{'↵'}</span>
         </Button>
       </div>

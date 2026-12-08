@@ -16,10 +16,10 @@ export function CodeBlock({ lines }: { lines: string[] }) {
   }
   return (
     <div className="relative border-2 border-ph-dim bg-ph/5">
-      <pre tabIndex={0} aria-label="Code" className="scroll-ph focus-ring m-0 overflow-x-auto px-4 py-3 pr-24 font-mono text-lead leading-[1.15]">
+      <pre tabIndex={0} aria-label="Code" className="focus-ring m-0 whitespace-pre-wrap break-words px-4 pb-10 pt-3 font-mono text-lead leading-[1.15] sm:pb-3 sm:pr-24">
         {lines.join('\n')}
       </pre>
-      <div className="absolute right-1.5 top-1.5">
+      <div className="absolute bottom-1.5 right-1.5 sm:bottom-auto sm:top-1.5">
         <Button size="sm" variant="ghost" onClick={copy} aria-live="polite">
           {state === 'copied' ? 'COPIED' : state === 'failed' ? 'NO CLIPBOARD' : 'COPY'}
         </Button>

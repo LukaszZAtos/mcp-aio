@@ -276,7 +276,7 @@ export function Home() {
       </div>
 
       {/* The prompt panel. */}
-      <section aria-label="Prompt" className="rounded-tl-[18px] border-l-2 border-t-2 border-ph-faint pl-3 pt-2 sm:pl-5">
+      <section aria-label="Prompt" className="rounded-tl-[18px] border-l-2 border-t-2 border-ph-faint pb-2 pl-3 pr-3 pt-2 sm:pl-5 sm:pr-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-6">
           <div className="min-w-0 flex-1 text-body">
             {prompt.intro.map((l) => (
