@@ -36,6 +36,17 @@ Notable changes to `agent-env-mcp-server`. The format follows
   `registryType` that is not `npm`, which the registry's own validator accepts
   even beside an npm identifier, fail there instead of at the registry, which
   would only refuse them after publishing.
+- **`mcp-publisher validate` in CI, so the registry entry is checked before
+  publishing rather than after.** The `MCP Registry entry` job in `ci.yml`
+  downloads the registry's publisher CLI (the `latest` release, deliberately:
+  the CLI is the registry's own validator and asks its API for the schema, so a
+  move upstream reaches the check) and runs `mcp-publisher validate
+  server.json` — no `login`, no `publish`, no registry credential. The file is
+  held to the registry's schema and semantic rules on every push, so a field the
+  registry renamed or a value it refuses fails the build instead of surfacing
+  when someone runs `publish` by hand, once the npm version the entry names is
+  already immutable. A run that cannot download the CLI fails instead of
+  skipping, so the job never reports green on an entry it did not validate.
 - **`AGENT_ENV_TOOL_GROUPS`, a narrower manifest.** Every tool definition is
   context the model pays for before it reads the task: the 88 tools are 132 800
   characters of `tools/list` JSON, about 33 200 estimated tokens. The variable

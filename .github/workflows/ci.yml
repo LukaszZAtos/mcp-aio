@@ -2,10 +2,11 @@ name: CI
 
 # Every gate the repository documents, run by something other than the machine
 # that wrote the code: the end-to-end suite on each supported Node line, the
-# documentation claims on their own, the hosting promises against a real Docker
-# daemon, the browser tools against a real Chromium, the packed tarball
-# installed in a folder of its own and walked the way the pages say, and the
-# site in the repository root built and served from its own lockfile.
+# documentation claims on their own, the registry entry against the registry's
+# own validator, the hosting promises against a real Docker daemon, the browser
+# tools against a real Chromium, the packed tarball installed in a folder of its
+# own and walked the way the pages say, and the site in the repository root
+# built and served from its own lockfile.
 #
 # The server is self-contained under agent-env-mcp-server/; the site in the root
 # shares nothing with it but the repository. Both are in the path filter below,
@@ -98,6 +99,49 @@ jobs:
       # hosting checks rely on, so a renamed heading fails in seconds.
       - name: verify:hosting --docs-only
         run: npm run verify:hosting -- --docs-only
+
+  registry:
+    name: MCP Registry entry
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # `server.json` is the entry the MCP Registry hosts, and the schema it has
+      # to satisfy is the registry's, not this repository's. `verify:install`
+      # holds the entry to the installed tarball, but nothing held the file to
+      # that schema until someone ran `mcp-publisher publish` by hand, so a field
+      # the registry renamed or a value it refuses surfaced once the npm version
+      # the entry names was already published and immutable.
+      - name: Download the registry's publisher CLI
+        shell: bash
+        run: |
+          # The recipe in docs/releasing.md, resolved for this runner's platform.
+          # `latest` is deliberate: the CLI is the registry's own validator and
+          # asks the registry API for the schema, so a move upstream reaches this
+          # check instead of waiting for a pin to be bumped here.
+          asset="mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz"
+          url="https://github.com/modelcontextprotocol/registry/releases/latest/download/$asset"
+          if ! curl -fsSL -o "$RUNNER_TEMP/$asset" "$url"; then
+            echo "::error::Could not download $url, so server.json went unvalidated. This step fails instead of skipping: a run that cannot reach the registry's validator has not checked the entry."
+            exit 1
+          fi
+          tar xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP" mcp-publisher
+          # GITHUB_PATH only reaches later steps, so the binary is run by path
+          # here: a version line in the log says which validator judged the file.
+          "$RUNNER_TEMP/mcp-publisher" --version
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Validate server.json against the registry schema
+        shell: bash
+        run: |
+          # Validate only: no `login`, no `publish`, no registry credential.
+          # The command holds the file to the registry's schema and semantic
+          # rules and exits non-zero on a problem, so a drifted entry reddens
+          # this job. The grep proves the CLI reached its verdict rather than
+          # exiting 0 without reading the file. The verdict comes from the
+          # registry API, so an unreachable registry fails this job too: the
+          # entry is never called valid on a run that did not reach the schema.
+          set -o pipefail
+          mcp-publisher validate server.json 2>&1 | tee "$RUNNER_TEMP/validate.log"
+          grep -F 'server.json is valid' "$RUNNER_TEMP/validate.log"
 
   hosting:
     name: Real Docker

@@ -156,7 +156,7 @@ not in the tarball.
 
    ```sh
    cd agent-env-mcp-server
-   mcp-publisher validate server.json   # schema and registry rules, no publish
+   mcp-publisher validate server.json   # schema and registry rules, no publish (CI runs this line too)
    mcp-publisher login github           # device flow in the browser
    mcp-publisher publish server.json
    ```
@@ -187,5 +187,14 @@ query above.
 
 Two limits worth knowing before promising anything: the registry is in preview,
 so its schema can move (the `$schema` URL in `server.json` pins
-`2025-12-11`), and a published version is immutable just like on npm. The
-release workflow does not touch the registry — this step stays manual.
+`2025-12-11`), and a published version is immutable just like on npm.
+
+Because the schema can move, step 4's `validate` line runs in CI: the
+`MCP Registry entry` job in [`ci.yml`](../../.github/workflows/ci.yml) downloads
+the publisher CLI and runs `mcp-publisher validate server.json` on every push —
+no `login`, no `publish`, no credential. A field the registry renamed or a value
+it refuses reddens the build instead of surfacing at `publish`, after the npm
+version the entry names can no longer change. A run that cannot download the CLI
+fails rather than skips, because an entry nobody validated is not a checked one.
+Neither workflow logs in or publishes to the registry; those two commands stay
+manual.
