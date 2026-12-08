@@ -175,8 +175,13 @@ Notable changes to `agent-env-mcp-server`. The format follows
   count fails a build instead of a reader. A GitHub release or comparison link
   is held to the tags origin actually publishes, which is the only way to tell
   a live page from a 404: a URL with a scheme is invisible to a link walker, so
-  two dead changelog links read exactly like real ones. Origin is asked only
-  when the docs carry such a link, so a run that names no release stays offline.
+  two dead changelog links read exactly like real ones. A `CHANGELOG.md` section
+  that calls its version unpublished is held to the same two services: origin
+  publishes no tag for that version and npm serves no version a client could
+  install, so the sentence fails the build on the day a tag or a publish makes
+  it false instead of outliving the release. Origin and the registry are asked
+  only when a link or a claim needs them, so a run whose docs name no release
+  and claim none stays offline.
 - `LICENSE` at the repository root, next to the one the package ships.
 - `npx agent-env-mcp-server` as the first install path in the README, Getting
   started and Integrations, and a CI step that runs the packed tarball through

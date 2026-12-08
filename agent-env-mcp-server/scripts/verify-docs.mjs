@@ -16,8 +16,15 @@
  *    the "end-to-end checks" count agrees with itself wherever it is quoted;
  *  - every link to a GitHub release or comparison names a tag origin publishes,
  *    because a URL with a scheme is otherwise invisible to a link walker and a
- *    404 release page reads exactly like a real one. Origin is asked only when
- *    such a link exists, and a link that cannot be judged fails the run.
+ *    404 release page reads exactly like a real one;
+ *  - every `CHANGELOG.md` section that calls its version unpublished is held to
+ *    the two services that would end that sentence: origin publishes no tag for
+ *    the version and npm serves no version a client could install. A tag or a
+ *    published version fails the run, because a changelog that still says "not
+ *    published" after the release is the one a reader trusts.
+ *
+ * The services are asked only when a link or a claim needs them, and anything
+ * that cannot be judged fails instead of passing.
  *
  * Exit code 1 on any problem, with `file:line: what is wrong`.
  */
@@ -255,7 +262,7 @@ function publishedTags() {
   const output = spawnSync('git', ['ls-remote', '--tags', '--refs', 'origin'], { cwd: repoRoot, encoding: 'utf8', timeout: 20000 })
   if (output.error || output.status !== 0) {
     const reason = (output.error?.message ?? output.stderr ?? '').trim() || `exit ${output.status}`
-    fail('git ls-remote --tags origin', `could not read the tags origin publishes, so no release or comparison link can be judged: ${reason}`)
+    fail('git ls-remote --tags origin', `could not read the tags origin publishes, so no release link or status claim can be judged: ${reason}`)
     return null
   }
   const tags = new Set()
@@ -275,6 +282,70 @@ function checkReleaseLinks(links, published) {
     const known = published.size === 0 ? 'none' : [...published].sort().join(', ')
     const verb = kind === 'releases/tag' ? 'links to the release' : 'compares the tags'
     fail(`${where}`, `${verb} ${missing.join(' and ')}, which origin does not publish, so the page answers 404 (tags there: ${known})`)
+  }
+}
+
+/**
+ * A section that calls its version unpublished is a claim about two services
+ * rather than about the file: the tag origin would need to cut the release, and
+ * the version npm would serve a client. Both are asked, because the sentence is
+ * false the day either exists, and nothing else in the repository reads it.
+ */
+function unpublishedClaimsIn(file) {
+  const short = relative(repoRoot, file)
+  const claims = []
+  const seen = new Set()
+  let section = null
+  for (const [index, line] of stripFences(readFileSync(file, 'utf8')).split('\n').entries()) {
+    if (/^##\s/.test(line)) {
+      const heading = /^##\s+\[?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\]?\s*(?:-\s+.*)?$/.exec(line)
+      section = heading ? heading[1] : null
+      continue
+    }
+    if (!section) continue
+    if (!/\b(?:not published|unpublished)\b/i.test(line)) continue
+    // The line may name the version it is about; the section heading is only
+    // the fallback, because a section can carry a note about another version.
+    const named = /\b(\d+\.\d+\.\d+)\b/.exec(line)
+    const version = named ? named[1] : section
+    if (seen.has(version)) continue
+    seen.add(version)
+    claims.push({ version, where: `${short}:${index + 1}` })
+  }
+  return claims
+}
+
+/** What npm answers for one version: served, absent, or a reason it could not say. */
+async function npmServes(name, version) {
+  const url = `https://registry.npmjs.org/${encodeURIComponent(name)}/${encodeURIComponent(version)}`
+  try {
+    const response = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) })
+    await response.arrayBuffer()
+    if (response.status === 404) return { url, serves: false }
+    if (response.status === 200) return { url, serves: true }
+    return { url, error: `the registry answered HTTP ${response.status}` }
+  } catch (error) {
+    const reason = error?.name === 'TimeoutError' ? 'no answer within 15s' : (error?.message ?? String(error))
+    return { url, error: reason }
+  }
+}
+
+async function checkReleaseStatus(claims, published, packageName) {
+  for (const claim of claims) {
+    // `publishedTags` already failed with the reason it could not ask.
+    if (!published) continue
+    const tags = [`v${claim.version}`, claim.version].filter((tag) => published.has(tag))
+    if (tags.length > 0) {
+      fail(claim.where, `says ${claim.version} is not published, but origin publishes ${tags.join(' and ')}, so the release exists`)
+    }
+    const npm = await npmServes(packageName, claim.version)
+    if (npm.error) {
+      fail(claim.where, `cannot judge the ${claim.version} claim, so it would pass untested: ${npm.error} (${npm.url})`)
+      continue
+    }
+    if (npm.serves) {
+      fail(claim.where, `says ${claim.version} is not published, but npm serves ${packageName}@${claim.version} (${npm.url})`)
+    }
   }
 }
 
@@ -300,8 +371,13 @@ const releaseLinks = releaseLinksIn([
   resolve(repoRoot, 'README.md'),
   resolve(repoRoot, 'src/content.ts'),
 ])
-const published = releaseLinks.length > 0 ? publishedTags() : null
+const claims = unpublishedClaimsIn(resolve(packageRoot, 'CHANGELOG.md'))
+const published = releaseLinks.length > 0 || claims.length > 0 ? publishedTags() : null
 checkReleaseLinks(releaseLinks, published)
+const packageName = JSON.parse(readFileSync(resolve(packageRoot, 'package.json'), 'utf8')).name
+await checkReleaseStatus(claims, published, packageName)
+
+const tagSource = published ? `the ${published.size} tags on origin` : 'tags origin could not be read'
 
 console.log(`verify:docs  ${counts.files} files`)
 console.log(`  links      ${counts.links} relative and repository links, ${counts.anchors} with an anchor`)
@@ -309,8 +385,13 @@ console.log(`  claims     ${counts.claims} numbers (${tools.length} tools, ${gro
 console.log(`  reference  ${documented} documented tools for ${tools.length} registered`)
 console.log(
   releaseLinks.length === 0
-    ? '  releases   none, so no tag on origin had to be read'
-    : `  releases   ${releaseLinks.length} GitHub release and comparison links, judged against ${published ? `the ${published.size} tags on origin` : 'tags origin could not be read'}`,
+    ? '  releases   no GitHub release or comparison link to judge'
+    : `  releases   ${releaseLinks.length} GitHub release and comparison links, judged against ${tagSource}`,
+)
+console.log(
+  claims.length === 0
+    ? '  status     no section claims a version is unpublished'
+    : `  status     ${claims.length === 1 ? '1 section claims' : `${claims.length} sections claim`} an unpublished version (${claims.map((claim) => claim.version).join(', ')}), judged against ${tagSource} and the npm registry`,
 )
 
 if (problems.length > 0) {
@@ -319,4 +400,4 @@ if (problems.length > 0) {
   console.log(`\n${problems.length} problem(s)`)
   process.exit(1)
 }
-console.log('\nEvery link resolves, every anchor exists and every number matches the registry.')
+console.log('\nEvery link resolves, every anchor exists, every number matches the registry and every unpublished version is still unpublished.')
