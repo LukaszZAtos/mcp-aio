@@ -52,8 +52,8 @@ are typed by hand in six places.
 - [x] This roadmap, linked from both documentation indexes.
 - [ ] Publish 0.2.0 to npm, tag `v0.2.0` and open the GitHub Release. Blocked on
       an npm token in this environment, not on code: `package.json` already says
-      `0.2.0`, `CHANGELOG.md` carries the notes under `[0.2.0]`, the tarball
-      packs and installs, and the name is still free on the registry.
+      `0.2.0`, `CHANGELOG.md` carries the notes under its `## 0.2.0` heading, the
+      tarball packs and installs, and the name is still free on the registry.
 - [x] A guard for the end-to-end check count: the suite reads its own total
       back from the files that quote it — the package README, every `docs/*.md`
       and the root site's copy — and fails the run when a number disagrees with
@@ -581,8 +581,12 @@ moving produces findings that are stale before they are fixed.
 3. `scripts/smoke.mjs` gets a check per promise, against a stand-in where the
    real dependency would be needed (Docker, Cloudflare, a browser) and against
    the real thing where CI has it.
-4. `CHANGELOG.md` gets an entry under `[Unreleased]`, the README's count and
-   table row are updated, and the roadmap checkbox is ticked in the same commit
-   as the code that earns it.
+4. `CHANGELOG.md` gets the entry under the heading of the version being cut —
+   `## 0.3.0 - <date>`, never a shared `[Unreleased]` section: the version in
+   that heading is what tells `verify:docs` which section's "not published"
+   sentence to hold to the tag origin publishes and to the versions npm serves,
+   so an entry without one would be a claim no gate could judge. The README's
+   count and table row are updated, and the roadmap checkbox is ticked in the
+   same commit as the code that earns it.
 
 `npm run verify:docs && npm test` is the bar for every step.
