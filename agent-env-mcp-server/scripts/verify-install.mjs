@@ -175,10 +175,13 @@ try {
   )
   // The registry's validator does not cross-check `registryType` against the
   // identifier beside it: a `cargo` entry naming this npm package validated
-  // clean, and `verify:docs` never reads `server.json`, so that drift passed
-  // both gates. A client resolves the package through this field, so a value
-  // that does not describe the published artifact is a failure here instead of
-  // a listing nobody can install.
+  // clean, and no gate read `server.json` at the time, so the drift passed every
+  // check. `npm run verify:registry` now compares it with `package.json` without
+  // installing anything, and the `MCP Registry entry` job holds the file to the
+  // schema; this check stays because the registry reads the installed tarball,
+  // which neither of those two ever sees. A value that does not describe the
+  // published artifact is a failure here instead of a listing nobody can
+  // install.
   check(
     'the registry entry resolves the package through npm',
     registryPackage.registryType === 'npm',

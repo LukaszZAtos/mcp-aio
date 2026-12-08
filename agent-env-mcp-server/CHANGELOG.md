@@ -36,6 +36,15 @@ Notable changes to `agent-env-mcp-server`. The format follows
   `registryType` that is not `npm`, which the registry's own validator accepts
   even beside an npm identifier, fail there instead of at the registry, which
   would only refuse them after publishing.
+- **`npm run verify:registry`, the offline half of the registry entry.** The
+  values that tie `server.json` to `package.json` — `mcpName` against the
+  entry's `name`, the entry's package identifier against the package name, and
+  both versions `server.json` states against the package version, plus
+  `packages[0].registryType` — are compared by reading the two files: no
+  network, no build, no install, so `npm test` runs it on every machine. A bump
+  that updates one file and forgets the other fails in a second instead of at
+  `mcp-publisher publish`, and `verify:install` keeps the same fields pinned to
+  an installed tarball, which is what the registry actually reads.
 - **`mcp-publisher validate` in CI, so the registry entry is checked before
   publishing rather than after.** The `MCP Registry entry` job in `ci.yml`
   downloads the registry's publisher CLI (the `latest` release, deliberately:

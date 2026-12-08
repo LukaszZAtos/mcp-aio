@@ -50,10 +50,11 @@
     "test:gate": "node --test scripts/smoke-gate.test.mjs",
     "verify:hosting": "node scripts/verify-hosting.mjs",
     "verify:docs": "node scripts/verify-docs.mjs",
+    "verify:registry": "node scripts/verify-registry.mjs",
     "verify:install": "node scripts/verify-install.mjs",
     "bench:memory": "node scripts/bench-memory.mjs",
     "bench:manifest": "node scripts/bench-manifest.mjs",
-    "test": "npm run build && npm run test:gate && npm run verify:docs && npm run smoke",
+    "test": "npm run build && npm run test:gate && npm run verify:registry && npm run verify:docs && npm run smoke",
     "setup": "npm run test && node dist/index.js --print-host-config",
     "config": "node dist/index.js --print-host-config",
     "prepack": "npm run build"

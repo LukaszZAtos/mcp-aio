@@ -56,6 +56,7 @@ npm install
 npm run build          # tsc -> dist/
 npm test               # build + end-to-end smoke test
 npm run verify:docs    # links, anchors and the tool counts the docs state
+npm run verify:registry # server.json against package.json, offline: mcpName, name, both versions, registryType
 npm run verify:install # pack, install in an empty folder, walk the documented first session
 npm run verify:hosting # real Docker: build, URL, logs, stop/start, compose (exit 2 = no daemon)
 npm run setup          # test, then print host registration snippets
