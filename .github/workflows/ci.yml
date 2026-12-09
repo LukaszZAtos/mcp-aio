@@ -285,7 +285,7 @@ jobs:
           npm install "$GITHUB_WORKSPACE/agent-env-mcp-server/$tarball"
           ./node_modules/.bin/agent-env-mcp --version
           echo "AGENT_ENV_MCP_BIN=$install_dir/node_modules/agent-env-mcp-server/dist/index.js" >> "$GITHUB_ENV"
-      # The README's first install path is `npx agent-env-mcp-server`: npm
+      # The README's published install path is `npx agent-env-mcp-server`: npm
       # fetches the package into its cache, links the executable and runs it.
       # Nothing on the registry matches the name before the first publish, so
       # the same npx machinery runs against the packed tarball instead, from an

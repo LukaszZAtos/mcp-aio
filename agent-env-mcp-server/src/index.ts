@@ -136,6 +136,13 @@ Secrets: secret_set, secret_list and secret_remove keep API keys encrypted in
          in-process; a stored value is replaced with «redacted:name» in every
          tool result, trace line, server log and API response.
 
+AI:      ai_providers lists what is configured (openai, anthropic, google, ollama and
+         any openai-compatible gateway) and ai_models the models per provider; ai_chat
+         asks one, with stream: true for progress and a base_url override per call;
+         ai_embeddings embeds text where the family offers it (Anthropic does not).
+         Keys come from AGENT_ENV_*_API_KEY, the provider's usual variable or the
+         encrypted store; AGENT_ENV_AI_PROVIDER sets the default provider.
+
 Environment:
   AGENT_ENV_HOME                  root for everything this server owns (default ./.agent-env)
   AGENT_ENV_MEMORY_DIR            memory notes (default $AGENT_ENV_HOME/memory)
@@ -193,7 +200,7 @@ Environment:
 
 Tools: memory_* (7), skill_* (4), fs_* (6), git_* (4), sandbox_* (3), proc_* (4),
        trace_* (4), handover_* (3), token_* (3), app_* (5), pages_* (8), dns_* (5),
-       browser_* (2), source_* (3), task_* (6), secret_* (3), skill_browse,
+       browser_* (2), source_* (3), task_* (6), secret_* (3), ai_* (4), skill_browse,
        agent_inbox, ai_summarize, diff_review, commit_message, explain_error,
        changelog_draft,
        skill_import, skill_sync, tool_search, web_fetch, http_request,

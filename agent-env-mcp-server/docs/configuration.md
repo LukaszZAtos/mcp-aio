@@ -80,7 +80,7 @@ The dashboard's fixed token comes from `AGENT_ENV_UI_TOKEN` (not written to the 
 
 The browser subprocess inherits `LD_LIBRARY_PATH`, `FONTCONFIG_PATH`, `FONTCONFIG_FILE`, `XDG_DATA_DIRS`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` from the host, which is what makes a no-root Chromium work: unpack its libraries, export `LD_LIBRARY_PATH`, and the server passes it on.
 
-Relative paths are resolved against the server's working directory, which is the host's project directory. `--print-config` prints every value after resolution:
+Relative paths are resolved against the server's working directory, which is the host's project directory. `--print-config` prints every value after resolution; the block below is shortened to the roots and limits people check first, and the real output carries the task, inbox, secret-store, Cloudflare, AI and catalog keys as well:
 
 ```sh
 AGENT_ENV_HOME=~/agent-env node dist/index.js --print-config

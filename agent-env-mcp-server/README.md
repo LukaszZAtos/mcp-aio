@@ -8,17 +8,26 @@ One process for the agent (stdio), one for you (HTTP on loopback). Everything is
 
 Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026-07-28 spec, over stdio.
 
-## Quickstart with npx
+## Quickstart
 
-Node.js 20 or newer is the only prerequisite, and nothing is installed globally: `npx` fetches the package into its cache, runs the command you asked for and stops there.
+**Not on npm yet.** `agent-env-mcp-server` 0.2.0 is packed and tested, but the registry has no such release, so every `npx agent-env-mcp-server …` line answers `E404` today. The block below runs the same server from this repository and marks which half works now; after the release is published the `npx` lines work as written, nothing is installed globally, and `npx` fetches the package into its cache and runs the command you asked for.
 
 ```sh
+# today, from this repository: the checkout route
+cd agent-env-mcp-server
+npm ci
+npm run build
+node dist/index.js --version          # agent-env 0.2.0
+node dist/index.js --check            # what this machine can actually run
+node dist/index.js --ui               # dashboard on http://127.0.0.1:4319
+
+# after the npm release is published (0.2.0 is packed and tested, not on npm)
 npx agent-env-mcp-server --version    # agent-env 0.2.0
 npx agent-env-mcp-server --check      # what this machine can actually run
 npx agent-env-mcp-server --ui         # dashboard on http://127.0.0.1:4319
 ```
 
-The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp-server` runs it. A host starts the same server without a path:
+The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp-server` runs it once published. A host starts the same server without a path, with an npm release:
 
 ```json
 {
@@ -35,7 +44,7 @@ The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp
 }
 ```
 
-`-y` skips the one-time install prompt, which a host cannot answer. This route needs the release on npm — `npm view agent-env-mcp-server version` names it. From a clone that is not published yet, the next section builds the same server, and [Install as a package](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/README.md#install-as-a-package) installs a tarball you packed yourself.
+`-y` skips the one-time install prompt, which a host cannot answer. This route needs the release on npm — `npm view agent-env-mcp-server version` names it, and answers `E404` until then. Until that day, register the checkout instead: `node dist/index.js --print-host-config all`, run from `agent-env-mcp-server/`, prints a `node` snippet with an absolute path to `dist/index.js` — the same registration `npx` prints once the package is published. [Install as a package](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/README.md#install-as-a-package) is the offline route.
 
 Next: [First session](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/first-session.md). One host, one path from an empty machine to a session that remembers — register the server, open the `briefing`, save a note, read it back, leave a handover — and what to check when the server did not register instead of a tool refusing.
 
@@ -140,7 +149,7 @@ curl -s -X POST http://127.0.0.1:4319/api/traces \
   -d '{"sessionId":"ci-1042","name":"npm test","status":"ok","durationMs":4213}'
 ```
 
-Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `memory:read` (memory, skills, tasks, secret names), `apps:read`, `apps:write`, `admin`. Full detail: [Dashboard](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/dashboard.md).
+Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `memory:read` (memory, skills, tasks, secret names), `apps:read`, `apps:write`, `dns:read`, `dns:write`, `admin`. Full detail: [Dashboard](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/dashboard.md).
 
 ## Documentation
 
@@ -175,7 +184,7 @@ Scopes: `traces:read`, `traces:write`, `handovers:read`, `handovers:write`, `mem
 
 ## Install as a package
 
-The offline route behind the `npx` quickstart: build the tarball once, then install it anywhere. The installed copy runs from its own `node_modules` — the MCP SDK and Zod arrive as dependencies — and never reaches back into this repository.
+The offline route behind the published `npx` quickstart: build the tarball once, then install it anywhere — this works today, with no registry release. The installed copy runs from its own `node_modules` — the MCP SDK and Zod arrive as dependencies — and never reaches back into this repository.
 
 ```sh
 cd agent-env-mcp-server
@@ -289,7 +298,7 @@ Or commit this as `.mcp.json` (this repository ships one at its root, and `mcp.e
 | `AGENT_ENV_REQUIRED_TOOLS` | `node` | Comma list that must exist for `env_check` and `--check` to report ok |
 | `AGENT_ENV_TOOL_GROUPS` | unset (every group) | Comma list of groups to expose; a hidden tool costs no context and cannot be called. See [Context budget](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/context-budget.md#the-manifest-is-part-of-the-budget) |
 
-`node dist/index.js --print-config` prints the resolved values (the UI token is shown as `[set]`, never in clear).
+That table is the short list most people set. Every variable, with its default and range — the task plan and inbox files, the secret store and its key, Cloudflare Pages and DNS credentials, the AI providers, base URLs, keys and embeddings models, the web-fetch cap and the catalog limits — is in [Configuration](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/configuration.md#variables). `node dist/index.js --print-config` prints the resolved values (the UI token and the secret-store key are shown as `[set]`, never in clear).
 
 ## Layout on disk
 

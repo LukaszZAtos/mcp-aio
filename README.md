@@ -64,21 +64,27 @@ To run the build from this checkout instead, this repository ships a [`.mcp.json
 
 | Group | Tools | What it is for |
 | --- | --- | --- |
-| Memory | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable notes with tags, search, append mode and per-write attribution; survives restarts. |
+| Memory | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete`, `memory_export`, `memory_import` | Durable notes with tags, search, append mode and per-write attribution; survives restarts. An export is one `.tar.gz` with a manifest. |
 | Skills | `skill_create`, `skill_list`, `skill_read`, `skill_delete` | Named procedures stored as `SKILL.md` plus optional template files. |
 | Sources | `source_list`, `source_add`, `source_remove`, `skill_browse`, `skill_import`, `skill_sync`, `tool_search` | Browse a GitHub repo, git remote, JSON index or skills.sh; import a skill with provenance, re-sync it later, find MCP servers with a host-registration snippet. |
 | Files | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete` | Workspace-scoped file work: line numbers, targeted replace, regex search that skips binaries and `node_modules`. |
+| Git | `git_status`, `git_diff`, `git_log`, `git_branch` | Read-only view of the repository the workspace lives in: branch, ahead/behind, staged and unstaged paths, a capped diff, history and branches. |
 | Sandbox | `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Run a shell line with a timeout, a minimal environment and output caps. |
+| Processes | `proc_start`, `proc_list`, `proc_logs`, `proc_stop` | Background programs with argv and no shell, logs read from an offset, and SIGTERM then SIGKILL; the registry stops with the server. |
 | Traces | `trace_record`, `trace_query`, `trace_analyze`, `usage_report` | Every call is traced automatically with its size and estimated tokens; analysis and cheaper next calls. |
 | Handovers | `handover_save`, `handover_list`, `handover_read` | The note one session leaves for the next: done, next, blockers, artifacts. |
 | Tokens | `token_create`, `token_list`, `token_revoke` | Scoped dashboard tokens; stored hashed and shown once. |
 | Apps | `app_deploy`, `app_list`, `app_logs`, `app_control`, `app_remove` | Docker hosting: build, run, compose, publish a port, logs, start/stop/remove. |
 | Pages | `pages_deploy`, `pages_list`, `pages_deployments`, `pages_rollback`, `pages_domains`, `pages_domain_add`, `pages_domain_remove`, `pages_remove` | Cloudflare Pages: publish a built static site, list projects, read a project's deployments, roll a bad publish back, serve it on your own hostname, delete a project. |
+| DNS | `dns_zones`, `dns_records`, `dns_record_create`, `dns_record_update`, `dns_record_delete` | Cloudflare DNS on the same token: zones, a zone's records, the CNAME a Pages domain needs, updating or deleting a record with `confirm: true`. |
 | Browser | `browser_open`, `browser_screenshot` | Headless Chromium-family page: rendered text, title, links, HTTP status, or a PNG. |
 | Web | `web_fetch` | Any page as text without a browser — the cheap default for docs and APIs. |
-| Tasks | `task_add`, `task_update`, `task_list`, `task_remove` | One plan shared by every agent: todo, doing, done, dropped. |
-| Secrets | `secret_set`, `secret_list`, `secret_remove` | Encrypted API keys, listed by name and length only. |
 | HTTP | `http_request` | Any method with `{{secret:name}}` resolved in headers or body inside the process. |
+| AI inference | `ai_providers`, `ai_models`, `ai_chat`, `ai_embeddings` | One call shape across OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible gateways, with `stream: true` and embeddings where the family offers them. |
+| AI assistance | `ai_summarize`, `diff_review`, `commit_message`, `explain_error`, `changelog_draft` | Each runs locally with no key and no network, and uses a named provider and model when you give one. |
+| Tasks | `task_add`, `task_update`, `task_list`, `task_remove`, `task_claim`, `task_release` | One plan shared by every agent: todo, doing, done, dropped, with leases so two agents do not take the same task. |
+| Secrets | `secret_set`, `secret_list`, `secret_remove` | Encrypted API keys, listed by name and length only. |
+| Coordination | `agent_inbox` | Short messages between agent labels; each label reads only its own mail, and the file survives restarts. |
 | Environment | `env_overview`, `env_check` | "Where am I, what do I have, what are the limits" and "what can this machine actually run". |
 
 Resources: `agentenv://manual`, `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, secret names (never values), the newest handovers, relevant memories and skills, the workspace top level and the working rules.

@@ -2,7 +2,7 @@
 
 Ten minutes from a packed tarball to an agent that remembers — and a dashboard that shows what it did.
 
-Every command in steps 4–7 was run against the packed tarball, installed in an empty directory outside this repository, and the `npx` route in step 2 is checked in CI against that same tarball. Step 3 is the source-checkout route to the same console.
+Every command in steps 3–7 was run against the packed tarball, installed in an empty directory outside this repository, and the `npx` route in step 2 is checked in CI against that same tarball. Until 0.2.0 reaches npm, the working route in step 2 is the checkout half of its block; step 3 is the source-checkout route to the console.
 
 ## 1. Requirements
 
@@ -12,17 +12,26 @@ Every command in steps 4–7 was run against the packed tarball, installed in an
 - Optional, for `browser_*`: a Chromium-family browser ([Browsing pages](browser.md#what-it-needs))
 - Optional, for `app_*`: Docker with a running daemon ([Hosting apps](apps.md#requirements))
 
-## 2. Install with npx
+## 2. Install: the checkout today, `npx` after the release
 
-The shortest path, and the one most people want: `npx` fetches `agent-env-mcp-server` from npm into its cache and runs the single executable the package declares, so nothing is installed globally and nothing is cloned. Node.js 20 or newer is all it takes.
+**0.2.0 is packed and tested, not on npm.** `npx agent-env-mcp-server …` answers `E404` until the release is published; the checkout half of the block below is the working route today and runs the same executable. After publication, `npx` fetches the package from npm into its cache and runs the single executable the package declares, so nothing is installed globally and nothing is cloned. Node.js 20 or newer is all it takes.
 
 ```sh
+# today, from this repository
+cd agent-env-mcp-server
+npm ci
+npm run build
+node dist/index.js --version           # agent-env 0.2.0
+node dist/index.js --check             # what this machine can run
+node dist/index.js --ui                # the dashboard from step 7
+
+# after the npm release is published
 npx agent-env-mcp-server --version     # agent-env 0.2.0
 npx agent-env-mcp-server --check       # what this machine can run
 npx agent-env-mcp-server --ui          # the dashboard from step 7
 ```
 
-Every command in the steps below has an `npx agent-env-mcp-server …` form (`--print-host-config all`, `--token-create`, `--print-config`), and a host can start the server without a path at all:
+Every command in the steps below has both forms — `node dist/index.js <flag>` from `agent-env-mcp-server/`, and `npx agent-env-mcp-server <flag>` once the release is on npm (`--print-host-config all`, `--token-create`, `--print-config`). A host can start the published server without a path at all:
 
 ```json
 {
@@ -39,7 +48,7 @@ Every command in the steps below has an `npx agent-env-mcp-server …` form (`--
 }
 ```
 
-`-y` skips the one-time install prompt, which a host cannot answer. This route needs the release on npm (`npm view agent-env-mcp-server version`); from a checkout that is not published yet, step 4 builds the same package and step 5 installs it from the tarball.
+`-y` skips the one-time install prompt, which a host cannot answer. This route needs the release on npm (`npm view agent-env-mcp-server version`, `E404` today); until then use the `node` snippet from step 9, which points at the `dist/index.js` you built, and step 5 installs the packed tarball if you want it outside the checkout.
 
 ## 3. Quickstart from this checkout
 
@@ -88,7 +97,7 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.2.0.tgz` (186 files, ~469 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
+`npm pack` writes `agent-env-mcp-server-0.2.0.tgz` (186 files, ~478 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
 
 ## 5. Install it in a clean folder
 

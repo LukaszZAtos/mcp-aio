@@ -13,13 +13,19 @@ Two failures are worth telling apart before you start, because they look nothing
 
 Node.js 20 or newer and Claude Code are the only things you need. `npx` fetches the published package and runs it from its cache; nothing is installed globally.
 
-Print the registration line:
+Print the registration line — from the checkout today, from npm once 0.2.0 is published:
 
 ```sh
+# today, from this repository (0.2.0 is packed and tested, not on npm)
+cd agent-env-mcp-server
+npm ci && npm run build
+node dist/index.js --print-host-config claude-code
+
+# after the npm release is published
 npx agent-env-mcp-server --print-host-config claude-code
 ```
 
-The `claude mcp add …` line in that output is the command to run, verbatim — it already points at the `dist/index.js` inside the npx cache:
+The `claude mcp add …` line in that output is the command to run, verbatim — it points at the `dist/index.js` you just ran: your checkout path today, the npx cache once the package is on npm:
 
 ```sh
 claude mcp add agent-env -- node "/…/.npm/_npx/<hash>/node_modules/agent-env-mcp-server/dist/index.js"
@@ -156,10 +162,11 @@ node "/…/gone/dist/index.js"
 Error: Cannot find module '/…/gone/dist/index.js'
 ```
 
-The process exits with code 1 before it ever speaks the protocol. Fix: print the line again and paste it whole.
+The process exits with code 1 before it ever speaks the protocol. Fix: print the line again and paste it whole — from the checkout today, from npm after the release.
 
 ```sh
-npx agent-env-mcp-server --print-host-config claude-code
+node dist/index.js --print-host-config claude-code        # from agent-env-mcp-server/
+npx agent-env-mcp-server --print-host-config claude-code  # after the npm release
 ```
 
 If the command runs but the host still shows a failed server, the host is starting a different environment: `--print-host-config` writes `AGENT_ENV_HOME` and `AGENT_ENV_WORKSPACE_DIR` into the snippet, and a data folder the user cannot write is the next thing to check.

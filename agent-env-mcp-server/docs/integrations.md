@@ -1,15 +1,22 @@
 # Integrations
 
-One server, several hosts. The published package needs no path at all: every host below can start it with `npx`.
+One server, several hosts. Once the package is published it needs no path at all: every host below can start it with `npx`. **0.2.0 is packed and tested, not on npm yet**, so the `npx` lines answer `E404` today — each block carries the checkout command that works now.
 
-## npx, the shortest route
+## npx, the shortest route (after the npm release)
 
 ```sh
+# today, from this repository
+cd agent-env-mcp-server
+npm ci && npm run build
+node dist/index.js --version                       # agent-env 0.2.0
+node dist/index.js --print-host-config all
+
+# after the npm release is published
 npx agent-env-mcp-server --version                 # agent-env 0.2.0
 npx agent-env-mcp-server --print-host-config all
 ```
 
-The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp-server` runs it. In a host's config the command is `npx` and the package is its argument:
+The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp-server` runs it once published. In a host's config the command is `npx` and the package is its argument:
 
 ```json
 {
@@ -27,8 +34,8 @@ The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp
 ```
 
 - `-y` skips the one-time install prompt, which a host cannot answer.
-- VS Code uses the same block under `servers`; Cursor puts it in `.cursor/mcp.json`; Claude Code takes `claude mcp add agent-env -- npx -y agent-env-mcp-server`.
-- This route needs the release on npm (`npm view agent-env-mcp-server version`).
+- VS Code uses the same block under `servers`; Cursor puts it in `.cursor/mcp.json`; Claude Code takes `claude mcp add agent-env -- npx -y agent-env-mcp-server` once the release exists, or `claude mcp add agent-env -- node "$PWD/dist/index.js"` from a checkout today.
+- This route needs the release on npm (`npm view agent-env-mcp-server version`, `E404` until then). The section below is the working route today.
 - `--print-host-config` prints a `node` snippet with an absolute path to `dist/index.js` instead. Under `npx` that path lives in the npx cache, so a host you keep is better off with the `npx` block above; the printed form is for the checkout and tarball routes below.
 
 ## From a source checkout or a tarball

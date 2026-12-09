@@ -120,14 +120,20 @@ After this, `NPM_TOKEN` is gone and the release path is OIDC only.
 npm view agent-env-mcp-server version
 npm view agent-env-mcp-server@0.2.0 dist.tarball
 npm view agent-env-mcp-server@0.2.0 --json | grep -i attestation
+
+# from a checkout, before or after the publish
+node dist/index.js --version
+
+# the published package; before the publish this answers E404
 npx agent-env-mcp-server --version
 ```
 
 The first two come straight from the registry, so they answer even when the
-workflow log is gone. The `npx` line is the README's first install path and the
-only check that proves the published package declares the executable a host runs
-— [Install as a package](../README.md#install-as-a-package) covers the offline
-route.
+workflow log is gone. The `npx` line only means something after the version is
+published — before that it answers `E404` by design — and it is the only check
+that proves the published package declares the executable a host runs. The
+README's checkout block and [Install as a package](../README.md#install-as-a-package)
+cover the offline routes.
 
 ## Publish it in the official MCP Registry
 
