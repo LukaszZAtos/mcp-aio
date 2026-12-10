@@ -59,24 +59,26 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center px-4 py-12">
-      <div className="w-full max-w-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            {isFirstRunClaim ? <ShieldCheck className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
-          </div>
-          <div>
-            <h1 className="text-lg font-bold tracking-tight">MCP-AIO</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Środowisko pracy, narzędzi i ewolucji agentów AI
-            </p>
-          </div>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-void px-4 py-12 text-ph">
+      <div className="tube phosphor w-full max-w-md">
+        <div className="tube-content flex flex-col gap-3 p-8">
+        <div className="mb-1 flex items-center gap-2 text-body text-ph-dim">
+          <span>{isFirstRunClaim ? 'PIERWSZE URUCHOMIENIE' : 'AUTORYZACJA'}</span>
+          <span className="leader" aria-hidden="true" />
+          <span className="inline-flex items-center text-ph">
+            {isFirstRunClaim ? <ShieldCheck className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+          </span>
         </div>
 
-        <h2 className="text-base font-semibold mb-2">
+        <h1 className="m-0 text-title uppercase tracking-wide">MCP-AIO</h1>
+        <p className="m-0 text-body text-ph-dim">
+          Środowisko pracy, narzędzi i ewolucji agentów AI
+        </p>
+
+        <h2 className="m-0 mt-3 text-lead">
           {isFirstRunClaim ? 'Pierwsze uruchomienie — utwórz hasło operatora' : 'Autoryzacja konsoli operatora'}
         </h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
+        <p className="m-0 mb-2 text-body text-ph-dim">
           {isFirstRunClaim
             ? 'Ustaw hasło administratora dla lokalnego środowiska MCP-AIO. Zostanie ono bezpiecznie zahaszowane po stronie serwera (scrypt), a token sesji pozostanie wyłącznie w pamięci przeglądarki.'
             : status.envTokenConfigured
@@ -86,7 +88,7 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="auth-credential" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="auth-credential" className="mb-1.5 block text-body text-ph">
               {isFirstRunClaim ? 'Nowe hasło operatora (min. 6 znaków)' : 'Hasło operatora lub token Bearer'}
             </label>
             <div className="relative">
@@ -97,15 +99,15 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
                 placeholder={isFirstRunClaim ? 'Wprowadź silne hasło…' : 'Hasło lub aenv_…'}
-                className="w-full px-3.5 py-2.5 text-sm rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border-2 border-ph-faint bg-void px-3 py-2 text-body text-ph placeholder:text-ph-faint focus:border-ph focus:outline-none"
               />
-              <KeyRound className="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none" />
+              <KeyRound className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-ph-faint" />
             </div>
           </div>
 
           {isFirstRunClaim && (
             <div>
-              <label htmlFor="auth-confirm" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label htmlFor="auth-confirm" className="mb-1.5 block text-body text-ph">
                 Potwierdź hasło operatora
               </label>
               <input
@@ -115,13 +117,13 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
                 value={confirmPasscode}
                 onChange={(e) => setConfirmPasscode(e.target.value)}
                 placeholder="Powtórz hasło…"
-                className="w-full px-3.5 py-2.5 text-sm rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border-2 border-ph-faint bg-void px-3 py-2 text-body text-ph placeholder:text-ph-faint focus:border-ph focus:outline-none"
               />
             </div>
           )}
 
           {error && (
-            <div role="alert" className="p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+            <div role="alert" className="border-2 border-red-800 bg-red-950/40 p-3 text-body text-red-400">
               {error}
             </div>
           )}
@@ -129,7 +131,7 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-2.5 px-4 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="focus-ring w-full cursor-pointer bg-ph px-4 py-2 text-lead uppercase text-ph-ink [text-shadow:none] transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting
               ? 'Weryfikacja…'
@@ -139,9 +141,12 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
           </button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-1">
+        <div className="mt-4 space-y-1 border-t-2 border-ph-faint pt-3 text-micro text-ph-dim">
           <p>Zabezpieczenia aktywne: brak zapisu tokenów w localStorage · weryfikacja po stronie serwera · redakcja sekretów.</p>
         </div>
+        </div>
+        <div className="tube-layer tube-scanlines" aria-hidden="true" />
+        <div className="tube-layer tube-vignette" aria-hidden="true" />
       </div>
     </div>
   )

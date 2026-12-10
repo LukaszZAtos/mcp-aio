@@ -23,13 +23,11 @@ import {
   LogOut,
   Menu,
   MessageSquareText,
-  Moon,
   Network,
   Play,
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  Sun,
   Users,
   Workflow,
   Wrench,
@@ -116,6 +114,19 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'optimization-journal', label: 'Dziennik Optymalizacji', icon: Sparkles, primaryActionLabel: 'Dostawcy AI', primaryActionTarget: 'inference' },
 ]
 
+const PHOSPHORS = ['orange', 'amber', 'green'] as const
+
+type Phosphor = (typeof PHOSPHORS)[number]
+
+function readPhosphor(): Phosphor {
+  try {
+    const saved = JSON.parse(localStorage.getItem('phosphor.color') || '"orange"')
+    return PHOSPHORS.includes(saved) ? (saved as Phosphor) : 'orange'
+  } catch {
+    return 'orange'
+  }
+}
+
 export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
@@ -125,7 +136,7 @@ export default function App() {
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null)
   const [dojoPrefillDraft, setDojoPrefillDraft] = useState<DojoRunPrefillDraft | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
+  const [phosphor, setPhosphor] = useState<Phosphor>(() => readPhosphor())
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [overviewLoading, setOverviewLoading] = useState(false)
@@ -137,13 +148,30 @@ export default function App() {
   const streamCleanupRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    const root = document.documentElement
-    if (theme === 'dark') {
-      root.classList.add('dark')
-    } else {
-      root.classList.remove('dark')
+    document.documentElement.dataset.phosphor = phosphor
+    try {
+      localStorage.setItem('phosphor.color', JSON.stringify(phosphor))
+    } catch {
+      // A private window can refuse storage; the session keeps the phosphor anyway.
     }
-  }, [theme])
+  }, [phosphor])
+
+  function cyclePhosphor() {
+    setPhosphor((current) => PHOSPHORS[(PHOSPHORS.indexOf(current) + 1) % PHOSPHORS.length]!)
+  }
+
+  // `c` swaps the phosphor, the way the `main` site does.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      if (e.key.toLowerCase() === 'c') {
+        setPhosphor((current) => PHOSPHORS[(PHOSPHORS.indexOf(current) + 1) % PHOSPHORS.length]!)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const loadAuthStatus = useCallback(async () => {
     try {
@@ -264,23 +292,35 @@ export default function App() {
 
   if (!authStatus) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-6 text-center space-y-3">
-          {authError ? (
-            <>
-              <p className="text-sm font-semibold text-red-600 dark:text-red-400">Błąd uruchamiania konsoli</p>
-              <p className="text-xs text-slate-600 dark:text-slate-400">{authError}</p>
-              <button
-                type="button"
-                onClick={() => void loadAuthStatus()}
-                className="px-4 py-2 text-xs font-medium rounded-md bg-blue-600 text-white hover:bg-blue-500 cursor-pointer"
-              >
-                Ponów połączenie
-              </button>
-            </>
-          ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">Łączenie z serwerem MCP-AIO…</p>
-          )}
+      <div className="flex min-h-screen items-center justify-center bg-void p-6 text-ph">
+        <div className="tube phosphor w-full max-w-md">
+          <div className="tube-content flex flex-col gap-3 p-6">
+            <div className="flex items-end gap-2 text-body">
+              <span>MCP-AIO</span>
+              <span className="leader" aria-hidden="true" />
+              <span className="text-ph-dim">BOOT</span>
+            </div>
+            {authError ? (
+              <>
+                <p className="text-lead text-red-400">Błąd uruchamiania konsoli</p>
+                <p className="text-body text-ph-dim">{authError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadAuthStatus()}
+                  className="min-h-10 cursor-pointer border-2 border-ph px-3 text-body uppercase text-ph hover:bg-ph hover:text-ph-ink hover:[text-shadow:none]"
+                >
+                  Ponów połączenie
+                </button>
+              </>
+            ) : (
+              <p className="text-lead text-ph-dim">
+                Łączenie z serwerem MCP-AIO
+                <span className="cursor-block ml-1" aria-hidden="true" />
+              </p>
+            )}
+          </div>
+          <div className="tube-layer tube-scanlines" aria-hidden="true" />
+          <div className="tube-layer tube-vignette" aria-hidden="true" />
         </div>
       </div>
     )
@@ -294,7 +334,8 @@ export default function App() {
   const pendingApprovals = overview?.counts.pendingApprovals ?? 0
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 flex">
+    <div className="relative flex min-h-screen bg-void text-ph">
+      <div className="screen-lines" aria-hidden="true" />
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
         <div
@@ -306,33 +347,31 @@ export default function App() {
 
       {/* Left Sidebar Navigation (256px) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-[#111827] border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform lg:static lg:translate-x-0 ${
+                  className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r-2 border-ph-faint bg-glass transition-transform lg:static lg:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-14 px-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded bg-blue-600 text-white flex items-center justify-center shrink-0">
-              <Wrench className="w-4 h-4" />
+        <div className="flex h-14 items-center justify-between border-b-2 border-ph-faint px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-ph text-ph-ink [text-shadow:none]">
+              <Wrench className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <span className="text-sm font-bold tracking-tight block truncate">MCP-AIO</span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
-                Workspace &amp; Agent Evolution
-              </span>
+              <span className="phosphor block truncate text-lead uppercase tracking-wide">MCP-AIO</span>
+              <span className="block truncate text-micro text-ph-dim">Workspace &amp; Agent Evolution</span>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="lg:hidden p-1 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+            className="cursor-pointer p-1 text-ph-dim hover:text-ph lg:hidden"
             aria-label="Zamknij menu"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Główna nawigacja">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3" aria-label="Główna nawigacja">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
             const active = section === item.id
@@ -342,10 +381,10 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavigate(item.id)}
-                className={`w-full px-3 py-2 rounded-md text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-body transition-colors ${
                   active
-                    ? 'bg-blue-600/10 text-blue-700 dark:text-blue-400'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                    ? 'bg-ph text-ph-ink [text-shadow:none]'
+                    : 'text-ph-dim hover:bg-ph/15 hover:text-ph'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -353,7 +392,7 @@ export default function App() {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {showApprovalCount && (
-                  <span className="font-mono tabular-nums text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                  <span className="font-mono tabular-nums text-body text-ph-ink">
                     {pendingApprovals}
                   </span>
                 )}
@@ -363,13 +402,13 @@ export default function App() {
         </nav>
 
         {/* Sidebar Footer: Stream Sync State, Theme Toggle & Logout */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+        <div className="space-y-3 border-t-2 border-ph-faint p-3 text-xs">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className={`font-medium ${sseConnected ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+              <p className={`text-body ${sseConnected ? 'text-emerald-400' : 'text-amber-400'}`}>
                 Strumień: {sseConnected ? 'Połączono' : 'Rozłączono'}
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              <p className="font-mono text-micro tabular-nums text-ph-dim">
                 Sync: {formatRelativeSeconds(lastSyncIso)}
               </p>
             </div>
@@ -377,29 +416,30 @@ export default function App() {
               type="button"
               onClick={triggerGlobalSync}
               title="Synchronizuj dane"
-              className="p-1.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="cursor-pointer border-2 border-ph-faint p-1.5 hover:bg-ph/15 hover:text-ph"
               aria-label="Synchronizuj"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${overviewLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${overviewLoading ? 'animate-spin' : ''}`} />
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-2 border-t border-ph-faint pt-2">
             <button
               type="button"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              onClick={cyclePhosphor}
+              title="Zmień fosfor (C)"
+              className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-ph px-2 py-1.5 uppercase text-ph hover:bg-ph hover:text-ph-ink hover:[text-shadow:none]"
             >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span>{theme === 'dark' ? 'Jasny' : 'Ciemny'}</span>
+              <span aria-hidden="true">◉</span>
+              <span>Fosfor: {phosphor}</span>
             </button>
 
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+              className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-2 py-1.5 text-ph-dim hover:border-ph hover:text-ph"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="h-3.5 w-3.5" />
               <span>Wyloguj</span>
             </button>
           </div>
@@ -409,32 +449,33 @@ export default function App() {
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* 1-row Top Bar: Breadcrumb + 1 Contextual Primary Action */}
-        <header className="h-14 px-4 sm:px-6 bg-white dark:bg-[#111827] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b-2 border-ph-faint bg-glass-2/70 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer"
+              className="cursor-pointer border-2 border-ph-faint p-1.5 text-ph hover:bg-ph/15 lg:hidden"
               aria-label="Otwórz nawigację"
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="h-4 w-4" />
             </button>
-            <div className="flex items-center gap-2 text-xs min-w-0">
-              <span className="text-slate-500 dark:text-slate-400 hidden sm:inline">MCP-AIO</span>
-              <span className="text-slate-400 hidden sm:inline">/</span>
-              <h1 className="text-sm font-semibold truncate">{currentNav.label}</h1>
+            <div className="flex min-w-0 items-center gap-2 text-body">
+              <span className="hidden text-ph-dim sm:inline">MCP-AIO</span>
+              <span className="hidden text-ph-faint sm:inline" aria-hidden="true">/</span>
+              <h1 className="truncate text-lead uppercase tracking-wide">{currentNav.label}</h1>
+              <span className="leader hidden sm:block" aria-hidden="true" />
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="hidden md:inline text-xs font-mono text-slate-500 dark:text-slate-400">
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="hidden font-mono text-micro text-ph-dim md:inline">
               {session.label} ({session.role})
             </span>
             {currentNav.primaryActionTarget && (
               <button
                 type="button"
                 onClick={() => handleNavigate(currentNav.primaryActionTarget!)}
-                className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-8 shrink-0 cursor-pointer whitespace-nowrap bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] hover:brightness-110"
               >
                 {currentNav.primaryActionLabel}
               </button>
@@ -442,7 +483,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+        <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
           {section === 'overview' && (
             <OverviewView
               data={overview}
