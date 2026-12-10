@@ -74,7 +74,7 @@ export function Styleguide() {
 
       <Section id="sg-color" title="COLOUR / 3 PHOSPHORS">
         <p className="m-0 text-body text-ph-dim">
-          EACH PHOSPHOR IS A THEME, SWITCHED WITH [C] OR <code>data-phosphor</code>. PH-FAINT NEVER CARRIES TEXT.
+          EACH PHOSPHOR IS A THEME, SWITCHED WITH [C] OR <code className="whitespace-nowrap">data-phosphor</code>. PH-FAINT NEVER CARRIES TEXT.
         </p>
         <div className="grid gap-5 lg:grid-cols-3">
           {phosphors.map((p) => (

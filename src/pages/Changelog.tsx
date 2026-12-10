@@ -62,13 +62,13 @@ export function Changelog() {
         <ol className="m-0 flex list-none flex-col gap-6 p-0">
           {shown.map((c) => (
             <li key={c.version} className="grid gap-x-8 gap-y-2 md:grid-cols-[160px_minmax(0,1fr)]">
-              <div className="flex items-baseline gap-3 md:flex-col md:gap-0">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:flex-col md:gap-0">
                 <span className="text-title">{c.version}</span>
-                <time dateTime={c.date} className="text-body text-ph-dim">
+                <time dateTime={c.date} className="whitespace-nowrap text-body text-ph-dim">
                   {c.date}
                 </time>
                 {c.status && (
-                  <Tag tone="line" className="justify-center">
+                  <Tag tone="line" className="shrink-0 justify-center whitespace-nowrap">
                     {c.status}
                   </Tag>
                 )}

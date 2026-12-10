@@ -8,6 +8,7 @@ import { Leader } from '../components/Leader'
 import { Modal } from '../components/Modal'
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
+import { Prose } from '../components/Prose'
 import { Tag } from '../components/Tag'
 import { brand, compare, faq, plans, pricingCopy, type Plan } from '../content'
 import { cx } from '../lib/cx'
@@ -40,12 +41,16 @@ export function Pricing() {
               <span className="text-display">${p.price}</span>
               <span className="text-body text-ph-dim">{p.unit}</span>
             </p>
-            <p className="m-0 min-h-[2.2em] text-lead normal-case text-ph-dim">{p.blurb}</p>
+            <p className="m-0 min-h-[2.2em] text-lead normal-case text-ph-dim">
+              <Prose text={p.blurb} />
+            </p>
             <ul className="m-0 flex flex-1 list-none flex-col gap-1 p-0 text-body">
               {p.features.map((f) => (
                 <li key={f} className="flex gap-2">
                   <span aria-hidden="true">+</span>
-                  {f}
+                  <span className="min-w-0">
+                    <Prose text={f} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -112,9 +117,13 @@ function InstallModal({ plan, onClose }: { plan: Plan | null; onClose: () => voi
   return (
     <Modal open={plan !== null} onClose={onClose} title={`${pricingCopy.installTitle} / ${plan?.name ?? ''}`} wide>
       <div className="flex flex-col gap-4">
-        <p className="m-0 text-lead normal-case text-ph-dim">{plan?.blurb}</p>
+        <p className="m-0 text-lead normal-case text-ph-dim">
+          <Prose text={plan?.blurb ?? ''} />
+        </p>
         <CodeBlock lines={plan?.cmd ?? []} />
-        <p className="m-0 text-body text-ph-dim">{pricingCopy.installNote}</p>
+        <p className="m-0 text-body text-ph-dim">
+          <Prose text={pricingCopy.installNote} />
+        </p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <a
             href={brand.domainUrl}

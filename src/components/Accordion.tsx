@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 
 import { cx } from '../lib/cx'
+import { Prose } from './Prose'
 
 export function Accordion({ items, className }: { items: { q: string; a: string }[]; className?: string }) {
   const [open, setOpen] = useState<number | null>(0)
@@ -26,7 +27,7 @@ export function Accordion({ items, className }: { items: { q: string; a: string 
               </button>
             </h3>
             <div id={`${base}-${i}`} hidden={!on} className="pb-3 pl-[calc(3ch+1.5rem)] text-body text-ph-dim">
-              {it.a}
+              <Prose text={it.a} />
             </div>
           </div>
         )

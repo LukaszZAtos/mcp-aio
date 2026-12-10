@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 
 import { CodeBlock } from '../components/CodeBlock'
@@ -8,31 +8,11 @@ import { Frame } from '../components/Frame'
 import { Leader } from '../components/Leader'
 import { MenuLink } from '../components/MenuItem'
 import { PageHeader } from '../components/PageHeader'
+import { Prose } from '../components/Prose'
 import { TLink } from '../components/TLink'
 import { docs } from '../content'
 import { useTitle } from '../lib/useTitle'
 import { NotFoundBody } from './NotFound'
-
-/**
- * A paragraph of guide text.
- *
- * A hyphen is a break opportunity, so a narrow viewport splits a flag or a folder
- * name (--print-host-config, agent-env-mcp-server) in the middle. Words that carry
- * a hyphen are wrapped in a nowrap span so the line breaks between words only; the
- * longest one is shorter than the column at 320px.
- */
-function Prose({ text }: { text: string }) {
-  return (
-    <p className="m-0 max-w-[62ch] text-lead normal-case">
-      {text.split(' ').map((word, i) => (
-        <Fragment key={i}>
-          {i > 0 && ' '}
-          {word.includes('-') ? <span className="whitespace-nowrap">{word}</span> : word}
-        </Fragment>
-      ))}
-    </p>
-  )
-}
 
 export function Docs() {
   const { slug } = useParams()
@@ -87,7 +67,11 @@ export function Docs() {
               ) : b.code ? (
                 <CodeBlock key={k} lines={b.code} />
               ) : (
-                b.p ? <Prose key={k} text={b.p} /> : null
+                b.p ? (
+                  <p key={k} className="m-0 max-w-[62ch] text-lead normal-case">
+                    <Prose text={b.p} />
+                  </p>
+                ) : null
               ),
             )}
             <div className="mt-4 flex flex-wrap justify-between gap-3 border-t-2 border-dotted border-ph-faint pt-3 text-lead">
