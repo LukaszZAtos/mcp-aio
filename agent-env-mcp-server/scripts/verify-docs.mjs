@@ -12,8 +12,10 @@
  *    against on npmjs.com, which is served from the package page, not a repo;
  *  - every tool registered in `src/tools/env.ts` has its `docs/tools.md` entry,
  *    and no entry describes a tool that no longer exists;
- *  - every number the docs state about the registry matches the registry, and
- *    the "end-to-end checks" count agrees with itself wherever it is quoted;
+ *  - every number the docs state about the registry matches the registry, the
+ *    "end-to-end checks" count agrees with itself wherever it is quoted, and
+ *    the site's meta description in `index.html` names the same tool and group
+ *    counts, because a search result is copy no Markdown check can see;
  *  - every link to a GitHub release or comparison names a tag origin publishes,
  *    because a URL with a scheme is otherwise invisible to a link walker and a
  *    404 release page reads exactly like a real one;
@@ -206,6 +208,46 @@ function checkToolReference(tools) {
   return documented.size
 }
 
+/**
+ * The description a search result shows is read by no Markdown check, so it
+ * drifted: it still named 70 tools in 18 groups after the registry grew to 88
+ * in 22. Read the tag the browser reads, take both numbers from it, and name
+ * the expectation and the found value in the failure so a bump is obvious.
+ */
+function checkMetaDescription(toolCount, groupCount) {
+  const where = 'index.html'
+  const path = resolve(repoRoot, where)
+  if (!exists(path)) {
+    fail(where, 'the site page is missing, so its meta description cannot be checked')
+    return null
+  }
+  const text = readFileSync(path, 'utf8')
+  const tag = /<meta\s+name="description"\s+content="([^"]*)"\s*\/?>/i.exec(text)
+  if (!tag) {
+    fail(where, 'no <meta name="description" content="…"> tag, so the search result states no counts')
+    return null
+  }
+  const line = text.slice(0, tag.index).split('\n').length
+  const content = tag[1]
+  const tools = /(\d+)\s+tools\b/.exec(content)
+  const groups = /\bin\s+(\d+)\s+groups\b/.exec(content)
+  if (!tools || !groups) {
+    fail(`${where}:${line}`, `the meta description states no "<n> tools in <n> groups"; the registry has ${toolCount} tools in ${groupCount} groups (found: "${content}")`)
+    return null
+  }
+  counts.claims += 2
+  const foundTools = Number(tools[1])
+  const foundGroups = Number(groups[1])
+  if (foundTools !== toolCount || foundGroups !== groupCount) {
+    fail(
+      `${where}:${line}`,
+      `the meta description says ${foundTools} tools in ${foundGroups} groups; the registry has ${toolCount} tools in ${groupCount} groups`,
+    )
+    return { tools: foundTools, groups: foundGroups }
+  }
+  return { tools: foundTools, groups: foundGroups }
+}
+
 /** One number everywhere, so a bump cannot leave two files disagreeing. */
 function checkCheckCounts(files) {
   const seen = new Map()
@@ -361,6 +403,7 @@ for (const file of markdown) {
   checkClaims(file, tools.length, groups.length)
 }
 const documented = checkToolReference(tools)
+const meta = checkMetaDescription(tools.length, groups.length)
 const checks = checkCheckCounts(markdown)
 // Judging one of these means asking origin, so the remote is only asked when
 // there is a link to judge: a run whose docs name no release stays offline, and
@@ -383,6 +426,11 @@ console.log(`verify:docs  ${counts.files} files`)
 console.log(`  links      ${counts.links} relative and repository links, ${counts.anchors} with an anchor`)
 console.log(`  claims     ${counts.claims} numbers (${tools.length} tools, ${groups.length} groups${checks === null ? '' : `, ${checks} end-to-end checks`})`)
 console.log(`  reference  ${documented} documented tools for ${tools.length} registered`)
+console.log(
+  meta === null
+    ? '  meta       index.html has no counts to show'
+    : `  meta       ${meta.tools} tools in ${meta.groups} groups in index.html meta description`,
+)
 console.log(
   releaseLinks.length === 0
     ? '  releases   no GitHub release or comparison link to judge'
