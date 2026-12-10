@@ -157,18 +157,18 @@ Provider API keys live exclusively on the server (inside AES-256-GCM encrypted `
 
 ```bash
 git clone https://github.com/LukaszZAtos/mcp-aio.git
-cd mcp-aio
-npm install
-cp .env.example .env
+cd mcp-aio/console
+npm ci                 # or npm install
+cp .env.example .env   # optional: every variable in it can stay empty
 npm run dev
 ```
 
-The server listens on `http://localhost:3000`:
+The console is its own app inside this repository, so every command runs from `mcp-aio/console/`. The server listens on `http://localhost:3000`:
 - Operator Web Console: `http://localhost:3000`
 - Streamable HTTP MCP Endpoint: `http://localhost:3000/mcp`
 - Health Endpoint: `http://localhost:3000/api/health`
 
-On first visit to the Web UI (if `AGENT_ENV_TOKEN` is unset), an onboarding form creates the local operator passcode.
+On first visit to the Web UI (if `AGENT_ENV_UI_TOKEN` is unset), an onboarding form creates the local operator passcode. With `AGENT_ENV_UI_TOKEN` set, the claim is refused and that token logs you in.
 
 ### Production Build
 
@@ -245,8 +245,9 @@ All variables are optional for local startup (see `.env.example` for defaults):
 | :--- | :--- | :--- |
 | `PORT` | HTTP server & Web UI port | `3000` |
 | `AGENT_ENV_HOME` | Directory for persistent state, SQLite, and logs | `./.agent-env` |
-| `AGENT_ENV_WORKSPACE` | Workspace directory exposed to `fs_*` and `git_*` | current working directory |
-| `AGENT_ENV_TOKEN` | Optional operator master token (bypasses first-run setup) | *(unset — claim via UI)* |
+| `AGENT_ENV_WORKSPACE_DIR` | Workspace directory exposed to `fs_*` and `git_*` | current working directory |
+| `AGENT_ENV_UI_HOST` | Bind address of the HTTP server | all interfaces |
+| `AGENT_ENV_UI_TOKEN` | Optional fixed operator admin token (refuses the first-run claim) | *(unset — claim via UI)* |
 | `AGENT_ENV_SECRET_KEY` | AES-256-GCM encryption key for `SecretStore` | generated locally in `.agent-env` |
 | `GEMINI_API_KEY` | API key for Gemini inference & embeddings | *(optional)* |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` / `NOUS_API_KEY` / `MISTRAL_API_KEY` | Optional provider API keys (or store encrypted in UI Secret Vault) | *(optional)* |
@@ -287,7 +288,7 @@ All operational endpoints (except `/api/health`, `/api/auth/status`, `/api/auth/
 ## 10. Repository Directory Structure
 
 ```text
-mcp-aio/
+mcp-aio/console/                       # run every console command from here
 ├── server.ts                          # Express HTTP server, /mcp gateway, SSE hub & REST API
 ├── src/
 │   ├── App.tsx                        # Operator Console shell (27 sections, Light/Dark themes)
@@ -337,3 +338,11 @@ npm run lint
 # Build production frontend bundle
 npm run build
 ```
+
+All 59 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+
+What the suite therefore does not prove, and what stays a manual check:
+
+- a real reply from OpenAI, Anthropic, Gemini, Ollama or another provider — the model-backed runner, reflections and semantic embeddings stay off until a key is set, and the console reports them as “not configured” instead of failing;
+- a real Cloudflare Pages deploy or DNS change — those need `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
+- a real Docker container for `app_*` — that needs a running Docker daemon.

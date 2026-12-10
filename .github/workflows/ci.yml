@@ -8,15 +8,21 @@ name: CI
 # own and walked the way the pages say, and the site in the repository root
 # built and served from its own lockfile.
 #
-# The server is self-contained under agent-env-mcp-server/; the site in the root
-# shares nothing with it but the repository. Both are in the path filter below,
-# so a change to either one starts a run.
+# Three apps share this repository and nothing else: the server under
+# agent-env-mcp-server/, the site in the root, and the operator console under
+# console/. Each one has a job below, and every one of them is in the path
+# filter, so a change to any app starts a run. README.md and .gitignore are in
+# the filter too: they describe how all three are installed and run, and a
+# wrong path there breaks a fresh checkout without touching a line of code.
 
 on:
   push:
     branches: [main]
     paths:
       - 'agent-env-mcp-server/**'
+      - 'console/**'
+      - 'README.md'
+      - '.gitignore'
       - 'src/**'
       - 'public/**'
       - 'scripts/**'
@@ -32,6 +38,9 @@ on:
     branches: [main]
     paths:
       - 'agent-env-mcp-server/**'
+      - 'console/**'
+      - 'README.md'
+      - '.gitignore'
       - 'src/**'
       - 'public/**'
       - 'scripts/**'
@@ -324,6 +333,34 @@ jobs:
         run: npm run verify:install
       - name: Run the same suite against the installed copy
         run: npm run smoke
+
+  console:
+    name: Operator console
+    # The console under console/ is a second app: Express plus a React client,
+    # its own package.json and its own lockfile. It runs on Node 22 because its
+    # SQLite store uses the built-in node:sqlite module, which Node 20 lacks.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Typecheck
+        run: npm run lint
+      - name: Build the client bundle
+        run: npm run build
+      # The 59 suites boot the server against a temporary AGENT_ENV_HOME and
+      # answer provider and Cloudflare calls with local stand-ins, so they need
+      # no key, no Docker and no browser.
+      - name: Run the end-to-end suite
+        run: npm test
 
   site:
     name: Root site

@@ -16,16 +16,59 @@ One process speaks MCP to the agent over stdio. A second, optional process serve
 
 ## Requirements
 
-- **Node.js 20 or newer** and npm — enough for the server and the dashboard.
-- A POSIX shell (`bash`), or `powershell.exe` on Windows.
-- An MCP host: Claude Code, Claude Desktop, Cursor, VS Code with Copilot agent mode, or your own client.
-- Optional: Docker with a running daemon for `app_*`; a Chromium-family browser for `browser_*`.
+| App | Needs |
+| --- | --- |
+| `console/` (operator console) | **Node.js 22.6 or newer** and npm. The console uses the built-in `node:sqlite` module, which Node 20 does not have. |
+| `agent-env-mcp-server/` (MCP server and its dashboard) | **Node.js 20 or newer** and npm. |
+| Site in the repository root | **bun 1.4.5** (the lockfile is `bun.lock`; npm also works, but CI uses bun). |
 
-## Quickstart
+All three need a POSIX shell (`bash`), or `powershell.exe` on Windows. The MCP server also wants an MCP host: Claude Code, Claude Desktop, Cursor, VS Code with Copilot agent mode, or your own client.
+
+Optional everywhere: Docker with a running daemon for `app_*`, and a Chromium-family browser for `browser_*`. No AI provider key is required — without one the console runs, the local assist calls work, and only model-backed features stay off.
+
+## Quickstart: the operator console (`console/`)
+
+This is the large console: an Express server with an SSE stream and a React client of 40 views. It needs no MCP host, no Docker, no browser and no API key.
+
+```sh
+git clone https://github.com/LukaszZAtos/mcp-aio.git
+cd mcp-aio/console
+npm ci                          # npm install if you have no lockfile step
+export AGENT_ENV_HOME="$PWD/.agent-env"   # optional; this is the default
+npm run build                   # vite build into console/dist
+PORT=3000 npm start             # serves console/dist plus the JSON and SSE API
+```
+
+| URL | What it is |
+| --- | --- |
+| `http://127.0.0.1:3000/` | Operator console (React) |
+| `http://127.0.0.1:3000/api/health` | Liveness check, no token needed |
+| `http://127.0.0.1:3000/mcp` | Streamable HTTP MCP endpoint, Bearer token needed |
+
+On the first visit the console asks you to set an operator passcode. The server stores only its scrypt hash in `$AGENT_ENV_HOME/operator-auth.json`; the session token stays in browser memory, so a reload asks you to sign in again. Later visits accept that passcode or any admin token from `$AGENT_ENV_HOME/tokens.json`. Set `AGENT_ENV_UI_TOKEN` to fix one admin token and skip the claim. Press `C` to cycle the phosphor colour.
+
+Development loop (Vite middleware instead of `dist/`, same port):
+
+```sh
+cd console
+npm run dev
+```
+
+Tests and typecheck:
+
+```sh
+cd console
+npm test            # 59 suites: unit, security and REST/MCP integration against temporary homes
+npm run lint        # tsc --noEmit
+```
+
+The suite needs **no** API key and **no** network: provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards. Everything else the console offers — the Dojo runner, reflections and semantic embeddings — needs a real provider key, and those paths are reported as not configured rather than failing. See [Environment variables](#environment-variables).
+
+## Quickstart: the MCP server and its dashboard (`agent-env-mcp-server/`)
 
 ### The dashboard, from a source checkout
 
-The console needs no MCP host, no Docker and no browser:
+The package dashboard needs no MCP host, no Docker and no browser:
 
 ```sh
 cd agent-env-mcp-server
@@ -59,6 +102,53 @@ npm install /path/to/agent-env-mcp-server-0.2.0.tgz
 `--print-host-config` writes ready-to-paste registration for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, with `AGENT_ENV_HOME` and `AGENT_ENV_WORKSPACE_DIR` resolved to absolute paths. The installed copy runs from its own `node_modules` and never reaches back into this repository.
 
 To run the build from this checkout instead, this repository ships a [`.mcp.json`](.mcp.json) that points at `agent-env-mcp-server/dist/index.js`.
+
+## Quickstart: the site in the repository root
+
+The marketing site for the package (`src/pages/`, `src/components/`) is a Vite app with a Hono Worker in front of it. It shares nothing with the other two apps but the repository.
+
+```sh
+cd mcp-aio
+bun install --frozen-lockfile
+bun run dev                 # http://localhost:5364, Worker runs in workerd
+bun run build               # dist/client, after scripts/postbuild.mjs cleans it
+bun run typecheck           # tsc --noEmit
+```
+
+`bun run dev` serves the pages and the Worker's `/api` routes on the same origin, which is why `/api/health` answers there too. `bun run build` writes `dist/client`; `wrangler.jsonc` and `deploy.json` describe how it is deployed. npm users can run the same scripts with `npm install && npm run dev`.
+
+## Environment variables
+
+All of these are optional for a local start. Only `AGENT_ENV_UI_TOKEN` changes behaviour at the gate: with it set, the first-run claim is refused and that token is the admin token.
+
+| Variable | App | Required | Default | What it does |
+| --- | --- | --- | --- | --- |
+| `PORT` | console | optional | `3000` | HTTP port for the console, the API and `/mcp`. |
+| `AGENT_ENV_HOME` | console, server | optional | `./.agent-env` | Folder for every store: JSON state, SQLite, logs, tokens, `operator-auth.json`. |
+| `AGENT_ENV_WORKSPACE_DIR` | console, server | optional | current directory | Folder the `fs_*` and `git_*` tools may touch. |
+| `AGENT_ENV_UI_TOKEN` | console | optional | unset — claim in the UI | Fixed operator admin token. Overrides the first-run passcode. |
+| `AGENT_ENV_UI_HOST` | console | optional | all interfaces | Bind address of the console's HTTP server. |
+| `AGENT_ENV_SECRET_KEY` | console, server | optional | generated in `$AGENT_ENV_HOME/.secret-key` | AES-256-GCM key for the secret store. |
+| `APP_URL` | console | optional | request origin | Absolute URL the console prints in webhook and MCP snippets. |
+| `GEMINI_API_KEY` | console | optional | unset | Enables the Gemini agent runner, reflections and semantic embeddings. Without it those features report “not configured”. |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`, `TOGETHER_API_KEY`, `NOUS_API_KEY` | console | optional | unset | Extra inference providers. Keys can also go into the encrypted vault in the UI. |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | console, server | optional | unset | Cloudflare Pages deploys and DNS records from the console or `pages_*` tools. |
+| `AGENT_ENV_BROWSER` | console, server | optional | auto-detected | Path to a Chromium-family binary for `browser_*`. |
+| `AGENT_ENV_DOCKER` | console, server | optional | `docker` on `PATH` | Docker CLI used by `app_*`. |
+
+`demo` and `test` runs set none of these: the suites create their own `AGENT_ENV_HOME` in a temporary folder.
+
+## Adding or changing a feature
+
+The console is one Express server plus one React client, and a feature crosses both:
+
+1. **Server route.** Add the handler in `console/server.ts` next to the routes of the same group, and guard it with `requireScope('<scope>')`. Response shapes are built from the stores in `console/agent-env-mcp-server/src/store/` and the helpers in `console/src/server/`.
+2. **Contract.** Add the request and response types to `console/src/types.ts`, so the view and the route cannot drift.
+3. **View.** Add `console/src/views/<Name>View.tsx`, import it in `console/src/App.tsx`, and add the section to the navigation list there. A new section must also appear in the section switch in `App.tsx`; the sidebar count follows the list.
+4. **Tests.** Extend `console/tests/self-improvement.test.ts` with a suite that boots the app against a temporary home, calls the route and asserts the shape. Run `npm test` in `console/`.
+5. **Build and check.** `npm run build` in `console/`, then `npm start` and open the section.
+
+For the MCP server, a new tool means: a Zod schema and handler under `agent-env-mcp-server/src/tools/`, registration in `agent-env-mcp-server/src/runtime.ts`, a row in `agent-env-mcp-server/docs/tools.md` (the docs check reads the registry, so a count or name that drifts fails), and a check in `agent-env-mcp-server/scripts/smoke.mjs`. For the site, a new page means a component in `src/pages/`, a route in `src/App.tsx`, and, if it is a top-level section, a line in the page metadata the CI checks.
 
 ## What is inside
 
