@@ -149,7 +149,7 @@ Provider API keys live exclusively on the server (inside AES-256-GCM encrypted `
 ## 6. Quick Start & Installation
 
 ### Requirements
-- **Node.js** `>= 22.6` (required for built-in `node:sqlite`)
+- **Node.js** `>= 22.13` (the built-in `node:sqlite` module needs no flag from 22.13; 22.5–22.12 need `--experimental-sqlite`, and Node 20 has no SQLite at all)
 - **npm** `>= 10`
 - Optional: **Git**, **Docker** (for `app_*`), **Chromium / Chrome** (for `browser_*`)
 

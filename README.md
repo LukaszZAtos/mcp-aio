@@ -18,7 +18,7 @@ One process speaks MCP to the agent over stdio. A second, optional process serve
 
 | App | Needs |
 | --- | --- |
-| `console/` (operator console) | **Node.js 22.6 or newer** and npm. The console uses the built-in `node:sqlite` module, which Node 20 does not have. |
+| `console/` (operator console) | **Node.js 22.13 or newer** and npm. The console uses the built-in `node:sqlite` module: Node 20 does not have it, and 22.5–22.12 need the `--experimental-sqlite` flag. |
 | `agent-env-mcp-server/` (MCP server and its dashboard) | **Node.js 20 or newer** and npm. |
 | Site in the repository root | **bun 1.4.5** (the lockfile is `bun.lock`; npm also works, but CI uses bun). |
 
