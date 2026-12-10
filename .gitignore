@@ -9,3 +9,5 @@ dist
 .agent-env
 *.tgz
 artifacts
+
+.env.local

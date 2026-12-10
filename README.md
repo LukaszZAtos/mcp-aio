@@ -107,6 +107,22 @@ The same data is a JSON API with scoped bearer tokens (`traces:read`, `apps:writ
 curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4319/api/analysis
 ```
 
+## The operator console
+
+`console/` is the second, larger console: the MCP-AIO operator app. It runs its own Express server with an SSE stream and a React client of 40 views (Dojo runs, batch DAGs, timeline debugger, agent collaboration, team skill matrix, graph memory, heatmaps, and the rest), and it drives the agent-env stores through the same files under `AGENT_ENV_HOME`. It is a separate app: the site in the repository root and the `agent-env-mcp-server/` package do not import it, and it has its own `package.json` and lockfile.
+
+```sh
+cd console
+npm install
+npm run build                 # vite build into console/dist
+PORT=3000 npm start           # console/dist plus the JSON and SSE API
+npm test                      # the console's end-to-end suite
+```
+
+Open `http://127.0.0.1:3000`. On the first visit the console asks for an operator passcode and stores only its scrypt hash in `$AGENT_ENV_HOME/operator-auth.json`; later visits accept that passcode or any admin token from `$AGENT_ENV_HOME/tokens.json`. Set `AGENT_ENV_UI_TOKEN` to fix one admin token instead of the first-run claim. Press `C` to cycle the phosphor colour.
+
+`console/README.md` documents the platform itself: the architecture, the view list, the tool catalogue and the environment variables.
+
 ## Documentation
 
 The full documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-server/docs/README.md), and the short version is the [package README](agent-env-mcp-server/README.md).
@@ -144,9 +160,11 @@ agent-env-mcp-server/    the product: TypeScript source, docs, tests, the packed
   scripts/verify-hosting.mjs  the same hosting path against a real Docker daemon
 src/, public/, index.html    the agent-env-mcp-server site, Vite + React, kept in this repository
 deploy.json              deployment manifest for that site
+console/                 the MCP-AIO operator console: Express server, React views, its own suite
+  agent-env-mcp-server/  the copy of the server sources the console bundles
 ```
 
-The MCP server is self-contained under `agent-env-mcp-server/` and does not depend on the site build.
+The MCP server is self-contained under `agent-env-mcp-server/` and does not depend on the site build. The console under `console/` is self-contained too: it has its own `package.json`, lockfile and build, so a failure in one app never blocks the other.
 
 ## Verification
 

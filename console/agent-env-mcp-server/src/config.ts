@@ -1,0 +1,183 @@
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+function intEnv(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim()
+  if (!raw) return fallback
+  const n = Number.parseInt(raw, 10)
+  return Number.isFinite(n) && n > 0 ? n : fallback
+}
+
+function boolEnv(name: string, fallback: boolean): boolean {
+  const raw = process.env[name]?.trim().toLowerCase()
+  if (!raw) return fallback
+  return raw === '1' || raw === 'true' || raw === 'yes'
+}
+
+function listEnv(name: string, fallback: string[]): string[] {
+  const raw = process.env[name]?.trim()
+  if (!raw) return fallback
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+export interface Config {
+  name: string
+  version: string
+  agentLabel: string
+  home: string
+  workspaceDir: string
+  memoryDir: string
+  skillsDir: string
+  sandboxDir: string
+  tracesDir: string
+  handoversDir: string
+  snapshotsDir: string
+  appsDir: string
+  browserDir: string
+  sourcesCacheDir: string
+  tokensFile: string
+  appsFile: string
+  sourcesFile: string
+  tasksFile: string
+  secretsFile: string
+  secretKey: string
+  graphFile: string
+  embeddingsFile: string
+  policiesFile: string
+  approvalsFile: string
+  reflectionsFile: string
+  evalsFile: string
+  runsFile: string
+  pagesDeploymentsFile: string
+  databasesDir: string
+  mcpBridgeFile: string
+  automationsFile: string
+  inferenceProvidersFile: string
+  inferenceTimeoutMs: number
+  ragIndexFile: string
+  workflowsFile: string
+  promptsFile: string
+  orchestratorFile?: string
+  collaborationsFile?: string
+  interactionLogsFile?: string
+  dojoSchedulesFile?: string
+  goalsFile?: string
+  artifactsDir?: string
+  guardConfigFile?: string
+  browserSessionTtlMs: number
+  maxBrowserSessions: number
+  cloudflareApiBase: string
+  cloudflareApiToken: string
+  cloudflareAccountId: string
+  cloudflareTimeoutMs: number
+  shell: string
+  commandTimeoutMs: number
+  maxTimeoutMs: number
+  maxOutputChars: number
+  allowUnsafeCommands: boolean
+  traceRetention: number
+  dockerBin: string
+  dockerTimeoutMs: number
+  publicHost: string
+  browserBin: string
+  browserTimeoutMs: number
+  requiredTools: string[]
+  fetchTimeoutMs: number
+  webMaxBytes: number
+  sourceMaxSkills: number
+  sourceMaxFiles: number
+  githubApi: string
+  githubRaw: string
+  githubToken: string
+  skillsShApi: string
+  mcpRegistry: string
+  uiHost: string
+  uiPort: number
+  uiToken: string
+}
+
+const workspaceDir = resolve(process.env.AGENT_ENV_WORKSPACE_DIR?.trim() || process.cwd())
+const home = resolve(
+  process.env.AGENT_ENV_HOME?.trim() ||
+    join(workspaceDir, '.agent-env') ||
+    join(homedir(), '.agent-env'),
+)
+
+export const config: Config = {
+  name: 'mcp-aio',
+  version: '0.6.0',
+  agentLabel: process.env.AGENT_ENV_LABEL?.trim() || 'agent',
+  home,
+  workspaceDir,
+  memoryDir: resolve(process.env.AGENT_ENV_MEMORY_DIR?.trim() || join(home, 'memory')),
+  skillsDir: resolve(process.env.AGENT_ENV_SKILLS_DIR?.trim() || join(home, 'skills')),
+  sandboxDir: resolve(process.env.AGENT_ENV_SANDBOX_DIR?.trim() || join(home, 'sandbox')),
+  tracesDir: resolve(process.env.AGENT_ENV_TRACES_DIR?.trim() || join(home, 'traces')),
+  handoversDir: resolve(process.env.AGENT_ENV_HANDOVERS_DIR?.trim() || join(home, 'handovers')),
+  snapshotsDir: resolve(process.env.AGENT_ENV_SNAPSHOTS_DIR?.trim() || join(home, 'snapshots')),
+  appsDir: resolve(process.env.AGENT_ENV_APPS_DIR?.trim() || join(home, 'apps')),
+  browserDir: resolve(process.env.AGENT_ENV_BROWSER_DIR?.trim() || join(home, 'browser')),
+  sourcesCacheDir: resolve(process.env.AGENT_ENV_SOURCES_CACHE_DIR?.trim() || join(home, 'sources-cache')),
+  tokensFile: resolve(process.env.AGENT_ENV_TOKENS_FILE?.trim() || join(home, 'tokens.json')),
+  appsFile: resolve(process.env.AGENT_ENV_APPS_FILE?.trim() || join(home, 'apps.json')),
+  sourcesFile: resolve(process.env.AGENT_ENV_SOURCES_FILE?.trim() || join(home, 'sources.json')),
+  tasksFile: resolve(process.env.AGENT_ENV_TASKS_FILE?.trim() || join(home, 'tasks.json')),
+  secretsFile: resolve(process.env.AGENT_ENV_SECRETS_FILE?.trim() || join(home, 'secrets.json')),
+  secretKey: process.env.AGENT_ENV_SECRET_KEY?.trim() || '',
+  graphFile: resolve(process.env.AGENT_ENV_GRAPH_FILE?.trim() || join(home, 'graph.json')),
+  embeddingsFile: resolve(process.env.AGENT_ENV_EMBEDDINGS_FILE?.trim() || join(home, 'embeddings.json')),
+  policiesFile: resolve(process.env.AGENT_ENV_POLICIES_FILE?.trim() || join(home, 'policies.json')),
+  approvalsFile: resolve(process.env.AGENT_ENV_APPROVALS_FILE?.trim() || join(home, 'approvals.json')),
+  reflectionsFile: resolve(process.env.AGENT_ENV_REFLECTIONS_FILE?.trim() || join(home, 'reflections.json')),
+  evalsFile: resolve(process.env.AGENT_ENV_EVALS_FILE?.trim() || join(home, 'evals.json')),
+  runsFile: resolve(process.env.AGENT_ENV_RUNS_FILE?.trim() || join(home, 'runs.json')),
+  pagesDeploymentsFile: resolve(process.env.AGENT_ENV_PAGES_FILE?.trim() || join(home, 'cloudflare-pages.json')),
+  databasesDir: resolve(process.env.AGENT_ENV_DATABASES_DIR?.trim() || join(home, 'databases')),
+  mcpBridgeFile: resolve(process.env.AGENT_ENV_MCP_BRIDGE_FILE?.trim() || join(home, 'mcp-bridge.json')),
+  automationsFile: resolve(process.env.AGENT_ENV_AUTOMATIONS_FILE?.trim() || join(home, 'automations.json')),
+  inferenceProvidersFile: resolve(process.env.AGENT_ENV_INFERENCE_FILE?.trim() || join(home, 'inference-providers.json')),
+  inferenceTimeoutMs: intEnv('AGENT_ENV_INFERENCE_TIMEOUT_MS', 90_000),
+  ragIndexFile: resolve(process.env.AGENT_ENV_RAG_FILE?.trim() || join(home, 'rag-index.json')),
+  workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),
+  promptsFile: resolve(process.env.AGENT_ENV_PROMPTS_FILE?.trim() || join(home, 'prompts.json')),
+  orchestratorFile: resolve(process.env.AGENT_ENV_ORCHESTRATOR_FILE?.trim() || join(home, 'orchestrator.json')),
+  collaborationsFile: resolve(process.env.AGENT_ENV_COLLABORATIONS_FILE?.trim() || join(home, 'collaborations.json')),
+  interactionLogsFile: resolve(process.env.AGENT_ENV_INTERACTION_LOGS_FILE?.trim() || join(home, 'interaction-logs.json')),
+  dojoSchedulesFile: resolve(process.env.AGENT_ENV_DOJO_SCHEDULES_FILE?.trim() || join(home, 'dojo-schedules.json')),
+  goalsFile: resolve(process.env.AGENT_ENV_GOALS_FILE?.trim() || join(home, 'goals.json')),
+  artifactsDir: resolve(process.env.AGENT_ENV_ARTIFACTS_DIR?.trim() || join(home, 'artifacts')),
+  guardConfigFile: resolve(process.env.AGENT_ENV_GUARD_CONFIG_FILE?.trim() || join(home, 'context-guard.json')),
+  browserSessionTtlMs: intEnv('AGENT_ENV_BROWSER_SESSION_TTL_MS', 10 * 60_000),
+  maxBrowserSessions: intEnv('AGENT_ENV_MAX_BROWSER_SESSIONS', 4),
+  cloudflareApiBase: process.env.CLOUDFLARE_API_BASE?.trim() || 'https://api.cloudflare.com/client/v4',
+  cloudflareApiToken: process.env.CLOUDFLARE_API_TOKEN?.trim() || '',
+  cloudflareAccountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '',
+  cloudflareTimeoutMs: intEnv('AGENT_ENV_CLOUDFLARE_TIMEOUT_MS', 120_000),
+  shell: process.env.AGENT_ENV_SHELL?.trim() || (process.platform === 'win32' ? 'powershell.exe' : 'bash'),
+  commandTimeoutMs: intEnv('AGENT_ENV_COMMAND_TIMEOUT_MS', 30_000),
+  maxTimeoutMs: intEnv('AGENT_ENV_MAX_TIMEOUT_MS', 180_000),
+  maxOutputChars: intEnv('AGENT_ENV_MAX_OUTPUT_CHARS', 24_000),
+  allowUnsafeCommands: boolEnv('AGENT_ENV_ALLOW_UNSAFE_COMMANDS', false),
+  traceRetention: intEnv('AGENT_ENV_TRACE_RETENTION', 4000),
+  dockerBin: process.env.AGENT_ENV_DOCKER?.trim() || 'docker',
+  dockerTimeoutMs: intEnv('AGENT_ENV_DOCKER_TIMEOUT_MS', 45_000),
+  publicHost: process.env.AGENT_ENV_PUBLIC_HOST?.trim() || '127.0.0.1',
+  browserBin: process.env.AGENT_ENV_BROWSER?.trim() || '',
+  browserTimeoutMs: intEnv('AGENT_ENV_BROWSER_TIMEOUT_MS', 20_000),
+  requiredTools: listEnv('AGENT_ENV_REQUIRED_TOOLS', ['node', 'npm', 'git']),
+  fetchTimeoutMs: intEnv('AGENT_ENV_FETCH_TIMEOUT_MS', 15_000),
+  webMaxBytes: intEnv('AGENT_ENV_WEB_MAX_BYTES', 512_000),
+  sourceMaxSkills: intEnv('AGENT_ENV_SOURCE_MAX_SKILLS', 60),
+  sourceMaxFiles: intEnv('AGENT_ENV_SOURCE_MAX_FILES', 20),
+  githubApi: process.env.AGENT_ENV_GITHUB_API?.trim() || 'https://api.github.com',
+  githubRaw: process.env.AGENT_ENV_GITHUB_RAW?.trim() || 'https://raw.githubusercontent.com',
+  githubToken: process.env.GITHUB_TOKEN?.trim() || process.env.AGENT_ENV_GITHUB_TOKEN?.trim() || '',
+  skillsShApi: process.env.AGENT_ENV_SKILLS_SH_API?.trim() || 'https://skills.sh/api',
+  mcpRegistry: process.env.AGENT_ENV_MCP_REGISTRY?.trim() || 'https://registry.modelcontextprotocol.io',
+  uiHost: process.env.AGENT_ENV_UI_HOST?.trim() || '127.0.0.1',
+  uiPort: intEnv('AGENT_ENV_UI_PORT', 4319),
+  uiToken: process.env.AGENT_ENV_UI_TOKEN?.trim() || '',
+}
