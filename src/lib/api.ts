@@ -1,3 +1,5 @@
+import { getLocalTabInstanceId, notifyCrossTabMutationFromApi } from './agent-state-sync'
+
 export class ApiRequestError extends Error {
   readonly status: number
 
@@ -30,8 +32,10 @@ export async function apiRequest<T>(
     skipAuth?: boolean
   },
 ): Promise<T> {
+  const method = options?.method ?? 'GET'
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    'X-MCP-Tab-Id': getLocalTabInstanceId(),
   }
   if (options?.body !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -41,12 +45,13 @@ export async function apiRequest<T>(
   }
 
   const response = await fetch(path, {
-    method: options?.method ?? 'GET',
+    method,
     headers,
     ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
   })
 
   if (response.status === 204) {
+    notifyCrossTabMutationFromApi(method, path, options?.body, null)
     return undefined as T
   }
 
@@ -78,6 +83,7 @@ export async function apiRequest<T>(
     )
   }
 
+  notifyCrossTabMutationFromApi(method, path, options?.body, parsed)
   return parsed as T
 }
 

@@ -35,20 +35,23 @@ export function redactMessage<T>(value: T, extraSecrets: string[] = []): T {
     if (input === null || typeof input !== 'object') return input
     if (seen.has(input)) return '[Circular]'
     seen.add(input)
-
-    if (Array.isArray(input)) {
-      return input.map((item) => walkValue(item))
-    }
-
-    const out: Record<string, unknown> = {}
-    for (const [key, val] of Object.entries(input as Record<string, unknown>)) {
-      if (/^(apiKey|password|secretKey|passcode|tokenHash)$/i.test(key) && typeof val === 'string' && val.length > 0) {
-        out[key] = '[REDACTED]'
-      } else {
-        out[key] = walkValue(val)
+    try {
+      if (Array.isArray(input)) {
+        return input.map((item) => walkValue(item))
       }
+
+      const out: Record<string, unknown> = {}
+      for (const [key, val] of Object.entries(input as Record<string, unknown>)) {
+        if (/^(apiKey|password|secretKey|passcode|tokenHash)$/i.test(key) && typeof val === 'string' && val.length > 0) {
+          out[key] = '[REDACTED]'
+        } else {
+          out[key] = walkValue(val)
+        }
+      }
+      return out
+    } finally {
+      seen.delete(input)
     }
-    return out
   }
 
   return walkValue(value) as T

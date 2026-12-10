@@ -1,9 +1,27 @@
-import { CheckCircle2, FlaskConical, Play, Plus, RotateCcw, Shield, Trash2, UploadCloud, XCircle } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FlaskConical,
+  Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Shield,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  UploadCloud,
+  Wrench,
+  XCircle,
+} from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
+import { AgentBehaviorAuditPanel } from '../components/AgentBehaviorAuditPanel'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   ApprovalRequestRecord,
+  ComplianceAuditorReport,
+  ComplianceFinding,
   PolicyAction,
   PolicySimulationResponse,
   RiskLevel,
@@ -55,9 +73,16 @@ const DEFAULT_SCENARIOS: DraftScenarioItem[] = [
 ]
 
 export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewProps) {
-  const [viewMode, setViewMode] = useState<'live' | 'simulator'>('live')
+  const [viewMode, setViewMode] = useState<'live' | 'simulator' | 'compliance' | 'behavior_audit'>('live')
   const [rules, setRules] = useState<ToolPolicyRule[]>([])
   const [approvals, setApprovals] = useState<ApprovalRequestRecord[]>([])
+  const [complianceReport, setComplianceReport] = useState<ComplianceAuditorReport | null>(null)
+  const [complianceCategoryFilter, setComplianceCategoryFilter] = useState<
+    'all' | 'security_misconfiguration' | 'outdated_api_pattern' | 'remediated'
+  >('all')
+  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null)
+  const [scanningCompliance, setScanningCompliance] = useState(false)
+  const [remediatingId, setRemediatingId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'expired'>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [decisionNote, setDecisionNote] = useState('')
@@ -86,12 +111,19 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
 
   const loadData = useCallback(async () => {
     try {
-      const res = await apiRequest<{ rules?: ToolPolicyRule[]; approvals?: ApprovalRequestRecord[] } | null>('/api/policies')
+      const [res, compRes] = await Promise.all([
+        apiRequest<{ rules?: ToolPolicyRule[]; approvals?: ApprovalRequestRecord[] } | null>('/api/policies'),
+        apiRequest<ComplianceAuditorReport | null>('/api/dojo/compliance-auditor').catch(() => null),
+      ])
       if (!res || typeof res !== 'object' || !Array.isArray(res.rules) || !Array.isArray(res.approvals)) {
         throw new Error('Otrzymano niepełną odpowiedź z endpointu polityk bezpieczeństwa.')
       }
       setRules(res.rules)
       setApprovals(res.approvals)
+      if (compRes && Array.isArray(compRes.findings)) {
+        setComplianceReport(compRes)
+        setSelectedFindingId((prev) => prev ?? compRes.findings.find((f) => f.status === 'open')?.id ?? compRes.findings[0]?.id ?? null)
+      }
       setDraftRules((prev) => (prev.length === 0 || !draftDirty ? res.rules! : prev))
       setError(null)
       setSelectedId((prev) => prev ?? res.approvals?.[0]?.id ?? null)
@@ -320,13 +352,112 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
     }
   }
 
+  async function handleRunComplianceScan() {
+    setScanningCompliance(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const report = await apiRequest<ComplianceAuditorReport>('/api/dojo/compliance-auditor/scan', {
+        method: 'POST',
+        body: { trigger: 'manual_scan' },
+      })
+      setComplianceReport(report)
+      await loadData()
+      setFeedback(
+        `Zakończono skanowanie Auto-Compliance Auditor w Dojo: przeanalizowano ${report.scannedConfigsCount} konfiguracji, wykryto ${report.totalOpenCount} aktywnych naruszeń (wynik zgodności: ${report.complianceScorePct}%).`,
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić skanu Auto-Compliance Auditor.')
+    } finally {
+      setScanningCompliance(false)
+    }
+  }
+
+  async function handleRemediateFinding(finding: ComplianceFinding) {
+    setRemediatingId(finding.id)
+    setError(null)
+    setFeedback(null)
+    try {
+      const res = await apiRequest<{
+        remediatedFinding: ComplianceFinding
+        updatedPolicyRuleId: string | null
+        report: ComplianceAuditorReport
+      }>(`/api/dojo/compliance-auditor/findings/${encodeURIComponent(finding.id)}/remediate`, {
+        method: 'POST',
+        body: {},
+      })
+      setComplianceReport(res.report)
+      await loadData()
+      setFeedback(
+        `Naprawiono naruszenie "${finding.title}"${
+          res.updatedPolicyRuleId ? ` (zabezpieczono regułę ${res.updatedPolicyRuleId})` : ''
+        }. Aktualny wynik zgodności Dojo: ${res.report.complianceScorePct}%.`,
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się wykonać auto-remediacji.')
+    } finally {
+      setRemediatingId(null)
+    }
+  }
+
+  async function handleToggleComplianceDaemon(enabled: boolean) {
+    try {
+      const report = await apiRequest<ComplianceAuditorReport>('/api/dojo/compliance-auditor/config', {
+        method: 'PATCH',
+        body: { enabled },
+      })
+      setComplianceReport(report)
+      setFeedback(
+        enabled
+          ? 'Włączono cykliczny proces tła Auto-Compliance Auditor w środowisku Dojo.'
+          : 'Wstrzymano automatyczne skanowanie w tle Auto-Compliance Auditor.',
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zmienić konfiguracji procesu tła.')
+    }
+  }
+
+  const openFindingsByRuleId = useMemo(() => {
+    const map = new Map<string, ComplianceFinding[]>()
+    for (const f of complianceReport?.findings ?? []) {
+      if (f.status !== 'open' || !f.relatedPolicyRuleId) continue
+      const list = map.get(f.relatedPolicyRuleId) ?? []
+      list.push(f)
+      map.set(f.relatedPolicyRuleId, list)
+    }
+    return map
+  }, [complianceReport])
+
+  const filteredComplianceFindings = useMemo(() => {
+    const all = complianceReport?.findings ?? []
+    return all.filter((f) => {
+      if (complianceCategoryFilter === 'remediated') return f.status === 'remediated'
+      if (complianceCategoryFilter === 'security_misconfiguration') {
+        return f.status === 'open' && f.category === 'security_misconfiguration'
+      }
+      if (complianceCategoryFilter === 'outdated_api_pattern') {
+        return f.status === 'open' && f.category === 'outdated_api_pattern'
+      }
+      return true
+    })
+  }, [complianceReport, complianceCategoryFilter])
+
+  const selectedFinding = useMemo(() => {
+    return (
+      filteredComplianceFindings.find((f) => f.id === selectedFindingId) ??
+      filteredComplianceFindings[0] ??
+      null
+    )
+  }, [filteredComplianceFindings, selectedFindingId])
+
   const pendingCount = approvals.filter((a) => a.status === 'pending').length
+  const openComplianceCount = complianceReport?.totalOpenCount ?? 0
 
   return (
     <div className="space-y-6">
       {/* Mode Switch Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex p-1 rounded-lg bg-slate-200/70 dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+        <div className="inline-flex flex-wrap p-1 rounded-lg bg-slate-200/70 dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
           <button
             type="button"
             onClick={() => setViewMode('live')}
@@ -341,6 +472,18 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
           </button>
           <button
             type="button"
+            onClick={() => setViewMode('compliance')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              viewMode === 'compliance'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <ShieldAlert className={`w-3.5 h-3.5 ${openComplianceCount > 0 ? 'text-amber-500' : 'text-emerald-500'}`} />
+            Auto-Compliance Auditor Dojo ({openComplianceCount})
+          </button>
+          <button
+            type="button"
             onClick={() => setViewMode('simulator')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               viewMode === 'simulator'
@@ -350,6 +493,19 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
           >
             <FlaskConical className="w-3.5 h-3.5" />
             Symulator Reguł (What-If)
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('behavior_audit')}
+            data-testid="tab-behavior-audit"
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              viewMode === 'behavior_audit'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+            Agent Behavior Audit (Prompty i Uprawnienia)
           </button>
         </div>
 
@@ -413,7 +569,12 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
         </div>
       )}
 
-      {viewMode === 'simulator' ? (
+      {viewMode === 'behavior_audit' ? (
+        <AgentBehaviorAuditPanel
+          refreshSignal={refreshSignal}
+          onAuditUpdated={() => void loadData()}
+        />
+      ) : viewMode === 'simulator' ? (
         <div className="space-y-6">
           {/* Sandbox Notice Banner */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -826,8 +987,327 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             </div>
           )}
         </div>
+      ) : viewMode === 'compliance' ? (
+        <div className="space-y-6">
+          {/* Background Daemon Status & Score Header */}
+          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-amber-500" />
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Dojo Auto-Compliance Auditor — Proces Tła Audytu Konfiguracji Agentów i API
+                  </h2>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Ciągłe skanowanie aktywnych profili agentów, reguł polityk, strumieni Orkiestratora oraz szablonów Dojo pod kątem błędów bezpieczeństwa (np. Lethal Trifecta, brak blokad ścieżek) i przestarzałych wzorców API (np. <code className="font-mono">GoogleGenerativeAI</code> / <code className="font-mono">gemini-pro</code>).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleToggleComplianceDaemon(!(complianceReport?.config.enabled ?? true))}
+                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  Daemon tła: {complianceReport?.config.enabled ? `AKTYWNY (co ${complianceReport.config.intervalSeconds}s)` : 'WSTRZYMANY'}
+                </button>
+                <button
+                  type="button"
+                  disabled={scanningCompliance}
+                  onClick={() => void handleRunComplianceScan()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${scanningCompliance ? 'animate-spin' : ''}`} />
+                  {scanningCompliance ? 'Skanowanie Dojo…' : 'Wymuś skan konfiguracji teraz'}
+                </button>
+              </div>
+            </div>
+
+            {complianceReport && (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono tabular-nums">
+                <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                  <p className="text-slate-500 dark:text-slate-400">Wynik zgodności Dojo</p>
+                  <p
+                    className={`text-lg font-semibold mt-1 ${
+                      complianceReport.complianceScorePct >= 85
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : complianceReport.complianceScorePct >= 65
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-red-600 dark:text-red-400'
+                    }`}
+                  >
+                    {complianceReport.complianceScorePct}%
+                  </p>
+                </div>
+                <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                  <p className="text-slate-500 dark:text-slate-400">Błędy bezpieczeństwa</p>
+                  <p className="text-lg font-semibold mt-1 text-red-600 dark:text-red-400">
+                    {complianceReport.securityMisconfigCount}
+                  </p>
+                </div>
+                <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                  <p className="text-slate-500 dark:text-slate-400">Przestarzałe wzorce API</p>
+                  <p className="text-lg font-semibold mt-1 text-amber-600 dark:text-amber-400">
+                    {complianceReport.outdatedApiCount}
+                  </p>
+                </div>
+                <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                  <p className="text-slate-500 dark:text-slate-400">Zremediowane automatycznie</p>
+                  <p className="text-lg font-semibold mt-1 text-emerald-600 dark:text-emerald-400">
+                    {complianceReport.remediatedCount}
+                  </p>
+                </div>
+                <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                  <p className="text-slate-500 dark:text-slate-400">Przeskanowane obiekty</p>
+                  <p className="text-lg font-semibold mt-1 text-slate-900 dark:text-slate-100">
+                    {complianceReport.scannedConfigsCount} · cykli: {complianceReport.config.scansCompletedCount}
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Master-Detail Compliance Findings */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <section className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold">Wykryte niezgodności konfiguracji i przestarzałe wywołania API</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Wybierz pozycję, aby zobaczyć ślad dowodowy, powiązaną regułę polityki oraz wykonać 1-klikową auto-remediację
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      ['all', 'Wszystkie'],
+                      ['security_misconfiguration', 'Bezpieczeństwo'],
+                      ['outdated_api_pattern', 'Przestarzałe API'],
+                      ['remediated', 'Naprawione'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setComplianceCategoryFilter(key)}
+                      className={`px-2.5 py-1 text-xs rounded-md cursor-pointer ${
+                        complianceCategoryFilter === key
+                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 font-medium'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredComplianceFindings.length === 0 ? (
+                <div className="p-6 text-xs text-slate-500 dark:text-slate-400">
+                  Brak wpisów audytu zgodności dla wybranego filtra ({complianceCategoryFilter}).
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[480px] overflow-y-auto">
+                  {filteredComplianceFindings.map((finding) => (
+                    <button
+                      key={finding.id}
+                      type="button"
+                      onClick={() => setSelectedFindingId(finding.id)}
+                      className={`w-full px-5 py-3.5 text-left transition-colors cursor-pointer ${
+                        selectedFinding?.id === finding.id
+                          ? 'bg-amber-50/70 dark:bg-amber-950/30'
+                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`font-mono text-[11px] font-semibold uppercase ${
+                              finding.status === 'remediated'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : finding.severity === 'critical' || finding.severity === 'high'
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : 'text-amber-600 dark:text-amber-400'
+                            }`}
+                          >
+                            [{finding.status === 'remediated' ? 'REMEDIATED' : finding.severity}] {finding.code}
+                          </span>
+                          <span className="text-slate-400">·</span>
+                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            {finding.category === 'security_misconfiguration' ? 'Security Misconfig' : 'Outdated API Pattern'}
+                          </span>
+                        </div>
+                        {finding.relatedPolicyRuleId && (
+                          <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400">
+                            reguła: {finding.relatedPolicyRuleId}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-medium text-slate-900 dark:text-slate-100 mt-1">{finding.title}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        Źródło: {finding.sourceLabel}
+                        {finding.agentId ? ` · agent: ${finding.agentId}` : ''}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Finding Inspector & 1-Click Auto-Remediation */}
+            <section className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+              {!selectedFinding ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Wybierz znalezisko z listy po lewej stronie, aby przejrzeć dowód konfiguracji i uruchomić automatyczną naprawę.
+                </p>
+              ) : (
+                <>
+                  <div className="pb-3 border-b border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                      <span className="font-semibold text-amber-600 dark:text-amber-400">{selectedFinding.code}</span>
+                      <span className="text-slate-500 dark:text-slate-400">
+                        stan: <strong>{selectedFinding.status}</strong> · waga: <strong>{selectedFinding.severity}</strong>
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{selectedFinding.title}</h3>
+                  </div>
+
+                  <div className="space-y-2 text-xs">
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{selectedFinding.summary}</p>
+                    <p className="text-slate-500 dark:text-slate-400">
+                      Źródło konfiguracji: <strong className="text-slate-800 dark:text-slate-200">{selectedFinding.sourceLabel}</strong>
+                    </p>
+                    {selectedFinding.relatedPolicyRuleId && (
+                      <p className="text-slate-500 dark:text-slate-400">
+                        Podświetlona reguła w tabeli polityk:{' '}
+                        <code className="font-mono text-blue-600 dark:text-blue-400">{selectedFinding.relatedPolicyRuleId}</code>
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Dowód z konfiguracji / wzorzec kodu (Evidence Snippet):
+                    </p>
+                    <pre className="p-3 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all">
+                      {selectedFinding.evidenceSnippet}
+                    </pre>
+                  </div>
+
+                  <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs space-y-2">
+                    <p className="font-medium text-slate-800 dark:text-slate-200">
+                      Zalecana akcja naprawcza:
+                    </p>
+                    <p className="text-slate-600 dark:text-slate-400">{selectedFinding.remediationActionLabel}</p>
+                    {selectedFinding.remediationNote && (
+                      <p className="text-emerald-600 dark:text-emerald-400 font-mono text-[11px]">
+                        Potwierdzenie remediacji: {selectedFinding.remediationNote}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    {selectedFinding.status === 'open' ? (
+                      <button
+                        type="button"
+                        disabled={remediatingId === selectedFinding.id}
+                        onClick={() => void handleRemediateFinding(selectedFinding)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+                      >
+                        <Wrench className="w-3.5 h-3.5" />
+                        {remediatingId === selectedFinding.id
+                          ? 'Stosowanie remediacji…'
+                          : 'Napraw automatycznie i utwardź politykę'}
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="w-4 h-4" />
+                        Zremediowano ({selectedFinding.remediatedAt ? formatTimestamp(selectedFinding.remediatedAt) : 'ok'})
+                      </span>
+                    )}
+
+                    {selectedFinding.relatedPolicyRuleId && (
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('live')}
+                        className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Pokaż w tabeli reguł
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+        </div>
       ) : (
         <>
+          {/* Dojo Auto-Compliance Background Auditor Highlight Strip in Live Mode */}
+          {complianceReport && (
+            <section
+              className={`rounded-lg border p-4 flex flex-wrap items-center justify-between gap-4 text-xs ${
+                complianceReport.totalOpenCount > 0
+                  ? 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800/80'
+                  : 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/80'
+              }`}
+            >
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <ShieldAlert
+                  className={`w-5 h-5 shrink-0 mt-0.5 ${
+                    complianceReport.totalOpenCount > 0
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-emerald-600 dark:text-emerald-400'
+                  }`}
+                />
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      Dojo Auto-Compliance Auditor (Proces Tła: {complianceReport.config.enabled ? 'AKTYWNY' : 'WSTRZYMANY'})
+                    </span>
+                    <span className="text-slate-400">·</span>
+                    <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                      Wynik zgodności: <strong>{complianceReport.complianceScorePct}%</strong>
+                    </span>
+                    <span className="text-slate-400">·</span>
+                    <span className="font-mono tabular-nums text-red-700 dark:text-red-300">
+                      Błędy bezpieczeństwa: {complianceReport.securityMisconfigCount}
+                    </span>
+                    <span className="text-slate-400">·</span>
+                    <span className="font-mono tabular-nums text-amber-700 dark:text-amber-300">
+                      Przestarzałe wzorce API: {complianceReport.outdatedApiCount}
+                    </span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300">
+                    {complianceReport.totalOpenCount > 0
+                      ? `Wykryto ${complianceReport.totalOpenCount} aktywnych niezgodności w konfiguracjach agentów i wzorcach API. Powiązane reguły (${complianceReport.highlightedRuleIds.join(', ') || 'polityki'}) zostały podświetlone poniżej w tabeli reguł.`
+                      : 'Wszystkie aktywne konfiguracje agentów, reguły polityk i wzorce wywołań API są zgodne z aktualnym standardem bezpieczeństwa.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={scanningCompliance}
+                  onClick={() => void handleRunComplianceScan()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${scanningCompliance ? 'animate-spin' : ''}`} />
+                  Skanuj teraz
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('compliance')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-amber-600 hover:bg-amber-500 text-white cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Inspektor Zgodności ({complianceReport.totalOpenCount})
+                </button>
+              </div>
+            </section>
+          )}
+
           {/* Master-Detail Approvals Queue */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <section className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
@@ -979,7 +1459,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             </section>
           </div>
 
-          {/* Security Policies Table */}
+          {/* Security Policies Table with Auto-Compliance Highlighting */}
           <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -987,18 +1467,28 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 <div>
                   <h2 className="text-sm font-semibold">Aktywne reguły polityki wykonywania narzędzi</h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Niezależny strażnik wykonawczy egzekwuje poniższe reguły przed uruchomieniem każdego narzędzia przez model
+                    Niezależny strażnik wykonawczy egzekwuje poniższe reguły; wiersze podświetlone przez Auto-Compliance Auditor wskazują wykryte ryzyka konfiguracji lub przestarzałe wzorce API
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setViewMode('simulator')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FlaskConical className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                Przetestuj zmiany w symulatorze What-If
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('compliance')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  Raport Auto-Compliance ({openComplianceCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('simulator')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <FlaskConical className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  Przetestuj zmiany w symulatorze What-If
+                </button>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -1007,31 +1497,75 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-5 font-medium">Wzorzec narzędzi</th>
                     <th className="py-3 px-4 font-medium">Poziom ryzyka</th>
-                    <th className="py-3 px-4 font-medium">Opis reguły</th>
+                    <th className="py-3 px-4 font-medium">Opis reguły i alerty Auto-Compliance</th>
                     <th className="py-3 px-5 font-medium text-right">Tryb egzekwowania</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {rules.map((rule) => (
-                    <tr key={rule.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                      <td className="py-3 px-5 font-mono break-all max-w-xs">{rule.toolPattern}</td>
-                      <td className="py-3 px-4 font-mono">{rule.riskLevel}</td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{rule.description}</td>
-                      <td className="py-3 px-5 text-right">
-                        <select
-                          aria-label={`Tryb egzekwowania dla ${rule.id}`}
-                          value={rule.action}
-                          disabled={busyId === rule.id}
-                          onChange={(e) => handleRuleActionChange(rule, e.target.value as PolicyAction)}
-                          className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
-                        >
-                          <option value="allow">allow (bezpośrednio)</option>
-                          <option value="require_approval">require_approval (bramka zgody)</option>
-                          <option value="deny">deny (zablokuj)</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
+                  {rules.map((rule) => {
+                    const ruleFindings = openFindingsByRuleId.get(rule.id) ?? []
+                    const isHighlighted = ruleFindings.length > 0
+
+                    return (
+                      <tr
+                        key={rule.id}
+                        className={
+                          isHighlighted
+                            ? 'bg-amber-50/60 dark:bg-amber-950/20 border-l-4 border-l-amber-500'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/30'
+                        }
+                      >
+                        <td className="py-3 px-5 font-mono break-all max-w-xs align-top">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">{rule.toolPattern}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{rule.id}</div>
+                        </td>
+                        <td className="py-3 px-4 font-mono align-top">{rule.riskLevel}</td>
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300 align-top space-y-2">
+                          <p>{rule.description}</p>
+                          {ruleFindings.map((finding) => (
+                            <div
+                              key={finding.id}
+                              className="p-2.5 rounded-md bg-white/90 dark:bg-[#0B0F17] border border-amber-300 dark:border-amber-800/80 flex flex-wrap items-center justify-between gap-2"
+                            >
+                              <div className="space-y-0.5 min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-amber-700 dark:text-amber-300">
+                                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    [{finding.code}] {finding.title}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                                  {finding.summary} ({finding.sourceLabel})
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={remediatingId === finding.id}
+                                onClick={() => void handleRemediateFinding(finding)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 shrink-0 cursor-pointer"
+                              >
+                                <Wrench className="w-3 h-3" />
+                                {remediatingId === finding.id ? 'Naprawianie…' : 'Auto-remediacja'}
+                              </button>
+                            </div>
+                          ))}
+                        </td>
+                        <td className="py-3 px-5 text-right align-top">
+                          <select
+                            aria-label={`Tryb egzekwowania dla ${rule.id}`}
+                            value={rule.action}
+                            disabled={busyId === rule.id}
+                            onChange={(e) => handleRuleActionChange(rule, e.target.value as PolicyAction)}
+                            className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                          >
+                            <option value="allow">allow (bezpośrednio)</option>
+                            <option value="require_approval">require_approval (bramka zgody)</option>
+                            <option value="deny">deny (zablokuj)</option>
+                          </select>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1041,4 +1575,5 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
     </div>
   )
 }
+
 

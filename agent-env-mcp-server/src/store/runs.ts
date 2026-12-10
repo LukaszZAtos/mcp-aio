@@ -61,6 +61,9 @@ export interface AgentRunRecord {
   prompt: string
   skillSlug: string | null
   skillVersion: string | null
+  personaSlug?: string | null
+  personaName?: string | null
+  injectedPersonaPrompt?: string | null
   evalSuiteId: string | null
   providerId: string | null
   model: string | null
@@ -141,6 +144,9 @@ export class RunStore {
     prompt: string
     skillSlug?: string | null
     skillVersion?: string | null
+    personaSlug?: string | null
+    personaName?: string | null
+    injectedPersonaPrompt?: string | null
     evalSuiteId?: string | null
     providerId?: string | null
     model?: string | null
@@ -165,6 +171,9 @@ export class RunStore {
         prompt: redactText(input.prompt.trim()),
         skillSlug: input.skillSlug?.trim() || null,
         skillVersion: input.skillVersion?.trim() || null,
+        personaSlug: input.personaSlug?.trim() || null,
+        personaName: input.personaName?.trim() || null,
+        injectedPersonaPrompt: input.injectedPersonaPrompt ? redactText(input.injectedPersonaPrompt.trim()) : null,
         evalSuiteId: input.evalSuiteId?.trim() || null,
         providerId: input.providerId?.trim() || null,
         model: input.model?.trim() || null,

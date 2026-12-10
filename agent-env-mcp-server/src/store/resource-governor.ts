@@ -11,6 +11,7 @@ export type TaskPriorityTier = 'critical' | 'high' | 'normal' | 'low'
 
 export interface ResourceGovernorConfig {
   autoThrottleEnabled: boolean
+  autoScaleConcurrencyEnabled: boolean
   priorityBalancingEnabled: boolean
   minConcurrencyFloor: number
   maxConcurrencyCeiling: number
@@ -21,6 +22,8 @@ export interface ResourceGovernorConfig {
   maxAcceptableErrorRatePct: number
   cpuLoadThresholdPct: number
   memoryThresholdPct: number
+  minAvailableMemoryMb: number
+  maxParallelTokenBudget: number
   updatedAt: string
 }
 
@@ -61,9 +64,16 @@ export interface ResourceGovernorTelemetry {
     cpuCores: number
     memoryUsedMb: number
     memoryTotalMb: number
+    memoryAvailableMb: number
     memoryUtilizationPct: number
     activeRunsCount: number
+    queuedRunsCount: number
     activeBatchesCount: number
+    activeTokenBudgetCommitted: number
+    activeTokensConsumed: number
+    tokenBudgetUtilizationPct: number
+    oomPreventionActive: boolean
+    tokenBudgetThrottled: boolean
     historicalRunsAnalyzed: number
     historicalP95LatencyMs: number
     historicalAvgLatencyMs: number
@@ -83,6 +93,7 @@ interface ResourceGovernorStateFile {
 
 const DEFAULT_CONFIG: ResourceGovernorConfig = {
   autoThrottleEnabled: true,
+  autoScaleConcurrencyEnabled: true,
   priorityBalancingEnabled: true,
   minConcurrencyFloor: 1,
   maxConcurrencyCeiling: 4,
@@ -93,6 +104,8 @@ const DEFAULT_CONFIG: ResourceGovernorConfig = {
   maxAcceptableErrorRatePct: 20,
   cpuLoadThresholdPct: 75,
   memoryThresholdPct: 82,
+  minAvailableMemoryMb: 256,
+  maxParallelTokenBudget: 96_000,
   updatedAt: new Date(0).toISOString(),
 }
 
@@ -141,11 +154,17 @@ export class GlobalResourceGovernor {
       try {
         const parsed = JSON.parse(raw) as Partial<ResourceGovernorStateFile>
         if (parsed.config && typeof parsed.config.maxConcurrencyCeiling === 'number') {
+          const syncedAutoScale =
+            parsed.config.autoScaleConcurrencyEnabled ??
+            parsed.config.autoThrottleEnabled ??
+            DEFAULT_CONFIG.autoScaleConcurrencyEnabled
           this.stateCache = {
             version: 1,
             config: {
               ...DEFAULT_CONFIG,
               ...parsed.config,
+              autoThrottleEnabled: syncedAutoScale,
+              autoScaleConcurrencyEnabled: syncedAutoScale,
             },
             lastEffectiveLimit: parsed.lastEffectiveLimit ?? parsed.config.maxConcurrencyCeiling,
             history: Array.isArray(parsed.history) ? parsed.history.slice(-30) : [],
@@ -198,8 +217,16 @@ export class GlobalResourceGovernor {
             ? Math.max(2, 100 - minSuccess)
             : state.config.maxAcceptableErrorRatePct
 
+      const resolvedAutoScale =
+        patch.autoScaleConcurrencyEnabled !== undefined
+          ? patch.autoScaleConcurrencyEnabled
+          : patch.autoThrottleEnabled !== undefined
+            ? patch.autoThrottleEnabled
+            : state.config.autoScaleConcurrencyEnabled ?? state.config.autoThrottleEnabled
+
       state.config = {
-        autoThrottleEnabled: patch.autoThrottleEnabled ?? state.config.autoThrottleEnabled,
+        autoThrottleEnabled: resolvedAutoScale,
+        autoScaleConcurrencyEnabled: resolvedAutoScale,
         priorityBalancingEnabled: patch.priorityBalancingEnabled ?? state.config.priorityBalancingEnabled ?? true,
         minConcurrencyFloor: minFloor,
         maxConcurrencyCeiling: maxCeil,
@@ -210,6 +237,14 @@ export class GlobalResourceGovernor {
         maxAcceptableErrorRatePct: maxErr,
         cpuLoadThresholdPct: Math.max(20, Math.min(patch.cpuLoadThresholdPct ?? state.config.cpuLoadThresholdPct, 98)),
         memoryThresholdPct: Math.max(30, Math.min(patch.memoryThresholdPct ?? state.config.memoryThresholdPct, 98)),
+        minAvailableMemoryMb: Math.max(
+          64,
+          Math.min(patch.minAvailableMemoryMb ?? state.config.minAvailableMemoryMb ?? 256, 4096),
+        ),
+        maxParallelTokenBudget: Math.max(
+          10_000,
+          Math.min(patch.maxParallelTokenBudget ?? state.config.maxParallelTokenBudget ?? 96_000, 1_000_000),
+        ),
         updatedAt: new Date().toISOString(),
       }
       await this.saveState(state)
@@ -224,6 +259,8 @@ export class GlobalResourceGovernor {
     simulatedLoadOverride?: {
       cpuLoadPct?: number
       memoryUtilizationPct?: number
+      memoryAvailableMb?: number
+      activeTokenBudgetCommitted?: number
       historicalP95LatencyMs?: number
       historicalErrorRatePct?: number
       historicalSuccessRatePct?: number
@@ -242,6 +279,10 @@ export class GlobalResourceGovernor {
     const sysMemPct = Math.round(((totalMemMb - freeMemMb) / totalMemMb) * 100)
     const procEnvelopePct = Math.min(95, Math.round((procRssMb / Math.min(totalMemMb, 4096)) * 100))
     const rawMemPct = Math.max(10, Math.min(98, Math.round(procEnvelopePct * 0.65 + sysMemPct * 0.35)))
+    const rawAvailableMemMb = Math.max(
+      32,
+      Math.max(freeMemMb, Math.round(totalMemMb * ((100 - rawMemPct) / 100))),
+    )
 
     // 2. Sample historical Dojo runs and tool execution traces
     const [recentRuns, traceAnalysis] = await Promise.all([
@@ -249,9 +290,17 @@ export class GlobalResourceGovernor {
       tracesStore.analyze({ limit: 400 }),
     ])
 
-    const activeRunsCount = recentRuns.filter(
-      (r) => r.status === 'running' || r.status === 'queued' || r.status === 'awaiting_approval',
-    ).length
+    const runningOrWaitingRuns = recentRuns.filter(
+      (r) => r.status === 'running' || r.status === 'awaiting_approval',
+    )
+    const queuedRunsCount = recentRuns.filter((r) => r.status === 'queued').length
+    const activeRunsCount = runningOrWaitingRuns.length + queuedRunsCount
+
+    const rawActiveTokenBudgetCommitted = runningOrWaitingRuns.reduce(
+      (sum, r) => sum + Math.max(1000, r.maxTokenBudget || 24_000),
+      0,
+    )
+    const activeTokensConsumed = runningOrWaitingRuns.reduce((sum, r) => sum + (r.tokensUsed || 0), 0)
 
     const finishedRuns = recentRuns.filter(
       (r) => r.status === 'succeeded' || r.status === 'failed' || r.status === 'timed_out',
@@ -266,6 +315,20 @@ export class GlobalResourceGovernor {
 
     const cpuLoadPct = simulatedLoadOverride?.cpuLoadPct ?? rawCpuPct
     const memoryUtilizationPct = simulatedLoadOverride?.memoryUtilizationPct ?? rawMemPct
+    const memoryAvailableMb =
+      simulatedLoadOverride?.memoryAvailableMb !== undefined
+        ? simulatedLoadOverride.memoryAvailableMb
+        : simulatedLoadOverride?.memoryUtilizationPct !== undefined
+          ? Math.max(16, Math.round(totalMemMb * ((100 - simulatedLoadOverride.memoryUtilizationPct) / 100)))
+          : rawAvailableMemMb
+
+    const activeTokenBudgetCommitted =
+      simulatedLoadOverride?.activeTokenBudgetCommitted ?? rawActiveTokenBudgetCommitted
+    const tokenBudgetUtilizationPct = Math.min(
+      100,
+      Math.round((activeTokenBudgetCommitted / Math.max(1, cfg.maxParallelTokenBudget)) * 100),
+    )
+
     const historicalP95LatencyMs =
       simulatedLoadOverride?.historicalP95LatencyMs ?? Math.round(traceAnalysis.totals.p95Ms || 0)
     const historicalAvgLatencyMs = Math.round(traceAnalysis.totals.averageMs || 0)
@@ -282,9 +345,15 @@ export class GlobalResourceGovernor {
         ? simulatedLoadOverride.historicalSuccessRatePct
         : Math.max(0, 100 - historicalErrorRatePct)
 
-    // 3. Compute pressure level and recommended concurrency
+    // 3. Compute pressure level, OOM guard, token budget headroom, and recommended concurrency
     let penaltySteps = 0
     const reasons: string[] = []
+
+    const oomPreventionActive =
+      memoryAvailableMb <= cfg.minAvailableMemoryMb ||
+      memoryUtilizationPct >= Math.max(cfg.memoryThresholdPct, 90)
+
+    const tokenBudgetThrottled = activeTokenBudgetCommitted >= Math.round(cfg.maxParallelTokenBudget * 0.85)
 
     if (cpuLoadPct >= cfg.cpuLoadThresholdPct) {
       penaltySteps += cpuLoadPct >= 90 ? 2 : 1
@@ -293,6 +362,18 @@ export class GlobalResourceGovernor {
     if (memoryUtilizationPct >= cfg.memoryThresholdPct) {
       penaltySteps += memoryUtilizationPct >= 92 ? 2 : 1
       reasons.push(`pamięć RAM ${memoryUtilizationPct}% (próg ${cfg.memoryThresholdPct}%)`)
+    }
+    if (memoryAvailableMb <= cfg.minAvailableMemoryMb) {
+      penaltySteps += memoryAvailableMb <= Math.round(cfg.minAvailableMemoryMb * 0.65) ? 3 : 2
+      reasons.push(
+        `ochrona OOM: dostępna pamięć RAM ${memoryAvailableMb} MB (minimum ${cfg.minAvailableMemoryMb} MB)`,
+      )
+    }
+    if (tokenBudgetThrottled) {
+      penaltySteps += activeTokenBudgetCommitted >= cfg.maxParallelTokenBudget ? 2 : 1
+      reasons.push(
+        `budżet tokenów w locie ${activeTokenBudgetCommitted.toLocaleString('pl-PL')} / ${cfg.maxParallelTokenBudget.toLocaleString('pl-PL')} tok (${tokenBudgetUtilizationPct}%)`,
+      )
     }
     if (historicalP95LatencyMs > cfg.targetP95LatencyMs) {
       penaltySteps += historicalP95LatencyMs > cfg.targetP95LatencyMs * 1.8 ? 2 : 1
@@ -316,23 +397,42 @@ export class GlobalResourceGovernor {
     }
 
     const pressureLevel: ResourcePressureLevel =
-      penaltySteps >= 4
+      penaltySteps >= 4 || (oomPreventionActive && memoryAvailableMb <= Math.round(cfg.minAvailableMemoryMb * 0.65))
         ? 'critical'
-        : penaltySteps >= 2
+        : penaltySteps >= 2 || oomPreventionActive
           ? 'high'
           : penaltySteps === 1
             ? 'elevated'
             : 'nominal'
 
-    const recommendedConcurrency = Math.max(
+    const memorySlotCap = oomPreventionActive
+      ? cfg.minConcurrencyFloor
+      : memoryUtilizationPct >= cfg.memoryThresholdPct
+        ? Math.max(cfg.minConcurrencyFloor, cfg.maxConcurrencyCeiling - 1)
+        : cfg.maxConcurrencyCeiling
+
+    const tokenSlotCap =
+      activeTokenBudgetCommitted >= cfg.maxParallelTokenBudget
+        ? cfg.minConcurrencyFloor
+        : tokenBudgetThrottled
+          ? Math.max(cfg.minConcurrencyFloor, cfg.maxConcurrencyCeiling - 1)
+          : cfg.maxConcurrencyCeiling
+
+    const penaltyBasedConcurrency = Math.max(
       cfg.minConcurrencyFloor,
       Math.min(cfg.maxConcurrencyCeiling, cfg.maxConcurrencyCeiling - penaltySteps),
     )
 
+    const recommendedConcurrency = Math.max(
+      cfg.minConcurrencyFloor,
+      Math.min(penaltyBasedConcurrency, memorySlotCap, tokenSlotCap),
+    )
+
+    const autoScaleActive = cfg.autoScaleConcurrencyEnabled && cfg.autoThrottleEnabled
     const effectiveConcurrencyLimit =
       cfg.manualOverrideLimit !== null
         ? cfg.manualOverrideLimit
-        : cfg.autoThrottleEnabled
+        : autoScaleActive
           ? recommendedConcurrency
           : cfg.maxConcurrencyCeiling
 
@@ -418,11 +518,11 @@ export class GlobalResourceGovernor {
     const adaptationReason =
       cfg.manualOverrideLimit !== null
         ? `Ręczna blokada operatora: współbieżność ustawiona na ×${cfg.manualOverrideLimit} (rekomendacja silnika: ×${recommendedConcurrency}).`
-        : !cfg.autoThrottleEnabled
-          ? `Automatyczny throttling wyłączony — używany pełny pułap ×${cfg.maxConcurrencyCeiling}.`
+        : !autoScaleActive
+          ? `Automatyczny throttling (Auto-Scale Concurrency) wyłączony — używany pełny pułap ×${cfg.maxConcurrencyCeiling}.`
           : reasons.length > 0
-            ? `System Load Balancer: redukcja do ×${effectiveConcurrencyLimit} (critical ×${criticalLimit}, normal ×${normalLimit}, low ×${lowLimit}) — wykryto ${reasons.join(', ')}.`
-            : `Obciążenie w normie (CPU ${cpuLoadPct}%, p95 ${historicalP95LatencyMs} ms, skuteczność ${historicalSuccessRatePct}%) — pełna przepustowość ×${effectiveConcurrencyLimit}.`
+            ? `System Load Balancer / Auto-Scale Concurrency: redukcja do ×${effectiveConcurrencyLimit} (critical ×${criticalLimit}, normal ×${normalLimit}, low ×${lowLimit}) — wykryto ${reasons.join(', ')}.`
+            : `Obciążenie w normie (CPU ${cpuLoadPct}%, wolny RAM ${memoryAvailableMb} MB, budżet tokenów ${tokenBudgetUtilizationPct}%, p95 ${historicalP95LatencyMs} ms, skuteczność ${historicalSuccessRatePct}%) — pełna przepustowość ×${effectiveConcurrencyLimit}.`
 
     const now = new Date().toISOString()
     if (state.lastEffectiveLimit !== effectiveConcurrencyLimit) {
@@ -457,9 +557,16 @@ export class GlobalResourceGovernor {
         cpuCores: coreCount,
         memoryUsedMb: procRssMb,
         memoryTotalMb: totalMemMb,
+        memoryAvailableMb,
         memoryUtilizationPct,
         activeRunsCount,
+        queuedRunsCount,
         activeBatchesCount,
+        activeTokenBudgetCommitted,
+        activeTokensConsumed,
+        tokenBudgetUtilizationPct,
+        oomPreventionActive,
+        tokenBudgetThrottled,
         historicalRunsAnalyzed: finishedRuns.length,
         historicalP95LatencyMs,
         historicalAvgLatencyMs,

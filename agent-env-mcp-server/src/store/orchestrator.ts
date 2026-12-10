@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
@@ -153,6 +153,73 @@ export interface PathOverlapConflict {
   patternB: string
 }
 
+export type TaskPlanReviewStatus = 'pending_review' | 'approved' | 'changes_requested' | 'rejected'
+
+export type DojoPlanConflictKind =
+  | 'path_lease_collision'
+  | 'concurrent_peer_plan_collision'
+  | 'unverified_contract_dependency'
+  | 'missing_tool_group'
+
+export interface TaskPlanProposedStep {
+  stepNumber: number
+  action: string
+  toolName: string
+  targetPath: string | null
+  expectedOutcome: string
+}
+
+export interface DojoPlanConflictFinding {
+  id: string
+  kind: DojoPlanConflictKind
+  severity: 'warning' | 'blocking'
+  targetPathOrResource: string
+  conflictingAgentId: string | null
+  conflictingWorkstreamId: string | null
+  description: string
+  remediationHint: string
+}
+
+export interface TaskPlanPeerSignOff {
+  id: string
+  reviewerAgentId: string
+  reviewerAgentName: string
+  reviewerRole: string
+  decision: 'approved' | 'changes_requested' | 'rejected'
+  logicQualityRatingPct: number
+  comments: string
+  suggestedPathAdjustments: string[]
+  signatureSha256: string
+  signedAt: string
+}
+
+export interface OrchestratorTaskPlanReview {
+  id: string
+  projectId: string
+  workstreamId: string
+  authorAgentId: string
+  authorAgentName: string
+  authorRole: string
+  planTitle: string
+  planSummary: string
+  proposedSteps: TaskPlanProposedStep[]
+  targetPaths: string[]
+  requiredToolGroups: string[]
+  pinnedSkillSlugs: string[]
+  requiredApprovalsCount: number
+  assignedReviewerAgentIds: string[]
+  status: TaskPlanReviewStatus
+  planSha256: string
+  approvalReceiptSha256: string | null
+  logicQualityScorePct: number
+  conflictSeverity: 'none' | 'warning' | 'blocking'
+  detectedConflicts: DojoPlanConflictFinding[]
+  signOffs: TaskPlanPeerSignOff[]
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+
 export interface OrchestrationProject {
   id: string
   name: string
@@ -160,12 +227,14 @@ export interface OrchestrationProject {
   repoRoot: string
   status: ProjectMissionStatus
   autoEnforceLeases: boolean
+  requirePeerReviewSignOff: boolean
   resourceBudget: ProjectResourceBudget
   workstreams: AgentWorkstream[]
   contracts: SharedContract[]
   messages: OrchestratorMessage[]
   leaseViolations: LeaseCollisionEvent[]
   governorEvents: ResourceGovernorEvent[]
+  peerReviews: OrchestratorTaskPlanReview[]
   createdBy: string
   createdAt: string
   updatedAt: string
@@ -359,6 +428,7 @@ function normalizeProject(raw: Partial<OrchestrationProject>): OrchestrationProj
     repoRoot: raw.repoRoot || '.',
     status: raw.status ?? 'active',
     autoEnforceLeases: raw.autoEnforceLeases ?? true,
+    requirePeerReviewSignOff: Boolean(raw.requirePeerReviewSignOff),
     resourceBudget: {
       ...DEFAULT_RESOURCE_BUDGET,
       ...(raw.resourceBudget ?? {}),
@@ -368,6 +438,7 @@ function normalizeProject(raw: Partial<OrchestrationProject>): OrchestrationProj
     messages: Array.isArray(raw.messages) ? raw.messages : [],
     leaseViolations: Array.isArray(raw.leaseViolations) ? raw.leaseViolations : [],
     governorEvents: Array.isArray(raw.governorEvents) ? raw.governorEvents : [],
+    peerReviews: Array.isArray(raw.peerReviews) ? raw.peerReviews : [],
     createdBy: raw.createdBy ?? 'operator',
     createdAt: raw.createdAt ?? now,
     updatedAt: raw.updatedAt ?? now,
@@ -740,6 +811,7 @@ export class OrchestratorStore {
     repoRoot?: string
     status?: ProjectMissionStatus
     autoEnforceLeases?: boolean
+    requirePeerReviewSignOff?: boolean
     resourceBudget?: Partial<ProjectResourceBudget>
     createdBy?: string
     workstreams?: Array<{
@@ -812,6 +884,7 @@ export class OrchestratorStore {
         repoRoot: input.repoRoot?.trim() || '.',
         status: input.status ?? 'active',
         autoEnforceLeases: input.autoEnforceLeases ?? true,
+        requirePeerReviewSignOff: input.requirePeerReviewSignOff ?? false,
         resourceBudget: {
           ...DEFAULT_RESOURCE_BUDGET,
           ...(input.resourceBudget ?? {}),
@@ -833,6 +906,7 @@ export class OrchestratorStore {
         ],
         leaseViolations: [],
         governorEvents: [],
+        peerReviews: [],
         createdBy: input.createdBy ?? 'operator',
         createdAt: now,
         updatedAt: now,
@@ -851,6 +925,7 @@ export class OrchestratorStore {
       goal?: string
       status?: ProjectMissionStatus
       autoEnforceLeases?: boolean
+      requirePeerReviewSignOff?: boolean
     },
   ): Promise<OrchestrationProjectView | null> {
     return withLock(this.lockDir, 'orchestrator', async () => {
@@ -861,6 +936,9 @@ export class OrchestratorStore {
       if (patch.goal !== undefined && patch.goal.trim()) project.goal = patch.goal.trim()
       if (patch.status !== undefined) project.status = patch.status
       if (patch.autoEnforceLeases !== undefined) project.autoEnforceLeases = patch.autoEnforceLeases
+      if (patch.requirePeerReviewSignOff !== undefined) {
+        project.requirePeerReviewSignOff = patch.requirePeerReviewSignOff
+      }
       project.updatedAt = new Date().toISOString()
       await this.persist(projects)
       return this.toView(project)
@@ -1684,5 +1762,551 @@ export class OrchestratorStore {
       }
       return { project: this.toView(project), restoredCount }
     })
+  }
+
+  // ==========================================================================
+  // PEER REVIEW MODULE FOR TASK PLANS & PRE-EXECUTION DOJO CONFLICT DETECTOR
+  // ==========================================================================
+
+  private analyzeTaskPlanConflictsAndQuality(
+    project: OrchestrationProject,
+    ws: AgentWorkstream,
+    targetPaths: string[],
+    proposedSteps: TaskPlanProposedStep[],
+    requiredToolGroups: string[],
+    excludeReviewId?: string,
+  ): {
+    detectedConflicts: DojoPlanConflictFinding[]
+    conflictSeverity: 'none' | 'warning' | 'blocking'
+    logicQualityScorePct: number
+  } {
+    const conflicts: DojoPlanConflictFinding[] = []
+    const allProposedPaths = Array.from(
+      new Set([
+        ...targetPaths,
+        ...proposedSteps
+          .map((s) => (s.targetPath ? normalizeRepoPath(s.targetPath) : ''))
+          .filter((p) => p && p !== '.'),
+      ]),
+    )
+
+    // 1. Check against active peer workstream ownedPaths (path lease collisions)
+    for (const peer of project.workstreams) {
+      if (peer.id === ws.id || peer.status === 'done') continue
+      for (const propPath of allProposedPaths) {
+        for (const peerPat of peer.ownedPaths) {
+          if (patternsOverlap(propPath, peerPat)) {
+            conflicts.push({
+              id: `cnf_${randomBytes(3).toString('hex')}`,
+              kind: 'path_lease_collision',
+              severity: 'blocking',
+              targetPathOrResource: propPath,
+              conflictingAgentId: peer.agentId,
+              conflictingWorkstreamId: peer.id,
+              description: `Planowana ścieżka "${propPath}" koliduje z wyłączną blokadą zapisu (ownedPaths: "${peerPat}") należącą do agenta "${peer.agentName}" (${peer.agentId}).`,
+              remediationHint: `Usuń "${propPath}" z targetPaths planu lub poproś agenta "${peer.agentId}" o przekazanie ścieżki podczas Peer Review.`,
+            })
+          }
+        }
+      }
+    }
+
+    // 2. Check against other active peer review task plans in the project
+    for (const otherReview of project.peerReviews ?? []) {
+      if (otherReview.id === excludeReviewId || otherReview.workstreamId === ws.id) continue
+      if (otherReview.status === 'rejected') continue
+      for (const propPath of allProposedPaths) {
+        for (const otherPath of otherReview.targetPaths) {
+          if (patternsOverlap(propPath, otherPath)) {
+            conflicts.push({
+              id: `cnf_${randomBytes(3).toString('hex')}`,
+              kind: 'concurrent_peer_plan_collision',
+              severity: 'blocking',
+              targetPathOrResource: propPath,
+              conflictingAgentId: otherReview.authorAgentId,
+              conflictingWorkstreamId: otherReview.workstreamId,
+              description: `Równoległy plan zadań "${otherReview.planTitle}" (autor: ${otherReview.authorAgentId}) również zamierza modyfikować "${otherPath}" w Poligonie Dojo.`,
+              remediationHint: `Skonsoliduj zmiany w "${propPath}" w jednym workstreamie lub ustaw sekwencyjną zależność dependsOnWorkstreams.`,
+            })
+          }
+        }
+      }
+    }
+
+    // 3. Check upstream workstream contracts that are still draft / needs_change
+    for (const depRef of ws.dependsOnWorkstreams) {
+      const upstream = project.workstreams.find((w) => w.id === depRef || w.agentId === depRef)
+      if (!upstream) continue
+      const unverifiedContracts = project.contracts.filter(
+        (c) =>
+          c.ownerAgentId === upstream.agentId &&
+          (c.status === 'draft' || c.status === 'needs_change'),
+      )
+      for (const ctr of unverifiedContracts) {
+        conflicts.push({
+          id: `cnf_${randomBytes(3).toString('hex')}`,
+          kind: 'unverified_contract_dependency',
+          severity: 'warning',
+          targetPathOrResource: `contract:${ctr.name}`,
+          conflictingAgentId: upstream.agentId,
+          conflictingWorkstreamId: upstream.id,
+          description: `Workstream zależy od kontraktu "${ctr.name}" (${upstream.agentId}), który ma status "${ctr.status}".`,
+          remediationHint: `Poproś agenta "${upstream.agentId}" o weryfikację i zatwierdzenie kontraktu przed uruchomieniem w Dojo.`,
+        })
+      }
+    }
+
+    // 4. Check required tool groups vs workstream allowedToolGroups
+    const allowedSet = new Set(ws.allowedToolGroups)
+    for (const grp of requiredToolGroups) {
+      if (grp && !allowedSet.has(grp)) {
+        conflicts.push({
+          id: `cnf_${randomBytes(3).toString('hex')}`,
+          kind: 'missing_tool_group',
+          severity: 'warning',
+          targetPathOrResource: `toolGroup:${grp}`,
+          conflictingAgentId: null,
+          conflictingWorkstreamId: ws.id,
+          description: `Plan wymaga grupy narzędzi MCP "${grp}", która nie jest zamontowana w allowedToolGroups workstreamu.`,
+          remediationHint: `Dodaj grupę "${grp}" do allowedToolGroups workstreamu przy zatwierdzaniu Peer Review.`,
+        })
+      }
+    }
+
+    const blockingCount = conflicts.filter((c) => c.severity === 'blocking').length
+    const warningCount = conflicts.filter((c) => c.severity === 'warning').length
+    const conflictSeverity: 'none' | 'warning' | 'blocking' =
+      blockingCount > 0 ? 'blocking' : warningCount > 0 ? 'warning' : 'none'
+
+    // Base logic score from structured step completeness, expected outcomes, and conflict deductions
+    const stepsBonus = Math.min(20, proposedSteps.length * 5)
+    const outcomeBonus = proposedSteps.every((s) => s.expectedOutcome.trim().length >= 5) ? 10 : 4
+    const rawScore = 72 + stepsBonus + outcomeBonus - blockingCount * 22 - warningCount * 7
+    const logicQualityScorePct = Math.max(20, Math.min(99, rawScore))
+
+    return {
+      detectedConflicts: conflicts,
+      conflictSeverity,
+      logicQualityScorePct,
+    }
+  }
+
+  async listTaskPlanReviews(projectId: string): Promise<OrchestratorTaskPlanReview[]> {
+    const project = await this.getProject(projectId)
+    if (!project) return []
+    return project.peerReviews ?? []
+  }
+
+  async submitTaskPlanForPeerReview(
+    projectId: string,
+    input: {
+      workstreamId?: string
+      authorAgentId: string
+      authorAgentName?: string
+      authorRole?: string
+      planTitle: string
+      planSummary: string
+      proposedSteps: Array<{
+        stepNumber?: number
+        action: string
+        toolName?: string
+        targetPath?: string | null
+        expectedOutcome?: string
+      }>
+      targetPaths?: string[]
+      requiredToolGroups?: string[]
+      pinnedSkillSlugs?: string[]
+      requiredApprovalsCount?: number
+      assignedReviewerAgentIds?: string[]
+    },
+  ): Promise<{ review: OrchestratorTaskPlanReview; project: OrchestrationProjectView }> {
+    const cleanTitle = input.planTitle.trim()
+    const cleanSummary = input.planSummary.trim()
+    const cleanAuthorId = input.authorAgentId.trim()
+    if (!cleanTitle || !cleanSummary || !cleanAuthorId) {
+      throw new Error('Podaj autora planu (authorAgentId), tytuł (planTitle) oraz podsumowanie planu zadań.')
+    }
+    if (!Array.isArray(input.proposedSteps) || input.proposedSteps.length === 0) {
+      throw new Error('Plan zadań do Peer Review musi zawierać co najmniej jeden proponowany krok wykonawczy.')
+    }
+
+    return withLock(this.lockDir, 'orchestrator', async () => {
+      const projects = await this.load()
+      const project =
+        projects.find((p) => p.id === projectId) ?? projects.find((p) => p.status === 'active') ?? projects[0]
+      if (!project) {
+        throw new Error(`Nie znaleziono projektu "${projectId}".`)
+      }
+
+      const now = new Date().toISOString()
+      let ws = input.workstreamId
+        ? project.workstreams.find((w) => w.id === input.workstreamId)
+        : project.workstreams.find((w) => w.agentId === cleanAuthorId || w.agentName === cleanAuthorId)
+
+      if (!ws) {
+        ws = {
+          id: input.workstreamId || `ws_${randomBytes(4).toString('hex')}`,
+          agentId: cleanAuthorId,
+          agentName: input.authorAgentName?.trim() || cleanAuthorId,
+          role: input.authorRole?.trim() || 'Specjalista MCP',
+          goal: cleanTitle,
+          status: 'idle',
+          priority: 'normal',
+          isCollaborativeWorkflow: true,
+          governorAction: 'none',
+          governorNote: null,
+          ownedPaths: sanitizePathsList(input.targetPaths),
+          readOnlyPaths: [],
+          dependsOnWorkstreams: [],
+          skillSlug: input.pinnedSkillSlugs?.[0] ?? null,
+          allowedToolGroups:
+            input.requiredToolGroups && input.requiredToolGroups.length > 0
+              ? input.requiredToolGroups
+              : ['environment', 'files', 'memory', 'skills', 'orchestrator', 'sandbox'],
+          boundSessionId: null,
+          lastRunId: null,
+          progressNote: 'Oczekuje na Peer Review planu zadań.',
+          deliverables: [],
+          updatedAt: now,
+        }
+        project.workstreams.push(ws)
+      }
+
+      const normalizedSteps: TaskPlanProposedStep[] = input.proposedSteps.map((s, idx) => ({
+        stepNumber: s.stepNumber ?? idx + 1,
+        action: s.action.trim(),
+        toolName: s.toolName?.trim() || 'fs_edit',
+        targetPath: s.targetPath ? normalizeRepoPath(s.targetPath) : null,
+        expectedOutcome: s.expectedOutcome?.trim() || 'Zweryfikowany krok bez regresji w Dojo',
+      }))
+
+      const targetPaths = sanitizePathsList(
+        input.targetPaths && input.targetPaths.length > 0
+          ? input.targetPaths
+          : normalizedSteps.map((s) => s.targetPath ?? '').filter(Boolean),
+      )
+      const requiredToolGroups = Array.from(
+        new Set((input.requiredToolGroups ?? ws.allowedToolGroups).map((g) => g.trim()).filter(Boolean)),
+      )
+      const pinnedSkillSlugs = Array.from(
+        new Set((input.pinnedSkillSlugs ?? (ws.skillSlug ? [ws.skillSlug] : [])).map((s) => s.trim()).filter(Boolean)),
+      )
+
+      const defaultReviewers = project.workstreams
+        .filter((peer) => peer.id !== ws!.id && peer.agentId.toLowerCase() !== cleanAuthorId.toLowerCase())
+        .map((peer) => peer.agentId)
+      const assignedReviewerAgentIds =
+        input.assignedReviewerAgentIds && input.assignedReviewerAgentIds.length > 0
+          ? Array.from(new Set(input.assignedReviewerAgentIds.map((r) => r.trim()).filter(Boolean)))
+          : defaultReviewers.length > 0
+            ? defaultReviewers
+            : ['auditor-gamma', 'architect-alpha'].filter((id) => id !== cleanAuthorId)
+
+      const existingIdx = project.peerReviews.findIndex((r) => r.workstreamId === ws!.id)
+      const existingReview = existingIdx >= 0 ? project.peerReviews[existingIdx] : undefined
+
+      const { detectedConflicts, conflictSeverity, logicQualityScorePct } =
+        this.analyzeTaskPlanConflictsAndQuality(
+          project,
+          ws,
+          targetPaths,
+          normalizedSteps,
+          requiredToolGroups,
+          existingReview?.id,
+        )
+
+      const planSha256 = createHash('sha256')
+        .update(
+          JSON.stringify({
+            projectId: project.id,
+            workstreamId: ws.id,
+            authorAgentId: cleanAuthorId,
+            planTitle: cleanTitle,
+            planSummary: cleanSummary,
+            proposedSteps: normalizedSteps,
+            targetPaths,
+          }),
+        )
+        .digest('hex')
+
+      const review: OrchestratorTaskPlanReview = {
+        id: existingReview?.id ?? `prv_${randomBytes(4).toString('hex')}`,
+        projectId: project.id,
+        workstreamId: ws.id,
+        authorAgentId: cleanAuthorId,
+        authorAgentName: input.authorAgentName?.trim() || ws.agentName,
+        authorRole: input.authorRole?.trim() || ws.role,
+        planTitle: cleanTitle,
+        planSummary: cleanSummary,
+        proposedSteps: normalizedSteps,
+        targetPaths,
+        requiredToolGroups,
+        pinnedSkillSlugs,
+        requiredApprovalsCount: Math.max(1, Math.min(5, input.requiredApprovalsCount ?? 1)),
+        assignedReviewerAgentIds,
+        status: 'pending_review',
+        planSha256,
+        approvalReceiptSha256: null,
+        logicQualityScorePct,
+        conflictSeverity,
+        detectedConflicts,
+        signOffs: [],
+        version: existingReview ? existingReview.version + 1 : 1,
+        createdAt: existingReview?.createdAt ?? now,
+        updatedAt: now,
+      }
+
+      if (existingIdx >= 0) {
+        project.peerReviews[existingIdx] = review
+      } else {
+        project.peerReviews.unshift(review)
+      }
+
+      ws.progressNote = `Plan zadań "${cleanTitle}" v${review.version} oczekuje na Peer Review (${assignedReviewerAgentIds.join(', ')}).`
+      ws.updatedAt = now
+
+      project.messages.unshift({
+        id: `msg_${randomBytes(4).toString('hex')}`,
+        ts: now,
+        fromAgent: cleanAuthorId,
+        toAgent: assignedReviewerAgentIds.join(', ') || 'all',
+        kind: 'handoff',
+        content: `[PEER REVIEW WYMAGANY] Agent ${cleanAuthorId} zgłosił plan zadań "${cleanTitle}" (v${review.version}, kroki: ${normalizedSteps.length}, ocena logiki: ${logicQualityScorePct}%, konflikty: ${detectedConflicts.length}).`,
+        relatedPaths: targetPaths,
+        resolved: false,
+        resolvedNote: null,
+      })
+
+      project.updatedAt = now
+      await this.persist(projects)
+      return { review, project: this.toView(project) }
+    })
+  }
+
+  async signOffTaskPlanReview(
+    projectId: string,
+    reviewId: string,
+    input: {
+      reviewerAgentId: string
+      reviewerAgentName?: string
+      reviewerRole?: string
+      decision: 'approved' | 'changes_requested' | 'rejected'
+      logicQualityRatingPct?: number
+      comments: string
+      suggestedPathAdjustments?: string[]
+      resolveBlockingPathConflicts?: boolean
+    },
+  ): Promise<{ review: OrchestratorTaskPlanReview; project: OrchestrationProjectView }> {
+    const cleanReviewer = input.reviewerAgentId.trim()
+    const cleanComments = input.comments.trim()
+    if (!cleanReviewer || !cleanComments) {
+      throw new Error('Podaj identyfikator recenzenta (reviewerAgentId) oraz komentarz weryfikacyjny (comments).')
+    }
+
+    return withLock(this.lockDir, 'orchestrator', async () => {
+      const projects = await this.load()
+      const project =
+        projects.find((p) => p.id === projectId) ?? projects.find((p) => p.status === 'active') ?? projects[0]
+      if (!project) {
+        throw new Error(`Nie znaleziono projektu "${projectId}".`)
+      }
+
+      const review = project.peerReviews.find((r) => r.id === reviewId || r.workstreamId === reviewId)
+      if (!review) {
+        throw new Error(`Nie znaleziono planu zadań Peer Review "${reviewId}".`)
+      }
+
+      if (cleanReviewer.toLowerCase() === review.authorAgentId.toLowerCase()) {
+        throw new Error(
+          `SELF_SIGNOFF_FORBIDDEN: Agent "${cleanReviewer}" nie może zatwierdzić własnego planu zadań — wymagany jest podpis innego agenta z zespołu (Peer Review).`,
+        )
+      }
+
+      const now = new Date().toISOString()
+      const ws = project.workstreams.find((w) => w.id === review.workstreamId)
+      const reviewerWs = project.workstreams.find(
+        (w) => w.agentId.toLowerCase() === cleanReviewer.toLowerCase(),
+      )
+
+      const suggestedPaths = sanitizePathsList(input.suggestedPathAdjustments)
+
+      // If reviewer approves with path adjustments or requests automatic conflict resolution, update targetPaths and re-run conflict detector
+      if (suggestedPaths.length > 0 && input.decision === 'approved') {
+        review.targetPaths = suggestedPaths
+        if (ws) {
+          ws.ownedPaths = suggestedPaths
+          ws.updatedAt = now
+        }
+      } else if (input.resolveBlockingPathConflicts && ws) {
+        // Remove paths that collide with peer ownedPaths from review.targetPaths & ws.ownedPaths and move to readOnlyPaths
+        const collidingPaths = new Set(
+          review.detectedConflicts
+            .filter((c) => c.severity === 'blocking')
+            .map((c) => c.targetPathOrResource),
+        )
+        if (collidingPaths.size > 0) {
+          review.targetPaths = review.targetPaths.filter((p) => !collidingPaths.has(p))
+          for (const step of review.proposedSteps) {
+            if (step.targetPath && collidingPaths.has(normalizeRepoPath(step.targetPath))) {
+              step.targetPath = null
+            }
+          }
+          ws.ownedPaths = ws.ownedPaths.filter((p) => !collidingPaths.has(p))
+          for (const colPath of collidingPaths) {
+            if (!ws.readOnlyPaths.includes(colPath)) ws.readOnlyPaths.push(colPath)
+          }
+          ws.updatedAt = now
+        }
+      }
+
+      if (ws) {
+        // Ensure any requiredToolGroups approved by peer review are mounted on the workstream
+        if (input.decision === 'approved') {
+          ws.allowedToolGroups = Array.from(new Set([...ws.allowedToolGroups, ...review.requiredToolGroups]))
+        }
+        const rechecked = this.analyzeTaskPlanConflictsAndQuality(
+          project,
+          ws,
+          review.targetPaths,
+          review.proposedSteps,
+          review.requiredToolGroups,
+          review.id,
+        )
+        review.detectedConflicts = rechecked.detectedConflicts
+        review.conflictSeverity = rechecked.conflictSeverity
+        review.logicQualityScorePct = rechecked.logicQualityScorePct
+      }
+
+      const rating = Math.max(
+        10,
+        Math.min(100, input.logicQualityRatingPct ?? (input.decision === 'approved' ? 94 : 62)),
+      )
+      const signatureSha256 = createHash('sha256')
+        .update(`${review.planSha256}:${cleanReviewer}:${input.decision}:${rating}:${now}`)
+        .digest('hex')
+
+      const signOff: TaskPlanPeerSignOff = {
+        id: `sig_${randomBytes(4).toString('hex')}`,
+        reviewerAgentId: cleanReviewer,
+        reviewerAgentName: input.reviewerAgentName?.trim() || reviewerWs?.agentName || cleanReviewer,
+        reviewerRole: input.reviewerRole?.trim() || reviewerWs?.role || 'Peer Reviewer Agent',
+        decision: input.decision,
+        logicQualityRatingPct: rating,
+        comments: cleanComments,
+        suggestedPathAdjustments: suggestedPaths,
+        signatureSha256,
+        signedAt: now,
+      }
+
+      // Replace previous sign-off by same reviewer if re-signing
+      review.signOffs = [
+        ...review.signOffs.filter((s) => s.reviewerAgentId.toLowerCase() !== cleanReviewer.toLowerCase()),
+        signOff,
+      ]
+
+      // Blend reviewer ratings into logicQualityScorePct
+      const avgReviewerRating =
+        review.signOffs.reduce((acc, s) => acc + s.logicQualityRatingPct, 0) / review.signOffs.length
+      review.logicQualityScorePct = Math.round((review.logicQualityScorePct + avgReviewerRating) / 2)
+
+      const approvedSignOffs = review.signOffs.filter((s) => s.decision === 'approved')
+      const hasRejection = review.signOffs.some((s) => s.decision === 'rejected')
+      const hasChangesReq = review.signOffs.some((s) => s.decision === 'changes_requested')
+      const blockingRemaining = review.detectedConflicts.filter((c) => c.severity === 'blocking').length
+
+      if (hasRejection) {
+        review.status = 'rejected'
+        review.approvalReceiptSha256 = null
+      } else if (hasChangesReq) {
+        review.status = 'changes_requested'
+        review.approvalReceiptSha256 = null
+      } else if (approvedSignOffs.length >= review.requiredApprovalsCount && blockingRemaining === 0) {
+        review.status = 'approved'
+        review.approvalReceiptSha256 = createHash('sha256')
+          .update(
+            `${review.planSha256}:${approvedSignOffs
+              .map((s) => s.signatureSha256)
+              .sort()
+              .join('|')}`,
+          )
+          .digest('hex')
+      } else {
+        review.status = 'pending_review'
+        review.approvalReceiptSha256 = null
+      }
+
+      review.updatedAt = now
+      if (ws) {
+        ws.progressNote =
+          review.status === 'approved'
+            ? `Plan zadań zatwierdzony w Peer Review (SHA-256: ${review.approvalReceiptSha256?.slice(0, 12)}…) — gotowy do wykonania w Dojo.`
+            : `Peer Review (${cleanReviewer} → ${input.decision}): ${cleanComments}`
+        ws.updatedAt = now
+      }
+
+      project.messages.unshift({
+        id: `msg_${randomBytes(4).toString('hex')}`,
+        ts: now,
+        fromAgent: cleanReviewer,
+        toAgent: review.authorAgentId,
+        kind: 'directive',
+        content: `[PEER REVIEW ${input.decision.toUpperCase()}] Plan "${review.planTitle}" — decyzja: ${input.decision} (ocena logiki: ${rating}%). ${cleanComments}`,
+        relatedPaths: review.targetPaths,
+        resolved: review.status === 'approved',
+        resolvedNote: review.approvalReceiptSha256
+          ? `Approval Receipt SHA-256: ${review.approvalReceiptSha256}`
+          : null,
+      })
+
+      project.updatedAt = now
+      await this.persist(projects)
+      return { review, project: this.toView(project) }
+    })
+  }
+
+  async evaluateDojoLaunchGate(
+    projectId: string,
+    workstreamId: string,
+  ): Promise<{
+    allowed: boolean
+    reason?: string
+    activeReview: OrchestratorTaskPlanReview | null
+  }> {
+    const project = await this.getProject(projectId)
+    if (!project) {
+      return { allowed: false, reason: `Nie znaleziono projektu "${projectId}".`, activeReview: null }
+    }
+    const ws = project.workstreams.find((w) => w.id === workstreamId)
+    if (!ws) {
+      return { allowed: false, reason: `Nie znaleziono workstreamu "${workstreamId}".`, activeReview: null }
+    }
+
+    const activeReview =
+      project.peerReviews.find((r) => r.workstreamId === ws.id) ??
+      project.peerReviews.find((r) => r.authorAgentId === ws.agentId) ??
+      null
+
+    if (!activeReview) {
+      if (project.requirePeerReviewSignOff) {
+        return {
+          allowed: false,
+          reason: `PEER_REVIEW_SIGNOFF_REQUIRED: Projekt "${project.name}" wymaga zgłoszenia i zatwierdzenia planu zadań (Peer Review) przez innego agenta przed uruchomieniem workstreamu "${ws.agentId}" w Poligonie Dojo.`,
+          activeReview: null,
+        }
+      }
+      return { allowed: true, activeReview: null }
+    }
+
+    if (activeReview.status !== 'approved') {
+      const approvedCount = activeReview.signOffs.filter((s) => s.decision === 'approved').length
+      const blockingCount = activeReview.detectedConflicts.filter((c) => c.severity === 'blocking').length
+      return {
+        allowed: false,
+        reason: `PEER_REVIEW_SIGNOFF_REQUIRED: Plan zadań "${activeReview.planTitle}" dla agenta "${ws.agentId}" ma status "${activeReview.status}" (podpisy zatwierdzające: ${approvedCount}/${activeReview.requiredApprovalsCount}, konflikty blokujące w Dojo: ${blockingCount}). Wymagany jest sign-off od agenta recenzującego (${activeReview.assignedReviewerAgentIds.join(', ')}).`,
+        activeReview,
+      }
+    }
+
+    return { allowed: true, activeReview }
   }
 }

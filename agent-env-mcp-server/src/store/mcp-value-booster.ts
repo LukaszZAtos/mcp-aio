@@ -432,6 +432,7 @@ function buildSynthesizedDocstring(toolName: string, group: string, originalDesc
 
 export class McpValueBoosterStore {
   private readonly file: string
+  private cachedHealedDocstrings: Record<string, HealedToolDocstringRecord> = {}
 
   constructor(file: string) {
     this.file = resolvePath(file)
@@ -444,6 +445,12 @@ export class McpValueBoosterStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
     await ensureDir(this.lockDir)
+    const state = await this.loadState()
+    this.cachedHealedDocstrings = { ...state.healedDocstrings }
+  }
+
+  getCachedHealedDocstring(toolName: string): HealedToolDocstringRecord | null {
+    return this.cachedHealedDocstrings[toolName] ?? null
   }
 
   private async loadState(): Promise<McpValueBoosterPersistentState> {
@@ -452,12 +459,14 @@ export class McpValueBoosterStore {
       try {
         const parsed = JSON.parse(raw) as Partial<McpValueBoosterPersistentState>
         if (parsed && typeof parsed === 'object') {
+          const healedDocstrings =
+            parsed.healedDocstrings && typeof parsed.healedDocstrings === 'object'
+              ? parsed.healedDocstrings
+              : {}
+          this.cachedHealedDocstrings = { ...healedDocstrings }
           return {
             version: 1,
-            healedDocstrings:
-              parsed.healedDocstrings && typeof parsed.healedDocstrings === 'object'
-                ? parsed.healedDocstrings
-                : {},
+            healedDocstrings,
             recentDiagnoses: Array.isArray(parsed.recentDiagnoses) ? parsed.recentDiagnoses : [],
             transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
             compactedPackets: Array.isArray(parsed.compactedPackets) ? parsed.compactedPackets : [],
@@ -536,6 +545,7 @@ export class McpValueBoosterStore {
   }
 
   private async saveState(state: McpValueBoosterPersistentState): Promise<void> {
+    this.cachedHealedDocstrings = { ...state.healedDocstrings }
     await writeFileAtomic(this.file, JSON.stringify(state, null, 2))
   }
 

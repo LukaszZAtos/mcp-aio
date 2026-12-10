@@ -295,4 +295,121 @@ export function registerOrchestratorTools(
       }
     },
   )
+
+  server.registerTool(
+    'orchestrator_submit_task_plan',
+    {
+      title: 'Submit a proposed task plan for multi-agent Peer Review with pre-execution Dojo conflict detection',
+      description:
+        'Before executing workstream operations in the Dojo, submit your structured multi-step task plan and target file paths for peer review. Automatically detects path lease collisions, concurrent plan overlaps, and unverified contract dependencies.',
+      inputSchema: z.object({
+        projectId: z.string().max(80),
+        workstreamId: z.string().max(80).optional(),
+        authorAgentId: z.string().min(2).max(80).optional(),
+        authorAgentName: z.string().max(120).optional(),
+        authorRole: z.string().max(120).optional(),
+        planTitle: z.string().min(3).max(200),
+        planSummary: z.string().min(4).max(2000),
+        proposedSteps: z
+          .array(
+            z.object({
+              stepNumber: z.number().int().min(1).max(30).optional(),
+              action: z.string().min(3).max(400),
+              toolName: z.string().max(100).optional(),
+              targetPath: z.string().max(260).nullable().optional(),
+              expectedOutcome: z.string().max(400).optional(),
+            }),
+          )
+          .min(1)
+          .max(25),
+        targetPaths: z.array(z.string().max(260)).max(30).optional(),
+        requiredToolGroups: z.array(z.string().max(80)).max(20).optional(),
+        pinnedSkillSlugs: z.array(z.string().max(100)).max(20).optional(),
+        requiredApprovalsCount: z.number().int().min(1).max(5).optional(),
+        assignedReviewerAgentIds: z.array(z.string().max(80)).max(10).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const res = await orchestrator.submitTaskPlanForPeerReview(args.projectId, {
+          ...args,
+          authorAgentId: args.authorAgentId ?? context.agent,
+        })
+        return okJson({
+          review: res.review,
+          projectId: res.project.id,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'orchestrator_peer_review_signoff',
+    {
+      title: 'Sign off on a peer agent’s proposed task plan in the Project Orchestrator',
+      description:
+        'Review another agent’s proposed task plan and record a cryptographic SHA-256 sign-off (approved, changes_requested, or rejected). Self-sign-off is forbidden; optionally resolve blocking Dojo path collisions.',
+      inputSchema: z.object({
+        projectId: z.string().max(80),
+        reviewId: z.string().min(2).max(100),
+        reviewerAgentId: z.string().min(2).max(80).optional(),
+        reviewerAgentName: z.string().max(120).optional(),
+        reviewerRole: z.string().max(120).optional(),
+        decision: z.enum(['approved', 'changes_requested', 'rejected']),
+        logicQualityRatingPct: z.number().int().min(10).max(100).optional(),
+        comments: z.string().min(3).max(2000),
+        suggestedPathAdjustments: z.array(z.string().max(260)).max(25).optional(),
+        resolveBlockingPathConflicts: z.boolean().optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const res = await orchestrator.signOffTaskPlanReview(args.projectId, args.reviewId, {
+          reviewerAgentId: args.reviewerAgentId ?? context.agent,
+          reviewerAgentName: args.reviewerAgentName,
+          reviewerRole: args.reviewerRole,
+          decision: args.decision,
+          logicQualityRatingPct: args.logicQualityRatingPct,
+          comments: args.comments,
+          suggestedPathAdjustments: args.suggestedPathAdjustments,
+          resolveBlockingPathConflicts: args.resolveBlockingPathConflicts,
+        })
+        return okJson({
+          review: res.review,
+          projectId: res.project.id,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'orchestrator_list_task_plans',
+    {
+      title: 'List all proposed task plans, Dojo conflict analyses, and Peer Review sign-offs for a project',
+      description:
+        'Return all workstream task plans in the Project Orchestrator along with their Peer Review sign-off statuses, SHA-256 approval receipts, and detected Dojo path/contract conflicts.',
+      inputSchema: z.object({
+        projectId: z.string().max(80),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const reviews = await orchestrator.listTaskPlanReviews(args.projectId)
+        return okJson({
+          projectId: args.projectId,
+          count: reviews.length,
+          peerReviews: reviews,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
 }

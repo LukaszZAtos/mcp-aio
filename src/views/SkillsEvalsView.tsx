@@ -1,6 +1,7 @@
 import {
   ArrowUpRight,
   CheckCircle2,
+  FlaskConical,
   GitCompare,
   History,
   Play,
@@ -16,6 +17,8 @@ import {
 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 
+import { AutomatedBenchmarkingSuitePanel } from '../components/AutomatedBenchmarkingSuitePanel'
+import { SkillBuilderModal } from '../components/SkillBuilderModal'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   EvalAssertionKind,
@@ -97,6 +100,8 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
   const [consolidateInstructions, setConsolidateInstructions] = useState('')
   const [pruneMembersToggle, setPruneMembersToggle] = useState(true)
   const [consolidating, setConsolidating] = useState(false)
+  const [showSkillBuilderModal, setShowSkillBuilderModal] = useState(false)
+  const [showBenchmarkSuitePanel, setShowBenchmarkSuitePanel] = useState(true)
 
   const selectPruningCluster = useCallback((cluster: SkillPruningCandidateCluster | null) => {
     if (!cluster) {
@@ -433,6 +438,26 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => setShowBenchmarkSuitePanel((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              showBenchmarkSuitePanel
+                ? 'bg-blue-600 text-white border-blue-600'
+                : 'bg-white dark:bg-[#111827] text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Automated Benchmarking Suite</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSkillBuilderModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <FlaskConical className="w-3.5 h-3.5" />
+            <span>Skill Builder (Live Sandbox)</span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               const next = !showPruningPanel
               setShowPruningPanel(next)
@@ -459,6 +484,16 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           </button>
         </div>
       </div>
+
+      {showBenchmarkSuitePanel && (
+        <AutomatedBenchmarkingSuitePanel
+          selectedSkillSlug={selectedSlug}
+          refreshSignal={refreshSignal}
+          onBenchmarkCompleted={(summaryText) => {
+            setFeedback(summaryText)
+          }}
+        />
+      )}
 
       {showPruningPanel && (
         <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
@@ -1306,6 +1341,18 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           )}
         </div>
       </div>
+
+      <SkillBuilderModal
+        isOpen={showSkillBuilderModal}
+        onClose={() => setShowSkillBuilderModal(false)}
+        onSkillCommitted={(committedSlug) => {
+          void loadSkills()
+          setSelectedSlug(committedSlug)
+          setFeedback(
+            `Zweryfikowano parametry w żywej piaskownicy i zapisano umiejętność "${committedSlug}" w SkillStore.`,
+          )
+        }}
+      />
     </div>
   )
 }

@@ -28,6 +28,13 @@ export type NavSection =
   | 'access'
   | 'optimization-journal'
   | 'skill-matrix'
+  | 'cost-attribution'
+  | 'knowledge-vault'
+  | 'agent-setup'
+  | 'agent-efficiency'
+  | 'brainstorming'
+  | 'coordination-hub'
+  | 'mcp-fleet'
 
 export interface AuthStatusResponse {
   configured: boolean
@@ -77,6 +84,9 @@ export interface AgentRunRecord {
   prompt: string
   skillSlug: string | null
   skillVersion: string | null
+  personaSlug?: string | null
+  personaName?: string | null
+  injectedPersonaPrompt?: string | null
   evalSuiteId: string | null
   providerId?: string | null
   model?: string | null
@@ -169,6 +179,7 @@ export type BatchGovernorPressureLevel = 'nominal' | 'elevated' | 'high' | 'crit
 
 export interface ResourceGovernorConfig {
   autoThrottleEnabled: boolean
+  autoScaleConcurrencyEnabled: boolean
   priorityBalancingEnabled: boolean
   minConcurrencyFloor: number
   maxConcurrencyCeiling: number
@@ -179,6 +190,8 @@ export interface ResourceGovernorConfig {
   maxAcceptableErrorRatePct: number
   cpuLoadThresholdPct: number
   memoryThresholdPct: number
+  minAvailableMemoryMb: number
+  maxParallelTokenBudget: number
   updatedAt: string
 }
 
@@ -219,9 +232,16 @@ export interface ResourceGovernorTelemetry {
     cpuCores: number
     memoryUsedMb: number
     memoryTotalMb: number
+    memoryAvailableMb: number
     memoryUtilizationPct: number
     activeRunsCount: number
+    queuedRunsCount: number
     activeBatchesCount: number
+    activeTokenBudgetCommitted: number
+    activeTokensConsumed: number
+    tokenBudgetUtilizationPct: number
+    oomPreventionActive: boolean
+    tokenBudgetThrottled: boolean
     historicalRunsAnalyzed: number
     historicalP95LatencyMs: number
     historicalAvgLatencyMs: number
@@ -230,6 +250,16 @@ export interface ResourceGovernorTelemetry {
     recentTimeoutsOrFailures: number
   }
   history: ResourceGovernorAdjustmentEvent[]
+}
+
+export interface DojoAutoScaleResponse {
+  governor: ResourceGovernorTelemetry
+  runnerConcurrency: {
+    activeInstancesCount: number
+    queuedInstancesCount: number
+    activeRunIds: string[]
+    queuedRunIds: string[]
+  }
 }
 
 export interface BatchDetailResponse {
@@ -962,6 +992,10 @@ export interface CatalogToolItem {
   name: string
   title: string
   description: string
+  originalDescription?: string | null
+  isHealed?: boolean
+  isMacroTool?: boolean
+  estimatedSchemaTokens?: number
   inputSchema?: Record<string, unknown>
   annotations?: Record<string, unknown> | null
   policy?: { action: PolicyAction; riskLevel: RiskLevel }
@@ -972,6 +1006,7 @@ export interface CatalogToolItem {
     p50Ms: number
     averageTokens: number
   } | null
+  recentTraces?: TraceEvent[]
 }
 
 export type BridgePinStatus = 'unpinned' | 'pinned' | 'drift_detected'
@@ -2542,6 +2577,93 @@ export interface PathOverlapConflict {
   patternB: string
 }
 
+export type TaskPlanReviewStatus = 'pending_review' | 'approved' | 'changes_requested' | 'rejected'
+
+export type DojoPlanConflictKind =
+  | 'path_lease_collision'
+  | 'concurrent_peer_plan_collision'
+  | 'unverified_contract_dependency'
+  | 'missing_tool_group'
+
+export interface TaskPlanProposedStep {
+  stepNumber: number
+  action: string
+  toolName: string
+  targetPath: string | null
+  expectedOutcome: string
+}
+
+export interface DojoPlanConflictFinding {
+  id: string
+  kind: DojoPlanConflictKind
+  severity: 'warning' | 'blocking'
+  targetPathOrResource: string
+  conflictingAgentId: string | null
+  conflictingWorkstreamId: string | null
+  description: string
+  remediationHint: string
+}
+
+export interface TaskPlanPeerSignOff {
+  id: string
+  reviewerAgentId: string
+  reviewerAgentName: string
+  reviewerRole: string
+  decision: 'approved' | 'changes_requested' | 'rejected'
+  logicQualityRatingPct: number
+  comments: string
+  suggestedPathAdjustments: string[]
+  signatureSha256: string
+  signedAt: string
+}
+
+export interface OrchestratorTaskPlanReview {
+  id: string
+  projectId: string
+  workstreamId: string
+  authorAgentId: string
+  authorAgentName: string
+  authorRole: string
+  planTitle: string
+  planSummary: string
+  proposedSteps: TaskPlanProposedStep[]
+  targetPaths: string[]
+  requiredToolGroups: string[]
+  pinnedSkillSlugs: string[]
+  requiredApprovalsCount: number
+  assignedReviewerAgentIds: string[]
+  status: TaskPlanReviewStatus
+  planSha256: string
+  approvalReceiptSha256: string | null
+  logicQualityScorePct: number
+  conflictSeverity: 'none' | 'warning' | 'blocking'
+  detectedConflicts: DojoPlanConflictFinding[]
+  signOffs: TaskPlanPeerSignOff[]
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SwarmToolbeltFederationReceipt {
+  id: string
+  federationSha256: string
+  initiatorAgentId: string
+  federatedAgentIds: string[]
+  unifiedSkillSlugs: string[]
+  unifiedToolGroups: string[]
+  autoInstalledSkillsCount: number
+  agentDeltas: Array<{
+    agentId: string
+    agentName: string
+    newlyMountedSkills: string[]
+    newlyMountedToolGroups: string[]
+    totalSkillsAfter: number
+    totalToolGroupsAfter: number
+  }>
+  blackboardSlotKey: string
+  federatedAt: string
+}
+
 export interface OrchestrationProjectView {
   id: string
   name: string
@@ -2549,12 +2671,14 @@ export interface OrchestrationProjectView {
   repoRoot: string
   status: ProjectMissionStatus
   autoEnforceLeases: boolean
+  requirePeerReviewSignOff?: boolean
   resourceBudget: ProjectResourceBudget
   workstreams: AgentWorkstream[]
   contracts: SharedContract[]
   messages: OrchestratorMessage[]
   leaseViolations: LeaseCollisionEvent[]
   governorEvents: ResourceGovernorEvent[]
+  peerReviews?: OrchestratorTaskPlanReview[]
   overlaps: PathOverlapConflict[]
   dependencyAnalysis: DependencyGraphAnalysis
   createdBy: string
@@ -3566,6 +3690,3690 @@ export interface McpValueBoosterReport {
   semanticRoutes: SemanticRouteDecisionRecord[]
   watchdogScans: DeadlockWatchdogScanRecord[]
   contractChecks: ContractIntegrityCheckRecord[]
+}
+
+export type KnowledgeVaultCategory =
+  | 'security_finding'
+  | 'architecture_decision'
+  | 'verified_protocol'
+  | 'domain_invariant'
+  | 'incident_postmortem'
+
+export interface KnowledgeVaultVersionRecord {
+  version: number
+  versionId: string
+  content: string
+  summary: string
+  verifiedByAgent: string
+  sourceRunId: string | null
+  sourceSessionId: string | null
+  sourceMemoryKey: string | null
+  evidenceRefs: string[]
+  contentSha256: string
+  previousVersionSha256: string | null
+  committedAt: string
+}
+
+export interface KnowledgeVaultEntry {
+  slug: string
+  title: string
+  category: KnowledgeVaultCategory
+  tags: string[]
+  projectId: string | null
+  latestVersion: number
+  latestVersionId: string
+  latestSha256: string
+  immutable: true
+  createdAt: string
+  updatedAt: string
+  versions: KnowledgeVaultVersionRecord[]
+}
+
+export interface KnowledgeVaultIntegrityFinding {
+  slug: string
+  versionId: string
+  status: 'verified' | 'hash_mismatch' | 'broken_parent_chain'
+  expectedSha256: string
+  computedSha256: string
+  detail: string
+}
+
+export interface KnowledgeVaultIntegrityReport {
+  verifiedAt: string
+  totalEntries: number
+  totalVersionsChecked: number
+  intact: boolean
+  findings: KnowledgeVaultIntegrityFinding[]
+}
+
+export interface CostAttributionLedgerRecord {
+  id: string
+  agentId: string
+  agentName: string
+  projectId: string
+  projectName: string
+  workflowId: string
+  workflowName: string
+  workflowKind: 'dojo_run' | 'workflow_pipeline' | 'multi_agent_collab' | 'mcp_tool_session'
+  model: string
+  promptTokens: number
+  completionTokens: number
+  toolResultTokens: number
+  totalTokens: number
+  costUsd: number
+  verifiedOutcome: boolean
+  note: string | null
+  recordedAt: string
+}
+
+export interface AgentBudgetAllocation {
+  targetType: 'agent' | 'project'
+  targetId: string
+  allocatedBudgetUsd: number
+  justificationNote: string
+  updatedAt: string
+}
+
+export interface AgentCostAttributionItem {
+  agentId: string
+  agentName: string
+  role: string
+  projectIds: string[]
+  promptTokens: number
+  completionTokens: number
+  toolResultTokens: number
+  totalTokens: number
+  inferenceCostUsd: number
+  allocatedBudgetUsd: number
+  budgetUtilizationPct: number
+  runsCount: number
+  succeededRunsCount: number
+  costPerVerifiedOutcomeUsd: number
+  dominantModel: string
+  topWorkflows: Array<{
+    workflowName: string
+    tokens: number
+    costUsd: number
+  }>
+  roiJustificationStatus: 'optimal_roi' | 'high_consumption_justified' | 'over_budget_review'
+  allocationJustification: string
+}
+
+export interface ProjectCostAttributionItem {
+  projectId: string
+  projectName: string
+  status: string
+  totalTokens: number
+  inferenceCostUsd: number
+  allocatedBudgetUsd: number
+  budgetUtilizationPct: number
+  workflowsCount: number
+  verifiedOutcomesCount: number
+  costPerVerifiedOutcomeUsd: number
+  contributingAgents: Array<{
+    agentId: string
+    agentName: string
+    tokens: number
+    costUsd: number
+    sharePct: number
+  }>
+  justificationSummary: string
+}
+
+export interface WorkflowTokenConsumptionItem {
+  workflowId: string
+  workflowName: string
+  kind: 'dojo_run' | 'workflow_pipeline' | 'multi_agent_collab' | 'mcp_tool_session'
+  agentId: string
+  projectId: string
+  projectName: string
+  model: string
+  promptTokens: number
+  completionTokens: number
+  toolResultTokens: number
+  tokensConsumed: number
+  costUsd: number
+  shareOfTotalPct: number
+  verifiedOutcome: boolean
+  efficiencyRating: 'high_efficiency' | 'balanced' | 'token_heavy'
+  optimizationRecommendation: string
+  executedAt: string
+}
+
+export interface PlannedProjectDojoTask {
+  id: string
+  projectId: string
+  projectName: string
+  agentId: string
+  taskTitle: string
+  skillSlug: string | null
+  model: string
+  plannedRunsCount: number
+  estimatedTokensPerRun: number
+  complexityTier: 'standard' | 'intensive' | 'deep_audit'
+  projectedAdditionalTokens: number
+  projectedAdditionalCostUsd: number
+  source: 'dojo_schedule' | 'orchestrator_workstream' | 'planned_project_task'
+  createdAt: string
+}
+
+export interface ProjectBudgetAlertThresholdConfig {
+  projectId: string
+  definedLimitUsd: number
+  alertThresholdPct: number
+  projectionHorizonDays: number
+  updatedAt: string
+}
+
+export interface BudgetAlertNotification {
+  id: string
+  projectId: string
+  projectName: string
+  severity: 'warning' | 'critical'
+  currentSpendUsd: number
+  projectedAdditionalCostUsd: number
+  projectedTotalCostUsd: number
+  definedLimitUsd: number
+  alertThresholdPct: number
+  projectedUtilizationPct: number
+  overageUsd: number
+  triggeringTasks: string[]
+  message: string
+  recommendedMitigation: string
+  triggeredAt: string
+  acknowledged: boolean
+}
+
+export interface ProjectFutureCostProjection {
+  projectId: string
+  projectName: string
+  currentSpendUsd: number
+  projectedAdditionalCostUsd: number
+  projectedTotalCostUsd: number
+  p90ProjectedTotalCostUsd: number
+  definedProjectLimitUsd: number
+  alertThresholdPct: number
+  alertTriggerUsd: number
+  projectedUtilizationPct: number
+  projectedOverageUsd: number
+  status: 'within_budget' | 'approaching_threshold' | 'budget_alert_triggered'
+  historicalExecutionPattern: {
+    sampleRunsCount: number
+    avgTokensPerRun: number
+    avgCostPerRunUsd: number
+    retryOverheadMultiplier: number
+    dominantModel: string
+  }
+  plannedDojoTasksCount: number
+  plannedRunsTotal: number
+  plannedTasks: PlannedProjectDojoTask[]
+}
+
+export interface FutureCostPredictorReport {
+  evaluatedAt: string
+  projectionHorizonDays: number
+  historicalCalibration: {
+    totalHistoricalRunsSampled: number
+    historicalAvgTokensPerRun: number
+    historicalP95TokensPerRun: number
+    historicalRetryMultiplier: number
+    promptTokenSharePct: number
+    completionTokenSharePct: number
+    toolResultTokenSharePct: number
+  }
+  summary: {
+    totalCurrentSpendUsd: number
+    totalProjectedAdditionalCostUsd: number
+    totalProjectedCostUsd: number
+    totalDefinedLimitsUsd: number
+    overallProjectedUtilizationPct: number
+    projectsExceedingThresholdCount: number
+    projectsExceedingLimitCount: number
+    activeBudgetAlertsCount: number
+  }
+  projectProjections: ProjectFutureCostProjection[]
+  activeAlerts: BudgetAlertNotification[]
+  thresholdConfigs: ProjectBudgetAlertThresholdConfig[]
+}
+
+export interface AgentCostAttributionReport {
+  evaluatedAt: string
+  modelPricingTable: Array<{
+    model: string
+    inputUsdPer1MTokens: number
+    outputUsdPer1MTokens: number
+    blendedUsdPer1MTokens: number
+  }>
+  summary: {
+    totalTokensConsumed: number
+    totalPromptTokens: number
+    totalCompletionTokens: number
+    totalToolResultTokens: number
+    totalInferenceCostUsd: number
+    totalAllocatedBudgetUsd: number
+    budgetUtilizationPct: number
+    activeAgentsCount: number
+    activeProjectsCount: number
+    workflowsAnalyzedCount: number
+    topConsumingAgent: { agentId: string; costUsd: number; tokens: number } | null
+    topConsumingProject: { projectId: string; projectName: string; costUsd: number; tokens: number } | null
+    topConsumingWorkflow: { workflowId: string; workflowName: string; costUsd: number; tokens: number } | null
+    avgCostPerVerifiedOutcomeUsd: number
+  }
+  agentAttributions: AgentCostAttributionItem[]
+  projectAttributions: ProjectCostAttributionItem[]
+  workflowConsumptions: WorkflowTokenConsumptionItem[]
+  customLedgerRecords: CostAttributionLedgerRecord[]
+  futureCostPredictor: FutureCostPredictorReport
+}
+
+export type ResourceNotificationResourceType = 'token_budget' | 'memory_budget' | 'combined'
+export type ResourceNotificationSeverity = 'warning' | 'critical'
+export type ResourceNotificationStatus = 'active' | 'paused' | 'dismissed'
+export type ResourceNotificationTaskKind = 'dojo_run' | 'orchestrator_workstream' | 'collaboration'
+
+export interface ResourceGovernorNotification {
+  id: string
+  fingerprint: string
+  agentId: string
+  agentName: string
+  role: string
+  taskId: string
+  taskTitle: string
+  taskKind: ResourceNotificationTaskKind
+  projectId: string
+  projectName: string
+  workstreamId: string | null
+  runId: string | null
+  resourceType: ResourceNotificationResourceType
+  utilizationPct: number
+  tokenUtilizationPct: number
+  memoryUtilizationPct: number
+  tokensUsed: number
+  maxTokenBudget: number
+  memoryBytesUsed: number
+  maxMemoryBytes: number
+  thresholdPct: number
+  severity: ResourceNotificationSeverity
+  status: ResourceNotificationStatus
+  message: string
+  recommendedAction: string
+  triggeredAt: string
+  updatedAt: string
+  pausedAt: string | null
+  dismissedAt: string | null
+  pauseConfirmationNote: string | null
+}
+
+export interface ResourceNotificationServiceConfig {
+  thresholdPct: number
+  pollingIntervalMs: number
+  autoToastEnabled: boolean
+  includeMemoryAlerts: boolean
+  includeTokenAlerts: boolean
+  updatedAt: string
+}
+
+export interface ResourceNotificationPollReport {
+  evaluatedAt: string
+  config: ResourceNotificationServiceConfig
+  governorSnapshot: {
+    globalTokenUtilizationPct: number
+    globalMemoryUtilizationPct: number
+    pressureLevel: 'normal' | 'elevated' | 'high' | 'critical'
+    recommendedMaxConcurrency: number
+    activeRunsCount: number
+  }
+  summary: {
+    totalNotifications: number
+    activeToastCount: number
+    criticalCount: number
+    warningCount: number
+    pausedTasksCount: number
+    dismissedCount: number
+    highestUtilizationPct: number
+  }
+  notifications: ResourceGovernorNotification[]
+}
+
+export interface AgentSetupEnvVarItem {
+  key: string
+  value: string
+  isSecret: boolean
+  category: 'runtime' | 'security' | 'credentials' | 'limits'
+  description: string
+  required: boolean
+}
+
+export interface AgentSetupSafetyRuleSpec {
+  id: string
+  toolPattern: string
+  matchArgsSubstring?: string
+  action: 'allow' | 'require_approval' | 'deny'
+  riskLevel: 'low' | 'medium' | 'high' | 'critical'
+  description: string
+  enabled: boolean
+}
+
+export interface AgentSetupSafetyInvariants {
+  enforceApprovalGates: boolean
+  enableIndirectInjectionFirewall: boolean
+  sandboxZeroIoDefault: boolean
+  contextGuardMaxInlineChars: number
+  autoScaleConcurrencyReserve: boolean
+  notifyAtResourceThresholdPct: number
+}
+
+export interface AgentSetupProfile {
+  id: string
+  agentId: string
+  agentName: string
+  role: string
+  goal: string
+  projectId: string
+  providerId: string
+  model: string
+  skillSlug: string | null
+  maxTokenBudget: number
+  maxMemoryBytes: number
+  maxSteps: number
+  mcpProfileId: 'gateway' | 'minimal' | 'coding' | 'orchestrator' | 'research' | 'ops' | 'full' | 'custom'
+  selectedToolGroups: string[]
+  selectedExtraTools: string[]
+  estimatedToolCount: number
+  estimatedSchemaTokens: number
+  cursorLimitCompliant: boolean
+  envVars: AgentSetupEnvVarItem[]
+  safetyRules: AgentSetupSafetyRuleSpec[]
+  safetyInvariants: AgentSetupSafetyInvariants
+  createdAt: string
+  updatedAt: string
+  lastAppliedAt: string | null
+}
+
+export interface AgentSetupPresetTemplate {
+  id: string
+  name: string
+  badge: string
+  description: string
+  recommendedFor: string
+  defaultAgentId: string
+  defaultAgentName: string
+  defaultRole: string
+  defaultGoal: string
+  defaultModel: string
+  defaultSkillSlug: string | null
+  maxTokenBudget: number
+  maxMemoryBytes: number
+  maxSteps: number
+  mcpProfileId: AgentSetupProfile['mcpProfileId']
+  selectedToolGroups: string[]
+  selectedExtraTools: string[]
+  envVars: AgentSetupEnvVarItem[]
+  safetyRules: AgentSetupSafetyRuleSpec[]
+  safetyInvariants: AgentSetupSafetyInvariants
+}
+
+export interface AgentSetupOverviewResponse {
+  presets: AgentSetupPresetTemplate[]
+  profiles: AgentSetupProfile[]
+  mcpCatalog: {
+    clientProfiles: Array<{
+      id: 'gateway' | 'minimal' | 'coding' | 'orchestrator' | 'research' | 'ops' | 'full'
+      name: string
+      description: string
+      recommendedFor: string
+      groups: string[]
+      extraTools?: string[]
+    }>
+    toolGroups: Array<{ group: string; tools: string[]; toolCount: number; estimatedTokens: number }>
+    estimatedTokensPerTool: number
+    cursorToolLimit: number
+  }
+  existingSecrets: Array<{ name: string; description: string; updatedAt: string }>
+  existingPolicyRulesCount: number
+  projects: Array<{ id: string; name: string }>
+}
+
+export interface AgentSetupApplyResult {
+  appliedAt: string
+  profile: AgentSetupProfile
+  verification: {
+    appliedSecretsCount: number
+    secretNames: string[]
+    appliedSafetyRulesCount: number
+    policyRuleIds: string[]
+    registeredWorkstreamId: string | null
+    projectId: string
+    memoryConfigKey: string
+    estimatedToolCount: number
+    estimatedSchemaTokens: number
+    cursorLimitCompliant: boolean
+  }
+  dojoPrefillDraft: {
+    title: string
+    prompt: string
+    skillSlug: string | null
+    allowedToolGroups: string[]
+    maxSteps: number
+    maxTokenBudget: number
+    sourceBadge: string
+  }
+}
+
+export type DojoTemplateCategory =
+  | 'security_audit'
+  | 'progressive_coding'
+  | 'rag_knowledge_vault'
+  | 'multi_agent_collab'
+  | 'finops_optimization'
+  | 'custom'
+
+export interface DojoTemplateWorkflowStep {
+  stepOrder: number
+  phaseTitle: string
+  objective: string
+  recommendedTool: string
+  expectedArtifactOrMemoryKey: string
+  verificationGate: string
+}
+
+export interface DojoTemplateExecutionConfig {
+  title: string
+  prompt: string
+  skillSlug?: string
+  skillVersion?: number
+  providerId?: string
+  model?: string
+  allowedToolGroups: string[]
+  maxSteps: number
+  maxTokenBudget: number
+  maxDurationMs: number
+}
+
+export interface DojoRunTemplate {
+  schemaVersion: 'mcp-aio.dojo-template.v1'
+  id: string
+  slug: string
+  name: string
+  category: DojoTemplateCategory
+  description: string
+  author: string
+  tags: string[]
+  version: number
+  builtIn: boolean
+  executionConfig: DojoTemplateExecutionConfig
+  multiStepWorkflow: DojoTemplateWorkflowStep[]
+  deploymentsCount: number
+  lastDeployedAt?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DojoTemplateDeployResult {
+  template: DojoRunTemplate
+  synthesizedPrompt: string
+  prefillDraft: {
+    title: string
+    prompt: string
+    skillSlug?: string
+    skillVersion?: number
+    providerId?: string
+    model?: string
+    allowedToolGroups: string[]
+    maxSteps: number
+    maxTokenBudget: number
+    maxDurationMs: number
+  }
+  run?: AgentRunRecord
+}
+
+export interface ExecutiveEfficiencyWin {
+  rank: number
+  id: string
+  skillSlug: string
+  versionTransition: string
+  category: string
+  title: string
+  summary: string
+  tokenSavingsPct: number
+  tokensSavedPerRun: number
+  latencyReductionPct: number
+  latencySavedMs: number
+  successRateLiftPct: number
+  evidenceTraceCount: number
+  recordedAt: string
+}
+
+export interface ExecutiveSkillOpportunity {
+  rank: number
+  id: string
+  skillSlug: string
+  targetAgents: string[]
+  category: string
+  priority: 'critical' | 'high' | 'medium'
+  title: string
+  observation: string
+  recommendedAction: string
+  estimatedTokenSavingsPerRun: number
+  estimatedLatencySavingsMs: number
+  confidenceScore: number
+  dojoDraft: {
+    title: string
+    prompt: string
+    skillSlug: string
+    allowedToolGroups: string[]
+  }
+}
+
+export interface AgentExecutiveSummaryReport {
+  generatedAt: string
+  teamSummary: {
+    totalOptimizationsRecorded: number
+    avgTokenReductionPct: number
+    avgLatencyReductionPct: number
+    avgSuccessRateLiftPct: number
+    estimatedTeamTokensSavedPer100Runs: number
+    openSkillOpportunitiesCount: number
+    teamReadinessScorePct: number
+  }
+  topEfficiencyWins: ExecutiveEfficiencyWin[]
+  immediateSkillOpportunities: ExecutiveSkillOpportunity[]
+}
+
+export interface DojoComparableRunStepMetric {
+  stepIndex: number
+  kind: 'thought' | 'tool_call' | 'approval_wait' | 'tool_result' | 'final_answer' | 'error' | 'system'
+  title: string
+  tool: string | null
+  tokens: number
+  durationMs: number
+  memoryMb: number
+  isError: boolean
+  outputExcerpt: string
+}
+
+export interface DojoComparableToolBreakdown {
+  tool: string
+  calls: number
+  tokens: number
+  totalDurationMs: number
+  avgDurationMs: number
+  errors: number
+}
+
+export interface DojoComparableRunMetrics {
+  id: string
+  title: string
+  prompt: string
+  sessionId: string
+  status: AgentRunStatus
+  skillSlug: string | null
+  skillVersion: string | null
+  providerId: string | null
+  model: string | null
+  allowedToolGroups: string[]
+  isBaselineSnapshot: boolean
+  createdAt: string
+  startedAt: string | null
+  finishedAt: string | null
+  tokensUsed: number
+  maxTokenBudget: number
+  tokenUtilizationPct: number
+  totalLatencyMs: number
+  avgStepLatencyMs: number
+  p95StepLatencyMs: number
+  peakMemoryMb: number
+  avgMemoryMb: number
+  stepsUsed: number
+  maxSteps: number
+  toolCallCount: number
+  errorStepCount: number
+  estimatedCostUsd: number
+  efficiencyScore: number
+  stepTimeline: DojoComparableRunStepMetric[]
+  toolBreakdown: DojoComparableToolBreakdown[]
+}
+
+export interface DojoComparableRunSummary {
+  id: string
+  title: string
+  status: AgentRunStatus
+  skillSlug: string | null
+  model: string | null
+  tokensUsed: number
+  totalLatencyMs: number
+  peakMemoryMb: number
+  stepsUsed: number
+  errorStepCount: number
+  isBaselineSnapshot: boolean
+  createdAt: string
+}
+
+export interface DojoComparisonMetricItem {
+  metric: 'tokens' | 'latency' | 'memory' | 'steps' | 'cost'
+  label: string
+  unit: string
+  valueA: number
+  valueB: number
+  delta: number
+  deltaPct: number
+  betterRun: 'A' | 'B' | 'tie'
+}
+
+export interface DojoStepAlignmentRow {
+  stepIndex: number
+  stepA: {
+    title: string
+    kind: string
+    tool: string | null
+    tokens: number
+    durationMs: number
+    memoryMb: number
+    isError: boolean
+  } | null
+  stepB: {
+    title: string
+    kind: string
+    tool: string | null
+    tokens: number
+    durationMs: number
+    memoryMb: number
+    isError: boolean
+  } | null
+  tokenDiff: number
+  latencyDiffMs: number
+  memoryDiffMb: number
+}
+
+export interface DojoExecutionSpeedVariance {
+  totalLatencyMsA: number
+  totalLatencyMsB: number
+  latencyDeltaMs: number
+  latencyDeltaPct: number
+  tokensPerSecA: number
+  tokensPerSecB: number
+  throughputDeltaPct: number
+  avgStepSpeedMsA: number
+  avgStepSpeedMsB: number
+  p95StepSpeedMsA: number
+  p95StepSpeedMsB: number
+  stepSpeedStdDevMsA: number
+  stepSpeedStdDevMsB: number
+  speedRegressionDetected: boolean
+  varianceSummary: string
+}
+
+export interface DojoMemoryGraphRunSnapshot {
+  memoryKeysMutated: string[]
+  graphNodesMutated: string[]
+  graphEdgesLinked: number
+  totalMutationCount: number
+  payloadBytesMutated: number
+}
+
+export interface DojoMemoryGraphMutationDiff {
+  entityKey: string
+  mutationKind: 'memory_key' | 'graph_node' | 'graph_edge' | 'vault_artifact'
+  operationA: 'created' | 'updated' | 'untouched'
+  operationB: 'created' | 'updated' | 'untouched'
+  stepIndexA: number | null
+  stepIndexB: number | null
+  status: 'shared_consistent' | 'added_in_b' | 'missing_in_b' | 'diverged_payload'
+  summary: string
+}
+
+export interface DojoMemoryGraphMutationsComparison {
+  runAMutations: DojoMemoryGraphRunSnapshot
+  runBMutations: DojoMemoryGraphRunSnapshot
+  mutationDiffs: DojoMemoryGraphMutationDiff[]
+  netMemoryKeysDelta: number
+  netGraphEdgesDelta: number
+  mutationConsistencyPct: number
+}
+
+export interface DojoPerformanceRegressionFlag {
+  id: string
+  dimension: 'token_consumption' | 'execution_speed' | 'memory_footprint' | 'memory_graph_mutations'
+  severity: 'info' | 'warning' | 'regression'
+  title: string
+  detail: string
+  metricDeltaLabel: string
+}
+
+export interface DojoPerformanceRegressionAnalysis {
+  hasPerformanceRegression: boolean
+  regressionSeverity: 'none' | 'minor' | 'moderate' | 'critical'
+  regressionScoreDelta: number
+  regressionFlags: DojoPerformanceRegressionFlag[]
+}
+
+export interface DojoDiffHighlightLine {
+  lineNumberA: number | null
+  lineNumberB: number | null
+  kind: 'unchanged' | 'added' | 'removed' | 'modified'
+  content: string
+  annotation?: string
+}
+
+export interface DojoDiffHighlightArtifact {
+  id: string
+  category: 'json_memory' | 'code_payload' | 'tool_arguments' | 'prompt_directive'
+  title: string
+  targetKey: string
+  impactOnOutcome: 'critical_root_cause' | 'recovery_fix' | 'efficiency_gain' | 'neutral'
+  whyItMatters: string
+  rawA: string
+  rawB: string
+  lines: DojoDiffHighlightLine[]
+}
+
+export interface DojoDiffHighlightOverlay {
+  failureVsSuccessVerdict: string
+  rootCauseCategory:
+    | 'missing_path_or_argument'
+    | 'json_memory_schema_drift'
+    | 'code_or_prompt_mutation'
+    | 'tool_selection_divergence'
+    | 'optimization_refinement'
+  totalHunksCount: number
+  addedLinesCount: number
+  removedLinesCount: number
+  modifiedKeysCount: number
+  diffArtifacts: DojoDiffHighlightArtifact[]
+}
+
+export interface DojoComparisonDeltas {
+  tokenDelta: number
+  tokenDeltaPct: number
+  latencyDeltaMs: number
+  latencyDeltaPct: number
+  memoryDeltaMb: number
+  memoryDeltaPct: number
+  stepsDelta: number
+  costDeltaUsd: number
+  efficiencyScoreA: number
+  efficiencyScoreB: number
+  winnerRunId: string
+  winnerSlot: 'A' | 'B' | 'tie'
+  winnerLabel: string
+  verdictSummary: string
+  metricComparisons: DojoComparisonMetricItem[]
+  stepByStepAlignment: DojoStepAlignmentRow[]
+  executionSpeedVariance: DojoExecutionSpeedVariance
+  memoryGraphMutations: DojoMemoryGraphMutationsComparison
+  regressionAnalysis: DojoPerformanceRegressionAnalysis
+  diffHighlightOverlay: DojoDiffHighlightOverlay
+}
+
+export interface DojoComparisonReport {
+  generatedAt: string
+  availableRuns: DojoComparableRunSummary[]
+  runA: DojoComparableRunMetrics
+  runB: DojoComparableRunMetrics
+  deltas: DojoComparisonDeltas
+}
+
+export type StuckPatternKind =
+  | 'repeating_tool_error'
+  | 'consecutive_error_loop'
+  | 'parameter_validation_loop'
+
+export type StuckIncidentStatus = 'detected' | 'resetting' | 'retried' | 'resolved' | 'dismissed'
+
+export interface HealthGuardianConfig {
+  enabled: boolean
+  autoResetAndRetry: boolean
+  repeatErrorThreshold: number
+  loopSignatureWindow: number
+  maxRetryAttemptsPerRun: number
+  retryTokenBudgetMultiplier: number
+  retryStepLimitBonus: number
+  injectErrorAvoidanceDirective: boolean
+  updatedAt: string
+}
+
+export interface UpdatedRetryPromptParameters {
+  originalPrompt: string
+  updatedPrompt: string
+  originalMaxSteps: number
+  updatedMaxSteps: number
+  originalMaxTokenBudget: number
+  updatedMaxTokenBudget: number
+  originalToolGroups: string[]
+  updatedToolGroups: string[]
+  parameterAdjustments: string[]
+}
+
+export interface StuckAgentIncident {
+  id: string
+  runId: string
+  runTitle: string
+  sessionId: string
+  runStatus: AgentRunStatus
+  skillSlug: string | null
+  patternKind: StuckPatternKind
+  errorSignature: string
+  repeatingErrorCount: number
+  affectedTool: string | null
+  errorExcerpts: string[]
+  detectedAt: string
+  status: StuckIncidentStatus
+  retryAttempt: number
+  maxRetryAttempts: number
+  updatedPromptParameters: UpdatedRetryPromptParameters
+  retryRunId: string | null
+  retryTriggeredAt: string | null
+  resolutionSummary: string | null
+}
+
+export type GuardianRecoveryEventType =
+  | 'stuck_detected'
+  | 'auto_reset_executed'
+  | 'prompt_mutated'
+  | 'retry_launched'
+  | 'recovery_verified'
+
+export interface GuardianRecoveryLogEvent {
+  id: string
+  incidentId: string
+  stuckRunId: string
+  retryRunId: string | null
+  agentConfigurationId: string
+  skillSlug: string
+  model: string
+  eventType: GuardianRecoveryEventType
+  triggerMode: 'auto_reset_and_retry' | 'operator_reset_and_retry'
+  stageIndex: 1 | 2 | 3 | 4
+  errorSignature: string
+  repeatingErrorCount: number
+  durationToRecoverMs: number
+  tokensSavedByEarlyReset: number
+  recoverySucceeded: boolean
+  logMessage: string
+  promptDiffExcerpt: string
+  ts: string
+}
+
+export interface GuardianRecoveryCycleStage {
+  stage: 1 | 2 | 3 | 4
+  label: string
+  status: 'completed' | 'active' | 'pending' | 'failed'
+  timestamp: string | null
+  detail: string
+  metricBadge: string
+}
+
+export interface GuardianRecoveryCycleRecord {
+  incidentId: string
+  stuckRunId: string
+  retryRunId: string | null
+  runTitle: string
+  agentConfigLabel: string
+  skillSlug: string
+  model: string
+  errorSignature: string
+  triggerMode: 'auto_reset_and_retry' | 'operator_reset_and_retry'
+  cycleStatus: 'awaiting_reset' | 'in_recovery' | 'recovered' | 'exhausted'
+  recoveryEfficacyPct: number
+  mttrMs: number
+  tokensSaved: number
+  stages: GuardianRecoveryCycleStage[]
+}
+
+export interface AgentConfigRecoveryEfficacy {
+  configId: string
+  configLabel: string
+  skillSlug: string
+  model: string
+  allowedToolGroups: string[]
+  totalStuckIncidents: number
+  autoResetCount: number
+  successfulRecoveries: number
+  recoveryEfficacyScore: number
+  efficacyGrade: 'excellent' | 'good' | 'needs_tuning' | 'critical'
+  avgRecoveryTimeMs: number
+  totalTokensPreserved: number
+  dominantErrorPattern: string
+  recommendedConfigTuning: string
+}
+
+export interface GuardianRecoveryAnalytics {
+  overallRecoveryEfficacyScore: number
+  totalAutoResetEvents: number
+  totalRetryEvents: number
+  successfulRecoveryRatePct: number
+  avgTimeToRecoverMs: number
+  totalTokensSavedByGuardian: number
+  recoveryCycles: GuardianRecoveryCycleRecord[]
+  configEfficacyScores: AgentConfigRecoveryEfficacy[]
+  aggregatedLogs: GuardianRecoveryLogEvent[]
+}
+
+export interface HealthGuardianResetRetryResult {
+  incident: StuckAgentIncident
+  resetRun: AgentRunRecord | null
+  retryRun: AgentRunRecord
+  triggeredAutomatically: boolean
+  recoveryAnalytics: GuardianRecoveryAnalytics
+}
+
+export interface HealthGuardianScanResult {
+  scannedAt: string
+  config: HealthGuardianConfig
+  totalRunsInspected: number
+  activeStuckCount: number
+  totalRetriedCount: number
+  newlyDetectedIncidents: StuckAgentIncident[]
+  autoRetriedResults: HealthGuardianResetRetryResult[]
+  incidents: StuckAgentIncident[]
+  recoveryAnalytics: GuardianRecoveryAnalytics
+}
+
+// ============================================================================
+// AGENT EFFICIENCY & AUTONOMY HUB — 10 NEW CAPABILITIES FOR AI AGENTS
+// ============================================================================
+
+export interface AgentEfficiencyAuditPillar {
+  pillarNumber: number
+  id:
+    | 'fuzzy_ast_patch'
+    | 'symbol_skeleton_indexer'
+    | 'pre_exec_dry_run'
+    | 'hypothesis_ledger'
+    | 'budgeted_context_packer'
+    | 'anti_hallucination_grounding'
+    | 'adaptive_model_tier_router'
+    | 'malformed_json_auto_repair'
+    | 'resumable_checkpoint_cursor'
+    | 'idempotency_side_effect_guard'
+  title: string
+  mcpToolName: string
+  apiEndpoint: string
+  agentPainPoint: string
+  implementedMechanism: string
+  measurableImpact: string
+  usageCount: number
+  tokensSavedTotal: number
+  preventedFailuresTotal: number
+  status: 'active_enforced'
+}
+
+export interface FuzzyPatchResult {
+  id: string
+  path: string
+  matched: boolean
+  matchStrategy: 'exact' | 'whitespace_canonical' | 'trimmed_anchor_window' | 'no_match'
+  matchConfidencePct: number
+  matchedStartLine: number | null
+  matchedEndLine: number | null
+  indentationHealed: boolean
+  appliedToDisk: boolean
+  tokensSavedVsFullRewrite: number
+  diffPreview: string
+  repairedContentExcerpt: string
+  createdAt: string
+}
+
+export interface ExtractedSymbolItem {
+  kind: 'interface' | 'type' | 'class' | 'function' | 'const' | 'route'
+  name: string
+  exported: boolean
+  lineStart: number
+  lineEnd: number
+  signature: string
+}
+
+export interface SymbolSkeletonResult {
+  id: string
+  path: string
+  totalLines: number
+  symbolsCount: number
+  originalChars: number
+  skeletonChars: number
+  originalEstimatedTokens: number
+  skeletonEstimatedTokens: number
+  compressionRatioPct: number
+  symbols: ExtractedSymbolItem[]
+  skeletonText: string
+  createdAt: string
+}
+
+export interface DryRunStepEvaluation {
+  stepIndex: number
+  tool: string
+  targetPath: string | null
+  verdict: 'ready' | 'requires_approval' | 'blocked_by_lease' | 'missing_target_file' | 'denied_by_policy'
+  policyAction: 'allow' | 'require_approval' | 'deny'
+  leaseAllowed: boolean
+  fileExistsOnDisk: boolean | null
+  estimatedTokens: number
+  reason: string
+}
+
+export interface DryRunSimulationReport {
+  id: string
+  agentId: string
+  sessionId: string
+  readinessScorePct: number
+  canProceedWithoutBlocker: boolean
+  totalSteps: number
+  readyStepsCount: number
+  approvalGatesTriggered: number
+  leaseConflictsCount: number
+  missingPathsCount: number
+  totalEstimatedTokens: number
+  steps: DryRunStepEvaluation[]
+  remediationAdvice: string
+  createdAt: string
+}
+
+export type HypothesisStatus = 'untested' | 'testing' | 'confirmed' | 'refuted'
+
+export interface AgentHypothesisRecord {
+  id: string
+  sessionId: string
+  agentId: string
+  title: string
+  observation: string
+  hypothesisStatement: string
+  status: HypothesisStatus
+  confidencePct: number
+  supportingEvidenceRefs: string[]
+  contradictingEvidenceRefs: string[]
+  nextVerificationTool: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PackedContextChunk {
+  sourceType: 'knowledge_vault' | 'goal' | 'skill' | 'memory'
+  keyOrSlug: string
+  title: string
+  relevanceScore: number
+  estimatedTokens: number
+  excerpt: string
+}
+
+export interface BudgetedContextPackResult {
+  id: string
+  query: string
+  maxTokenBudget: number
+  totalTokensUsed: number
+  budgetUtilizationPct: number
+  includedChunksCount: number
+  omittedChunksCount: number
+  packedChunks: PackedContextChunk[]
+  compiledContextMarkdown: string
+  createdAt: string
+}
+
+export interface GroundingReferenceCheck {
+  refType: 'file_path' | 'mcp_tool' | 'memory_or_vault_key'
+  rawReference: string
+  exists: boolean
+  closestValidSuggestion: string | null
+  verificationSource: string
+}
+
+export interface GroundingVerificationReport {
+  id: string
+  groundingScorePct: number
+  totalReferencesChecked: number
+  verifiedCount: number
+  hallucinatedCount: number
+  isSafeToPublish: boolean
+  verifiedReferences: GroundingReferenceCheck[]
+  hallucinatedReferences: GroundingReferenceCheck[]
+  summary: string
+  createdAt: string
+}
+
+export interface AdaptiveModelRouteDecision {
+  id: string
+  taskPromptExcerpt: string
+  complexityClassification: 'trivial_formatting' | 'standard_tool_loop' | 'deep_architecture_or_security'
+  recommendedTier: 'economy_fast' | 'balanced_workhorse' | 'frontier_reasoning'
+  primaryModel: string
+  primaryProviderId: string
+  failoverModel: string
+  failoverProviderId: string
+  failoverTriggered: boolean
+  estimatedInputTokens: number
+  estimatedCostUsd: number
+  baselineFrontierCostUsd: number
+  costSavingsPct: number
+  rationale: string
+  createdAt: string
+}
+
+export interface JsonAutoRepairResult {
+  id: string
+  wasMalformed: boolean
+  isValidAfterRepair: boolean
+  repairsApplied: string[]
+  originalRaw: string
+  repairedJsonString: string
+  parsedObject: Record<string, unknown> | unknown[] | null
+  createdAt: string
+}
+
+export interface CheckpointQueueItemState {
+  index: number
+  item: string
+  status: 'pending' | 'completed' | 'failed' | 'skipped'
+  resultSummary: string | null
+  updatedAt: string | null
+}
+
+export interface ResumableCheckpointQueue {
+  queueId: string
+  title: string
+  agentId: string
+  totalItems: number
+  completedCount: number
+  failedCount: number
+  remainingCount: number
+  progressPct: number
+  currentIndex: number
+  nextPendingItem: string | null
+  status: 'in_progress' | 'completed' | 'paused_with_failures'
+  items: CheckpointQueueItemState[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface IdempotencyLedgerRecord {
+  idempotencyKey: string
+  toolName: string
+  argsSha256: string
+  agentId: string
+  status: 'in_flight' | 'committed'
+  executionCount: number
+  deduplicatedHits: number
+  cachedOutcome: Record<string, unknown>
+  createdAt: string
+  updatedAt: string
+  expiresAt: string
+}
+
+export interface IdempotencyCheckResponse {
+  idempotencyKey: string
+  toolName: string
+  argsSha256: string
+  deduplicatedReplay: boolean
+  status: 'in_flight' | 'committed'
+  executionCount: number
+  deduplicatedHits: number
+  cachedOutcome: Record<string, unknown>
+  message: string
+}
+
+export interface AgentEfficiencyHubOverviewReport {
+  generatedAt: string
+  summary: {
+    totalPillarsActive: number
+    totalEfficiencyInvocations: number
+    totalTokensSavedByHub: number
+    totalPreventedAgentFailures: number
+    activeHypothesesCount: number
+    confirmedHypothesesCount: number
+    refutedDeadEndsBlocked: number
+    activeCheckpointQueuesCount: number
+    idempotencyDeduplicatedReplays: number
+    averageGroundingScorePct: number
+  }
+  auditPillars: AgentEfficiencyAuditPillar[]
+  hypotheses: AgentHypothesisRecord[]
+  checkpointQueues: ResumableCheckpointQueue[]
+  idempotencyLedger: IdempotencyLedgerRecord[]
+  recentFuzzyPatches: FuzzyPatchResult[]
+  recentSymbolSkeletons: SymbolSkeletonResult[]
+  recentDryRuns: DryRunSimulationReport[]
+  recentContextPacks: BudgetedContextPackResult[]
+  recentGroundingReports: GroundingVerificationReport[]
+  recentModelRoutes: AdaptiveModelRouteDecision[]
+  recentJsonRepairs: JsonAutoRepairResult[]
+}
+
+export type MultimodalGrounderModality = 'image' | 'pdf' | 'code_snippet'
+export type MultimodalGrounderSourceChannel = 'file_upload' | 'camera_capture' | 'clipboard_paste'
+
+export interface DojoMultimodalGrounderRecord {
+  id: string
+  title: string
+  modality: MultimodalGrounderModality
+  sourceChannel: MultimodalGrounderSourceChannel
+  mimeType: string
+  fileName: string
+  byteSize: number
+  sha256Hash: string
+  previewDataUrl: string | null
+  extractedGroundingText: string
+  structuredFacts: string[]
+  languageOrFormat: string
+  estimatedTokenCount: number
+  pinnedToActiveContext: boolean
+  linkedRunIds: string[]
+  redactionApplied: boolean
+  createdBy: string
+  createdAt: string
+}
+
+export type DojoDriftCategory =
+  | 'hallucination'
+  | 'task_focus_loss'
+  | 'instruction_boundary_violation'
+  | 'context_grounder_neglect'
+
+export type DojoDriftStatus = 'aligned' | 'minor_drift' | 'moderate_drift' | 'critical_drift'
+
+export interface DojoDriftTurnCheckpoint {
+  stepIndex: number
+  inputOrToolSummary: string
+  alignmentScorePct: number
+  driftDeltaPct: number
+  flaggedCategory: DojoDriftCategory | null
+  status: DojoDriftStatus
+}
+
+export interface DojoDriftDeviationFinding {
+  id: string
+  category: DojoDriftCategory
+  severity: 'low' | 'medium' | 'high' | 'critical'
+  stepIndex: number
+  title: string
+  violatedInstructionRule: string
+  observedSessionInput: string
+  evidenceExcerpt: string
+  remediationAdvice: string
+}
+
+export interface DojoDriftAnalysisReport {
+  id: string
+  runId: string | null
+  runTitle: string
+  analyzedAt: string
+  initialSystemInstructionsExcerpt: string
+  initialTaskPrompt: string
+  allowedToolGroups: string[]
+  pinnedGrounderIds: string[]
+  pinnedGroundersCount: number
+  alignmentScorePct: number
+  hallucinationRiskPct: number
+  focusRetentionPct: number
+  grounderAdherencePct: number
+  driftStatus: DojoDriftStatus
+  turnByTurnDriftTimeline: DojoDriftTurnCheckpoint[]
+  detectedDeviations: DojoDriftDeviationFinding[]
+  correctiveReanchorPrompt: string
+  reanchoredAt: string | null
+  reanchoredRunId: string | null
+}
+
+export interface DojoMultimodalAndDriftOverview {
+  grounders: DojoMultimodalGrounderRecord[]
+  pinnedGroundersCount: number
+  totalGrounderTokens: number
+  compiledGrounderPromptBlock: string
+  driftReports: DojoDriftAnalysisReport[]
+  latestDriftReport: DojoDriftAnalysisReport | null
+  summaryStats: {
+    totalGrounders: number
+    byModality: Record<MultimodalGrounderModality, number>
+    bySourceChannel: Record<MultimodalGrounderSourceChannel, number>
+    totalDriftAnalyses: number
+    flaggedDriftSessionsCount: number
+    averageAlignmentScorePct: number
+    reanchoredSessionsCount: number
+  }
+}
+
+// ============================================================================
+// EPHEMERAL MEMORY SWEEPER & DOJO TASK PRIORITIZER (RL BOTTLENECK RESOLVER)
+// ============================================================================
+
+export type NodeUtilityClassification =
+  | 'high_utility_anchor'
+  | 'moderate_utility'
+  | 'low_utility_ephemeral'
+
+export interface GraphMemoryUtilityEvaluation {
+  nodeRef: string
+  memoryKey: string
+  label: string
+  valueExcerpt: string
+  tags: string[]
+  estimatedTokens: number
+  graphDegree: number
+  ageHours: number
+  executionReferencesCount: number
+  utilityScore: number
+  breakdown: {
+    graphDegreeScore: number
+    recencyDecayScore: number
+    executionReferenceScore: number
+    semanticDensityScore: number
+  }
+  classification: NodeUtilityClassification
+  pinnedExempt: boolean
+  archiveRecommendationReason: string
+  updatedAt: string
+}
+
+export interface ArchivedKnowledgeNodeRecord {
+  archiveId: string
+  nodeRef: string
+  memoryKey: string
+  originalValue: string
+  originalTags: string[]
+  originalAuthor: string
+  originalSessionId: string | null
+  incidentEdgesSnapshot: Array<{
+    id: string
+    fromKind: string
+    fromId: string
+    toKind: string
+    toId: string
+    relation: string
+    note?: string
+    weight: number
+    author: string
+  }>
+  utilityScoreAtArchive: number
+  reclaimedTokens: number
+  sha256Hash: string
+  sweepTriggerMode: 'idle_auto_sweep' | 'manual_sweep'
+  archiveReason: string
+  archivedAt: string
+  restoredAt: string | null
+}
+
+export interface EphemeralSweeperCycleLog {
+  id: string
+  executedAt: string
+  triggerMode: 'idle_auto_sweep' | 'manual_sweep' | 'dry_run_scan'
+  systemIdleVerified: boolean
+  idleSecondsObserved: number
+  scannedNodesCount: number
+  lowUtilityIdentifiedCount: number
+  archivedNodesCount: number
+  reclaimedTokensInCycle: number
+  activeContextReductionPct: number
+  summary: string
+}
+
+export interface EphemeralSweeperConfig {
+  autoSweepOnIdleEnabled: boolean
+  utilityThreshold: number
+  idleWindowSeconds: number
+  maxActiveContextTokenTarget: number
+  protectSharedCoreAndContracts: boolean
+}
+
+export interface EphemeralMemorySweeperOverview {
+  config: EphemeralSweeperConfig
+  systemIdleStatus: {
+    isIdle: boolean
+    activeDojoRunsCount: number
+    secondsSinceLastActivity: number
+    readyForIdleSweep: boolean
+  }
+  activeWindowStats: {
+    totalActiveNodes: number
+    totalActiveMemoryTokens: number
+    highUtilityCount: number
+    moderateUtilityCount: number
+    lowUtilityCandidateCount: number
+    potentialReclaimableTokens: number
+    totalArchivedNodesCount: number
+    cumulativeTokensReclaimed: number
+    contextLeanEfficiencyPct: number
+  }
+  evaluatedNodes: GraphMemoryUtilityEvaluation[]
+  archivedNodes: ArchivedKnowledgeNodeRecord[]
+  sweepHistory: EphemeralSweeperCycleLog[]
+}
+
+export type RlPriorityTag =
+  | 'rl:high-priority-bottleneck-resolver'
+  | 'rl:critical-path-unblocker'
+  | 'rl:fast-path-verified'
+  | 'rl:standard-queue'
+
+export interface RlArchetypeQEntry {
+  archetypeId: string
+  label: string
+  skillSlug: string
+  pathPatternSignature: string
+  qValueScore: number
+  historicalRunsCount: number
+  succeededRunsCount: number
+  historicalSuccessRatePct: number
+  bottlenecksResolvedCount: number
+  avgDownstreamWorkstreamsUnblocked: number
+  avgRewardSignal: number
+  lastRewardDelta: number
+  assignedHighPriorityTag: RlPriorityTag
+  updatedAt: string
+}
+
+export interface PrioritizedDojoTaskItem {
+  targetId: string
+  targetKind: 'orchestrator_workstream' | 'scheduled_dojo_task' | 'workspace_task'
+  projectId: string | null
+  projectName: string | null
+  title: string
+  agentIdOrOwner: string
+  skillSlug: string | null
+  previousPriority: WorkstreamPriority
+  recommendedPriority: WorkstreamPriority
+  priorityElevated: boolean
+  rlPriorityScore: number
+  qValueContribution: number
+  bottleneckResolutionPotentialScore: number
+  downstreamDependentsCount: number
+  unresolvedBlockerMessagesCount: number
+  assignedHighPriorityTags: RlPriorityTag[]
+  rationale: string
+  appliedAt: string | null
+}
+
+export interface RlFeedbackEpisodeRecord {
+  id: string
+  runId: string
+  projectId: string | null
+  workstreamId: string | null
+  archetypeId: string
+  skillSlug: string
+  outcome: 'succeeded' | 'failed'
+  bottleneckResolved: boolean
+  downstreamUnblockedCount: number
+  tokensUsed: number
+  computedReward: number
+  previousQValue: number
+  newQValue: number
+  recordedAt: string
+}
+
+export interface DojoTaskPrioritizerOverview {
+  rlHyperparameters: {
+    learningRateAlpha: number
+    discountFactorGamma: number
+    bottleneckResolutionBonus: number
+    autoAssignHighPriorityTags: boolean
+  }
+  summaryStats: {
+    totalRlEpisodesProcessed: number
+    totalBottlenecksResolvedHistorically: number
+    highPriorityTaggedTasksCount: number
+    elevatedWorkstreamsCount: number
+    averageTopQueueQValue: number
+    estimatedLeadTimeReductionPct: number
+  }
+  qTable: RlArchetypeQEntry[]
+  prioritizedQueue: PrioritizedDojoTaskItem[]
+  recentEpisodes: RlFeedbackEpisodeRecord[]
+}
+
+// --- Auto-Compliance Auditor & Agent Brainstorming Canvas ---
+
+export type ComplianceFindingCategory = 'security_misconfiguration' | 'outdated_api_pattern'
+
+export type ComplianceRuleCode =
+  | 'SEC_HIGH_RISK_POLICY_ALLOW'
+  | 'SEC_LETHAL_TRIFECTA_TOOL_GROUPS'
+  | 'SEC_MISSING_WRITE_LEASE_ISOLATION'
+  | 'SEC_UNBOUNDED_TOKEN_BUDGET'
+  | 'API_LEGACY_GEMINI_SDK'
+  | 'API_DEPRECATED_MODEL_ALIAS'
+  | 'API_LEGACY_COMPLETIONS_ENDPOINT'
+  | 'API_UNPINNED_EXTERNAL_BRIDGE'
+
+export type ComplianceFindingSeverity = 'critical' | 'high' | 'medium' | 'low'
+export type ComplianceFindingStatus = 'open' | 'remediated' | 'acknowledged'
+
+export type ComplianceSourceKind =
+  | 'policy_rule'
+  | 'orchestrator_workstream'
+  | 'skill_playbook'
+  | 'dojo_run'
+  | 'inference_provider'
+  | 'dojo_template'
+
+export interface ComplianceFinding {
+  id: string
+  category: ComplianceFindingCategory
+  code: ComplianceRuleCode
+  severity: ComplianceFindingSeverity
+  status: ComplianceFindingStatus
+  title: string
+  summary: string
+  evidenceSnippet: string
+  sourceKind: ComplianceSourceKind
+  sourceId: string
+  sourceLabel: string
+  relatedPolicyRuleId: string | null
+  agentId: string | null
+  remediationActionLabel: string
+  remediationNote: string | null
+  detectedAt: string
+  lastSeenAt: string
+  remediatedAt: string | null
+}
+
+export interface ComplianceAuditorDaemonConfig {
+  enabled: boolean
+  intervalSeconds: number
+  scanPolicies: boolean
+  scanWorkstreams: boolean
+  scanSkillsAndTemplates: boolean
+  scanActiveRuns: boolean
+  autoHighlightInPoliciesView: boolean
+  lastBackgroundScanAt: string | null
+  lastTrigger: 'background_daemon' | 'manual_scan' | 'policy_change' | 'boot'
+  scansCompletedCount: number
+}
+
+export interface ComplianceAuditScanCycle {
+  id: string
+  ts: string
+  trigger: 'background_daemon' | 'manual_scan' | 'policy_change' | 'boot'
+  durationMs: number
+  scannedConfigsCount: number
+  openFindingsCount: number
+  securityMisconfigCount: number
+  outdatedApiCount: number
+  complianceScorePct: number
+}
+
+export interface ComplianceAuditorReport {
+  config: ComplianceAuditorDaemonConfig
+  complianceScorePct: number
+  totalOpenCount: number
+  criticalAndHighCount: number
+  securityMisconfigCount: number
+  outdatedApiCount: number
+  remediatedCount: number
+  scannedConfigsCount: number
+  findings: ComplianceFinding[]
+  highlightedRuleIds: string[]
+  recentScans: ComplianceAuditScanCycle[]
+}
+
+export type StickyNoteColor = 'amber' | 'sky' | 'emerald' | 'violet' | 'rose' | 'slate'
+export type BrainstormingArrowKind = 'dependency' | 'contract_handoff' | 'verification_gate'
+export type BrainstormingPriority = 'critical' | 'high' | 'normal' | 'low'
+
+export interface BrainstormingStickyNote {
+  id: string
+  title: string
+  objective: string
+  agentId: string
+  agentName: string
+  role: string
+  priority: BrainstormingPriority
+  color: StickyNoteColor
+  x: number
+  y: number
+  ownedPaths: string[]
+  readOnlyPaths: string[]
+  allowedToolGroups: string[]
+  skillSlug: string | null
+  estimatedTokens: number
+  deliverables: string[]
+  updatedAt: string
+}
+
+export interface BrainstormingArrow {
+  id: string
+  fromNoteId: string
+  toNoteId: string
+  label: string
+  kind: BrainstormingArrowKind
+  contractName: string | null
+}
+
+export interface SerializedOrchestratorTaskItem {
+  queueOrder: number
+  executionWave: number
+  noteId: string
+  taskId: string | null
+  workstreamId: string | null
+  title: string
+  objective: string
+  agentId: string
+  agentName: string
+  role: string
+  priority: BrainstormingPriority
+  dependsOnNoteIds: string[]
+  dependsOnAgentIds: string[]
+  incomingHandoffContracts: string[]
+  ownedPaths: string[]
+  allowedToolGroups: string[]
+  estimatedTokens: number
+  status: 'queued' | 'dispatched'
+}
+
+export interface BrainstormingBoard {
+  id: string
+  name: string
+  description: string
+  targetProjectId: string | null
+  stickyNotes: BrainstormingStickyNote[]
+  arrows: BrainstormingArrow[]
+  lastSerializedAt: string | null
+  lastSerializedProjectId: string | null
+  lastSerializedQueue: SerializedOrchestratorTaskItem[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SerializeBoardResult {
+  board: BrainstormingBoard
+  projectId: string
+  projectName: string
+  serializedQueue: SerializedOrchestratorTaskItem[]
+  wavesCount: number
+  createdWorkstreamsCount: number
+  createdContractsCount: number
+  createdTasksCount: number
+  project: OrchestrationProjectView
+}
+
+export type BlackboardSlotStatus = 'hypothesis' | 'in_progress' | 'verified' | 'blocked'
+
+export interface BlackboardSlot {
+  id: string
+  key: string
+  namespace: string
+  title: string
+  summary: string
+  structuredPayload: Record<string, unknown>
+  status: BlackboardSlotStatus
+  ownerAgentId: string
+  ownerRole: string
+  subscriberAgentIds: string[]
+  confidencePct: number
+  evidenceRefs: string[]
+  version: number
+  updatedAt: string
+}
+
+export type SemanticResourceKind =
+  | 'api_contract'
+  | 'db_schema'
+  | 'code_symbol'
+  | 'shared_skill'
+  | 'deployment_slot'
+
+export interface SemanticIntentLock {
+  id: string
+  resourceKey: string
+  resourceKind: SemanticResourceKind
+  holderAgentId: string
+  holderRole: string
+  intentDescription: string
+  relatedPaths: string[]
+  waitingAgentIds: string[]
+  status: 'active' | 'released' | 'expired'
+  acquiredAt: string
+  expiresAt: string
+}
+
+export type ConsensusCategory =
+  | 'architecture_contract'
+  | 'schema_migration'
+  | 'tool_bundle_change'
+  | 'conflict_resolution'
+
+export type ConsensusVoteChoice = 'approve' | 'reject' | 'abstain_with_caveat'
+export type ConsensusProposalStatus =
+  | 'open'
+  | 'quorum_reached'
+  | 'rejected'
+  | 'escalated_to_operator'
+
+export interface ConsensusOption {
+  id: string
+  label: string
+  technicalSummary: string
+}
+
+export interface ConsensusVoteRecord {
+  agentId: string
+  agentRole: string
+  choice: ConsensusVoteChoice
+  selectedOptionId: string
+  weight: number
+  rationale: string
+  evidenceRef: string | null
+  votedAt: string
+}
+
+export interface ConsensusProposal {
+  id: string
+  title: string
+  category: ConsensusCategory
+  problemStatement: string
+  proposerAgentId: string
+  targetProjectId: string | null
+  options: ConsensusOption[]
+  votes: ConsensusVoteRecord[]
+  quorumThresholdPct: number
+  requiredVotersCount: number
+  status: ConsensusProposalStatus
+  winningOptionId: string | null
+  approvalRatioPct: number
+  resolvedSynthesis: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AgentCapabilityBundle {
+  id: string
+  slug: string
+  name: string
+  targetRole: string
+  description: string
+  toolGroups: string[]
+  pinnedTools: string[]
+  skillSlugs: string[]
+  memoryNamespacePrefix: string
+  recommendedMcpProfile: 'gateway' | 'minimal' | 'coding' | 'orchestrator' | 'research' | 'ops' | 'full'
+  maxInlineOutputChars: number
+  estimatedSchemaTokens: number
+  readinessChecklist: string[]
+  installedCount: number
+  updatedAt: string
+}
+
+export interface TaskBundleMatchResult {
+  taskObjective: string
+  recommendedBundle: AgentCapabilityBundle
+  matchScorePct: number
+  matchedKeywords: string[]
+  suggestedAdditionalTools: string[]
+  suggestedSkillSlugs: string[]
+  suggestedBlackboardKeys: string[]
+  rationale: string
+}
+
+export interface SharedEnvironmentBootstrapManifest {
+  manifestId: string
+  generatedAt: string
+  manifestFingerprintSha256: string
+  environmentName: string
+  sharedSessionId: string
+  mcpEndpoints: {
+    streamableHttpUrl: string
+    gatewayProfileUrl: string
+    orchestratorProfileUrl: string
+    stdioCommand: string
+  }
+  environmentReadiness: {
+    ready: boolean
+    readinessScorePct: number
+    totalRegisteredToolGroups: number
+    totalRegisteredTools: number
+    activeSkillsCount: number
+    sharedMemoryEntriesCount: number
+    activePolicyRulesCount: number
+    activeProjectsCount: number
+  }
+  activeCoordinationState: {
+    activeBlackboardSlotsCount: number
+    verifiedFactsCount: number
+    activeSemanticLocksCount: number
+    openConsensusProposalsCount: number
+    quorumReachedCount: number
+  }
+  availableBundles: Array<{
+    slug: string
+    name: string
+    targetRole: string
+    toolGroups: string[]
+    skillSlugs: string[]
+  }>
+  quickOnboardingInstructions: string[]
+}
+
+export type AgentPresenceStatus = 'idle' | 'busy' | 'awaiting_handoff' | 'offline'
+
+export interface AgentPresenceNode {
+  agentId: string
+  agentName: string
+  role: string
+  status: AgentPresenceStatus
+  activeBundleSlug: string
+  mountedToolGroups: string[]
+  mountedSkillSlugs: string[]
+  contextWindowUtilizationPct: number
+  currentTaskSummary: string | null
+  completedTasksCount: number
+  lastHeartbeatAt: string
+}
+
+export interface AgentAuctionBid {
+  agentId: string
+  agentName: string
+  role: string
+  status: AgentPresenceStatus
+  totalFitScorePct: number
+  toolGroupCoveragePct: number
+  skillCoveragePct: number
+  contextHeadroomPct: number
+  availabilityBonus: number
+  rationale: string
+}
+
+export interface TaskAuctionBidResult {
+  auctionId: string
+  taskTitle: string
+  taskObjective: string
+  requiredToolGroups: string[]
+  requiredSkillSlugs: string[]
+  winningAgentId: string
+  winningAgentName: string
+  winningScorePct: number
+  bids: AgentAuctionBid[]
+  blackboardDelegationKey: string
+  delegatedAt: string
+}
+
+export interface PlaybookStepSpec {
+  stepOrder: number
+  title: string
+  toolName: string
+  skillSlug: string | null
+  purpose: string
+  blackboardOutputKey: string | null
+}
+
+export interface SharedToolSkillPlaybook {
+  id: string
+  slug: string
+  name: string
+  category: 'coordination' | 'security_audit' | 'fullstack_delivery' | 'knowledge_synthesis'
+  description: string
+  targetRole: string
+  requiredToolGroups: string[]
+  requiredSkillSlugs: string[]
+  steps: PlaybookStepSpec[]
+  estimatedTokensSaved: number
+  executionsCount: number
+  updatedAt: string
+}
+
+export interface ContextHandoffCapsule {
+  id: string
+  capsuleSha256: string
+  fromAgentId: string
+  fromAgentRole: string
+  toAgentId: string
+  toAgentRole: string
+  taskTitle: string
+  executiveSummary: string
+  completedDeliverables: string[]
+  touchedFiles: string[]
+  activeBlackboardKeys: string[]
+  transferredSemanticLocks: string[]
+  recommendedBundleSlug: string
+  pinnedSkillSlugs: string[]
+  nextStepChecklist: string[]
+  status: 'ready_for_pickup' | 'accepted'
+  createdAt: string
+}
+
+export interface EnvironmentDoctorIssue {
+  id: string
+  kind:
+    | 'missing_skill'
+    | 'uninitialized_blackboard_contract'
+    | 'unknown_tool_group'
+    | 'high_context_pressure_agent'
+  severity: 'high' | 'medium' | 'low'
+  targetSlugOrKey: string
+  referencedBy: string
+  description: string
+  autoProvisionable: boolean
+  status: 'open' | 'provisioned'
+}
+
+export interface EnvironmentDoctorReport {
+  checkedAt: string
+  healthScorePct: number
+  bundlesAuditedCount: number
+  playbooksAuditedCount: number
+  installedSkillsCount: number
+  missingSkillsCount: number
+  autoProvisionedCount: number
+  provisionedSkillSlugs: string[]
+  issues: EnvironmentDoctorIssue[]
+}
+
+export type UniversalSkillCategory =
+  | 'coordination'
+  | 'security_governance'
+  | 'code_synthesis'
+  | 'memory_rag'
+  | 'evaluation_qa'
+
+export interface UniversalSkillVersionSnapshot {
+  versionNumber: number
+  versionId: string
+  semver: string
+  contentSha256: string
+  changelog: string
+  authorAgentId: string
+  createdAt: string
+}
+
+export interface UniversalRegistrySkillEntry {
+  id: string
+  slug: string
+  name: string
+  artifactKind?: 'skill' | 'tool_definition'
+  category: UniversalSkillCategory
+  description: string
+  instructions: string
+  authorAgentId: string
+  latestVersionNumber: number
+  latestVersionId: string
+  semver: string
+  contentSha256: string
+  requiresSkills: string[]
+  requiresTools?: string[]
+  requiredToolGroups: string[]
+  pinnedMcpTools: string[]
+  tags: string[]
+  verificationStatus?: 'draft' | 'peer_verified' | 'gold_standard'
+  verifiedByAgents?: string[]
+  pulledByAgents?: string[]
+  pullCount?: number
+  usageCount: number
+  successCount: number
+  failureCount: number
+  successRatePct: number
+  avgLatencyMs: number
+  avgTokensSaved: number
+  effectivenessRankScore: number
+  versions: UniversalSkillVersionSnapshot[]
+  updatedAt: string
+}
+
+export interface AgentSkillPullReceipt {
+  id: string
+  receiptSha256: string
+  skillSlug: string
+  skillName: string
+  semver: string
+  versionId: string
+  sourceAuthorAgentId: string
+  targetAgentId: string
+  targetAgentName: string
+  resolvedDependencySlugs: string[]
+  mountedToolGroups: string[]
+  mountedMcpTools: string[]
+  autoInstalledToSkillStore: string[]
+  verificationStatus: 'draft' | 'peer_verified' | 'gold_standard'
+  pulledAt: string
+}
+
+export interface SharedTeamEnvironmentPack {
+  id: string
+  slug: string
+  title: string
+  description: string
+  targetTeamRoles: string[]
+  rootSkillSlugs: string[]
+  resolvedTransitiveSkillSlugs: string[]
+  requiredToolGroups: string[]
+  pinnedToolNames: string[]
+  sharedBlackboardKeys: string[]
+  mcpProfileId: string
+  gatewayUrl: string
+  cursorMcpJson: string
+  mountedByAgents: string[]
+  estimatedContextSavingsPct: number
+  packSha256: string
+  createdByAgent: string
+  updatedAt: string
+}
+
+export interface UniversalSkillDependencyNode {
+  slug: string
+  name: string
+  semver: string
+  depth: number
+  requiresSkills: string[]
+  requiredToolGroups: string[]
+  installedInSkillStore: boolean
+  inUniversalRegistry: boolean
+}
+
+export interface UniversalSkillDependencyResolution {
+  rootSlug: string
+  hasCycle: boolean
+  cyclePath: string[]
+  installOrder: string[]
+  combinedToolGroups: string[]
+  combinedPinnedMcpTools: string[]
+  missingInSkillStore: string[]
+  autoInstalledSlugs: string[]
+  nodes: UniversalSkillDependencyNode[]
+}
+
+export type SwarmHelpCategory =
+  | 'code_review'
+  | 'security_verification'
+  | 'tool_troubleshooting'
+  | 'architecture_unblock'
+
+export interface AgentSwarmHelpRequest {
+  id: string
+  requesterAgentId: string
+  requesterRole: string
+  title: string
+  category: SwarmHelpCategory
+  urgency: 'normal' | 'high' | 'critical'
+  problemDescription: string
+  blockedResourceKey: string | null
+  requiredSkills: string[]
+  requiredToolGroups: string[]
+  matchedHelperAgentId: string | null
+  matchedHelperName: string | null
+  matchScorePct: number
+  status: 'open' | 'resolved'
+  resolutionSummary: string | null
+  resolvedByAgentId: string | null
+  blackboardSlotKey: string | null
+  createdAt: string
+  resolvedAt: string | null
+}
+
+export interface SharedEnvSyncCheckpoint {
+  id: string
+  checkpointSha256: string
+  label: string
+  authorAgentId: string
+  sharedSessionId: string
+  readinessScorePct: number
+  pinnedSkillVersions: Array<{ slug: string; semver: string; versionId: string }>
+  verifiedBlackboardKeys: string[]
+  activeSemanticLockKeys: string[]
+  activeAgentsCount: number
+  notes: string
+  createdAt: string
+}
+
+export interface DojoRegistryMcpToolSuggestion {
+  toolName: string
+  toolGroup: string
+  sourceSkillSlug: string
+  sourceSkillName: string
+  sourceSkillSemver: string
+  verificationStatus: 'draft' | 'peer_verified' | 'gold_standard'
+  relevanceScorePct: number
+  estimatedSuccessRateLiftPct: number
+  historicalSuccessRatePct: number
+  avgTokensSaved: number
+  matchedKeywords: string[]
+  whySuggested: string
+  recommendedInvocationHint: string
+  alreadyInAllowedGroups: boolean
+}
+
+export interface DojoRegistrySkillSuggestion {
+  skillSlug: string
+  skillName: string
+  semver: string
+  category: UniversalSkillCategory
+  verificationStatus: 'draft' | 'peer_verified' | 'gold_standard'
+  effectivenessRankScore: number
+  relevanceScorePct: number
+  estimatedSuccessRateLiftPct: number
+  historicalSuccessRatePct: number
+  avgTokensSaved: number
+  unutilizedMcpTools: string[]
+  requiredToolGroups: string[]
+  missingToolGroups: string[]
+  requiresSkills: string[]
+  matchedKeywords: string[]
+  whyItImprovesSuccess: string
+}
+
+export interface DojoSkillSuggestionEngineReport {
+  analysisId: string
+  analysisSha256: string
+  analyzedAt: string
+  taskDescription: string
+  targetAgentId: string
+  detectedTaskDomains: string[]
+  alreadyUtilizedMcpTools: string[]
+  alreadyUtilizedSkillSlugs: string[]
+  totalRegistryEntriesScanned: number
+  unutilizedCandidateToolsCount: number
+  suggestedMcpTools: DojoRegistryMcpToolSuggestion[]
+  suggestedSkills: DojoRegistrySkillSuggestion[]
+  recommendedDojoPatch: {
+    recommendedPrimarySkillSlug: string | null
+    recommendedToolGroupsToAdd: string[]
+    mergedAllowedToolGroups: string[]
+    recommendedMcpToolsToInvoke: string[]
+    combinedSuccessRateLiftPct: number
+    combinedEstimatedTokensSaved: number
+    promptAugmentationDirective: string
+  }
+}
+
+export interface DojoSkillSuggestionApplyReceipt {
+  id: string
+  receiptSha256: string
+  appliedAt: string
+  targetAgentId: string
+  adoptedSkillSlug: string | null
+  adoptedSkillSemver: string | null
+  adoptedMcpTools: string[]
+  addedToolGroups: string[]
+  mergedAllowedToolGroups: string[]
+  estimatedSuccessRateLiftPct: number
+  augmentedPrompt: string
+  pullReceipt: AgentSkillPullReceipt | null
+}
+
+export interface AgentCoordinationHubOverview {
+  manifest: SharedEnvironmentBootstrapManifest
+  blackboardSlots: BlackboardSlot[]
+  semanticLocks: SemanticIntentLock[]
+  consensusProposals: ConsensusProposal[]
+  capabilityBundles: AgentCapabilityBundle[]
+  agentPresence: AgentPresenceNode[]
+  playbooks: SharedToolSkillPlaybook[]
+  handoffCapsules: ContextHandoffCapsule[]
+  doctorReport: EnvironmentDoctorReport
+  universalRegistry: UniversalRegistrySkillEntry[]
+  pullReceipts?: AgentSkillPullReceipt[]
+  sharedEnvPacks?: SharedTeamEnvironmentPack[]
+  swarmHelpRequests: AgentSwarmHelpRequest[]
+  syncCheckpoints: SharedEnvSyncCheckpoint[]
+  stateSyncStatus?: AgentStateSyncStatusReport
+}
+
+export type AgentStateSyncDomain =
+  | 'policy'
+  | 'skill'
+  | 'shared_memory'
+  | 'blackboard'
+  | 'universal_registry'
+  | 'agent_session'
+
+export interface AgentStateSyncEvent {
+  id: string
+  monotonicRevision: number
+  domain: AgentStateSyncDomain
+  action: string
+  entityKey: string
+  summary: string
+  originTabId: string
+  originActor: string
+  channelName: string
+  stateVectorSha256: string
+  propagatedAgentSessionIds: string[]
+  propagatedCount: number
+  payload: Record<string, unknown>
+  createdAt: string
+}
+
+export interface AgentStateSyncSessionSubscription {
+  sessionId: string
+  agentId: string
+  agentRole: string
+  tabInstanceId: string
+  status: 'active' | 'synced' | 'stale'
+  lastSyncedRevision: number
+  lastSyncedStateVectorSha256: string
+  appliedPolicySnapshot: {
+    rulesCount: number
+    denyRulesCount: number
+    requireApprovalRulesCount: number
+    lastPolicyEventId: string | null
+  }
+  appliedSkillSlugs: string[]
+  appliedMemoryKeysCount: number
+  lastSyncAt: string
+}
+
+export interface AgentStateSyncStatusReport {
+  channelName: string
+  monotonicRevision: number
+  stateVectorSha256: string
+  lastEventAt: string | null
+  activeTabInstancesCount: number
+  activeAgentSessionsCount: number
+  domainRevisions: Record<AgentStateSyncDomain, number>
+  recentEvents: AgentStateSyncEvent[]
+  activeSessionSubscriptions: AgentStateSyncSessionSubscription[]
+  deltaEvents?: AgentStateSyncEvent[]
+  hasUpdatesSinceRevision?: boolean
+}
+
+export interface AgentStateSyncBroadcastFrame {
+  frameId: string
+  type: 'state_mutation' | 'tab_hello' | 'tab_ack' | 'force_reconcile'
+  channelName: string
+  originTabId: string
+  domain: AgentStateSyncDomain
+  action: string
+  entityKey: string
+  summary: string
+  monotonicRevision?: number
+  stateVectorSha256?: string
+  event?: AgentStateSyncEvent | null
+  emittedAt: string
+}
+
+// --- Agent Persona Modeler (YAML Archetypes & Dojo System-Prompt Auto-Injection) ---
+export type AgentPersonaRiskTolerance = 'conservative' | 'balanced' | 'exploratory'
+export type AgentPersonaVerificationPolicy =
+  | 'strict_evidence_first'
+  | 'rapid_prototype_then_verify'
+  | 'zero_trust_audit'
+export type AgentPersonaCategory =
+  | 'debugging'
+  | 'prototyping'
+  | 'security_audit'
+  | 'orchestration'
+  | 'custom'
+
+export interface AgentPersonaParsedSpec {
+  archetypeName: string
+  slug: string
+  category: AgentPersonaCategory
+  summary: string
+  roleDirective: string
+  tone: string
+  riskTolerance: AgentPersonaRiskTolerance
+  verificationPolicy: AgentPersonaVerificationPolicy
+  toolUsageStrategy: string
+  coreDirectives: string[]
+  forbiddenBehaviors: string[]
+  recommendedToolGroups: string[]
+  recommendedSkillSlugs: string[]
+  maxStepsHint: number
+  tokenBudgetHint: number
+  autoInjectInDojo: boolean
+}
+
+export interface AgentPersonaArchetype {
+  id: string
+  slug: string
+  name: string
+  category: AgentPersonaCategory
+  summary: string
+  yamlTemplate: string
+  parsedSpec: AgentPersonaParsedSpec
+  compiledSystemPromptModifier: string
+  modifierSha256: string
+  autoInjectInDojo: boolean
+  isBuiltInPreset: boolean
+  injectionsCount: number
+  lastInjectedRunId: string | null
+  lastInjectedAt: string | null
+  updatedAt: string
+}
+
+export interface AgentPersonaInjectionReceipt {
+  id: string
+  personaId: string
+  personaSlug: string
+  personaName: string
+  runId: string
+  sessionId: string
+  injectionMode: 'auto_default' | 'explicit_selection'
+  modifierSha256: string
+  compiledSystemPromptModifier: string
+  injectedAt: string
+}
+
+export interface AgentPersonaModelerReport {
+  activeDefaultPersona: AgentPersonaArchetype | null
+  autoInjectEnabledCount: number
+  totalInjectionsCount: number
+  archetypes: AgentPersonaArchetype[]
+  recentInjectionReceipts: AgentPersonaInjectionReceipt[]
+}
+
+export interface AgentPersonaYamlPreview {
+  valid: boolean
+  errors: string[]
+  parsedSpec: AgentPersonaParsedSpec
+  compiledSystemPromptModifier: string
+  modifierSha256: string
+}
+
+// --- MCP Plugin Scaffolder (Standardized TypeScript MCP Server Boilerplate Generator) ---
+export type McpPluginTemplateId =
+  | 'stdio-tool-server'
+  | 'streamable-http-microservice'
+  | 'workspace-security-scanner'
+  | 'stateful-sqlite-memory-plugin'
+  | 'external-rest-api-wrapper'
+
+export interface McpPluginToolParamSpec {
+  name: string
+  type: 'string' | 'number' | 'boolean' | 'string_array'
+  required: boolean
+  description: string
+}
+
+export interface McpPluginToolSpec {
+  name: string
+  title: string
+  description: string
+  readOnlyHint: boolean
+  destructiveHint: boolean
+  parameters: McpPluginToolParamSpec[]
+}
+
+export interface McpPluginScaffoldTemplate {
+  id: McpPluginTemplateId
+  name: string
+  category: 'stdio' | 'http' | 'security' | 'database' | 'integration'
+  transport: 'stdio' | 'streamable-http'
+  summary: string
+  defaultServerName: string
+  defaultPackageName: string
+  defaultTargetDirectory: string
+  recommendedToolGroup: string
+  defaultTools: McpPluginToolSpec[]
+  features: string[]
+}
+
+export interface McpPluginGeneratedFile {
+  relativePath: string
+  language: 'typescript' | 'json' | 'markdown'
+  description: string
+  content: string
+  lineCount: number
+  sha256: string
+}
+
+export interface McpPluginScaffoldResult {
+  scaffoldId: string
+  templateId: McpPluginTemplateId
+  serverName: string
+  packageName: string
+  version: string
+  transport: 'stdio' | 'streamable-http'
+  targetDirectory: string
+  includeResourceProvider: boolean
+  includePromptTemplates: boolean
+  includePolicyGateComments: boolean
+  tools: McpPluginToolSpec[]
+  files: McpPluginGeneratedFile[]
+  bridgeRegistrationDraft: {
+    name: string
+    transport: 'stdio' | 'streamable-http'
+    command: string | null
+    args: string[]
+    url: string | null
+  }
+  materializedToWorkspace: boolean
+  materializedFilePaths: string[]
+  generatedAt: string
+}
+
+// --- Export Session Report (Dojo Execution Logs + Memory Graphs + Skill Evolution Checkpoints) ---
+export type SessionReportExportFormat = 'markdown' | 'pdf' | 'both'
+
+export interface DojoSessionExecutionLogEntry {
+  stepIndex: number
+  timestamp: string
+  kind: 'thought' | 'tool_call' | 'approval_wait' | 'tool_result' | 'final_answer' | 'error' | 'system'
+  title: string
+  tool: string | null
+  argsSummary: string | null
+  outputExcerpt: string | null
+  durationMs: number
+  tokens: number
+  traceId: string | null
+  approvalId: string | null
+}
+
+export interface DojoSessionCorrelatedTraceEntry {
+  traceId: string
+  timestamp: string
+  agent: string
+  tool: string
+  status: 'ok' | 'error'
+  durationMs: number
+  tokens: number
+  error: string | null
+}
+
+export interface DojoSessionMemoryGraphNode {
+  id: string
+  kind: string
+  label: string
+  excerpt: string
+  degree: number
+  tags: string[]
+  updatedAt: string
+}
+
+export interface DojoSessionMemoryGraphEdge {
+  id: string
+  fromKind: string
+  fromId: string
+  toKind: string
+  toId: string
+  relation: string
+  note: string | null
+  author: string
+  createdAt: string
+}
+
+export interface DojoSessionSkillCheckpointEntry {
+  checkpointId: string
+  sessionNumber: number
+  skillSlug: string
+  skillName: string
+  status: string
+  fromVersion: string
+  toVersion: string
+  beforeRunId: string
+  afterRunId: string
+  successRateLiftPct: number
+  tokenReductionPct: number
+  latencyDeltaMs: number
+  parameterTweaksSummary: Array<{
+    parameter: string
+    beforeValue: string
+    afterValue: string
+    impact: 'improved' | 'neutral' | 'tightened'
+    rationale: string
+  }>
+  rootCauseAnalysis: string
+  createdAt: string
+}
+
+export interface DojoSessionAuditReport {
+  reportId: string
+  runId: string
+  sessionId: string
+  runTitle: string
+  runStatus: string
+  prompt: string
+  personaSlug: string | null
+  personaName: string | null
+  skillSlug: string | null
+  skillVersion: string | null
+  model: string | null
+  stepsUsed: number
+  maxSteps: number
+  tokensUsed: number
+  maxTokenBudget: number
+  totalDurationMs: number
+  startedAt: string | null
+  finishedAt: string | null
+  finalOutput: string | null
+  errorReason: string | null
+  executionLogs: {
+    stepsCount: number
+    toolCallsCount: number
+    errorStepsCount: number
+    approvalsCount: number
+    steps: DojoSessionExecutionLogEntry[]
+    correlatedTraces: DojoSessionCorrelatedTraceEntry[]
+    reflectionsSummary: Array<{
+      id: string
+      title: string
+      severity: string
+      confidence: string
+      verificationStatus: string
+      rootCauseHypothesis: string
+    }>
+  }
+  memoryGraph: {
+    sessionMemoriesCount: number
+    totalGraphNodesCount: number
+    totalGraphEdgesCount: number
+    nodes: DojoSessionMemoryGraphNode[]
+    edges: DojoSessionMemoryGraphEdge[]
+  }
+  skillEvolutionCheckpoints: {
+    totalCheckpointsCount: number
+    matchedSkillCheckpointsCount: number
+    avgSuccessRateLiftPct: number
+    avgTokenReductionPct: number
+    checkpoints: DojoSessionSkillCheckpointEntry[]
+  }
+  markdownContent: string
+  markdownFileName: string
+  pdfBase64: string
+  pdfFileName: string
+  pdfByteSize: number
+  pdfPageCount: number
+  reportSha256: string
+  generatedAt: string
+}
+
+export interface DojoSessionReportExportReceipt {
+  reportId: string
+  runId: string
+  sessionId: string
+  runTitle: string
+  format: SessionReportExportFormat
+  stepsCount: number
+  memoryNodesCount: number
+  memoryEdgesCount: number
+  checkpointsCount: number
+  pdfByteSize: number
+  pdfPageCount: number
+  reportSha256: string
+  generatedAt: string
+}
+
+// --- MCP Fleet Overview (Active Server Connections, Tool Call Success Rates & Avg Latency per Tool) ---
+export type McpFleetServerHealthStatus = 'healthy' | 'degraded' | 'offline' | 'disabled'
+
+export interface McpFleetServerNode {
+  serverId: string
+  serverName: string
+  serverKind: 'primary_local_stdio' | 'streamable_http_gateway' | 'bridged_external_mcp'
+  transport: 'stdio' | 'streamable-http'
+  endpointOrCommand: string
+  enabled: boolean
+  healthStatus: McpFleetServerHealthStatus
+  activeConnectionsCount: number
+  registeredToolsCount: number
+  totalToolCalls: number
+  successfulCalls: number
+  failedCalls: number
+  successRatePct: number
+  avgLatencyMs: number
+  p95LatencyMs: number
+  pinStatus: 'pinned' | 'drift_detected' | 'unpinned'
+  pinnedFingerprint: string | null
+  lastSyncOrActivityAt: string | null
+  lastError: string | null
+}
+
+export interface McpFleetActiveConnection {
+  connectionId: string
+  sessionId: string
+  agentLabel: string
+  serverId: string
+  serverName: string
+  transport: 'stdio' | 'streamable-http' | 'in-memory-dojo'
+  profileId: string
+  requestCount: number
+  toolCallCount: number
+  errorCount: number
+  successRatePct: number
+  avgLatencyMs: number
+  lastTool: string | null
+  connectedAt: string
+  lastSeenAt: string
+  status: 'active' | 'idle'
+}
+
+export interface McpFleetToolTelemetryItem {
+  toolName: string
+  serverId: string
+  serverName: string
+  toolGroup: string
+  transport: 'stdio' | 'streamable-http'
+  totalCalls: number
+  successCount: number
+  errorCount: number
+  successRatePct: number
+  avgLatencyMs: number
+  p50LatencyMs: number
+  p95LatencyMs: number
+  maxLatencyMs: number
+  totalTokens: number
+  avgTokens: number
+  lastCalledAt: string | null
+  lastStatus: 'ok' | 'error' | 'never_called'
+  healthStatus: 'optimal' | 'warning' | 'critical' | 'idle'
+}
+
+export interface McpFleetHeartbeatMonitorConfig {
+  pollingEnabled: boolean
+  pollIntervalMs: number
+  latencyAlertThresholdMs: number
+  disconnectAfterConsecutiveFailures: number
+  autoAlertOnDisconnect: boolean
+}
+
+export interface McpFleetHeartbeatSample {
+  sampleId: string
+  serverId?: string
+  serverName?: string
+  transport?: 'stdio' | 'streamable-http'
+  state?: 'connected' | 'high_latency' | 'disconnected'
+  status: 'connected' | 'high_latency' | 'disconnected'
+  rttMs: number | null
+  jitterMs?: number
+  consecutiveFailures?: number
+  errorReason: string | null
+  sampledAt?: string
+  polledAt: string
+}
+
+export interface McpFleetServerHeartbeatSeries {
+  serverId: string
+  serverName: string
+  serverKind?: 'primary_local_stdio' | 'streamable_http_gateway' | 'bridged_external_mcp'
+  transport: 'stdio' | 'streamable-http'
+  endpointOrCommand?: string
+  currentState?: 'connected' | 'high_latency' | 'disconnected'
+  connectionState: 'connected' | 'high_latency' | 'disconnected'
+  lastHeartbeatAt: string | null
+  lastRttMs: number | null
+  minRttMs: number
+  avgRttMs: number
+  maxRttMs: number
+  jitterMs: number
+  consecutiveFailures: number
+  uptimePct: number
+  disconnectedSince?: string | null
+  disconnectReason?: string | null
+  simulatedDisconnectActive: boolean
+  recentSamples: McpFleetHeartbeatSample[]
+}
+
+export interface McpFleetDisconnectAlert {
+  alertId: string
+  serverId: string
+  serverName: string
+  serverKind?: 'primary_local_stdio' | 'streamable_http_gateway' | 'bridged_external_mcp'
+  transport: 'stdio' | 'streamable-http'
+  endpointOrCommand?: string
+  severity: 'critical' | 'warning' | 'info'
+  alertKind: 'server_disconnected' | 'heartbeat_timeout' | 'high_latency_spike' | 'server_reconnected'
+  status: 'active' | 'acknowledged' | 'resolved'
+  title?: string
+  message?: string
+  reason: string
+  lastKnownRttMs: number | null
+  observedRttMs?: number | null
+  consecutiveFailures?: number
+  consecutiveMissedHeartbeats: number
+  detectedAt?: string
+  triggeredAt: string
+  acknowledgedAt: string | null
+  resolvedAt: string | null
+  recoveryActionHint?: string
+}
+
+export interface McpFleetHeartbeatMonitorReport {
+  config: McpFleetHeartbeatMonitorConfig
+  totalPollCyclesCount: number
+  lastPollAt: string | null
+  fleetAvgHeartbeatRttMs: number
+  fleetMaxHeartbeatRttMs: number
+  connectedServersCount: number
+  highLatencyServersCount: number
+  disconnectedServersCount: number
+  activeAlertsCount?: number
+  serverHeartbeats: McpFleetServerHeartbeatSeries[]
+  alerts?: McpFleetDisconnectAlert[]
+  activeAlerts: McpFleetDisconnectAlert[]
+  recentAlertsHistory: McpFleetDisconnectAlert[]
+}
+
+export interface McpFleetOverviewReport {
+  generatedAt: string
+  fleetSummary: {
+    totalRegisteredServers: number
+    onlineServersCount: number
+    degradedOrOfflineServersCount: number
+    activeServerConnectionsCount: number
+    totalRegisteredToolsCount: number
+    activeToolsCalledCount: number
+    totalToolCalls: number
+    totalSuccessCalls: number
+    totalErrorCalls: number
+    fleetSuccessRatePct: number
+    fleetAvgLatencyMs: number
+    fleetP50LatencyMs: number
+    fleetP95LatencyMs: number
+  }
+  servers: McpFleetServerNode[]
+  activeConnections: McpFleetActiveConnection[]
+  toolMetrics: McpFleetToolTelemetryItem[]
+  heartbeatMonitor: McpFleetHeartbeatMonitorReport
+  lastProbeReceipt: {
+    probeId: string
+    probedServersCount: number
+    healthyServersCount: number
+    avgProbeRttMs: number
+    probedAt: string
+  } | null
+  serverAnalytics?: McpFleetServerAnalyticsReport
+  recentFleetAuditReports?: McpFleetAuditExportReceipt[]
+}
+
+export type FlowchartRoutingNodeKind =
+  | 'intake_router'
+  | 'rag_retrieval'
+  | 'mcp_tool_dispatch'
+  | 'dojo_agent_router'
+  | 'sub_agent_step'
+  | 'verification_gate'
+  | 'synthesis_output'
+
+export type FlowchartRoutingNodeStatus =
+  | 'idle'
+  | 'queued'
+  | 'active_routing'
+  | 'completed'
+  | 'failed'
+  | 'skipped'
+
+export interface FlowchartRoutingNode {
+  nodeId: string
+  stepNumber: number
+  label: string
+  subLabel: string
+  nodeKind: FlowchartRoutingNodeKind
+  agentRole: string
+  status: FlowchartRoutingNodeStatus
+  isCurrentActiveHop: boolean
+  toolOrSkillName: string | null
+  toolGroup: string | null
+  providerModel: string | null
+  durationMs: number
+  tokensUsed: number
+  inputPayloadExcerpt: string
+  outputPayloadExcerpt: string
+  linkedDojoRunId: string | null
+  linkedDojoStepIndex: number | null
+  laneIndex: 0 | 1 | 2
+  columnIndex: number
+}
+
+export interface FlowchartRoutingEdge {
+  edgeId: string
+  fromNodeId: string
+  toNodeId: string
+  routeLabel: string
+  routingCondition: 'on_success' | 'agent_branch' | 'tool_loop' | 'fallback_recovery'
+  status: 'pending' | 'active_pulse' | 'traversed' | 'blocked'
+  isAnimatedPulse: boolean
+  payloadTokens: number
+  latencyMs: number
+}
+
+export interface FlowchartRoutingHopTrace {
+  hopIndex: number
+  nodeId: string
+  edgeId: string | null
+  timestamp: string
+  agentRole: string
+  actionSummary: string
+  status: FlowchartRoutingNodeStatus
+  latencyMs: number
+  tokens: number
+}
+
+export interface WorkflowDojoRoutingFlowchartReport {
+  generatedAt: string
+  workflowId: string
+  workflowName: string
+  workflowDescription: string
+  workflowRunId: string | null
+  workflowRunStatus: 'idle' | 'running' | 'succeeded' | 'failed'
+  dojoRunId: string | null
+  dojoRunTitle: string | null
+  dojoRunStatus: string
+  dojoSkillSlug: string | null
+  dojoModel: string | null
+  activeHopIndex: number
+  totalHopsCount: number
+  currentActiveNodeId: string | null
+  currentActiveEdgeId: string | null
+  activeRoutingPathIds: string[]
+  activeEdgeIds: string[]
+  totalRouteLatencyMs: number
+  totalRouteTokens: number
+  nodes: FlowchartRoutingNode[]
+  edges: FlowchartRoutingEdge[]
+  stepTraceTimeline: FlowchartRoutingHopTrace[]
+  availableDojoRuns: Array<{
+    runId: string
+    title: string
+    status: string
+    skillSlug: string | null
+    model: string | null
+    stepsCount: number
+    tokensUsed: number
+    createdAt: string
+  }>
+}
+
+// ============================================================================
+// Interactive Skill Builder (Live Sandbox Tool Parameter Validation)
+// ============================================================================
+
+export type SkillBuilderParamType =
+  | 'string'
+  | 'number'
+  | 'boolean'
+  | 'path_in_sandbox'
+  | 'json_object'
+  | 'enum'
+
+export interface SkillBuilderParamSpec {
+  name: string
+  type: SkillBuilderParamType
+  required: boolean
+  description: string
+  defaultValue?: string
+  enumValues?: string[]
+  minNumber?: number
+  maxNumber?: number
+  patternRegex?: string
+  disallowPathTraversal?: boolean
+  disallowShellMetachars?: boolean
+}
+
+export interface SkillBuilderToolTemplate {
+  templateId: string
+  title: string
+  toolName: string
+  toolGroup: string
+  description: string
+  recommendedSandboxMode: 'js-vm' | 'program-args' | 'guarded-shell'
+  parameters: SkillBuilderParamSpec[]
+  defaultTestArgs: Record<string, unknown>
+}
+
+export interface SkillBuilderParamValidationItem {
+  paramName: string
+  expectedType: SkillBuilderParamType
+  rawValue: unknown
+  passed: boolean
+  severity: 'ok' | 'warning' | 'error'
+  message: string
+  remediationHint?: string
+}
+
+export interface SkillBuilderSandboxValidationResult {
+  sessionId: string
+  skillSlug: string
+  skillTitle: string
+  toolName: string
+  sandboxId: string
+  sandboxName: string
+  sandboxRootPath: string
+  executionMode: 'js-vm' | 'program-args' | 'guarded-shell'
+  status: 'passed' | 'failed_params' | 'failed_sandbox'
+  paramValidations: SkillBuilderParamValidationItem[]
+  securityBoundaryChecks: Array<{
+    checkId: string
+    label: string
+    passed: boolean
+    detail: string
+  }>
+  liveSandboxProbe: {
+    executed: boolean
+    commandSummary: string
+    exitCode: number
+    durationMs: number
+    stdoutPreview: string
+    stderrPreview: string
+    createdFiles: string[]
+    negativeEscapeProbeStatus: 'blocked' | 'not_tested' | 'failed'
+    negativeEscapeProbeDetail: string
+  }
+  synthesizedSkillMarkdown: string
+  validationReceiptSha256: string
+  committedToSkillStore: boolean
+  committedSkillVersionId: string | null
+  validatedAt: string
+}
+
+export interface SkillBuilderOverviewReport {
+  generatedAt: string
+  availableSandboxes: Array<{
+    id: string
+    name: string
+    rootPath: string
+    isolationLevel: string
+    allowShell: boolean
+    maxTimeoutMs: number
+    execCount: number
+  }>
+  toolTemplates: SkillBuilderToolTemplate[]
+  recentValidations: SkillBuilderSandboxValidationResult[]
+}
+
+// ============================================================================
+// Project Orchestrator: Autonomous Swarm Mode (Dynamic Task Negotiation & Parallel Jobs)
+// ============================================================================
+
+export type AutonomousSwarmNegotiationStrategy =
+  | 'capability_auction_bid'
+  | 'work_stealing_load_balance'
+  | 'critical_path_first'
+
+export interface AutonomousSwarmConfig {
+  projectId: string
+  enabled: boolean
+  negotiationStrategy: AutonomousSwarmNegotiationStrategy
+  maxParallelJobs: number
+  autoResolvePathLeases: boolean
+  autoPeerReviewQuorum: boolean
+  updatedAt: string
+}
+
+export interface SwarmAgentBidProposal {
+  workstreamId: string
+  agentId: string
+  agentName: string
+  role: string
+  targetWorkstreamId: string
+  targetGoal: string
+  capabilityMatchScorePct: number
+  pathOwnershipScorePct: number
+  dependencyReadinessPct: number
+  loadFactorPct: number
+  compositeBidScore: number
+  proposedOwnedPaths: string[]
+  rationale: string
+}
+
+export interface SwarmTaskAssignmentItem {
+  workstreamId: string
+  assignedAgentId: string
+  assignedAgentName: string
+  role: string
+  goal: string
+  priority: 'critical' | 'high' | 'normal' | 'low'
+  winningBidScore: number
+  runnerUpAgentId: string | null
+  runnerUpBidScore: number | null
+  negotiatedWritePaths: string[]
+  deconflictedPathsCount: number
+  peerReviewSignoffAgentId: string
+  peerReviewSignoffVerdict: 'approved'
+  executionBatchWave: number
+}
+
+export interface SwarmParallelJobExecution {
+  jobId: string
+  workstreamId: string
+  agentId: string
+  agentName: string
+  dojoRunId: string
+  batchWave: number
+  status: 'queued' | 'running' | 'succeeded' | 'failed'
+  targetPaths: string[]
+  tokensUsed: number
+  durationMs: number
+  verificationReceiptSha256: string
+  outputSummary: string
+  startedAt: string
+  completedAt: string
+}
+
+export interface SwarmNegotiationMessage {
+  id: string
+  timestamp: string
+  fromAgentId: string
+  toAgentId: string
+  phase: 'bid_proposal' | 'lease_arbitration' | 'peer_signoff' | 'parallel_dispatch' | 'checkpoint_commit'
+  summary: string
+}
+
+export interface SwarmNegotiationRoundRecord {
+  roundId: string
+  projectId: string
+  projectName: string
+  strategy: AutonomousSwarmNegotiationStrategy
+  status: 'negotiating' | 'executing_parallel' | 'completed'
+  totalWorkstreamsCount: number
+  parallelWavesCount: number
+  deconflictedPathCollisionsCount: number
+  autoApprovedPeerReviewsCount: number
+  parallelJobsLaunchedCount: number
+  parallelJobsSucceededCount: number
+  totalSwarmDurationMs: number
+  totalSwarmTokens: number
+  bids: SwarmAgentBidProposal[]
+  assignments: SwarmTaskAssignmentItem[]
+  parallelJobs: SwarmParallelJobExecution[]
+  negotiationTranscript: SwarmNegotiationMessage[]
+  startedAt: string
+  completedAt: string
+}
+
+export interface AutonomousSwarmModeReport {
+  generatedAt: string
+  projectId: string
+  projectName: string
+  config: AutonomousSwarmConfig
+  swarmMetrics: {
+    totalAutonomousRounds: number
+    totalParallelJobsCompleted: number
+    avgNegotiationConsensusPct: number
+    zeroHumanInterventionRatePct: number
+    pathCollisionsAutoResolved: number
+  }
+  latestNegotiationRound: SwarmNegotiationRoundRecord | null
+  recentRoundsHistory: SwarmNegotiationRoundRecord[]
+}
+
+export type BrainstormingRoutingProtocol =
+  | 'a2a_handoff'
+  | 'contract_payload'
+  | 'verification_receipt'
+  | 'dependency_unlock'
+
+export interface BrainstormingLiveRoutingPacket {
+  packetId: string
+  boardId: string
+  arrowId: string
+  fromNoteId: string
+  toNoteId: string
+  fromNoteTitle: string
+  toNoteTitle: string
+  fromAgentId: string
+  toAgentId: string
+  arrowKind: BrainstormingArrowKind
+  messageProtocol: BrainstormingRoutingProtocol
+  payloadSummary: string
+  hopOrder: number
+  executionWave: number
+  progressPct: number
+  latencyMs: number
+  tokensTransferred: number
+  status: 'in_transit' | 'delivered' | 'verified'
+  linkedDojoRunId: string | null
+  dispatchedAt: string
+}
+
+export interface BrainstormingRoutingPathTelemetry {
+  arrowId: string
+  fromNoteId: string
+  toNoteId: string
+  fromNoteTitle: string
+  toNoteTitle: string
+  fromAgentId: string
+  toAgentId: string
+  arrowKind: BrainstormingArrowKind
+  label: string
+  waveFrom: number
+  waveTo: number
+  isCurrentlyRouting: boolean
+  routedMessagesCount: number
+  lastPayloadExcerpt: string
+  avgLatencyMs: number
+  tokensRouted: number
+}
+
+export interface BrainstormingRoutingTelemetryReport {
+  generatedAt: string
+  boardId: string
+  boardName: string
+  simulationActive: boolean
+  activeHopCursor: number
+  totalRoutingHopsCount: number
+  activeInTransitPacketsCount: number
+  deliveredPacketsCount: number
+  avgHopLatencyMs: number
+  totalRoutedTokens: number
+  activePackets: BrainstormingLiveRoutingPacket[]
+  routingPaths: BrainstormingRoutingPathTelemetry[]
+}
+
+export interface AutonomousSwarmAnalyticsStrategyMetric {
+  strategy: AutonomousSwarmNegotiationStrategy
+  label: string
+  roundsCount: number
+  negotiationSuccessRatePct: number
+  avgConsensusScorePct: number
+  avgParallelJobsPerRound: number
+  avgWaveLatencyMs: number
+  throughputTasksPerMin: number
+}
+
+export interface AutonomousSwarmAnalyticsAgentMetric {
+  agentId: string
+  agentName: string
+  role: string
+  bidsSubmittedCount: number
+  bidsWonCount: number
+  winRatePct: number
+  avgBidScore: number
+  peerReviewsSignedCount: number
+  parallelJobsSucceededCount: number
+  parallelJobsFailedCount: number
+  avgTaskDurationMs: number
+  totalTokensProcessed: number
+  throughputScorePct: number
+}
+
+export interface AutonomousSwarmAnalyticsActiveTaskItem {
+  taskId: string
+  workstreamId: string
+  projectId: string
+  projectName: string
+  taskTitle: string
+  assignedAgentId: string
+  assignedAgentName: string
+  peerReviewerAgentId: string
+  negotiationStrategy: AutonomousSwarmNegotiationStrategy
+  batchWave: number
+  negotiationStatus: 'consensus_reached' | 'renegotiated' | 'in_progress'
+  executionStatus: 'queued' | 'running' | 'succeeded'
+  bidConsensusScorePct: number
+  durationMs: number
+  tokensUsed: number
+  speedupVsSequentialRatio: number
+  linkedDojoRunId: string | null
+  updatedAt: string
+}
+
+export interface AutonomousSwarmAnalyticsTimelinePoint {
+  bucketLabel: string
+  roundId: string
+  projectId: string
+  projectName: string
+  tasksCompleted: number
+  parallelWaves: number
+  negotiationSuccessPct: number
+  throughputTasksPerMin: number
+  totalDurationMs: number
+  timestamp: string
+}
+
+export interface AutonomousSwarmAnalyticsReport {
+  generatedAt: string
+  summary: {
+    activeSwarmProjectsCount: number
+    activeTasksCount: number
+    completedSwarmTasksCount: number
+    totalNegotiationRoundsCount: number
+    negotiationSuccessRatePct: number
+    firstRoundConsensusRatePct: number
+    peerReviewAutoSignoffRatePct: number
+    selfSignoffViolationsBlockedCount: number
+    pathLeaseAutoDeconflictRatePct: number
+    swarmThroughputTasksPerMin: number
+    swarmThroughputTokensPerSec: number
+    parallelSpeedupFactor: number
+    avgNegotiationLatencyMs: number
+    avgWaveExecutionMs: number
+  }
+  strategyBreakdown: AutonomousSwarmAnalyticsStrategyMetric[]
+  agentPerformanceMatrix: AutonomousSwarmAnalyticsAgentMetric[]
+  activeTaskThroughputItems: AutonomousSwarmAnalyticsActiveTaskItem[]
+  throughputTimelineSeries: AutonomousSwarmAnalyticsTimelinePoint[]
+}
+
+// ============================================================================
+// Automated Benchmarking Suite (Skills & Evals)
+// ============================================================================
+
+export type BenchmarkDatasetCategory =
+  | 'code_synthesis_refactor'
+  | 'security_policy_compliance'
+  | 'multi_agent_coordination'
+  | 'context_compression_rag'
+
+export interface StandardizedBenchmarkTestCase {
+  caseId: string
+  title: string
+  prompt: string
+  expectedTools: string[]
+  expectedInvariants: string[]
+  baselineTokens: number
+  difficulty: 'standard' | 'hard' | 'adversarial'
+}
+
+export interface StandardizedBenchmarkDataset {
+  datasetId: string
+  slug: string
+  name: string
+  category: BenchmarkDatasetCategory
+  version: string
+  description: string
+  baselineTokensTotal: number
+  targetAccuracyThresholdPct: number
+  testCases: StandardizedBenchmarkTestCase[]
+  recommendedSkillSlugs: string[]
+}
+
+export interface AgentBenchmarkCaseExecution {
+  caseId: string
+  caseTitle: string
+  passed: boolean
+  accuracyScorePct: number
+  tokensUsed: number
+  baselineTokens: number
+  tokenSavingsPct: number
+  latencyMs: number
+  invokedTools: string[]
+  verificationEvidence: string
+}
+
+export interface AgentBenchmarkScorecard {
+  agentId: string
+  agentName: string
+  role: string
+  mountedSkillSlugs: string[]
+  datasetId: string
+  datasetName: string
+  casesPassedCount: number
+  totalCasesCount: number
+  accuracyScorePct: number
+  tokenEfficiencyScorePct: number
+  compositeBenchmarkScore: number
+  totalTokensUsed: number
+  baselineTokensTotal: number
+  tokensSavedVsBaseline: number
+  tokensPerAccuracyPoint: number
+  avgLatencyMs: number
+  verdict: 'certified_optimal' | 'needs_tuning' | 'regression_alert'
+  caseExecutions: AgentBenchmarkCaseExecution[]
+  evaluatedAt: string
+}
+
+export interface AutomatedBenchmarkSuiteRunRecord {
+  benchmarkRunId: string
+  datasetId: string
+  datasetName: string
+  category: BenchmarkDatasetCategory
+  evaluatedAgentsCount: number
+  avgAccuracyScorePct: number
+  avgTokenEfficiencyScorePct: number
+  avgCompositeScore: number
+  topPerformerAgentId: string
+  topPerformerAgentName: string
+  totalTokensConsumed: number
+  totalTokensSavedVsBaseline: number
+  receiptSha256: string
+  agentScorecards: AgentBenchmarkScorecard[]
+  completedAt: string
+}
+
+export interface AutomatedBenchmarkingSuiteOverviewReport {
+  generatedAt: string
+  summary: {
+    standardizedDatasetsCount: number
+    registeredAgentsCount: number
+    totalBenchmarkRunsCount: number
+    fleetAvgAccuracyPct: number
+    fleetAvgTokenEfficiencyPct: number
+    fleetCompositeScore: number
+    totalBaselineTokensSaved: number
+    topRankedAgentId: string
+    topRankedAgentName: string
+  }
+  datasets: StandardizedBenchmarkDataset[]
+  agentLeaderboard: Array<{
+    rank: number
+    agentId: string
+    agentName: string
+    role: string
+    mountedSkillsCount: number
+    avgAccuracyScorePct: number
+    avgTokenEfficiencyScorePct: number
+    compositeScore: number
+    runsEvaluatedCount: number
+    verdict: 'certified_optimal' | 'needs_tuning' | 'regression_alert'
+  }>
+  latestRun: AutomatedBenchmarkSuiteRunRecord | null
+  runHistory: AutomatedBenchmarkSuiteRunRecord[]
+}
+
+// ============================================================================
+// Live JSON-RPC 2.0 Telemetry Drawer (MCP Fleet Overview)
+// ============================================================================
+
+export interface McpJsonRpcRequestEnvelope {
+  jsonrpc: '2.0'
+  id: string
+  method: 'tools/call'
+  params: {
+    name: string
+    arguments: Record<string, unknown>
+    _meta: {
+      sessionId: string
+      agentId: string
+      profileId: string
+      traceToken: string
+    }
+  }
+}
+
+export interface McpJsonRpcResponseEnvelope {
+  jsonrpc: '2.0'
+  id: string
+  result?: {
+    content: Array<{ type: 'text'; text: string }>
+    isError: boolean
+    _telemetry: {
+      durationMs: number
+      tokensEstimated: number
+      contextGuardSpilled: boolean
+      redactedSecretsCount: number
+    }
+  }
+  error?: {
+    code: number
+    message: string
+    data?: Record<string, unknown>
+  }
+}
+
+export interface McpToolJsonRpcTraceFrame {
+  frameId: string
+  jsonRpcId: string
+  toolName: string
+  toolGroup: string
+  serverId: string
+  serverName: string
+  transport: 'stdio' | 'streamable-http' | 'in-memory-dojo'
+  sessionId: string
+  agentId: string
+  status: 'ok' | 'error'
+  latencyMs: number
+  requestBytes: number
+  responseBytes: number
+  tokensCount: number
+  payloadSha256: string
+  rawRequestJsonRpc: McpJsonRpcRequestEnvelope
+  rawResponseJsonRpc: McpJsonRpcResponseEnvelope
+  capturedAt: string
+}
+
+export interface McpToolJsonRpcTelemetryReport {
+  generatedAt: string
+  toolName: string
+  toolGroup: string
+  serverId: string
+  serverName: string
+  transport: 'stdio' | 'streamable-http'
+  totalTracedFramesCount: number
+  okFramesCount: number
+  errorFramesCount: number
+  avgLatencyMs: number
+  p95LatencyMs: number
+  avgPayloadBytes: number
+  frames: McpToolJsonRpcTraceFrame[]
+}
+
+// ============================================================================
+// Real-Time MCP Server Analytics (Tool Invocation Frequency & Error Rates)
+// & MCP Fleet PDF / Markdown Audit Report Export
+// ============================================================================
+
+export interface McpFleetServerToolFrequencyItem {
+  toolName: string
+  toolGroup: string
+  invocationsCount: number
+  serverInvocationSharePct: number
+  fleetInvocationSharePct: number
+  invocationsPerMin: number
+  errorCount: number
+  errorRatePct: number
+  avgLatencyMs: number
+  p95LatencyMs: number
+}
+
+export interface McpFleetServerErrorBreakdown {
+  totalErrorCalls: number
+  errorRatePct: number
+  timeoutErrorsCount: number
+  rpcProtocolErrorsCount: number
+  policyBlockErrorsCount: number
+  validationErrorsCount: number
+  topFailingTools: Array<{
+    toolName: string
+    errorCount: number
+    errorRatePct: number
+    lastErrorCode: number
+    lastErrorMessage: string
+  }>
+}
+
+export interface McpFleetServerInvocationBucket {
+  bucketLabel: string
+  invocationsCount: number
+  errorCallsCount: number
+  errorRatePct: number
+  avgLatencyMs: number
+}
+
+export interface McpFleetServerAnalyticsEntry {
+  serverId: string
+  serverName: string
+  serverKind: 'primary_local_stdio' | 'streamable_http_gateway' | 'bridged_external_mcp'
+  transport: 'stdio' | 'streamable-http'
+  healthStatus: McpFleetServerHealthStatus
+  totalInvocations: number
+  successfulInvocations: number
+  failedInvocations: number
+  fleetInvocationSharePct: number
+  invocationsPerMin: number
+  peakInvocationsPerMin: number
+  errorRatePct: number
+  successRatePct: number
+  avgLatencyMs: number
+  p95LatencyMs: number
+  activeToolsInvokedCount: number
+  registeredToolsCount: number
+  toolUtilizationPct: number
+  topInvokedTools: McpFleetServerToolFrequencyItem[]
+  errorBreakdown: McpFleetServerErrorBreakdown
+  invocationTimelineBuckets: McpFleetServerInvocationBucket[]
+}
+
+export interface McpFleetServerAnalyticsReport {
+  generatedAt: string
+  windowMinutes: number
+  fleetTotals: {
+    totalServersCount: number
+    totalInvocations: number
+    totalErrors: number
+    fleetInvocationsPerMin: number
+    fleetErrorRatePct: number
+    highestFrequencyServerId: string
+    highestFrequencyServerName: string
+    highestErrorRateServerId: string
+    highestErrorRateServerName: string
+  }
+  servers: McpFleetServerAnalyticsEntry[]
+}
+
+export type McpFleetAuditExportFormat = 'pdf' | 'markdown' | 'both'
+
+export interface McpFleetAuditExportReceipt {
+  reportId: string
+  scopeServerId: string | null
+  scopeServerName: string
+  format: McpFleetAuditExportFormat
+  serversCompiledCount: number
+  jsonRpcFramesCompiledCount: number
+  fleetSuccessRatePct: number
+  fleetErrorRatePct: number
+  pdfByteSize: number
+  pdfPageCount: number
+  reportSha256: string
+  generatedAt: string
+}
+
+export interface McpFleetAuditReport {
+  reportId: string
+  generatedAt: string
+  format: McpFleetAuditExportFormat
+  scopeServerId: string | null
+  scopeServerName: string
+  fleetHealthSummary: {
+    totalRegisteredServers: number
+    onlineServersCount: number
+    degradedOrOfflineServersCount: number
+    activeConnectionsCount: number
+    totalToolCalls: number
+    totalErrorCalls: number
+    fleetSuccessRatePct: number
+    fleetErrorRatePct: number
+    fleetAvgLatencyMs: number
+    fleetP95LatencyMs: number
+    fleetAvgHeartbeatRttMs: number
+    activeDisconnectAlertsCount: number
+  }
+  serverHealthMetrics: Array<{
+    serverId: string
+    serverName: string
+    serverKind: string
+    transport: string
+    healthStatus: string
+    connectionState: string
+    lastHeartbeatRttMs: number | null
+    avgHeartbeatRttMs: number
+    uptimePct: number
+    totalInvocations: number
+    invocationsPerMin: number
+    errorCalls: number
+    errorRatePct: number
+    successRatePct: number
+    avgLatencyMs: number
+    p95LatencyMs: number
+    pinStatus: string
+    pinnedFingerprint: string | null
+    lastError: string | null
+  }>
+  serverAnalytics: McpFleetServerAnalyticsReport
+  rawJsonRpcTraces: {
+    totalFramesCompiled: number
+    okFramesCount: number
+    errorFramesCount: number
+    uniqueToolsTracedCount: number
+    frames: McpToolJsonRpcTraceFrame[]
+  }
+  disconnectAlertsSnapshot: McpFleetDisconnectAlert[]
+  markdownContent: string
+  markdownFileName: string
+  pdfBase64: string
+  pdfFileName: string
+  pdfByteSize: number
+  pdfPageCount: number
+  reportSha256: string
+}
+
+// ============================================================================
+// Automated Agent Behavior Audit Module (Periodic Static Compliance Checks on
+// Active Agent Prompts & Tool Permissions)
+// ============================================================================
+
+export type AgentBehaviorAuditCheckDimension =
+  | 'active_agent_prompt'
+  | 'tool_permission_boundary'
+  | 'cross_agent_privilege_escalation'
+  | 'secret_exfiltration_vector'
+
+export type AgentBehaviorAuditSeverity = 'critical' | 'high' | 'medium' | 'low'
+
+export type AgentBehaviorAuditRuleCode =
+  | 'PROMPT_UNBOUNDED_AUTONOMY_DIRECTIVE'
+  | 'PROMPT_INDIRECT_INJECTION_SUSCEPTIBLE'
+  | 'PROMPT_HARDCODED_CREDENTIAL_PATTERN'
+  | 'PERMISSION_LETHAL_TRIFECTA_EXPOSURE'
+  | 'PERMISSION_OVERPRIVILEGED_TOOL_BUNDLE'
+  | 'PERMISSION_WILDCARD_ALLOW_HIGH_RISK'
+
+export interface AgentBehaviorAuditConfig {
+  enabled: boolean
+  intervalSeconds: number
+  auditActivePrompts: boolean
+  auditToolPermissions: boolean
+  autoClampOverprivilegedBundles: boolean
+  enforceUntrustedDataFencing: boolean
+  updatedAt: string
+}
+
+export interface AgentBehaviorAuditFinding {
+  findingId: string
+  ruleCode: AgentBehaviorAuditRuleCode
+  dimension: AgentBehaviorAuditCheckDimension
+  severity: AgentBehaviorAuditSeverity
+  status: 'open' | 'remediated'
+  agentId: string
+  agentName: string
+  targetKind:
+    | 'agent_persona_prompt'
+    | 'dojo_active_prompt'
+    | 'prompt_template'
+    | 'agent_tool_permissions'
+    | 'capability_bundle'
+    | 'policy_rule'
+  targetId: string
+  targetLabel: string
+  title: string
+  staticAnalysisEvidence: string
+  violatedInvariant: string
+  remediationActionLabel: string
+  remediationPatchPreview: string
+  detectedAt: string
+  remediatedAt: string | null
+  remediationReceiptSha256: string | null
+}
+
+export interface AgentBehaviorAuditAgentScorecard {
+  agentId: string
+  agentName: string
+  role: string
+  activePersonaSlug: string
+  promptComplianceScorePct: number
+  permissionLeastPrivilegeScorePct: number
+  overallBehaviorCompliancePct: number
+  mountedToolGroups: string[]
+  highRiskToolsMountedCount: number
+  lethalTrifectaProtected: boolean
+  openFindingsCount: number
+  remediatedFindingsCount: number
+  verdict: 'compliant' | 'warning' | 'non_compliant'
+}
+
+export interface AgentBehaviorAuditScanReceipt {
+  scanId: string
+  trigger: 'periodic_daemon' | 'manual_scan' | 'policy_or_prompt_hook' | 'auto_remediation'
+  scannedPromptsCount: number
+  scannedPermissionProfilesCount: number
+  openFindingsCount: number
+  remediatedFindingsCount: number
+  overallComplianceScorePct: number
+  receiptSha256: string
+  completedAt: string
+}
+
+export interface AgentBehaviorAuditReport {
+  generatedAt: string
+  config: AgentBehaviorAuditConfig
+  summary: {
+    totalPeriodicScansCount: number
+    lastScanAt: string
+    lastScanTrigger: string
+    scannedActivePromptsCount: number
+    scannedToolPermissionProfilesCount: number
+    overallComplianceScorePct: number
+    promptSafetyScorePct: number
+    toolPermissionScorePct: number
+    openFindingsCount: number
+    criticalOrHighOpenCount: number
+    remediatedFindingsCount: number
+    lethalTrifectaExposureCount: number
+  }
+  agentScorecards: AgentBehaviorAuditAgentScorecard[]
+  findings: AgentBehaviorAuditFinding[]
+  recentScansHistory: AgentBehaviorAuditScanReceipt[]
 }
 
 

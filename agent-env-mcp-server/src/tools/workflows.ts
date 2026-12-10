@@ -28,6 +28,13 @@ export async function executeWorkflowDefinition(params: {
   inference: InferenceProviderStore
   timeoutMs: number
   invokeTool: WorkflowToolInvoker
+  onStepProgress?: (snapshot: {
+    runId: string
+    workflowId: string
+    stepIndex: number
+    stepId: string
+    status: 'running' | 'ok' | 'error' | 'skipped'
+  }) => void
   startAgentRun?: (input: {
     title: string
     prompt: string
@@ -52,7 +59,22 @@ export async function executeWorkflowDefinition(params: {
   const stepResults: WorkflowStepOutcome[] = []
   let failed = false
 
-  for (const step of params.workflow.steps) {
+  // Persist initial running state for real-time routing monitor
+  await params.workflows.recordRun({
+    id: runId,
+    workflowId: params.workflow.id,
+    workflowName: params.workflow.name,
+    status: 'running',
+    inputs,
+    stepResults: [],
+    triggeredBy: params.triggeredBy,
+    startedAt,
+    finishedAt: null,
+    durationMs: 0,
+  })
+
+  for (let stepIdx = 0; stepIdx < params.workflow.steps.length; stepIdx += 1) {
+    const step = params.workflow.steps[stepIdx]!
     if (failed) {
       stepResults.push({
         stepId: step.id,
@@ -63,11 +85,25 @@ export async function executeWorkflowDefinition(params: {
         error: 'Pominięto z powodu błędu poprzedniego kroku.',
         durationMs: 0,
       })
+      params.onStepProgress?.({
+        runId,
+        workflowId: params.workflow.id,
+        stepIndex: stepIdx,
+        stepId: step.id,
+        status: 'skipped',
+      })
       continue
     }
 
     const stepStart = Date.now()
     const ctx = { inputs, steps: stepContext }
+    params.onStepProgress?.({
+      runId,
+      workflowId: params.workflow.id,
+      stepIndex: stepIdx,
+      stepId: step.id,
+      status: 'running',
+    })
 
     try {
       if (step.kind === 'mcp_tool') {
@@ -169,6 +205,29 @@ export async function executeWorkflowDefinition(params: {
       })
       stepContext[step.id] = { output: '', status: 'error' }
       if (!step.continueOnError) failed = true
+    }
+
+    const latestOutcome = stepResults[stepResults.length - 1]
+    await params.workflows.recordRun({
+      id: runId,
+      workflowId: params.workflow.id,
+      workflowName: params.workflow.name,
+      status: 'running',
+      inputs,
+      stepResults: [...stepResults],
+      triggeredBy: params.triggeredBy,
+      startedAt,
+      finishedAt: null,
+      durationMs: Date.now() - startedMs,
+    })
+    if (latestOutcome) {
+      params.onStepProgress?.({
+        runId,
+        workflowId: params.workflow.id,
+        stepIndex: stepIdx,
+        stepId: step.id,
+        status: latestOutcome.status,
+      })
     }
   }
 

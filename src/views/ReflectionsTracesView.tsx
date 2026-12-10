@@ -1,8 +1,11 @@
 import {
+  ArrowUpDown,
   Check,
   CheckCircle2,
   Copy,
+  Eye,
   FileWarning,
+  History,
   Play,
   Search,
   Sparkles,
@@ -12,6 +15,11 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import {
+  extractArtifactIdsFromText,
+  TechnicalEvidenceModal,
+  type TechnicalEvidenceSubject,
+} from '../components/TechnicalEvidenceModal'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   DojoRunPrefillDraft,
@@ -41,6 +49,17 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
   const [sessionFilter, setSessionFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'ok' | 'error'>('all')
   const [traceSearch, setTraceSearch] = useState('')
+  const [traceSortBy, setTraceSortBy] = useState<'ts' | 'durationMs' | 'tokens'>('ts')
+  const [traceSortDir, setTraceSortDir] = useState<'desc' | 'asc'>('desc')
+
+  // Reflection report filters
+  const [reportSearch, setReportSearch] = useState('')
+  const [severityFilter, setSeverityFilter] = useState<'all' | ReflectionReport['severity']>('all')
+  const [verificationFilter, setVerificationFilter] = useState<'all' | ReflectionReport['verificationStatus']>('all')
+  const [generationMode, setGenerationMode] = useState<'auto' | 'deterministic'>('auto')
+
+  const [evidenceSubject, setEvidenceSubject] = useState<TechnicalEvidenceSubject | null>(null)
+  const [copiedIdKey, setCopiedIdKey] = useState<string | null>(null)
 
   const [inferenceProviders, setInferenceProviders] = useState<InferenceProviderView[]>([])
   const [selectedProviderId, setSelectedProviderId] = useState<string>('')
@@ -96,22 +115,63 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
     void loadData()
   }, [loadData, refreshSignal])
 
-  const selectedReport = reports.find((r) => r.id === selectedReportId) ?? null
+  const filteredReports = useMemo(() => {
+    const q = reportSearch.trim().toLowerCase()
+    return reports.filter((rep) => {
+      if (severityFilter !== 'all' && rep.severity !== severityFilter) return false
+      if (verificationFilter !== 'all' && rep.verificationStatus !== verificationFilter) return false
+      if (!q) return true
+      return (
+        rep.title.toLowerCase().includes(q) ||
+        rep.id.toLowerCase().includes(q) ||
+        rep.sessionId.toLowerCase().includes(q) ||
+        rep.rootCauseHypothesis.toLowerCase().includes(q) ||
+        rep.observations.some((o) => o.toLowerCase().includes(q))
+      )
+    })
+  }, [reports, reportSearch, severityFilter, verificationFilter])
+
+  const selectedReport =
+    filteredReports.find((r) => r.id === selectedReportId) ??
+    reports.find((r) => r.id === selectedReportId) ??
+    filteredReports[0] ??
+    null
 
   const filteredTraces = useMemo(() => {
     const q = traceSearch.trim().toLowerCase()
-    return traces.filter((t) => {
+    const base = traces.filter((t) => {
       if (sessionFilter && t.sessionId !== sessionFilter) return false
       if (statusFilter !== 'all' && t.status !== statusFilter) return false
       if (!q) return true
       return (
+        t.id.toLowerCase().includes(q) ||
         (t.tool ?? '').toLowerCase().includes(q) ||
         t.sessionId.toLowerCase().includes(q) ||
         (t.error ?? '').toLowerCase().includes(q) ||
         (t.args ?? '').toLowerCase().includes(q)
       )
     })
-  }, [traces, sessionFilter, statusFilter, traceSearch])
+    return [...base].sort((a, b) => {
+      let cmp = 0
+      if (traceSortBy === 'durationMs') {
+        cmp = (a.durationMs ?? 0) - (b.durationMs ?? 0)
+      } else if (traceSortBy === 'tokens') {
+        cmp = (a.tokens ?? 0) - (b.tokens ?? 0)
+      } else {
+        cmp = a.ts.localeCompare(b.ts)
+      }
+      return traceSortDir === 'desc' ? -cmp : cmp
+    })
+  }, [traces, sessionFilter, statusFilter, traceSearch, traceSortBy, traceSortDir])
+
+  function toggleTraceSort(field: 'ts' | 'durationMs' | 'tokens') {
+    if (traceSortBy === field) {
+      setTraceSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
+    } else {
+      setTraceSortBy(field)
+      setTraceSortDir('desc')
+    }
+  }
 
   async function handleGenerateReflection(sessionId: string) {
     setGeneratingSessionId(sessionId)
@@ -120,12 +180,18 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
     try {
       const res = await apiRequest<{ report: ReflectionReport }>('/api/reflections/generate', {
         method: 'POST',
-        body: { sessionId, providerId: selectedProviderId || undefined },
+        body: {
+          sessionId,
+          providerId: selectedProviderId || undefined,
+          mode: generationMode,
+        },
       })
       await loadData()
       setSelectedReportId(res.report.id)
       setSubTab('reflections')
-      setFeedback(`Wygenerowano strukturalny raport refleksji dla sesji ${sessionId} (${res.report.evidence.length} dowodów ze śladów).`)
+      setFeedback(
+        `Wygenerowano strukturalny raport refleksji (${res.report.generatedBy}) dla sesji ${sessionId} (${res.report.evidence.length} dowodów ze śladów).`,
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się wygenerować refleksji.')
     } finally {
@@ -241,7 +307,16 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 </option>
               ))}
             </select>
-            {inferenceProviders.length > 0 && (
+            <select
+              aria-label="Wybierz tryb analizy refleksyjnej"
+              value={generationMode}
+              onChange={(e) => setGenerationMode(e.target.value as 'auto' | 'deterministic')}
+              className="px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+            >
+              <option value="auto">Tryb: AI + fallback deterministyczny</option>
+              <option value="deterministic">Tryb: Analizator deterministyczny (bez LLM)</option>
+            </select>
+            {generationMode === 'auto' && inferenceProviders.length > 0 && (
               <select
                 aria-label="Wybierz dostawcę AI do refleksji"
                 value={selectedProviderId}
@@ -252,7 +327,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 {inferenceProviders.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.defaultModel})
-                    {!p.configured ? ' [brak klucza]' : ''}
+                    {!p.configured ? ' [brak klucza — fallback deterministyczny]' : ''}
                   </option>
                 ))}
               </select>
@@ -283,10 +358,52 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
       {subTab === 'reflections' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Reports list */}
+          {/* Reports list with search, severity & verification status filters */}
           <aside className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800">
-              <h2 className="text-sm font-semibold">Analizy po sesjach ({reports.length})</h2>
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">
+                  Analizy po sesjach ({filteredReports.length}/{reports.length})
+                </h2>
+              </div>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={reportSearch}
+                  onChange={(e) => setReportSearch(e.target.value)}
+                  placeholder="Szukaj po tytule, ID lub sesji…"
+                  className="w-full pl-8 pr-3 py-1 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  aria-label="Filtruj według wagi (severity)"
+                  value={severityFilter}
+                  onChange={(e) => setSeverityFilter(e.target.value as 'all' | ReflectionReport['severity'])}
+                  className="px-2 py-1 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                >
+                  <option value="all">Waga: wszystkie</option>
+                  <option value="critical">critical</option>
+                  <option value="high">high</option>
+                  <option value="medium">medium</option>
+                  <option value="low">low</option>
+                </select>
+                <select
+                  aria-label="Filtruj według statusu weryfikacji"
+                  value={verificationFilter}
+                  onChange={(e) =>
+                    setVerificationFilter(e.target.value as 'all' | ReflectionReport['verificationStatus'])
+                  }
+                  className="px-2 py-1 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                >
+                  <option value="all">Status: wszystkie</option>
+                  <option value="observation_only">observation_only</option>
+                  <option value="hypothesis">hypothesis</option>
+                  <option value="verified_by_eval">verified_by_eval</option>
+                  <option value="applied_to_skill">applied_to_skill</option>
+                </select>
+              </div>
             </div>
             {loading ? (
               <div className="p-4 space-y-2">
@@ -295,23 +412,53 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 ))}
               </div>
             ) : reports.length === 0 ? (
-              <div className="p-5 text-xs text-slate-500 dark:text-slate-400">
-                Brak wygenerowanych raportów refleksji. Wybierz sesję u góry i uruchom analizę śladów.
+              <div className="p-5 text-xs text-slate-500 dark:text-slate-400 space-y-2.5">
+                <p>Brak wygenerowanych raportów refleksji. Wybierz sesję u góry i uruchom analizę śladów.</p>
+                {analysis && analysis.sessions.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={Boolean(generatingSessionId)}
+                    onClick={() => void handleGenerateReflection(analysis.sessions[0]!.sessionId)}
+                    className="px-3 py-1.5 rounded-md bg-blue-600 text-white font-medium cursor-pointer"
+                  >
+                    Generuj pierwszy raport z sesji {analysis.sessions[0]!.sessionId}
+                  </button>
+                )}
+              </div>
+            ) : filteredReports.length === 0 ? (
+              <div className="p-5 text-xs text-slate-500 dark:text-slate-400 space-y-2">
+                <p>Brak raportów pasujących do wybranych filtrów wagi i statusu weryfikacji.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportSearch('')
+                    setSeverityFilter('all')
+                    setVerificationFilter('all')
+                  }}
+                  className="text-blue-600 dark:text-blue-400 underline cursor-pointer"
+                >
+                  Wyczyść filtry raportów
+                </button>
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                {reports.map((rep) => (
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[600px] overflow-y-auto">
+                {filteredReports.map((rep) => (
                   <button
                     key={rep.id}
                     type="button"
                     onClick={() => setSelectedReportId(rep.id)}
                     className={`w-full px-4 py-3.5 text-left transition-colors cursor-pointer ${
-                      selectedReportId === rep.id ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      selectedReport?.id === rep.id
+                        ? 'bg-blue-50/70 dark:bg-blue-950/30'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                     }`}
                   >
                     <p className="text-xs font-semibold line-clamp-2">{rep.title}</p>
                     <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-1">
                       waga: {rep.severity} · pewność: {rep.confidence} · status: {rep.verificationStatus}
+                    </p>
+                    <p className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500 mt-0.5 truncate">
+                      {rep.id} · sesja: {rep.sessionId} · dowody: {rep.evidence.length}
                     </p>
                   </button>
                 ))}
@@ -322,11 +469,60 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
           {/* Selected Report Detail: Explicitly separated Evidence vs Observations vs AI Hypothesis vs Proposals */}
           <div className="lg:col-span-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5">
             {!selectedReport ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Wybierz raport refleksji, aby przejrzeć materiał dowodowy i kandydatów na reguły.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Wybierz raport refleksji, aby przejrzeć materiał dowodowy i kandydatów na reguły.
+              </p>
             ) : (
               <div className="space-y-5">
-                <div className="pb-4 border-b border-slate-200 dark:border-slate-800 space-y-1.5">
-                  <h2 className="text-base font-semibold">{selectedReport.title}</h2>
+                <div className="pb-4 border-b border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <h2 className="text-base font-semibold break-words">{selectedReport.title}</h2>
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <span className="break-all">Raport: {selectedReport.id}</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (await copyTextSafe(selectedReport.id)) {
+                              setCopiedIdKey('reportId')
+                              setTimeout(() => setCopiedIdKey(null), 1500)
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 text-[11px] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          {copiedIdKey === 'reportId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                          {copiedIdKey === 'reportId' ? 'Skopiowano' : 'Kopiuj ID'}
+                        </button>
+                        <span aria-hidden="true">·</span>
+                        <span>Źródło: {selectedReport.generatedBy}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Utworzono: {formatTimestamp(selectedReport.createdAt)}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('timeline', selectedReport.sessionId)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        Oś czasu sesji
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSessionFilter(selectedReport.sessionId)
+                          setSubTab('traces')
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <Search className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        Pokaż wszystkie ślady sesji
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Separated Severity, Confidence, and Verification Status (never collapsed into one badge) */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
                     <div className="p-2.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
@@ -342,8 +538,23 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       <span className="font-mono font-semibold">{selectedReport.verificationStatus}</span>
                     </div>
                     <div className="p-2.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-                      <span className="text-slate-500 block">Sesja źródłowa</span>
-                      <span className="font-mono font-semibold truncate block">{selectedReport.sessionId}</span>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-slate-500">Sesja źródłowa</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (await copyTextSafe(selectedReport.sessionId)) {
+                              setCopiedIdKey('reportSessionId')
+                              setTimeout(() => setCopiedIdKey(null), 1500)
+                            }
+                          }}
+                          className="inline-flex items-center gap-0.5 text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          {copiedIdKey === 'reportSessionId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                          {copiedIdKey === 'reportSessionId' ? 'OK' : 'Kopiuj'}
+                        </button>
+                      </div>
+                      <span className="font-mono font-semibold break-all block mt-0.5">{selectedReport.sessionId}</span>
                     </div>
                   </div>
                 </div>
@@ -360,19 +571,60 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md text-xs font-mono">
-                      {selectedReport.evidence.map((ev) => (
-                        <div key={ev.traceId} className="p-3 space-y-1">
-                          <div className="flex items-center justify-between gap-2 text-slate-500">
-                            <span>
-                              {ev.traceId} · narzędzie: <strong className="text-slate-900 dark:text-slate-100">{ev.tool}</strong> · status: {ev.status}
-                            </span>
-                            <span className="tabular-nums">{formatTimestamp(ev.ts)}</span>
+                      {selectedReport.evidence.map((ev) => {
+                        const matchedTrace = traces.find((t) => t.id === ev.traceId) ?? null
+                        const artIds = extractArtifactIdsFromText(ev.rawExcerpt, matchedTrace?.args, matchedTrace?.error)
+                        return (
+                          <div key={ev.traceId} className="p-3 space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-500">
+                              <span>
+                                {ev.traceId} · narzędzie:{' '}
+                                <strong className="text-slate-900 dark:text-slate-100">{ev.tool}</strong> · status:{' '}
+                                <span
+                                  className={
+                                    ev.status === 'error'
+                                      ? 'text-red-600 dark:text-red-400 font-semibold'
+                                      : 'text-emerald-600 dark:text-emerald-400'
+                                  }
+                                >
+                                  {ev.status}
+                                </span>
+                                {ev.durationMs !== null ? ` · ${ev.durationMs} ms` : ''}
+                                {ev.tokens !== null ? ` · ${ev.tokens} tok` : ''}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="tabular-nums">{formatTimestamp(ev.ts)}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEvidenceSubject({
+                                      title: `Dowód ze śladu ${ev.traceId} (${ev.tool})`,
+                                      sessionId: selectedReport.sessionId,
+                                      traceId: ev.traceId,
+                                      trace: matchedTrace,
+                                      tool: ev.tool,
+                                      status: ev.status,
+                                      ts: ev.ts,
+                                      durationMs: ev.durationMs,
+                                      tokens: ev.tokens,
+                                      argsText: matchedTrace?.args ?? null,
+                                      rawOutputOrExcerpt: ev.rawExcerpt,
+                                      errorText: ev.status === 'error' ? ev.rawExcerpt : matchedTrace?.error ?? null,
+                                      artifactId: artIds[0] ?? null,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 font-sans text-xs text-blue-600 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                >
+                                  <Eye className="w-3 h-3" /> Pełny dowód
+                                </button>
+                              </div>
+                            </div>
+                            <pre className="p-2 rounded bg-slate-900 text-slate-200 whitespace-pre-wrap break-all select-text">
+                              {ev.rawExcerpt}
+                            </pre>
                           </div>
-                          <pre className="p-2 rounded bg-slate-900 text-slate-200 whitespace-pre-wrap break-all">
-                            {ev.rawExcerpt}
-                          </pre>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   )}
                 </section>
@@ -503,7 +755,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             </div>
           )}
 
-          {/* Filterable Traces Table */}
+          {/* Filterable & Sortable Traces Table with Dedicated Evidence Inspector */}
           <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[200px]">
@@ -512,7 +764,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   type="search"
                   value={traceSearch}
                   onChange={(e) => setTraceSearch(e.target.value)}
-                  placeholder="Szukaj po nazwie narzędzia, błędzie lub argumentach…"
+                  placeholder="Szukaj po ID śladu, nazwie narzędzia, błędzie lub argumentach…"
                   className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
                 />
               </div>
@@ -545,30 +797,72 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               </div>
             </div>
 
-            <div className="overflow-x-auto max-h-[520px] overflow-y-auto">
+            <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 bg-slate-50 dark:bg-[#0B0F17] border-b border-slate-200 dark:border-slate-800 text-slate-500">
                   <tr>
-                    <th className="py-2.5 px-4 font-medium">Czas</th>
+                    <th className="py-2.5 px-4 font-medium">
+                      <button
+                        type="button"
+                        onClick={() => toggleTraceSort('ts')}
+                        className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+                      >
+                        <span>Czas</span>
+                        <ArrowUpDown className="w-3 h-3" />
+                      </button>
+                    </th>
                     <th className="py-2.5 px-3 font-medium">Narzędzie / Zdarzenie</th>
                     <th className="py-2.5 px-3 font-medium">Status</th>
-                    <th className="py-2.5 px-3 font-medium text-right">Czas (ms)</th>
-                    <th className="py-2.5 px-3 font-medium text-right">Tokeny</th>
+                    <th className="py-2.5 px-3 font-medium text-right">
+                      <button
+                        type="button"
+                        onClick={() => toggleTraceSort('durationMs')}
+                        className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+                      >
+                        <span>Czas (ms)</span>
+                        <ArrowUpDown className="w-3 h-3" />
+                      </button>
+                    </th>
+                    <th className="py-2.5 px-3 font-medium text-right">
+                      <button
+                        type="button"
+                        onClick={() => toggleTraceSort('tokens')}
+                        className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+                      >
+                        <span>Tokeny</span>
+                        <ArrowUpDown className="w-3 h-3" />
+                      </button>
+                    </th>
                     <th className="py-2.5 px-4 font-medium">Argumenty / Błąd</th>
+                    <th className="py-2.5 px-4 font-medium text-right">Dowód</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800 font-mono">
                   {filteredTraces.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 px-4 text-center font-sans text-slate-500">
-                        Brak śladów pasujących do aktualnych filtrów.
+                      <td colSpan={7} className="py-8 px-4 text-center font-sans text-slate-500 space-y-2">
+                        <p>Brak śladów pasujących do aktualnych filtrów.</p>
+                        {(traceSearch || sessionFilter || statusFilter !== 'all') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTraceSearch('')
+                              setSessionFilter('')
+                              setStatusFilter('all')
+                            }}
+                            className="text-blue-600 dark:text-blue-400 underline cursor-pointer"
+                          >
+                            Wyczyść filtry śladów
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ) : (
                     filteredTraces.map((ev) => (
                       <tr key={ev.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 align-top">
                         <td className="py-2.5 px-4 tabular-nums whitespace-nowrap text-slate-500">
-                          {ev.ts.slice(11, 19)}
+                          <span className="block">{ev.ts.slice(11, 19)}</span>
+                          <span className="text-[11px] text-slate-400">{ev.id}</span>
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <span className="font-semibold text-slate-900 dark:text-slate-100">{ev.tool ?? ev.kind}</span>
@@ -580,7 +874,34 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{ev.durationMs ?? '—'}</td>
                         <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{ev.tokens ?? '—'}</td>
                         <td className="py-2.5 px-4 max-w-md break-all text-slate-600 dark:text-slate-300">
-                          {ev.error ? <span className="text-red-600 dark:text-red-400">{ev.error}</span> : (ev.args || '—')}
+                          {ev.error ? (
+                            <span className="text-red-600 dark:text-red-400 line-clamp-2">{ev.error}</span>
+                          ) : (
+                            <span className="line-clamp-2">{ev.args || '—'}</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap font-sans">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEvidenceSubject({
+                                title: `Ślad protokołu ${ev.id} (${ev.tool ?? ev.kind})`,
+                                sessionId: ev.sessionId,
+                                traceId: ev.id,
+                                trace: ev,
+                                tool: ev.tool ?? ev.kind,
+                                status: ev.status,
+                                ts: ev.ts,
+                                durationMs: ev.durationMs ?? null,
+                                tokens: ev.tokens ?? null,
+                                argsText: ev.args ?? null,
+                                errorText: ev.error ?? null,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs text-blue-600 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> Inspekcja
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -909,6 +1230,12 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
           )}
         </div>
       )}
+
+      <TechnicalEvidenceModal
+        subject={evidenceSubject}
+        onClose={() => setEvidenceSubject(null)}
+        onOpenTimeline={(sid) => onNavigate('timeline', sid)}
+      />
     </div>
   )
 }
