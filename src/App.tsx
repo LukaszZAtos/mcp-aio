@@ -347,7 +347,7 @@ export default function App() {
 
       {/* Left Sidebar Navigation (256px) */}
       <aside
-                  className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r-2 border-ph-faint bg-glass transition-transform lg:static lg:translate-x-0 ${
+                  className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r-2 border-ph-faint bg-glass transition-transform lg:sticky lg:inset-y-auto lg:top-0 lg:h-screen lg:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

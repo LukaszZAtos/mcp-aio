@@ -173,9 +173,21 @@ On first visit to the Web UI (if `AGENT_ENV_TOKEN` is unset), an onboarding form
 ### Production Build
 
 ```bash
-npm run build
-npm start
+npm run build                          # writes the client bundle to dist/
+NODE_ENV=production npm start          # serves dist/ on the same port
 ```
+
+`NODE_ENV=production` matters: without it `server.ts` starts the Vite dev middleware instead of serving `dist/`. The port comes from `PORT` and defaults to `3000`:
+
+- Operator Web Console: `http://localhost:3000/`
+- Health check: `http://localhost:3000/api/health`
+- Streamable HTTP MCP Endpoint: `http://localhost:3000/mcp`
+
+Every unknown path falls back to `dist/index.html`, so a refresh on a deep link is not a 404. `public/favicon.svg` and `public/favicon.ico` are copied into `dist/` by the build.
+
+### Interface
+
+The console uses the CRT phosphor theme: VT323 type, a near-black glass and one phosphor colour (orange, amber or green). The active sidebar item is a solid phosphor block and panels take the same dotted rules as the site on `main`. Press `C`, or use the `Fosfor` button at the bottom of the sidebar, to change the phosphor; the choice is saved in `localStorage`.
 
 ---
 
