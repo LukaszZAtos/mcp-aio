@@ -448,6 +448,40 @@ summary,
     border-color: #33200c;
   }
 
+  /*
+    Foreground. The views write `text-slate-100`, `text-slate-200` and
+    `text-slate-300` on a dark plate ("light text on a dark block"), but the
+    palette above spends those three shades on surfaces, so they came out
+    near-black on near-black. Anything written in them reads as phosphor
+    instead, and a copyable block adds the same glow as the rest of the tube.
+  */
+  .text-slate-50,
+  .dark .dark\\:text-slate-50,
+  .text-slate-100,
+  .dark .dark\\:text-slate-100,
+  .text-slate-200,
+  .dark .dark\\:text-slate-200,
+  .text-slate-300,
+  .dark .dark\\:text-slate-300 {
+    color: var(--ph);
+  }
+  pre,
+  code,
+  kbd,
+  samp {
+    color: var(--ph) !important;
+    text-shadow: 0 0 1px var(--ph), 0 0 6px var(--ph-glow-soft);
+  }
+  /* A selected block stays readable: the phosphor plate, ink letters. */
+  pre::selection,
+  code::selection,
+  pre *::selection,
+  code *::selection {
+    background: var(--ph);
+    color: var(--ph-ink);
+    text-shadow: none;
+  }
+
   /* Panels and cards get the tube edge instead of a soft shadow. */
   .rounded-lg,
   .rounded-md,
