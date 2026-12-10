@@ -2,6 +2,7 @@ import {
   BookOpen,
   Check,
   Copy,
+  Eye,
   FileCode2,
   MessageSquareText,
   Play,
@@ -13,19 +14,33 @@ import {
   Sparkles,
   Trash2,
   Unplug,
+  Wrench,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ContextGuardArtifactsPanel } from '../components/ContextGuardArtifactsPanel'
+import { McpPluginScaffolderPanel } from '../components/McpPluginScaffolderPanel'
 import { McpValueBoosterPanel } from '../components/McpValueBoosterPanel'
+import {
+  extractArtifactIdsFromText,
+  TechnicalEvidenceModal,
+  type TechnicalEvidenceSubject,
+} from '../components/TechnicalEvidenceModal'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
+  AgentCoordinationHubOverview,
+  AgentPresenceNode,
+  AgentSkillPullReceipt,
   BridgedServerRecord,
   CatalogToolItem,
+  ErrorRecoveryDiagnosisRecord,
   McpPromptItem,
   McpResourceItem,
   McpResourceTemplateItem,
+  McpValueBoosterReport,
   NavSection,
+  SharedTeamEnvironmentPack,
+  UniversalRegistrySkillEntry,
 } from '../types'
 
 interface McpCatalogBridgeViewProps {
@@ -49,6 +64,26 @@ interface PromptsResponse {
   prompts: McpPromptItem[]
 }
 
+interface ToolInvokeResponse {
+  tool: string
+  sessionId?: string
+  traceId?: string | null
+  approvalRequiredId?: string | null
+  isError: boolean
+  durationMs: number
+  output: string
+}
+
+interface BridgeCallOutcome {
+  text: string
+  isError: boolean
+  spilled?: boolean
+  artifactId?: string | null
+  sessionId?: string
+  traceId?: string
+  durationMs?: number
+}
+
 function buildTemplateFromSchema(schema?: Record<string, unknown>, requiredOnly = false): string {
   if (!schema || typeof schema.properties !== 'object' || !schema.properties || Array.isArray(schema.properties)) {
     return '{}'
@@ -57,7 +92,6 @@ function buildTemplateFromSchema(schema?: Record<string, unknown>, requiredOnly 
   const reqList = Array.isArray(schema.required)
     ? schema.required.filter((x): x is string => typeof x === 'string')
     : []
-  const reqSet = new Set(reqList)
   const keys = requiredOnly && reqList.length > 0 ? reqList : Object.keys(props)
   const out: Record<string, unknown> = {}
   for (const key of keys) {
@@ -81,8 +115,21 @@ function buildTemplateFromSchema(schema?: Record<string, unknown>, requiredOnly 
   return JSON.stringify(out, null, 2)
 }
 
+function extractUriTemplateParams(uriTemplate: string): string[] {
+  const params: string[] = []
+  const re = /\{([a-zA-Z0-9_-]+)\}/g
+  let match = re.exec(uriTemplate)
+  while (match) {
+    if (match[1] && !params.includes(match[1])) {
+      params.push(match[1])
+    }
+    match = re.exec(uriTemplate)
+  }
+  return params
+}
+
 export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBridgeViewProps) {
-  const [tab, setTab] = useState<'catalog' | 'bridge' | 'resources' | 'guards' | 'booster'>('catalog')
+  const [tab, setTab] = useState<'catalog' | 'universal_registry' | 'bridge' | 'scaffolder' | 'resources' | 'guards' | 'booster'>('catalog')
   const [groups, setGroups] = useState<Array<{ group: string; tools: string[] }>>([])
   const [tools, setTools] = useState<CatalogToolItem[]>([])
   const [bridgeServers, setBridgeServers] = useState<BridgedServerRecord[]>([])
@@ -91,16 +138,29 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
-  // Catalog filter & workbench state
+  // MCP Universal Registry (Browse & Pull) state
+  const [uregEntries, setUregEntries] = useState<UniversalRegistrySkillEntry[]>([])
+  const [uregAgents, setUregAgents] = useState<AgentPresenceNode[]>([])
+  const [uregPullReceipts, setUregPullReceipts] = useState<AgentSkillPullReceipt[]>([])
+  const [uregEnvPacks, setUregEnvPacks] = useState<SharedTeamEnvironmentPack[]>([])
+  const [uregTargetAgentId, setUregTargetAgentId] = useState('coder-beta')
+  const [uregBusySlug, setUregBusySlug] = useState<string | null>(null)
+
+  // Catalog filter, sorting & workbench state
   const [search, setSearch] = useState('')
   const [groupFilter, setGroupFilter] = useState('all')
   const [policyFilter, setPolicyFilter] = useState<'all' | 'allow' | 'require_approval' | 'deny'>('all')
+  const [sortBy, setSortBy] = useState<'name' | 'calls' | 'latency' | 'errors' | 'tokens'>('name')
   const [onlyUsedTools, setOnlyUsedTools] = useState(false)
   const [selectedToolName, setSelectedToolName] = useState<string | null>(null)
   const [argsJson, setArgsJson] = useState('{}')
   const [bypassGate, setBypassGate] = useState(true)
   const [runBusy, setRunBusy] = useState(false)
-  const [runResult, setRunResult] = useState<{ isError: boolean; durationMs: number; output: string; sessionId?: string } | null>(null)
+  const [healBusy, setHealBusy] = useState(false)
+  const [diagBusy, setDiagBusy] = useState(false)
+  const [runResult, setRunResult] = useState<ToolInvokeResponse | null>(null)
+  const [inlineDiagnosis, setInlineDiagnosis] = useState<ErrorRecoveryDiagnosisRecord | null>(null)
+  const [evidenceModal, setEvidenceModal] = useState<TechnicalEvidenceSubject | null>(null)
 
   // Bridge form state
   const [bridgeName, setBridgeName] = useState('')
@@ -118,7 +178,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
   const [selectedBridgeServerId, setSelectedBridgeServerId] = useState<string | null>(null)
   const [bridgeToolName, setBridgeToolName] = useState('')
   const [bridgeToolArgsJson, setBridgeToolArgsJson] = useState('{}')
-  const [bridgeCallOutput, setBridgeCallOutput] = useState<string | null>(null)
+  const [bridgeCallOutcome, setBridgeCallOutcome] = useState<BridgeCallOutcome | null>(null)
 
   // MCP Resources & Prompts Explorer state
   const [resources, setResources] = useState<McpResourceItem[]>([])
@@ -126,6 +186,8 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
   const [prompts, setPrompts] = useState<McpPromptItem[]>([])
   const [explorerLoading, setExplorerLoading] = useState(false)
   const [resourceSearch, setResourceSearch] = useState('')
+  const [activeTemplateUri, setActiveTemplateUri] = useState<string | null>(null)
+  const [templateParamValues, setTemplateParamValues] = useState<Record<string, string>>({})
   const [resourceUriInput, setResourceUriInput] = useState('agentenv://manual')
   const [resourceReadBusy, setResourceReadBusy] = useState(false)
   const [resourceReadResult, setResourceReadResult] = useState<{
@@ -144,13 +206,22 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
 
   const loadCatalog = useCallback(async () => {
     try {
-      const res = await apiRequest<CatalogResponse>('/api/tools/catalog')
+      const [res, hubRes] = await Promise.all([
+        apiRequest<CatalogResponse>('/api/tools/catalog'),
+        apiRequest<AgentCoordinationHubOverview>('/api/coordination-hub/overview').catch(() => null),
+      ])
       setGroups(Array.isArray(res.groups) ? res.groups : [])
       setTools(Array.isArray(res.tools) ? res.tools : [])
       setBridgeServers(Array.isArray(res.bridgeServers) ? res.bridgeServers : [])
       setBridgeNativeToolsCount(res.bridgeNativeToolsCount ?? 0)
       setSelectedToolName((prev) => prev ?? res.tools?.[0]?.name ?? null)
       setSelectedBridgeServerId((prev) => prev ?? res.bridgeServers?.[0]?.id ?? null)
+      if (hubRes) {
+        setUregEntries(Array.isArray(hubRes.universalRegistry) ? hubRes.universalRegistry : [])
+        setUregAgents(Array.isArray(hubRes.agentPresence) ? hubRes.agentPresence : [])
+        setUregPullReceipts(Array.isArray(hubRes.pullReceipts) ? hubRes.pullReceipts : [])
+        setUregEnvPacks(Array.isArray(hubRes.sharedEnvPacks) ? hubRes.sharedEnvPacks : [])
+      }
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się załadować katalogu narzędzi MCP.')
@@ -158,6 +229,56 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       setLoading(false)
     }
   }, [])
+
+  async function handleUregPull(slug: string) {
+    setUregBusySlug(slug)
+    setError(null)
+    setFeedback(null)
+    try {
+      const res = await apiRequest<{
+        receipt: AgentSkillPullReceipt
+        entry: UniversalRegistrySkillEntry
+      }>('/api/coordination-hub/universal-registry/pull', {
+        method: 'POST',
+        body: {
+          slug,
+          targetAgentId: uregTargetAgentId,
+          includeTransitiveDeps: true,
+        },
+      })
+      setFeedback(
+        `Pobrano i zamontowano "${slug}" (${res.receipt.resolvedDependencySlugs.length} skilli DAG) na agencie ${uregTargetAgentId} · SHA-256: ${res.receipt.receiptSha256.slice(0, 12)}…`,
+      )
+      await loadCatalog()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się wykonać operacji Pull z Universal Registry.')
+    } finally {
+      setUregBusySlug(null)
+    }
+  }
+
+  async function handleUregVerify(slug: string, status: 'peer_verified' | 'gold_standard') {
+    setUregBusySlug(slug)
+    setError(null)
+    setFeedback(null)
+    try {
+      await apiRequest('/api/coordination-hub/universal-registry/verify', {
+        method: 'POST',
+        body: {
+          slug,
+          verifierAgentId: 'auditor-gamma',
+          status,
+          verificationNote: 'Zweryfikowano z poziomu Katalogu i Mostka MCP.',
+        },
+      })
+      setFeedback(`Nadano status ${status === 'gold_standard' ? 'GOLD STANDARD' : 'PEER VERIFIED'} dla "${slug}".`)
+      await loadCatalog()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zweryfikować artefaktu w Universal Registry.')
+    } finally {
+      setUregBusySlug(null)
+    }
+  }
 
   const loadExplorer = useCallback(async () => {
     setExplorerLoading(true)
@@ -203,8 +324,12 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
 
   const filteredTools = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return tools.filter((t) => {
-      const grp = t.isBridgedNative ? 'mcp_bridge' : (toolGroupMap.get(t.name) ?? 'other')
+    const matching = tools.filter((t) => {
+      const grp = t.isBridgedNative
+        ? 'mcp_bridge'
+        : t.isMacroTool
+          ? 'optimization_journal'
+          : (toolGroupMap.get(t.name) ?? 'other')
       if (groupFilter !== 'all' && grp !== groupFilter) return false
       if (policyFilter !== 'all' && (t.policy?.action ?? 'allow') !== policyFilter) return false
       if (onlyUsedTools && (!t.stats || t.stats.calls === 0)) return false
@@ -216,7 +341,22 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
         grp.toLowerCase().includes(q)
       )
     })
-  }, [tools, toolGroupMap, groupFilter, policyFilter, onlyUsedTools, search])
+    return [...matching].sort((a, b) => {
+      if (sortBy === 'calls') {
+        return (b.stats?.calls ?? 0) - (a.stats?.calls ?? 0) || a.name.localeCompare(b.name)
+      }
+      if (sortBy === 'latency') {
+        return (b.stats?.p50Ms ?? 0) - (a.stats?.p50Ms ?? 0) || a.name.localeCompare(b.name)
+      }
+      if (sortBy === 'errors') {
+        return (b.stats?.errors ?? 0) - (a.stats?.errors ?? 0) || a.name.localeCompare(b.name)
+      }
+      if (sortBy === 'tokens') {
+        return (b.estimatedSchemaTokens ?? 0) - (a.estimatedSchemaTokens ?? 0) || a.name.localeCompare(b.name)
+      }
+      return a.name.localeCompare(b.name)
+    })
+  }, [tools, toolGroupMap, groupFilter, policyFilter, onlyUsedTools, search, sortBy])
 
   const selectedTool = tools.find((t) => t.name === selectedToolName) ?? null
   const selectedBridge = bridgeServers.find((s) => s.id === selectedBridgeServerId) ?? null
@@ -224,6 +364,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
     selectedBridge?.tools.find((t) => t.name === bridgeToolName) ?? null
   const selectedPrompt = prompts.find((p) => p.name === selectedPromptName) ?? null
   const totalBridgedTools = bridgeServers.reduce((acc, s) => acc + s.tools.length, 0)
+  const healedCount = useMemo(() => tools.filter((t) => t.isHealed).length, [tools])
 
   async function handleCopyText(id: string, value: string) {
     const ok = await copyTextSafe(value)
@@ -233,11 +374,40 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
     }
   }
 
+  async function handleHealSelectedTool() {
+    if (!selectedTool) return
+    setHealBusy(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const grp = selectedTool.isBridgedNative
+        ? 'mcp_bridge'
+        : (toolGroupMap.get(selectedTool.name) ?? 'general')
+      await apiRequest('/api/mcp-booster/heal-docstring', {
+        method: 'POST',
+        body: {
+          toolName: selectedTool.name,
+          group: grp,
+          originalDescription: selectedTool.originalDescription ?? selectedTool.description,
+        },
+      })
+      await loadCatalog()
+      setFeedback(
+        `Wzbogacono i wdrożono kontrakt operacyjny "${selectedTool.name}" (sekcje [WHEN] / [PARAMS] / [RECOVERY] są już aktywne w tools/list i tool_search).`,
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się wzbogacić docstringa narzędzia.')
+    } finally {
+      setHealBusy(false)
+    }
+  }
+
   async function handleRunTool() {
     if (!selectedTool) return
     setRunBusy(true)
     setError(null)
     setRunResult(null)
+    setInlineDiagnosis(null)
     try {
       let parsedArgs: Record<string, unknown> = {}
       if (argsJson.trim()) {
@@ -247,23 +417,52 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
         }
         parsedArgs = parsed as Record<string, unknown>
       }
-      const res = await apiRequest<{ isError: boolean; durationMs: number; output: string; sessionId?: string }>(
-        '/api/tools/invoke',
-        {
-          method: 'POST',
-          body: {
-            tool: selectedTool.name,
-            args: parsedArgs,
-            bypassApprovalGate: bypassGate,
-          },
+      const res = await apiRequest<ToolInvokeResponse>('/api/tools/invoke', {
+        method: 'POST',
+        body: {
+          tool: selectedTool.name,
+          args: parsedArgs,
+          bypassApprovalGate: bypassGate,
         },
-      )
+      })
       setRunResult(res)
       void loadCatalog()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Błąd wykonania narzędzia.')
     } finally {
       setRunBusy(false)
+    }
+  }
+
+  async function handleDiagnoseToolError() {
+    if (!selectedTool || !runResult) return
+    setDiagBusy(true)
+    setError(null)
+    try {
+      let parsedArgs: Record<string, unknown> = {}
+      if (argsJson.trim()) {
+        try {
+          parsedArgs = JSON.parse(argsJson) as Record<string, unknown>
+        } catch {
+          parsedArgs = {}
+        }
+      }
+      const res = await apiRequest<{
+        diagnosis: ErrorRecoveryDiagnosisRecord
+        report: McpValueBoosterReport
+      }>('/api/mcp-booster/diagnose-error', {
+        method: 'POST',
+        body: {
+          toolName: selectedTool.name,
+          errorMessage: runResult.output.slice(0, 1500),
+          failedArgs: parsedArgs,
+        },
+      })
+      setInlineDiagnosis(res.diagnosis)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się wygenerować playbooka samonaprawy.')
+    } finally {
+      setDiagBusy(false)
     }
   }
 
@@ -415,17 +614,18 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
     if (!selectedBridge || !bridgeToolName.trim()) return
     setBridgeBusy('call')
     setError(null)
-    setBridgeCallOutput(null)
+    setBridgeCallOutcome(null)
     try {
       const parsed = bridgeToolArgsJson.trim() ? JSON.parse(bridgeToolArgsJson) : {}
-      const res = await apiRequest<{ outcome: { text: string; isError: boolean } }>(
+      const res = await apiRequest<{ outcome: BridgeCallOutcome }>(
         `/api/mcp-bridge/servers/${encodeURIComponent(selectedBridge.id)}/call`,
         {
           method: 'POST',
           body: { toolName: bridgeToolName.trim(), arguments: parsed },
         },
       )
-      setBridgeCallOutput(res.outcome.text)
+      setBridgeCallOutcome(res.outcome)
+      void loadCatalog()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Błąd wywołania zewnętrznego narzędzia MCP.')
     } finally {
@@ -433,9 +633,49 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
     }
   }
 
+  function handleSelectResourceTemplate(tmpl: McpResourceTemplateItem) {
+    setActiveTemplateUri(tmpl.uriTemplate)
+    const params = extractUriTemplateParams(tmpl.uriTemplate)
+    const defaults: Record<string, string> = {}
+    for (const p of params) {
+      defaults[p] =
+        p === 'key'
+          ? 'architect/contracts/unified-stores-boundary'
+          : p === 'slug'
+            ? 'mcp-self-evolution-protocol'
+            : ''
+    }
+    setTemplateParamValues(defaults)
+    let resolved = tmpl.uriTemplate
+    for (const [k, v] of Object.entries(defaults)) {
+      if (v.trim()) {
+        resolved = resolved.replace(`{${k}}`, v.trim())
+      }
+    }
+    setResourceUriInput(resolved)
+  }
+
+  function handleUpdateTemplateParam(paramName: string, value: string) {
+    const next = { ...templateParamValues, [paramName]: value }
+    setTemplateParamValues(next)
+    if (activeTemplateUri) {
+      let resolved = activeTemplateUri
+      for (const [k, v] of Object.entries(next)) {
+        if (v.trim()) {
+          resolved = resolved.replace(`{${k}}`, v.trim())
+        }
+      }
+      setResourceUriInput(resolved)
+    }
+  }
+
   async function handleReadResource(uriToRead?: string) {
     const uri = (uriToRead ?? resourceUriInput).trim()
     if (!uri) return
+    if (/\{[a-zA-Z0-9_-]+\}/.test(uri)) {
+      setError('Uzupełnij parametry szablonu URI (np. {key} lub {id}) przed odczytem zasobu.')
+      return
+    }
     setResourceUriInput(uri)
     setResourceReadBusy(true)
     setError(null)
@@ -493,8 +733,9 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
         <div>
           <h2 className="text-sm font-semibold">Centralny Katalog, Mostek i Eksplorator MCP</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
-            Narzędzia w rejestrze: {tools.length} · Grupy: {groups.length} · Mostek: {bridgeServers.length} serwerów (
-            {totalBridgedTools} odkrytych, {bridgeNativeToolsCount} natywnych bridge_*)
+            Narzędzia w rejestrze: {tools.length} · Grupy: {groups.length} · Wzbogacone docstringi (WHEN/PARAMS/RECOVERY):{' '}
+            {healedCount} · Mostek: {bridgeServers.length} serwerów ({totalBridgedTools} odkrytych, {bridgeNativeToolsCount}{' '}
+            natywnych bridge_*)
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -512,6 +753,17 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             </button>
             <button
               type="button"
+              onClick={() => setTab('universal_registry')}
+              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                tab === 'universal_registry'
+                  ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              Universal Registry: Browse &amp; Pull ({uregEntries.length})
+            </button>
+            <button
+              type="button"
               onClick={() => setTab('bridge')}
               className={`px-3 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 tab === 'bridge'
@@ -520,6 +772,18 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
               }`}
             >
               Mostek MCP ({bridgeServers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('scaffolder')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                tab === 'scaffolder'
+                  ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              <FileCode2 className="w-3.5 h-3.5" />
+              MCP Plugin Scaffolder (TS)
             </button>
             <button
               type="button"
@@ -555,19 +819,26 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
               10 Filarów Wartości MCP
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              void loadCatalog()
-              if (tab === 'resources') void loadExplorer()
-            }}
-            className="p-2 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-            aria-label="Odśwież katalog"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading || explorerLoading ? 'animate-spin' : ''}`} />
-          </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('mcp-fleet')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-blue-300 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 cursor-pointer shrink-0"
+            >
+              Flota Serwerów MCP (Fleet Overview)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void loadCatalog()
+                if (tab === 'resources') void loadExplorer()
+              }}
+              className="p-2 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              aria-label="Odśwież katalog"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading || explorerLoading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
-      </div>
 
       {error && (
         <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
@@ -582,7 +853,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
 
       {tab === 'catalog' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Filterable Tool List */}
+          {/* Left: Filterable & Sortable Tool List */}
           <section className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
               <div className="relative">
@@ -595,12 +866,12 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <select
                   aria-label="Filtr grupy narzędzi"
                   value={groupFilter}
                   onChange={(e) => setGroupFilter(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="px-2 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
                 >
                   <option value="all">Wszystkie grupy ({groups.length})</option>
                   {groups.map((g) => (
@@ -613,22 +884,39 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   aria-label="Filtr polityki bezpieczeństwa"
                   value={policyFilter}
                   onChange={(e) => setPolicyFilter(e.target.value as typeof policyFilter)}
-                  className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="px-2 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
                 >
                   <option value="all">Wszystkie polityki</option>
                   <option value="allow">allow</option>
                   <option value="require_approval">require_approval</option>
                   <option value="deny">deny</option>
                 </select>
+                <select
+                  aria-label="Sortowanie narzędzi"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                  className="px-2 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                >
+                  <option value="name">Sortuj: Nazwa A–Z</option>
+                  <option value="calls">Sortuj: Wywołania</option>
+                  <option value="latency">Sortuj: Latencja p50</option>
+                  <option value="errors">Sortuj: Błędy</option>
+                  <option value="tokens">Sortuj: Tokeny schematu</option>
+                </select>
               </div>
-              <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={onlyUsedTools}
-                  onChange={(e) => setOnlyUsedTools(e.target.checked)}
-                />
-                <span>Pokaż tylko narzędzia z historią wywołań w TraceStore</span>
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={onlyUsedTools}
+                    onChange={(e) => setOnlyUsedTools(e.target.checked)}
+                  />
+                  <span>Tylko narzędzia z historią w TraceStore</span>
+                </label>
+                <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  Widoczne: {filteredTools.length} / {tools.length}
+                </span>
+              </div>
             </div>
 
             {loading ? (
@@ -638,13 +926,31 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 ))}
               </div>
             ) : filteredTools.length === 0 ? (
-              <div className="p-6 text-xs text-slate-500 dark:text-slate-400">
-                Brak narzędzi pasujących do bieżących filtrów.
+              <div className="p-6 space-y-2 text-xs text-slate-500 dark:text-slate-400">
+                <p>Brak narzędzi pasujących do bieżących filtrów.</p>
+                {(search || groupFilter !== 'all' || policyFilter !== 'all' || onlyUsedTools) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch('')
+                      setGroupFilter('all')
+                      setPolicyFilter('all')
+                      setOnlyUsedTools(false)
+                    }}
+                    className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  >
+                    Wyczyść filtry katalogu
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[560px] overflow-y-auto">
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[600px] overflow-y-auto">
                 {filteredTools.map((tool) => {
-                  const grp = tool.isBridgedNative ? 'mcp_bridge' : (toolGroupMap.get(tool.name) ?? 'other')
+                  const grp = tool.isBridgedNative
+                    ? 'mcp_bridge'
+                    : tool.isMacroTool
+                      ? 'optimization_journal'
+                      : (toolGroupMap.get(tool.name) ?? 'other')
                   const action = tool.policy?.action ?? 'allow'
                   return (
                     <button
@@ -654,6 +960,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         setSelectedToolName(tool.name)
                         setArgsJson(buildTemplateFromSchema(tool.inputSchema, true))
                         setRunResult(null)
+                        setInlineDiagnosis(null)
                       }}
                       className={`w-full px-4 py-3 text-left transition-colors cursor-pointer ${
                         selectedToolName === tool.name
@@ -676,7 +983,8 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono tabular-nums">
-                        {grp} · {tool.title}
+                        {grp} · ~{tool.estimatedSchemaTokens ?? 0} tok
+                        {tool.isHealed ? ' · WHEN/PARAMS/RECOVERY' : ''}
                         {tool.stats ? ` · ${tool.stats.calls} wyw. (${tool.stats.p50Ms} ms)` : ''}
                       </p>
                     </button>
@@ -686,7 +994,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             )}
           </section>
 
-          {/* Right: Tool Inspector & Live Test Runner */}
+          {/* Right: Tool Inspector, Docstring Auto-Healer, Live Test Runner & Recent Traces */}
           <section className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
             {!selectedTool ? (
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -696,27 +1004,74 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
               <>
                 <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-mono font-semibold">{selectedTool.name}</h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-mono font-semibold">{selectedTool.name}</h3>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyText('tool_name', selectedTool.name)}
+                        className="text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedId === 'tool_name' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedId === 'tool_name' ? 'Skopiowano' : 'Kopiuj nazwę'}</span>
+                      </button>
+                    </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
-                      Grupa: {selectedTool.isBridgedNative ? 'mcp_bridge' : (toolGroupMap.get(selectedTool.name) ?? 'other')} · Polityka:{' '}
-                      {selectedTool.policy?.action ?? 'allow'} · Ryzyko: {selectedTool.policy?.riskLevel ?? 'low'}
+                      Grupa:{' '}
+                      {selectedTool.isBridgedNative
+                        ? 'mcp_bridge'
+                        : selectedTool.isMacroTool
+                          ? 'optimization_journal'
+                          : (toolGroupMap.get(selectedTool.name) ?? 'other')}{' '}
+                      · Polityka: {selectedTool.policy?.action ?? 'allow'} · Ryzyko:{' '}
+                      {selectedTool.policy?.riskLevel ?? 'low'} · Koszt schematu: ~
+                      {selectedTool.estimatedSchemaTokens ?? 0} tok
                       {selectedTool.stats
-                        ? ` · Telemetria: ${selectedTool.stats.calls} wyw. / ${selectedTool.stats.errors} błędów / p50 ${selectedTool.stats.p50Ms} ms / ~${selectedTool.stats.averageTokens} tok`
+                        ? ` · Telemetria: ${selectedTool.stats.calls} wyw. / ${selectedTool.stats.errors} błędów / p50 ${selectedTool.stats.p50Ms} ms`
                         : ' · Brak zarejestrowanych wywołań'}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('approvals')}
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    Edytuj w Bramce Zgód
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!selectedTool.isHealed && (
+                      <button
+                        type="button"
+                        disabled={healBusy}
+                        onClick={() => void handleHealSelectedTool()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-blue-500/50 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Wrench className="w-3 h-3" />
+                        <span>{healBusy ? 'Wzbogacanie…' : 'Wzbogać docstring (WHEN/PARAMS/RECOVERY)'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('approvals')}
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Edytuj w Bramce Zgód
+                    </button>
+                  </div>
                 </div>
 
-                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
-                  {selectedTool.description}
-                </p>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Aktywny opis operacyjny przekazywany do modelu (tools/list &amp; tool_search)
+                    </p>
+                    {selectedTool.isHealed && (
+                      <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
+                        Aktywny kontrakt WHEN / PARAMS / RECOVERY (96% klarowności)
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                    {selectedTool.description}
+                  </p>
+                  {selectedTool.isHealed && selectedTool.originalDescription && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                      Oryginalny opis przed wzbogaceniem: {selectedTool.originalDescription}
+                    </p>
+                  )}
+                </div>
 
                 <div>
                   <p className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Schemat wejściowy (JSON Schema)</p>
@@ -756,29 +1111,153 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     onChange={(e) => setArgsJson(e.target.value)}
                     className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
                   />
-                  <button
-                    type="button"
-                    disabled={runBusy}
-                    onClick={() => void handleRunTool()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Play className="w-3.5 h-3.5" />
-                    <span>{runBusy ? 'Wykonywanie…' : `Uruchom ${selectedTool.name}`}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={runBusy}
+                      onClick={() => void handleRunTool()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      <span>{runBusy ? 'Wykonywanie…' : `Uruchom ${selectedTool.name}`}</span>
+                    </button>
+                  </div>
 
                   {runResult && (
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        Wynik:{' '}
-                        <span className={runResult.isError ? 'text-red-500' : 'text-emerald-500'}>
-                          {runResult.isError ? 'błąd' : 'sukces'}
-                        </span>{' '}
-                        · Czas: {runResult.durationMs} ms
-                        {runResult.sessionId ? ` · Sesja: ${runResult.sessionId}` : ''}
-                      </p>
+                    <div className="space-y-2 pt-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                          Wynik:{' '}
+                          <span className={runResult.isError ? 'text-red-500 font-semibold' : 'text-emerald-500 font-semibold'}>
+                            {runResult.isError ? 'błąd' : 'sukces'}
+                          </span>{' '}
+                          · Czas: {runResult.durationMs} ms
+                          {runResult.sessionId ? ` · Sesja: ${runResult.sessionId}` : ''}
+                          {runResult.traceId ? ` · Ślad: ${runResult.traceId}` : ''}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {runResult.approvalRequiredId && (
+                            <button
+                              type="button"
+                              onClick={() => onNavigate('approvals', runResult.approvalRequiredId ?? undefined)}
+                              className="px-2.5 py-1 text-xs rounded border border-amber-500/60 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              Otwórz wniosek {runResult.approvalRequiredId} w Bramce Zgód
+                            </button>
+                          )}
+                          {runResult.isError && (
+                            <button
+                              type="button"
+                              disabled={diagBusy}
+                              onClick={() => void handleDiagnoseToolError()}
+                              className="px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              {diagBusy ? 'Diagnozowanie…' : 'Diagnozuj błąd (Playbook Samonaprawy)'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEvidenceModal({
+                                title: `Dowód wywołania narzędzia: ${selectedTool.name}`,
+                                sessionId: runResult.sessionId ?? 'operator',
+                                traceId: runResult.traceId ?? null,
+                                tool: selectedTool.name,
+                                status: runResult.isError ? 'error' : 'ok',
+                                durationMs: runResult.durationMs,
+                                argsText: argsJson,
+                                rawOutputOrExcerpt: runResult.output,
+                                artifactId: extractArtifactIdsFromText(runResult.output)[0] ?? null,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Pełny dowód / Artefakt SHA-256</span>
+                          </button>
+                        </div>
+                      </div>
                       <pre className="p-3 rounded-md bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-all">
                         {runResult.output}
                       </pre>
+
+                      {inlineDiagnosis && (
+                        <div className="p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold">
+                              Playbook Samonaprawy ({inlineDiagnosis.category} · oszczędność ~
+                              {inlineDiagnosis.estimatedTurnsSaved} tur)
+                            </span>
+                            <span className="font-mono text-blue-600 dark:text-blue-400">
+                              Zalecane następne narzędzie: {inlineDiagnosis.suggestedNextTool}
+                            </span>
+                          </div>
+                          <p className="text-slate-600 dark:text-slate-300">{inlineDiagnosis.rootCauseSummary}</p>
+                          <ol className="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-400">
+                            {inlineDiagnosis.recoveryPlaybookSteps.map((step, idx) => (
+                              <li key={idx}>{step}</li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Recent Per-Tool Execution Traces */}
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Ostatnie ślady wykonania w TraceStore ({(selectedTool.recentTraces ?? []).length})
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('reflections')}
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      Otwórz pełny rejestr śladów
+                    </button>
+                  </div>
+                  {(selectedTool.recentTraces ?? []).length === 0 ? (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Brak zarejestrowanych wywołań tego narzędzia w bieżącym oknie TraceStore.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md">
+                      {(selectedTool.recentTraces ?? []).map((tr) => (
+                        <div
+                          key={tr.id}
+                          className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className={tr.status === 'error' ? 'text-red-500 font-semibold' : 'text-emerald-500'}>
+                              {tr.status}
+                            </span>{' '}
+                            · <span>{tr.id}</span> · <span>{tr.sessionId}</span> ·{' '}
+                            <span className="text-slate-500">{tr.durationMs ?? 0} ms</span>
+                            {tr.error && <span className="text-red-500 ml-2 truncate">{tr.error}</span>}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEvidenceModal({
+                                title: `Ślad wykonania narzędzia: ${tr.tool ?? selectedTool.name}`,
+                                sessionId: tr.sessionId,
+                                traceId: tr.id,
+                                trace: tr,
+                                tool: tr.tool ?? selectedTool.name,
+                                status: tr.status,
+                                durationMs: tr.durationMs ?? null,
+                                argsText: tr.args ?? null,
+                                errorText: tr.error ?? null,
+                              })
+                            }
+                            className="px-2 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            Dowód
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -1011,7 +1490,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         <>
                           <ShieldAlert className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
                           <span className="text-red-600 dark:text-red-400 font-semibold">
-                            KWARANTANNA (ochrona Tool-Poisoning) · wywołania zablokowane
+                            KWARANTANNA (ochrona Tool-Poisoning) · wywołania i eksport w tool_search zablokowane
                           </span>
                         </>
                       ) : selectedBridge.pinStatus === 'pinned' ? (
@@ -1095,7 +1574,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           Wykryto nieautoryzowaną zmianę definicji narzędzi (Rug-Pull / Tool-Poisoning)
                         </p>
                         <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Wywołania tego serwera oraz montowanie natywne bridge_* zostały automatycznie zablokowane. Sprawdź poniższe zmiany i zatwierdź nowe hashe SHA-256 tylko jeśli aktualizacja jest zamierzona.
+                          Wywołania tego serwera, wyszukiwanie w tool_search oraz montowanie natywne bridge_* zostały automatycznie zablokowane. Sprawdź poniższe zmiany i zatwierdź nowe hashe SHA-256 tylko jeśli aktualizacja jest zamierzona.
                         </p>
                       </div>
                       <button
@@ -1158,7 +1637,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           onClick={() => {
                             setBridgeToolName(t.name)
                             setBridgeToolArgsJson(buildTemplateFromSchema(t.inputSchema, false))
-                            setBridgeCallOutput(null)
+                            setBridgeCallOutcome(null)
                           }}
                           className={`w-full px-3 py-2 text-left cursor-pointer ${
                             bridgeToolName === t.name
@@ -1193,7 +1672,9 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 )}
 
                 <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-                  <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Wywołanie narzędzia przez mostek</p>
+                  <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Wywołanie narzędzia przez mostek (z rejestracją w TraceStore i Strażnikiem Kontekstu)
+                  </p>
                   <input
                     type="text"
                     value={bridgeToolName}
@@ -1226,10 +1707,46 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           : 'Wywołaj narzędzie'}
                     </span>
                   </button>
-                  {bridgeCallOutput !== null && (
-                    <pre className="p-3 rounded-md bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-56 whitespace-pre-wrap break-all">
-                      {bridgeCallOutput}
-                    </pre>
+                  {bridgeCallOutcome && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                          Status:{' '}
+                          <span className={bridgeCallOutcome.isError ? 'text-red-500 font-semibold' : 'text-emerald-500 font-semibold'}>
+                            {bridgeCallOutcome.isError ? 'błąd' : 'sukces'}
+                          </span>
+                          {bridgeCallOutcome.durationMs !== undefined ? ` · Czas: ${bridgeCallOutcome.durationMs} ms` : ''}
+                          {bridgeCallOutcome.traceId ? ` · Ślad: ${bridgeCallOutcome.traceId}` : ''}
+                          {bridgeCallOutcome.artifactId ? ` · Przelano do: ${bridgeCallOutcome.artifactId}` : ''}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEvidenceModal({
+                              title: `Dowód mostka MCP: ${selectedBridge.name} → ${bridgeToolName}`,
+                              sessionId: bridgeCallOutcome.sessionId ?? 'bridge',
+                              traceId: bridgeCallOutcome.traceId ?? null,
+                              tool: `bridge:${selectedBridge.name}:${bridgeToolName}`,
+                              status: bridgeCallOutcome.isError ? 'error' : 'ok',
+                              durationMs: bridgeCallOutcome.durationMs ?? null,
+                              argsText: bridgeToolArgsJson,
+                              rawOutputOrExcerpt: bridgeCallOutcome.text,
+                              artifactId:
+                                bridgeCallOutcome.artifactId ??
+                                extractArtifactIdsFromText(bridgeCallOutcome.text)[0] ??
+                                null,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Pełny dowód / Artefakt SHA-256</span>
+                        </button>
+                      </div>
+                      <pre className="p-3 rounded-md bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-56 whitespace-pre-wrap break-all">
+                        {bridgeCallOutcome.text}
+                      </pre>
+                    </div>
                   )}
                 </div>
               </>
@@ -1306,7 +1823,11 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           <button
                             key={r.uri}
                             type="button"
-                            onClick={() => void handleReadResource(r.uri)}
+                            onClick={() => {
+                              setActiveTemplateUri(null)
+                              setTemplateParamValues({})
+                              void handleReadResource(r.uri)
+                            }}
                             className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
                           >
                             <p className="text-xs font-mono font-semibold truncate">{r.uri}</p>
@@ -1319,14 +1840,18 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           <button
                             key={tmpl.uriTemplate}
                             type="button"
-                            onClick={() => setResourceUriInput(tmpl.uriTemplate)}
-                            className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
+                            onClick={() => handleSelectResourceTemplate(tmpl)}
+                            className={`w-full px-3.5 py-2.5 text-left cursor-pointer ${
+                              activeTemplateUri === tmpl.uriTemplate
+                                ? 'bg-blue-50/70 dark:bg-blue-950/30'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                            }`}
                           >
                             <p className="text-xs font-mono font-semibold truncate text-blue-600 dark:text-blue-400">
                               {tmpl.uriTemplate}
                             </p>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                              Szablon · {tmpl.title || tmpl.name} · {tmpl.mimeType ?? 'application/json'}
+                              Szablon URI · {tmpl.title || tmpl.name} · {tmpl.mimeType ?? 'application/json'}
                             </p>
                           </button>
                         ))}
@@ -1339,6 +1864,34 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     )
                   })()}
                 </div>
+
+                {activeTemplateUri && extractUriTemplateParams(activeTemplateUri).length > 0 && (
+                  <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-2">
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Parametry szablonu URI ({activeTemplateUri})
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {extractUriTemplateParams(activeTemplateUri).map((paramName) => (
+                        <div key={paramName}>
+                          <label
+                            htmlFor={`uri-tmpl-param-${paramName}`}
+                            className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1"
+                          >
+                            {`{${paramName}}`}
+                          </label>
+                          <input
+                            id={`uri-tmpl-param-${paramName}`}
+                            type="text"
+                            value={templateParamValues[paramName] ?? ''}
+                            onChange={(e) => handleUpdateTemplateParam(paramName, e.target.value)}
+                            placeholder={`Wartość dla {${paramName}}…`}
+                            className="w-full px-2.5 py-1 text-xs font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                   <label htmlFor="mcp-resource-uri" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -1514,8 +2067,198 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
         </div>
       )}
 
+      {tab === 'universal_registry' && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                MCP Universal Registry — Centralny Hub Wersjonowanych Narzędzi i Skilli Zespołu (Browse &amp; Pull)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Przeglądaj zweryfikowane narzędzia i skille opublikowane przez innych agentów, sprawdzaj graf zależności DAG i pobieraj (`Pull`) je bezpośrednio na profil wybranego agenta z pokwitowaniem SHA-256.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <label htmlFor="catalog-ureg-target-agent" className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                Docelowy agent (Pull):
+              </label>
+              <select
+                id="catalog-ureg-target-agent"
+                value={uregTargetAgentId}
+                onChange={(e) => setUregTargetAgentId(e.target.value)}
+                className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 font-mono"
+              >
+                {uregAgents.length > 0 ? (
+                  uregAgents.map((a) => (
+                    <option key={a.agentId} value={a.agentId}>
+                      {a.agentId} ({a.role})
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="coder-beta">coder-beta</option>
+                    <option value="architect-alpha">architect-alpha</option>
+                    <option value="auditor-gamma">auditor-gamma</option>
+                  </>
+                )}
+              </select>
+              <button
+                type="button"
+                onClick={() => onNavigate('coordination-hub')}
+                className="px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+              >
+                Otwórz pełny Hub Koordynacji
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-8 space-y-3">
+              {uregEntries.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300">
+                        {item.slug}
+                      </span>
+                      <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        v{item.semver} ({item.latestVersionId})
+                      </span>
+                      <span
+                        className={`text-[11px] font-mono px-2 py-0.5 rounded ${
+                          item.verificationStatus === 'gold_standard'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold'
+                            : 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
+                        }`}
+                      >
+                        {item.verificationStatus === 'gold_standard' ? 'GOLD STANDARD' : 'PEER VERIFIED'}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        Rank: {item.effectivenessRankScore}/100 · Pulls: {item.pullCount ?? 0}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={uregBusySlug === item.slug}
+                        onClick={() => void handleUregVerify(item.slug, 'gold_standard')}
+                        className="px-2.5 py-1 text-[11px] font-medium rounded border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-50 cursor-pointer"
+                      >
+                        Verify Gold Standard
+                      </button>
+                      <button
+                        type="button"
+                        disabled={uregBusySlug === item.slug}
+                        onClick={() => void handleUregPull(item.slug)}
+                        className="px-3 py-1 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                      >
+                        {uregBusySlug === item.slug ? 'Pulling…' : `Pull + DAG → ${uregTargetAgentId}`}
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">{item.name}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">{item.description}</p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    <span>Autor: {item.authorAgentId}</span>
+                    <span>·</span>
+                    <span>
+                      Zależności DAG:{' '}
+                      {item.requiresSkills.length > 0 ? item.requiresSkills.join(', ') : 'brak (root)'}
+                    </span>
+                    <span>·</span>
+                    <span>Grupy MCP: {item.requiredToolGroups.join(', ')}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="lg:col-span-4 space-y-4">
+              <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Pakiety Wspólnego Środowiska Zespołu ({uregEnvPacks.length})
+                </h4>
+                {uregEnvPacks.map((pack) => (
+                  <div
+                    key={pack.id}
+                    className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                        {pack.title}
+                      </span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-300">
+                        {pack.resolvedTransitiveSkillSlugs.length} skilli DAG
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{pack.description}</p>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[10px] font-mono text-slate-400">
+                        SHA-256: {pack.packSha256.slice(0, 12)}…
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyText(`pack-${pack.id}`, pack.cursorMcpJson)}
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        {copiedId === `pack-${pack.id}` ? 'Skopiowano mcp.json' : 'Kopiuj mcp.json'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-2.5">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Ostatnie Pokwitowania Pull SHA-256 ({uregPullReceipts.length})
+                </h4>
+                {uregPullReceipts.slice(0, 5).map((r) => (
+                  <div
+                    key={r.id}
+                    className="p-2.5 rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-[11px] font-mono space-y-1"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {r.skillSlug}@{r.semver}
+                      </span>
+                      <span className="text-emerald-600 dark:text-emerald-400">→ {r.targetAgentId}</span>
+                    </div>
+                    <div className="text-slate-500 dark:text-slate-400 truncate">
+                      SHA-256: {r.receiptSha256}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'scaffolder' && (
+        <McpPluginScaffolderPanel
+          onPrefillBridgeRegistration={(draft) => {
+            setBridgeName(draft.name)
+            setBridgeTransport(draft.transport)
+            if (draft.command) setBridgeCommand(draft.command)
+            if (draft.args.length > 0) setBridgeArgsText(draft.args.join(' '))
+            if (draft.url) setBridgeUrl(draft.url)
+            setTab('bridge')
+            setFeedback(
+              `Wstępnie wypełniono formularz Mostka MCP na podstawie wygenerowanego serwera TypeScript "${draft.name}".`,
+            )
+          }}
+        />
+      )}
       {tab === 'guards' && <ContextGuardArtifactsPanel refreshSignal={refreshSignal} />}
       {tab === 'booster' && <McpValueBoosterPanel refreshSignal={refreshSignal} />}
+
+      <TechnicalEvidenceModal
+        subject={evidenceModal}
+        onClose={() => setEvidenceModal(null)}
+        onOpenTimeline={(sessionId) => onNavigate('timeline', sessionId)}
+      />
     </div>
   )
 }

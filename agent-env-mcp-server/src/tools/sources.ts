@@ -261,6 +261,7 @@ export function registerSourceTools(
       }
 
       for (const [toolName, grp] of groupByTool.entries()) {
+        if (liveCatalog.length > 0 && !liveByName.has(toolName)) continue
         if (groupFilter && grp.toLowerCase() !== groupFilter) continue
         const meta = liveByName.get(toolName)
         const title = meta?.title ?? toolName
@@ -285,7 +286,7 @@ export function registerSourceTools(
           group: grp,
           source: 'builtin',
           title,
-          description: description.slice(0, 220),
+          description: description.slice(0, 260),
           requiredParams: params.requiredParams,
           optionalParams: params.optionalParams.slice(0, 8),
           callHint: `${toolName}({ ${params.requiredParams.map((p) => `${p}: ...`).join(', ')} })`,
@@ -294,23 +295,65 @@ export function registerSourceTools(
         })
       }
 
+      // Include dynamically promoted Macro-Tools (macro_*) registered in liveCatalog
+      for (const meta of liveCatalog) {
+        if (groupByTool.has(meta.name) || meta.name.startsWith('bridge_')) continue
+        const grp = meta.name.startsWith('macro_') ? 'optimization_journal' : 'other'
+        if (groupFilter && grp.toLowerCase() !== groupFilter && groupFilter !== 'macro') continue
+        const params = extractParams(meta.inputSchema)
+        const hay = `${meta.name} ${grp} ${meta.title} ${meta.description} ${params.allParamsText}`.toLowerCase()
+        if (q && !hay.includes(q)) continue
+
+        const score =
+          !q
+            ? 15
+            : meta.name.toLowerCase() === q
+              ? 100
+              : meta.name.toLowerCase().includes(q)
+                ? 60
+                : 20
+
+        hits.push({
+          tool: meta.name,
+          group: grp,
+          source: 'builtin',
+          title: meta.title,
+          description: meta.description.slice(0, 260),
+          requiredParams: params.requiredParams,
+          optionalParams: params.optionalParams.slice(0, 8),
+          callHint: `${meta.name}({ ${params.requiredParams.map((p) => `${p}: ...`).join(', ')} })`,
+          ...(args.includeSchema && meta.inputSchema ? { inputSchema: meta.inputSchema } : {}),
+          score,
+        })
+      }
+
+      let quarantinedServersSkipped = 0
       if (args.includeBridged && extra?.bridge && (!groupFilter || groupFilter === 'mcp_bridge' || groupFilter === 'bridge')) {
         const servers = await extra.bridge.list()
         for (const srv of servers) {
           if (!srv.enabled) continue
+          if (srv.pinStatus === 'drift_detected') {
+            quarantinedServersSkipped += 1
+            continue
+          }
           for (const bt of srv.tools) {
-            const params = extractParams(bt.inputSchema)
             const nativeName = bridgedNativeToolName(srv.name, srv.id, bt.name)
+            const canCallViaNative =
+              Boolean(srv.exposeNativeTools) && (liveCatalog.length === 0 || liveByName.has(nativeName))
+            const canCallViaBridgeMeta = liveCatalog.length === 0 || liveByName.has('mcp_bridge_call')
+            if (!canCallViaNative && !canCallViaBridgeMeta) continue
+
+            const params = extractParams(bt.inputSchema)
             const hay = `${bt.name} ${nativeName} ${srv.name} ${bt.description} ${params.allParamsText}`.toLowerCase()
             if (q && !hay.includes(q)) continue
 
-            const nativeMounted = Boolean(srv.exposeNativeTools)
+            const nativeMounted = canCallViaNative
             hits.push({
               tool: nativeMounted ? nativeName : bt.name,
               group: 'mcp_bridge',
               source: 'bridge',
               title: `${srv.name}: ${bt.name}`,
-              description: (bt.description || 'External bridged MCP tool').slice(0, 220),
+              description: (bt.description || 'External bridged MCP tool').slice(0, 260),
               requiredParams: params.requiredParams,
               optionalParams: params.optionalParams.slice(0, 8),
               callHint: nativeMounted
@@ -335,6 +378,7 @@ export function registerSourceTools(
         query: args.query,
         total: hits.length,
         returned: matches.length,
+        quarantinedServersSkipped,
         matches,
       })
     },

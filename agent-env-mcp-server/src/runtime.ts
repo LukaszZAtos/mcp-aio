@@ -31,6 +31,15 @@ import { RoiTelemetryAndCacheStore } from './store/roi-engine.js'
 import { SkillPruningEngine } from './store/skill-pruning.js'
 import { TeamSkillMatrixStore } from './store/team-skill-matrix.js'
 import { McpValueBoosterStore } from './store/mcp-value-booster.js'
+import { AgentCostAttributionStore, KnowledgeVaultStore } from './store/cost-attribution-vault.js'
+import { AgentSetupAssistantStore, ResourceNotificationStore } from './store/resource-notifications-setup.js'
+import { DojoTemplateLibraryStore } from './store/dojo-templates-executive.js'
+import { AgentHealthGuardianStore, DojoComparisonService } from './store/dojo-comparison-guardian.js'
+import { AgentEfficiencyHubStore } from './store/agent-efficiency-hub.js'
+import { DojoMultimodalDriftStore } from './store/dojo-multimodal-drift.js'
+import { SweeperAndPrioritizerStore } from './store/sweeper-prioritizer.js'
+import { ComplianceAndBrainstormingStore } from './store/compliance-brainstorming.js'
+import { AgentCoordinationAndEnvHubStore } from './store/agent-coordination-hub.js'
 import { GraphStore } from './store/graph.js'
 import { HandoverStore } from './store/handovers.js'
 import { InferenceProviderStore } from './store/inference.js'
@@ -130,6 +139,18 @@ export interface UnifiedStores {
   roiEngine: RoiTelemetryAndCacheStore
   teamSkillMatrix: TeamSkillMatrixStore
   mcpValueBooster: McpValueBoosterStore
+  costAttribution: AgentCostAttributionStore
+  knowledgeVault: KnowledgeVaultStore
+  resourceNotifications: ResourceNotificationStore
+  agentSetup: AgentSetupAssistantStore
+  dojoTemplates: DojoTemplateLibraryStore
+  dojoComparison: DojoComparisonService
+  healthGuardian: AgentHealthGuardianStore
+  efficiencyHub: AgentEfficiencyHubStore
+  dojoMultimodalDrift: DojoMultimodalDriftStore
+  sweeperPrioritizer: SweeperAndPrioritizerStore
+  complianceBrainstorming: ComplianceAndBrainstormingStore
+  coordinationHub: AgentCoordinationAndEnvHubStore
   dojoTriggerHook?: (taskId: string, source: 'mcp_tool') => Promise<unknown>
   agentRunHook?: (input: {
     title: string
@@ -208,6 +229,18 @@ export async function createUnifiedStores(
   const roiEngine = new RoiTelemetryAndCacheStore(join(cfg.home, 'roi-engine.json'))
   const teamSkillMatrix = new TeamSkillMatrixStore(join(cfg.home, 'team-skill-matrix.json'))
   const mcpValueBooster = new McpValueBoosterStore(join(cfg.home, 'mcp-value-booster.json'))
+  const costAttribution = new AgentCostAttributionStore(cfg.home)
+  const knowledgeVault = new KnowledgeVaultStore(cfg.home)
+  const resourceNotifications = new ResourceNotificationStore(cfg.home)
+  const agentSetup = new AgentSetupAssistantStore(cfg.home)
+  const dojoTemplates = new DojoTemplateLibraryStore(cfg.home)
+  const dojoComparison = new DojoComparisonService()
+  const healthGuardian = new AgentHealthGuardianStore(cfg.home)
+  const efficiencyHub = new AgentEfficiencyHubStore(cfg.home)
+  const dojoMultimodalDrift = new DojoMultimodalDriftStore(cfg.home)
+  const sweeperPrioritizer = new SweeperAndPrioritizerStore(cfg.home)
+  const complianceBrainstorming = new ComplianceAndBrainstormingStore(join(cfg.home, 'compliance-brainstorming.json'))
+  const coordinationHub = new AgentCoordinationAndEnvHubStore(join(cfg.home, 'agent-coordination-hub.json'))
 
   await Promise.all([
     memory.init(),
@@ -247,6 +280,15 @@ export async function createUnifiedStores(
     roiEngine.init(),
     teamSkillMatrix.init(),
     mcpValueBooster.init(),
+    resourceNotifications.init(),
+    agentSetup.init(),
+    dojoTemplates.init(),
+    healthGuardian.init(),
+    efficiencyHub.init(),
+    dojoMultimodalDrift.init(),
+    sweeperPrioritizer.init(),
+    complianceBrainstorming.init(),
+    coordinationHub.init(),
   ])
 
   return {
@@ -294,6 +336,18 @@ export async function createUnifiedStores(
     roiEngine,
     teamSkillMatrix,
     mcpValueBooster,
+    costAttribution,
+    knowledgeVault,
+    resourceNotifications,
+    agentSetup,
+    dojoTemplates,
+    dojoComparison,
+    healthGuardian,
+    efficiencyHub,
+    dojoMultimodalDrift,
+    sweeperPrioritizer,
+    complianceBrainstorming,
+    coordinationHub,
   }
 }
 
@@ -377,6 +431,7 @@ function installPolicyGuardAndFilter(
     let catalogEntry: RegisteredToolCatalogEntry | null = null
     let zodSchema: z.ZodTypeAny | null = null
     let readOnlyHint = false
+    let effectiveToolConfig: unknown = toolConfig
     if (toolConfig && typeof toolConfig === 'object') {
       const cfg = toolConfig as {
         title?: string
@@ -388,10 +443,19 @@ function installPolicyGuardAndFilter(
       if (cfg.inputSchema && typeof cfg.inputSchema === 'object' && ('_zod' in cfg.inputSchema || '_def' in cfg.inputSchema)) {
         zodSchema = cfg.inputSchema as z.ZodTypeAny
       }
+      const healedDoc = stores.mcpValueBooster.getCachedHealedDocstring(name)
+      const effectiveDescription =
+        healedDoc?.enrichedDescription ?? (typeof cfg.description === 'string' ? cfg.description : '')
+      if (healedDoc) {
+        effectiveToolConfig = {
+          ...cfg,
+          description: effectiveDescription,
+        }
+      }
       catalogEntry = {
         name,
         title: typeof cfg.title === 'string' ? cfg.title : name,
-        description: typeof cfg.description === 'string' ? cfg.description : '',
+        description: effectiveDescription,
         inputSchema: toSafeJsonSchema(cfg.inputSchema),
       }
       if (isExposed) {
@@ -522,7 +586,7 @@ function installPolicyGuardAndFilter(
     }
 
     if (isExposed) {
-      return original(name, toolConfig, guarded)
+      return original(name, effectiveToolConfig, guarded)
     }
     return undefined
   }
@@ -635,6 +699,7 @@ export function buildMcpServerInstance(
       skills: stores.skills,
       memory: stores.memory,
       runs: stores.runs,
+      sandboxes: stores.sandboxes,
       skillPruning: stores.skillPruning,
       resourceGovernor: stores.resourceGovernor,
       patternAnalyzer: stores.patternAnalyzer,
@@ -646,6 +711,24 @@ export function buildMcpServerInstance(
       mcpValueBooster: stores.mcpValueBooster,
       orchestrator: stores.orchestrator,
       bridge: stores.bridge,
+      collaborations: stores.collaborations,
+      costAttribution: stores.costAttribution,
+      knowledgeVault: stores.knowledgeVault,
+      dojoScheduler: stores.dojoScheduler,
+      resourceNotifications: stores.resourceNotifications,
+      agentSetup: stores.agentSetup,
+      dojoTemplates: stores.dojoTemplates,
+      dojoComparison: stores.dojoComparison,
+      healthGuardian: stores.healthGuardian,
+      efficiencyHub: stores.efficiencyHub,
+      dojoMultimodalDrift: stores.dojoMultimodalDrift,
+      sweeperPrioritizer: stores.sweeperPrioritizer,
+      complianceBrainstorming: stores.complianceBrainstorming,
+      coordinationHub: stores.coordinationHub,
+      graph: stores.graph,
+      tasks: stores.tasks,
+      secrets: stores.secrets,
+      policies: stores.policies,
       invokeLocalTool,
     },
     context,

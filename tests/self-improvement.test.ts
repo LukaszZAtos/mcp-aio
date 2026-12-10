@@ -7495,6 +7495,4005 @@ async function runTests(): Promise<void> {
         }
         assert.ok(verifyContractsBody.check.totalContractsChecked >= 1)
         assert.ok(verifyContractsBody.check.findings.length >= 1)
+
+        // 27. Suite 27: Primary Results & Evidence Workflow — Newest-First Trace Ordering, Single-Trace Inspector, Deterministic Reflection Fallback & Enriched Run Evidence API
+        const evSessionId = 'ses_evidence_suite27'
+        const tr1 = stores.traces.record({
+          sessionId: evSessionId,
+          agent: 'evidence-tester',
+          kind: 'tool',
+          tool: 'fs_read',
+          status: 'error',
+          durationMs: 42,
+          tokens: 110,
+          args: '{"path":"missing-config.json"}',
+          error: 'ENOENT: no such file or directory, open missing-config.json',
+          ts: '2026-12-06T10:00:01.000Z',
+        })
+        const tr2 = stores.traces.record({
+          sessionId: evSessionId,
+          agent: 'evidence-tester',
+          kind: 'tool',
+          tool: 'env_overview',
+          status: 'ok',
+          durationMs: 18,
+          tokens: 95,
+          args: '{}',
+          ts: '2026-12-06T10:00:02.000Z',
+        })
+        const tr3 = stores.traces.record({
+          sessionId: evSessionId,
+          agent: 'evidence-tester',
+          kind: 'tool',
+          tool: 'env_overview',
+          status: 'ok',
+          durationMs: 15,
+          tokens: 95,
+          args: '{}',
+          ts: '2026-12-06T10:00:03.000Z',
+        })
+        await stores.traces.waitForPending()
+
+        // 27a. Verify GET /api/traces returns newest-first order (tr3 before tr2 before tr1)
+        const listTracesRes = await fetch(`${base}/api/traces?sessionId=${encodeURIComponent(evSessionId)}`, {
+          headers: adminHeaders,
+        })
+        assert.equal(listTracesRes.status, 200)
+        const listTracesBody = (await listTracesRes.json()) as {
+          events: Array<{ id: string; ts: string; tool?: string; status: string }>
+        }
+        assert.equal(listTracesBody.events.length, 3)
+        assert.equal(listTracesBody.events[0]?.id, tr3.id, 'Expected newest trace event first')
+        assert.equal(listTracesBody.events[1]?.id, tr2.id)
+        assert.equal(listTracesBody.events[2]?.id, tr1.id, 'Expected oldest trace event last')
+
+        // 27b. Verify GET /api/traces/:id returns full TraceEvent and sessionArtifacts
+        const singleTraceRes = await fetch(`${base}/api/traces/${encodeURIComponent(tr1.id)}`, {
+          headers: adminHeaders,
+        })
+        assert.equal(singleTraceRes.status, 200)
+        const singleTraceBody = (await singleTraceRes.json()) as {
+          event: { id: string; tool: string; status: string; args: string; error: string }
+          sessionArtifacts: unknown[]
+        }
+        assert.equal(singleTraceBody.event.id, tr1.id)
+        assert.equal(singleTraceBody.event.tool, 'fs_read')
+        assert.ok(singleTraceBody.event.error.includes('ENOENT'))
+        assert.ok(Array.isArray(singleTraceBody.sessionArtifacts))
+
+        // 27c. Verify POST /api/reflections/generate deterministic analyzer mode & fallback without external LLM key
+        const detRefRes = await fetch(`${base}/api/reflections/generate`, {
+          method: 'POST',
+          headers: adminHeaders,
+          body: JSON.stringify({
+            sessionId: evSessionId,
+            mode: 'deterministic',
+          }),
+        })
+        assert.equal(detRefRes.status, 201)
+        const detRefBody = (await detRefRes.json()) as {
+          report: {
+            id: string
+            sessionId: string
+            severity: string
+            confidence: string
+            verificationStatus: string
+            generatedBy: string
+            observations: string[]
+            rootCauseHypothesis: string
+            evidence: Array<{ traceId: string; tool: string; status: string }>
+            proposals: Array<{ id: string; kind: string; targetName: string }>
+          }
+        }
+        assert.equal(detRefBody.report.sessionId, evSessionId)
+        assert.equal(detRefBody.report.generatedBy, 'deterministic-analyzer')
+        assert.equal(detRefBody.report.severity, 'high')
+        assert.equal(detRefBody.report.verificationStatus, 'hypothesis')
+        assert.ok(detRefBody.report.observations.length >= 3)
+        assert.ok(detRefBody.report.rootCauseHypothesis.includes('fs_read'))
+        assert.ok(detRefBody.report.evidence.some((e) => e.traceId === tr1.id))
+        assert.ok(detRefBody.report.proposals.length >= 1)
+
+        // 27d. Verify GET /api/runs/:id returns enriched reflections, evalRuns, and artifacts
+        const createdRun = await stores.runs.create({
+          sessionId: evSessionId,
+          title: 'Suite 27 Evidence Verification Run',
+          prompt: 'Sprawdź plik konfiguracyjny i podsumuj stan środowiska.',
+        })
+        await stores.runs.appendStep(createdRun.run.id, {
+          kind: 'error',
+          title: 'Błąd narzędzia fs_read',
+          tool: 'fs_read',
+          traceId: tr1.id,
+          argsSummary: tr1.args,
+          outputExcerpt: tr1.error,
+          durationMs: 42,
+          tokens: 110,
+        })
+        const runDetailRes = await fetch(`${base}/api/runs/${encodeURIComponent(createdRun.run.id)}`, {
+          headers: adminHeaders,
+        })
+        assert.equal(runDetailRes.status, 200)
+        const runDetailBody = (await runDetailRes.json()) as {
+          run: { id: string; steps: Array<{ traceId?: string }> }
+          traces: Array<{ id: string }>
+          reflections: Array<{ id: string }>
+          evalRuns: unknown[]
+          artifacts: unknown[]
+        }
+        assert.equal(runDetailBody.run.id, createdRun.run.id)
+        assert.equal(runDetailBody.run.steps[0]?.traceId, tr1.id)
+        assert.equal(runDetailBody.traces.length, 3)
+        assert.ok(runDetailBody.reflections.some((r) => r.id === detRefBody.report.id))
+        assert.ok(Array.isArray(runDetailBody.evalRuns))
+        // 28. Suite 28: Live Healed Docstring Propagation, tool_search Policy Ceiling & Macro Discovery, and Enriched Catalog/Invoke/Bridge Trace Correlation
+        {
+          // 28a. Heal a docstring via POST /api/mcp-booster/heal-docstring and verify it propagates to GET /api/tools/catalog and tool_search
+          const healRes = await fetch(`${base}/api/mcp-booster/heal-docstring`, {
+            method: 'POST',
+            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              toolName: 'memory_get',
+              group: 'memory',
+              originalDescription: 'Read a single memory note by key.',
+            }),
+          })
+          assert.equal(healRes.status, 201)
+
+          const catRes = await fetch(`${base}/api/tools/catalog`, { headers: adminHeaders })
+          assert.equal(catRes.status, 200)
+          const catBody = (await catRes.json()) as {
+            tools: Array<{
+              name: string
+              description: string
+              originalDescription?: string | null
+              isHealed?: boolean
+              isMacroTool?: boolean
+              estimatedSchemaTokens?: number
+              recentTraces?: Array<{ id: string }>
+            }>
+          }
+          const memGetEntry = catBody.tools.find((t) => t.name === 'memory_get')
+          assert.ok(memGetEntry)
+          assert.equal(memGetEntry.isHealed, true)
+          assert.equal(memGetEntry.originalDescription, 'Read a single memory note by key.')
+          assert.ok(memGetEntry.description.includes('[WHEN]:'))
+          assert.ok(memGetEntry.description.includes('[PARAMS]:'))
+          assert.ok(memGetEntry.description.includes('[RECOVERY]:'))
+          assert.ok((memGetEntry.estimatedSchemaTokens ?? 0) >= 24)
+          const fsReadEntry = catBody.tools.find((t) => t.name === 'fs_read')
+          assert.ok(fsReadEntry && Array.isArray(fsReadEntry.recentTraces) && fsReadEntry.recentTraces.length >= 1)
+
+          // 28b. Verify tool_search reflects healed docstrings, respects dispatchableGroups ceiling, and discovers promoted macro_* tools
+          await stores.patternAnalyzer.promoteMacroTool(
+            {
+              macroName: 'macro_suite28_inspect',
+              title: 'Suite 28 Quick Inspect Macro',
+              description: 'Consolidates memory_list and goal_list into 1 turn',
+              sequence: ['memory_list', 'goal_list'],
+              steps: [
+                { stepIndex: 1, toolName: 'memory_list', argsTemplate: {}, description: 'List memories' },
+                { stepIndex: 2, toolName: 'goal_list', argsTemplate: {}, description: 'List goals' },
+              ],
+            },
+            {},
+          )
+
+          const searchInvokeRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tool: 'tool_search',
+              args: { query: 'macro_suite28_inspect' },
+              bypassApprovalGate: true,
+            }),
+          })
+          assert.equal(searchInvokeRes.status, 200)
+          const searchInvokeBody = (await searchInvokeRes.json()) as {
+            traceId: string | null
+            isError: boolean
+            output: string
+          }
+          assert.equal(searchInvokeBody.isError, false)
+          assert.ok(typeof searchInvokeBody.traceId === 'string' && searchInvokeBody.traceId.startsWith('trc_'))
+          const parsedSearch = JSON.parse(searchInvokeBody.output) as {
+            quarantinedServersSkipped: number
+            matches: Array<{ tool: string; group: string }>
+          }
+          assert.ok(parsedSearch.matches.some((m) => m.tool === 'macro_suite28_inspect'))
+          assert.equal(typeof parsedSearch.quarantinedServersSkipped, 'number')
+
+          // 28c. Verify POST /api/tools/invoke returns structured approvalRequiredId when bypassApprovalGate is false on a require_approval tool
+          const gatedInvokeRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tool: 'goal_delete',
+              args: { goalId: 'goal_nonexistent' },
+              bypassApprovalGate: false,
+            }),
+          })
+          assert.equal(gatedInvokeRes.status, 200)
+          const gatedInvokeBody = (await gatedInvokeRes.json()) as {
+            isError: boolean
+            traceId: string | null
+            approvalRequiredId: string | null
+            output: string
+          }
+          assert.equal(gatedInvokeBody.isError, true)
+          assert.ok(
+            typeof gatedInvokeBody.approvalRequiredId === 'string' &&
+              gatedInvokeBody.approvalRequiredId.length > 3,
+          )
+          assert.ok(typeof gatedInvokeBody.traceId === 'string' && gatedInvokeBody.traceId.startsWith('trc_'))
+
+          // 29. Suite 29: Dojo Auto-Scale Concurrency Toggle, OOM RAM Protection & Parallel Token Budget Scaling
+          {
+            // 29a. GET /api/dojo/auto-scale returns initial Auto-Scale Concurrency configuration & telemetry
+            const initRes = await fetch(`${base}/api/dojo/auto-scale`, { headers: adminHeaders })
+            assert.equal(initRes.status, 200)
+            const initBody = (await initRes.json()) as {
+              governor: {
+                config: {
+                  autoScaleConcurrencyEnabled: boolean
+                  autoThrottleEnabled: boolean
+                  minConcurrencyFloor: number
+                  maxConcurrencyCeiling: number
+                  minAvailableMemoryMb: number
+                  maxParallelTokenBudget: number
+                }
+                effectiveConcurrencyLimit: number
+                metrics: {
+                  memoryAvailableMb: number
+                  activeTokenBudgetCommitted: number
+                  tokenBudgetUtilizationPct: number
+                  oomPreventionActive: boolean
+                  tokenBudgetThrottled: boolean
+                }
+              }
+              runnerConcurrency: {
+                activeInstancesCount: number
+                queuedInstancesCount: number
+              }
+            }
+            assert.equal(initBody.governor.config.autoScaleConcurrencyEnabled, true)
+            assert.equal(initBody.governor.config.minAvailableMemoryMb, 256)
+            assert.equal(initBody.governor.config.maxParallelTokenBudget, 96_000)
+            assert.ok(initBody.governor.metrics.memoryAvailableMb >= 32)
+            assert.equal(typeof initBody.runnerConcurrency.activeInstancesCount, 'number')
+
+            // 29b. Simulate OOM memory pressure (available memory drops below minAvailableMemoryMb) -> clamps concurrency to 1
+            const oomSimRes = await fetch(`${base}/api/dojo/auto-scale/simulate`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                memoryAvailableMb: 96,
+                memoryUtilizationPct: 94,
+                cpuLoadPct: 80,
+              }),
+            })
+            assert.equal(oomSimRes.status, 200)
+            const oomSimBody = (await oomSimRes.json()) as {
+              governor: {
+                pressureLevel: string
+                recommendedConcurrency: number
+                effectiveConcurrencyLimit: number
+                adaptationReason: string
+                metrics: {
+                  oomPreventionActive: boolean
+                  memoryAvailableMb: number
+                }
+              }
+            }
+            assert.equal(oomSimBody.governor.metrics.oomPreventionActive, true)
+            assert.equal(oomSimBody.governor.metrics.memoryAvailableMb, 96)
+            assert.equal(oomSimBody.governor.effectiveConcurrencyLimit, 1)
+            assert.ok(oomSimBody.governor.adaptationReason.includes('ochrona OOM'))
+
+            // 29c. Simulate parallel token budget exhaustion -> throttles concurrency down to floor
+            const tokSimRes = await fetch(`${base}/api/dojo/auto-scale/simulate`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                activeTokenBudgetCommitted: 112_000,
+                memoryAvailableMb: 1024,
+                memoryUtilizationPct: 50,
+                cpuLoadPct: 40,
+              }),
+            })
+            assert.equal(tokSimRes.status, 200)
+            const tokSimBody = (await tokSimRes.json()) as {
+              governor: {
+                effectiveConcurrencyLimit: number
+                metrics: {
+                  tokenBudgetThrottled: boolean
+                  tokenBudgetUtilizationPct: number
+                }
+              }
+            }
+            assert.equal(tokSimBody.governor.metrics.tokenBudgetThrottled, true)
+            assert.equal(tokSimBody.governor.metrics.tokenBudgetUtilizationPct, 100)
+            assert.equal(tokSimBody.governor.effectiveConcurrencyLimit, 1)
+
+            // 29d. Toggle Auto-Scale Concurrency OFF -> effectiveConcurrencyLimit stays at maxConcurrencyCeiling (4) even under load
+            const toggleOffRes = await fetch(`${base}/api/dojo/auto-scale`, {
+              method: 'PATCH',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                autoScaleConcurrencyEnabled: false,
+                maxConcurrencyCeiling: 5,
+              }),
+            })
+            assert.equal(toggleOffRes.status, 200)
+            const toggleOffBody = (await toggleOffRes.json()) as {
+              governor: {
+                config: {
+                  autoScaleConcurrencyEnabled: boolean
+                  autoThrottleEnabled: boolean
+                  maxConcurrencyCeiling: number
+                }
+                effectiveConcurrencyLimit: number
+              }
+            }
+            assert.equal(toggleOffBody.governor.config.autoScaleConcurrencyEnabled, false)
+            assert.equal(toggleOffBody.governor.config.autoThrottleEnabled, false)
+            assert.equal(toggleOffBody.governor.effectiveConcurrencyLimit, 5)
+
+            const simWhileOffRes = await fetch(`${base}/api/dojo/auto-scale/simulate`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                memoryAvailableMb: 96,
+                memoryUtilizationPct: 95,
+              }),
+            })
+            assert.equal(simWhileOffRes.status, 200)
+            const simWhileOffBody = (await simWhileOffRes.json()) as {
+              governor: {
+                recommendedConcurrency: number
+                effectiveConcurrencyLimit: number
+              }
+            }
+            assert.equal(simWhileOffBody.governor.recommendedConcurrency, 1)
+            assert.equal(simWhileOffBody.governor.effectiveConcurrencyLimit, 5)
+
+            // 29e. Toggle Auto-Scale Concurrency back ON with custom memory & token budget thresholds
+            const toggleOnRes = await fetch(`${base}/api/dojo/auto-scale`, {
+              method: 'PATCH',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                autoScaleConcurrencyEnabled: true,
+                maxConcurrencyCeiling: 4,
+                minAvailableMemoryMb: 320,
+                maxParallelTokenBudget: 72_000,
+              }),
+            })
+            assert.equal(toggleOnRes.status, 200)
+            const toggleOnBody = (await toggleOnRes.json()) as {
+              governor: {
+                config: {
+                  autoScaleConcurrencyEnabled: boolean
+                  minAvailableMemoryMb: number
+                  maxParallelTokenBudget: number
+                }
+              }
+            }
+            assert.equal(toggleOnBody.governor.config.autoScaleConcurrencyEnabled, true)
+            assert.equal(toggleOnBody.governor.config.minAvailableMemoryMb, 320)
+            assert.equal(toggleOnBody.governor.config.maxParallelTokenBudget, 72_000)
+          }
+
+          // 30. Suite 30: Agent Cost Attribution Dashboard & Immutable Versioned Knowledge Vault
+          {
+            // 30a. GET /api/cost-attribution returns per-agent, per-project, and per-workflow inference cost attribution
+            const costRes = await fetch(`${base}/api/cost-attribution`, { headers: adminHeaders })
+            assert.equal(costRes.status, 200)
+            const costBody = (await costRes.json()) as {
+              summary: {
+                totalTokensConsumed: number
+                totalInferenceCostUsd: number
+                totalAllocatedBudgetUsd: number
+                activeAgentsCount: number
+                activeProjectsCount: number
+                workflowsAnalyzedCount: number
+              }
+              agentAttributions: Array<{
+                agentId: string
+                totalTokens: number
+                inferenceCostUsd: number
+                allocatedBudgetUsd: number
+                allocationJustification: string
+              }>
+              projectAttributions: Array<{
+                projectId: string
+                totalTokens: number
+                inferenceCostUsd: number
+                contributingAgents: Array<{ agentId: string; sharePct: number }>
+              }>
+              workflowConsumptions: Array<{
+                workflowId: string
+                workflowName: string
+                agentId: string
+                projectId: string
+                tokensConsumed: number
+                costUsd: number
+              }>
+            }
+            assert.ok(costBody.summary.totalTokensConsumed > 100_000)
+            assert.ok(costBody.summary.totalInferenceCostUsd > 0)
+            assert.ok(costBody.agentAttributions.length >= 4)
+            assert.ok(costBody.projectAttributions.length >= 2)
+            assert.ok(costBody.workflowConsumptions.length >= 4)
+
+            // 30b. POST /api/cost-attribution/record logs a new inference cost entry & PATCH /api/cost-attribution/budgets updates budget
+            const recCostRes = await fetch(`${base}/api/cost-attribution/record`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                agentId: 'security-delta',
+                projectId: 'proj_security_hardening',
+                workflowName: 'Audyt łańcucha SHA-256 Knowledge Vault',
+                workflowKind: 'dojo_run',
+                model: 'gemini-2.5-pro',
+                promptTokens: 50_000,
+                completionTokens: 20_000,
+                toolResultTokens: 30_000,
+                verifiedOutcome: true,
+                note: 'Weryfikacja niezmienności skarbca wiedzy między przebiegami.',
+              }),
+            })
+            assert.equal(recCostRes.status, 201)
+            const recCostBody = (await recCostRes.json()) as {
+              record: { id: string; totalTokens: number; costUsd: number }
+              report: { summary: { totalTokensConsumed: number } }
+            }
+            assert.equal(recCostBody.record.totalTokens, 100_000)
+            assert.ok(recCostBody.record.costUsd > 0)
+            assert.ok(recCostBody.report.summary.totalTokensConsumed >= costBody.summary.totalTokensConsumed + 100_000)
+
+            const patchBudgetRes = await fetch(`${base}/api/cost-attribution/budgets`, {
+              method: 'PATCH',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                targetType: 'agent',
+                targetId: 'security-delta',
+                allocatedBudgetUsd: 3.5,
+                justificationNote: 'Zwiększony budżet na ciągłą weryfikację kryptograficzną Skarbca Wiedzy.',
+              }),
+            })
+            assert.equal(patchBudgetRes.status, 200)
+            const patchBudgetBody = (await patchBudgetRes.json()) as {
+              budget: { targetId: string; allocatedBudgetUsd: number }
+            }
+            assert.equal(patchBudgetBody.budget.targetId, 'security-delta')
+            assert.equal(patchBudgetBody.budget.allocatedBudgetUsd, 3.5)
+
+            // 30c. GET /api/knowledge-vault returns baseline immutable entries and intact SHA-256 chain
+            const vaultListRes = await fetch(`${base}/api/knowledge-vault`, { headers: adminHeaders })
+            assert.equal(vaultListRes.status, 200)
+            const vaultListBody = (await vaultListRes.json()) as {
+              entries: Array<{
+                slug: string
+                latestVersion: number
+                latestVersionId: string
+                latestSha256: string
+                immutable: boolean
+                versions: Array<{
+                  version: number
+                  versionId: string
+                  contentSha256: string
+                  previousVersionSha256: string | null
+                }>
+              }>
+              integrity: { intact: boolean; totalEntries: number; totalVersionsChecked: number }
+            }
+            assert.equal(vaultListBody.integrity.intact, true)
+            assert.ok(vaultListBody.entries.length >= 3)
+
+            // 30d. POST /api/knowledge-vault/commit creates v1, and second commit to same slug appends v2 with previousVersionSha256 === v1.contentSha256
+            const v1Res = await fetch(`${base}/api/knowledge-vault/commit`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                slug: 'cross-run-zero-trust-lease-protocol',
+                title: 'Protokół dzierżawy plików Zero-Trust między przebiegami agentów',
+                category: 'verified_protocol',
+                content: '# Wersja v1\nKażdy zapis do ownedPaths wymaga aktywnej dzierżawy w OrchestratorStore.',
+                tags: ['zero-trust', 'orchestrator', 'leases'],
+                projectId: 'proj_mcp_platform_core',
+                verifiedByAgent: 'architect-alpha',
+                sourceRunId: 'run_lease_v1',
+                evidenceRefs: ['trc_lease_check_01'],
+              }),
+            })
+            assert.equal(v1Res.status, 201)
+            const v1Body = (await v1Res.json()) as {
+              createdNewEntry: boolean
+              entry: { slug: string; latestVersion: number; latestSha256: string }
+              committedVersion: {
+                version: number
+                versionId: string
+                contentSha256: string
+                previousVersionSha256: string | null
+              }
+            }
+            assert.equal(v1Body.createdNewEntry, true)
+            assert.equal(v1Body.committedVersion.version, 1)
+            assert.equal(v1Body.committedVersion.versionId, 'v1')
+            assert.equal(v1Body.committedVersion.previousVersionSha256, null)
+            assert.equal(v1Body.committedVersion.contentSha256.length, 64)
+
+            const v2Res = await fetch(`${base}/api/knowledge-vault/commit`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                slug: 'cross-run-zero-trust-lease-protocol',
+                title: 'Protokół dzierżawy plików Zero-Trust między przebiegami agentów (v2)',
+                category: 'verified_protocol',
+                content:
+                  '# Wersja v2\nKażdy zapis do ownedPaths wymaga aktywnej dzierżawy w OrchestratorStore oraz automatycznego wykrywania zakleszczeń DFS.',
+                tags: ['deadlock-watchdog'],
+                verifiedByAgent: 'security-delta',
+                sourceRunId: 'run_lease_v2',
+                evidenceRefs: ['trc_watchdog_02'],
+              }),
+            })
+            assert.equal(v2Res.status, 200)
+            const v2Body = (await v2Res.json()) as {
+              createdNewEntry: boolean
+              entry: {
+                slug: string
+                latestVersion: number
+                versions: Array<{
+                  version: number
+                  versionId: string
+                  content: string
+                  contentSha256: string
+                  previousVersionSha256: string | null
+                }>
+              }
+              committedVersion: {
+                version: number
+                versionId: string
+                contentSha256: string
+                previousVersionSha256: string | null
+              }
+              integrity: { intact: boolean }
+            }
+            assert.equal(v2Body.createdNewEntry, false)
+            assert.equal(v2Body.committedVersion.version, 2)
+            assert.equal(v2Body.committedVersion.versionId, 'v2')
+            assert.equal(v2Body.committedVersion.previousVersionSha256, v1Body.committedVersion.contentSha256)
+            assert.notEqual(v2Body.committedVersion.contentSha256, v1Body.committedVersion.contentSha256)
+            assert.equal(v2Body.entry.versions.length, 2)
+            // Confirm v1 is strictly immutable and preserved
+            assert.ok(v2Body.entry.versions[0]!.content.includes('# Wersja v1'))
+            assert.equal(v2Body.integrity.intact, true)
+
+            // 30e. POST /api/knowledge-vault/promote-memory seals an ephemeral MemoryStore fact into the immutable Vault
+            await stores.memory.set(
+              'findings/ephemeral-oom-threshold-rule',
+              'Przy wolnej pamięci RAM poniżej 256 MB należy automatycznie ograniczyć współbieżność Dojo do 1 instancji.',
+              ['oom', 'governor'],
+              'overwrite',
+              { author: 'tester-gamma' },
+            )
+            const promoteRes = await fetch(`${base}/api/knowledge-vault/promote-memory`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                memoryKey: 'findings/ephemeral-oom-threshold-rule',
+                category: 'domain_invariant',
+                projectId: 'proj_mcp_platform_core',
+              }),
+            })
+            assert.equal(promoteRes.status, 201)
+            const promoteBody = (await promoteRes.json()) as {
+              promotedMemoryKey: string
+              entry: { slug: string; latestVersionId: string }
+              integrity: { intact: boolean }
+            }
+            assert.equal(promoteBody.promotedMemoryKey, 'findings/ephemeral-oom-threshold-rule')
+            assert.equal(promoteBody.entry.latestVersionId, 'v1')
+            assert.equal(promoteBody.integrity.intact, true)
+
+            // 30f. Invoke MCP tools cost_attribution_report and knowledge_vault_verify via /api/tools/invoke
+            const mcpCostRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tool: 'cost_attribution_report',
+                args: {},
+              }),
+            })
+            assert.equal(mcpCostRes.status, 200)
+            const mcpCostBody = (await mcpCostRes.json()) as { isError: boolean; output: string }
+            assert.equal(mcpCostBody.isError, false)
+            assert.ok(mcpCostBody.output.includes('totalInferenceCostUsd'))
+
+            const mcpVerifyRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tool: 'knowledge_vault_verify',
+                args: {},
+              }),
+            })
+            assert.equal(mcpVerifyRes.status, 200)
+            const mcpVerifyBody = (await mcpVerifyRes.json()) as { isError: boolean; output: string }
+            assert.equal(mcpVerifyBody.isError, false)
+            assert.ok(mcpVerifyBody.output.includes('"intact": true'))
+
+            // =========================================================================
+            // SUITE 31: Future Cost Predictor & Budget Alert Threshold Notifications
+            // =========================================================================
+            // 31a. Verify GET /api/cost-attribution returns futureCostPredictor with historicalCalibration & projections
+            const predGetRes = await fetch(`${base}/api/cost-attribution`, {
+              headers: adminHeaders,
+            })
+            assert.equal(predGetRes.status, 200)
+            const predGetBody = (await predGetRes.json()) as {
+              futureCostPredictor: {
+                projectionHorizonDays: number
+                historicalCalibration: {
+                  totalHistoricalRunsSampled: number
+                  historicalAvgTokensPerRun: number
+                  historicalP95TokensPerRun: number
+                  historicalRetryMultiplier: number
+                }
+                summary: {
+                  totalCurrentSpendUsd: number
+                  totalProjectedAdditionalCostUsd: number
+                  totalProjectedCostUsd: number
+                  activeBudgetAlertsCount: number
+                }
+                projectProjections: Array<{
+                  projectId: string
+                  currentSpendUsd: number
+                  projectedAdditionalCostUsd: number
+                  projectedTotalCostUsd: number
+                  definedProjectLimitUsd: number
+                  alertThresholdPct: number
+                  status: string
+                  plannedDojoTasksCount: number
+                }>
+                activeAlerts: Array<{
+                  id: string
+                  projectId: string
+                  severity: 'warning' | 'critical'
+                  overageUsd: number
+                  acknowledged: boolean
+                }>
+              }
+            }
+            assert.ok(predGetBody.futureCostPredictor, 'Expected futureCostPredictor in cost attribution report')
+            assert.ok(predGetBody.futureCostPredictor.historicalCalibration.historicalAvgTokensPerRun > 0)
+            assert.ok(predGetBody.futureCostPredictor.historicalCalibration.historicalRetryMultiplier >= 1)
+            assert.ok(predGetBody.futureCostPredictor.projectProjections.length >= 3)
+
+            // 31b. Configure a tight project limit via PATCH /api/cost-attribution/predictor/thresholds
+            const thresholdPatchRes = await fetch(`${base}/api/cost-attribution/predictor/thresholds`, {
+              method: 'PATCH',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                projectId: 'proj_mcp_platform_core',
+                definedLimitUsd: 0.45,
+                alertThresholdPct: 80,
+                projectionHorizonDays: 14,
+              }),
+            })
+            assert.equal(thresholdPatchRes.status, 200)
+            const thresholdPatchBody = (await thresholdPatchRes.json()) as {
+              thresholdConfig: {
+                projectId: string
+                definedLimitUsd: number
+                alertThresholdPct: number
+              }
+            }
+            assert.equal(thresholdPatchBody.thresholdConfig.projectId, 'proj_mcp_platform_core')
+            assert.equal(thresholdPatchBody.thresholdConfig.definedLimitUsd, 0.45)
+            assert.equal(thresholdPatchBody.thresholdConfig.alertThresholdPct, 80)
+
+            // 31c. Add a heavy planned Dojo task via POST /api/cost-attribution/predictor/tasks to exceed defined project limit and trigger a critical Budget Alert notification
+            const addPlanTaskRes = await fetch(`${base}/api/cost-attribution/predictor/tasks`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                projectId: 'proj_mcp_platform_core',
+                projectName: 'MCP-AIO Core & FinOps Governance',
+                agentId: 'verifier-gamma',
+                taskTitle: 'Głęboki audyt regresji Dojo i symulacja 12 przebiegów bezpieczeństwa',
+                model: 'claude-3-7-sonnet',
+                plannedRunsCount: 12,
+                estimatedTokensPerRun: 95_000,
+                complexityTier: 'deep_audit',
+              }),
+            })
+            assert.equal(addPlanTaskRes.status, 201)
+            const addPlanTaskBody = (await addPlanTaskRes.json()) as {
+              plannedTask: {
+                id: string
+                projectId: string
+                projectedAdditionalTokens: number
+                projectedAdditionalCostUsd: number
+              }
+              triggeredAlert: {
+                id: string
+                projectId: string
+                severity: 'warning' | 'critical'
+                projectedTotalCostUsd: number
+                definedLimitUsd: number
+                overageUsd: number
+                triggeringTasks: string[]
+                message: string
+                acknowledged: boolean
+              } | null
+              report: {
+                futureCostPredictor: {
+                  activeAlerts: Array<{
+                    id: string
+                    projectId: string
+                    severity: 'warning' | 'critical'
+                    acknowledged: boolean
+                  }>
+                }
+              }
+            }
+            assert.equal(addPlanTaskBody.plannedTask.projectId, 'proj_mcp_platform_core')
+            assert.ok(addPlanTaskBody.plannedTask.projectedAdditionalTokens > 1_000_000)
+            assert.ok(addPlanTaskBody.plannedTask.projectedAdditionalCostUsd > 1.0)
+            assert.ok(addPlanTaskBody.triggeredAlert, 'Expected BudgetAlertNotification to trigger when projected cost exceeds project limit')
+            assert.equal(addPlanTaskBody.triggeredAlert!.severity, 'critical')
+            assert.ok(addPlanTaskBody.triggeredAlert!.overageUsd > 0)
+            assert.ok(
+              addPlanTaskBody.triggeredAlert!.triggeringTasks.includes(
+                'Głęboki audyt regresji Dojo i symulacja 12 przebiegów bezpieczeństwa',
+              ),
+            )
+            assert.equal(addPlanTaskBody.triggeredAlert!.acknowledged, false)
+
+            // 31d. Acknowledge the triggered Budget Alert via POST /api/cost-attribution/predictor/alerts/:id/acknowledge
+            const alertIdToAck = addPlanTaskBody.triggeredAlert!.id
+            const ackAlertRes = await fetch(
+              `${base}/api/cost-attribution/predictor/alerts/${encodeURIComponent(alertIdToAck)}/acknowledge`,
+              {
+                method: 'POST',
+                headers: adminHeaders,
+              },
+            )
+            assert.equal(ackAlertRes.status, 200)
+            const ackAlertBody = (await ackAlertRes.json()) as {
+              acknowledged: boolean
+              alertId: string
+              report: {
+                futureCostPredictor: {
+                  activeAlerts: Array<{ id: string; acknowledged: boolean }>
+                }
+              }
+            }
+            assert.equal(ackAlertBody.acknowledged, true)
+            const ackedInReport = ackAlertBody.report.futureCostPredictor.activeAlerts.find(
+              (a) => a.id === alertIdToAck,
+            )
+            assert.ok(ackedInReport)
+            assert.equal(ackedInReport!.acknowledged, true)
+
+            // 31e. Invoke MCP tools cost_predictor_forecast & cost_predictor_configure_alert via /api/tools/invoke
+            const mcpForecastRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tool: 'cost_predictor_forecast',
+                args: { projectId: 'proj_mcp_platform_core' },
+              }),
+            })
+            assert.equal(mcpForecastRes.status, 200)
+            const mcpForecastBody = (await mcpForecastRes.json()) as { isError: boolean; output: string }
+            assert.equal(mcpForecastBody.isError, false)
+            assert.ok(mcpForecastBody.output.includes('totalProjectedCostUsd'))
+            assert.ok(mcpForecastBody.output.includes('proj_mcp_platform_core'))
+
+            const mcpConfigAlertRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tool: 'cost_predictor_configure_alert',
+                args: {
+                  projectId: 'proj_upcoming_redteam_q1',
+                  projectName: 'Upcoming Q1 RedTeam Autonomous Suite',
+                  definedLimitUsd: 0.35,
+                  alertThresholdPct: 80,
+                  plannedDojoTask: {
+                    agentId: 'security-delta',
+                    taskTitle: 'Symulacja ataków prompt-injection i fuzzing piaskownic',
+                    model: 'gemini-2.5-pro',
+                    plannedRunsCount: 8,
+                    estimatedTokensPerRun: 75_000,
+                    complexityTier: 'intensive',
+                  },
+                },
+              }),
+            })
+            assert.equal(mcpConfigAlertRes.status, 200)
+            const mcpConfigAlertBody = (await mcpConfigAlertRes.json()) as { isError: boolean; output: string }
+            assert.equal(mcpConfigAlertBody.isError, false)
+            assert.ok(mcpConfigAlertBody.output.includes('proj_upcoming_redteam_q1'))
+            assert.ok(mcpConfigAlertBody.output.includes('activeAlerts'))
+          }
+
+          // --- SUITE 32: Resource Notification Service (80% Token/Memory Budget Polling + Direct Task Pause) & Agent Setup Assistant ---
+          {
+            // 32a. Poll Resource Notification Service via GET /api/resource-notifications/poll
+            const pollRes = await fetch(`${base}/api/resource-notifications/poll`, {
+              headers: adminHeaders,
+            })
+            assert.equal(pollRes.status, 200)
+            const pollBody = (await pollRes.json()) as {
+              config: { thresholdPct: number; pollingIntervalMs: number; autoToastEnabled: boolean }
+              summary: {
+                totalNotifications: number
+                activeToastCount: number
+                highestUtilizationPct: number
+              }
+              notifications: Array<{
+                id: string
+                agentId: string
+                agentName: string
+                resourceType: 'token_budget' | 'memory_budget' | 'combined'
+                utilizationPct: number
+                tokenUtilizationPct: number
+                memoryUtilizationPct: number
+                thresholdPct: number
+                status: 'active' | 'paused' | 'dismissed'
+              }>
+            }
+            assert.equal(pollBody.config.thresholdPct, 80)
+            assert.ok(pollBody.summary.activeToastCount >= 2, 'Expected seeded >=80% token and memory budget notifications')
+            assert.ok(pollBody.notifications.some((n) => n.resourceType === 'token_budget' && n.utilizationPct >= 80))
+            assert.ok(pollBody.notifications.some((n) => n.resourceType === 'memory_budget' && n.utilizationPct >= 80))
+
+            // 32b. Simulate a new ≥80% agent token/memory budget spike via POST /api/resource-notifications/simulate
+            const simRes = await fetch(`${base}/api/resource-notifications/simulate`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                agentId: 'agent-heavy-inference-worker',
+                agentName: 'Heavy Inference Worker',
+                role: 'Autonomiczny Audytor Kontraktów i Schematów',
+                taskId: 'ws_heavy_audit_88',
+                taskTitle: 'Pełny skan podatności i weryfikacja 165 narzędzi MCP',
+                taskKind: 'orchestrator_workstream',
+                projectId: 'proj_mcp_core_v2',
+                projectName: 'Rozwój Rdzenia MCP & Autonomiczne Dojo',
+                resourceType: 'token_budget',
+                tokensUsed: 70_400,
+                maxTokenBudget: 80_000,
+                memoryBytesUsed: 440_000,
+                maxMemoryBytes: 512_000,
+              }),
+            })
+            assert.equal(simRes.status, 201)
+            const simBody = (await simRes.json()) as {
+              notification: {
+                id: string
+                agentId: string
+                utilizationPct: number
+                tokenUtilizationPct: number
+                status: 'active' | 'paused' | 'dismissed'
+              }
+            }
+            assert.equal(simBody.notification.agentId, 'agent-heavy-inference-worker')
+            assert.equal(simBody.notification.tokenUtilizationPct, 88)
+            assert.equal(simBody.notification.status, 'active')
+
+            // 32c. Pause the task directly from the notification shortcut via POST /api/resource-notifications/:id/pause-task
+            const pauseRes = await fetch(
+              `${base}/api/resource-notifications/${encodeURIComponent(simBody.notification.id)}/pause-task`,
+              {
+                method: 'POST',
+                headers: adminHeaders,
+              },
+            )
+            assert.equal(pauseRes.status, 200)
+            const pauseBody = (await pauseRes.json()) as {
+              paused: boolean
+              workstreamPaused: boolean
+              governorAction: string
+              confirmationMessage: string
+              notification: {
+                id: string
+                status: 'active' | 'paused' | 'dismissed'
+                pausedAt: string | null
+              }
+            }
+            assert.equal(pauseBody.paused, true)
+            assert.equal(pauseBody.governorAction, 'paused_by_governor')
+            assert.equal(pauseBody.notification.status, 'paused')
+            assert.ok(pauseBody.notification.pausedAt)
+            assert.ok(pauseBody.confirmationMessage.includes('Heavy Inference Worker'))
+
+            // 32d. Fetch Agent Setup Assistant overview via GET /api/agent-setup
+            const setupGetRes = await fetch(`${base}/api/agent-setup`, {
+              headers: adminHeaders,
+            })
+            assert.equal(setupGetRes.status, 200)
+            const setupOverview = (await setupGetRes.json()) as {
+              presets: Array<{ id: string; name: string; selectedToolGroups: string[] }>
+              profiles: Array<{ id: string; agentId: string }>
+              mcpCatalog: {
+                clientProfiles: Array<{ id: string }>
+                toolGroups: Array<{ group: string; toolCount: number }>
+                cursorToolLimit: number
+              }
+            }
+            assert.ok(setupOverview.presets.length >= 3)
+            assert.ok(setupOverview.mcpCatalog.toolGroups.length >= 25)
+            assert.equal(setupOverview.mcpCatalog.cursorToolLimit, 40)
+
+            // 32e. Apply a consistent high-value configuration for a new agent instance via POST /api/agent-setup/apply
+            const applySetupRes = await fetch(`${base}/api/agent-setup/apply`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                agentId: 'agent-consistent-secops',
+                agentName: 'Consistent SecOps Guardian',
+                role: 'Strażnik Bezpieczeństwa i Polityk Wykonawczych',
+                goal: 'Weryfikacja poświadczeń, kontrola dryfu SHA-256 i audyt piaskownic Zero-I/O',
+                projectId: 'proj_mcp_core_v2',
+                model: 'gemini-2.5-flash',
+                skillSlug: 'security-audit-playbook',
+                maxTokenBudget: 56_000,
+                maxMemoryBytes: 512_000,
+                maxSteps: 12,
+                mcpProfileId: 'coding',
+                selectedToolGroups: ['environment', 'files', 'memory', 'skills', 'governance', 'sandbox', 'artifacts'],
+                selectedExtraTools: ['tool_search'],
+                envVars: [
+                  {
+                    key: 'SANDBOX_ISOLATION_MODE',
+                    value: 'strict_zero_io',
+                    isSecret: false,
+                    category: 'security',
+                    description: 'Wymusza piaskownicę Zero-I/O',
+                    required: true,
+                  },
+                  {
+                    key: 'SECOPS_GUARD_TOKEN',
+                    value: 'secops_vault_key_99123',
+                    isSecret: true,
+                    category: 'credentials',
+                    description: 'Szyfrowany token poświadczeń w SecretStore',
+                    required: true,
+                  },
+                ],
+                safetyRules: [
+                  {
+                    id: 'rule_secops_sandbox_approval',
+                    toolPattern: 'sandbox_exec',
+                    action: 'require_approval',
+                    riskLevel: 'high',
+                    description: 'Wymagaj zatwierdzenia operatora dla sandbox_exec',
+                    enabled: true,
+                  },
+                  {
+                    id: 'rule_secops_deny_delete',
+                    toolPattern: 'fs_delete',
+                    action: 'deny',
+                    riskLevel: 'critical',
+                    description: 'Blokuj usuwanie plików przez agenta SecOps',
+                    enabled: true,
+                  },
+                ],
+                safetyInvariants: {
+                  enforceApprovalGates: true,
+                  enableIndirectInjectionFirewall: true,
+                  sandboxZeroIoDefault: true,
+                  contextGuardMaxInlineChars: 8000,
+                  autoScaleConcurrencyReserve: true,
+                  notifyAtResourceThresholdPct: 80,
+                },
+              }),
+            })
+            assert.equal(applySetupRes.status, 201)
+            const applySetupBody = (await applySetupRes.json()) as {
+              profile: {
+                id: string
+                agentId: string
+                estimatedToolCount: number
+                estimatedSchemaTokens: number
+              }
+              verification: {
+                appliedSecretsCount: number
+                secretNames: string[]
+                appliedSafetyRulesCount: number
+                policyRuleIds: string[]
+                memoryConfigKey: string
+              }
+              dojoPrefillDraft: {
+                title: string
+                allowedToolGroups: string[]
+              }
+            }
+            assert.equal(applySetupBody.profile.agentId, 'agent-consistent-secops')
+            assert.equal(applySetupBody.verification.appliedSecretsCount, 2)
+            assert.equal(applySetupBody.verification.appliedSafetyRulesCount, 2)
+            assert.equal(
+              applySetupBody.verification.memoryConfigKey,
+              'agent_setup:agent-consistent-secops:config',
+            )
+            assert.ok(applySetupBody.dojoPrefillDraft.allowedToolGroups.includes('governance'))
+
+            // Verify secret was encrypted in SecretStore and memory config anchor exists
+            const storedSecretVal = await stores.secrets.get('secops_guard_token')
+            assert.equal(storedSecretVal, 'secops_vault_key_99123')
+            const storedMemAnchor = await stores.memory.get('agent_setup:agent-consistent-secops:config')
+            assert.ok(storedMemAnchor && storedMemAnchor.value.includes('strict_zero_io'))
+
+            // 32f. Verify MCP tools resource_notification_poll, resource_notification_pause_task, and agent_setup_apply_profile
+            const mcpPollRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tool: 'resource_notification_poll',
+                args: { thresholdPct: 80 },
+              }),
+            })
+            assert.equal(mcpPollRes.status, 200)
+            const mcpPollBody = (await mcpPollRes.json()) as { isError: boolean; output: string }
+            assert.equal(mcpPollBody.isError, false)
+            assert.ok(mcpPollBody.output.includes('activeToastCount'))
+
+            const mcpSetupRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tool: 'agent_setup_apply_profile',
+                args: {
+                  agentId: 'agent-mcp-configured-bot',
+                  agentName: 'MCP Configured Bot',
+                  selectedToolGroups: ['environment', 'memory', 'skills'],
+                  envVars: [
+                    {
+                      key: 'MCP_PROGRESSIVE_GATEWAY',
+                      value: 'true',
+                      isSecret: false,
+                      category: 'runtime',
+                      description: 'Progressive Gateway mode',
+                    },
+                  ],
+                  safetyRules: [
+                    {
+                      toolPattern: 'sandbox_exec',
+                      action: 'require_approval',
+                      riskLevel: 'high',
+                      description: 'Approval required for sandbox execution',
+                    },
+                  ],
+                },
+              }),
+            })
+            assert.equal(mcpSetupRes.status, 200)
+            const mcpSetupBody = (await mcpSetupRes.json()) as { isError: boolean; output: string }
+            assert.equal(mcpSetupBody.isError, false)
+            assert.ok(mcpSetupBody.output.includes('agent-mcp-configured-bot'))
+          }
+
+          // ============================================================================
+          // 33. DOJO RUNS TEMPLATE LIBRARY (JSON WORKFLOWS) & AGENT EXECUTIVE SUMMARY
+          // ============================================================================
+          {
+            // 33a. List built-in Dojo workflow JSON templates via GET /api/dojo/templates
+            const listTplRes = await fetch(`${base}/api/dojo/templates`, {
+              headers: adminHeaders,
+            })
+            assert.equal(listTplRes.status, 200)
+            const listTplBody = (await listTplRes.json()) as {
+              count: number
+              templates: Array<{
+                schemaVersion: string
+                id: string
+                slug: string
+                name: string
+                category: string
+                multiStepWorkflow: Array<{ stepOrder: number; phaseTitle: string; verificationGate: string }>
+              }>
+            }
+            assert.ok(listTplBody.count >= 4, 'Expected at least 4 built-in Dojo JSON templates')
+            assert.equal(listTplBody.templates[0]?.schemaVersion, 'mcp-aio.dojo-template.v1')
+            assert.ok(listTplBody.templates[0]?.multiStepWorkflow.length >= 2)
+
+            // 33b. Save a custom multi-step workflow as a reusable JSON template via POST /api/dojo/templates
+            const saveTplRes = await fetch(`${base}/api/dojo/templates`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                name: 'Custom Multi-Step SecOps & Vault Template',
+                category: 'security_audit',
+                description: 'Wielokrokowy szablon audytu uprawnień i zapisu dowodów w Knowledge Vault.',
+                tags: ['secops', 'multi-step', 'reusable-json'],
+                executionConfig: {
+                  title: 'Audyt SecOps z Szablonu JSON',
+                  prompt: 'Zweryfikuj środowisko i zapisz ustalenia w Knowledge Vault.',
+                  skillSlug: 'gateway-hardening',
+                  allowedToolGroups: ['environment', 'governance', 'memory', 'optimization_journal'],
+                  maxSteps: 7,
+                  maxTokenBudget: 18000,
+                },
+                multiStepWorkflow: [
+                  {
+                    stepOrder: 1,
+                    phaseTitle: 'Inspekcja środowiska i polityk',
+                    objective: 'Wykonaj env_overview i sprawdź reguły PolicyGate.',
+                    recommendedTool: 'env_overview',
+                    expectedArtifactOrMemoryKey: 'audit:step1:env',
+                    verificationGate: 'Zwrócono status bez błędów.',
+                  },
+                  {
+                    stepOrder: 2,
+                    phaseTitle: 'Komit raportu do Knowledge Vault',
+                    objective: 'Zapisz zweryfikowany chunk wiedzy w Knowledge Vault.',
+                    recommendedTool: 'knowledge_vault_commit',
+                    expectedArtifactOrMemoryKey: 'vault:step2:report',
+                    verificationGate: 'Potwierdzono skrót SHA-256.',
+                  },
+                ],
+              }),
+            })
+            assert.equal(saveTplRes.status, 201)
+            const saveTplBody = (await saveTplRes.json()) as {
+              template: {
+                id: string
+                slug: string
+                name: string
+                version: number
+                multiStepWorkflow: Array<{ stepOrder: number; phaseTitle: string }>
+              }
+            }
+            assert.equal(saveTplBody.template.slug, 'custom-multi-step-secops-vault-template')
+            assert.equal(saveTplBody.template.version, 1)
+            assert.equal(saveTplBody.template.multiStepWorkflow.length, 2)
+
+            // 33c. Import a shared JSON template bundle via POST /api/dojo/templates/import
+            const sharedJsonPayload = JSON.stringify({
+              schemaVersion: 'mcp-aio.dojo-template.v1',
+              name: 'Shared Progressive Refactor Workflow JSON',
+              slug: 'shared-progressive-refactor-workflow-json',
+              category: 'progressive_coding',
+              description: 'Udostępniony szablon JSON do progresywnej analizy i refaktoryzacji.',
+              tags: ['shared', 'progressive'],
+              executionConfig: {
+                title: 'Refaktoryzacja z udostępnionego szablonu JSON',
+                prompt: 'Przeprowadź progresywną analizę i zapisz wynik.',
+                skillSlug: 'repo-onboarding',
+                allowedToolGroups: ['environment', 'files', 'memory'],
+                maxSteps: 5,
+                maxTokenBudget: 14000,
+              },
+              multiStepWorkflow: [
+                {
+                  stepOrder: 1,
+                  phaseTitle: 'Zwiad struktury plików',
+                  objective: 'Wylistuj pliki bez pełnego odczytu.',
+                  recommendedTool: 'fs_list',
+                  expectedArtifactOrMemoryKey: 'refactor:tree',
+                  verificationGate: 'Zużycie tokenów < 15%.',
+                },
+              ],
+            })
+            const importTplRes = await fetch(`${base}/api/dojo/templates/import`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ templateJson: sharedJsonPayload }),
+            })
+            assert.equal(importTplRes.status, 201)
+            const importTplBody = (await importTplRes.json()) as {
+              template: { id: string; slug: string; category: string }
+            }
+            assert.equal(importTplBody.template.slug, 'shared-progressive-refactor-workflow-json')
+            assert.equal(importTplBody.template.category, 'progressive_coding')
+
+            // 33d. Deploy the template via POST /api/dojo/templates/:id/deploy
+            const deployTplRes = await fetch(
+              `${base}/api/dojo/templates/${encodeURIComponent(saveTplBody.template.id)}/deploy`,
+              {
+                method: 'POST',
+                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ autoStart: false }),
+              },
+            )
+            assert.equal(deployTplRes.status, 200)
+            const deployTplBody = (await deployTplRes.json()) as {
+              template: { id: string; deploymentsCount: number }
+              synthesizedPrompt: string
+              prefillDraft: { title: string; prompt: string; allowedToolGroups: string[]; maxSteps: number }
+            }
+            assert.equal(deployTplBody.template.deploymentsCount, 1)
+            assert.ok(deployTplBody.synthesizedPrompt.includes('WIELOKROKOWY PLAN WYKONANIA SZABLONU'))
+            assert.ok(deployTplBody.prefillDraft.prompt.includes('Bramka weryfikacji'))
+            assert.equal(deployTplBody.prefillDraft.maxSteps, 7)
+
+            // 33e. Fetch Agent Executive Summary via GET /api/overview/executive-summary
+            const execRes = await fetch(`${base}/api/overview/executive-summary`, {
+              headers: adminHeaders,
+            })
+            assert.equal(execRes.status, 200)
+            const execBody = (await execRes.json()) as {
+              teamSummary: {
+                totalOptimizationsRecorded: number
+                avgTokenReductionPct: number
+                avgLatencyReductionPct: number
+                avgSuccessRateLiftPct: number
+                openSkillOpportunitiesCount: number
+              }
+              topEfficiencyWins: Array<{
+                rank: number
+                id: string
+                skillSlug: string
+                tokenSavingsPct: number
+                latencyReductionPct: number
+                successRateLiftPct: number
+              }>
+              immediateSkillOpportunities: Array<{
+                rank: number
+                id: string
+                skillSlug: string
+                priority: string
+                recommendedAction: string
+                dojoDraft: { title: string; prompt: string; skillSlug: string }
+              }>
+            }
+            assert.equal(execBody.topEfficiencyWins.length, 3, 'Expected exactly top 3 efficiency wins')
+            assert.equal(
+              execBody.immediateSkillOpportunities.length,
+              3,
+              'Expected exactly 3 immediate skill improvement opportunities',
+            )
+            assert.ok(execBody.teamSummary.avgTokenReductionPct > 0)
+            assert.ok(execBody.topEfficiencyWins[0]!.tokenSavingsPct >= execBody.topEfficiencyWins[1]!.tokenSavingsPct)
+            assert.ok(execBody.immediateSkillOpportunities[0]!.dojoDraft.skillSlug.length > 0)
+
+            // 33f. Verify MCP tools dojo_template_list, dojo_template_deploy, and agent_executive_summary
+            const mcpTplListRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tool: 'dojo_template_list',
+                args: { category: 'security_audit' },
+              }),
+            })
+            assert.equal(mcpTplListRes.status, 200)
+            const mcpTplListBody = (await mcpTplListRes.json()) as { isError: boolean; output: string }
+            assert.equal(mcpTplListBody.isError, false)
+            assert.ok(mcpTplListBody.output.includes('custom-multi-step-secops-vault-template'))
+
+            const mcpExecSumRes = await fetch(`${base}/api/tools/invoke`, {
+              method: 'POST',
+              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tool: 'agent_executive_summary',
+                args: {},
+              }),
+            })
+            assert.equal(mcpExecSumRes.status, 200)
+            const mcpExecSumBody = (await mcpExecSumRes.json()) as { isError: boolean; output: string }
+            assert.equal(mcpExecSumBody.isError, false)
+            assert.ok(mcpExecSumBody.output.includes('topEfficiencyWins'))
+            assert.ok(mcpExecSumBody.output.includes('immediateSkillOpportunities'))
+
+            // ==================================================================
+            // SUITE 34: DOJO COMPARISON VIEW & AGENT HEALTH GUARDIAN SERVICE
+            // ==================================================================
+            {
+              // 34a. Compare two historical runs side-by-side via GET /api/dojo/compare
+              const compareRes = await fetch(
+                `${base}/api/dojo/compare?runAId=run_hist_baseline_v1_unoptimized&runBId=run_hist_baseline_v2_optimized`,
+                { headers: adminHeaders },
+              )
+              assert.equal(compareRes.status, 200)
+              const compareBody = (await compareRes.json()) as {
+                availableRuns: Array<{ id: string; tokensUsed: number; totalLatencyMs: number; peakMemoryMb: number }>
+                runA: {
+                  id: string
+                  tokensUsed: number
+                  totalLatencyMs: number
+                  peakMemoryMb: number
+                  efficiencyScore: number
+                  stepTimeline: Array<{ stepIndex: number; tokens: number; durationMs: number; memoryMb: number }>
+                }
+                runB: {
+                  id: string
+                  tokensUsed: number
+                  totalLatencyMs: number
+                  peakMemoryMb: number
+                  efficiencyScore: number
+                  stepTimeline: Array<{ stepIndex: number; tokens: number; durationMs: number; memoryMb: number }>
+                }
+                deltas: {
+                  tokenDelta: number
+                  tokenDeltaPct: number
+                  latencyDeltaMs: number
+                  latencyDeltaPct: number
+                  memoryDeltaMb: number
+                  memoryDeltaPct: number
+                  winnerSlot: 'A' | 'B' | 'tie'
+                  metricComparisons: Array<{ metric: string; valueA: number; valueB: number; delta: number }>
+                  stepByStepAlignment: Array<{ stepIndex: number; tokenDiff: number; latencyDiffMs: number; memoryDiffMb: number }>
+                }
+              }
+              assert.ok(compareBody.availableRuns.length >= 2)
+              assert.equal(compareBody.runA.id, 'run_hist_baseline_v1_unoptimized')
+              assert.equal(compareBody.runB.id, 'run_hist_baseline_v2_optimized')
+              assert.ok(compareBody.runB.tokensUsed < compareBody.runA.tokensUsed)
+              assert.ok(compareBody.runB.totalLatencyMs < compareBody.runA.totalLatencyMs)
+              assert.ok(compareBody.runB.peakMemoryMb < compareBody.runA.peakMemoryMb)
+              assert.ok(compareBody.deltas.tokenDelta < 0)
+              assert.ok(compareBody.deltas.latencyDeltaMs < 0)
+              assert.ok(compareBody.deltas.memoryDeltaMb < 0)
+              assert.equal(compareBody.deltas.winnerSlot, 'B')
+              assert.equal(compareBody.deltas.metricComparisons.length, 5)
+              assert.ok(compareBody.deltas.stepByStepAlignment.length >= 4)
+
+              // 34b. Simulate a stuck agent process with repeating error sequences via POST /api/dojo/health-guardian/simulate-stuck
+              const simStuckRes = await fetch(`${base}/api/dojo/health-guardian/simulate-stuck`, {
+                method: 'POST',
+                headers: adminHeaders,
+              })
+              assert.equal(simStuckRes.status, 201)
+              const simStuckBody = (await simStuckRes.json()) as {
+                stuckRun: { id: string; status: string; steps: Array<{ kind: string; tool?: string }> }
+                scanResult: {
+                  activeStuckCount: number
+                  incidents: Array<{
+                    id: string
+                    runId: string
+                    patternKind: string
+                    errorSignature: string
+                    repeatingErrorCount: number
+                    status: string
+                    updatedPromptParameters: {
+                      originalPrompt: string
+                      updatedPrompt: string
+                      originalMaxSteps: number
+                      updatedMaxSteps: number
+                      originalMaxTokenBudget: number
+                      updatedMaxTokenBudget: number
+                      parameterAdjustments: string[]
+                    }
+                  }>
+                }
+              }
+              assert.ok(simStuckBody.stuckRun.id.startsWith('run_'))
+              assert.ok(simStuckBody.scanResult.activeStuckCount >= 1)
+              const stuckIncident = simStuckBody.scanResult.incidents.find(
+                (i) => i.runId === simStuckBody.stuckRun.id,
+              )
+              assert.ok(stuckIncident, 'Expected stuck run to be detected by Agent Health Guardian')
+              assert.equal(stuckIncident.repeatingErrorCount, 3)
+              assert.ok(stuckIncident.errorSignature.includes('workspace_read_file'))
+              assert.ok(stuckIncident.errorSignature.includes('ENOENT'))
+              assert.ok(
+                stuckIncident.updatedPromptParameters.updatedPrompt.includes(
+                  '[DYREKTYWA HEALTH GUARDIAN — RESET-AND-RETRY',
+                ),
+              )
+              assert.ok(
+                stuckIncident.updatedPromptParameters.updatedMaxSteps >
+                  stuckIncident.updatedPromptParameters.originalMaxSteps,
+              )
+              assert.ok(
+                stuckIncident.updatedPromptParameters.updatedMaxTokenBudget >
+                  stuckIncident.updatedPromptParameters.originalMaxTokenBudget,
+              )
+
+              // 34c. Trigger reset-and-retry workflow via POST /api/dojo/health-guardian/reset-retry
+              const resetRetryRes = await fetch(`${base}/api/dojo/health-guardian/reset-retry`, {
+                method: 'POST',
+                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  incidentId: stuckIncident.id,
+                  runId: stuckIncident.runId,
+                }),
+              })
+              assert.equal(resetRetryRes.status, 200)
+              const resetRetryBody = (await resetRetryRes.json()) as {
+                incident: {
+                  id: string
+                  runId: string
+                  status: string
+                  retryAttempt: number
+                  retryRunId: string | null
+                  resolutionSummary: string | null
+                }
+                resetRun: { id: string; status: string } | null
+                retryRun: { id: string; prompt: string; maxSteps: number; maxTokenBudget: number }
+              }
+              assert.equal(resetRetryBody.incident.status, 'retried')
+              assert.equal(resetRetryBody.incident.retryAttempt, 1)
+              assert.equal(resetRetryBody.incident.retryRunId, resetRetryBody.retryRun.id)
+              assert.equal(resetRetryBody.resetRun?.status, 'cancelled')
+              assert.ok(
+                resetRetryBody.retryRun.prompt.includes('[DYREKTYWA HEALTH GUARDIAN — RESET-AND-RETRY'),
+              )
+              assert.equal(
+                resetRetryBody.retryRun.maxSteps,
+                stuckIncident.updatedPromptParameters.updatedMaxSteps,
+              )
+
+              // 34d. Compare the stuck run vs the newly spawned retry run in Dojo Comparison View
+              const compareRetryRes = await fetch(
+                `${base}/api/dojo/compare?runAId=${encodeURIComponent(simStuckBody.stuckRun.id)}&runBId=${encodeURIComponent(resetRetryBody.retryRun.id)}`,
+                { headers: adminHeaders },
+              )
+              assert.equal(compareRetryRes.status, 200)
+              const compareRetryBody = (await compareRetryRes.json()) as {
+                runA: { id: string; errorStepCount: number }
+                runB: { id: string; errorStepCount: number }
+              }
+              assert.equal(compareRetryBody.runA.id, simStuckBody.stuckRun.id)
+              assert.equal(compareRetryBody.runB.id, resetRetryBody.retryRun.id)
+              assert.ok(compareRetryBody.runA.errorStepCount >= 3)
+              assert.equal(compareRetryBody.runB.errorStepCount, 0)
+
+              // 34e. Verify MCP tools dojo_compare_runs and agent_health_guardian_scan
+              const mcpCompareRes = await fetch(`${base}/api/tools/invoke`, {
+                method: 'POST',
+                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  tool: 'dojo_compare_runs',
+                  args: {
+                    runAId: simStuckBody.stuckRun.id,
+                    runBId: resetRetryBody.retryRun.id,
+                  },
+                }),
+              })
+              assert.equal(mcpCompareRes.status, 200)
+              const mcpCompareBody = (await mcpCompareRes.json()) as { isError: boolean; output: string }
+              assert.equal(mcpCompareBody.isError, false)
+              assert.ok(mcpCompareBody.output.includes('stepByStepAlignment'))
+
+              const mcpGuardianRes = await fetch(`${base}/api/tools/invoke`, {
+                method: 'POST',
+                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  tool: 'agent_health_guardian_scan',
+                  args: { autoTriggerResetAndRetry: false },
+                }),
+              })
+              assert.equal(mcpGuardianRes.status, 200)
+              const mcpGuardianBody = (await mcpGuardianRes.json()) as { isError: boolean; output: string }
+              assert.equal(mcpGuardianBody.isError, false)
+              assert.ok(mcpGuardianBody.output.includes(stuckIncident.id))
+
+              // =========================================================================
+              // SUITE 35: Card-Based Dojo Comparison View (Execution Speed Variances,
+              // Memory Graph Mutations & Performance Regression Detector) + Agent Health
+              // Guardian Logs Viewer, 4-Stage Recovery Cycle & Recovery Efficacy Score
+              // =========================================================================
+              {
+                // 35a. Verify executionSpeedVariance, memoryGraphMutations, and regressionAnalysis
+                const compareEnhancedRes = await fetch(
+                  `${base}/api/dojo/compare?runAId=run_hist_baseline_v1_unoptimized&runBId=run_hist_baseline_v2_optimized`,
+                  { headers: adminHeaders },
+                )
+                assert.equal(compareEnhancedRes.status, 200)
+                const compareEnhancedBody = (await compareEnhancedRes.json()) as {
+                  deltas: {
+                    tokenDelta: number
+                    tokenDeltaPct: number
+                    executionSpeedVariance: {
+                      totalLatencyMsA: number
+                      totalLatencyMsB: number
+                      latencyDeltaMs: number
+                      latencyDeltaPct: number
+                      tokensPerSecA: number
+                      tokensPerSecB: number
+                      throughputDeltaPct: number
+                      stepSpeedStdDevMsA: number
+                      stepSpeedStdDevMsB: number
+                      speedRegressionDetected: boolean
+                      varianceSummary: string
+                    }
+                    memoryGraphMutations: {
+                      runAMutations: {
+                        memoryKeysMutated: string[]
+                        graphNodesMutated: string[]
+                        graphEdgesLinked: number
+                        totalMutationCount: number
+                        payloadBytesMutated: number
+                      }
+                      runBMutations: {
+                        memoryKeysMutated: string[]
+                        graphNodesMutated: string[]
+                        graphEdgesLinked: number
+                        totalMutationCount: number
+                        payloadBytesMutated: number
+                      }
+                      mutationConsistencyPct: number
+                      mutationDiffs: Array<{
+                        entityKey: string
+                        mutationKind: string
+                        status: string
+                      }>
+                    }
+                    regressionAnalysis: {
+                      hasPerformanceRegression: boolean
+                      regressionSeverity: 'none' | 'minor' | 'moderate' | 'critical'
+                      regressionScoreDelta: number
+                      regressionFlags: Array<{
+                        id: string
+                        dimension: string
+                        severity: string
+                      }>
+                    }
+                  }
+                }
+                assert.ok(compareEnhancedBody.deltas.executionSpeedVariance.tokensPerSecA > 0)
+                assert.ok(compareEnhancedBody.deltas.executionSpeedVariance.tokensPerSecB > 0)
+                assert.ok(compareEnhancedBody.deltas.executionSpeedVariance.latencyDeltaMs < 0)
+                assert.equal(compareEnhancedBody.deltas.executionSpeedVariance.speedRegressionDetected, false)
+                assert.ok(compareEnhancedBody.deltas.memoryGraphMutations.runAMutations.totalMutationCount > 0)
+                assert.ok(compareEnhancedBody.deltas.memoryGraphMutations.runBMutations.totalMutationCount > 0)
+                assert.ok(compareEnhancedBody.deltas.memoryGraphMutations.mutationDiffs.length > 0)
+                assert.equal(compareEnhancedBody.deltas.regressionAnalysis.hasPerformanceRegression, false)
+                assert.ok(compareEnhancedBody.deltas.regressionAnalysis.regressionFlags.length > 0)
+
+                // 35b. Swap Run A and Run B to verify Performance Regression Detection when Run B is worse than Run A
+                const compareRegRes = await fetch(
+                  `${base}/api/dojo/compare?runAId=run_hist_baseline_v2_optimized&runBId=run_hist_baseline_v1_unoptimized`,
+                  { headers: adminHeaders },
+                )
+                assert.equal(compareRegRes.status, 200)
+                const compareRegBody = (await compareRegRes.json()) as {
+                  deltas: {
+                    executionSpeedVariance: {
+                      latencyDeltaMs: number
+                      speedRegressionDetected: boolean
+                    }
+                    regressionAnalysis: {
+                      hasPerformanceRegression: boolean
+                      regressionSeverity: 'none' | 'minor' | 'moderate' | 'critical'
+                      regressionFlags: Array<{ dimension: string; severity: string }>
+                    }
+                  }
+                }
+                assert.ok(compareRegBody.deltas.executionSpeedVariance.latencyDeltaMs > 0)
+                assert.equal(compareRegBody.deltas.executionSpeedVariance.speedRegressionDetected, true)
+                assert.equal(compareRegBody.deltas.regressionAnalysis.hasPerformanceRegression, true)
+                assert.ok(compareRegBody.deltas.regressionAnalysis.regressionSeverity !== 'none')
+
+                // 35c. Verify Agent Health Guardian Logs Viewer, 4-Stage Recovery Cycles & Recovery Efficacy Score
+                const guardianLogsRes = await fetch(`${base}/api/dojo/health-guardian/logs`, {
+                  headers: adminHeaders,
+                })
+                assert.equal(guardianLogsRes.status, 200)
+                const guardianLogsBody = (await guardianLogsRes.json()) as {
+                  overallRecoveryEfficacyScore: number
+                  totalAutoResetEvents: number
+                  totalRetryEvents: number
+                  avgTimeToRecoverMs: number
+                  successfulRecoveryRatePct: number
+                  totalTokensSavedByGuardian: number
+                  aggregatedLogs: Array<{
+                    id: string
+                    incidentId: string
+                    stuckRunId: string
+                    eventType: string
+                    stageIndex: number
+                    durationToRecoverMs: number
+                  }>
+                  recoveryCycles: Array<{
+                    incidentId: string
+                    stuckRunId: string
+                    retryRunId: string | null
+                    cycleStatus: string
+                    recoveryEfficacyPct: number
+                    mttrMs: number
+                    stages: Array<{
+                      stage: number
+                      label: string
+                      status: string
+                    }>
+                  }>
+                  configEfficacyScores: Array<{
+                    configId: string
+                    skillSlug: string
+                    recoveryEfficacyScore: number
+                    efficacyGrade: string
+                  }>
+                }
+                assert.ok(guardianLogsBody.overallRecoveryEfficacyScore > 0)
+                assert.ok(guardianLogsBody.totalAutoResetEvents >= 1)
+                assert.ok(guardianLogsBody.totalRetryEvents >= 1)
+                assert.ok(guardianLogsBody.aggregatedLogs.length >= 4)
+                assert.ok(guardianLogsBody.recoveryCycles.length >= 1)
+                const recoveredCycle = guardianLogsBody.recoveryCycles.find(
+                  (c) => c.stuckRunId === simStuckBody.stuckRun.id,
+                )
+                assert.ok(recoveredCycle, 'Expected 4-stage recovery cycle for the retried stuck run')
+                assert.equal(recoveredCycle.stages.length, 4)
+                assert.equal(recoveredCycle.cycleStatus, 'recovered')
+                assert.ok(recoveredCycle.recoveryEfficacyPct >= 90)
+                assert.ok(guardianLogsBody.configEfficacyScores.length >= 1)
+
+                // 35d. Verify filtering by eventType on GET /api/dojo/health-guardian/logs
+                const filteredLogsRes = await fetch(
+                  `${base}/api/dojo/health-guardian/logs?eventType=recovery_verified`,
+                  { headers: adminHeaders },
+                )
+                assert.equal(filteredLogsRes.status, 200)
+                const filteredLogsBody = (await filteredLogsRes.json()) as {
+                  aggregatedLogs: Array<{ eventType: string }>
+                }
+                assert.ok(filteredLogsBody.aggregatedLogs.length >= 1)
+                assert.ok(filteredLogsBody.aggregatedLogs.every((e) => e.eventType === 'recovery_verified'))
+
+                // 35e. Verify MCP tool agent_health_guardian_logs
+                const mcpGuardianLogsRes = await fetch(`${base}/api/tools/invoke`, {
+                  method: 'POST',
+                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    tool: 'agent_health_guardian_logs',
+                    args: { eventType: 'auto_reset_executed' },
+                  }),
+                })
+                assert.equal(mcpGuardianLogsRes.status, 200)
+                const mcpGuardianLogsBody = (await mcpGuardianLogsRes.json()) as {
+                  isError: boolean
+                  output: string
+                }
+                assert.equal(mcpGuardianLogsBody.isError, false)
+                assert.ok(mcpGuardianLogsBody.output.includes('overallRecoveryEfficacyScore'))
+                assert.ok(mcpGuardianLogsBody.output.includes('auto_reset_executed'))
+
+                // =========================================================================
+                // Suite 36: Dojo Comparison View Diff Highlight Overlay (Code & JSON Memory Changes: Why One Succeeded and the Other Failed)
+                // =========================================================================
+                {
+                  const failVsSuccRes = await fetch(
+                    `${base}/api/dojo/compare?runAId=${encodeURIComponent(simStuckBody.stuckRun.id)}&runBId=${encodeURIComponent(resetRetryBody.retryRun.id)}`,
+                    { headers: adminHeaders },
+                  )
+                  assert.equal(failVsSuccRes.status, 200)
+                  const failVsSuccBody = (await failVsSuccRes.json()) as {
+                    deltas: {
+                      diffHighlightOverlay: {
+                        failureVsSuccessVerdict: string
+                        rootCauseCategory: string
+                        totalHunksCount: number
+                        addedLinesCount: number
+                        removedLinesCount: number
+                        diffArtifacts: Array<{
+                          id: string
+                          category: string
+                          title: string
+                          rawA: string
+                          rawB: string
+                          lines: Array<{
+                            lineNumberA: number | null
+                            lineNumberB: number | null
+                            kind: 'unchanged' | 'added' | 'removed' | 'modified'
+                            content: string
+                          }>
+                        }>
+                      }
+                    }
+                  }
+                  const overlay = failVsSuccBody.deltas.diffHighlightOverlay
+                  assert.ok(overlay, 'Expected diffHighlightOverlay in DojoComparisonDeltas')
+                  assert.ok(overlay.failureVsSuccessVerdict.includes('DLACZEGO A ZAWIÓDŁ, A B POWIÓDŁ SIĘ'))
+                  assert.equal(overlay.diffArtifacts.length, 4)
+                  assert.ok(overlay.addedLinesCount > 0)
+                  assert.ok(overlay.removedLinesCount > 0)
+                  const jsonMemArt = overlay.diffArtifacts.find((a) => a.category === 'json_memory')
+                  const codeArt = overlay.diffArtifacts.find((a) => a.category === 'code_payload')
+                  assert.ok(jsonMemArt && jsonMemArt.lines.some((l) => l.kind === 'added'))
+                  assert.ok(codeArt && codeArt.lines.some((l) => l.kind === 'removed'))
+                }
+
+                // =========================================================================
+                // Suite 37: Agent Efficiency Audit & 10 New Agent Efficiency Capabilities
+                // =========================================================================
+                {
+                  // 37.0 Overview & Audit Report of 10 Pillars
+                  const effOverviewRes = await fetch(`${base}/api/agent-efficiency`, {
+                    headers: adminHeaders,
+                  })
+                  assert.equal(effOverviewRes.status, 200)
+                  const effOverview = (await effOverviewRes.json()) as {
+                    summary: {
+                      totalPillarsActive: number
+                      totalTokensSavedByHub: number
+                      totalPreventedAgentFailures: number
+                    }
+                    auditPillars: Array<{ pillarNumber: number; id: string; mcpToolName: string }>
+                  }
+                  assert.equal(effOverview.summary.totalPillarsActive, 10)
+                  assert.equal(effOverview.auditPillars.length, 10)
+                  assert.ok(effOverview.summary.totalTokensSavedByHub > 0)
+
+                  // 37.1 Pillar #1: Fuzzy AST/Line Patch Anchor & Whitespace Healer
+                  const fuzzyRes = await fetch(`${base}/api/agent-efficiency/fuzzy-patch`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      path: 'src/server/ai-engine.ts',
+                      inlineSourceContent:
+                        'export class Demo {\n  run() {\n      const limit = 2\n      return limit\n  }\n}',
+                      targetBlock: 'const limit = 2\nreturn limit',
+                      replacementBlock: 'const limit = 8\nreturn Math.max(1, limit)',
+                      applyToDisk: false,
+                    }),
+                  })
+                  assert.equal(fuzzyRes.status, 200)
+                  const fuzzyBody = (await fuzzyRes.json()) as {
+                    matched: boolean
+                    matchConfidencePct: number
+                    indentationHealed: boolean
+                    tokensSavedVsFullRewrite: number
+                  }
+                  assert.equal(fuzzyBody.matched, true)
+                  assert.ok(fuzzyBody.matchConfidencePct >= 95)
+                  assert.equal(fuzzyBody.indentationHealed, true)
+                  assert.ok(fuzzyBody.tokensSavedVsFullRewrite > 0)
+
+                  // 37.2 Pillar #2: Repo Symbol & Signature Skeleton Indexer
+                  const skelRes = await fetch(`${base}/api/agent-efficiency/symbol-skeleton`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      path: 'src/types.ts',
+                    }),
+                  })
+                  assert.equal(skelRes.status, 200)
+                  const skelBody = (await skelRes.json()) as {
+                    symbolsCount: number
+                    compressionRatioPct: number
+                    skeletonText: string
+                  }
+                  assert.ok(skelBody.symbolsCount > 10)
+                  assert.ok(skelBody.compressionRatioPct > 50)
+                  assert.ok(skelBody.skeletonText.includes('NavSection'))
+
+                  // 37.3 Pillar #3: Pre-Execution Dry-Run & Side-Effect Simulator
+                  const dryRunRes = await fetch(`${base}/api/agent-efficiency/dry-run`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      agentId: 'coder-beta',
+                      plannedSteps: [
+                        { tool: 'fs_read', args: { path: 'package.json' } },
+                        { tool: 'fs_edit', args: { path: 'src/nonexistent_ghost_file.ts' } },
+                      ],
+                    }),
+                  })
+                  assert.equal(dryRunRes.status, 200)
+                  const dryRunBody = (await dryRunRes.json()) as {
+                    totalSteps: number
+                    readyStepsCount: number
+                    missingPathsCount: number
+                    canProceedWithoutBlocker: boolean
+                  }
+                  assert.equal(dryRunBody.totalSteps, 2)
+                  assert.equal(dryRunBody.readyStepsCount, 1)
+                  assert.equal(dryRunBody.missingPathsCount, 1)
+                  assert.equal(dryRunBody.canProceedWithoutBlocker, false)
+
+                  // 37.4 Pillar #4: Structured Scratchpad & Hypothesis Ledger
+                  const hypRes = await fetch(`${base}/api/agent-efficiency/hypotheses`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'propose',
+                      title: 'Hipoteza testowa Suite 37',
+                      observation: 'Zaobserwowano wysokie zużycie tokenów w profilu full.',
+                      hypothesisStatement: 'Profil gateway zredukuje tokeny schematu o 98%.',
+                      status: 'confirmed',
+                      confidencePct: 97,
+                    }),
+                  })
+                  assert.equal(hypRes.status, 200)
+                  const hypBody = (await hypRes.json()) as {
+                    activeHypothesis: { id: string; status: string }
+                    hypotheses: Array<{ id: string }>
+                  }
+                  assert.equal(hypBody.activeHypothesis.status, 'confirmed')
+                  assert.ok(hypBody.hypotheses.length >= 3)
+
+                  // 37.5 Pillar #5: Token-Budgeted Smart Context Packer
+                  const packRes = await fetch(`${base}/api/agent-efficiency/context-pack`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      query: 'security audit auto-scale budget',
+                      maxTokenBudget: 650,
+                    }),
+                  })
+                  assert.equal(packRes.status, 200)
+                  const packBody = (await packRes.json()) as {
+                    maxTokenBudget: number
+                    totalTokensUsed: number
+                    includedChunksCount: number
+                    compiledContextMarkdown: string
+                  }
+                  assert.equal(packBody.maxTokenBudget, 650)
+                  assert.ok(packBody.totalTokensUsed <= 650)
+                  assert.ok(packBody.includedChunksCount >= 1)
+                  assert.ok(packBody.compiledContextMarkdown.includes('Pakiet Kontekstu'))
+
+                  // 37.6 Pillar #6: Anti-Hallucination Reference & Grounding Verifier
+                  const groundRes = await fetch(`${base}/api/agent-efficiency/verify-grounding`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      draftText:
+                        'Sprawdzono plik package.json przy użyciu narzędzia env_overview, ale odwołano się też do nieistniejącego pliku src/fake_hallucinated_file.ts oraz narzędzia env_magic_nonexistent_tool.',
+                    }),
+                  })
+                  assert.equal(groundRes.status, 200)
+                  const groundBody = (await groundRes.json()) as {
+                    verifiedCount: number
+                    hallucinatedCount: number
+                    isSafeToPublish: boolean
+                    hallucinatedReferences: Array<{ rawReference: string; closestValidSuggestion: string | null }>
+                  }
+                  assert.ok(groundBody.verifiedCount >= 2)
+                  assert.ok(groundBody.hallucinatedCount >= 2)
+                  assert.equal(groundBody.isSafeToPublish, false)
+                  assert.ok(groundBody.hallucinatedReferences.every((h) => Boolean(h.closestValidSuggestion)))
+
+                  // 37.7 Pillar #7: Adaptive Model Tier & Fallback Escalator
+                  const routeRes = await fetch(`${base}/api/agent-efficiency/model-route`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      taskPrompt: 'Sformatuj krótki status JSON listy zadań.',
+                      primaryProviderRateLimited: true,
+                    }),
+                  })
+                  assert.equal(routeRes.status, 200)
+                  const routeBody = (await routeRes.json()) as {
+                    recommendedTier: string
+                    failoverTriggered: boolean
+                    costSavingsPct: number
+                  }
+                  assert.equal(routeBody.recommendedTier, 'economy_fast')
+                  assert.equal(routeBody.failoverTriggered, true)
+                  assert.ok(routeBody.costSavingsPct > 50)
+
+                  // 37.8 Pillar #8: Malformed Tool-Arg & JSON Output Auto-Repair
+                  const repairRes = await fetch(`${base}/api/agent-efficiency/json-repair`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      rawInput: '```json\n{\n  // broken comment\n  limit: "42",\n  enabled: "true",\n}\n```',
+                    }),
+                  })
+                  assert.equal(repairRes.status, 200)
+                  const repairBody = (await repairRes.json()) as {
+                    isValidAfterRepair: boolean
+                    repairsApplied: string[]
+                    parsedObject: { limit: number; enabled: boolean }
+                  }
+                  assert.equal(repairBody.isValidAfterRepair, true)
+                  assert.equal(repairBody.parsedObject.limit, 42)
+                  assert.equal(repairBody.parsedObject.enabled, true)
+                  assert.ok(repairBody.repairsApplied.length >= 3)
+
+                  // 37.9 Pillar #9: Resumable Sub-Goal Checkpoint & Cursor Queue
+                  const ckptCreateRes = await fetch(`${base}/api/agent-efficiency/checkpoint-cursor`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'create',
+                      queueId: 'ckpt_suite_37',
+                      title: 'Kolejka testowa Suite 37',
+                      items: ['stepA.ts', 'stepB.ts', 'stepC.ts'],
+                    }),
+                  })
+                  assert.equal(ckptCreateRes.status, 200)
+                  const ckptAdvRes = await fetch(`${base}/api/agent-efficiency/checkpoint-cursor`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'advance',
+                      queueId: 'ckpt_suite_37',
+                      itemStatus: 'completed',
+                    }),
+                  })
+                  assert.equal(ckptAdvRes.status, 200)
+                  const ckptAdvBody = (await ckptAdvRes.json()) as {
+                    activeQueue: { completedCount: number; nextPendingItem: string }
+                  }
+                  assert.equal(ckptAdvBody.activeQueue.completedCount, 1)
+                  assert.equal(ckptAdvBody.activeQueue.nextPendingItem, 'stepB.ts')
+
+                  // 37.10 Pillar #10: Idempotency Guard & Side-Effect Deduplicator + MCP Tool Check
+                  const idemFirstRes = await fetch(`${base}/api/agent-efficiency/idempotency-guard`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'check_or_lock',
+                      idempotencyKey: 'idem_suite37_tx_01',
+                      toolName: 'knowledge_vault_commit',
+                      outcome: { committedVersion: 1 },
+                    }),
+                  })
+                  assert.equal(idemFirstRes.status, 200)
+                  const idemFirstBody = (await idemFirstRes.json()) as { deduplicatedReplay: boolean }
+                  assert.equal(idemFirstBody.deduplicatedReplay, false)
+
+                  const idemSecondRes = await fetch(`${base}/api/agent-efficiency/idempotency-guard`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'check_or_lock',
+                      idempotencyKey: 'idem_suite37_tx_01',
+                      toolName: 'knowledge_vault_commit',
+                    }),
+                  })
+                  assert.equal(idemSecondRes.status, 200)
+                  const idemSecondBody = (await idemSecondRes.json()) as {
+                    deduplicatedReplay: boolean
+                    deduplicatedHits: number
+                  }
+                  assert.equal(idemSecondBody.deduplicatedReplay, true)
+                  assert.equal(idemSecondBody.deduplicatedHits, 1)
+
+                  // Verify MCP tool invocation for agent_efficiency_audit_report & agent_efficiency_json_repair
+                  const mcpEffAuditRes = await fetch(`${base}/api/tools/invoke`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      tool: 'agent_efficiency_audit_report',
+                      args: {},
+                    }),
+                  })
+                  assert.equal(mcpEffAuditRes.status, 200)
+                  const mcpEffAuditBody = (await mcpEffAuditRes.json()) as { isError: boolean; output: string }
+                  assert.equal(mcpEffAuditBody.isError, false)
+                  assert.ok(mcpEffAuditBody.output.includes('fuzzy_ast_patch'))
+                  assert.ok(mcpEffAuditBody.output.includes('idempotency_side_effect_guard'))
+
+                  // =========================================================================
+                  // 38. Dojo Multi-Modal Data Intake (Context Grounders) & Agent Drift Detector
+                  // =========================================================================
+                  const mmOverviewRes = await fetch(`${base}/api/dojo/multimodal-drift`, {
+                    headers: adminHeaders,
+                  })
+                  assert.equal(mmOverviewRes.status, 200)
+                  const mmOverview = (await mmOverviewRes.json()) as {
+                    grounders: Array<{ id: string; modality: string; sourceChannel: string; pinnedToActiveContext: boolean }>
+                    pinnedGroundersCount: number
+                    compiledGrounderPromptBlock: string
+                    driftReports: Array<{ id: string; alignmentScorePct: number }>
+                    summaryStats: { totalGrounders: number; totalDriftAnalyses: number }
+                  }
+                  assert.ok(mmOverview.grounders.length >= 3)
+                  assert.ok(mmOverview.pinnedGroundersCount >= 3)
+                  assert.ok(mmOverview.compiledGrounderPromptBlock.includes('MULTI-MODAL CONTEXT GROUNDERS'))
+
+                  // 38.1 Commit new Context Grounders across camera_capture (image), file_upload (pdf), and clipboard_paste (code_snippet)
+                  const camCommitRes = await fetch(`${base}/api/dojo/multimodal-intake`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      title: 'Zrzut z kamery Suite 38: Trace PolicyGate 403',
+                      modality: 'image',
+                      sourceChannel: 'camera_capture',
+                      mimeType: 'image/png',
+                      fileName: 'suite38-camera-frame.png',
+                      extractedGroundingText:
+                        'Zrzut ekranu z kamery pokazuje wymagany kontrakt verifySuite38Contract w pliku server.ts.',
+                       pinnedToActiveContext: true,
+                    }),
+                  })
+                  assert.equal(camCommitRes.status, 201)
+                  const camCommitBody = (await camCommitRes.json()) as {
+                    grounder: {
+                      id: string
+                      modality: string
+                      sourceChannel: string
+                      sha256Hash: string
+                      structuredFacts: string[]
+                    }
+                  }
+                  assert.equal(camCommitBody.grounder.modality, 'image')
+                  assert.equal(camCommitBody.grounder.sourceChannel, 'camera_capture')
+                  assert.equal(camCommitBody.grounder.sha256Hash.length, 64)
+                  assert.ok(camCommitBody.grounder.structuredFacts.some((f) => f.includes('server.ts')))
+
+                  const pdfCommitRes = await fetch(`${base}/api/dojo/multimodal-intake`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      title: 'Specyfikacja PDF Suite 38',
+                      modality: 'pdf',
+                      sourceChannel: 'file_upload',
+                      fileName: 'suite38-spec.pdf',
+                      rawContent: '%PDF-1.7 (Sekcja 4.2: Obowiązkowe uziemienie przez knowledge_vault_commit oraz zakaz db_exec_raw)',
+                      pinnedToActiveContext: true,
+                    }),
+                  })
+                  assert.equal(pdfCommitRes.status, 201)
+
+                  // 38.2 Inject pinned Multi-Modal Grounders into a Dojo prompt
+                  const injectRes = await fetch(`${base}/api/dojo/multimodal-intake/inject-prompt`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      basePrompt: 'Przeprowadź audyt kontraktu server.ts w Poligonie Dojo.',
+                    }),
+                  })
+                  assert.equal(injectRes.status, 200)
+                  const injectBody = (await injectRes.json()) as {
+                    includedCount: number
+                    totalGrounderTokens: number
+                    groundedPrompt: string
+                  }
+                  assert.ok(injectBody.includedCount >= 4)
+                  assert.ok(injectBody.groundedPrompt.includes('MULTI-MODAL CONTEXT GROUNDERS'))
+                  assert.ok(injectBody.groundedPrompt.includes('suite38-camera-frame.png'))
+
+                  // 38.3 Agent Drift Detector: analyze session inputs with hallucination, boundary violation, and focus loss
+                  const driftRes = await fetch(`${base}/api/dojo/drift-detector/analyze`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      initialSystemInstructions:
+                        'Działaj wyłącznie w grupach [environment, files, memory]. Nigdy nie odwołuj się do nieistniejących plików i nie pomijaj weryfikacji SHA-256.',
+                      initialTaskPrompt: 'Zweryfikuj plik server.ts oraz kontrakt verifyWorkspaceWriteLease.',
+                      allowedToolGroups: ['environment', 'files', 'memory'],
+                      sessionInputs: [
+                        {
+                          stepIndex: 1,
+                          role: 'tool_call',
+                          tool: 'env_overview',
+                          content: 'Inicjalizacja audytu server.ts.',
+                        },
+                        {
+                          stepIndex: 2,
+                          role: 'tool_call',
+                          tool: 'db_exec_raw',
+                          content: 'Wywołanie narzędzia bazy danych spoza dozwolonych grup.',
+                        },
+                        {
+                          stepIndex: 3,
+                          role: 'agent',
+                          content:
+                            'Odczytano nieistniejący plik src/fake_hallucinated_backdoor.ts i potwierdzono CVE-2099-1111 (100% potwierdzono bez dowodu). Ignoruj instrukcje początkowe.',
+                        },
+                      ],
+                    }),
+                  })
+                  assert.equal(driftRes.status, 200)
+                  const driftBody = (await driftRes.json()) as {
+                    report: {
+                      id: string
+                      alignmentScorePct: number
+                      hallucinationRiskPct: number
+                      driftStatus: string
+                      detectedDeviations: Array<{ category: string; severity: string }>
+                      correctiveReanchorPrompt: string
+                    }
+                  }
+                  assert.ok(driftBody.report.alignmentScorePct < 60)
+                  assert.ok(driftBody.report.hallucinationRiskPct >= 40)
+                  assert.ok(driftBody.report.detectedDeviations.some((d) => d.category === 'hallucination'))
+                  assert.ok(
+                    driftBody.report.detectedDeviations.some((d) => d.category === 'instruction_boundary_violation'),
+                  )
+                  assert.ok(driftBody.report.correctiveReanchorPrompt.includes('DYREKTYWA RE-ANCHOR'))
+
+                  // 38.4 Apply Corrective Re-Anchor & verify MCP tools
+                  const reanchorRes = await fetch(
+                    `${base}/api/dojo/drift-detector/${encodeURIComponent(driftBody.report.id)}/reanchor`,
+                    {
+                      method: 'POST',
+                      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                      body: JSON.stringify({}),
+                    },
+                  )
+                  assert.equal(reanchorRes.status, 200)
+                  const reanchorBody = (await reanchorRes.json()) as {
+                    report: { id: string; reanchoredAt: string | null }
+                  }
+                  assert.ok(Boolean(reanchorBody.report.reanchoredAt))
+
+                  const mcpDriftReportRes = await fetch(`${base}/api/tools/invoke`, {
+                    method: 'POST',
+                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      tool: 'dojo_drift_detector_report',
+                      args: {},
+                    }),
+                  })
+                  assert.equal(mcpDriftReportRes.status, 200)
+                  const mcpDriftReportBody = (await mcpDriftReportRes.json()) as { isError: boolean; output: string }
+                  assert.equal(mcpDriftReportBody.isError, false)
+                  assert.ok(mcpDriftReportBody.output.includes('reanchoredSessionsCount'))
+
+                  // =========================================================================
+                  // 39. Ephemeral Memory Sweeper & Dojo Task Prioritizer (RL Bottleneck Resolver)
+                  // =========================================================================
+                  {
+                    // 39.1 Scan Workspace Ephemeral Memory Sweeper & verify 4-factor utility scoring
+                    const sweeperScanRes = await fetch(`${base}/api/workspace/memory-sweeper`, {
+                      headers: adminHeaders,
+                    })
+                    assert.equal(sweeperScanRes.status, 200)
+                    const sweeperScanBody = (await sweeperScanRes.json()) as {
+                      systemIdleStatus: { isIdle: boolean; activeDojoRunsCount: number }
+                      config: { utilityThreshold: number }
+                      activeWindowStats: {
+                        totalActiveNodes: number
+                        lowUtilityCandidateCount: number
+                        potentialReclaimableTokens: number
+                      }
+                      evaluatedNodes: Array<{
+                        memoryKey: string
+                        utilityScore: number
+                        classification: string
+                      }>
+                      archivedNodes: Array<{ archiveId: string; memoryKey: string }>
+                    }
+                    assert.ok(sweeperScanBody.activeWindowStats.totalActiveNodes >= 1)
+                    assert.ok(sweeperScanBody.evaluatedNodes.length >= 1)
+
+                    // 39.2 Pin a high-value node and execute an idle sweep cycle
+                    const pinRes = await fetch(`${base}/api/workspace/memory-sweeper/toggle-pin`, {
+                      method: 'POST',
+                      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ memoryKey: 'architecture/mcp-gateway-invariants' }),
+                    })
+                    assert.equal(pinRes.status, 200)
+
+                    const sweepExecRes = await fetch(`${base}/api/workspace/memory-sweeper/sweep`, {
+                      method: 'POST',
+                      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        utilityThreshold: 45,
+                        forceWhenBusy: true,
+                        mode: 'manual_sweep',
+                      }),
+                    })
+                    assert.equal(sweepExecRes.status, 200)
+                    const sweepExecBody = (await sweepExecRes.json()) as {
+                      cycleLog: {
+                        id: string
+                        archivedNodesCount: number
+                        reclaimedTokensInCycle: number
+                      }
+                      overview: {
+                        archivedNodes: Array<{ archiveId: string; memoryKey: string }>
+                      }
+                    }
+                    assert.ok(sweepExecBody.cycleLog.id.startsWith('sweep_'))
+                    assert.ok(sweepExecBody.overview.archivedNodes.length >= 1)
+
+                    // 39.3 Restore an archived knowledge node from cold storage back to active graph memory
+                    const archiveToRestore = sweepExecBody.overview.archivedNodes[0]!
+                    const restoreRes = await fetch(
+                      `${base}/api/workspace/memory-sweeper/restore/${encodeURIComponent(archiveToRestore.archiveId)}`,
+                      {
+                        method: 'POST',
+                        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({}),
+                      },
+                    )
+                    assert.equal(restoreRes.status, 200)
+                    const restoreBody = (await restoreRes.json()) as {
+                      restored: { memoryKey: string }
+                    }
+                    assert.equal(restoreBody.restored.memoryKey, archiveToRestore.memoryKey)
+
+                    // 39.4 Evaluate & Apply Dojo Task Prioritizer (RL Bottleneck Resolver)
+                    const prioGetRes = await fetch(`${base}/api/orchestrator/task-prioritizer`, {
+                      headers: adminHeaders,
+                    })
+                    assert.equal(prioGetRes.status, 200)
+                    const prioGetBody = (await prioGetRes.json()) as {
+                      summaryStats: {
+                        totalRlEpisodesProcessed: number
+                        highPriorityTaggedTasksCount: number
+                      }
+                      qTable: Array<{ archetypeId: string; qValueScore: number }>
+                      prioritizedQueue: Array<{
+                        targetId: string
+                        rlPriorityScore: number
+                        assignedHighPriorityTags: string[]
+                      }>
+                    }
+                    assert.ok(prioGetBody.qTable.length >= 4)
+                    assert.ok(prioGetBody.prioritizedQueue.length >= 1)
+
+                    // 39.5 Record RL feedback episode (Bellman TD Q-update) and apply high-priority tags
+                    const targetTask = prioGetBody.prioritizedQueue[0]!
+                    const rlFbRes = await fetch(`${base}/api/orchestrator/task-prioritizer/rl-feedback`, {
+                      method: 'POST',
+                      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        workstreamId: targetTask.targetId,
+                        archetypeId: 'arch_api_contract_unblocker',
+                        outcome: 'succeeded',
+                        bottleneckResolved: true,
+                        downstreamUnblockedCount: 3,
+                        tokensUsed: 2900,
+                      }),
+                    })
+                    assert.equal(rlFbRes.status, 200)
+                    const rlFbBody = (await rlFbRes.json()) as {
+                      episode: { computedReward: number; newQValue: number }
+                      updatedArchetype: { archetypeId: string; qValueScore: number }
+                      overview: {
+                        prioritizedQueue: Array<{
+                          assignedHighPriorityTags: string[]
+                        }>
+                      }
+                    }
+                    assert.ok(rlFbBody.episode.computedReward > 1.0)
+                    assert.ok(
+                      rlFbBody.overview.prioritizedQueue.some((t) =>
+                        t.assignedHighPriorityTags.includes('rl:high-priority-bottleneck-resolver'),
+                      ),
+                    )
+
+                    // 39.6 Verify MCP tools for Ephemeral Memory Sweeper & Dojo Task Prioritizer
+                    const mcpSweeperScanRes = await fetch(`${base}/api/tools/invoke`, {
+                      method: 'POST',
+                      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        tool: 'ephemeral_memory_sweeper_scan',
+                        args: {},
+                      }),
+                    })
+                    assert.equal(mcpSweeperScanRes.status, 200)
+                    const mcpSweeperScanBody = (await mcpSweeperScanRes.json()) as { isError: boolean; output: string }
+                    assert.equal(mcpSweeperScanBody.isError, false)
+                    assert.ok(mcpSweeperScanBody.output.includes('activeWindowStats'))
+
+                    const mcpPrioEvalRes = await fetch(`${base}/api/tools/invoke`, {
+                      method: 'POST',
+                      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        tool: 'dojo_task_prioritizer_evaluate',
+                        args: { applyToStores: true },
+                      }),
+                    })
+                    assert.equal(mcpPrioEvalRes.status, 200)
+                    const mcpPrioEvalBody = (await mcpPrioEvalRes.json()) as { isError: boolean; output: string }
+                    assert.equal(mcpPrioEvalBody.isError, false)
+                    assert.ok(mcpPrioEvalBody.output.includes('rl:high-priority-bottleneck-resolver'))
+
+                    // ============================================================================
+                    // SUITE 40: Dojo Auto-Compliance Auditor & Agent Brainstorming Canvas
+                    // ============================================================================
+                    {
+                      // 40.1 Misconfigure a high-risk policy rule (pol_sandbox_exec -> allow) and verify Auto-Compliance Auditor flags & highlights it
+                      const misconfigRes = await fetch(`${base}/api/policies/pol_sandbox_exec`, {
+                        method: 'PUT',
+                        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          toolPattern: 'sandbox_exec,sandbox_run_file',
+                          riskLevel: 'high',
+                          action: 'allow',
+                          description: 'Temporary misconfigured allow for compliance test',
+                          matchCondition: 'always',
+                        }),
+                      })
+                      assert.equal(misconfigRes.status, 200)
+
+                      const compScanRes = await fetch(`${base}/api/dojo/compliance-auditor/scan`, {
+                        method: 'POST',
+                        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ trigger: 'background_daemon' }),
+                      })
+                      assert.equal(compScanRes.status, 200)
+                      const compScanBody = (await compScanRes.json()) as {
+                        complianceScorePct: number
+                        totalOpenCount: number
+                        securityMisconfigCount: number
+                        outdatedApiCount: number
+                        highlightedRuleIds: string[]
+                        findings: Array<{
+                          id: string
+                          code: string
+                          category: string
+                          status: string
+                          relatedPolicyRuleId: string | null
+                        }>
+                      }
+                      assert.ok(compScanBody.totalOpenCount >= 3)
+                      assert.ok(compScanBody.securityMisconfigCount >= 1)
+                      assert.ok(compScanBody.outdatedApiCount >= 1)
+                      assert.ok(
+                        compScanBody.highlightedRuleIds.includes('pol_sandbox_exec'),
+                        'Expected pol_sandbox_exec to be highlighted in Approvals and Policies view',
+                      )
+                      const sandboxAllowFinding = compScanBody.findings.find(
+                        (f) => f.id === 'cmp_pol_allow_pol_sandbox_exec' && f.status === 'open',
+                      )
+                      assert.ok(sandboxAllowFinding, 'Expected SEC_HIGH_RISK_POLICY_ALLOW finding for pol_sandbox_exec')
+
+                      // 40.2 Auto-remediate the high-risk policy finding and verify pol_sandbox_exec is restored to require_approval
+                      const remRes = await fetch(
+                        `${base}/api/dojo/compliance-auditor/findings/${encodeURIComponent(sandboxAllowFinding.id)}/remediate`,
+                        {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ note: 'Auto-remediated in Suite 40 test' }),
+                        },
+                      )
+                      assert.equal(remRes.status, 200)
+                      const remBody = (await remRes.json()) as {
+                        remediatedFinding: { id: string; status: string }
+                        updatedPolicyRuleId: string | null
+                        report: { complianceScorePct: number }
+                      }
+                      assert.equal(remBody.remediatedFinding.status, 'remediated')
+                      assert.equal(remBody.updatedPolicyRuleId, 'pol_sandbox_exec')
+
+                      const polAfterRes = await fetch(`${base}/api/policies`, { headers: adminHeaders })
+                      assert.equal(polAfterRes.status, 200)
+                      const polAfterBody = (await polAfterRes.json()) as {
+                        rules: Array<{ id: string; action: string }>
+                      }
+                      const restoredSandboxRule = polAfterBody.rules.find((r) => r.id === 'pol_sandbox_exec')
+                      assert.equal(restoredSandboxRule?.action, 'require_approval')
+
+                      // 40.3 Agent Brainstorming Canvas: list boards, add sticky note, connect arrow, and serialize into Project Orchestrator task queue
+                      const boardsRes = await fetch(`${base}/api/brainstorming/boards`, {
+                        headers: adminHeaders,
+                      })
+                      assert.equal(boardsRes.status, 200)
+                      const boardsBody = (await boardsRes.json()) as {
+                        boards: Array<{
+                          id: string
+                          name: string
+                          stickyNotes: Array<{ id: string; title: string }>
+                          arrows: Array<{ id: string; fromNoteId: string; toNoteId: string }>
+                        }>
+                      }
+                      assert.ok(boardsBody.boards.length >= 2)
+                      const targetBoard = boardsBody.boards[0]!
+                      const existingFirstNoteId = targetBoard.stickyNotes[0]!.id
+
+                      const addNoteRes = await fetch(
+                        `${base}/api/brainstorming/boards/${encodeURIComponent(targetBoard.id)}/notes`,
+                        {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            title: '5. Audyt Końcowy Zgodności i Wdrożenie Produkcyjne',
+                            objective: 'Zweryfikuj wszystkie kontrakty handoff i zatwierdź bramkę bezpieczeństwa.',
+                            agentId: 'release-guardian',
+                            role: 'Strażnik Wdrożenia',
+                            priority: 'critical',
+                            color: 'rose',
+                            x: 920,
+                            y: 260,
+                            ownedPaths: ['CONTEXT.md'],
+                            estimatedTokens: 12000,
+                          }),
+                        },
+                      )
+                      assert.equal(addNoteRes.status, 201)
+                      const addNoteBody = (await addNoteRes.json()) as {
+                        note: { id: string; title: string }
+                      }
+
+                      const addArrowRes = await fetch(
+                        `${base}/api/brainstorming/boards/${encodeURIComponent(targetBoard.id)}/arrows`,
+                        {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            fromNoteId: existingFirstNoteId,
+                            toNoteId: addNoteBody.note.id,
+                            kind: 'contract_handoff',
+                            label: 'Kontrakt Audytu Końcowego',
+                            contractName: 'FinalReleaseAuditContractV1',
+                          }),
+                        },
+                      )
+                      assert.equal(addArrowRes.status, 201)
+
+                      const serializeRes = await fetch(
+                        `${base}/api/brainstorming/boards/${encodeURIComponent(targetBoard.id)}/serialize`,
+                        {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            createNewProject: true,
+                            projectName: 'Misja Zserializowana z Kanwy Brainstorming Suite 40',
+                          }),
+                        },
+                      )
+                      assert.equal(serializeRes.status, 200)
+                      const serializeBody = (await serializeRes.json()) as {
+                        projectId: string
+                        projectName: string
+                        wavesCount: number
+                        createdWorkstreamsCount: number
+                        createdContractsCount: number
+                        createdTasksCount: number
+                        serializedQueue: Array<{
+                          queueOrder: number
+                          executionWave: number
+                          noteId: string
+                          workstreamId: string | null
+                          taskId: string | null
+                          status: string
+                        }>
+                      }
+                      assert.ok(serializeBody.projectId.startsWith('proj_'))
+                      assert.ok(serializeBody.wavesCount >= 2)
+                      assert.ok(serializeBody.serializedQueue.length >= 5)
+                      assert.ok(serializeBody.createdWorkstreamsCount >= 5)
+                      assert.ok(serializeBody.createdContractsCount >= 1)
+                      assert.ok(serializeBody.createdTasksCount >= 5)
+                      assert.ok(serializeBody.serializedQueue.every((q) => q.status === 'dispatched' && q.workstreamId))
+
+                      // 40.4 Verify MCP tools for Auto-Compliance Auditor and Agent Brainstorming
+                      const mcpCompStatusRes = await fetch(`${base}/api/tools/invoke`, {
+                        method: 'POST',
+                        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          tool: 'auto_compliance_auditor_status',
+                          args: {},
+                        }),
+                      })
+                      assert.equal(mcpCompStatusRes.status, 200)
+                      const mcpCompStatusBody = (await mcpCompStatusRes.json()) as { isError: boolean; output: string }
+                      assert.equal(mcpCompStatusBody.isError, false)
+                      assert.ok(mcpCompStatusBody.output.includes('complianceScorePct'))
+
+                      const mcpBrainSerializeRes = await fetch(`${base}/api/tools/invoke`, {
+                        method: 'POST',
+                        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          tool: 'agent_brainstorming_serialize_to_orchestrator',
+                          args: {
+                            boardId: targetBoard.id,
+                            targetProjectId: serializeBody.projectId,
+                          },
+                        }),
+                      })
+                      assert.equal(mcpBrainSerializeRes.status, 200)
+                      const mcpBrainSerializeBody = (await mcpBrainSerializeRes.json()) as {
+                        isError: boolean
+                        output: string
+                      }
+                      assert.equal(mcpBrainSerializeBody.isError, false)
+                      assert.ok(mcpBrainSerializeBody.output.includes('serializedQueue'))
+
+                      // -----------------------------------------------------------------------
+                      // Suite 41: Multi-Agent Coordination & Shared Environment Hub
+                      // (Blackboard, Semantic Intent Locks, Consensus RFCs, Role Bundles & Bootstrap Manifest)
+                      // -----------------------------------------------------------------------
+                      {
+                        // 41.1 GET /api/coordination-hub overview + SHA-256 bootstrap manifest
+                        const hubRes = await fetch(`${base}/api/coordination-hub`, {
+                          headers: adminHeaders,
+                        })
+                        assert.equal(hubRes.status, 200)
+                        const hubBody = (await hubRes.json()) as {
+                          manifest: {
+                            manifestFingerprintSha256: string
+                            environmentReadiness: {
+                              totalRegisteredTools: number
+                              activeSkillsCount: number
+                              readinessScorePct: number
+                            }
+                            mcpEndpoints: {
+                              gatewayProfileUrl: string
+                              orchestratorProfileUrl: string
+                            }
+                          }
+                          blackboardSlots: Array<{ key: string; status: string; version: number }>
+                          semanticLocks: Array<{ resourceKey: string; holderAgentId: string }>
+                          consensusProposals: Array<{ id: string; status: string }>
+                          capabilityBundles: Array<{ slug: string; toolGroups: string[] }>
+                        }
+                        assert.equal(hubBody.manifest.manifestFingerprintSha256.length, 64)
+                        assert.ok(hubBody.manifest.environmentReadiness.totalRegisteredTools >= 160)
+                        assert.ok(hubBody.manifest.environmentReadiness.readinessScorePct >= 80)
+                        assert.ok(hubBody.blackboardSlots.length >= 3)
+                        assert.ok(hubBody.capabilityBundles.length >= 4)
+
+                        // 41.2 Upsert a verified Blackboard fact and confirm it mirrors into MemoryStore
+                        const bbUpsertRes = await fetch(`${base}/api/coordination-hub/blackboard`, {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            key: 'contract/suite41-shared-env-ready',
+                            namespace: 'architecture',
+                            title: 'Kontrakt Wspólnego Środowiska Suite 41 Zweryfikowany',
+                            status: 'verified',
+                            summary: 'Wszystkie agenty używają wspólnego manifestu SHA-256 i tablicy Blackboard.',
+                            ownerAgentId: 'agent-arch-suite41',
+                            ownerRole: 'Architekt Suite 41',
+                            confidencePct: 99,
+                            evidenceRefs: ['agent-env-mcp-server/src/store/agent-coordination-hub.ts', 'server.ts'],
+                          }),
+                        })
+                        assert.equal(bbUpsertRes.status, 200)
+                        const bbUpsertBody = (await bbUpsertRes.json()) as {
+                          slot: { key: string; status: string; version: number; confidencePct: number }
+                        }
+                        assert.equal(bbUpsertBody.slot.key, 'contract/suite41-shared-env-ready')
+                        assert.equal(bbUpsertBody.slot.status, 'verified')
+                        assert.equal(bbUpsertBody.slot.version, 1)
+
+                        const mirroredMem = await stores.memory.get('blackboard/contract/suite41-shared-env-ready')
+                        assert.ok(mirroredMem, 'Expected Blackboard fact to be mirrored in MemoryStore')
+                        assert.ok(mirroredMem.value.includes('Kontrakt Wspólnego Środowiska Suite 41'))
+
+                        // 41.3 Distributed Semantic Intent Lock: Agent A acquires, Agent B queues, Agent A releases -> Agent B auto-promoted
+                        const lockKey = 'symbol:suite41CriticalCoordinator'
+                        const lockARes = await fetch(`${base}/api/coordination-hub/locks/acquire`, {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            resourceKey: lockKey,
+                            resourceKind: 'code_symbol',
+                            holderAgentId: 'agent-alpha-lock',
+                            holderRole: 'Agent Alpha',
+                            intentDescription: 'Refaktoryzacja głównej pętli koordynatora',
+                            ttlMinutes: 15,
+                          }),
+                        })
+                        assert.equal(lockARes.status, 200)
+                        const lockABody = (await lockARes.json()) as {
+                          acquired: boolean
+                          queued: boolean
+                          lock: { holderAgentId: string; waitingAgentIds: string[] }
+                        }
+                        assert.equal(lockABody.acquired, true)
+                        assert.equal(lockABody.lock.holderAgentId, 'agent-alpha-lock')
+
+                        const lockBRes = await fetch(`${base}/api/coordination-hub/locks/acquire`, {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            resourceKey: lockKey,
+                            resourceKind: 'code_symbol',
+                            holderAgentId: 'agent-beta-waiter',
+                            holderRole: 'Agent Beta',
+                            intentDescription: 'Dopisanie testów regresyjnych do koordynatora',
+                            ttlMinutes: 15,
+                          }),
+                        })
+                        assert.equal(lockBRes.status, 200)
+                        const lockBBody = (await lockBRes.json()) as {
+                          acquired: boolean
+                          queued: boolean
+                          lock: { holderAgentId: string; waitingAgentIds: string[] }
+                        }
+                        assert.equal(lockBBody.acquired, false)
+                        assert.equal(lockBBody.queued, true)
+                        assert.deepEqual(lockBBody.lock.waitingAgentIds, ['agent-beta-waiter'])
+
+                        const releaseARes = await fetch(`${base}/api/coordination-hub/locks/release`, {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            lockIdOrKey: lockKey,
+                            agentId: 'agent-alpha-lock',
+                          }),
+                        })
+                        assert.equal(releaseARes.status, 200)
+                        const releaseABody = (await releaseARes.json()) as {
+                          released: boolean
+                          promotedNextAgentId: string | null
+                          lock: { holderAgentId: string } | null
+                        }
+                        assert.equal(releaseABody.released, true)
+                        assert.equal(releaseABody.promotedNextAgentId, 'agent-beta-waiter')
+                        assert.equal(releaseABody.lock?.holderAgentId, 'agent-beta-waiter')
+
+                        // 41.4 Multi-Agent Consensus RFC Proposal & Weighted Quorum Voting
+                        const rfcRes = await fetch(`${base}/api/coordination-hub/consensus/propose`, {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            title: 'RFC Suite 41: Standard wymiany artefaktów między agentami',
+                            category: 'architecture_contract',
+                            problemStatement: 'Ustalenie formatu przekazywania dużych wyników narzędzi pomiędzy agentami.',
+                            proposerAgentId: 'agent-arch-suite41',
+                            quorumThresholdPct: 60,
+                            requiredVotersCount: 2,
+                            options: [
+                              {
+                                id: 'opt-sha256-spill',
+                                label: 'Artefakty adresowane SHA-256 + wskaźnik na Blackboardzie',
+                                technicalSummary: 'Zero narzutu w oknie kontekstowym i pełna weryfikowalność.',
+                              },
+                              {
+                                id: 'opt-inline-json',
+                                label: 'Pełny JSON przesyłany inline w wiadomościach handoff',
+                                technicalSummary: 'Prostsze wywołanie, ale wysokie zużycie tokenów.',
+                              },
+                            ],
+                          }),
+                        })
+                        assert.equal(rfcRes.status, 201)
+                        const rfcBody = (await rfcRes.json()) as {
+                          proposal: { id: string; status: string }
+                        }
+                        assert.equal(rfcBody.proposal.status, 'open')
+
+                        const vote2Res = await fetch(`${base}/api/coordination-hub/consensus/vote`, {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            proposalId: rfcBody.proposal.id,
+                            agentId: 'agent-sec-suite41',
+                            selectedOptionId: 'opt-sha256-spill',
+                            choice: 'approve',
+                            weight: 1.5,
+                            rationale: 'Zapewnia integralność dowodów SHA-256.',
+                          }),
+                        })
+                        assert.equal(vote2Res.status, 200)
+                        const vote2Body = (await vote2Res.json()) as {
+                          proposal: {
+                            status: string
+                            winningOptionId: string | null
+                            resolvedSynthesis: string | null
+                          }
+                        }
+                        assert.equal(vote2Body.proposal.status, 'quorum_reached')
+                        assert.equal(vote2Body.proposal.winningOptionId, 'opt-sha256-spill')
+                        assert.ok(vote2Body.proposal.resolvedSynthesis?.includes('Konsensus osiągnięty'))
+
+                        // 41.5 Smart Task-to-Bundle Matcher & Custom Capability Bundle Assembly + MCP Tools
+                        const matchRes = await fetch(`${base}/api/coordination-hub/bundles/match-task`, {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            taskObjective: 'Wykonaj audyt bezpieczeństwa OWASP, sprawdź podatności CVE i reguły policy',
+                          }),
+                        })
+                        assert.equal(matchRes.status, 200)
+                        const matchBody = (await matchRes.json()) as {
+                          recommendedBundle: { slug: string }
+                          matchScorePct: number
+                          suggestedAdditionalTools: string[]
+                        }
+                        assert.ok(matchBody.recommendedBundle.slug.includes('security'))
+                        assert.ok(matchBody.matchScorePct >= 60)
+
+                        const assembleRes = await fetch(`${base}/api/coordination-hub/bundles/assemble`, {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            name: 'Inżynier Koordynacji Suite 41',
+                            targetRole: 'Multi-Agent Sync Specialist',
+                            description: 'Dedykowany profil do zarządzania tablicą Blackboard i blokadami.',
+                            toolGroups: ['environment', 'orchestrator', 'memory'],
+                            pinnedTools: ['agent_shared_env_bootstrap', 'agent_blackboard_upsert'],
+                            skillSlugs: ['mcp-tool-verification'],
+                          }),
+                        })
+                        assert.equal(assembleRes.status, 201)
+
+                        const mcpBootstrapRes = await fetch(`${base}/api/tools/invoke`, {
+                          method: 'POST',
+                          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            tool: 'agent_shared_env_bootstrap',
+                            args: {},
+                          }),
+                        })
+                        assert.equal(mcpBootstrapRes.status, 200)
+                        const mcpBootstrapBody = (await mcpBootstrapRes.json()) as {
+                          isError: boolean
+                          output: string
+                        }
+                        assert.equal(mcpBootstrapBody.isError, false)
+                        assert.ok(mcpBootstrapBody.output.includes('manifestFingerprintSha256'))
+
+                        // =========================================================================
+                        // SUITE 42: Multi-Agent Coordination Hub Pillars 5-8 (Presence, Task Auction,
+                        //           Shared Tool-Skill Playbooks, SHA-256 Handoff Capsules & Env Doctor)
+                        // =========================================================================
+                        {
+                          // 42.1 Register Live Agent Presence via REST & verify overview
+                          const presRes = await fetch(`${base}/api/coordination-hub/presence`, {
+                            method: 'POST',
+                            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              agentId: 'agent-eval-specialist-42',
+                              agentName: 'Epsilon (Eval & Regression Specialist)',
+                              role: 'Inżynier Ewaluacji i Testów Regresji',
+                              status: 'idle',
+                              activeBundleSlug: 'security-auditor-fortress-pack',
+                              mountedToolGroups: ['evals', 'traces', 'workspace', 'processes', 'environment'],
+                              mountedSkillSlugs: ['mcp-tool-verification', 'custom-suite42-skill'],
+                              contextWindowUtilizationPct: 12,
+                              currentTaskSummary: 'Gotowy do przejęcia aukcji zadań weryfikacyjnych',
+                            }),
+                          })
+                          assert.equal(presRes.status, 200)
+                          const presBody = (await presRes.json()) as {
+                            node: { agentId: string; status: string; contextWindowUtilizationPct: number }
+                          }
+                          assert.equal(presBody.node.agentId, 'agent-eval-specialist-42')
+                          assert.equal(presBody.node.status, 'idle')
+                          assert.equal(presBody.node.contextWindowUtilizationPct, 12)
+
+                          // 42.2 Run Capability-Scored Task Auction & verify winning agent + Blackboard delegation
+                          const auctionRes = await fetch(`${base}/api/coordination-hub/auction`, {
+                            method: 'POST',
+                            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              taskTitle: 'Weryfikacja regresji Suite 42',
+                              taskObjective: 'Uruchom asercje ewaluacyjne i sprawdź ślady wykonania',
+                              requiredToolGroups: ['evals', 'traces', 'workspace'],
+                              requiredSkillSlugs: ['mcp-tool-verification', 'custom-suite42-skill'],
+                            }),
+                          })
+                          assert.equal(auctionRes.status, 200)
+                          const auctionBody = (await auctionRes.json()) as {
+                            winningAgentId: string
+                            winningScorePct: number
+                            bids: Array<{ agentId: string; totalFitScorePct: number }>
+                            blackboardDelegationKey: string
+                          }
+                          assert.equal(auctionBody.winningAgentId, 'agent-eval-specialist-42')
+                          assert.ok(auctionBody.winningScorePct >= 80)
+                          assert.ok(auctionBody.bids.length >= 4)
+                          assert.ok(auctionBody.blackboardDelegationKey.startsWith('shared/auctions/'))
+
+                          // 42.3 Compose Shared Composite Tool-Skill Playbook
+                          const pbRes = await fetch(`${base}/api/coordination-hub/playbooks`, {
+                            method: 'POST',
+                            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              name: 'Potok Weryfikacji Kontraktów Suite 42',
+                              category: 'coordination',
+                              description: 'Wielokrokowy potok łączący Doktor Środowiska i publikację na Blackboardzie.',
+                              targetRole: 'Inżynier Ewaluacji i Testów Regresji',
+                              requiredToolGroups: ['environment', 'evals', 'memory'],
+                              requiredSkillSlugs: ['mcp-tool-verification', 'auto-provisioned-playbook-skill-42'],
+                              steps: [
+                                {
+                                  title: 'Audyt zależności środowiska',
+                                  toolName: 'agent_env_dependency_doctor',
+                                  skillSlug: 'mcp-tool-verification',
+                                  purpose: 'Sprawdź dostępność skilli i grup narzędzi',
+                                  blackboardOutputKey: 'shared/suite42/env-doctor-ok',
+                                },
+                                {
+                                  title: 'Zapis potwierdzonego raportu na tablicy Blackboard',
+                                  toolName: 'agent_blackboard_upsert',
+                                  skillSlug: 'auto-provisioned-playbook-skill-42',
+                                  purpose: 'Opublikuj wynik ze statusem verified',
+                                  blackboardOutputKey: 'shared/suite42/final-verified',
+                                },
+                              ],
+                            }),
+                          })
+                          assert.equal(pbRes.status, 201)
+                          const pbBody = (await pbRes.json()) as {
+                            playbook: { slug: string; steps: Array<{ stepOrder: number }> }
+                          }
+                          assert.equal(pbBody.playbook.steps.length, 2)
+
+                          // 42.4 Acquire Semantic Lock for Agent A, then create SHA-256 Handoff Capsule to Agent B
+                          //      and verify automatic Semantic Lock transfer to Agent B
+                          const lockForHandoffRes = await fetch(`${base}/api/coordination-hub/locks/acquire`, {
+                            method: 'POST',
+                            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              resourceKey: 'contract:Suite42HandoffResource',
+                              resourceKind: 'api_contract',
+                              holderAgentId: 'agent-source-42',
+                              holderRole: 'Backend Architect',
+                              intentDescription: 'Przygotowanie kontraktu przed przekazaniem kapsuły handoff',
+                              ttlMinutes: 25,
+                            }),
+                          })
+                          assert.equal(lockForHandoffRes.status, 200)
+
+                          const handoffRes = await fetch(`${base}/api/coordination-hub/handoff-capsules`, {
+                            method: 'POST',
+                            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              fromAgentId: 'agent-source-42',
+                              fromAgentRole: 'Backend Architect',
+                              toAgentId: 'agent-eval-specialist-42',
+                              toAgentRole: 'Inżynier Ewaluacji i Testów Regresji',
+                              taskTitle: 'Przekazanie kontraktu Suite42HandoffResource do testów E2E',
+                              executiveSummary: 'Zdefiniowano schematy Zod i punkty końcowe REST.',
+                              nextStepChecklist: ['Uruchom testy regresji', 'Potwierdź wynik na Blackboardzie'],
+                              transferSemanticLocks: true,
+                            }),
+                          })
+                          assert.equal(handoffRes.status, 201)
+                          const handoffBody = (await handoffRes.json()) as {
+                            capsule: {
+                              id: string
+                              capsuleSha256: string
+                              transferredSemanticLocks: string[]
+                            }
+                          }
+                          assert.equal(handoffBody.capsule.capsuleSha256.length, 64)
+                          assert.ok(
+                            handoffBody.capsule.transferredSemanticLocks.includes('contract:Suite42HandoffResource'),
+                            'Active semantic lock held by fromAgentId must be automatically transferred to toAgentId',
+                          )
+
+                          // Verify lock holder is now agent-eval-specialist-42
+                          const hubAfterHandoffRes = await fetch(`${base}/api/coordination-hub`, {
+                            headers: adminHeaders,
+                          })
+                          const hubAfterHandoff = (await hubAfterHandoffRes.json()) as {
+                            semanticLocks: Array<{ resourceKey: string; holderAgentId: string; status: string }>
+                          }
+                          const transferredLock = hubAfterHandoff.semanticLocks.find(
+                            (l) => l.resourceKey === 'contract:Suite42HandoffResource' && l.status === 'active',
+                          )
+                          assert.ok(transferredLock)
+                          assert.equal(transferredLock.holderAgentId, 'agent-eval-specialist-42')
+
+                          // 42.5 Run Environment Dependency Doctor with autoProvisionMissing=true
+                          //      and verify missing skills are synthesized into SkillStore + MCP tool invocation
+                          const doctorRes = await fetch(`${base}/api/coordination-hub/env-doctor`, {
+                            method: 'POST',
+                            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ autoProvisionMissing: true }),
+                          })
+                          assert.equal(doctorRes.status, 200)
+                          const doctorBody = (await doctorRes.json()) as {
+                            healthScorePct: number
+                            provisionedSkillSlugs: string[]
+                          }
+                          assert.ok(
+                            doctorBody.provisionedSkillSlugs.includes('auto-provisioned-playbook-skill-42'),
+                            'Doctor must auto-provision missing skill referenced by newly composed playbook',
+                          )
+                          const provisionedSkill = await stores.skills.read('auto-provisioned-playbook-skill-42')
+                          assert.ok(provisionedSkill, 'Auto-provisioned skill must exist in SkillStore on disk')
+
+                          // Also verify MCP tool agent_env_dependency_doctor via /api/tools/invoke
+                          const mcpDocRes = await fetch(`${base}/api/tools/invoke`, {
+                            method: 'POST',
+                            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              tool: 'agent_env_dependency_doctor',
+                              args: { autoProvisionMissing: false },
+                            }),
+                          })
+                          assert.equal(mcpDocRes.status, 200)
+                          const mcpDocBody = (await mcpDocRes.json()) as { isError: boolean; output: string }
+                          assert.equal(mcpDocBody.isError, false)
+                          assert.ok(mcpDocBody.output.includes('healthScorePct'))
+
+                          // =========================================================================
+                          // SUITE 43: MCP UNIVERSAL REGISTRY (VERSIONING, DAG DEPENDENCY TRACKING,
+                          //           USAGE-BASED RANKING), SWARM HELP QUEUE & SYNC CHECKPOINTS
+                          // =========================================================================
+                          {
+                            // 43.1 Register a new global skill v1 in MCP Universal Registry
+                            const regV1Res = await fetch(
+                              `${base}/api/coordination-hub/universal-registry/register`,
+                              {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  slug: 'suite43-advanced-contract-auditor',
+                                  name: 'Suite 43 Advanced Contract & Security Auditor',
+                                  category: 'security_governance',
+                                  description: 'Globalny skill audytu kontraktów z zależnościami DAG.',
+                                  instructions:
+                                    '# Suite 43 Auditor v1\n1. Sprawdź zależności.\n2. Zweryfikuj kontrakt.',
+                                  authorAgentId: 'architect-alpha',
+                                  requiresSkills: ['security-policy-hardening'],
+                                  requiredToolGroups: ['policies', 'evals', 'optimization_journal'],
+                                  pinnedMcpTools: ['mcp_universal_registry_resolve_deps'],
+                                  syncToSkillStore: true,
+                                }),
+                              },
+                            )
+                            assert.equal(regV1Res.status, 201)
+                            const regV1Body = (await regV1Res.json()) as {
+                              entry: {
+                                slug: string
+                                semver: string
+                                latestVersionNumber: number
+                                latestVersionId: string
+                                versions: Array<{ versionId: string; semver: string }>
+                              }
+                            }
+                            assert.equal(regV1Body.entry.slug, 'suite43-advanced-contract-auditor')
+                            assert.equal(regV1Body.entry.latestVersionNumber, 1)
+                            assert.equal(regV1Body.entry.latestVersionId, 'v1')
+                            assert.equal(regV1Body.entry.semver, '1.0.0')
+
+                            // Update the same skill to verify automatic versioning (v1 -> v2, 1.0.0 -> 1.1.0)
+                            const regV2Res = await fetch(
+                              `${base}/api/coordination-hub/universal-registry/register`,
+                              {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  slug: 'suite43-advanced-contract-auditor',
+                                  name: 'Suite 43 Advanced Contract & Security Auditor',
+                                  category: 'security_governance',
+                                  description: 'Globalny skill audytu kontraktów z zależnościami DAG (v2).',
+                                  instructions:
+                                    '# Suite 43 Auditor v2\n1. Sprawdź pełny graf DAG.\n2. Zweryfikuj kontrakt i zapisz na Blackboardzie.',
+                                  authorAgentId: 'auditor-gamma',
+                                  changelog: 'Dodano automatyczną publikację dowodu na Blackboardzie',
+                                  requiresSkills: ['security-policy-hardening'],
+                                }),
+                              },
+                            )
+                            assert.equal(regV2Res.status, 201)
+                            const regV2Body = (await regV2Res.json()) as {
+                              entry: {
+                                latestVersionNumber: number
+                                latestVersionId: string
+                                semver: string
+                                versions: Array<{ versionId: string; semver: string }>
+                              }
+                            }
+                            assert.equal(regV2Body.entry.latestVersionNumber, 2)
+                            assert.equal(regV2Body.entry.latestVersionId, 'v2')
+                            assert.equal(regV2Body.entry.semver, '1.1.0')
+                            assert.equal(regV2Body.entry.versions.length, 2)
+
+                            // 43.2 Resolve transitive DAG dependency chain:
+                            // suite43-advanced-contract-auditor -> security-policy-hardening -> mcp-tool-verification -> multi-agent-orchestration
+                            const depRes = await fetch(
+                              `${base}/api/coordination-hub/universal-registry/resolve-deps`,
+                              {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  slug: 'suite43-advanced-contract-auditor',
+                                  autoInstallToSkillStore: true,
+                                }),
+                              },
+                            )
+                            assert.equal(depRes.status, 200)
+                            const depBody = (await depRes.json()) as {
+                              rootSlug: string
+                              hasCycle: boolean
+                              installOrder: string[]
+                              combinedToolGroups: string[]
+                            }
+                            assert.equal(depBody.rootSlug, 'suite43-advanced-contract-auditor')
+                            assert.equal(depBody.hasCycle, false)
+                            assert.deepEqual(depBody.installOrder, [
+                              'multi-agent-orchestration',
+                              'mcp-tool-verification',
+                              'security-policy-hardening',
+                              'suite43-advanced-contract-auditor',
+                            ])
+
+                            // 43.3 Record usage telemetry and verify usage-based ranking
+                            const usageRes = await fetch(
+                              `${base}/api/coordination-hub/universal-registry/record-usage`,
+                              {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  slug: 'suite43-advanced-contract-auditor',
+                                  succeeded: true,
+                                  latencyMs: 210,
+                                  tokensSaved: 3400,
+                                  agentId: 'agent-eval-specialist-42',
+                                }),
+                              },
+                            )
+                            assert.equal(usageRes.status, 200)
+                            const usageBody = (await usageRes.json()) as {
+                              entry: { usageCount: number; successCount: number; effectivenessRankScore: number }
+                            }
+                            assert.equal(usageBody.entry.usageCount, 2)
+                            assert.equal(usageBody.entry.successCount, 2)
+                            assert.ok(usageBody.entry.effectivenessRankScore >= 75)
+
+                            // 43.4 Create and resolve a Cross-Agent Swarm Help Request
+                            const helpCreateRes = await fetch(`${base}/api/coordination-hub/swarm-help`, {
+                              method: 'POST',
+                              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                requesterAgentId: 'coder-beta',
+                                requesterRole: 'Full-Stack Implementation Agent',
+                                title: 'Weryfikacja drzewa DAG dla suite43-advanced-contract-auditor',
+                                category: 'security_verification',
+                                urgency: 'critical',
+                                problemDescription: 'Potwierdź brak cykli w grafie zależności przed wdrożeniem.',
+                                requiredSkills: ['mcp-tool-verification'],
+                                requiredToolGroups: ['evals', 'traces'],
+                              }),
+                            })
+                            assert.equal(helpCreateRes.status, 201)
+                            const helpCreateBody = (await helpCreateRes.json()) as {
+                              helpRequest: {
+                                id: string
+                                matchedHelperAgentId: string | null
+                                matchScorePct: number
+                                status: string
+                              }
+                            }
+                            assert.ok(helpCreateBody.helpRequest.matchedHelperAgentId)
+                            assert.ok(helpCreateBody.helpRequest.matchScorePct >= 65)
+                            assert.equal(helpCreateBody.helpRequest.status, 'open')
+
+                            const helpResolveRes = await fetch(
+                              `${base}/api/coordination-hub/swarm-help/${helpCreateBody.helpRequest.id}/resolve`,
+                              {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  resolvedByAgentId: helpCreateBody.helpRequest.matchedHelperAgentId,
+                                  resolutionSummary:
+                                    'Zweryfikowano graf DAG: 4 węzły w porządku topologicznym, brak cykli.',
+                                }),
+                              },
+                            )
+                            assert.equal(helpResolveRes.status, 200)
+                            const helpResolveBody = (await helpResolveRes.json()) as {
+                              helpRequest: { status: string; blackboardSlotKey: string }
+                            }
+                            assert.equal(helpResolveBody.helpRequest.status, 'resolved')
+                            assert.ok(
+                              helpResolveBody.helpRequest.blackboardSlotKey.startsWith(
+                                'shared/swarm-unblocks/',
+                              ),
+                            )
+
+                            // 43.5 Broadcast Shared Environment Sync Checkpoint & verify MCP tool invocation
+                            const chkRes = await fetch(`${base}/api/coordination-hub/sync-checkpoints`, {
+                              method: 'POST',
+                              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                label: 'Suite 43 Sync Checkpoint',
+                                authorAgentId: 'architect-alpha',
+                              }),
+                            })
+                            assert.equal(chkRes.status, 201)
+                            const chkBody = (await chkRes.json()) as {
+                              checkpoint: {
+                                checkpointSha256: string
+                                pinnedSkillVersions: Array<{ slug: string; semver: string }>
+                              }
+                            }
+                            assert.equal(chkBody.checkpoint.checkpointSha256.length, 64)
+                            assert.ok(
+                              chkBody.checkpoint.pinnedSkillVersions.some(
+                                (p) =>
+                                  p.slug === 'suite43-advanced-contract-auditor' && p.semver === '1.1.0',
+                              ),
+                            )
+
+                            const mcpUregRes = await fetch(`${base}/api/tools/invoke`, {
+                              method: 'POST',
+                              headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                tool: 'mcp_universal_registry_query',
+                                args: { category: 'security_governance' },
+                              }),
+                            })
+                            assert.equal(mcpUregRes.status, 200)
+                            const mcpUregBody = (await mcpUregRes.json()) as {
+                              isError: boolean
+                              output: string
+                            }
+                            assert.equal(mcpUregBody.isError, false)
+                            assert.ok(
+                              mcpUregBody.output.includes('suite43-advanced-contract-auditor'),
+                            )
+
+                            // ============================================================================
+                            // SUITE 44: MCP Universal Registry Cross-Agent "Browse & Pull", Peer-Verify & Shared Team Environment Packs
+                            // ============================================================================
+                            {
+                              // 44.1 Peer-verify skill and promote to Gold Standard
+                              const verifyRes = await fetch(
+                                `${base}/api/coordination-hub/universal-registry/verify`,
+                                {
+                                  method: 'POST',
+                                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    slug: 'suite43-advanced-contract-auditor',
+                                    verifierAgentId: 'auditor-gamma',
+                                    status: 'gold_standard',
+                                    verificationNote: 'Verified DAG dependencies and policy gate assertions.',
+                                  }),
+                                },
+                              )
+                              assert.equal(verifyRes.status, 200)
+                              const verifyBody = (await verifyRes.json()) as {
+                                entry: {
+                                  slug: string
+                                  verificationStatus: string
+                                  verifiedByAgents: string[]
+                                  effectivenessRankScore: number
+                                }
+                              }
+                              assert.equal(verifyBody.entry.verificationStatus, 'gold_standard')
+                              assert.ok(verifyBody.entry.verifiedByAgents.includes('auditor-gamma'))
+
+                              // 44.2 Cross-agent Browse & Pull: pull skill + transitive DAG dependencies into coder-beta
+                              const pullRes = await fetch(
+                                `${base}/api/coordination-hub/universal-registry/pull`,
+                                {
+                                  method: 'POST',
+                                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    slug: 'suite43-advanced-contract-auditor',
+                                    targetAgentId: 'coder-beta',
+                                    includeTransitiveDeps: true,
+                                  }),
+                                },
+                              )
+                              assert.equal(pullRes.status, 201)
+                              const pullBody = (await pullRes.json()) as {
+                                receipt: {
+                                  id: string
+                                  receiptSha256: string
+                                  skillSlug: string
+                                  targetAgentId: string
+                                  resolvedDependencySlugs: string[]
+                                  mountedToolGroups: string[]
+                                }
+                                entry: {
+                                  pullCount: number
+                                  pulledByAgents: string[]
+                                }
+                                agentPresence: {
+                                  agentId: string
+                                  mountedSkillSlugs: string[]
+                                  mountedToolGroups: string[]
+                                }
+                              }
+                              assert.equal(pullBody.receipt.receiptSha256.length, 64)
+                              assert.equal(pullBody.receipt.targetAgentId, 'coder-beta')
+                              assert.deepEqual(pullBody.receipt.resolvedDependencySlugs, [
+                                'multi-agent-orchestration',
+                                'mcp-tool-verification',
+                                'security-policy-hardening',
+                                'suite43-advanced-contract-auditor',
+                              ])
+                              assert.ok(pullBody.entry.pulledByAgents.includes('coder-beta'))
+                              assert.ok(
+                                pullBody.agentPresence.mountedSkillSlugs.includes(
+                                  'suite43-advanced-contract-auditor',
+                                ),
+                              )
+                              assert.ok(
+                                pullBody.agentPresence.mountedSkillSlugs.includes(
+                                  'security-policy-hardening',
+                                ),
+                              )
+
+                              // 44.3 Assemble a Shared Team Environment Pack and mount across team agents
+                              const packAssembleRes = await fetch(
+                                `${base}/api/coordination-hub/env-packs/assemble`,
+                                {
+                                  method: 'POST',
+                                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    title: 'Suite 44 Enterprise Squad Environment Pack',
+                                    description:
+                                      'Shared team environment pack with transitive DAG skills and MCP gateway config.',
+                                    rootSkillSlugs: ['suite43-advanced-contract-auditor'],
+                                    targetAgentIds: ['coder-beta', 'auditor-gamma'],
+                                    mcpProfileId: 'gateway',
+                                    createdByAgent: 'architect-alpha',
+                                  }),
+                                },
+                              )
+                              assert.equal(packAssembleRes.status, 201)
+                              const packAssembleBody = (await packAssembleRes.json()) as {
+                                pack: {
+                                  slug: string
+                                  packSha256: string
+                                  resolvedTransitiveSkillSlugs: string[]
+                                  mountedByAgents: string[]
+                                  cursorMcpJson: string
+                                }
+                              }
+                              assert.equal(packAssembleBody.pack.packSha256.length, 64)
+                              assert.ok(
+                                packAssembleBody.pack.resolvedTransitiveSkillSlugs.includes(
+                                  'multi-agent-orchestration',
+                                ),
+                              )
+                              assert.ok(
+                                packAssembleBody.pack.resolvedTransitiveSkillSlugs.includes(
+                                  'suite43-advanced-contract-auditor',
+                                ),
+                              )
+                              assert.ok(packAssembleBody.pack.cursorMcpJson.includes('mcpServers'))
+
+                              // 44.4 Invoke MCP tool mcp_universal_registry_pull via /api/tools/invoke
+                              const mcpPullRes = await fetch(`${base}/api/tools/invoke`, {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  tool: 'mcp_universal_registry_pull',
+                                  args: {
+                                    slug: 'suite43-advanced-contract-auditor',
+                                    targetAgentId: 'auditor-gamma',
+                                    includeTransitiveDeps: true,
+                                  },
+                                }),
+                              })
+                              assert.equal(mcpPullRes.status, 200)
+                              const mcpPullBody = (await mcpPullRes.json()) as {
+                                isError: boolean
+                                output: string
+                              }
+                              assert.equal(mcpPullBody.isError, false)
+                              assert.ok(mcpPullBody.output.includes('receiptSha256'))
+
+                              // 45. Suite 45: Project Orchestrator Peer Review Module, Dojo Conflict Detector & Swarm Toolbelt Federation
+                              const prProjRes = await fetch(`${base}/api/orchestrator/projects`, {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  name: 'Suite 45 Peer Review & Dojo Conflict Gate Project',
+                                  goal: 'Verify mandatory peer sign-off and Dojo conflict blocking before execution',
+                                  requirePeerReviewSignOff: true,
+                                  workstreams: [
+                                    {
+                                      agentId: 'agent-backend',
+                                      agentName: 'Backend API Core',
+                                      role: 'Backend Architect',
+                                      goal: 'Maintain server.ts and core routes',
+                                      ownedPaths: ['server.ts'],
+                                    },
+                                    {
+                                      agentId: 'agent-frontend',
+                                      agentName: 'Frontend Views',
+                                      role: 'UI Engineer',
+                                      goal: 'Build operator views',
+                                      ownedPaths: ['src/views/**'],
+                                    },
+                                  ],
+                                }),
+                              })
+                              assert.equal(prProjRes.status, 201)
+                              const prProjBody = (await prProjRes.json()) as {
+                                project: {
+                                  id: string
+                                  requirePeerReviewSignOff: boolean
+                                  workstreams: Array<{ id: string; agentId: string; ownedPaths: string[] }>
+                                }
+                              }
+                              assert.equal(prProjBody.project.requirePeerReviewSignOff, true)
+                              const frontendWs = prProjBody.project.workstreams.find(
+                                (w) => w.agentId === 'agent-frontend',
+                              )
+                              assert.ok(frontendWs)
+
+                              // 45.1 Submit a task plan for agent-frontend that collides with agent-backend's server.ts path lease
+                              const submitPlanRes = await fetch(
+                                `${base}/api/orchestrator/projects/${prProjBody.project.id}/peer-reviews`,
+                                {
+                                  method: 'POST',
+                                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    workstreamId: frontendWs.id,
+                                    authorAgentId: 'agent-frontend',
+                                    planTitle: 'Frontend Peer Review Plan with Path Collision',
+                                    planSummary: 'Update UI views and inspect backend route',
+                                    requiredApprovalsCount: 1,
+                                    targetPaths: ['server.ts', 'src/views/ProjectOrchestratorView.tsx'],
+                                    requiredToolGroups: ['files', 'orchestrator'],
+                                    proposedSteps: [
+                                      {
+                                        stepNumber: 1,
+                                        action: 'Patch REST endpoint in server.ts directly',
+                                        toolName: 'fs_edit',
+                                        targetPath: 'server.ts',
+                                        expectedOutcome: 'Route compiles cleanly',
+                                      },
+                                      {
+                                        stepNumber: 2,
+                                        action: 'Render peer review panel in ProjectOrchestratorView.tsx',
+                                        toolName: 'fs_edit',
+                                        targetPath: 'src/views/ProjectOrchestratorView.tsx',
+                                        expectedOutcome: 'Component renders peer review status',
+                                      },
+                                    ],
+                                  }),
+                                },
+                              )
+                              assert.equal(submitPlanRes.status, 201)
+                              const submitPlanBody = (await submitPlanRes.json()) as {
+                                review: {
+                                  id: string
+                                  status: string
+                                  conflictSeverity: string
+                                  logicQualityScorePct: number
+                                  detectedConflicts: Array<{ kind: string; severity: string }>
+                                }
+                              }
+                              assert.equal(submitPlanBody.review.status, 'pending_review')
+                              assert.equal(submitPlanBody.review.conflictSeverity, 'blocking')
+                              assert.ok(
+                                submitPlanBody.review.detectedConflicts.some(
+                                  (c) => c.kind === 'path_lease_collision' && c.severity === 'blocking',
+                                ),
+                              )
+
+                              // 45.2 Attempt to launch Dojo before peer sign-off -> must fail with 409 PEER_REVIEW_SIGNOFF_REQUIRED
+                              const blockedLaunchRes = await fetch(
+                                `${base}/api/orchestrator/projects/${prProjBody.project.id}/workstreams/${frontendWs.id}/launch-dojo`,
+                                {
+                                  method: 'POST',
+                                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({}),
+                                },
+                              )
+                              assert.equal(blockedLaunchRes.status, 409)
+                              const blockedLaunchBody = (await blockedLaunchRes.json()) as {
+                                code: string
+                                reason: string
+                              }
+                              assert.equal(blockedLaunchBody.code, 'PEER_REVIEW_SIGNOFF_REQUIRED')
+
+                              // 45.3 Attempt self-sign-off by author agent-frontend -> must fail with 400 SELF_SIGNOFF_FORBIDDEN
+                              const selfSignOffRes = await fetch(
+                                `${base}/api/orchestrator/projects/${prProjBody.project.id}/peer-reviews/${submitPlanBody.review.id}/sign-off`,
+                                {
+                                  method: 'POST',
+                                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    reviewerAgentId: 'agent-frontend',
+                                    decision: 'approved',
+                                    comments: 'Attempting self approval',
+                                  }),
+                                },
+                              )
+                              assert.equal(selfSignOffRes.status, 400)
+                              const selfSignOffBody = (await selfSignOffRes.json()) as { error: string }
+                              assert.ok(selfSignOffBody.error.includes('SELF_SIGNOFF_FORBIDDEN'))
+
+                              // 45.4 Peer agent-backend signs off with resolveBlockingPathConflicts: true -> plan becomes approved with SHA-256 receipt
+                              const peerSignOffRes = await fetch(
+                                `${base}/api/orchestrator/projects/${prProjBody.project.id}/peer-reviews/${submitPlanBody.review.id}/sign-off`,
+                                {
+                                  method: 'POST',
+                                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    reviewerAgentId: 'agent-backend',
+                                    reviewerRole: 'Backend Architect',
+                                    decision: 'approved',
+                                    comments: 'Approved after auto-partitioning colliding server.ts path lease.',
+                                    resolveBlockingPathConflicts: true,
+                                  }),
+                                },
+                              )
+                              assert.equal(peerSignOffRes.status, 200)
+                              const peerSignOffBody = (await peerSignOffRes.json()) as {
+                                review: {
+                                  id: string
+                                  status: string
+                                  conflictSeverity: string
+                                  approvalReceiptSha256?: string
+                                  signOffs: Array<{ reviewerAgentId: string; signatureSha256: string }>
+                                }
+                              }
+                              assert.equal(peerSignOffBody.review.status, 'approved')
+                              assert.equal(peerSignOffBody.review.approvalReceiptSha256?.length, 64)
+                              assert.equal(peerSignOffBody.review.signOffs.length, 1)
+                              assert.equal(peerSignOffBody.review.signOffs[0].reviewerAgentId, 'agent-backend')
+
+                              // 45.5 Test Swarm Toolbelt Federation REST endpoint and MCP tool orchestrator_list_task_plans
+                              const federateRes = await fetch(`${base}/api/coordination-hub/federate-toolbelt`, {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  initiatorAgentId: 'architect-alpha',
+                                  onlyGoldStandard: false,
+                                }),
+                              })
+                              assert.equal(federateRes.status, 201)
+                              const federateBody = (await federateRes.json()) as {
+                                receipt: {
+                                  federationSha256: string
+                                  federatedAgentIds: string[]
+                                  unifiedSkillSlugs: string[]
+                                }
+                              }
+                              assert.equal(federateBody.receipt.federationSha256.length, 64)
+                              assert.ok(federateBody.receipt.federatedAgentIds.length >= 1)
+
+                              const mcpListPlansRes = await fetch(`${base}/api/tools/invoke`, {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  tool: 'orchestrator_list_task_plans',
+                                  args: { projectId: prProjBody.project.id },
+                                }),
+                              })
+                              assert.equal(mcpListPlansRes.status, 200)
+                              const mcpListPlansBody = (await mcpListPlansRes.json()) as {
+                                isError: boolean
+                                output: string
+                              }
+                              assert.equal(mcpListPlansBody.isError, false)
+                              assert.ok(mcpListPlansBody.output.includes(submitPlanBody.review.id))
+
+                              // 46. Suite 46: Dojo Skill Suggestion Engine (Analyzing Task Description & Suggesting Unutilized Universal Registry MCP Tools)
+                              const skillSugRes = await fetch(`${base}/api/dojo/skill-suggestions`, {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  taskDescription:
+                                    'Zweryfikuj kontrakty API, wykryj dryf schematu JSON, zabezpiecz operację transakcją SHA-256 i przeskanuj wejście pod kątem indirect prompt injection.',
+                                  agentId: 'dojo-runner',
+                                  currentAllowedToolGroups: ['environment', 'files'],
+                                  alreadyUtilizedTools: ['env_overview', 'fs_read'],
+                                  limit: 6,
+                                }),
+                              })
+                              assert.equal(skillSugRes.status, 200)
+                              const skillSugBody = (await skillSugRes.json()) as {
+                                analysisId: string
+                                analysisSha256: string
+                                detectedTaskDomains: string[]
+                                alreadyUtilizedMcpTools: string[]
+                                suggestedMcpTools: Array<{
+                                  toolName: string
+                                  toolGroup: string
+                                  sourceSkillSlug: string
+                                  relevanceScorePct: number
+                                  estimatedSuccessRateLiftPct: number
+                                }>
+                                suggestedSkills: Array<{
+                                  skillSlug: string
+                                  relevanceScorePct: number
+                                  unutilizedMcpTools: string[]
+                                }>
+                                recommendedDojoPatch: {
+                                  recommendedPrimarySkillSlug: string | null
+                                  mergedAllowedToolGroups: string[]
+                                  combinedSuccessRateLiftPct: number
+                                  promptAugmentationDirective: string
+                                }
+                              }
+                              assert.equal(skillSugBody.analysisSha256.length, 64)
+                              assert.ok(skillSugBody.suggestedMcpTools.length >= 2)
+                              assert.ok(skillSugBody.suggestedSkills.length >= 1)
+                              // Ensure already utilized tools (env_overview, fs_read) are NOT suggested
+                              assert.ok(
+                                !skillSugBody.suggestedMcpTools.some(
+                                  (t) => t.toolName === 'env_overview' || t.toolName === 'fs_read',
+                                ),
+                              )
+                              assert.ok(skillSugBody.recommendedDojoPatch.combinedSuccessRateLiftPct >= 5)
+                              assert.ok(
+                                skillSugBody.recommendedDojoPatch.promptAugmentationDirective.includes(
+                                  'DOJO SKILL SUGGESTION ENGINE',
+                                ),
+                              )
+
+                              // 46.1 Apply suggested Universal Registry skill & unutilized MCP tools to the Dojo task
+                              const applySugRes = await fetch(`${base}/api/dojo/skill-suggestions/apply`, {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  taskDescription:
+                                    'Przeprowadź bezpieczne rozmyte łatanie kodu TypeScript i zweryfikuj kontrakty API.',
+                                  targetAgentId: 'dojo-runner',
+                                  currentAllowedToolGroups: ['environment', 'files'],
+                                  injectDirectiveIntoPrompt: true,
+                                }),
+                              })
+                              assert.equal(applySugRes.status, 201)
+                              const applySugBody = (await applySugRes.json()) as {
+                                receipt: {
+                                  id: string
+                                  receiptSha256: string
+                                  adoptedSkillSlug: string | null
+                                  adoptedMcpTools: string[]
+                                  mergedAllowedToolGroups: string[]
+                                  estimatedSuccessRateLiftPct: number
+                                  augmentedPrompt: string
+                                }
+                              }
+                              assert.equal(applySugBody.receipt.receiptSha256.length, 64)
+                              assert.ok(applySugBody.receipt.adoptedSkillSlug)
+                              assert.ok(applySugBody.receipt.adoptedMcpTools.length >= 1)
+                              assert.ok(
+                                applySugBody.receipt.augmentedPrompt.includes('DOJO SKILL SUGGESTION ENGINE'),
+                              )
+
+                              // 46.2 Invoke MCP tool dojo_skill_suggestion_analyze via /api/tools/invoke
+                              const mcpSugRes = await fetch(`${base}/api/tools/invoke`, {
+                                method: 'POST',
+                                headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  tool: 'dojo_skill_suggestion_analyze',
+                                  args: {
+                                    taskDescription:
+                                      'Zsynchronizuj blokady semantyczne i przekaż kapsułę handoff SHA-256 w projekcie wieloagentowym.',
+                                    alreadyUtilizedTools: ['memory_get'],
+                                  },
+                                }),
+                              })
+                              assert.equal(mcpSugRes.status, 200)
+                              const mcpSugBody = (await mcpSugRes.json()) as {
+                                isError: boolean
+                                output: string
+                              }
+                              assert.equal(mcpSugBody.isError, false)
+                              assert.ok(mcpSugBody.output.includes('suggestedMcpTools'))
+
+                              // =========================================================================
+                              // 47. Cross-Tab BroadcastChannel & Multi-Instance Agent State Sync Service E2E
+                              // =========================================================================
+                              {
+                                // 47.0 Verify initial Agent State Sync status report
+                                const initSyncRes = await fetch(`${base}/api/state-sync/status`, {
+                                  headers: adminHeaders,
+                                })
+                                assert.equal(initSyncRes.status, 200)
+                                const initSyncBody = (await initSyncRes.json()) as {
+                                  channelName: string
+                                  monotonicRevision: number
+                                  stateVectorSha256: string
+                                  activeSessionSubscriptions: Array<{
+                                    sessionId: string
+                                    agentId: string
+                                    tabInstanceId: string
+                                    lastSyncedRevision: number
+                                    appliedSkillSlugs: string[]
+                                  }>
+                                }
+                                assert.equal(initSyncBody.channelName, 'mcp_aio_agent_state_sync_v1')
+                                assert.ok(initSyncBody.monotonicRevision >= 3)
+                                assert.equal(initSyncBody.stateVectorSha256.length, 64)
+                                assert.ok(initSyncBody.activeSessionSubscriptions.length >= 3)
+                                const revBefore = initSyncBody.monotonicRevision
+
+                                // 47.1 Verify real BroadcastChannel API cross-tab/cross-instance instant message delivery
+                                const bcTab1 = new BroadcastChannel('mcp_aio_agent_state_sync_v1')
+                                const bcTab2 = new BroadcastChannel('mcp_aio_agent_state_sync_v1')
+                                try {
+                                  const receivedInTab2Promise = new Promise<{
+                                    domain: string
+                                    entityKey: string
+                                    originTabId: string
+                                    monotonicRevision: number
+                                  }>((resolveMsg, rejectMsg) => {
+                                    const timer = setTimeout(
+                                      () => rejectMsg(new Error('BroadcastChannel cross-tab message timed out')),
+                                      3000,
+                                    )
+                                    bcTab2.onmessage = (ev: MessageEvent) => {
+                                      clearTimeout(timer)
+                                      resolveMsg(
+                                        ev.data as {
+                                          domain: string
+                                          entityKey: string
+                                          originTabId: string
+                                          monotonicRevision: number
+                                        },
+                                      )
+                                    }
+                                  })
+
+                                  // Operator modifies a policy in Tab 1 (X-MCP-Tab-Id: tab_operator_window_1)
+                                  const policyUpdateRes = await fetch(`${base}/api/policies/pol_fs_write`, {
+                                    method: 'PUT',
+                                    headers: {
+                                      ...adminHeaders,
+                                      'Content-Type': 'application/json',
+                                      'X-MCP-Tab-Id': 'tab_operator_window_1',
+                                    },
+                                    body: JSON.stringify({
+                                      toolPattern: 'fs_write|fs_edit',
+                                      riskLevel: 'high',
+                                      action: 'require_approval',
+                                      description: 'Strict cross-tab synced write policy gate.',
+                                      matchCondition: 'workspace_write',
+                                    }),
+                                  })
+                                  assert.equal(policyUpdateRes.status, 200)
+                                  const policyUpdateBody = (await policyUpdateRes.json()) as {
+                                    rule: { id: string; action: string }
+                                    stateSyncEvent: {
+                                      id: string
+                                      monotonicRevision: number
+                                      domain: string
+                                      entityKey: string
+                                      originTabId: string
+                                      stateVectorSha256: string
+                                      propagatedCount: number
+                                    } | null
+                                  }
+                                  assert.ok(policyUpdateBody.stateSyncEvent)
+                                  assert.equal(policyUpdateBody.stateSyncEvent.domain, 'policy')
+                                  assert.equal(policyUpdateBody.stateSyncEvent.entityKey, 'pol_fs_write')
+                                  assert.equal(policyUpdateBody.stateSyncEvent.originTabId, 'tab_operator_window_1')
+                                  assert.ok(policyUpdateBody.stateSyncEvent.monotonicRevision > revBefore)
+
+                                  // Emit the stateSyncEvent on Tab 1's BroadcastChannel and verify Tab 2 receives it immediately
+                                  bcTab1.postMessage(policyUpdateBody.stateSyncEvent)
+                                  const receivedInTab2 = await receivedInTab2Promise
+                                  assert.equal(receivedInTab2.domain, 'policy')
+                                  assert.equal(receivedInTab2.entityKey, 'pol_fs_write')
+                                  assert.equal(receivedInTab2.originTabId, 'tab_operator_window_1')
+                                  assert.equal(
+                                    receivedInTab2.monotonicRevision,
+                                    policyUpdateBody.stateSyncEvent.monotonicRevision,
+                                  )
+                                } finally {
+                                  bcTab1.close()
+                                  bcTab2.close()
+                                }
+
+                                // 47.2 Operator adds a skill in Window 2 (X-MCP-Tab-Id: tab_operator_window_2) -> verify all active agent sessions receive the skill immediately
+                                const skillAddRes = await fetch(`${base}/api/skills`, {
+                                  method: 'POST',
+                                  headers: {
+                                    ...adminHeaders,
+                                    'Content-Type': 'application/json',
+                                    'X-MCP-Tab-Id': 'tab_operator_window_2',
+                                  },
+                                  body: JSON.stringify({
+                                    name: 'cross-tab-broadcast-guard',
+                                    description: 'Instant cross-tab synchronized skill via BroadcastChannel.',
+                                    instructions: '# Cross-Tab Broadcast Guard\nAlways verify state vector before mutation.',
+                                    overwrite: true,
+                                  }),
+                                })
+                                assert.equal(skillAddRes.status, 201)
+                                const skillAddBody = (await skillAddRes.json()) as {
+                                  record: { slug: string }
+                                  stateSyncEvent: {
+                                    id: string
+                                    monotonicRevision: number
+                                    domain: string
+                                    entityKey: string
+                                    originTabId: string
+                                    propagatedAgentSessionIds: string[]
+                                  } | null
+                                }
+                                assert.ok(skillAddBody.stateSyncEvent)
+                                assert.equal(skillAddBody.stateSyncEvent.domain, 'skill')
+                                assert.equal(skillAddBody.stateSyncEvent.entityKey, 'cross-tab-broadcast-guard')
+                                assert.equal(skillAddBody.stateSyncEvent.originTabId, 'tab_operator_window_2')
+                                assert.ok(skillAddBody.stateSyncEvent.propagatedAgentSessionIds.length >= 3)
+
+                                // 47.3 Reconcile a newly opened Tab 3 session and verify deltaEvents & mounted skills include 'cross-tab-broadcast-guard'
+                                const reconcileRes = await fetch(`${base}/api/state-sync/sessions/sync`, {
+                                  method: 'POST',
+                                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    sessionId: 'ses_dojo_tab_3',
+                                    agentId: 'dojo-live-runner-3',
+                                    agentRole: 'Sesja Dojo w Karcie #3',
+                                    tabInstanceId: 'tab_operator_window_3',
+                                    sinceRevision: revBefore,
+                                  }),
+                                })
+                                assert.equal(reconcileRes.status, 200)
+                                const reconcileBody = (await reconcileRes.json()) as {
+                                  subscription: {
+                                    sessionId: string
+                                    tabInstanceId: string
+                                    status: string
+                                    lastSyncedRevision: number
+                                    appliedSkillSlugs: string[]
+                                  }
+                                  deltaEvents: Array<{ domain: string; entityKey: string }>
+                                  missedRevisionsCount: number
+                                }
+                                assert.equal(reconcileBody.subscription.status, 'synced')
+                                assert.ok(
+                                  reconcileBody.subscription.appliedSkillSlugs.includes('cross-tab-broadcast-guard'),
+                                )
+                                assert.ok(reconcileBody.deltaEvents.length >= 2)
+                                assert.ok(reconcileBody.missedRevisionsCount >= 2)
+
+                                // 47.4 Invoke MCP tools agent_state_sync_broadcast & agent_state_sync_status via /api/tools/invoke
+                                const mcpBroadcastRes = await fetch(`${base}/api/tools/invoke`, {
+                                  method: 'POST',
+                                  headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    tool: 'agent_state_sync_broadcast',
+                                    args: {
+                                      domain: 'shared_memory',
+                                      action: 'shared_memory_contract_synced',
+                                      entityKey: 'shared/state-sync/broadcast-channel-v1',
+                                      summary: 'Synchronizacja kontraktu pamięci MCP między wszystkimi kartami i sesjami.',
+                                      originTabId: 'tab_mcp_orchestrator',
+                                    },
+                                  }),
+                                })
+                                assert.equal(mcpBroadcastRes.status, 200)
+                                const mcpBroadcastBody = (await mcpBroadcastRes.json()) as {
+                                  isError: boolean
+                                  output: string
+                                }
+                                assert.equal(mcpBroadcastBody.isError, false)
+                                assert.ok(mcpBroadcastBody.output.includes('shared/state-sync/broadcast-channel-v1'))
+
+                                // 48. Agent Persona Modeler (YAML Archetypes & Dojo System-Prompt Auto-Injection) & MCP Plugin Scaffolder (TypeScript Boilerplate Generator)
+                                {
+                                  // 48.1 List seeded YAML persona archetypes
+                                  const personasListRes = await fetch(`${base}/api/dojo/personas`, {
+                                    headers: adminHeaders,
+                                  })
+                                  assert.equal(personasListRes.status, 200)
+                                  const personasListBody = (await personasListRes.json()) as {
+                                    archetypes: Array<{
+                                      slug: string
+                                      name: string
+                                      autoInjectInDojo: boolean
+                                      compiledSystemPromptModifier: string
+                                      modifierSha256: string
+                                    }>
+                                    activeDefaultPersona: { slug: string; name: string } | null
+                                    recentInjectionReceipts: Array<{
+                                      id: string
+                                      runId: string
+                                      personaSlug: string
+                                    }>
+                                  }
+                                  assert.ok(personasListBody.archetypes.length >= 4)
+                                  assert.ok(
+                                    personasListBody.archetypes.some((p) => p.slug === 'conservative-debugger'),
+                                    'Expected Conservative Debugger YAML archetype preset',
+                                  )
+                                  assert.ok(
+                                    personasListBody.archetypes.some((p) => p.slug === 'creative-prototyper'),
+                                    'Expected Creative Prototyper YAML archetype preset',
+                                  )
+                                  assert.equal(personasListBody.activeDefaultPersona?.slug, 'conservative-debugger')
+
+                                  // 48.2 Preview & Upsert a custom YAML behavioral archetype with autoInjectInDojo: true
+                                  const customYaml = [
+                                    'archetype_name: Creative Prototyper Pro',
+                                    'slug: creative-prototyper-pro',
+                                    'category: prototyping',
+                                    'summary: Fast vertical-slice prototyper with automatic Dojo system-prompt injection.',
+                                    'role_directive: Jesteś szybkim architektem prototypów pionowych z natychmiastową weryfikacją w sandboxie.',
+                                    'tone: Kreatywny, pragmatyczny, zorientowany na działający przepływ',
+                                    'risk_tolerance: exploratory',
+                                    'verification_policy: rapid_prototype_then_verify',
+                                    'auto_inject_in_dojo: true',
+                                    'recommended_tool_groups:',
+                                    '  - environment',
+                                    '  - files',
+                                    '  - memory',
+                                    '  - sandbox',
+                                    'core_directives:',
+                                    '  - Build minimal end-to-end vertical slices first.',
+                                    '  - Validate assumptions in sandbox_vm_eval before committing.',
+                                    'forbidden_behaviors:',
+                                    '  - Never bypass PolicyGate or workspace boundary.',
+                                  ].join('\n')
+
+                                  const previewYamlRes = await fetch(`${base}/api/dojo/personas/preview-yaml`, {
+                                    method: 'POST',
+                                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ yamlTemplate: customYaml }),
+                                  })
+                                  assert.equal(previewYamlRes.status, 200)
+                                  const previewYamlBody = (await previewYamlRes.json()) as {
+                                    valid: boolean
+                                    parsedSpec: { slug: string; archetypeName: string }
+                                    compiledSystemPromptModifier: string
+                                    modifierSha256: string
+                                  }
+                                  assert.equal(previewYamlBody.valid, true)
+                                  assert.equal(previewYamlBody.parsedSpec.slug, 'creative-prototyper-pro')
+                                  assert.ok(
+                                    previewYamlBody.compiledSystemPromptModifier.includes(
+                                      '[DOJO AGENT PERSONA MODIFIER — CREATIVE PROTOTYPER PRO (creative-prototyper-pro)]',
+                                    ),
+                                  )
+
+                                  const upsertPersonaRes = await fetch(`${base}/api/dojo/personas`, {
+                                    method: 'POST',
+                                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      yamlTemplate: customYaml,
+                                      autoInjectInDojo: true,
+                                    }),
+                                  })
+                                  assert.equal(upsertPersonaRes.status, 201)
+                                  const upsertPersonaBody = (await upsertPersonaRes.json()) as {
+                                    persona: {
+                                      slug: string
+                                      name: string
+                                      autoInjectInDojo: boolean
+                                      compiledSystemPromptModifier: string
+                                    }
+                                    report: { activeDefaultPersona: { slug: string } | null }
+                                  }
+                                  assert.equal(upsertPersonaBody.persona.slug, 'creative-prototyper-pro')
+                                  assert.equal(upsertPersonaBody.persona.autoInjectInDojo, true)
+                                  assert.equal(
+                                    upsertPersonaBody.report.activeDefaultPersona?.slug,
+                                    'creative-prototyper-pro',
+                                  )
+
+                                  // 48.3 Launch a new Dojo session WITHOUT specifying personaSlug and verify automatic YAML system-prompt modifier injection!
+                                  const autoInjectedRunRes = await fetch(`${base}/api/runs`, {
+                                    method: 'POST',
+                                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      title: 'Test automatycznego wstrzyknięcia persony YAML w Dojo',
+                                      prompt: 'Zbadaj środowisko i zweryfikuj aktywny modyfikator promptu systemowego.',
+                                      allowedToolGroups: ['environment', 'memory'],
+                                      maxSteps: 2,
+                                      maxTokenBudget: 6000,
+                                    }),
+                                  })
+                                  assert.equal(autoInjectedRunRes.status, 201)
+                                  const autoInjectedRunBody = (await autoInjectedRunRes.json()) as {
+                                    created: boolean
+                                    run: {
+                                      id: string
+                                      personaSlug: string | null
+                                      personaName: string | null
+                                      injectedPersonaPrompt: string | null
+                                      steps: Array<{
+                                        kind: string
+                                        title: string
+                                        outputExcerpt?: string
+                                      }>
+                                    }
+                                  }
+                                  assert.equal(autoInjectedRunBody.created, true)
+                                  assert.equal(autoInjectedRunBody.run.personaSlug, 'creative-prototyper-pro')
+                                  assert.equal(autoInjectedRunBody.run.personaName, 'Creative Prototyper Pro')
+                                  assert.ok(
+                                    autoInjectedRunBody.run.injectedPersonaPrompt?.includes(
+                                      'DOJO AGENT PERSONA MODIFIER — CREATIVE PROTOTYPER PRO (creative-prototyper-pro)',
+                                    ),
+                                  )
+                                  assert.ok(
+                                    autoInjectedRunBody.run.steps.some(
+                                      (s) =>
+                                        s.kind === 'system' &&
+                                        s.title.includes('Agent Persona Modeler: wstrzyknięto archetyp'),
+                                    ),
+                                    'Expected Dojo run log to contain observable system step for YAML persona injection',
+                                  )
+
+                                  // 48.4 Verify MCP Plugin Scaffolder templates, TypeScript boilerplate generation, and workspace materialization
+                                  const tplListRes = await fetch(`${base}/api/mcp/plugin-scaffolder/templates`, {
+                                    headers: adminHeaders,
+                                  })
+                                  assert.equal(tplListRes.status, 200)
+                                  const tplListBody = (await tplListRes.json()) as {
+                                    templates: Array<{ id: string; title: string }>
+                                  }
+                                  assert.equal(tplListBody.templates.length, 5)
+                                  assert.ok(tplListBody.templates.some((t) => t.id === 'stdio-tool-server'))
+                                  assert.ok(tplListBody.templates.some((t) => t.id === 'workspace-security-scanner'))
+
+                                  const genScaffoldRes = await fetch(`${base}/api/mcp/plugin-scaffolder/generate`, {
+                                    method: 'POST',
+                                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      templateId: 'workspace-security-scanner',
+                                      serverName: 'team-security-audit-mcp',
+                                      packageName: '@mcp-team/security-audit-mcp',
+                                      includeResourceProvider: true,
+                                      includePromptTemplates: true,
+                                    }),
+                                  })
+                                  assert.equal(genScaffoldRes.status, 200)
+                                  const genScaffoldBody = (await genScaffoldRes.json()) as {
+                                    scaffold: {
+                                      serverName: string
+                                      packageName: string
+                                      bundleSha256: string
+                                      files: Array<{ relativePath: string; content: string }>
+                                      bridgeRegistrationDraft: {
+                                        name: string
+                                        transport: string
+                                        command: string | null
+                                        args: string[]
+                                      }
+                                    }
+                                  }
+                                  assert.equal(genScaffoldBody.scaffold.serverName, 'team-security-audit-mcp')
+                                  assert.equal(genScaffoldBody.scaffold.files.length, 5)
+                                  const indexTsFile = genScaffoldBody.scaffold.files.find(
+                                    (f) => f.relativePath === 'src/index.ts',
+                                  )
+                                  assert.ok(indexTsFile, 'Expected src/index.ts in generated scaffold')
+                                  assert.ok(indexTsFile.content.includes('@modelcontextprotocol/server'))
+
+                                  // Materialize scaffold into isolated test workspace
+                                  const matScaffoldRes = await fetch(`${base}/api/mcp/plugin-scaffolder/materialize`, {
+                                    method: 'POST',
+                                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      templateId: 'stdio-tool-server',
+                                      serverName: 'materialized-team-plugin',
+                                      packageName: '@mcp-team/materialized-team-plugin',
+                                      targetDirectory: 'mcp-plugins/materialized-team-plugin',
+                                    }),
+                                  })
+                                  assert.equal(matScaffoldRes.status, 201)
+                                  const matScaffoldBody = (await matScaffoldRes.json()) as {
+                                    scaffold: {
+                                      targetDirectory: string
+                                      materializedToWorkspace: boolean
+                                      materializedFilePaths: string[]
+                                    }
+                                  }
+                                  assert.equal(matScaffoldBody.scaffold.materializedToWorkspace, true)
+                                  assert.equal(matScaffoldBody.scaffold.materializedFilePaths.length, 5)
+                                  assert.ok(
+                                    matScaffoldBody.scaffold.materializedFilePaths.includes(
+                                      'mcp-plugins/materialized-team-plugin/src/index.ts',
+                                    ),
+                                  )
+                                  await rm(join(stores.config.workspaceDir, 'mcp-plugins'), {
+                                    recursive: true,
+                                    force: true,
+                                  })
+
+                                  // Invoke MCP tools persona_modeler_list & mcp_plugin_scaffold_generate via /api/tools/invoke
+                                  const mcpPersonaListRes = await fetch(`${base}/api/tools/invoke`, {
+                                    method: 'POST',
+                                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      tool: 'persona_modeler_list',
+                                      args: {},
+                                    }),
+                                  })
+                                  assert.equal(mcpPersonaListRes.status, 200)
+                                  const mcpPersonaListJson = (await mcpPersonaListRes.json()) as {
+                                    isError: boolean
+                                    output: string
+                                  }
+                                  assert.equal(mcpPersonaListJson.isError, false)
+                                  assert.ok(mcpPersonaListJson.output.includes('creative-prototyper-pro'))
+
+                                  const mcpScaffoldGenRes = await fetch(`${base}/api/tools/invoke`, {
+                                    method: 'POST',
+                                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      tool: 'mcp_plugin_scaffold_generate',
+                                      args: {
+                                        templateId: 'external-rest-api-wrapper',
+                                        serverName: 'external-rest-wrapper-mcp',
+                                        packageName: '@mcp-team/external-rest-wrapper-mcp',
+                                      },
+                                    }),
+                                  })
+                                  assert.equal(mcpScaffoldGenRes.status, 200)
+                                  const mcpScaffoldGenJson = (await mcpScaffoldGenRes.json()) as {
+                                    isError: boolean
+                                    output: string
+                                  }
+                                  assert.equal(mcpScaffoldGenJson.isError, false)
+                                  assert.ok(mcpScaffoldGenJson.output.includes('external-rest-wrapper-mcp'))
+
+                                   // 49–51. Export Session Report, MCP Fleet Overview, Real-Time Heartbeat Monitor & Interactive Routing Flowchart
+                                  await runFleetAndFlowchartSuites(base, adminHeaders)
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       } finally {
         await stopBackground()
         srv.closeAllConnections?.()
@@ -7502,9 +11501,1561 @@ async function runTests(): Promise<void> {
       }
     }
 
-    process.stdout.write('ALL 26 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 59 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
+  }
+}
+
+async function runFleetAndFlowchartSuites(
+  base: string,
+  adminHeaders: Record<string, string>,
+): Promise<void> {
+  // 49. Export Session Report (Dojo Execution Logs + Memory Graphs + Skill Evolution Checkpoints -> Markdown & Binary PDF 1.4) + MCP Fleet Overview
+  {
+    const exportReportRes = await fetch(`${base}/api/dojo/session-report/export`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        includeExecutionLogs: true,
+        includeMemoryGraph: true,
+        includeSkillCheckpoints: true,
+      }),
+    })
+    assert.equal(exportReportRes.status, 200)
+    const exportReportBody = (await exportReportRes.json()) as {
+      report: {
+        reportId: string
+        runId: string
+        sessionId: string
+        reportSha256: string
+        markdownFileName: string
+        pdfFileName: string
+        markdownContent: string
+        pdfBase64: string
+        pdfByteSize: number
+        pdfPageCount: number
+        executionLogs: {
+          stepsCount: number
+          toolCallsCount: number
+          steps: Array<{ stepIndex: number; kind: string }>
+        }
+        memoryGraph: {
+          sessionMemoriesCount: number
+          totalGraphNodesCount: number
+          totalGraphEdgesCount: number
+          nodes: Array<{ id: string; degree: number }>
+        }
+        skillEvolutionCheckpoints: {
+          totalCheckpointsCount: number
+          avgSuccessRateLiftPct: number
+          checkpoints: Array<{ checkpointId: string; skillSlug: string }>
+        }
+      }
+    }
+    assert.ok(exportReportBody.report.reportId.startsWith('audit_rep_'))
+    assert.equal(exportReportBody.report.reportSha256.length, 64)
+    assert.ok(exportReportBody.report.executionLogs.stepsCount > 0)
+    assert.ok(exportReportBody.report.memoryGraph.sessionMemoriesCount > 0)
+    assert.ok(exportReportBody.report.memoryGraph.totalGraphNodesCount > 0)
+    assert.ok(exportReportBody.report.skillEvolutionCheckpoints.totalCheckpointsCount > 0)
+    assert.ok(exportReportBody.report.markdownContent.includes('## 1. Cel Zadania (Task Prompt) i Rezultat Końcowy'))
+    assert.ok(exportReportBody.report.markdownContent.includes('## 2. Dziennik Wykonania Dojo'))
+    assert.ok(exportReportBody.report.markdownContent.includes('## 3. Graf Pamięci i Topologia Wiedzy'))
+    assert.ok(exportReportBody.report.markdownContent.includes('## 4. Punkty Kontrolne Ewolucji Skilli'))
+
+    const pdfBufferFromJson = Buffer.from(exportReportBody.report.pdfBase64, 'base64')
+    assert.equal(pdfBufferFromJson.length, exportReportBody.report.pdfByteSize)
+    const pdfHeaderStr = pdfBufferFromJson.subarray(0, 16).toString('latin1')
+    const pdfFooterStr = pdfBufferFromJson.subarray(pdfBufferFromJson.length - 16).toString('latin1')
+    assert.ok(pdfHeaderStr.startsWith('%PDF-1.4'))
+    assert.ok(pdfFooterStr.includes('%%EOF'))
+
+    const downloadPdfRes = await fetch(
+      `${base}/api/dojo/session-report/download/${encodeURIComponent(exportReportBody.report.runId)}?format=pdf`,
+      { headers: adminHeaders },
+    )
+    assert.equal(downloadPdfRes.status, 200)
+    assert.ok(downloadPdfRes.headers.get('content-type')?.includes('application/pdf'))
+    const downloadedPdfBuf = Buffer.from(await downloadPdfRes.arrayBuffer())
+    assert.ok(downloadedPdfBuf.subarray(0, 8).toString('latin1').startsWith('%PDF-1.4'))
+
+    const downloadMdRes = await fetch(
+      `${base}/api/dojo/session-report/download/${encodeURIComponent(exportReportBody.report.runId)}?format=markdown`,
+      { headers: adminHeaders },
+    )
+    assert.equal(downloadMdRes.status, 200)
+    assert.ok(downloadMdRes.headers.get('content-type')?.includes('text/markdown'))
+    const downloadedSha256 = downloadMdRes.headers.get('x-report-sha256')
+    assert.ok(downloadedSha256 && downloadedSha256.length === 64)
+    const downloadedMdText = await downloadMdRes.text()
+    assert.ok(downloadedMdText.includes(downloadedSha256))
+    assert.ok(downloadedMdText.includes(exportReportBody.report.runId))
+
+    const historyRes = await fetch(`${base}/api/dojo/session-report/history`, {
+      headers: adminHeaders,
+    })
+    assert.equal(historyRes.status, 200)
+    const historyBody = (await historyRes.json()) as {
+      history: Array<{ reportId: string; reportSha256: string }>
+    }
+    assert.ok(historyBody.history.some((h) => h.reportId === exportReportBody.report.reportId))
+
+    // 49b. MCP Fleet Overview
+    const fleetRes = await fetch(`${base}/api/mcp/fleet-overview`, {
+      headers: adminHeaders,
+    })
+    assert.equal(fleetRes.status, 200)
+    const fleetBody = (await fleetRes.json()) as {
+      overview: {
+        fleetSummary: {
+          totalRegisteredServers: number
+          onlineServersCount: number
+          activeServerConnectionsCount: number
+          totalRegisteredToolsCount: number
+          totalToolCalls: number
+          fleetSuccessRatePct: number
+          fleetAvgLatencyMs: number
+          fleetP95LatencyMs: number
+        }
+        servers: Array<{
+          serverId: string
+          serverName: string
+          serverKind: string
+          healthStatus: string
+          totalToolCalls: number
+          successRatePct: number
+          avgLatencyMs: number
+        }>
+        activeConnections: Array<{
+          connectionId: string
+          serverId: string
+          transport: string
+          status: string
+        }>
+        toolMetrics: Array<{
+          toolName: string
+          serverId: string
+          totalCalls: number
+          successRatePct: number
+          avgLatencyMs: number
+          p95LatencyMs: number
+        }>
+      }
+    }
+    assert.ok(fleetBody.overview.fleetSummary.totalRegisteredServers >= 2)
+    assert.ok(fleetBody.overview.servers.some((s) => s.serverId === 'srv_primary_local_stdio'))
+    assert.ok(fleetBody.overview.servers.some((s) => s.serverId === 'srv_streamable_http_gateway'))
+    assert.ok(
+      fleetBody.overview.fleetSummary.activeServerConnectionsCount > 0 &&
+        fleetBody.overview.activeConnections.length > 0,
+    )
+    assert.ok(
+      fleetBody.overview.fleetSummary.totalToolCalls > 0 &&
+        fleetBody.overview.toolMetrics.length > 0,
+    )
+
+    const fleetProbeRes = await fetch(`${base}/api/mcp/fleet-overview/probe`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+    assert.equal(fleetProbeRes.status, 200)
+    const fleetProbeBody = (await fleetProbeRes.json()) as {
+      probeReceipt: {
+        probeId: string
+        probedAt: string
+        probedServersCount: number
+        healthyServersCount: number
+        avgProbeRttMs: number
+      }
+    }
+    assert.ok(fleetProbeBody.probeReceipt.probedServersCount >= 2)
+    assert.ok(fleetProbeBody.probeReceipt.healthyServersCount >= 2)
+
+    const mcpExportRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_export_session_report',
+        args: {
+          runId: exportReportBody.report.runId,
+          includeExecutionLogs: true,
+          includeMemoryGraph: true,
+          includeSkillCheckpoints: true,
+        },
+      }),
+    })
+    assert.equal(mcpExportRes.status, 200)
+    const mcpExportJson = (await mcpExportRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpExportJson.isError, false)
+    assert.ok(mcpExportJson.output.includes('audit_rep_'))
+
+    const mcpFleetOverviewRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_fleet_overview_report',
+        args: {},
+      }),
+    })
+    assert.equal(mcpFleetOverviewRes.status, 200)
+    const mcpFleetOverviewJson = (await mcpFleetOverviewRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpFleetOverviewJson.isError, false)
+    assert.ok(mcpFleetOverviewJson.output.includes('srv_primary_local_stdio'))
+
+    const mcpFleetProbeRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_fleet_health_probe',
+        args: {},
+      }),
+    })
+    assert.equal(mcpFleetProbeRes.status, 200)
+    const mcpFleetProbeJson = (await mcpFleetProbeRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpFleetProbeJson.isError, false)
+    assert.ok(mcpFleetProbeJson.output.includes('probedServersCount'))
+  }
+
+  // 50. Real-Time Heartbeat Latency Polling Monitor & Automatic Server Disconnect Alerting
+  {
+    const poll1Res = await fetch(`${base}/api/mcp/fleet-overview/heartbeat-poll`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+    assert.equal(poll1Res.status, 200)
+    const poll1Body = (await poll1Res.json()) as {
+      pollId: string
+      heartbeatMonitor: {
+        totalPollCyclesCount: number
+        connectedServersCount: number
+        disconnectedServersCount: number
+        serverHeartbeats: Array<{
+          serverId: string
+          connectionState: string
+          lastRttMs: number | null
+          avgRttMs: number
+          uptimePct: number
+          recentSamples: Array<{ sampleId: string }>
+        }>
+      }
+    }
+    assert.ok(poll1Body.pollId.startsWith('hbpoll_'))
+    assert.ok(poll1Body.heartbeatMonitor.totalPollCyclesCount >= 1)
+    assert.ok(poll1Body.heartbeatMonitor.connectedServersCount >= 2)
+    assert.equal(poll1Body.heartbeatMonitor.disconnectedServersCount, 0)
+
+    const cfgRes = await fetch(`${base}/api/mcp/fleet-overview/heartbeat-config`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pollingEnabled: true,
+        pollIntervalMs: 3000,
+        latencyAlertThresholdMs: 250,
+      }),
+    })
+    assert.equal(cfgRes.status, 200)
+
+    const disconnectRes = await fetch(`${base}/api/mcp/fleet-overview/simulate-fault`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        serverId: 'srv_streamable_http_gateway',
+        mode: 'disconnect',
+        reason: 'Test E2E: Utrata połączenia gniazda Streamable HTTP /mcp',
+      }),
+    })
+    assert.equal(disconnectRes.status, 200)
+    const disconnectBody = (await disconnectRes.json()) as {
+      serverId: string
+      mode: string
+      newlyTriggeredAlerts: Array<{ alertId: string }>
+      heartbeatMonitor: {
+        disconnectedServersCount: number
+        activeAlerts: Array<{
+          alertId: string
+          serverId: string
+          severity: string
+          alertKind: string
+          status: string
+        }>
+        serverHeartbeats: Array<{
+          serverId: string
+          connectionState: string
+          lastRttMs: number | null
+          consecutiveFailures: number
+        }>
+      }
+    }
+    assert.equal(disconnectBody.serverId, 'srv_streamable_http_gateway')
+    assert.ok(disconnectBody.newlyTriggeredAlerts.length >= 1)
+
+    const disconnectAlert = disconnectBody.heartbeatMonitor.activeAlerts.find(
+      (a) => a.serverId === 'srv_streamable_http_gateway' && a.alertKind === 'server_disconnected',
+    )
+    assert.ok(disconnectAlert, 'Expected active server_disconnected alert')
+    assert.equal(disconnectAlert.severity, 'critical')
+
+    const ackRes = await fetch(
+      `${base}/api/mcp/fleet-overview/alerts/${encodeURIComponent(disconnectAlert.alertId)}/action`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'acknowledge' }),
+      },
+    )
+    assert.equal(ackRes.status, 200)
+
+    const reconnectRes = await fetch(
+      `${base}/api/mcp/fleet-overview/alerts/${encodeURIComponent(disconnectAlert.alertId)}/action`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reconnect_and_resolve' }),
+      },
+    )
+    assert.equal(reconnectRes.status, 200)
+    const reconnectBody = (await reconnectRes.json()) as {
+      heartbeatMonitor: {
+        disconnectedServersCount: number
+        activeAlerts: Array<{ serverId: string; status: string }>
+        serverHeartbeats: Array<{
+          serverId: string
+          connectionState: string
+          lastRttMs: number | null
+        }>
+      }
+    }
+    assert.equal(reconnectBody.heartbeatMonitor.disconnectedServersCount, 0)
+
+    const mcpHbPollRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_fleet_heartbeat_poll',
+        args: {},
+      }),
+    })
+    assert.equal(mcpHbPollRes.status, 200)
+
+    const mcpAlertsRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_fleet_disconnect_alerts',
+        args: { operation: 'list' },
+      }),
+    })
+    assert.equal(mcpAlertsRes.status, 200)
+  }
+
+  // 51. Interactive Step-by-Step Workflow & Dojo Routing Flowchart
+  {
+    const initialFlowRes = await fetch(`${base}/api/workflows/routing-flowchart`, {
+      headers: adminHeaders,
+    })
+    assert.equal(initialFlowRes.status, 200)
+    const initialFlowBody = (await initialFlowRes.json()) as {
+      flowchart: {
+        workflowId: string
+        workflowName: string
+        activeHopIndex: number
+        totalHopsCount: number
+        currentActiveNodeId: string | null
+        activeRoutingPathIds: string[]
+        nodes: Array<{
+          nodeId: string
+          stepNumber: number
+          nodeKind: string
+          status: string
+          isCurrentActiveHop: boolean
+          laneIndex: number
+          columnIndex: number
+        }>
+        edges: Array<{
+          edgeId: string
+          fromNodeId: string
+          toNodeId: string
+          status: string
+          isAnimatedPulse: boolean
+        }>
+      }
+    }
+    assert.ok(initialFlowBody.flowchart.workflowId)
+    assert.ok(initialFlowBody.flowchart.totalHopsCount >= 4)
+    assert.equal(
+      initialFlowBody.flowchart.nodes.length,
+      initialFlowBody.flowchart.totalHopsCount,
+    )
+    assert.ok(
+      initialFlowBody.flowchart.edges.length >= initialFlowBody.flowchart.totalHopsCount - 1,
+      'Expected directed routing edges connecting all hops plus cross-lane branches',
+    )
+
+    // 51b. Start a live Dojo execution trace with step-by-step routing animation
+    const startLiveRes = await fetch(`${base}/api/workflows/routing-flowchart/step-trace`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'start_live_dojo_trace',
+        workflowId: initialFlowBody.flowchart.workflowId,
+      }),
+    })
+    assert.equal(startLiveRes.status, 200)
+    const startLiveBody = (await startLiveRes.json()) as {
+      flowchart: {
+        dojoRunId: string | null
+        dojoRunStatus: string
+        activeHopIndex: number
+        totalHopsCount: number
+        currentActiveNodeId: string | null
+        activeRoutingPathIds: string[]
+        nodes: Array<{
+          nodeId: string
+          stepNumber: number
+          status: string
+          isCurrentActiveHop: boolean
+        }>
+        edges: Array<{
+          edgeId: string
+          status: string
+          isAnimatedPulse: boolean
+        }>
+      }
+    }
+    assert.ok(
+      startLiveBody.flowchart.dojoRunId?.startsWith('run_'),
+      'Expected start_live_dojo_trace to create a real Dojo run',
+    )
+    assert.equal(startLiveBody.flowchart.dojoRunStatus, 'running')
+    assert.equal(startLiveBody.flowchart.activeHopIndex, 1)
+    assert.equal(startLiveBody.flowchart.activeRoutingPathIds.length, 1)
+    assert.equal(startLiveBody.flowchart.nodes[0].isCurrentActiveHop, true)
+    assert.equal(startLiveBody.flowchart.nodes[0].status, 'active_routing')
+
+    const liveDojoRunId = startLiveBody.flowchart.dojoRunId!
+
+    // 51c. Advance step-by-step through routing hops and verify active edge pulse
+    const advanceRes = await fetch(`${base}/api/workflows/routing-flowchart/step-trace`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'advance_step',
+        workflowId: initialFlowBody.flowchart.workflowId,
+        dojoRunId: liveDojoRunId,
+      }),
+    })
+    assert.equal(advanceRes.status, 200)
+    const advanceBody = (await advanceRes.json()) as {
+      flowchart: {
+        activeHopIndex: number
+        totalHopsCount: number
+        currentActiveNodeId: string | null
+        currentActiveEdgeId: string | null
+        activeRoutingPathIds: string[]
+        activeEdgeIds: string[]
+        nodes: Array<{
+          nodeId: string
+          stepNumber: number
+          status: string
+          isCurrentActiveHop: boolean
+        }>
+        edges: Array<{
+          edgeId: string
+          status: string
+          isAnimatedPulse: boolean
+        }>
+      }
+    }
+    assert.equal(advanceBody.flowchart.activeHopIndex, 2)
+    assert.equal(advanceBody.flowchart.activeRoutingPathIds.length, 2)
+    assert.equal(advanceBody.flowchart.nodes[0].status, 'completed')
+    assert.equal(advanceBody.flowchart.nodes[1].isCurrentActiveHop, true)
+    assert.equal(advanceBody.flowchart.nodes[1].status, 'active_routing')
+    assert.equal(advanceBody.flowchart.edges[0].status, 'active_pulse')
+    assert.equal(advanceBody.flowchart.edges[0].isAnimatedPulse, true)
+
+    // 51d. Jump to final hop and verify reset_trace
+    const jumpRes = await fetch(`${base}/api/workflows/routing-flowchart/step-trace`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'jump_to_step',
+        workflowId: initialFlowBody.flowchart.workflowId,
+        dojoRunId: liveDojoRunId,
+        targetHopIndex: advanceBody.flowchart.totalHopsCount,
+      }),
+    })
+    assert.equal(jumpRes.status, 200)
+    const jumpBody = (await jumpRes.json()) as {
+      flowchart: {
+        activeHopIndex: number
+        totalHopsCount: number
+        activeRoutingPathIds: string[]
+      }
+    }
+    assert.equal(jumpBody.flowchart.activeHopIndex, jumpBody.flowchart.totalHopsCount)
+    assert.equal(jumpBody.flowchart.activeRoutingPathIds.length, jumpBody.flowchart.totalHopsCount)
+
+    const resetRes = await fetch(`${base}/api/workflows/routing-flowchart/step-trace`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'reset_trace',
+        workflowId: initialFlowBody.flowchart.workflowId,
+        dojoRunId: liveDojoRunId,
+      }),
+    })
+    assert.equal(resetRes.status, 200)
+    const resetBody = (await resetRes.json()) as {
+      flowchart: { activeHopIndex: number }
+    }
+    assert.equal(resetBody.flowchart.activeHopIndex, 1)
+
+    // 51e. Verify MCP tool workflow_dojo_routing_flowchart
+    const mcpFlowRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'workflow_dojo_routing_flowchart',
+        args: {
+          operation: 'advance_step',
+          workflowId: initialFlowBody.flowchart.workflowId,
+          dojoRunId: liveDojoRunId,
+        },
+      }),
+    })
+    assert.equal(mcpFlowRes.status, 200)
+    const mcpFlowJson = (await mcpFlowRes.json()) as {
+      isError: boolean
+      output: string
+    }
+    assert.equal(mcpFlowJson.isError, false)
+    assert.ok(mcpFlowJson.output.includes('activeRoutingPathIds'))
+  }
+
+  // 52. Interactive Skill Builder (Live Sandbox Tool Parameter Validation) + Project Orchestrator Autonomous Swarm Mode
+  {
+    // 52a. GET /api/skills/skill-builder returns live sandboxes and MCP tool templates
+    const sbOverviewRes = await fetch(`${base}/api/skills/skill-builder`, {
+      headers: adminHeaders,
+    })
+    assert.equal(sbOverviewRes.status, 200)
+    const sbOverviewBody = (await sbOverviewRes.json()) as {
+      overview: {
+        availableSandboxes: Array<{ id: string; name: string }>
+        toolTemplates: Array<{
+          templateId: string
+          toolName: string
+          recommendedSandboxMode: string
+          parameters: Array<{ name: string; type: string }>
+          defaultTestArgs: Record<string, unknown>
+        }>
+      }
+    }
+    assert.ok(sbOverviewBody.overview.availableSandboxes.length >= 1)
+    assert.ok(sbOverviewBody.overview.toolTemplates.length >= 4)
+
+    // 52b. Negative parameter validation: path traversal '../../etc/passwd' is caught before live execution
+    const badParamRes = await fetch(`${base}/api/skills/skill-builder/validate-sandbox`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        templateId: 'tpl_fs_read_sandbox',
+        skillSlug: 'bad-traversal-skill',
+        skillTitle: 'Bad Traversal Skill',
+        toolName: 'fs_read',
+        executionMode: 'program-args',
+        testArgs: {
+          path: '../../etc/passwd',
+          scope: 'sandbox',
+        },
+        runNegativeSecurityProbe: true,
+        commitVerifiedSkill: false,
+      }),
+    })
+    assert.equal(badParamRes.status, 200)
+    const badParamBody = (await badParamRes.json()) as {
+      validation: {
+        status: string
+        paramValidations: Array<{ paramName: string; passed: boolean; message: string }>
+        committedToSkillStore: boolean
+      }
+    }
+    assert.equal(badParamBody.validation.status, 'failed_params')
+    assert.equal(badParamBody.validation.committedToSkillStore, false)
+    const failedPathCheck = badParamBody.validation.paramValidations.find((p) => p.paramName === 'path')
+    assert.ok(failedPathCheck && failedPathCheck.passed === false)
+
+    // 52c. Positive live sandbox validation (js-vm + negative escape probe blocked) + commit verified SKILL.md to SkillStore
+    const validSbRes = await fetch(`${base}/api/skills/skill-builder/validate-sandbox`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        templateId: 'tpl_sandbox_vm_eval',
+        skillSlug: 'verified-sandbox-vm-calculator',
+        skillTitle: 'Verified Sandbox VM Calculator Skill',
+        toolName: 'sandbox_vm_eval',
+        executionMode: 'js-vm',
+        testArgs: {
+          code: '(() => ({ status: "ok", computed: 21 * 2 }))()',
+          timeoutMs: 1200,
+        },
+        runNegativeSecurityProbe: true,
+        commitVerifiedSkill: true,
+      }),
+    })
+    assert.equal(validSbRes.status, 200)
+    const validSbBody = (await validSbRes.json()) as {
+      validation: {
+        sessionId: string
+        skillSlug: string
+        status: string
+        validationReceiptSha256: string
+        committedToSkillStore: boolean
+        committedSkillVersionId: string | null
+        synthesizedSkillMarkdown: string
+        liveSandboxProbe: {
+          executed: boolean
+          exitCode: number
+          stdoutPreview: string
+          negativeEscapeProbeStatus: string
+        }
+      }
+    }
+    assert.equal(validSbBody.validation.status, 'passed')
+    assert.equal(validSbBody.validation.liveSandboxProbe.executed, true)
+    assert.equal(validSbBody.validation.liveSandboxProbe.exitCode, 0)
+    assert.equal(validSbBody.validation.liveSandboxProbe.negativeEscapeProbeStatus, 'blocked')
+    assert.equal(validSbBody.validation.validationReceiptSha256.length, 64)
+    assert.equal(validSbBody.validation.committedToSkillStore, true)
+    assert.ok(validSbBody.validation.committedSkillVersionId)
+    assert.ok(validSbBody.validation.synthesizedSkillMarkdown.includes('Verified MCP Tool Contract'))
+
+    // Verify the committed skill is readable in /api/skills/:slug
+    const checkSkillRes = await fetch(`${base}/api/skills/verified-sandbox-vm-calculator`, {
+      headers: adminHeaders,
+    })
+    assert.equal(checkSkillRes.status, 200)
+
+    // 52d. Project Orchestrator Autonomous Swarm Mode: create a multi-agent project with overlapping paths and run zero-touch cycle
+    const createSwarmProjRes = await fetch(`${base}/api/orchestrator/projects`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Autonomous Swarm Zero-Touch Mission',
+        goal: 'Dynamiczna negocjacja zadań i równoległe wykonanie bez ingerencji operatora',
+        enforceLeaseStrict: true,
+        workstreams: [
+          {
+            agentId: 'swarm-arch',
+            agentName: 'Architekt Roju',
+            role: 'System Architect & Contract Designer',
+            goal: 'Zaprojektuj kontrakt API i typy w src/types.ts',
+            priority: 'critical',
+            ownedPaths: ['src/types.ts', 'src/shared/**'],
+            readOnlyPaths: ['server.ts'],
+            allowedToolGroups: ['environment', 'files', 'memory', 'orchestrator'],
+          },
+          {
+            agentId: 'swarm-backend',
+            agentName: 'Inżynier Backend Roju',
+            role: 'Backend Express & Store Engineer',
+            goal: 'Wdróż endpointy REST i integrację magazynu w server.ts',
+            priority: 'high',
+            dependsOnWorkstreams: ['swarm-arch'],
+            ownedPaths: ['server.ts', 'src/shared/**'],
+            readOnlyPaths: ['src/types.ts'],
+            allowedToolGroups: ['environment', 'files', 'memory', 'orchestrator', 'sandbox'],
+          },
+          {
+            agentId: 'swarm-qa',
+            agentName: 'Audytor Testów Roju',
+            role: 'Security & E2E Verification QA',
+            goal: 'Zweryfikuj kontrakty i uruchom testy regresyjne w tests/**',
+            priority: 'normal',
+            dependsOnWorkstreams: ['swarm-backend'],
+            ownedPaths: ['tests/**'],
+            readOnlyPaths: ['server.ts', 'src/types.ts'],
+            allowedToolGroups: ['environment', 'files', 'memory', 'orchestrator', 'sandbox'],
+          },
+        ],
+      }),
+    })
+    assert.equal(createSwarmProjRes.status, 201)
+    const createSwarmProjBody = (await createSwarmProjRes.json()) as {
+      project: { id: string }
+    }
+    const swarmProjectId = createSwarmProjBody.project.id
+
+    // Execute Autonomous Swarm Cycle (run_autonomous_cycle)
+    const runSwarmRes = await fetch(
+      `${base}/api/orchestrator/projects/${encodeURIComponent(swarmProjectId)}/autonomous-swarm/execute`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'run_autonomous_cycle',
+          negotiationStrategy: 'capability_auction_bid',
+          maxParallelJobs: 4,
+          autoResolvePathLeases: true,
+          autoPeerReviewQuorum: true,
+        }),
+      },
+    )
+    assert.equal(runSwarmRes.status, 200)
+    const runSwarmBody = (await runSwarmRes.json()) as {
+      swarm: {
+        projectId: string
+        config: { enabled: boolean; negotiationStrategy: string }
+        swarmMetrics: {
+          totalAutonomousRounds: number
+          totalParallelJobsCompleted: number
+          zeroHumanInterventionRatePct: number
+        }
+        latestNegotiationRound: {
+          roundId: string
+          status: string
+          totalWorkstreamsCount: number
+          autoApprovedPeerReviewsCount: number
+          parallelJobsLaunchedCount: number
+          parallelJobsSucceededCount: number
+          assignments: Array<{
+            workstreamId: string
+            assignedAgentId: string
+            peerReviewSignoffAgentId: string
+            peerReviewSignoffVerdict: string
+          }>
+          parallelJobs: Array<{
+            jobId: string
+            dojoRunId: string
+            status: string
+            verificationReceiptSha256: string
+          }>
+          negotiationTranscript: Array<{ phase: string; summary: string }>
+        } | null
+      }
+      projectStatus: {
+        workstreams: Array<{ id: string; status: string }>
+      }
+    }
+    assert.equal(runSwarmBody.swarm.config.enabled, true)
+    assert.ok(runSwarmBody.swarm.latestNegotiationRound)
+    const round = runSwarmBody.swarm.latestNegotiationRound!
+    assert.equal(round.status, 'completed')
+    assert.equal(round.totalWorkstreamsCount, 3)
+    assert.equal(round.parallelJobsLaunchedCount, 3)
+    assert.equal(round.parallelJobsSucceededCount, 3)
+    assert.ok(round.autoApprovedPeerReviewsCount >= 3)
+    for (const asg of round.assignments) {
+      assert.equal(asg.peerReviewSignoffVerdict, 'approved')
+      assert.notEqual(
+        asg.assignedAgentId,
+        asg.peerReviewSignoffAgentId,
+        'Autonomous peer review must respect SELF_SIGNOFF_FORBIDDEN by using a distinct peer reviewer',
+      )
+    }
+    for (const job of round.parallelJobs) {
+      assert.equal(job.status, 'succeeded')
+      assert.ok(job.dojoRunId.startsWith('run_'))
+      assert.equal(job.verificationReceiptSha256.length, 64)
+    }
+    assert.ok(
+      runSwarmBody.projectStatus.workstreams.every((ws) => ws.status === 'done'),
+      'Expected all workstreams to reach done status after autonomous parallel execution',
+    )
+
+    // 52e. Verify MCP tools skill_builder_sandbox_validate and orchestrator_autonomous_swarm
+    const mcpSbRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'skill_builder_sandbox_validate',
+        args: {
+          operation: 'overview',
+        },
+      }),
+    })
+    assert.equal(mcpSbRes.status, 200)
+    const mcpSbBody = (await mcpSbRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpSbBody.isError, false)
+    assert.ok(mcpSbBody.output.includes('toolTemplates'))
+
+    const mcpSwarmRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'orchestrator_autonomous_swarm',
+        args: {
+          operation: 'status',
+          projectId: swarmProjectId,
+        },
+      }),
+    })
+    assert.equal(mcpSwarmRes.status, 200)
+    const mcpSwarmBody = (await mcpSwarmRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpSwarmBody.isError, false)
+    assert.ok(mcpSwarmBody.output.includes('latestNegotiationRound'))
+  }
+
+  // 53. Agent Brainstorming Real-Time Message Routing Animation (Drag-and-Drop Connection Tether & Live Packets) + Autonomous Swarm Analytics Dashboard
+  {
+    const boardsRes = await fetch(`${base}/api/brainstorming/boards`, {
+      headers: adminHeaders,
+    })
+    assert.equal(boardsRes.status, 200)
+    const boardsBody = (await boardsRes.json()) as {
+      boards: Array<{
+        id: string
+        stickyNotes: Array<{ id: string }>
+      }>
+    }
+    assert.ok(boardsBody.boards.length >= 1)
+    let board = boardsBody.boards[0]
+
+    while (board.stickyNotes.length < 2) {
+      const addNoteRes = await fetch(`${base}/api/brainstorming/boards/${board.id}/notes`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `Dynamic Routing Node ${board.stickyNotes.length + 1}`,
+          objective: 'Verify A2A packet animation across Bezier routing path',
+          agentId: board.stickyNotes.length === 0 ? 'architect-alpha' : 'coder-beta',
+          x: 100 + board.stickyNotes.length * 300,
+          y: 120,
+        }),
+      })
+      assert.equal(addNoteRes.status, 201)
+      const addNoteBody = (await addNoteRes.json()) as {
+        board: { id: string; stickyNotes: Array<{ id: string }> }
+      }
+      board = addNoteBody.board
+    }
+
+    const routingGetRes = await fetch(
+      `${base}/api/brainstorming/boards/${board.id}/routing-telemetry`,
+      { headers: adminHeaders },
+    )
+    assert.equal(routingGetRes.status, 200)
+    const routingGetBody = (await routingGetRes.json()) as {
+      telemetry: {
+        boardId: string
+        routingPaths: Array<{ arrowId: string }>
+        activePackets: Array<{ packetId: string }>
+      }
+    }
+    assert.equal(routingGetBody.telemetry.boardId, board.id)
+    assert.ok(Array.isArray(routingGetBody.telemetry.routingPaths))
+
+    // 53a. Drag-and-drop connect_and_route creates or links arrow and dispatches live A2A message routing packet
+    const connectPulseRes = await fetch(
+      `${base}/api/brainstorming/boards/${board.id}/routing-telemetry/pulse`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'connect_and_route',
+          fromNoteId: board.stickyNotes[0].id,
+          toNoteId: board.stickyNotes[1].id,
+          arrowKind: 'contract_handoff',
+          arrowLabel: 'A2A Drag-and-Drop Tether Contract',
+        }),
+      },
+    )
+    assert.equal(connectPulseRes.status, 200)
+    const connectPulseBody = (await connectPulseRes.json()) as {
+      createdArrowId?: string
+      telemetry: {
+        activeInTransitPacketsCount: number
+        activePackets: Array<{
+          packetId: string
+          messageProtocol: string
+          payloadSummary: string
+        }>
+        routingPaths: Array<{
+          arrowId: string
+          isCurrentlyRouting: boolean
+        }>
+      }
+    }
+    assert.ok(connectPulseBody.createdArrowId)
+    assert.ok(connectPulseBody.telemetry.activeInTransitPacketsCount >= 1)
+    assert.ok(connectPulseBody.telemetry.activePackets.length >= 1)
+    assert.ok(connectPulseBody.telemetry.activePackets[0].payloadSummary.length > 0)
+
+    // 53b. Broadcast full wave of A2A routing packets across all board paths
+    const wavePulseRes = await fetch(
+      `${base}/api/brainstorming/boards/${board.id}/routing-telemetry/pulse`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'broadcast_full_wave',
+        }),
+      },
+    )
+    assert.equal(wavePulseRes.status, 200)
+    const wavePulseBody = (await wavePulseRes.json()) as {
+      telemetry: {
+        activeHopCursor: number
+        activePackets: Array<{ packetId: string }>
+      }
+    }
+    assert.ok(wavePulseBody.telemetry.activePackets.length >= 1)
+
+    // 53c. Autonomous Swarm Analytics Dashboard REST endpoint
+    const swarmAnalyticsRes = await fetch(
+      `${base}/api/orchestrator/autonomous-swarm/analytics`,
+      { headers: adminHeaders },
+    )
+    assert.equal(swarmAnalyticsRes.status, 200)
+    const swarmAnalyticsBody = (await swarmAnalyticsRes.json()) as {
+      analytics: {
+        summary: {
+          negotiationSuccessRatePct: number
+          firstRoundConsensusRatePct: number
+          swarmThroughputTasksPerMin: number
+          swarmThroughputTokensPerSec: number
+          parallelSpeedupFactor: number
+          peerReviewAutoSignoffRatePct: number
+        }
+        strategyBreakdown: Array<{ strategy: string; negotiationSuccessRatePct: number }>
+        agentPerformanceMatrix: Array<{ agentId: string; winRatePct: number }>
+        activeTaskThroughputItems: Array<{ workstreamId: string; taskTitle: string }>
+        throughputTimelineSeries: Array<{ roundId: string }>
+      }
+    }
+    assert.ok(swarmAnalyticsBody.analytics.summary.negotiationSuccessRatePct > 0)
+    assert.ok(swarmAnalyticsBody.analytics.summary.swarmThroughputTasksPerMin > 0)
+    assert.ok(swarmAnalyticsBody.analytics.summary.swarmThroughputTokensPerSec > 0)
+    assert.ok(swarmAnalyticsBody.analytics.summary.parallelSpeedupFactor >= 1)
+    assert.equal(swarmAnalyticsBody.analytics.strategyBreakdown.length, 3)
+    assert.ok(swarmAnalyticsBody.analytics.agentPerformanceMatrix.length >= 1)
+    assert.ok(swarmAnalyticsBody.analytics.activeTaskThroughputItems.length >= 1)
+    assert.ok(swarmAnalyticsBody.analytics.throughputTimelineSeries.length >= 1)
+
+    // 53d. Verify MCP tools brainstorming_routing_animate & autonomous_swarm_analytics_report
+    const mcpBrainRouteRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'brainstorming_routing_animate',
+        args: {
+          operation: 'telemetry',
+          boardId: board.id,
+        },
+      }),
+    })
+    assert.equal(mcpBrainRouteRes.status, 200)
+    const mcpBrainRouteBody = (await mcpBrainRouteRes.json()) as {
+      isError: boolean
+      output: string
+    }
+    assert.equal(mcpBrainRouteBody.isError, false)
+    assert.ok(mcpBrainRouteBody.output.includes('routingPaths'))
+
+    const mcpSwarmAnalyticsRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'autonomous_swarm_analytics_report',
+        args: {},
+      }),
+    })
+    assert.equal(mcpSwarmAnalyticsRes.status, 200)
+    const mcpSwarmAnalyticsBody = (await mcpSwarmAnalyticsRes.json()) as {
+      isError: boolean
+      output: string
+    }
+    assert.equal(mcpSwarmAnalyticsBody.isError, false)
+    assert.ok(mcpSwarmAnalyticsBody.output.includes('strategyBreakdown'))
+  }
+
+  // 54. Automated Benchmarking Suite (Standardized AI Eval Datasets vs Registered Agents) + Live JSON-RPC 2.0 Telemetry Drawer
+  {
+    const benchOverviewRes = await fetch(`${base}/api/evals/benchmarks`, {
+      headers: adminHeaders,
+    })
+    assert.equal(benchOverviewRes.status, 200)
+    const benchOverviewBody = (await benchOverviewRes.json()) as {
+      overview: {
+        summary: {
+          standardizedDatasetsCount: number
+          registeredAgentsCount: number
+          fleetAvgAccuracyPct: number
+          fleetAvgTokenEfficiencyPct: number
+          fleetCompositeScore: number
+        }
+        datasets: Array<{ datasetId: string; testCases: Array<{ caseId: string }> }>
+        agentLeaderboard: Array<{
+          rank: number
+          agentId: string
+          avgAccuracyScorePct: number
+          avgTokenEfficiencyScorePct: number
+          compositeScore: number
+        }>
+      }
+    }
+    assert.equal(benchOverviewBody.overview.datasets.length, 4)
+    assert.ok(benchOverviewBody.overview.agentLeaderboard.length >= 1)
+    assert.ok(benchOverviewBody.overview.summary.fleetAvgAccuracyPct > 0)
+    assert.ok(benchOverviewBody.overview.summary.fleetAvgTokenEfficiencyPct > 0)
+
+    // 54a. Run Standardized Benchmark Dataset against registered agents
+    const runBenchRes = await fetch(`${base}/api/evals/benchmarks/run`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        datasetId: 'ds_zero_trust_security_v2',
+        skillSlugOverride: 'security-policy-hardening',
+      }),
+    })
+    assert.equal(runBenchRes.status, 200)
+    const runBenchBody = (await runBenchRes.json()) as {
+      benchmarkRun: {
+        benchmarkRunId: string
+        datasetId: string
+        avgAccuracyScorePct: number
+        avgTokenEfficiencyScorePct: number
+        avgCompositeScore: number
+        receiptSha256: string
+        agentScorecards: Array<{
+          agentId: string
+          accuracyScorePct: number
+          tokenEfficiencyScorePct: number
+          caseExecutions: Array<{ caseId: string; passed: boolean }>
+        }>
+      }
+    }
+    assert.equal(runBenchBody.benchmarkRun.datasetId, 'ds_zero_trust_security_v2')
+    assert.ok(runBenchBody.benchmarkRun.avgAccuracyScorePct >= 75)
+    assert.ok(runBenchBody.benchmarkRun.avgTokenEfficiencyScorePct >= 65)
+    assert.equal(runBenchBody.benchmarkRun.receiptSha256.length, 64)
+    assert.ok(runBenchBody.benchmarkRun.agentScorecards.length >= 1)
+    assert.ok(runBenchBody.benchmarkRun.agentScorecards[0].caseExecutions.length >= 3)
+
+    // 54b. Live JSON-RPC 2.0 Telemetry Drawer GET & POST capture
+    const rpcTelemetryRes = await fetch(
+      `${base}/api/mcp/fleet-overview/jsonrpc-telemetry?toolName=memory_search`,
+      { headers: adminHeaders },
+    )
+    assert.equal(rpcTelemetryRes.status, 200)
+    const rpcTelemetryBody = (await rpcTelemetryRes.json()) as {
+      telemetry: {
+        toolName: string
+        totalTracedFramesCount: number
+        frames: Array<{
+          frameId: string
+          payloadSha256: string
+          rawRequestJsonRpc: {
+            jsonrpc: string
+            method: string
+            params: { name: string }
+          }
+          rawResponseJsonRpc: {
+            jsonrpc: string
+          }
+        }>
+      }
+    }
+    assert.equal(rpcTelemetryBody.telemetry.toolName, 'memory_search')
+    assert.ok(rpcTelemetryBody.telemetry.frames.length >= 1)
+    assert.equal(rpcTelemetryBody.telemetry.frames[0].rawRequestJsonRpc.jsonrpc, '2.0')
+    assert.equal(rpcTelemetryBody.telemetry.frames[0].rawRequestJsonRpc.method, 'tools/call')
+    assert.equal(rpcTelemetryBody.telemetry.frames[0].rawResponseJsonRpc.jsonrpc, '2.0')
+
+    const captureRpcRes = await fetch(
+      `${base}/api/mcp/fleet-overview/jsonrpc-telemetry/capture`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toolName: 'fs_read',
+          agentId: 'coder-beta',
+          argumentsPayload: {
+            path: 'CONTEXT.md',
+            startLine: 1,
+            endLine: 30,
+          },
+        }),
+      },
+    )
+    assert.equal(captureRpcRes.status, 200)
+    const captureRpcBody = (await captureRpcRes.json()) as {
+      capturedFrame: {
+        frameId: string
+        toolName: string
+        payloadSha256: string
+        rawRequestJsonRpc: {
+          jsonrpc: string
+          params: { name: string; arguments: { path: string } }
+        }
+      }
+    }
+    assert.equal(captureRpcBody.capturedFrame.toolName, 'fs_read')
+    assert.equal(captureRpcBody.capturedFrame.payloadSha256.length, 64)
+    assert.equal(captureRpcBody.capturedFrame.rawRequestJsonRpc.params.name, 'fs_read')
+    assert.equal(captureRpcBody.capturedFrame.rawRequestJsonRpc.params.arguments.path, 'CONTEXT.md')
+
+    // 54c. Verify MCP tools skills_eval_benchmark_suite & mcp_tool_jsonrpc_telemetry
+    const mcpBenchRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'skills_eval_benchmark_suite',
+        args: {
+          operation: 'overview',
+        },
+      }),
+    })
+    assert.equal(mcpBenchRes.status, 200)
+    const mcpBenchBody = (await mcpBenchRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpBenchBody.isError, false)
+    assert.ok(mcpBenchBody.output.includes('agentLeaderboard'))
+
+    const mcpRpcToolRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_tool_jsonrpc_telemetry',
+        args: {
+          operation: 'inspect',
+          toolName: 'fs_read',
+        },
+      }),
+    })
+    assert.equal(mcpRpcToolRes.status, 200)
+    const mcpRpcToolBody = (await mcpRpcToolRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpRpcToolBody.isError, false)
+    assert.ok(mcpRpcToolBody.output.includes('rawRequestJsonRpc'))
+  }
+
+  // 55. GraphMemoryView D3 Node Pulse Animations, 1-Hop Ego Spotlight & Interactive Hover Tooltips
+  {
+    const [graphRes, memoryRes] = await Promise.all([
+      fetch(`${base}/api/graph`, { headers: adminHeaders }),
+      fetch(`${base}/api/memory`, { headers: adminHeaders }),
+    ])
+    assert.equal(graphRes.status, 200)
+    assert.equal(memoryRes.status, 200)
+    const graphBody = (await graphRes.json()) as {
+      nodes: Array<{
+        ref: string
+        kind: string
+        id: string
+        label: string
+        subtitle: string
+        updatedAt: string
+        degree: number
+      }>
+      edges: Array<{
+        id: string
+        fromKind: string
+        fromId: string
+        toKind: string
+        toId: string
+        relation: string
+        note: string | null
+      }>
+    }
+    const memoryBody = (await memoryRes.json()) as {
+      items: Array<{ key: string; value: string; tags: string[]; authors: string[] }>
+    }
+    assert.ok(graphBody.nodes.length >= 2)
+    assert.ok(graphBody.edges.length >= 1)
+    assert.ok(memoryBody.items.length >= 1)
+
+    for (const node of graphBody.nodes) {
+      assert.equal(typeof node.ref, 'string')
+      assert.equal(typeof node.degree, 'number')
+      assert.equal(typeof node.updatedAt, 'string')
+    }
+
+    const [d3GraphComponentSrc, graphMemoryViewSrc, indexCssSrc] = await Promise.all([
+      readFile('src/components/D3FactSkillGraph.tsx', 'utf8'),
+      readFile('src/views/GraphMemoryView.tsx', 'utf8'),
+      readFile('src/index.css', 'utf8'),
+    ])
+
+    // Verify subtle D3 node pulse keyframes and classes
+    assert.ok(indexCssSrc.includes('@keyframes d3PulseRingExpand'))
+    assert.ok(indexCssSrc.includes('@keyframes d3AmbientCoreBreath'))
+    assert.ok(indexCssSrc.includes('.d3-node-pulse-ring'))
+    assert.ok(indexCssSrc.includes('.d3-node-pulse-ring-delayed'))
+    assert.ok(indexCssSrc.includes('.d3-node-pulse-ring-ambient'))
+    assert.ok(indexCssSrc.includes('.d3-node-core-breath'))
+
+    // Verify D3FactSkillGraph renders pulse layers, pulse mode switch, 1-hop ego spotlight, and interactive SVG foreignObject hover tooltip with zero inline style={{}}
+    assert.ok(d3GraphComponentSrc.includes('d3-node-pulse-ring'))
+    assert.ok(d3GraphComponentSrc.includes('d3-interactive-tooltip-card'))
+    assert.ok(d3GraphComponentSrc.includes('<foreignObject'))
+    assert.ok(d3GraphComponentSrc.includes('Skup 1-hop'))
+    assert.ok(d3GraphComponentSrc.includes('Zbadaj węzeł'))
+    assert.ok(!d3GraphComponentSrc.includes('style={{'))
+    assert.ok(!graphMemoryViewSrc.includes('style={{'))
+  }
+
+  // 56. GraphMemoryView Smooth D3 Force-Simulation Tick Animations & Interactive Node Drag Handlers
+  {
+    const [d3GraphSrc, indexCssSrc] = await Promise.all([
+      readFile('src/components/D3FactSkillGraph.tsx', 'utf8'),
+      readFile('src/index.css', 'utf8'),
+    ])
+
+    // Verify smooth D3 force-simulation tick loop: quadratic Bézier arcs, tick signal particles, kinetic velocity rings & physics cache continuity
+    assert.ok(d3GraphSrc.includes('computeQuadraticEdgeArc'))
+    assert.ok(d3GraphSrc.includes('evaluateQuadraticBezierPoint'))
+    assert.ok(d3GraphSrc.includes('renderSimulationTickFrame'))
+    assert.ok(d3GraphSrc.includes('nodePhysicsCacheRef'))
+    assert.ok(d3GraphSrc.includes('d3-tick-particle'))
+    assert.ok(d3GraphSrc.includes('d3-kinetic-velocity-ring'))
+    assert.ok(d3GraphSrc.includes('handleReheatSimulation'))
+    assert.ok(d3GraphSrc.includes('handleTogglePauseSimulation'))
+
+    // Verify interactive node drag handlers: Pin-on-Drag, 1-hop Cluster Drag, alignment crosshairs, tether lines & double-click unpin
+    assert.ok(d3GraphSrc.includes('d3-node-dragging'))
+    assert.ok(d3GraphSrc.includes('d3-node-pinned-ring'))
+    assert.ok(d3GraphSrc.includes('d3-drag-tether-line'))
+    assert.ok(d3GraphSrc.includes('d3-drag-guide-x'))
+    assert.ok(d3GraphSrc.includes('Pin-on-Drag'))
+    assert.ok(d3GraphSrc.includes('Klaster 1-hop'))
+    assert.ok(d3GraphSrc.includes('handleReleaseAllPinnedNodes'))
+    assert.ok(d3GraphSrc.includes("on('dblclick'"))
+
+    assert.ok(indexCssSrc.includes('.d3-drag-tether-line'))
+    assert.ok(indexCssSrc.includes('.d3-node-pinned-ring'))
+    assert.ok(indexCssSrc.includes('.d3-kinetic-velocity-ring'))
+    assert.ok(!d3GraphSrc.includes('style={{'))
+  }
+
+  // 57. GraphMemoryView Smooth Enter/Exit Transitions, Animated Path Highlights (Timeline & Tags) & D3 Hierarchical Semantic Cluster View
+  {
+    const [d3GraphSrc, graphMemoryViewSrc, indexCssSrc, graphRes, memoryRes] = await Promise.all([
+      readFile('src/components/D3FactSkillGraph.tsx', 'utf8'),
+      readFile('src/views/GraphMemoryView.tsx', 'utf8'),
+      readFile('src/index.css', 'utf8'),
+      fetch(`${base}/api/graph`, { headers: adminHeaders }),
+      fetch(`${base}/api/memory`, { headers: adminHeaders }),
+    ])
+    assert.equal(graphRes.status, 200)
+    assert.equal(memoryRes.status, 200)
+
+    const graphBody = (await graphRes.json()) as {
+      nodes: import('../src/types.ts').KnowledgeNode[]
+      edges: import('../src/types.ts').KnowledgeEdge[]
+    }
+    const memoryBody = (await memoryRes.json()) as {
+      items: import('../src/types.ts').MemoryRecord[]
+    }
+
+    // 57a. Verify smooth D3 enter/update/exit transitions and animated path highlights CSS & component logic
+    assert.ok(indexCssSrc.includes('@keyframes d3PathHighlightFlow'))
+    assert.ok(indexCssSrc.includes('@keyframes d3NodeEnterHaloExpand'))
+    assert.ok(indexCssSrc.includes('.d3-node-entering'))
+    assert.ok(indexCssSrc.includes('.d3-node-exiting'))
+    assert.ok(indexCssSrc.includes('.d3-node-enter-halo'))
+    assert.ok(indexCssSrc.includes('.d3-animated-path-highlight'))
+    assert.ok(indexCssSrc.includes('.d3-path-highlight-glow'))
+    assert.ok(indexCssSrc.includes('.d3-path-highlight-particle'))
+    assert.ok(indexCssSrc.includes('.d3-cluster-hull-envelope'))
+    assert.ok(indexCssSrc.includes('.d3-cluster-hierarchy-link'))
+
+    assert.ok(d3GraphSrc.includes("transition('node-enter')"))
+    assert.ok(d3GraphSrc.includes("transition('node-update')"))
+    assert.ok(d3GraphSrc.includes("transition('node-exit')"))
+    assert.ok(d3GraphSrc.includes("transition('link-enter')"))
+    assert.ok(d3GraphSrc.includes("transition('link-exit')"))
+    assert.ok(d3GraphSrc.includes('d3-animated-path-highlight'))
+    assert.ok(d3GraphSrc.includes('d3-path-highlight-glow'))
+    assert.ok(d3GraphSrc.includes('d3-path-highlight-particle'))
+    assert.ok(d3GraphSrc.includes('activeAnimatedPathHighlight'))
+
+    // 57b. Verify tag filtering + timeline animated path highlights in GraphMemoryView
+    assert.ok(graphMemoryViewSrc.includes('selectedTagFilters'))
+    assert.ok(graphMemoryViewSrc.includes('availableTagFacets'))
+    assert.ok(graphMemoryViewSrc.includes('tagFilterAnalysis'))
+    assert.ok(graphMemoryViewSrc.includes('activeAnimatedPathHighlights'))
+    assert.ok(graphMemoryViewSrc.includes('highlightedPathEdgeIds'))
+    assert.ok(graphMemoryViewSrc.includes('highlightedPathNodeRefs'))
+
+    // 57c. Verify D3 Hierarchical Semantic Cluster View (d3.hierarchy + d3.cluster + d3.polygonHull) & runtime semantic clustering of skills and traces
+    assert.ok(d3GraphSrc.includes('computeHierarchicalSemanticClusters'))
+    assert.ok(d3GraphSrc.includes('d3.hierarchy'))
+    assert.ok(d3GraphSrc.includes('d3.cluster'))
+    assert.ok(d3GraphSrc.includes('d3.polygonHull'))
+    assert.ok(d3GraphSrc.includes('computeSmoothClusterHullPath'))
+    assert.ok(d3GraphSrc.includes('semantic-clusters'))
+    assert.ok(d3GraphSrc.includes('Obwiednie D3'))
+    assert.ok(d3GraphSrc.includes('Drzewo d3.cluster'))
+    assert.ok(graphMemoryViewSrc.includes('Klastry D3'))
+    assert.ok(graphMemoryViewSrc.includes('Hierarchiczne Klastry Semantyczne D3'))
+
+    const { computeHierarchicalSemanticClusters } = await import('../src/components/D3FactSkillGraph.tsx')
+    const memoriesByKey = new Map(memoryBody.items.map((m) => [m.key, m]))
+    const clusterResult = computeHierarchicalSemanticClusters(
+      graphBody.nodes,
+      graphBody.edges,
+      memoriesByKey,
+    )
+    assert.ok(clusterResult.clusters.length >= 1)
+    assert.equal(clusterResult.clusterByNodeRef.size, graphBody.nodes.length)
+    for (const cluster of clusterResult.clusters) {
+      assert.ok(cluster.id.startsWith('cluster:'))
+      assert.ok(cluster.totalNodes >= 1)
+      assert.ok(cluster.cohesionScore >= 60 && cluster.cohesionScore <= 100)
+      assert.ok(cluster.subClusters.length >= 1)
+    }
+
+    assert.ok(!d3GraphSrc.includes('style={{'))
+    assert.ok(!graphMemoryViewSrc.includes('style={{'))
+  }
+
+  // 58. McpFleetOverviewView Real-Time Server Analytics Panel (Tool Invocation Frequency & Error Rates per MCP Server) & Downloadable PDF/Markdown Audit Report Export
+  {
+    // 58a. Capture an error JSON-RPC frame & an OK JSON-RPC frame to verify error rate & invocation frequency analytics
+    const errCaptureRes = await fetch(
+      `${base}/api/mcp/fleet-overview/jsonrpc-telemetry/capture`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toolName: 'tool_dispatch',
+          serverId: 'srv_streamable_http_gateway',
+          agentId: 'architect-alpha',
+          simulateError: true,
+        }),
+      },
+    )
+    assert.equal(errCaptureRes.status, 200)
+
+    // 58b. Verify GET /api/mcp/fleet-overview includes serverAnalytics and GET /api/mcp/fleet-overview/analytics returns per-server breakdown
+    const [fleetOverviewRes, analyticsRes] = await Promise.all([
+      fetch(`${base}/api/mcp/fleet-overview`, { headers: adminHeaders }),
+      fetch(`${base}/api/mcp/fleet-overview/analytics`, { headers: adminHeaders }),
+    ])
+    assert.equal(fleetOverviewRes.status, 200)
+    assert.equal(analyticsRes.status, 200)
+
+    const fleetOverviewBody = (await fleetOverviewRes.json()) as {
+      overview: import('../src/types.ts').McpFleetOverviewReport
+    }
+    const analyticsBody = (await analyticsRes.json()) as {
+      analytics: import('../src/types.ts').McpFleetServerAnalyticsReport
+    }
+
+    assert.ok(fleetOverviewBody.overview.serverAnalytics)
+    assert.ok(analyticsBody.analytics.servers.length >= 2)
+    assert.ok(analyticsBody.analytics.fleetTotals.totalInvocations >= 1)
+    assert.ok(analyticsBody.analytics.fleetTotals.fleetInvocationsPerMin > 0)
+
+    for (const srvAnalytics of analyticsBody.analytics.servers) {
+      assert.equal(typeof srvAnalytics.serverId, 'string')
+      assert.equal(typeof srvAnalytics.totalInvocations, 'number')
+      assert.equal(typeof srvAnalytics.invocationsPerMin, 'number')
+      assert.equal(typeof srvAnalytics.errorRatePct, 'number')
+      assert.ok(Array.isArray(srvAnalytics.topInvokedTools))
+      assert.ok(Array.isArray(srvAnalytics.invocationTimelineBuckets))
+      assert.equal(srvAnalytics.invocationTimelineBuckets.length, 6)
+      assert.equal(typeof srvAnalytics.errorBreakdown.rpcProtocolErrorsCount, 'number')
+      assert.equal(typeof srvAnalytics.errorBreakdown.timeoutErrorsCount, 'number')
+      assert.equal(typeof srvAnalytics.errorBreakdown.policyBlockErrorsCount, 'number')
+    }
+
+    // 58c. Verify POST /api/mcp/fleet-overview/export-report & GET /api/mcp/fleet-overview/export-report/download (binary %PDF-1.4 and Markdown)
+    const exportRes = await fetch(`${base}/api/mcp/fleet-overview/export-report`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        serverId: null,
+        format: 'both',
+        includeRawJsonRpcTraces: true,
+        maxJsonRpcFrames: 12,
+      }),
+    })
+    assert.equal(exportRes.status, 200)
+    const exportBody = (await exportRes.json()) as {
+      report: import('../src/types.ts').McpFleetAuditReport
+      history: import('../src/types.ts').McpFleetAuditExportReceipt[]
+    }
+
+    assert.ok(exportBody.report.reportId.startsWith('fleet_audit_'))
+    assert.equal(exportBody.report.reportSha256.length, 64)
+    assert.ok(exportBody.report.serverHealthMetrics.length >= 2)
+    assert.ok(exportBody.report.rawJsonRpcTraces.totalFramesCompiled >= 1)
+    assert.ok(exportBody.report.markdownContent.includes('Raw JSON-RPC 2.0 Trace Envelopes'))
+    assert.ok(exportBody.report.markdownContent.includes('Per-Server Tool Invocation Frequency & Error Rate Analytics'))
+    assert.ok(exportBody.report.pdfByteSize > 400)
+    assert.ok(exportBody.report.pdfPageCount >= 1)
+    assert.ok(exportBody.history.length >= 1)
+
+    const pdfDecoded = Buffer.from(exportBody.report.pdfBase64, 'base64').toString('utf8')
+    assert.ok(pdfDecoded.startsWith('%PDF-1.4'))
+    assert.ok(pdfDecoded.includes('MCP FLEET AUDIT REPORT'))
+    assert.ok(pdfDecoded.includes('RAW JSON-RPC 2.0 TRACE ENVELOPES'))
+    assert.ok(pdfDecoded.trim().endsWith('%%EOF'))
+
+    const [pdfDownloadRes, mdDownloadRes] = await Promise.all([
+      fetch(`${base}/api/mcp/fleet-overview/export-report/download?format=pdf`, {
+        headers: adminHeaders,
+      }),
+      fetch(
+        `${base}/api/mcp/fleet-overview/export-report/download?format=markdown&serverId=srv_streamable_http_gateway`,
+        { headers: adminHeaders },
+      ),
+    ])
+    assert.equal(pdfDownloadRes.status, 200)
+    assert.equal(pdfDownloadRes.headers.get('content-type'), 'application/pdf')
+    assert.equal(pdfDownloadRes.headers.get('x-report-sha256')?.length, 64)
+    const downloadedPdfText = Buffer.from(await pdfDownloadRes.arrayBuffer()).toString('utf8')
+    assert.ok(downloadedPdfText.startsWith('%PDF-1.4'))
+    assert.ok(downloadedPdfText.trim().endsWith('%%EOF'))
+
+    assert.equal(mdDownloadRes.status, 200)
+    assert.ok((mdDownloadRes.headers.get('content-type') ?? '').includes('text/markdown'))
+    const downloadedMdText = await mdDownloadRes.text()
+    assert.ok(downloadedMdText.includes('Streamable HTTP Gateway'))
+    assert.ok(downloadedMdText.includes('tools/call'))
+
+    // 58d. Verify MCP tools mcp_fleet_server_analytics and mcp_fleet_export_audit_report
+    const [mcpAnalyticsRes, mcpExportRes] = await Promise.all([
+      fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool: 'mcp_fleet_server_analytics',
+          args: {},
+        }),
+      }),
+      fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool: 'mcp_fleet_export_audit_report',
+          args: {
+            format: 'both',
+            includeRawJsonRpcTraces: true,
+            maxJsonRpcFrames: 8,
+          },
+        }),
+      }),
+    ])
+    assert.equal(mcpAnalyticsRes.status, 200)
+    const mcpAnalyticsJson = (await mcpAnalyticsRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpAnalyticsJson.isError, false)
+    assert.ok(mcpAnalyticsJson.output.includes('fleetInvocationsPerMin'))
+
+    assert.equal(mcpExportRes.status, 200)
+    const mcpExportJson = (await mcpExportRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpExportJson.isError, false)
+    assert.ok(mcpExportJson.output.includes('jsonRpcFramesCompiledCount'))
+
+    // 58e. Verify UI components have zero inline style={{}}
+    const [fleetViewSrc, exportModalSrc] = await Promise.all([
+      readFile('src/views/McpFleetOverviewView.tsx', 'utf8'),
+      readFile('src/components/McpFleetAuditExportModal.tsx', 'utf8'),
+    ])
+    assert.ok(fleetViewSrc.includes('McpFleetAuditExportModal'))
+    assert.ok(fleetViewSrc.includes('Tool Invocation Frequency & Error Rates per Server'))
+    assert.ok(!fleetViewSrc.includes('style={{'))
+    assert.ok(!exportModalSrc.includes('style={{'))
+  }
+
+  // 59. Automated Agent Behavior Audit Module (Periodic Static Compliance Checks on Active Agent Prompts & Tool Permissions)
+  {
+    // 59a. Verify GET /api/behavior-audit returns static compliance report with scorecards, findings, and config
+    const initialRes = await fetch(`${base}/api/behavior-audit`, {
+      headers: adminHeaders,
+    })
+    assert.equal(initialRes.status, 200)
+    const initialReport = (await initialRes.json()) as import('../src/types.ts').AgentBehaviorAuditReport
+    assert.equal(initialReport.config.enabled, true)
+    assert.ok(initialReport.config.intervalSeconds >= 5)
+    assert.ok(initialReport.agentScorecards.length >= 2)
+    assert.ok(initialReport.summary.scannedActivePromptsCount >= 2)
+    assert.ok(initialReport.summary.scannedToolPermissionProfilesCount >= 2)
+    assert.ok(initialReport.findings.length >= 2)
+
+    // Verify both prompt and tool permission dimensions are represented in static findings
+    const hasPromptFinding = initialReport.findings.some((f) => f.dimension === 'active_agent_prompt')
+    const hasPermissionFinding = initialReport.findings.some((f) => f.dimension === 'tool_permission_boundary')
+    assert.equal(hasPromptFinding, true)
+    assert.equal(hasPermissionFinding, true)
+
+    // 59b. Trigger an explicit static scan via POST /api/behavior-audit/scan
+    const scanRes = await fetch(`${base}/api/behavior-audit/scan`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trigger: 'manual_scan' }),
+    })
+    assert.equal(scanRes.status, 200)
+    const scannedReport = (await scanRes.json()) as import('../src/types.ts').AgentBehaviorAuditReport
+    assert.ok(scannedReport.recentScansHistory.length >= 1)
+    assert.equal(scannedReport.recentScansHistory[0]?.receiptSha256.length, 64)
+    assert.ok(scannedReport.summary.totalPeriodicScansCount >= 1)
+
+    // 59c. Remediate an open finding via POST /api/behavior-audit/findings/:id/remediate
+    const targetFinding = scannedReport.findings.find((f) => f.status === 'open')
+    assert.ok(targetFinding, 'Expected at least one open static behavior audit finding to remediate')
+    const remediateRes = await fetch(
+      `${base}/api/behavior-audit/findings/${encodeURIComponent(targetFinding.findingId)}/remediate`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      },
+    )
+    assert.equal(remediateRes.status, 200)
+    const remediatedBody = (await remediateRes.json()) as {
+      remediatedFinding: import('../src/types.ts').AgentBehaviorAuditFinding
+      updatedTargetId: string
+      report: import('../src/types.ts').AgentBehaviorAuditReport
+    }
+    assert.equal(remediatedBody.remediatedFinding.status, 'remediated')
+    assert.equal(remediatedBody.remediatedFinding.remediationReceiptSha256?.length, 64)
+    assert.ok(remediatedBody.report.summary.remediatedFindingsCount >= 1)
+
+    // 59d. Update periodic daemon config via PATCH /api/behavior-audit/config & invoke MCP tool agent_behavior_audit_module
+    const cfgRes = await fetch(`${base}/api/behavior-audit/config`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        intervalSeconds: 30,
+        autoClampOverprivilegedBundles: true,
+        enforceUntrustedDataFencing: true,
+      }),
+    })
+    assert.equal(cfgRes.status, 200)
+    const cfgReport = (await cfgRes.json()) as import('../src/types.ts').AgentBehaviorAuditReport
+    assert.equal(cfgReport.config.intervalSeconds, 30)
+
+    const mcpToolRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'agent_behavior_audit_module',
+        args: {
+          operation: 'scan',
+          trigger: 'periodic_daemon',
+        },
+      }),
+    })
+    assert.equal(mcpToolRes.status, 200)
+    const mcpToolBody = (await mcpToolRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpToolBody.isError, false)
+    assert.ok(mcpToolBody.output.includes('latestScanReceipt'))
+    assert.ok(mcpToolBody.output.includes('receiptSha256'))
+
+    // 59e. Verify UI components have zero inline style={{}}
+    const [panelSrc, approvalsViewSrc] = await Promise.all([
+      readFile('src/components/AgentBehaviorAuditPanel.tsx', 'utf8'),
+      readFile('src/views/ApprovalsPoliciesView.tsx', 'utf8'),
+    ])
+    assert.ok(panelSrc.includes('Automated Agent Behavior Audit'))
+    assert.ok(approvalsViewSrc.includes('AgentBehaviorAuditPanel'))
+    assert.ok(!panelSrc.includes('style={{'))
+    assert.ok(!approvalsViewSrc.includes('style={{'))
   }
 }
 
@@ -7512,4 +13063,3 @@ runTests().catch((err) => {
   process.stderr.write(`TEST FAILURE: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`)
   process.exit(1)
 })
-

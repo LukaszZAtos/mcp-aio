@@ -14,11 +14,13 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Target,
   Trash2,
 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
+import { EphemeralMemorySweeperPanel } from '../components/EphemeralMemorySweeperPanel'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   AutoSnapshotMilestone,
@@ -102,7 +104,7 @@ const CRITERION_KIND_LABEL: Record<GoalCriterionKind, string> = {
 }
 
 export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigate }: WorkspaceTasksViewProps) {
-  const [tab, setTab] = useState<'goals' | 'tasks' | 'snapshots' | 'files' | 'sources'>(
+  const [tab, setTab] = useState<'goals' | 'tasks' | 'snapshots' | 'files' | 'sources' | 'sweeper'>(
     initialSnapshotId ? 'snapshots' : 'goals',
   )
 
@@ -676,6 +678,17 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             }`}
           >
             <Globe className="w-3.5 h-3.5" /> Katalogi Skilli ({sources.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('sweeper')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+              tab === 'sweeper'
+                ? 'bg-sky-600 text-white'
+                : 'bg-white dark:bg-[#111827] border border-sky-500/40 text-sky-600 dark:text-sky-300'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Ephemeral Memory Sweeper (Idle Archiver)
           </button>
         </div>
 
@@ -1799,6 +1812,10 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             </div>
           </div>
         </div>
+      )}
+
+      {tab === 'sweeper' && (
+        <EphemeralMemorySweeperPanel onSweeperActionCompleted={() => void loadAll()} />
       )}
     </div>
   )

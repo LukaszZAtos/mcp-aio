@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 
+import { WorkflowRoutingFlowchartPanel } from '../components/WorkflowRoutingFlowchartPanel'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   InferenceProvidersResponse,
@@ -814,6 +815,13 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               </div>
             </form>
           )}
+
+          <WorkflowRoutingFlowchartPanel
+            workflowId={selectedWorkflowId}
+            refreshSignal={refreshSignal}
+            isWorkflowRunning={runningWorkflowId !== null}
+            onNavigate={onNavigate}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <aside className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">

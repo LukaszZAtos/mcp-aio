@@ -3,22 +3,31 @@ import {
   ChevronLeft,
   ChevronRight,
   Crosshair,
+  GitBranch,
   History,
+  Layers,
   Link2,
   Loader2,
   Pause,
   Play,
   Plus,
   RefreshCw,
+  Route,
   Search,
   SkipBack,
   SkipForward,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { D3FactSkillGraph, type GraphDiagramMode } from '../components/D3FactSkillGraph'
+import {
+  D3FactSkillGraph,
+  KIND_DOT_CLASS,
+  computeHierarchicalSemanticClusters,
+  type GraphDiagramMode,
+} from '../components/D3FactSkillGraph'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   AgentTimelineSessionDetail,
@@ -190,6 +199,9 @@ export function GraphMemoryView({
   const [selectedRef, setSelectedRef] = useState<string | null>(null)
   const [diagramMode, setDiagramMode] = useState<GraphDiagramMode>('facts-skills')
   const [kindFilter, setKindFilter] = useState<'all' | GraphEntityKind>('all')
+  const [selectedTagFilters, setSelectedTagFilters] = useState<string[]>([])
+  const [tagFilterScope, setTagFilterScope] = useState<'filter' | 'highlight'>('filter')
+  const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null)
 
   // Timeline Mode state (integrated with AgentTimelineDebuggerView backend contracts)
   const [timelineMode, setTimelineMode] = useState<boolean>(Boolean(initialSessionId))
@@ -595,15 +607,196 @@ export function GraphMemoryView({
     [searchResult],
   )
 
-  // Combine search highlights with Timeline Mode step highlights for D3FactSkillGraph
+  const memoriesByKey = useMemo(() => {
+    const map = new Map<string, MemoryRecord>()
+    for (const m of memories) {
+      map.set(m.key, m)
+    }
+    return map
+  }, [memories])
+
+  // Extract available tags across durable memories, timeline step snapshots, and node semantic domains
+  const availableTagFacets = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const mem of memories) {
+      if (Array.isArray(mem.tags)) {
+        for (const rawTag of mem.tags) {
+          const clean = rawTag.trim().toLowerCase()
+          if (clean) counts.set(clean, (counts.get(clean) ?? 0) + 1)
+        }
+      }
+    }
+    for (const snap of frameMemoryByKey.values()) {
+      if (Array.isArray(snap.tags)) {
+        for (const rawTag of snap.tags) {
+          const clean = rawTag.trim().toLowerCase()
+          if (clean) counts.set(clean, (counts.get(clean) ?? 0) + 1)
+        }
+      }
+    }
+    // Ensure core semantic tags from skills/traces are also available for tag filtering even if few memory tags exist
+    const coreDomainTags = ['security', 'mcp', 'memory', 'eval', 'workflow', 'sandbox']
+    for (const domTag of coreDomainTags) {
+      if (!counts.has(domTag)) {
+        const matchCount = allNodes.filter((n) =>
+          normalizeMatchText(`${n.id} ${n.label} ${n.subtitle}`).includes(domTag),
+        ).length
+        if (matchCount > 0) {
+          counts.set(domTag, matchCount)
+        }
+      }
+    }
+    return Array.from(counts.entries())
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+      .slice(0, 14)
+  }, [memories, frameMemoryByKey, allNodes])
+
+  const toggleTagFilter = useCallback((tag: string) => {
+    const clean = tag.trim().toLowerCase()
+    setSelectedTagFilters((prev) =>
+      prev.includes(clean) ? prev.filter((t) => t !== clean) : [...prev, clean],
+    )
+  }, [])
+
+  // Compute tag-matched nodes and their connected 1-hop/2-hop provenance path highlights
+  const tagFilterAnalysis = useMemo(() => {
+    const directMatchedRefs = new Set<string>()
+    const pathConnectedRefs = new Set<string>()
+    const pathEdgeIds = new Set<string>()
+
+    if (selectedTagFilters.length === 0) {
+      return { directMatchedRefs, pathConnectedRefs, pathEdgeIds }
+    }
+
+    const activeTagsNorm = selectedTagFilters.map((t) => normalizeMatchText(t))
+
+    for (const n of allNodes) {
+      let nodeMatchesTag = false
+      if (n.kind === 'memory') {
+        const memRec = memoriesByKey.get(n.id)
+        const snapRec = frameMemoryByKey.get(n.id)
+        const tagsList = [
+          ...(Array.isArray(memRec?.tags) ? memRec.tags : []),
+          ...(Array.isArray(snapRec?.tags) ? snapRec.tags : []),
+        ].map((t) => normalizeMatchText(t))
+        if (activeTagsNorm.some((tag) => tagsList.some((mt) => mt === tag || mt.includes(tag)))) {
+          nodeMatchesTag = true
+        }
+      }
+      if (!nodeMatchesTag) {
+        const hay = normalizeMatchText(`${n.id} ${n.label} ${n.subtitle}`)
+        if (activeTagsNorm.some((tag) => hay.includes(tag))) {
+          nodeMatchesTag = true
+        }
+      }
+      if (nodeMatchesTag) {
+        directMatchedRefs.add(n.ref)
+        pathConnectedRefs.add(n.ref)
+      }
+    }
+
+    // 1-hop & 2-hop provenance path expansion across visibleEdges so animated path highlights trace facts <-> traces <-> skills
+    const oneHopNeighbors = new Set<string>()
+    for (const e of visibleEdges) {
+      const from = `${e.fromKind}:${e.fromId}`
+      const to = `${e.toKind}:${e.toId}`
+      if (directMatchedRefs.has(from) || directMatchedRefs.has(to)) {
+        pathEdgeIds.add(e.id)
+        pathConnectedRefs.add(from)
+        pathConnectedRefs.add(to)
+        oneHopNeighbors.add(from)
+        oneHopNeighbors.add(to)
+      }
+    }
+
+    for (const e of visibleEdges) {
+      const from = `${e.fromKind}:${e.fromId}`
+      const to = `${e.toKind}:${e.toId}`
+      if (
+        (oneHopNeighbors.has(from) && directMatchedRefs.has(to)) ||
+        (oneHopNeighbors.has(to) && directMatchedRefs.has(from)) ||
+        (oneHopNeighbors.has(from) && oneHopNeighbors.has(to))
+      ) {
+        pathEdgeIds.add(e.id)
+        pathConnectedRefs.add(from)
+        pathConnectedRefs.add(to)
+      }
+    }
+
+    return { directMatchedRefs, pathConnectedRefs, pathEdgeIds }
+  }, [selectedTagFilters, allNodes, memoriesByKey, frameMemoryByKey, visibleEdges])
+
+  // Compute animated path highlight edges for Timeline Mode, Tag Filtering, and Full-Text Search
+  const activeAnimatedPathHighlights = useMemo(() => {
+    const edgeIds = new Set<string>()
+    const nodeRefs = new Set<string>()
+
+    if (selectedTagFilters.length > 0) {
+      for (const id of tagFilterAnalysis.pathEdgeIds) edgeIds.add(id)
+      for (const ref of tagFilterAnalysis.directMatchedRefs) nodeRefs.add(ref)
+    }
+
+    if (timelineMode) {
+      for (const ref of timelineCurrentStepRefs) nodeRefs.add(ref)
+      for (const e of visibleEdges) {
+        const from = `${e.fromKind}:${e.fromId}`
+        const to = `${e.toKind}:${e.toId}`
+        if (timelineCurrentStepRefs.has(from) || timelineCurrentStepRefs.has(to)) {
+          edgeIds.add(e.id)
+          nodeRefs.add(from)
+          nodeRefs.add(to)
+        } else if (
+          timelineScope === 'session' &&
+          timelineSessionParticipantRefs.has(from) &&
+          timelineSessionParticipantRefs.has(to)
+        ) {
+          edgeIds.add(e.id)
+        }
+      }
+    }
+
+    if (searchResult) {
+      for (const id of matchedEdgeIdSet) edgeIds.add(id)
+      for (const ref of matchedRefSet) nodeRefs.add(ref)
+    }
+
+    return { edgeIds, nodeRefs }
+  }, [
+    selectedTagFilters.length,
+    tagFilterAnalysis,
+    timelineMode,
+    timelineCurrentStepRefs,
+    visibleEdges,
+    timelineScope,
+    timelineSessionParticipantRefs,
+    searchResult,
+    matchedEdgeIdSet,
+    matchedRefSet,
+  ])
+
+  // Combine search highlights with Tag Filter highlights and Timeline Mode step highlights for D3FactSkillGraph
   const effectiveMatchedRefSet = useMemo(() => {
     if (searchResult !== null) return matchedRefSet
+    if (selectedTagFilters.length > 0 && tagFilterAnalysis.directMatchedRefs.size > 0) {
+      return tagFilterAnalysis.directMatchedRefs
+    }
     if (timelineMode && timelineCurrentStepRefs.size > 0) return timelineCurrentStepRefs
     return matchedRefSet
-  }, [searchResult, matchedRefSet, timelineMode, timelineCurrentStepRefs])
+  }, [
+    searchResult,
+    matchedRefSet,
+    selectedTagFilters.length,
+    tagFilterAnalysis.directMatchedRefs,
+    timelineMode,
+    timelineCurrentStepRefs,
+  ])
 
   const effectiveClusterRefSet = useMemo(() => {
     if (searchResult !== null) return matchedClusterRefSet
+    if (selectedTagFilters.length > 0 && tagFilterAnalysis.pathConnectedRefs.size > 0) {
+      return tagFilterAnalysis.pathConnectedRefs
+    }
     if (timelineMode && timelineScope === 'session' && timelineSessionParticipantRefs.size > 0) {
       return timelineSessionParticipantRefs
     }
@@ -614,6 +807,8 @@ export function GraphMemoryView({
   }, [
     searchResult,
     matchedClusterRefSet,
+    selectedTagFilters.length,
+    tagFilterAnalysis.pathConnectedRefs,
     timelineMode,
     timelineScope,
     timelineSessionParticipantRefs,
@@ -660,6 +855,15 @@ export function GraphMemoryView({
       }
     }
 
+    // Apply Tag filtering when tagFilterScope === 'filter' (triggers smooth D3 enter/exit transitions & animated path highlights)
+    if (
+      selectedTagFilters.length > 0 &&
+      tagFilterScope === 'filter' &&
+      tagFilterAnalysis.pathConnectedRefs.size > 0
+    ) {
+      pool = pool.filter((n) => tagFilterAnalysis.pathConnectedRefs.has(n.ref))
+    }
+
     if (searchResult && focusMatchesOnGraph && matchedClusterRefSet.size > 0) {
       pool = pool.filter((n) => matchedClusterRefSet.has(n.ref))
     }
@@ -686,16 +890,24 @@ export function GraphMemoryView({
     timelineSessionParticipantRefs,
     frameMemoryByKey,
     activeTimelineCutoffMs,
+    selectedTagFilters.length,
+    tagFilterScope,
+    tagFilterAnalysis.pathConnectedRefs,
     searchResult,
     focusMatchesOnGraph,
     matchedRefSet,
     matchedClusterRefSet,
   ])
 
+  const semanticClusterHierarchy = useMemo(
+    () => computeHierarchicalSemanticClusters(visibleNodes, visibleEdges, memoriesByKey),
+    [visibleNodes, visibleEdges, memoriesByKey],
+  )
+
   const selectedNode = allNodes.find((n) => n.ref === selectedRef) ?? null
   const selectedSearchHit = selectedRef ? searchHitByRef.get(selectedRef) ?? null : null
   const selectedMemoryRecord =
-    selectedNode?.kind === 'memory' ? memories.find((m) => m.key === selectedNode.id) ?? null : null
+    selectedNode?.kind === 'memory' ? memoriesByKey.get(selectedNode.id) ?? null : null
   const selectedTimelineMemoryEntry =
     selectedNode?.kind === 'memory' ? frameMemoryByKey.get(selectedNode.id) ?? null : null
 
@@ -707,6 +919,32 @@ export function GraphMemoryView({
   }, [visibleEdges, selectedRef])
 
   const activeHighlightTerms = useMemo(() => searchResult?.terms ?? [], [searchResult])
+
+  const handleQuickLinkFromSelected = useCallback(
+    (targetRef: string) => {
+      if (selectedRef && selectedRef !== targetRef) {
+        setFromRef(selectedRef)
+        setToRef(targetRef)
+        setShowNewEdge(true)
+        setFeedback(`Przygotowano formularz powiązania: ${selectedRef} → ${targetRef}`)
+      }
+    },
+    [selectedRef],
+  )
+
+  const handleNavigateEntity = useCallback(
+    (kind: GraphEntityKind, id: string) => {
+      if (!onNavigate) return
+      if (kind === 'skill' || kind === 'eval') {
+        onNavigate('skills', id)
+      } else if (kind === 'session' || kind === 'trace') {
+        onNavigate('timeline', id)
+      } else if (kind === 'task') {
+        onNavigate('orchestrator', id)
+      }
+    },
+    [onNavigate],
+  )
 
   const filteredMemories = useMemo(() => {
     let baseList = memories
@@ -733,6 +971,19 @@ export function GraphMemoryView({
       }
     }
 
+    if (selectedTagFilters.length > 0) {
+      const activeTagsNorm = selectedTagFilters.map((t) => normalizeMatchText(t))
+      baseList = baseList.filter((mem) => {
+        const memTags = Array.isArray(mem.tags)
+          ? mem.tags.map((t) => normalizeMatchText(t))
+          : []
+        const hay = normalizeMatchText(`${mem.key} ${mem.value} ${memTags.join(' ')}`)
+        return activeTagsNorm.some(
+          (tag) => memTags.some((mt) => mt === tag || mt.includes(tag)) || hay.includes(tag),
+        )
+      })
+    }
+
     const q = searchQuery.trim()
     if (!q) return baseList
     const terms = (searchResult?.terms ?? q.split(/\s+/))
@@ -753,6 +1004,7 @@ export function GraphMemoryView({
     currentTimelineFrame,
     sessionNodeScope,
     frameMemoryByKey,
+    selectedTagFilters,
     searchQuery,
     searchResult,
   ])
@@ -1418,8 +1670,7 @@ export function GraphMemoryView({
                   }`}
                 >
                   <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: KIND_COLOR[kind] }}
+                    className={`w-2 h-2 rounded-full shrink-0 ${KIND_DOT_CLASS[kind]}`}
                   />
                   {KIND_LABEL[kind]} ({count})
                 </button>
@@ -1454,8 +1705,7 @@ export function GraphMemoryView({
                       >
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: KIND_COLOR[hit.kind] }}
+                            className={`w-2 h-2 rounded-full shrink-0 ${KIND_DOT_CLASS[hit.kind]}`}
                           />
                           <span className="text-[10px] font-mono text-slate-500">
                             {KIND_LABEL[hit.kind]}
@@ -1494,8 +1744,7 @@ export function GraphMemoryView({
                             title={neighbor.note ?? `${neighbor.relation} (${neighbor.ref})`}
                           >
                             <span
-                              className="w-1.5 h-1.5 rounded-full shrink-0"
-                              style={{ backgroundColor: KIND_COLOR[neighbor.kind] }}
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${KIND_DOT_CLASS[neighbor.kind]}`}
                             />
                             <span className="text-slate-500">{neighbor.direction === 'out' ? '→' : '←'}</span>
                             <span>{neighbor.relation}</span>
@@ -1620,7 +1869,7 @@ export function GraphMemoryView({
         </form>
       )}
 
-      {/* Interactive D3.js Node-Link Diagram + Selected Node Inspector */}
+      {/* Interactive D3.js Node-Link & Semantic Cluster Diagram + Selected Node Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
@@ -1628,10 +1877,17 @@ export function GraphMemoryView({
               <h2 className="text-sm font-semibold">
                 {diagramMode === 'facts-skills'
                   ? 'Diagram połączeń: Fakty ↔ Skille (D3.js)'
-                  : `Mapa proweniencji (${visibleNodes.length} z ${allNodes.length} węzłów · ${visibleEdges.length} relacji)`}
+                  : diagramMode === 'semantic-clusters'
+                    ? `Klastry semantyczne D3 (${semanticClusterHierarchy.clusters.length} klastrów · ${visibleNodes.length} węzłów)`
+                    : `Mapa proweniencji (${visibleNodes.length} z ${allNodes.length} węzłów · ${visibleEdges.length} relacji)`}
                 {timelineMode && (
                   <span className="ml-2 text-xs font-mono font-normal text-amber-600 dark:text-amber-400">
                     · Timeline Mode
+                  </span>
+                )}
+                {selectedTagFilters.length > 0 && (
+                  <span className="ml-2 text-xs font-mono font-normal text-sky-600 dark:text-sky-400">
+                    · Tagi ({selectedTagFilters.join(', ')}) · {activeAnimatedPathHighlights.edgeIds.size} ścieżek
                   </span>
                 )}
                 {searchResult && matchedRefSet.size > 0 && (
@@ -1663,10 +1919,85 @@ export function GraphMemoryView({
                 >
                   Wszystkie encje
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setDiagramMode('semantic-clusters')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap cursor-pointer transition-colors ${
+                    diagramMode === 'semantic-clusters'
+                      ? 'bg-violet-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                  title="Automatyczne hierarchiczne klastry semantyczne D3 grupujące powiązane skille agentów i ślady wykonań"
+                >
+                  <Layers className="w-3 h-3" />
+                  <span>Klastry D3</span>
+                </button>
               </div>
             </div>
 
-            {diagramMode === 'all' && (
+            {/* Interactive Tag Filter Bar with Enter/Exit & Animated Path Highlight Mode Switch */}
+            {availableTagFacets.length > 0 && (
+              <div
+                role="region"
+                aria-label="Filtrowanie węzłów grafu według tagów z animacją ścieżek"
+                className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80"
+              >
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-500 mr-1">
+                    <Tag className="w-3 h-3 text-sky-500" />
+                    <span>Tagi:</span>
+                  </span>
+                  {availableTagFacets.map(({ tag, count }) => {
+                    const active = selectedTagFilters.includes(tag)
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleTagFilter(tag)}
+                        className={`px-2 py-0.5 text-[10px] font-mono rounded border cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-sky-500/20 border-sky-500 text-sky-700 dark:text-sky-300 font-semibold'
+                            : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-sky-400'
+                        }`}
+                      >
+                        #{tag} ({count})
+                      </button>
+                    )
+                  })}
+                  {selectedTagFilters.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTagFilters([])}
+                      className="inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-mono rounded bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                      <span>Wyczyść tagi</span>
+                    </button>
+                  )}
+                </div>
+
+                {selectedTagFilters.length > 0 && (
+                  <div className="inline-flex items-center gap-1 text-[10px] font-mono">
+                    <Route className="w-3 h-3 text-amber-500" />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTagFilterScope((prev) => (prev === 'filter' ? 'highlight' : 'filter'))
+                      }
+                      className="px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 cursor-pointer"
+                      title="Przełącz między filtrowaniem węzłów (enter/exit) a podświetlaniem ścieżek na pełnym grafie"
+                    >
+                      {tagFilterScope === 'filter'
+                        ? 'Tryb: Filtruj węzły (Enter/Exit + Ścieżki)'
+                        : 'Tryb: Tylko podświetl ścieżki'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(diagramMode === 'all' || diagramMode === 'semantic-clusters') && (
               <div className="flex flex-wrap gap-1">
                 {(['all', 'skill', 'memory', 'trace', 'reflection', 'eval', 'task', 'handover'] as const).map((k) => (
                   <button
@@ -1687,7 +2018,7 @@ export function GraphMemoryView({
           </div>
 
           {loading ? (
-            <div className="h-[420px] animate-pulse bg-slate-100 dark:bg-slate-800/40" />
+            <div className="h-[460px] animate-pulse bg-slate-100 dark:bg-slate-800/40" />
           ) : (
             <D3FactSkillGraph
               nodes={visibleNodes}
@@ -1698,10 +2029,146 @@ export function GraphMemoryView({
               matchedRefSet={effectiveMatchedRefSet}
               matchedClusterRefSet={effectiveClusterRefSet}
               matchedEdgeIdSet={matchedEdgeIdSet}
-              searchActive={searchResult !== null || (timelineMode && effectiveMatchedRefSet.size > 0)}
+              searchActive={
+                searchResult !== null ||
+                selectedTagFilters.length > 0 ||
+                (timelineMode && effectiveMatchedRefSet.size > 0)
+              }
               kindColors={KIND_COLOR}
+              memoriesByKey={memoriesByKey}
+              searchHitByRef={searchHitByRef}
+              timelineStepRefSet={timelineCurrentStepRefs}
+              activeFilterTags={selectedTagFilters}
+              highlightedPathEdgeIds={activeAnimatedPathHighlights.edgeIds}
+              highlightedPathNodeRefs={activeAnimatedPathHighlights.nodeRefs}
+              selectedClusterId={selectedClusterId}
+              onSelectClusterId={setSelectedClusterId}
+              onQuickLinkFromSelected={handleQuickLinkFromSelected}
+              onNavigateEntity={onNavigate ? handleNavigateEntity : undefined}
             />
           )}
+
+          {/* Hierarchical Semantic Cluster Explorer (visible in Klastry D3 mode or when a cluster is selected) */}
+          {(diagramMode === 'semantic-clusters' || selectedClusterId) &&
+            semanticClusterHierarchy.clusters.length > 0 && (
+              <div
+                aria-label="Hierarchiczny eksplorator klastrów semantycznych skilli i śladów wykonań"
+                className="p-3.5 bg-slate-50/90 dark:bg-[#0B0F17] border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
+                    <Layers className="w-3.5 h-3.5 text-violet-500" />
+                    <span>
+                      Hierarchiczne Klastry Semantyczne D3 (Domena → Skille → Ślady wykonania)
+                    </span>
+                  </div>
+                  {selectedClusterId && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedClusterId(null)}
+                      className="text-[11px] font-mono text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
+                    >
+                      Pokaż wszystkie klastry ({semanticClusterHierarchy.clusters.length})
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {semanticClusterHierarchy.clusters.map((cluster) => {
+                    const isClusterSelected = selectedClusterId === cluster.id
+                    return (
+                      <div
+                        key={cluster.id}
+                        className={`p-2.5 rounded-md border transition-colors ${
+                          isClusterSelected
+                            ? 'border-violet-500 bg-violet-500/10'
+                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (diagramMode !== 'semantic-clusters') {
+                                setDiagramMode('semantic-clusters')
+                              }
+                              setSelectedClusterId(isClusterSelected ? null : cluster.id)
+                            }}
+                            className="text-left font-semibold text-slate-900 dark:text-slate-100 hover:text-violet-600 dark:hover:text-violet-300 cursor-pointer"
+                          >
+                            {cluster.label}
+                          </button>
+                          <span className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/30 text-[10px] font-mono text-violet-700 dark:text-violet-300 shrink-0 tabular-nums">
+                            spójność {cluster.cohesionScore}%
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {cluster.description}
+                        </p>
+
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-mono text-slate-500">
+                          <span className="text-blue-600 dark:text-blue-400">
+                            {cluster.skillsCount} skilli
+                          </span>
+                          <span>·</span>
+                          <span className="text-rose-600 dark:text-rose-400">
+                            {cluster.tracesCount} śladów
+                          </span>
+                          <span>·</span>
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            {cluster.memoriesCount} faktów
+                          </span>
+                          {cluster.dominantKeywords.length > 0 && (
+                            <span>· tokeny: {cluster.dominantKeywords.join(', ')}</span>
+                          )}
+                        </div>
+
+                        {/* Hierarchical Level-2 Skill -> Execution Trace Tree */}
+                        <div className="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1">
+                          {cluster.subClusters.slice(0, 3).map((sub) => (
+                            <div
+                              key={sub.id}
+                              className="flex flex-wrap items-center gap-1 text-[10px] font-mono"
+                            >
+                              <GitBranch className="w-3 h-3 text-violet-400 shrink-0" />
+                              {sub.skillRef ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedRef(sub.skillRef)}
+                                  className="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 hover:underline cursor-pointer"
+                                >
+                                  [skill] {sub.label}
+                                </button>
+                              ) : (
+                                <span className="text-slate-500">{sub.label}</span>
+                              )}
+                              {sub.traceRefs.length > 0 && (
+                                <span className="text-slate-400">
+                                  → {sub.traceRefs.length} śladów (
+                                  {sub.traceRefs.slice(0, 2).map((tRef, idx) => (
+                                    <button
+                                      key={tRef}
+                                      type="button"
+                                      onClick={() => setSelectedRef(tRef)}
+                                      className="text-rose-600 dark:text-rose-400 hover:underline cursor-pointer ml-0.5"
+                                    >
+                                      {tRef.replace('trace:', '')}
+                                      {idx < Math.min(2, sub.traceRefs.length) - 1 ? ',' : ''}
+                                    </button>
+                                  ))}
+                                  )
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
         </section>
 
         {/* Selected Node Details & Edges */}
@@ -1713,8 +2180,7 @@ export function GraphMemoryView({
               <div className="pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: KIND_COLOR[selectedNode.kind] }}
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${KIND_DOT_CLASS[selectedNode.kind]}`}
                   />
                   <p className="text-[11px] font-mono text-slate-500 break-all">
                     {KIND_LABEL[selectedNode.kind]} · {selectedNode.id}

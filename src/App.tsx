@@ -1,8 +1,10 @@
 import {
   Activity,
   Blocks,
+  BookMarked,
   CalendarClock,
   Clock,
+  Coins,
   Compass,
   Cpu,
   Database,
@@ -75,6 +77,14 @@ import { WorkflowsRagView } from './views/WorkflowsRagView'
 import { WorkspaceTasksView } from './views/WorkspaceTasksView'
 import { OptimizationJournalView } from './views/OptimizationJournalView'
 import { TeamSkillMatrixView } from './views/TeamSkillMatrixView'
+import { AgentCostAttributionView, KnowledgeVaultView } from './views/CostAttributionVaultView'
+import { AgentSetupAssistantView } from './views/AgentSetupAssistantView'
+import { AgentEfficiencyHubView } from './views/AgentEfficiencyHubView'
+import { AgentBrainstormingView } from './views/AgentBrainstormingView'
+import { AgentCoordinationHubView } from './views/AgentCoordinationHubView'
+import { McpFleetOverviewView } from './views/McpFleetOverviewView'
+import { ResourceNotificationToasts } from './components/ResourceNotificationToasts'
+import { AgentStateSyncBar } from './components/AgentStateSyncBar'
 
 interface NavItem {
   id: NavSection
@@ -85,12 +95,17 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'overview', label: 'Przegląd', icon: LayoutDashboard, primaryActionLabel: 'Nowe uruchomienie', primaryActionTarget: 'dojo' },
+  { id: 'overview', label: 'Przegląd', icon: LayoutDashboard, primaryActionLabel: 'Audyt 10 Filarów Efektywności', primaryActionTarget: 'agent-efficiency' },
+  { id: 'agent-efficiency', label: 'Audyt i 10 Filarów Efektywności AI', icon: Sparkles, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
+  { id: 'agent-setup', label: 'Asystent Konfiguracji Agenta', icon: Wrench, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'inference', label: 'Dostawcy AI', icon: Cpu, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'workflows', label: 'Workflows i RAG', icon: Workflow, primaryActionLabel: 'Dostawcy AI', primaryActionTarget: 'inference' },
   { id: 'prompts', label: 'Prompty i Procesy', icon: FileCode2, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
-  { id: 'mcp-catalog', label: 'Katalog i Mostek MCP', icon: Blocks, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
+  { id: 'mcp-catalog', label: 'Katalog i Mostek MCP', icon: Blocks, primaryActionLabel: 'Flota Serwerów MCP (Fleet)', primaryActionTarget: 'mcp-fleet' },
+  { id: 'mcp-fleet', label: 'Flota Serwerów MCP (Fleet)', icon: Globe, primaryActionLabel: 'Katalog i Mostek MCP', primaryActionTarget: 'mcp-catalog' },
   { id: 'dojo', label: 'Poligon i Runner', icon: Play, primaryActionLabel: 'Timeline Debugger', primaryActionTarget: 'timeline' },
+  { id: 'brainstorming', label: 'Burza Mózgów Agentów (Canvas)', icon: Network, primaryActionLabel: 'Koordynacja i Wspólne Środowisko', primaryActionTarget: 'coordination-hub' },
+  { id: 'coordination-hub', label: 'Koordynacja i Wspólne Środowisko', icon: Users, primaryActionLabel: 'Orkiestrator Projektów', primaryActionTarget: 'orchestrator' },
   { id: 'orchestrator', label: 'Orkiestrator Projektów', icon: Compass, primaryActionLabel: 'Harmonogram Dojo', primaryActionTarget: 'dojo-scheduler' },
   { id: 'collaboration', label: 'Współpraca Agentów', icon: Users, primaryActionLabel: 'Log Interakcji', primaryActionTarget: 'interaction-log' },
   { id: 'interaction-log', label: 'Log Interakcji Agentów', icon: MessageSquareText, primaryActionLabel: 'Współpraca Agentów', primaryActionTarget: 'collaboration' },
@@ -113,7 +128,9 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'workspace', label: 'Przestrzeń i Zadania', icon: FolderGit2, primaryActionLabel: 'Git i Repozytorium', primaryActionTarget: 'git' },
   { id: 'cloudflare', label: 'Cloudflare Pages', icon: Globe, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
   { id: 'access', label: 'Dostęp i Sekrety', icon: KeyRound, primaryActionLabel: 'Dziennik Optymalizacji', primaryActionTarget: 'optimization-journal' },
-  { id: 'optimization-journal', label: 'Dziennik Optymalizacji', icon: Sparkles, primaryActionLabel: 'Dostawcy AI', primaryActionTarget: 'inference' },
+  { id: 'optimization-journal', label: 'Dziennik Optymalizacji', icon: Sparkles, primaryActionLabel: 'Atrybucja Kosztów AI', primaryActionTarget: 'cost-attribution' },
+  { id: 'cost-attribution', label: 'Atrybucja Kosztów AI', icon: Coins, primaryActionLabel: 'Skarbiec Wiedzy (Vault)', primaryActionTarget: 'knowledge-vault' },
+  { id: 'knowledge-vault', label: 'Skarbiec Wiedzy (Vault)', icon: BookMarked, primaryActionLabel: 'Asystent Konfiguracji Agenta', primaryActionTarget: 'agent-setup' },
 ]
 
 export default function App() {
@@ -427,6 +444,14 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            <AgentStateSyncBar
+              refreshSignal={refreshSignal}
+              onCrossTabMutationReceived={() => {
+                setLastSyncIso(new Date().toISOString())
+                triggerGlobalSync()
+              }}
+              onNavigate={(nextSec) => handleNavigate(nextSec)}
+            />
             <span className="hidden md:inline text-xs font-mono text-slate-500 dark:text-slate-400">
               {session.label} ({session.role})
             </span>
@@ -461,6 +486,9 @@ export default function App() {
           {section === 'prompts' && <PromptsProcessesView refreshSignal={refreshSignal} />}
           {section === 'mcp-catalog' && (
             <McpCatalogBridgeView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+          )}
+          {section === 'mcp-fleet' && (
+            <McpFleetOverviewView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
           {section === 'dojo' && (
             <DojoRunsView
@@ -552,7 +580,43 @@ export default function App() {
           {section === 'optimization-journal' && (
             <OptimizationJournalView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
+          {section === 'cost-attribution' && (
+            <AgentCostAttributionView refreshKey={refreshSignal} />
+          )}
+          {section === 'knowledge-vault' && (
+            <KnowledgeVaultView refreshKey={refreshSignal} />
+          )}
+          {section === 'agent-setup' && (
+            <AgentSetupAssistantView
+              refreshTick={refreshSignal}
+              onLaunchDojoWithDraft={(draft) => handleNavigate('dojo', undefined, draft)}
+            />
+          )}
+          {section === 'agent-efficiency' && (
+            <AgentEfficiencyHubView
+              refreshSignal={refreshSignal}
+              onNavigate={(nextSec, entId) => handleNavigate(nextSec, entId ?? undefined)}
+            />
+          )}
+          {section === 'brainstorming' && (
+            <AgentBrainstormingView
+              refreshSignal={refreshSignal}
+              onNavigate={(nextSec) => handleNavigate(nextSec)}
+            />
+          )}
+          {section === 'coordination-hub' && (
+            <AgentCoordinationHubView
+              refreshSignal={refreshSignal}
+              onNavigate={(nextSec, entId, draft) => handleNavigate(nextSec, entId, draft)}
+            />
+          )}
         </main>
+
+        {/* System-Level Resource Notification Service Toast Overlay (80% Token & Memory Budget Polling + Direct Task Pause) */}
+        <ResourceNotificationToasts
+          refreshTick={refreshSignal}
+          onNavigate={(nextSec) => handleNavigate(nextSec)}
+        />
       </div>
     </div>
   )

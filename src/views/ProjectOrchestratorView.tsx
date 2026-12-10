@@ -30,6 +30,9 @@ import {
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { AgentDependencyGraph } from '../components/AgentDependencyGraph'
+import { AutonomousSwarmAnalyticsDashboard } from '../components/AutonomousSwarmAnalyticsDashboard'
+import { AutonomousSwarmPanel } from '../components/AutonomousSwarmPanel'
+import { DojoTaskPrioritizerPanel } from '../components/DojoTaskPrioritizerPanel'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   AgentWorkstream,
@@ -39,6 +42,7 @@ import type {
   NavSection,
   OrchestrationProjectView,
   OrchestratorMessageKind,
+  OrchestratorTaskPlanReview,
   ProjectMissionStatus,
   ProjectResourceBudget,
   ResourcePressureLevel,
@@ -225,9 +229,22 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const [collabTab, setCollabTab] = useState<'contracts' | 'messages' | 'collisions'>('contracts')
+  const [collabTab, setCollabTab] = useState<'peer_reviews' | 'contracts' | 'messages' | 'collisions'>('peer_reviews')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
+
+  // Peer Review Task Plan submission & sign-off state
+  const [prWorkstreamId, setPrWorkstreamId] = useState<string>('')
+  const [prPlanTitle, setPrPlanTitle] = useState('')
+  const [prPlanSummary, setPrPlanSummary] = useState('')
+  const [prTargetPathsRaw, setPrTargetPathsRaw] = useState('')
+  const [prStepsRaw, setPrStepsRaw] = useState(
+    'Zsynchronizuj granice i kontrakty orkiestratora | orchestrator_sync | - | Pobranie aktualnych blokad zapisu\nZaimplementuj zmianę w wyłącznej ścieżce | fs_edit | src/views/NewFeature.tsx | Kod przechodzi walidację typów\nZwolnij blokady i zgłoś punkt kontrolny | orchestrator_checkpoint_workstream | - | Workstream oznaczony jako done',
+  )
+  const [prRequiredApprovals, setPrRequiredApprovals] = useState(1)
+  const [prReviewerByReviewId, setPrReviewerByReviewId] = useState<Record<string, string>>({})
+  const [prCommentByReviewId, setPrCommentByReviewId] = useState<Record<string, string>>({})
+  const [prAutoResolveByReviewId, setPrAutoResolveByReviewId] = useState<Record<string, boolean>>({})
 
   // Global Resource Governor editable budget draft
   const [govMaxTokens, setGovMaxTokens] = useState('120000')
@@ -376,7 +393,11 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     }
   }
 
-  async function handlePatchProject(patch: { status?: ProjectMissionStatus; autoEnforceLeases?: boolean }) {
+  async function handlePatchProject(patch: {
+    status?: ProjectMissionStatus
+    autoEnforceLeases?: boolean
+    requirePeerReviewSignOff?: boolean
+  }) {
     if (!selectedProject) return
     setBusyKey('patch-project')
     setError(null)
@@ -388,6 +409,138 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       await loadData()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Błąd aktualizacji projektu.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  function prefillPeerReviewFormForWorkstream(ws: AgentWorkstream) {
+    setPrWorkstreamId(ws.id)
+    setPrPlanTitle(`Plan wykonawczy Dojo: ${ws.agentName} (${ws.role})`)
+    setPrPlanSummary(ws.goal)
+    setPrTargetPathsRaw(ws.ownedPaths.join(', '))
+    const firstPath = ws.ownedPaths[0] ?? 'src/index.ts'
+    setPrStepsRaw(
+      [
+        `Synchronizacja granic i kontraktów projektu | orchestrator_sync | - | Potwierdzone wyłączne ścieżki zapisu dla ${ws.agentId}`,
+        `Realizacja zadania głównego w wyłącznej przestrzeni | fs_edit | ${firstPath} | Wdrożona logika zgodna z kontraktem bez kolizji w Dojo`,
+        `Weryfikacja i zwolnienie blokad zapisu | orchestrator_checkpoint_workstream | - | Przekazanie artefaktów i status done`,
+      ].join('\n'),
+    )
+    setCollabTab('peer_reviews')
+  }
+
+  async function handleSubmitTaskPlanReview(e: FormEvent) {
+    e.preventDefault()
+    if (!selectedProject) return
+    const targetWs =
+      selectedProject.workstreams.find((w) => w.id === prWorkstreamId) ?? selectedProject.workstreams[0]
+    if (!targetWs) {
+      setError('Dodaj najpierw workstream agenta w projekcie.')
+      return
+    }
+    const parsedSteps = prStepsRaw
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line, idx) => {
+        const parts = line.split('|').map((p) => p.trim())
+        const action = parts[0] || `Krok ${idx + 1}`
+        const toolName = parts[1] || 'fs_edit'
+        const rawPath = parts[2] && parts[2] !== '-' ? parts[2] : null
+        const expectedOutcome = parts[3] || 'Zweryfikowany rezultat w Poligonie Dojo'
+        return {
+          stepNumber: idx + 1,
+          action,
+          toolName,
+          targetPath: rawPath,
+          expectedOutcome,
+        }
+      })
+
+    if (parsedSteps.length === 0) {
+      setError('Podaj co najmniej jeden krok planu zadań.')
+      return
+    }
+
+    setBusyKey('submit-peer-review')
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await apiRequest<{ review: OrchestratorTaskPlanReview; project: OrchestrationProjectView }>(
+        `/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/peer-reviews`,
+        {
+          method: 'POST',
+          body: {
+            workstreamId: targetWs.id,
+            authorAgentId: targetWs.agentId,
+            authorAgentName: targetWs.agentName,
+            authorRole: targetWs.role,
+            planTitle: prPlanTitle.trim() || `Plan zadań: ${targetWs.agentName}`,
+            planSummary: prPlanSummary.trim() || targetWs.goal,
+            proposedSteps: parsedSteps,
+            targetPaths: parsePathCsv(prTargetPathsRaw || targetWs.ownedPaths.join(', ')),
+            requiredToolGroups: targetWs.allowedToolGroups,
+            pinnedSkillSlugs: targetWs.skillSlug ? [targetWs.skillSlug] : [],
+            requiredApprovalsCount: prRequiredApprovals,
+          },
+        },
+      )
+      setNotice(
+        `Zgłoszono plan zadań "${res.review.planTitle}" v${res.review.version} do Peer Review (ocena logiki: ${res.review.logicQualityScorePct}%, wykryte konflikty Dojo: ${res.review.detectedConflicts.length}).`,
+      )
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zgłosić planu zadań do Peer Review.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function handleSignOffTaskPlanReview(
+    review: OrchestratorTaskPlanReview,
+    decision: 'approved' | 'changes_requested' | 'rejected',
+  ) {
+    if (!selectedProject) return
+    const defaultPeer =
+      review.assignedReviewerAgentIds[0] ??
+      selectedProject.workstreams.find((w) => w.agentId !== review.authorAgentId)?.agentId ??
+      'auditor-gamma'
+    const reviewerAgentId = (prReviewerByReviewId[review.id] ?? defaultPeer).trim()
+    const comments =
+      (prCommentByReviewId[review.id] ?? '').trim() ||
+      (decision === 'approved'
+        ? 'Logika planu zweryfikowana, brak konfliktu granic zapisu w Poligonie Dojo — zatwierdzono.'
+        : decision === 'changes_requested'
+          ? 'Wymagana korekta ścieżek docelowych przed uruchomieniem w Dojo.'
+          : 'Plan odrzucony z powodu kolizji z aktywnym workstreamem.')
+    const resolveBlockingPathConflicts = prAutoResolveByReviewId[review.id] ?? true
+
+    setBusyKey(`signoff:${review.id}`)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await apiRequest<{ review: OrchestratorTaskPlanReview; project: OrchestrationProjectView }>(
+        `/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/peer-reviews/${encodeURIComponent(review.id)}/sign-off`,
+        {
+          method: 'POST',
+          body: {
+            reviewerAgentId,
+            decision,
+            logicQualityRatingPct: decision === 'approved' ? 95 : decision === 'changes_requested' ? 68 : 40,
+            comments,
+            resolveBlockingPathConflicts,
+          },
+        },
+      )
+      setNotice(
+        res.review.status === 'approved'
+          ? `Plan "${res.review.planTitle}" uzyskał pełny Sign-Off (${ reviewerAgentId })! Pokwitowanie SHA-256: ${res.review.approvalReceiptSha256?.slice(0, 14)}… — odblokowano uruchomienie w Dojo.`
+          : `Zapisano decyzję Peer Review (${reviewerAgentId} → ${decision}) dla planu "${res.review.planTitle}".`,
+      )
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zapisać podpisu Peer Review.')
     } finally {
       setBusyKey(null)
     }
@@ -1036,6 +1189,28 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         )}
       </section>
 
+      {/* Dojo Task Prioritizer (RL Bottleneck Resolver) */}
+      <DojoTaskPrioritizerPanel
+        selectedProjectId={selectedProject?.id ?? null}
+        onPrioritiesApplied={() => void loadData()}
+      />
+
+      {/* Autonomous Swarm Mode (Dynamic Task Negotiation & Parallel Jobs) */}
+      <AutonomousSwarmPanel
+        projectId={selectedProject?.id ?? null}
+        refreshSignal={refreshSignal}
+        onSwarmCycleCompleted={() => void loadData()}
+        onNavigate={onNavigate}
+      />
+
+      {/* Autonomous Swarm Analytics Dashboard (Negotiation Success Rates & Swarm Throughput Metrics) */}
+      <AutonomousSwarmAnalyticsDashboard
+        projectId={selectedProject?.id ?? null}
+        refreshSignal={refreshSignal}
+        onSwarmCycleTriggered={() => void loadData()}
+        onNavigate={onNavigate}
+      />
+
       {projects.length === 0 ? (
         <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-8 text-center space-y-3">
           <Users className="w-8 h-8 text-slate-400 mx-auto" />
@@ -1127,6 +1302,25 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     >
                       {selectedProject.autoEnforceLeases ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                       {selectedProject.autoEnforceLeases ? 'MCP Write Leases: WYMUSZANE' : 'MCP Write Leases: LUŹNE'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handlePatchProject({
+                          requirePeerReviewSignOff: !selectedProject.requirePeerReviewSignOff,
+                        })
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
+                        selectedProject.requirePeerReviewSignOff
+                          ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300'
+                          : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      {selectedProject.requirePeerReviewSignOff
+                        ? 'Bramka Peer Review Dojo: WYMUSZANA'
+                        : 'Bramka Peer Review Dojo: OPCJONALNA'}
                     </button>
 
                     <button
@@ -1792,6 +1986,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {selectedProject.workstreams.map((ws) => {
                     const usage = resourceUsageByWsId[ws.id]
+                    const wsReview = (selectedProject.peerReviews ?? []).find(
+                      (r) => r.workstreamId === ws.id || r.authorAgentId === ws.agentId,
+                    )
                     return (
                     <article
                       key={ws.id}
@@ -1803,6 +2000,19 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-xs font-semibold truncate">{ws.agentName}</span>
                               <span className="text-[11px] font-mono text-slate-500">@{ws.agentId}</span>
+                              {wsReview && (
+                                <span
+                                  className={`px-1.5 py-0.5 text-[10px] font-mono rounded border ${
+                                    wsReview.status === 'approved'
+                                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
+                                      : wsReview.status === 'rejected'
+                                        ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
+                                        : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                  }`}
+                                >
+                                  Peer Review: {wsReview.status.toUpperCase()} ({wsReview.logicQualityScorePct}%)
+                                </span>
+                              )}
                             </div>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
                               {ws.role} · priorytet: {PRIORITY_LABEL[ws.priority]}
@@ -1935,6 +2145,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           </button>
                           <button
                             type="button"
+                            onClick={() => prefillPeerReviewFormForWorkstream(ws)}
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-blue-300 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 cursor-pointer"
+                          >
+                            <ShieldCheck className="w-3 h-3" />
+                            Plan Peer Review
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => void handleCopyAgentBrief(ws)}
                             className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                           >
@@ -1966,9 +2184,21 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 </div>
               </section>
 
-              {/* Collaboration Hub: Contracts, Handoff Bus, Blocked Collisions */}
+              {/* Collaboration Hub: Peer Reviews, Contracts, Handoff Bus, Blocked Collisions */}
               <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
                 <div className="px-5 pt-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCollabTab('peer_reviews')}
+                    className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      collabTab === 'peer_reviews'
+                        ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                        : 'border-transparent text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Peer Review Planów Zadań &amp; Konflikty Dojo ({(selectedProject.peerReviews ?? []).length})
+                  </button>
                   <button
                     type="button"
                     onClick={() => setCollabTab('contracts')}
@@ -2009,6 +2239,383 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 </div>
 
                 <div className="p-5">
+                  {collabTab === 'peer_reviews' && (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                      <form
+                        onSubmit={(e) => void handleSubmitTaskPlanReview(e)}
+                        className="lg:col-span-5 space-y-3 bg-slate-50/70 dark:bg-[#0B0F17] p-4 rounded-lg border border-slate-200 dark:border-slate-800"
+                      >
+                        <div className="space-y-1">
+                          <h4 className="text-xs font-semibold flex items-center gap-1.5">
+                            <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                            Zgłoś Plan Zadań Workstreamu do Peer Review
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Przed wykonaniem operacji w Poligonie Dojo inni agenci z zespołu weryfikują logikę kroków oraz brak kolizji ścieżek i kontraktów (`orchestrator_submit_task_plan`).
+                          </p>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="pr-ws-select" className="block text-[11px] font-medium">
+                            Workstream / Agent zgłaszający plan
+                          </label>
+                          <select
+                            id="pr-ws-select"
+                            value={prWorkstreamId || selectedProject.workstreams[0]?.id || ''}
+                            onChange={(e) => {
+                              const ws = selectedProject.workstreams.find((w) => w.id === e.target.value)
+                              setPrWorkstreamId(e.target.value)
+                              if (ws) {
+                                setPrPlanTitle(`Plan wykonawczy Dojo: ${ws.agentName}`)
+                                setPrPlanSummary(ws.goal)
+                                setPrTargetPathsRaw(ws.ownedPaths.join(', '))
+                              }
+                            }}
+                            className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          >
+                            {selectedProject.workstreams.map((w) => (
+                              <option key={w.id} value={w.id}>
+                                {w.agentName} (@{w.agentId}) — {w.role}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div className="sm:col-span-2 space-y-1">
+                            <label htmlFor="pr-plan-title" className="block text-[11px] font-medium">
+                              Tytuł planu zadań
+                            </label>
+                            <input
+                              id="pr-plan-title"
+                              type="text"
+                              value={prPlanTitle}
+                              onChange={(e) => setPrPlanTitle(e.target.value)}
+                              placeholder="np. Wdrożenie endpointów REST i schematu SQLite"
+                              className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label htmlFor="pr-req-approvals" className="block text-[11px] font-medium">
+                              Wymagane podpisy
+                            </label>
+                            <input
+                              id="pr-req-approvals"
+                              type="number"
+                              min={1}
+                              max={5}
+                              value={prRequiredApprovals}
+                              onChange={(e) => setPrRequiredApprovals(Math.max(1, Number(e.target.value) || 1))}
+                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="pr-plan-summary" className="block text-[11px] font-medium">
+                            Podsumowanie i założenia architektoniczne
+                          </label>
+                          <textarea
+                            id="pr-plan-summary"
+                            rows={2}
+                            value={prPlanSummary}
+                            onChange={(e) => setPrPlanSummary(e.target.value)}
+                            placeholder="Cel wykonania w Dojo oraz sposób weryfikacji rezultatu..."
+                            className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="pr-target-paths" className="block text-[11px] font-medium">
+                            Planowane ścieżki zapisu w Dojo (sprawdzane pod kątem kolizji)
+                          </label>
+                          <input
+                            id="pr-target-paths"
+                            type="text"
+                            value={prTargetPathsRaw}
+                            onChange={(e) => setPrTargetPathsRaw(e.target.value)}
+                            placeholder="np. server.ts, src/server/routes.ts"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="pr-steps-raw" className="block text-[11px] font-medium">
+                            Kroki wykonawcze (1 w linii: <code className="font-mono">Akcja | Narzędzie MCP | Ścieżka | Oczekiwany wynik</code>)
+                          </label>
+                          <textarea
+                            id="pr-steps-raw"
+                            rows={4}
+                            value={prStepsRaw}
+                            onChange={(e) => setPrStepsRaw(e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-[11px] font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={busyKey === 'submit-peer-review'}
+                          className="w-full px-3.5 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                        >
+                          {busyKey === 'submit-peer-review'
+                            ? 'Analiza konfliktów Dojo i rejestracja…'
+                            : 'Zgłoś plan do Peer Review i uruchom detektor konfliktów Dojo'}
+                        </button>
+                      </form>
+
+                      <div className="lg:col-span-7 space-y-3">
+                        {(selectedProject.peerReviews ?? []).length === 0 ? (
+                          <div className="p-6 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2">
+                            <ShieldCheck className="w-6 h-6 text-slate-400 mx-auto" />
+                            <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                              Brak zgłoszonych planów zadań do Peer Review w tym projekcie
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                              Wybierz workstream po lewej stronie lub kliknij „Plan Peer Review” na karcie agenta, aby przesłać plan kroków przed uruchomieniem sesji w Dojo.
+                            </p>
+                          </div>
+                        ) : (
+                          (selectedProject.peerReviews ?? []).map((rev) => {
+                            const peerCandidates = selectedProject.workstreams.filter(
+                              (w) => w.agentId.toLowerCase() !== rev.authorAgentId.toLowerCase(),
+                            )
+                            const selectedReviewer =
+                              prReviewerByReviewId[rev.id] ??
+                              rev.assignedReviewerAgentIds[0] ??
+                              peerCandidates[0]?.agentId ??
+                              'auditor-gamma'
+                            const approvedCount = rev.signOffs.filter((s) => s.decision === 'approved').length
+
+                            return (
+                              <div
+                                key={rev.id}
+                                className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-3 text-xs"
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                                        {rev.planTitle}
+                                      </span>
+                                      <span className="text-[11px] font-mono text-slate-500">
+                                        v{rev.version} · autor: @{rev.authorAgentId}
+                                      </span>
+                                      <span
+                                        className={`px-2 py-0.5 text-[10px] font-mono rounded border ${
+                                          rev.status === 'approved'
+                                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold'
+                                            : rev.status === 'rejected'
+                                              ? 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-300'
+                                              : rev.status === 'changes_requested'
+                                                ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                                : 'border-blue-500/40 bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                        }`}
+                                      >
+                                        {rev.status.toUpperCase()} ({approvedCount}/{rev.requiredApprovalsCount} podpisów)
+                                      </span>
+                                    </div>
+                                    <p className="text-slate-600 dark:text-slate-400 mt-1">{rev.planSummary}</p>
+                                  </div>
+
+                                  <div className="text-right font-mono text-[11px]">
+                                    <div className="font-semibold text-blue-600 dark:text-blue-400">
+                                      Jakość logiki: {rev.logicQualityScorePct}%
+                                    </div>
+                                    <div className="text-[10px] text-slate-500">
+                                      Plan SHA-256: {rev.planSha256.slice(0, 12)}…
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {rev.approvalReceiptSha256 && (
+                                  <div className="p-2 rounded bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2">
+                                    <span>
+                                      ✓ Odblokowano wykonanie w Dojo · Approval Receipt SHA-256:{' '}
+                                      {rev.approvalReceiptSha256.slice(0, 24)}…
+                                    </span>
+                                    <span className="text-[10px] uppercase font-bold">DOJO READY</span>
+                                  </div>
+                                )}
+
+                                {/* Detected Dojo Conflicts */}
+                                {rev.detectedConflicts.length > 0 ? (
+                                  <div className="p-3 rounded border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 space-y-1.5">
+                                    <div className="font-semibold text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                                      <ShieldAlert className="w-3.5 h-3.5" />
+                                      Detektor Konfliktów Dojo przed wykonaniem ({rev.detectedConflicts.length}):
+                                    </div>
+                                    {rev.detectedConflicts.map((c) => (
+                                      <div key={c.id} className="text-[11px] space-y-0.5 pl-2 border-l-2 border-amber-500">
+                                        <div className="font-mono font-semibold text-amber-900 dark:text-amber-200">
+                                          [{c.severity.toUpperCase()} · {c.kind}] {c.targetPathOrResource}
+                                        </div>
+                                        <p className="text-slate-700 dark:text-slate-300">{c.description}</p>
+                                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                                          Rekomendacja: {c.remediationHint}
+                                        </p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="p-2 rounded border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11px] text-emerald-700 dark:text-emerald-300">
+                                    ✓ Brak kolizji ścieżek zapisu ani konfliktów równoległych planów w Poligonie Dojo.
+                                  </div>
+                                )}
+
+                                {/* Proposed Steps */}
+                                <div className="space-y-1">
+                                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                    Proponowane kroki wykonawcze ({rev.proposedSteps.length}):
+                                  </span>
+                                  <div className="space-y-1">
+                                    {rev.proposedSteps.map((st) => (
+                                      <div
+                                        key={st.stepNumber}
+                                        className="p-2 rounded bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                                      >
+                                        <div>
+                                          <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
+                                            #{st.stepNumber} [{st.toolName}
+                                            {st.targetPath ? ` → ${st.targetPath}` : ''}]
+                                          </span>{' '}
+                                          <span>{st.action}</span>
+                                        </div>
+                                        <span className="text-[10px] font-mono text-slate-500">
+                                          cel: {st.expectedOutcome}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                {/* Recorded Peer Sign-Offs */}
+                                {rev.signOffs.length > 0 && (
+                                  <div className="space-y-1 pt-2 border-t border-slate-200 dark:border-slate-800">
+                                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                      Podpisy Peer Review ({rev.signOffs.length}):
+                                    </span>
+                                    {rev.signOffs.map((sig) => (
+                                      <div
+                                        key={sig.id}
+                                        className="p-2 rounded bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-[11px] space-y-0.5"
+                                      >
+                                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
+                                          <span className="font-semibold">
+                                            @{sig.reviewerAgentId} ({sig.reviewerRole}) →{' '}
+                                            <span
+                                              className={
+                                                sig.decision === 'approved'
+                                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                                  : sig.decision === 'rejected'
+                                                    ? 'text-red-600 dark:text-red-400'
+                                                    : 'text-amber-600 dark:text-amber-400'
+                                              }
+                                            >
+                                              {sig.decision.toUpperCase()}
+                                            </span>{' '}
+                                            ({sig.logicQualityRatingPct}%)
+                                          </span>
+                                          <span className="text-[10px] text-slate-400">
+                                            sig: {sig.signatureSha256.slice(0, 14)}…
+                                          </span>
+                                        </div>
+                                        <p className="text-slate-600 dark:text-slate-300">{sig.comments}</p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {/* Peer Reviewer Sign-Off Action Bar */}
+                                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                    <div className="sm:col-span-4">
+                                      <select
+                                        aria-label={`Recenzent Peer Review dla ${rev.planTitle}`}
+                                        value={selectedReviewer}
+                                        onChange={(e) =>
+                                          setPrReviewerByReviewId((prev) => ({
+                                            ...prev,
+                                            [rev.id]: e.target.value,
+                                          }))
+                                        }
+                                        className="w-full px-2 py-1 text-[11px] font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                                      >
+                                        {peerCandidates.map((p) => (
+                                          <option key={p.id} value={p.agentId}>
+                                            Recenzent: @{p.agentId} ({p.role})
+                                          </option>
+                                        ))}
+                                        <option value="auditor-gamma">Recenzent: @auditor-gamma (Security QA)</option>
+                                        <option value="architect-alpha">Recenzent: @architect-alpha (Lead Architect)</option>
+                                      </select>
+                                    </div>
+                                    <div className="sm:col-span-8">
+                                      <input
+                                        type="text"
+                                        value={prCommentByReviewId[rev.id] ?? ''}
+                                        onChange={(e) =>
+                                          setPrCommentByReviewId((prev) => ({
+                                            ...prev,
+                                            [rev.id]: e.target.value,
+                                          }))
+                                        }
+                                        placeholder="Komentarz weryfikacyjny recenzenta (np. brak kolizji ścieżek, zatwierdzam logikę)…"
+                                        className="w-full px-2.5 py-1 text-[11px] rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={prAutoResolveByReviewId[rev.id] ?? true}
+                                        onChange={(e) =>
+                                          setPrAutoResolveByReviewId((prev) => ({
+                                            ...prev,
+                                            [rev.id]: e.target.checked,
+                                          }))
+                                        }
+                                      />
+                                      Auto-rozwiąż kolizje ścieżek przy zatwierdzeniu (przenieś kolidujące do readOnly)
+                                    </label>
+
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={busyKey === `signoff:${rev.id}`}
+                                        onClick={() => void handleSignOffTaskPlanReview(rev, 'approved')}
+                                        className="px-2.5 py-1 text-[11px] font-medium rounded bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+                                      >
+                                        Podpisz i Zatwierdź (Approve SHA-256)
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busyKey === `signoff:${rev.id}`}
+                                        onClick={() => void handleSignOffTaskPlanReview(rev, 'changes_requested')}
+                                        className="px-2.5 py-1 text-[11px] rounded border border-amber-400 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 disabled:opacity-50 cursor-pointer"
+                                      >
+                                        Wymagaj zmian
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busyKey === `signoff:${rev.id}`}
+                                        onClick={() => void handleSignOffTaskPlanReview(rev, 'rejected')}
+                                        className="px-2.5 py-1 text-[11px] rounded border border-red-400 dark:border-red-700 text-red-700 dark:text-red-300 hover:bg-red-500/10 disabled:opacity-50 cursor-pointer"
+                                      >
+                                        Odrzuć
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            )
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {collabTab === 'contracts' && (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                       <form onSubmit={(e) => void handlePublishContract(e)} className="lg:col-span-5 space-y-3">

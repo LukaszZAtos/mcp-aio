@@ -13,14 +13,20 @@ import {
 import { useEffect, useState } from 'react'
 
 import { apiRequest, copyTextSafe, formatRelativeSeconds } from '../lib/api'
-import type { McpProfilesResponse, NavSection, OverviewResponse } from '../types'
+import type {
+  AgentExecutiveSummaryReport,
+  DojoRunPrefillDraft,
+  McpProfilesResponse,
+  NavSection,
+  OverviewResponse,
+} from '../types'
 
 interface OverviewViewProps {
   data: OverviewResponse | null
   loading: boolean
   error: string | null
   onRefresh: () => void
-  onNavigate: (section: NavSection, entityId?: string) => void
+  onNavigate: (section: NavSection, entityId?: string, draft?: DojoRunPrefillDraft) => void
 }
 
 interface ToolchainCheckResponse {
@@ -41,6 +47,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
   const [profilesData, setProfilesData] = useState<McpProfilesResponse | null>(null)
   const [selectedProfileId, setSelectedProfileId] = useState<string>('coding')
   const [customSessionId, setCustomSessionId] = useState<string>('')
+  const [execSummary, setExecSummary] = useState<AgentExecutiveSummaryReport | null>(null)
 
   useEffect(() => {
     let active = true
@@ -51,10 +58,17 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       .catch(() => {
         // Fallback silently to default endpoints from /api/overview
       })
+    apiRequest<AgentExecutiveSummaryReport>('/api/overview/executive-summary')
+      .then((res) => {
+        if (active) setExecSummary(res)
+      })
+      .catch(() => {
+        // Ignore if summary endpoint is temporarily unavailable
+      })
     return () => {
       active = false
     }
-  }, [])
+  }, [data])
 
   async function handleCopy(key: string, value: string) {
     const ok = await copyTextSafe(value)
@@ -292,6 +306,231 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           </button>
         </div>
       </div>
+
+      {/* Agent Executive Summary Widget (Optimization Journal + Team Skill Matrix Insights) */}
+      {execSummary && (
+        <section
+          aria-label="Podsumowanie Wykonawcze Agentów"
+          className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400">
+                <span className="uppercase tracking-wider font-semibold text-blue-600 dark:text-blue-400">
+                  Agent Executive Summary
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>Agregacja z Dziennika Optymalizacji i Macierzy Kompetencji</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">
+                  Gotowość zespołu: {execSummary.teamSummary.teamReadinessScorePct}%
+                </span>
+              </div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Podsumowanie Wykonawcze Agentów: Top 3 Zwycięstwa Efektywnościowe i 3 Szanse Rozwoju Skilli
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Synteza potwierdzonych śladami redukcji tokenów/opóźnień oraz priorytetowych luk kompetencyjnych bieżącego zespołu agentów.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate('optimization-journal')}
+                className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Otwórz Dziennik Optymalizacji →
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('skill-matrix')}
+                className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Macierz Kompetencji Zespołu →
+              </button>
+            </div>
+          </div>
+
+          {/* Executive Summary KPI Bar */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs">
+            <div>
+              <span className="text-[11px] text-slate-500 block">Średnia redukcja tokenów</span>
+              <span className="text-base font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                -{execSummary.teamSummary.avgTokenReductionPct}%
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-500 block">Średnia redukcja latencji</span>
+              <span className="text-base font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                -{execSummary.teamSummary.avgLatencyReductionPct}%
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-500 block">Wzrost skuteczności (Success Lift)</span>
+              <span className="text-base font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+                +{execSummary.teamSummary.avgSuccessRateLiftPct}%
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-500 block">Oszczędność zespołu / 100 uruchomień</span>
+              <span className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                {execSummary.teamSummary.estimatedTeamTokensSavedPer100Runs.toLocaleString('pl-PL')} tok
+              </span>
+            </div>
+          </div>
+
+          {/* Two-column Executive Insight Grid: Top 3 Wins vs 3 Immediate Opportunities */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {/* Column 1: Top 3 Efficiency Wins */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  Top 3 Zwycięstwa Efektywnościowe ({execSummary.topEfficiencyWins.length})
+                </h3>
+                <span className="text-[11px] font-mono text-slate-500">
+                  Zweryfikowane przed / po w śladach
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md">
+                {execSummary.topEfficiencyWins.map((win) => (
+                  <div key={win.id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            #{win.rank}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-slate-800 dark:text-slate-200 font-semibold">
+                            {win.skillSlug}
+                          </span>
+                          <span>({win.versionTransition})</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{win.evidenceTraceCount} śladów dowodowych</span>
+                        </div>
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          {win.title}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {win.summary}
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono tabular-nums">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                          Tokeny: -{win.tokenSavingsPct}% (-{win.tokensSavedPerRun.toLocaleString('pl-PL')} tok/run)
+                        </span>
+                        <span aria-hidden="true" className="text-slate-400">·</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                          Czas: -{win.latencyReductionPct}% (-{win.latencySavedMs} ms)
+                        </span>
+                        <span aria-hidden="true" className="text-slate-400">·</span>
+                        <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                          Skuteczność: +{win.successRateLiftPct}%
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('optimization-journal')}
+                        className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        Dowody →
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Column 2: 3 Immediate Skill Improvement Opportunities */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                  3 Natychmiastowe Szanse Rozwoju Skilli ({execSummary.immediateSkillOpportunities.length})
+                </h3>
+                <span className="text-[11px] font-mono text-slate-500">
+                  Dla bieżącego zespołu agentów
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md">
+                {execSummary.immediateSkillOpportunities.map((opp) => (
+                  <div key={opp.id} className="p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`font-bold uppercase ${
+                            opp.priority === 'critical'
+                              ? 'text-red-600 dark:text-red-400'
+                              : opp.priority === 'high'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-blue-600 dark:text-blue-400'
+                          }`}
+                        >
+                          [{opp.priority.toUpperCase()} #{opp.rank}]
+                        </span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                          skill: {opp.skillSlug}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-400">·</span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                          pewność: {Math.round(opp.confidenceScore * 100)}%
+                        </span>
+                      </div>
+                      <span className="text-emerald-600 dark:text-emerald-400 tabular-nums font-semibold">
+                        potencjał: -{opp.estimatedTokenSavingsPerRun.toLocaleString('pl-PL')} tok / -{opp.estimatedLatencySavingsMs} ms
+                      </span>
+                    </div>
+
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {opp.title}
+                    </p>
+
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      <strong className="text-slate-700 dark:text-slate-300">Obserwacja:</strong> {opp.observation}
+                    </p>
+
+                    <p className="text-xs text-slate-700 dark:text-slate-300">
+                      <strong>Rekomendacja:</strong> {opp.recommendedAction}
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate max-w-xs">
+                        Agenci: {opp.targetAgents.join(', ')}
+                      </span>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNavigate('dojo', undefined, {
+                              title: opp.dojoDraft.title,
+                              prompt: opp.dojoDraft.prompt,
+                              skillSlug: opp.dojoDraft.skillSlug,
+                              allowedToolGroups: opp.dojoDraft.allowedToolGroups,
+                              sourceLabel: `Executive Summary (#${opp.rank}: ${opp.skillSlug})`,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                        >
+                          <Play className="w-3 h-3" />
+                          Wdróż w Poligonie Dojo
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Main 2-column split: Recent Runs & Reflections vs Triple-Transport Connectivity + Real Diagnostics */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
