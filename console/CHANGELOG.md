@@ -3,6 +3,38 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.5 - 2026-12-11
+
+### Added
+
+- **Bramka promocji skilla (`promotion`), 309 → 312 narzędzi, 37 → 38 grup.**
+  Promocja wersji skilla ma teraz trzy warunki i wszystkie są liczone z danych:
+  przechodząca ewaluacja, co najmniej 5 runów z werdyktem i dolna granica
+  przedziału Wilsona (dwustronny 95%, `z = 1.959964`) wyższa niż u wersji
+  zastępowanej. Decyzje trafiają do
+  `$AGENT_ENV_HOME/promotions/promotions.jsonl` (append-only, zmienna
+  `AGENT_ENV_PROMOTIONS_FILE`).
+- `skill_promote` — rozwiązuje każdy podany `runId` w dzienniku C1, liczy okno
+  kandydata i wersji zastępowanej oraz sprawdza ewaluację. Odmowa zapisuje
+  decyzję `rejected` z powodem (`evidence_not_found`, `no_evaluation`,
+  `insufficient_runs`, `low_confidence`, `already_active`) i zwraca
+  `isError: true`. Przyjęcie zapisuje treść kandydata jako nową aktywną wersję
+  i podaje `activatedVersionId`.
+- `skill_demote` — przywraca poprzednią wersję w jednym wywołaniu i zapisuje
+  decyzję z powodem.
+- `skill_compare` — te same liczby bez zapisu (`wouldPromote`, okna, granice,
+  `delta`) plus historia decyzji dla skilla z `byStatus` i `skippedLines`.
+- Suita 63: jednostkowe na matematykę (granice 4/5/6 runów, 5/5, 3/5, 5/10,
+  6/6, 0/5, brak próby, odporność na ucięty wiersz) i integracyjne na żywej
+  instancji (realne `test_run` z fixture'ów, ewaluacja w dzienniku, promocja
+  przyjęta, odmowy przy 4 runach, braku ewaluacji, wymyślonym `runId`
+  i słabszej granicy, `skill_demote`, drugi proces na tym samym home).
+
+### Fixed
+
+- Promocja wersji, która jest już aktywna, kończy się teraz odmową
+  `already_active` zamiast zapisywać identyczną treść jako nowy snapshot.
+
 ## 0.1.4 - 2026-12-11
 
 ### Added

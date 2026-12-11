@@ -372,7 +372,84 @@ nadal obsługują widok raportów w konsoli. One nie odrzucają wpisu bez dowodu
 kapują status na `observation_only`. Ścieżką, która wymusza dowód, są cztery
 narzędzia z grupy `reflections`.
 
-## 7. Znane ograniczenie audytu
+## 7. Bramka promocji skilla
+
+Nowa wersja skilla jest lepsza tylko wtedy, gdy mówią to liczby. Dlatego
+promocja ma trzy warunki i wszystkie muszą być spełnione.
+
+1. **Ewaluacja przeszła.** Wynik musi istnieć naprawdę: rekord w magazynie
+   ewaluacji (`EvalStore`, `passed: true`) albo wiersz w dzienniku wyników z
+   `source: "eval"`, `outcome: "success"`, `evalSuite` i wskazaniem skilla oraz
+   wersji. Brak takiego rekordu to odmowa `no_evaluation`.
+2. **Co najmniej 5 runów z werdyktem.** Runy podaje się listą `runIds` albo
+   bierze z dziennika te, które w `evidence` mają `skillSlug` i `skillVersion`.
+   Każdy id jest sprawdzany w dzienniku; nieistniejący daje `evidence_not_found`.
+   Mniej niż 5 daje `insufficient_runs` z liczbą brakujących.
+3. **Dolna granica Wilsona jest wyższa niż u wersji zastępowanej.** Przedział
+   dwustronny 95%, `z = 1.959964`:
+
+   ```text
+   p = wins / runs
+   dolna = (p + z²/(2n) − z·√(p(1−p)/n + z²/(4n²))) / (1 + z²/n)
+   ```
+
+   Runy z werdyktem `unknown` są liczone, ale nie wchodzą do próby. Gdy
+   poprzednia wersja nie ma runów, liczy się tylko warunek „dolna granica > 0”.
+
+Rekord decyzji (`$AGENT_ENV_HOME/promotions/promotions.jsonl`, append-only,
+zmienna `AGENT_ENV_PROMOTIONS_FILE`):
+
+```json
+{
+  "version": 1,
+  "id": "prm_9f0c1d2a3b4c5d6e",
+  "at": "2026-12-11T22:10:03.114Z",
+  "action": "promote",
+  "status": "accepted",
+  "skill": "Fixture Runner Helper",
+  "slug": "fixture-runner-helper",
+  "fromVersionId": "v3",
+  "toVersionId": "v3",
+  "activatedVersionId": "v4",
+  "candidate": { "runs": 5, "wins": 5, "losses": 0, "unknown": 0, "lowerBound": 0.5655 },
+  "baseline": { "runs": 0, "wins": 0, "losses": 0, "unknown": 0, "lowerBound": null },
+  "delta": null,
+  "z": 1.959964,
+  "minRuns": 5,
+  "checks": [{ "name": "wilson_improves", "ok": true, "detail": "candidate 5/5 won (lower bound 0.5655) …" }],
+  "reasons": [],
+  "evidence": {
+    "runIds": ["trun_…", "trun_…", "trun_…", "trun_…", "trun_…"],
+    "baselineRunIds": [],
+    "missingRunIds": [],
+    "unknownRunIds": [],
+    "evalRunId": "eval-fixture-1",
+    "evalSuiteId": "fixture-eval",
+    "evalSource": "outcome_ledger"
+  },
+  "note": null,
+  "author": "test-suite"
+}
+```
+
+| Narzędzie | Co robi |
+| --- | --- |
+| `skill_promote` | Sprawdza trzy warunki i, gdy przechodzą, zapisuje treść kandydata jako nową aktywną wersję. Odmowa zapisuje decyzję `rejected` z powodami i zwraca `isError: true`, nie ciche `false`. |
+| `skill_demote` | Przywraca poprzednią wersję w jednym wywołaniu: jawny `toVersionId`, wersja z ostatniej przyjętej promocji albo poprzedni snapshot. Zapisuje decyzję `accepted` z powodem. |
+| `skill_compare` | Te same liczby bez zapisu: okna, granice, różnica, `wouldPromote` i historia decyzji dla skilla (`byStatus`, `skippedLines`). |
+
+Cztery zasady, które wynikają z kodu:
+
+1. **Odmowa ma powód.** `no_evaluation`, `insufficient_runs`, `low_confidence`,
+   `evidence_not_found` — każdy w `reasons`, także w historii po restarcie.
+2. **Próg jest liczony, nie deklarowany.** 5 z 10 wygranych (dolna granica
+   0.2363) nie zastąpi wersji 6 z 6 (0.6096), choć obie wyglądają dobrze.
+3. **Historia przeżywa restart.** Plik jest czytany z dysku przy każdym
+   `skill_compare`, a ucięty wiersz jest pomijany i liczony w `skippedLines`.
+4. **Promocja to zapis wersji.** Aktywna wersja dostaje nowy numer snapshotu
+   (`activatedVersionId`), więc cofnięcie jest zwykłym `skill_demote`.
+
+## 8. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

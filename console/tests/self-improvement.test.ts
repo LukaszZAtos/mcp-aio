@@ -25,6 +25,7 @@ import { parseCargoLibtest, parseGoTestJson, parseJestLike, parsePytestJunit } f
 import { buildFailureFilter } from '../agent-env-mcp-server/src/test/runner.js'
 import { OutcomeStore } from '../agent-env-mcp-server/src/store/outcomes.js'
 import { GroundedReflectionStore } from '../agent-env-mcp-server/src/store/grounded-reflections.js'
+import { PromotionStore, summarizeWindow, wilsonLowerBound } from '../agent-env-mcp-server/src/store/promotions.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 
 function testConfig(homeDir: string): Config {
@@ -63,6 +64,7 @@ function testConfig(homeDir: string): Config {
     testRunsDir: join(homeDir, 'test-runs'),
     outcomesFile: join(homeDir, 'outcomes', 'outcomes.jsonl'),
     groundedReflectionsFile: join(homeDir, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(homeDir, 'promotions', 'promotions.jsonl'),
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
     orchestratorFile: join(homeDir, 'orchestrator.json'),
@@ -11512,8 +11514,9 @@ async function runTests(): Promise<void> {
     await runTestRunnerToolsSuite(tempRoot)
     await runOutcomeLedgerSuite(tempRoot)
     await runGroundedReflectionSuite(tempRoot)
+    await runSkillPromotionSuite(tempRoot)
 
-    process.stdout.write('ALL 62 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 63 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -12343,6 +12346,326 @@ async function runGroundedReflectionSuite(tempRoot: string): Promise<void> {
       const rejectedOnly = await call(second.base, headers, 'reflection_grounded_list', { status: 'rejected' })
       assert.equal(rejectedOnly.json.total, 1)
       assert.equal((rejectedOnly.json.records as Array<{ id: string }>)[0]?.id, rejectedId)
+    } finally {
+      await second.close()
+    }
+  }
+}
+
+async function runSkillPromotionSuite(tempRoot: string): Promise<void> {
+  // 63a. Unit: the arithmetic the gate rests on, at the edges that matter.
+  {
+    const near = (value: number | null, expected: number): void => {
+      assert.ok(value !== null, 'expected a bound, got null')
+      assert.ok(Math.abs(value - expected) < 0.002, `expected ${expected}, got ${value}`)
+    }
+
+    // The sample the plan names: a version that won 5 of 10 does not beat 6 of 6.
+    near(wilsonLowerBound(6, 6), 0.6096)
+    near(wilsonLowerBound(5, 10), 0.2363)
+    assert.ok((wilsonLowerBound(5, 10) as number) < (wilsonLowerBound(6, 6) as number))
+
+    near(wilsonLowerBound(5, 5), 0.5655)
+    near(wilsonLowerBound(3, 5), 0.2307)
+    near(wilsonLowerBound(4, 4), 0.5101)
+    near(wilsonLowerBound(0, 5), 0)
+    assert.equal(wilsonLowerBound(0, 0), null)
+    assert.equal(wilsonLowerBound(6, 5), null)
+
+    // A 5-run version that won everything still clears 0.5, which is why the
+    // gate says "above the version it replaces", not "above one half".
+    assert.ok((wilsonLowerBound(5, 5) as number) > 0.5)
+
+    const window = summarizeWindow(['success', 'success', 'success', 'failed', 'failed', 'unknown'])
+    assert.deepEqual(
+      { runs: window.runs, wins: window.wins, losses: window.losses, unknown: window.unknown },
+      { runs: 5, wins: 3, losses: 2, unknown: 1 },
+    )
+    near(window.lowerBound, 0.2307)
+    assert.equal(summarizeWindow([]).lowerBound, null)
+
+    const store = new PromotionStore(join(tempRoot, 'promotion-unit', 'promotions.jsonl'))
+    const base = {
+      skill: 'unit-skill',
+      slug: 'unit-skill',
+      fromVersionId: 'v1',
+      toVersionId: 'v2',
+      candidate: summarizeWindow(['success', 'success', 'success', 'success', 'success']),
+      baseline: summarizeWindow([]),
+      minRuns: 5,
+      checks: [{ name: 'minimum_runs', ok: true, detail: '5 runs' }],
+      evidence: {
+        runIds: ['trun_a', 'trun_b', 'trun_c', 'trun_d', 'trun_e'],
+        baselineRunIds: [],
+        missingRunIds: [],
+        unknownRunIds: [],
+        evalRunId: null,
+        evalSuiteId: null,
+        evalSource: null,
+      },
+    }
+    const accepted = await store.append({ ...base, action: 'promote', status: 'accepted', reasons: [], activatedVersionId: 'v3' })
+    const rejected = await store.append({
+      ...base,
+      action: 'promote',
+      status: 'rejected',
+      reasons: ['insufficient_runs: 3 run(s) with a known verdict for 5 needed (2 more); 0 run(s) had no verdict'],
+    })
+    assert.equal(accepted.stored, true)
+    assert.match(accepted.decision.id, /^prm_[0-9a-f]{16}$/)
+    assert.equal(accepted.decision.delta, null)
+    assert.equal(rejected.decision.delta, null)
+
+    const all = await store.list({})
+    assert.equal(all.total, 2)
+    assert.deepEqual(all.byStatus, { accepted: 1, rejected: 1 })
+    assert.equal((await store.list({ status: 'rejected' })).total, 1)
+    assert.equal((await store.get(accepted.decision.id))?.status, 'accepted')
+
+    await appendFile(store.filePath, '{"version":1,"id":"prm_torn"\n', 'utf8')
+    const damaged = await store.list({})
+    assert.equal(damaged.total, 2)
+    assert.equal(damaged.skippedLines, 1)
+  }
+
+  // 63b. Integration: real runs, a real eval record, a real promotion, a
+  // refusal for too few runs, a refusal for no eval, and a second process that
+  // reads the same decisions.
+  {
+    const home = join(tempRoot, 'promotion-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const call = async (
+      baseTest: string,
+      headers: Record<string, string>,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; json: Record<string, unknown> }> => {
+      const res = await fetch(`${baseTest}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tool, args }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      const parsed = (() => {
+        try {
+          return JSON.parse(body.output) as Record<string, unknown>
+        } catch {
+          return { error: body.output } as Record<string, unknown>
+        }
+      })()
+      return { isError: body.isError, json: parsed }
+    }
+
+    const first = await start()
+    let acceptedDecisionId = ''
+    let rejectedRunsId = ''
+    let rejectedEvalId = ''
+    let refusedEvidenceId = ''
+    let lowConfidenceId = ''
+    let demoteDecisionId = ''
+    let activeAfterDemote = ''
+    const greenRunIds: string[] = []
+    const redRunIds: string[] = []
+    try {
+      const claimRes = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'promotion-pass-1' }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const skillName = 'Fixture Runner Helper'
+      for (const version of ['v1', 'v2', 'v3']) {
+        const created = await call(first.base, headers, 'skill_create', {
+          name: skillName,
+          description: `Fixture helper ${version}`,
+          instructions: `Run the node fixture suite. Version ${version}.`,
+          reason: `bump ${version}`,
+        })
+        assert.equal(created.isError, false)
+      }
+
+      // Real runs, from the fixture folders the test tools already use.
+      for (let index = 0; index < 5; index += 1) {
+        const run = await call(first.base, headers, 'test_run', { cwd: 'tests/fixtures/test-runner/node-pass' })
+        assert.equal(run.json.ok, true)
+        greenRunIds.push(String(run.json.runId))
+      }
+      for (let index = 0; index < 5; index += 1) {
+        const run = await call(first.base, headers, 'test_run', { cwd: 'tests/fixtures/test-runner/node-fail' })
+        assert.equal(run.json.ok, false)
+        redRunIds.push(String(run.json.runId))
+      }
+      assert.equal(new Set(greenRunIds).size, 5)
+
+      // No eval yet: the gate refuses before it reads the runs.
+      const withoutEval = await call(first.base, headers, 'skill_promote', {
+        skillName,
+        versionId: 'v1',
+        runIds: greenRunIds,
+      })
+      assert.equal(withoutEval.isError, true)
+      assert.equal(withoutEval.json.status, 'rejected')
+      rejectedEvalId = String((withoutEval.json.decision as { id: string }).id)
+      assert.ok((withoutEval.json.reasons as string[]).some((reason) => reason.startsWith('no_evaluation')))
+
+      // A real eval record, written through the ledger tool.
+      const evalRecord = await call(first.base, headers, 'outcome_record', {
+        source: 'eval',
+        kind: 'eval',
+        outcome: 'success',
+        evidence: {
+          skillSlug: 'fixture-runner-helper',
+          skillVersion: 'v2',
+          evalSuite: 'fixture-eval',
+          runId: 'eval-fixture-1',
+          note: 'fixture eval passed',
+        },
+      })
+      assert.equal(evalRecord.isError, false)
+
+      // Four runs is not a sample the gate will accept.
+      const fourRuns = await call(first.base, headers, 'skill_promote', {
+        skillName,
+        versionId: 'v2',
+        runIds: greenRunIds.slice(0, 4),
+      })
+      assert.equal(fourRuns.isError, true)
+      rejectedRunsId = String((fourRuns.json.decision as { id: string }).id)
+      assert.ok((fourRuns.json.reasons as string[]).some((reason) => reason.startsWith('insufficient_runs')))
+      assert.equal((fourRuns.json.checks as Array<{ name: string; ok: boolean }>).find((check) => check.name === 'minimum_runs')?.ok, false)
+
+      // An invented run id is refused for the record it cannot find.
+      const invented = await call(first.base, headers, 'skill_promote', {
+        skillName,
+        versionId: 'v2',
+        runIds: [...greenRunIds.slice(0, 4), 'trun_invented_run'],
+      })
+      assert.equal(invented.isError, true)
+      refusedEvidenceId = String((invented.json.decision as { id: string }).id)
+      assert.ok((invented.json.reasons as string[]).some((reason) => reason.startsWith('evidence_not_found')))
+
+      // Five real green runs and a passing eval: promoted, and the reply names
+      // both bounds.
+      const promoted = await call(first.base, headers, 'skill_promote', {
+        skillName,
+        versionId: 'v2',
+        runIds: greenRunIds,
+        author: 'test-suite',
+      })
+      assert.equal(promoted.isError, false, JSON.stringify(promoted.json.reasons))
+      assert.equal(promoted.json.status, 'accepted')
+      acceptedDecisionId = String((promoted.json.decision as { id: string }).id)
+      const candidateWindow = promoted.json.window as { runs: number; wins: number; lowerBound: number }
+      assert.equal(candidateWindow.runs, 5)
+      assert.equal(candidateWindow.wins, 5)
+      assert.ok(candidateWindow.lowerBound > 0.5)
+      assert.equal(promoted.json.evidence && (promoted.json.evidence as { evalSource: string }).evalSource, 'outcome_ledger')
+
+      // A version that won nothing cannot replace one that won everything.
+      const lowConfidence = await call(first.base, headers, 'skill_promote', {
+        skillName,
+        versionId: 'v1',
+        runIds: redRunIds,
+        baselineRunIds: greenRunIds,
+      })
+      assert.equal(lowConfidence.isError, true)
+      lowConfidenceId = String((lowConfidence.json.decision as { id: string }).id)
+      assert.ok((lowConfidence.json.reasons as string[]).some((reason) => reason.startsWith('low_confidence')))
+
+      const comparison = await call(first.base, headers, 'skill_compare', {
+        skillName,
+        candidateVersionId: 'v1',
+        runIds: redRunIds,
+        baselineRunIds: greenRunIds,
+      })
+      assert.equal(comparison.isError, false)
+      assert.equal(comparison.json.wouldPromote, false)
+      assert.ok((comparison.json.history as { total: number }).total >= 4)
+
+      // Put the previous version back in one call.
+      const demoted = await call(first.base, headers, 'skill_demote', { skillName, reason: 'fixture rollback' })
+      assert.equal(demoted.isError, false, JSON.stringify(demoted.json))
+      demoteDecisionId = String((demoted.json.decision as { id: string }).id)
+      activeAfterDemote = String(demoted.json.activeVersionId)
+
+      const listed = await call(first.base, headers, 'skill_list', {})
+      const listedSkills = JSON.stringify(listed.json)
+      assert.ok(listedSkills.includes('Fixture Runner Helper'))
+    } finally {
+      await first.close()
+    }
+
+    await appendFile(join(home, 'promotions', 'promotions.jsonl'), '{"version":1,"id":"prm_torn"\n', 'utf8')
+
+    const second = await start()
+    try {
+      const loginRes = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'promotion-pass-1' }),
+      })
+      assert.equal(loginRes.status, 200)
+      const { sessionToken } = (await loginRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const comparison = await call(second.base, headers, 'skill_compare', {
+        skillName: 'Fixture Runner Helper',
+        candidateVersionId: 'v2',
+        runIds: greenRunIds,
+      })
+      assert.equal(comparison.isError, false)
+      const history = comparison.json.history as {
+        total: number
+        accepted: number
+        rejected: number
+        skippedLines: number
+        decisions: Array<{ id: string; status: string; reasons: string[] }>
+      }
+      assert.equal(history.total, 6)
+      assert.equal(history.accepted, 2)
+      assert.equal(history.rejected, 4)
+      assert.equal(history.skippedLines, 1)
+      const ids = history.decisions.map((decision) => decision.id)
+      for (const id of [acceptedDecisionId, rejectedRunsId, rejectedEvalId, refusedEvidenceId, lowConfidenceId, demoteDecisionId]) {
+        assert.ok(ids.includes(id), `decision ${id} is missing after the restart`)
+      }
+      const afterRestartEval = history.decisions.find((decision) => decision.id === rejectedEvalId)
+      assert.ok((afterRestartEval?.reasons ?? []).some((reason) => reason.startsWith('no_evaluation')))
+      const afterRestartRuns = history.decisions.find((decision) => decision.id === rejectedRunsId)
+      assert.ok((afterRestartRuns?.reasons ?? []).some((reason) => reason.startsWith('insufficient_runs')))
+      const afterRestartEvidence = history.decisions.find((decision) => decision.id === refusedEvidenceId)
+      assert.ok((afterRestartEvidence?.reasons ?? []).some((reason) => reason.startsWith('evidence_not_found')))
+
+      const skillNow = await call(second.base, headers, 'skill_read', { name: 'Fixture Runner Helper' })
+      assert.equal(skillNow.isError, false)
+      assert.ok(
+        JSON.stringify(skillNow.json).includes(activeAfterDemote),
+        `skill_read does not report ${activeAfterDemote} as the active version`,
+      )
     } finally {
       await second.close()
     }

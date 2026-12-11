@@ -39,6 +39,10 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     group: 'reflections',
     tools: ['reflection_grounded_save', 'reflection_grounded_list', 'reflection_verify', 'reflection_evidence'],
   },
+  {
+    group: 'promotion',
+    tools: ['skill_promote', 'skill_demote', 'skill_compare'],
+  },
   { group: 'sqlite', tools: ['db_list', 'db_schema', 'db_query', 'db_execute'] },
   { group: 'mcp_bridge', tools: ['mcp_bridge_list', 'mcp_bridge_add', 'mcp_bridge_sync', 'mcp_bridge_call', 'mcp_bridge_toggle', 'mcp_bridge_repin', 'mcp_bridge_remove'] },
   { group: 'inference', tools: ['ai_provider_list', 'ai_provider_models', 'ai_provider_test', 'ai_complete'] },
@@ -330,7 +334,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     name: 'Operacje, Workflow i Most MCP',
     description: 'Pipeline workflow, automatyzacje, procesy, SQLite, ślady, Bramka Zgód, artefakty, optymalizacja, AI oraz most zewnętrznych MCP.',
     recommendedFor: 'Operatorzy DevOps, monitorowanie i integracje',
-    groups: ['environment', 'memory', 'traces', 'outcomes', 'governance', 'workflows', 'automations', 'processes', 'sqlite', 'mcp_bridge', 'inference', 'artifacts', 'optimization_journal'],
+    groups: ['environment', 'memory', 'skills', 'traces', 'outcomes', 'promotion', 'governance', 'workflows', 'automations', 'processes', 'sqlite', 'mcp_bridge', 'inference', 'artifacts', 'optimization_journal'],
   },
   {
     id: 'full',

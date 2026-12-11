@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (309 Tools Across 37 Groups)](#3-mcp-tool-catalog-309-tools-across-37-groups)
+3. [MCP Tool Catalog (312 Tools Across 38 Groups)](#3-mcp-tool-catalog-312-tools-across-38-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -98,7 +98,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (309 Tools Across 37 Groups)
+## 3. MCP Tool Catalog (312 Tools Across 38 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -115,6 +115,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `sandbox` | `sandbox_create`, `sandbox_list`, `sandbox_run`, `sandbox_vm_eval`, `sandbox_destroy`, `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Isolated execution sandboxes (`shell: false`, zero-I/O V8 `node:vm`, scrubbed env, network blocking) |
 | `git` | `git_status`, `git_diff`, `git_log`, `git_branch`, `git_commit` | Safe repository inspection and commit tooling via `execFile` |
 | `test` | `test_detect`, `test_run`, `test_failures`, `test_rerun_failed` | Test runner detection (vitest, jest, `node --test`, the project's own script, pytest, go, cargo) and structured results: counts, one entry per failure with file, line and message, a timeout, and a rerun of only the failures |
+| `promotion` | `skill_promote`, `skill_demote`, `skill_compare` | Promotion gate for skill versions: a candidate needs a passing eval, at least 5 runs with a known verdict and a Wilson lower bound (two-sided 95%) above the version it replaces. Each cited run id is resolved in the outcome ledger; an invented id, too few runs, no eval or a weaker bound is refused with `evidence_not_found`, `insufficient_runs`, `no_evaluation` or `low_confidence`, and the refusal is stored with its reason. `skill_demote` restores the previous version in one call; `skill_compare` shows the same numbers and the decision history without writing |
 | `reflections` | `reflection_grounded_save`, `reflection_grounded_list`, `reflection_verify`, `reflection_evidence` | Grounded reflections: a lesson is stored only with a reference that resolves in the outcome ledger or the trace log. A reference that does not exist, a claim shorter than 10 characters, a rationale shorter than 20, or an `expectOutcome` the record does not carry makes the entry rejected, stored with its reasons and returned as an error. A grounded entry links to its run or trace in the graph. Rejected entries stay listed, so a wrong lesson is visible. `reflection_verify` re-checks against the current stores without writing |
 | `outcomes` | `outcome_record`, `outcome_query`, `outcome_summary` | Append-only outcome ledger: one JSONL line per finished run with its evidence (run id, project, counts, failures, exit code, timeout), filters by source, kind, outcome, project, run id and time, and a trend with green, red, unknown, success rate, streak, last failure and median duration. `test_run` and `test_rerun_failed` append to it themselves |
 | `sqlite` | `db_list`, `db_schema`, `db_query`, `db_execute` | Parameterized SQLite schema & query tooling |
@@ -353,7 +354,7 @@ npm run lint
 npm run build
 ```
 
-All 62 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 63 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 

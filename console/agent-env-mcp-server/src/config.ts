@@ -61,6 +61,7 @@ export interface Config {
   testRunsDir: string
   outcomesFile: string
   groundedReflectionsFile: string
+  promotionsFile: string
   workflowsFile: string
   promptsFile: string
   orchestratorFile?: string
@@ -149,6 +150,7 @@ export const config: Config = {
   groundedReflectionsFile: resolve(
     process.env.AGENT_ENV_GROUNDED_REFLECTIONS_FILE?.trim() || join(home, 'reflections', 'grounded.jsonl'),
   ),
+  promotionsFile: resolve(process.env.AGENT_ENV_PROMOTIONS_FILE?.trim() || join(home, 'promotions', 'promotions.jsonl')),
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),
   promptsFile: resolve(process.env.AGENT_ENV_PROMPTS_FILE?.trim() || join(home, 'prompts.json')),
   orchestratorFile: resolve(process.env.AGENT_ENV_ORCHESTRATOR_FILE?.trim() || join(home, 'orchestrator.json')),
