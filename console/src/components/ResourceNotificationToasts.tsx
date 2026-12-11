@@ -36,7 +36,9 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
     id: string
     message: string
   } | null>(null)
-  const [minimized, setMinimized] = useState(false)
+  // The alert cards are tall, so they start collapsed and never cover the console
+  // until the operator opens them.
+  const [minimized, setMinimized] = useState(true)
   const [showConfigPopover, setShowConfigPopover] = useState(false)
   const [simulating, setSimulating] = useState(false)
 
@@ -184,7 +186,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
   return (
     <aside
       aria-label="Powiadomienia systemowe Zarządcy Zasobów (Resource Notification Service)"
-      className="fixed bottom-4 right-4 z-50 flex w-full max-w-md flex-col gap-2.5 px-3 sm:px-0"
+      className="fixed bottom-4 right-4 z-50 flex max-h-[calc(100vh-6rem)] w-full max-w-md flex-col gap-2.5 overflow-y-auto px-3 sm:px-0"
     >
       {/* Top control bar for Resource Notification Service */}
       <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950/95 px-3.5 py-2 shadow-xl backdrop-blur">
