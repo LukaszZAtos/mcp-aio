@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "outcome-record-registered",
+  "prompt": "The outcome ledger tool is registered.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.readFileSync('agent-env-mcp-server/src/tools/outcomes.ts','utf8').includes('outcome_record')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

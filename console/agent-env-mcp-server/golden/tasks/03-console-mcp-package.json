@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "console-mcp-package",
+  "prompt": "The MCP server package manifest exists.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('agent-env-mcp-server/package.json')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

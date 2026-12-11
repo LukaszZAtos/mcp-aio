@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "golden-tools-present",
+  "prompt": "The evaluation tools module exists.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('agent-env-mcp-server/src/tools/evaluation.ts')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "console-mcp-src",
+  "prompt": "The MCP server source directory has the runtime entry.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('agent-env-mcp-server/src/runtime.ts')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

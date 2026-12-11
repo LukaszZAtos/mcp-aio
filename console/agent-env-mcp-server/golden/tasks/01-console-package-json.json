@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "console-package-json",
+  "prompt": "The console package manifest is present and readable.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('package.json')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

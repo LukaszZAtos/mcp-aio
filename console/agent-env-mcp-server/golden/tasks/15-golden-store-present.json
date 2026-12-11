@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "golden-store-present",
+  "prompt": "The golden task store exists.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('agent-env-mcp-server/src/store/golden.ts')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

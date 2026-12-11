@@ -13,6 +13,7 @@ import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from
 import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
 import { type Config } from './agent-env-mcp-server/src/config.js'
 import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
+import { runDueGoldenEvaluations } from './agent-env-mcp-server/src/eval/nightly.js'
 import { renderHostConfig } from './agent-env-mcp-server/src/hostconfig.js'
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
 import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
@@ -4519,6 +4520,26 @@ export async function createMcpAioApp(
         })()
       }, 15_000)
   schedulerTimer?.unref()
+
+  // The nightly golden run: a due schedule runs the task files for real and
+  // writes both the golden run and the outcome ledger entry the C3 gate reads.
+  let goldenEvalBusy = false
+  const goldenEvalTimer = options?.disableScheduler
+    ? null
+    : setInterval(() => {
+        if (goldenEvalBusy) return
+        goldenEvalBusy = true
+        void (async () => {
+          try {
+            await runDueGoldenEvaluations({ config: stores.config, skills: stores.skills })
+          } catch {
+            // Keep the nightly loop resilient; the schedule keeps its nextAt.
+          } finally {
+            goldenEvalBusy = false
+          }
+        })()
+      }, 30_000)
+  goldenEvalTimer?.unref()
 
   let complianceAuditorBusy = false
   const complianceAuditorTimer = options?.disableScheduler
@@ -11030,6 +11051,7 @@ export async function createMcpAioApp(
 
   const stopBackground = async () => {
     if (schedulerTimer) clearInterval(schedulerTimer)
+    if (goldenEvalTimer) clearInterval(goldenEvalTimer)
     if (complianceAuditorTimer) clearInterval(complianceAuditorTimer)
     if (agentBehaviorAuditTimer) clearInterval(agentBehaviorAuditTimer)
     dojoSchedulerService.stop()

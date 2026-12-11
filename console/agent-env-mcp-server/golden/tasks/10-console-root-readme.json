@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "console-root-readme",
+  "prompt": "The repository README is reachable from the console.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('../README.md')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

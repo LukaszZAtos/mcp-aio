@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "trace-mine-registered",
+  "prompt": "The tool catalogue lists trace_mine.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.readFileSync('agent-env-mcp-server/src/tools/env.ts','utf8').includes(''trace_mine'')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

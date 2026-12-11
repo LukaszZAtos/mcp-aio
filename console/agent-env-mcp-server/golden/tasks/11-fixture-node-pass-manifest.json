@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "fixture-node-pass-manifest",
+  "prompt": "The passing fixture has a package manifest.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('tests/fixtures/test-runner/node-pass/package.json')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

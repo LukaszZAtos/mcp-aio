@@ -3,6 +3,39 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.7 - 2026-12-11
+
+### Dodane
+
+- Grupa `evaluation` z pięcioma narzędziami: `golden_task_list`,
+  `golden_task_save`, `eval_run`, `eval_compare`, `eval_schedule`.
+- Repozytorium zadań złotych: `$AGENT_ENV_HOME/golden/tasks`
+  (`AGENT_ENV_GOLDEN_TASKS_DIR`). Zadanie to plik z `id`, `prompt`, `command`,
+  `expectExitCode`, opcjonalnym `expectStdoutContains`, `timeoutMs` i `scope`
+  (skill, wersja, model). 30 zadań startowych leży w repo
+  (`console/agent-env-mcp-server/golden/tasks/`) i jest kopiowanych do home przy
+  pierwszym odczycie; zepsuty plik trafia do `skippedFiles`.
+- `eval_run` uruchamia każdą komendę naprawdę (`/bin/sh -c`, cwd zadania,
+  timeout, kod wyjścia, fragment stdout). Zwraca wynik per zadanie i zbiorczo
+  (`total`, `passed`, `failed`, `passRate`, `durationMs`, `p95Ms`). Przebieg
+  zapisuje w `$AGENT_ENV_HOME/golden/runs.jsonl` (`AGENT_ENV_GOLDEN_RUNS_FILE`)
+  i w dzienniku C1 jako `source: "eval"` — z tego dowodu korzysta bramka C3.
+  Przebieg z choćby jednym niezdanym zadaniem jest w dzienniku `failed`.
+- `eval_compare` pokazuje dwie wersje obok siebie: `passRate`, różnicę w
+  punktach procentowych, p95, zadania ze zmienionym werdyktem, historię
+  przebiegów, harmonogram i `skippedLines`.
+- `eval_schedule` zapisuje nocny harmonogram (`golden/schedule.json`,
+  `AGENT_ENV_GOLDEN_SCHEDULE_FILE`). Tick serwera co 30 s uruchamia przebieg,
+  gdy `nextAt` minął, i przesuwa okno; `disableScheduler` wyłącza tick w testach.
+- Bramka promocji porównuje ostatni przebieg kandydata z ostatnim przebiegiem
+  wersji zastępowanej. Spadek większy niż 3 pkt proc. dodaje powód `regression`,
+  `isError: true` i wpis w dzienniku promocji (`golden_no_regression`).
+- Suita 65: jednostkowe (kopia 30 zadań, zepsute pliki, kod wyjścia, fragment
+  stdout, timeout, magazyn przebiegów z uciętym wierszem, granica 3 pkt,
+  harmonogram) i integracyjne na żywej instancji (dwa przebiegi per wersja,
+  nocny przebieg z `runNow`, `eval_compare` z `regression`, `skill_promote`
+  odrzucone z tym powodem, restart na tym samym home).
+
 ## 0.1.6 - 2026-12-11
 
 ### Added

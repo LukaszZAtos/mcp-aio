@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "fixture-node-fail-test",
+  "prompt": "The failing fixture has a test file.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('tests/fixtures/test-runner/node-fail/test/math.test.mjs')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

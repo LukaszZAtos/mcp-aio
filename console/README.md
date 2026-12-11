@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (317 Tools Across 39 Groups)](#3-mcp-tool-catalog-317-tools-across-39-groups)
+3. [MCP Tool Catalog (322 Tools Across 40 Groups)](#3-mcp-tool-catalog-322-tools-across-40-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -98,7 +98,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (317 Tools Across 39 Groups)
+## 3. MCP Tool Catalog (322 Tools Across 40 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -116,6 +116,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `git` | `git_status`, `git_diff`, `git_log`, `git_branch`, `git_commit` | Safe repository inspection and commit tooling via `execFile` |
 | `test` | `test_detect`, `test_run`, `test_failures`, `test_rerun_failed` | Test runner detection (vitest, jest, `node --test`, the project's own script, pytest, go, cargo) and structured results: counts, one entry per failure with file, line and message, a timeout, and a rerun of only the failures |
 | `trajectory` | `trace_mine`, `skill_candidate`, `skill_candidate_list`, `skill_candidate_accept`, `skill_usage` | Compile a trajectory into a skill: `trace_mine` finds short tool paths that repeat in the trace log and ended `ok`, with the trace ids as proof; `skill_candidate` re-reads the log for a given sequence and writes a candidate (name, description, numbered steps, when to use it, SKILL.md body, evidence) or refuses with `insufficient_evidence`; `skill_candidate_accept` activates it through the same gate as `skill_promote`; `skill_usage` counts the ledger entries that name the skill and reports calls, wins, losses, success rate, Wilson bound and the split by version |
+| `evaluation` | `golden_task_list`, `golden_task_save`, `eval_run`, `eval_compare`, `eval_schedule` | Golden tasks as files: a task names a prompt, the command that proves it, the expected exit code, an optional stdout fragment, a timeout and a scope (skill, version, model). `eval_run` executes the tasks for real and reports per task `passed`, `durationMs` and a detail, plus `total`, `passed`, `failed`, `passRate`, duration and p95; it stores the run in `$AGENT_ENV_HOME/golden/runs.jsonl` and writes an outcome ledger entry with `source: "eval"`, which is the proof the promotion gate reads. `eval_compare` shows two versions side by side, the difference in points, the tasks that changed verdict, the run history and a `regression` verdict above 3 points. `eval_schedule` stores the nightly window; the server's background tick runs it when it is due |
 | `promotion` | `skill_promote`, `skill_demote`, `skill_compare` | Promotion gate for skill versions: a candidate needs a passing eval, at least 5 runs with a known verdict and a Wilson lower bound (two-sided 95%) above the version it replaces. Each cited run id is resolved in the outcome ledger; an invented id, too few runs, no eval or a weaker bound is refused with `evidence_not_found`, `insufficient_runs`, `no_evaluation` or `low_confidence`, and the refusal is stored with its reason. `skill_demote` restores the previous version in one call; `skill_compare` shows the same numbers and the decision history without writing |
 | `reflections` | `reflection_grounded_save`, `reflection_grounded_list`, `reflection_verify`, `reflection_evidence` | Grounded reflections: a lesson is stored only with a reference that resolves in the outcome ledger or the trace log. A reference that does not exist, a claim shorter than 10 characters, a rationale shorter than 20, or an `expectOutcome` the record does not carry makes the entry rejected, stored with its reasons and returned as an error. A grounded entry links to its run or trace in the graph. Rejected entries stay listed, so a wrong lesson is visible. `reflection_verify` re-checks against the current stores without writing |
 | `outcomes` | `outcome_record`, `outcome_query`, `outcome_summary` | Append-only outcome ledger: one JSONL line per finished run with its evidence (run id, project, counts, failures, exit code, timeout), filters by source, kind, outcome, project, run id and time, and a trend with green, red, unknown, success rate, streak, last failure and median duration. `test_run` and `test_rerun_failed` append to it themselves |
@@ -355,7 +356,7 @@ npm run lint
 npm run build
 ```
 
-All 64 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 65 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "eval-run-registered",
+  "prompt": "The tool catalogue lists eval_run.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.readFileSync('agent-env-mcp-server/src/tools/env.ts','utf8').includes(''eval_run'')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

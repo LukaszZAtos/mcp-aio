@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "promotion-gate-shared",
+  "prompt": "The promotion gate is one shared function.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.readFileSync('agent-env-mcp-server/src/tools/promotion.ts','utf8').includes('export async function promotionGate')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

@@ -27,6 +27,13 @@ import { OutcomeStore } from '../agent-env-mcp-server/src/store/outcomes.js'
 import { GroundedReflectionStore } from '../agent-env-mcp-server/src/store/grounded-reflections.js'
 import { PromotionStore, summarizeWindow, wilsonLowerBound } from '../agent-env-mcp-server/src/store/promotions.js'
 import { mineToolSequences } from '../agent-env-mcp-server/src/trajectory/mine.js'
+import {
+  GoldenRepository,
+  GoldenRunStore,
+  GoldenScheduleStore,
+  REGRESSION_LIMIT,
+} from '../agent-env-mcp-server/src/store/golden.js'
+import { runGoldenTasks } from '../agent-env-mcp-server/src/eval/runner.js'
 import { CandidateStore } from '../agent-env-mcp-server/src/store/candidates.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 
@@ -68,6 +75,9 @@ function testConfig(homeDir: string): Config {
     groundedReflectionsFile: join(homeDir, 'reflections', 'grounded.jsonl'),
     promotionsFile: join(homeDir, 'promotions', 'promotions.jsonl'),
     candidatesFile: join(homeDir, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(homeDir, 'golden', 'tasks'),
+    goldenRunsFile: join(homeDir, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(homeDir, 'golden', 'schedule.json'),
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
     orchestratorFile: join(homeDir, 'orchestrator.json'),
@@ -11519,8 +11529,9 @@ async function runTests(): Promise<void> {
     await runGroundedReflectionSuite(tempRoot)
     await runSkillPromotionSuite(tempRoot)
     await runTrajectorySuite(tempRoot)
+    await runGoldenEvaluationSuite(tempRoot)
 
-    process.stdout.write('ALL 64 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 65 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -12989,6 +13000,334 @@ async function runTrajectorySuite(tempRoot: string): Promise<void> {
       const mined = await call(second.base, headers, 'trace_mine', { minLength: 3, maxLength: 3, minSupport: 2 })
       const patterns = mined.json.patterns as Array<{ key: string; support: number }>
       assert.ok(patterns.some((entry) => entry.key === 'test_detect>test_run>test_failures'))
+    } finally {
+      await second.close()
+    }
+  }
+}
+
+async function runGoldenEvaluationSuite(tempRoot: string): Promise<void> {
+  // 65a. Unit: a task file, a real command, the verdict, the run store and the
+  // regression limit, without a server.
+  {
+    const base = join(tempRoot, 'golden-unit')
+    const seedDir = join(process.cwd(), 'agent-env-mcp-server', 'golden', 'tasks')
+    const tasksDir = join(base, 'tasks')
+    const repository = new GoldenRepository(tasksDir, seedDir)
+
+    // An empty home gets the 30 starter tasks from the package.
+    const seeded = await repository.list()
+    assert.equal(seeded.seeded, 30)
+    assert.equal(seeded.total, 30)
+    assert.equal(seeded.skippedFiles.length, 0)
+    assert.ok(seeded.tasks.every((task) => task.command.length > 0 && task.prompt.length > 0))
+    assert.equal((await repository.list()).seeded, 0, 'the seed must not be copied twice')
+
+    // A task is data: a broken file is skipped, not fatal.
+    await writeFile(join(tasksDir, 'broken.json'), '{not json', 'utf8')
+    await writeFile(join(tasksDir, 'empty.json'), JSON.stringify({ id: 'empty', prompt: 'x' }), 'utf8')
+    const damaged = await repository.list()
+    assert.equal(damaged.total, 30)
+    assert.deepEqual(damaged.skippedFiles.sort(), ['broken.json', 'empty.json'])
+
+    const saved = await repository.save({
+      id: 'unit-task',
+      prompt: 'The exit code is read, not guessed.',
+      command: 'node -e "process.exit(0)"',
+      scope: { skillSlug: 'unit-skill', skillVersion: 'v1' },
+    })
+    assert.equal(saved.task.expectExitCode, 0)
+    assert.equal(saved.task.timeoutMs, 60_000)
+    await assert.rejects(async () => repository.save({ id: 'bad', prompt: 'no command', command: '' }))
+    const scoped = await repository.list({ skillSlug: 'unit-skill' })
+    assert.equal(scoped.total, 1)
+    assert.equal(scoped.tasks[0]?.id, 'unit-task')
+
+    // The runner checks the exit code, the stdout fragment and the timeout.
+    const task = (overrides: Record<string, unknown>) => ({
+      version: 1 as const,
+      id: 'unit',
+      prompt: 'unit task',
+      command: 'node -e "process.exit(0)"',
+      expectExitCode: 0,
+      timeoutMs: 20_000,
+      scope: {},
+      ...overrides,
+    })
+    const pass = await runGoldenTasks([task({})])
+    assert.equal(pass.passed, 1)
+    assert.equal(pass.passRate, 1)
+    assert.ok(pass.p95Ms >= 0)
+
+    const expectedNonZero = await runGoldenTasks([task({ id: 'three', command: 'node -e "process.exit(3)"', expectExitCode: 3 })])
+    assert.equal(expectedNonZero.passed, 1, 'an expected non-zero exit is a pass')
+
+    const wrongExit = await runGoldenTasks([task({ id: 'wrong', command: 'node -e "process.exit(3)"' })])
+    assert.equal(wrongExit.passed, 0)
+    assert.match(wrongExit.results[0]!.detail, /exit 3, expected 0/)
+
+    const stdout = await runGoldenTasks([
+      task({ id: 'stdout-ok', command: 'node -e "console.log(\'alpha-42\')"', expectStdoutContains: 'alpha-42' }),
+      task({ id: 'stdout-miss', command: 'node -e "console.log(\'beta\')"', expectStdoutContains: 'alpha-42' }),
+    ])
+    assert.equal(stdout.passed, 1)
+    assert.equal(stdout.failed, 1)
+    assert.match(stdout.results[1]!.detail, /stdout does not contain/)
+
+    const timedOut = await runGoldenTasks([task({ id: 'slow', command: 'node -e "setTimeout(()=>{}, 5000)"', timeoutMs: 1_000 })])
+    assert.equal(timedOut.passed, 0)
+    assert.match(timedOut.results[0]!.detail, /timeout/)
+
+    // The run store reads its own lines and counts a torn one.
+    const runs = new GoldenRunStore(join(base, 'runs.jsonl'))
+    const aggregate = { total: 1, passed: 1, failed: 0, passRate: 1, durationMs: 5, p95Ms: 5 }
+    const first = await runs.append({ label: 'nightly', scope: { skillSlug: 'unit-skill', skillVersion: 'v1' }, ...aggregate, tasks: [] })
+    assert.equal(first.stored, true)
+    assert.match(first.run.id, /^gtr_[0-9a-f]{16}$/)
+    await runs.append({ label: 'nightly', scope: { skillSlug: 'unit-skill', skillVersion: 'v2' }, ...aggregate, passRate: 0.5, passed: 0, failed: 1, tasks: [] })
+    await appendFile(runs.filePath, '{"version":1,"id":"gtr_torn"\n', 'utf8')
+    const listed = await runs.list({})
+    assert.equal(listed.total, 2)
+    assert.equal(listed.skippedLines, 1)
+    assert.equal((await runs.latestFor({ skillSlug: 'unit-skill', skillVersion: 'v2' }))?.passRate, 0.5)
+    assert.equal((await runs.latestFor({ skillSlug: 'unit-skill' }))?.passRate, 0.5, 'the newest run wins')
+    assert.equal(await runs.latestFor({ skillSlug: 'unit-skill', skillVersion: 'v9' }), null)
+    assert.equal(await runs.latestFor({ skillSlug: 'other-skill', skillVersion: 'v1' }), null)
+
+    // A 4 point drop is a regression, a 2 point drop is not.
+    assert.equal(0.78 - 0.8 < -REGRESSION_LIMIT, false, 'a 2 point drop is inside the limit')
+    assert.equal(0.76 - 0.8 < -REGRESSION_LIMIT, true, 'a 4 point drop is a regression')
+
+    const schedule = new GoldenScheduleStore(join(base, 'schedule.json'))
+    assert.equal((await schedule.read()).enabled, false)
+    const written = await schedule.write({ enabled: true, intervalHours: 12, label: 'nightly' })
+    assert.equal(written.enabled, true)
+    assert.equal((await schedule.read()).intervalHours, 12)
+  }
+
+  // 65b. Integration: real eval runs against real commands, a nightly run, a
+  // regression that blocks the C3 gate, and a second process that reads the
+  // same tasks, runs and results.
+  {
+    const home = join(tempRoot, 'golden-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const invoke = async (
+      baseTest: string,
+      headers: Record<string, string>,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; json: Record<string, unknown> }> => {
+      const res = await fetch(`${baseTest}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tool, args }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      const parsed = (() => {
+        try {
+          return JSON.parse(body.output) as Record<string, unknown>
+        } catch {
+          return { error: body.output } as Record<string, unknown>
+        }
+      })()
+      return { isError: body.isError, json: parsed }
+    }
+
+    const first = await start()
+    let candidateVersionId = 'v2'
+    try {
+      const claimRes = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'golden-pass-1' }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      // The starter repository is read from disk after the first call.
+      const tasks = await invoke(first.base, headers, 'golden_task_list', {})
+      assert.equal(tasks.isError, false)
+      assert.equal(tasks.json.total, 30)
+      assert.equal(tasks.json.seeded, 30)
+      assert.ok(String(tasks.json.dir).endsWith(join('golden', 'tasks')))
+
+      // v3 is the version the skill runs now, v2 is the candidate under test.
+      const scopeBaseline = { skillSlug: 'golden-live', skillVersion: 'v3' }
+      const scopeCandidate = { skillSlug: 'golden-live', skillVersion: 'v2' }
+      for (const [id, command, scope] of [
+        ['v3-alpha', 'node -e "process.exit(0)"', scopeBaseline],
+        ['v3-beta', 'node -e "process.exit(0)"', scopeBaseline],
+        ['v2-alpha', 'node -e "process.exit(0)"', scopeCandidate],
+        ['v2-beta', 'node -e "process.exit(1)"', scopeCandidate],
+      ] as const) {
+        const saved = await invoke(first.base, headers, 'golden_task_save', {
+          id,
+          prompt: `Golden task ${id}`,
+          command,
+          scope,
+        })
+        assert.equal(saved.isError, false, JSON.stringify(saved.json))
+      }
+
+      const runV3 = await invoke(first.base, headers, 'eval_run', { label: 'manual', scope: scopeBaseline })
+      assert.equal(runV3.isError, false, JSON.stringify(runV3.json))
+      const runV1Record = runV3.json.run as {
+        id: string
+        total: number
+        passed: number
+        failed: number
+        passRate: number
+        p95Ms: number
+        tasks: Array<{ id: string; passed: boolean; detail: string }>
+      }
+      assert.equal(runV1Record.total, 2)
+      assert.equal(runV1Record.passed, 2)
+      assert.equal(runV1Record.passRate, 1)
+      assert.ok(runV1Record.p95Ms >= 0)
+      assert.ok(runV1Record.tasks.every((task) => task.passed && task.detail.includes('exit 0')))
+      assert.equal((runV3.json.ledger as { outcome: string }).outcome, 'success')
+
+      const runV2 = await invoke(first.base, headers, 'eval_run', { label: 'manual', scope: scopeCandidate })
+      const runV2Record = runV2.json.run as { total: number; passed: number; failed: number; passRate: number }
+      assert.equal(runV2Record.passed, 1)
+      assert.equal(runV2Record.failed, 1)
+      assert.equal(runV2Record.passRate, 0.5)
+      assert.equal((runV2.json.ledger as { outcome: string }).outcome, 'failed')
+
+      // A nightly run: scheduled, run once now, stored with its next window.
+      const scheduled = await invoke(first.base, headers, 'eval_schedule', {
+        enabled: true,
+        intervalHours: 24,
+        label: 'nightly',
+        scope: scopeBaseline,
+        runNow: true,
+      })
+      assert.equal(scheduled.isError, false, JSON.stringify(scheduled.json))
+      const schedule = scheduled.json.schedule as { enabled: boolean; nextAt: string; lastRunId: string }
+      assert.equal(schedule.enabled, true)
+      assert.ok(new Date(schedule.nextAt).getTime() > Date.now())
+      assert.ok(schedule.lastRunId.startsWith('gtr_'))
+
+      // Two versions side by side, with the regression named.
+      const comparison = await invoke(first.base, headers, 'eval_compare', {
+        skillSlug: 'golden-live',
+        candidateVersion: 'v2',
+        baselineVersion: 'v3',
+      })
+      assert.equal(comparison.isError, false)
+      assert.equal(comparison.json.ok, false)
+      assert.ok(Math.abs((comparison.json.delta as number) + 0.5) < 1e-9)
+      assert.equal((comparison.json.regression as { blocked: boolean }).blocked, true)
+      assert.ok(String((comparison.json.regression as { reason: string }).reason).startsWith('regression'))
+
+      // The C3 gate owes the same refusal, with the same reason, to a promotion.
+      const skillName = 'Golden Live'
+      for (const version of ['v1', 'v2', 'v3']) {
+        const created = await invoke(first.base, headers, 'skill_create', {
+          name: skillName,
+          description: `Golden live skill ${version}`,
+          instructions: `Run the golden tasks. Version ${version}.`,
+          reason: `bump ${version}`,
+        })
+        assert.equal(created.isError, false)
+      }
+
+      const runIds: string[] = []
+      for (let index = 0; index < 5; index += 1) {
+        const run = await invoke(first.base, headers, 'test_run', { cwd: 'tests/fixtures/test-runner/node-pass' })
+        assert.equal((run.json as { ok: boolean }).ok, true)
+        runIds.push(String(run.json.runId))
+      }
+      for (const runId of runIds) {
+        await invoke(first.base, headers, 'outcome_record', {
+          source: 'skill',
+          kind: 'skill_run',
+          outcome: 'success',
+          evidence: { skillSlug: 'golden-live', skillVersion: candidateVersionId, runId },
+        })
+      }
+      const evalProof = await invoke(first.base, headers, 'outcome_record', {
+        source: 'eval',
+        kind: 'eval',
+        outcome: 'success',
+        evidence: { skillSlug: 'golden-live', skillVersion: candidateVersionId, evalSuite: 'golden-eval', runId: 'eval-golden-1' },
+      })
+      assert.equal(evalProof.isError, false)
+
+      const promotion = await invoke(first.base, headers, 'skill_promote', {
+        skillName,
+        versionId: candidateVersionId,
+        runIds,
+        author: 'golden-suite',
+      })
+      assert.equal(promotion.isError, true, JSON.stringify(promotion.json))
+      assert.equal(promotion.json.status, 'rejected')
+      const reasons = promotion.json.reasons as string[]
+      assert.ok(reasons.some((reason) => reason.startsWith('regression:')), reasons.join(' | '))
+      assert.equal((promotion.json.activatedVersionId as string | null), null)
+      const goldenCheck = (promotion.json.checks as Array<{ name: string; ok: boolean }>).find(
+        (check) => check.name === 'golden_no_regression',
+      )
+      assert.equal(goldenCheck?.ok, false)
+    } finally {
+      await first.close()
+    }
+
+    await appendFile(join(home, 'golden', 'runs.jsonl'), '{"version":1,"id":"gtr_torn"\n', 'utf8')
+
+    const second = await start()
+    try {
+      const loginRes = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'golden-pass-1' }),
+      })
+      assert.equal(loginRes.status, 200)
+      const { sessionToken } = (await loginRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const tasks = await invoke(second.base, headers, 'golden_task_list', {})
+      assert.equal(tasks.json.total, 34)
+      assert.equal(tasks.json.seeded, 0)
+
+      const comparison = await invoke(second.base, headers, 'eval_compare', {
+        skillSlug: 'golden-live',
+        candidateVersion: 'v2',
+        baselineVersion: 'v3',
+      })
+      const history = comparison.json.history as { total: number; skippedLines: number; runs: Array<{ id: string }> }
+      assert.ok(history.total >= 3, `expected the stored runs, got ${history.total}`)
+      assert.equal(history.skippedLines, 1)
+      assert.equal((comparison.json.regression as { blocked: boolean }).blocked, true)
+      assert.ok(Math.abs((comparison.json.candidate as { passRate: number }).passRate - 0.5) < 1e-9)
+      assert.ok(Math.abs((comparison.json.baseline as { passRate: number }).passRate - 1) < 1e-9)
+
+      const schedule = comparison.json.schedule as { enabled: boolean; intervalHours: number; lastRunId: string }
+      assert.equal(schedule.enabled, true)
+      assert.equal(schedule.intervalHours, 24)
+      assert.ok(schedule.lastRunId.startsWith('gtr_'))
     } finally {
       await second.close()
     }

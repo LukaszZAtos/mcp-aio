@@ -63,6 +63,9 @@ export interface Config {
   groundedReflectionsFile: string
   promotionsFile: string
   candidatesFile: string
+  goldenTasksDir: string
+  goldenRunsFile: string
+  goldenScheduleFile: string
   workflowsFile: string
   promptsFile: string
   orchestratorFile?: string
@@ -154,6 +157,11 @@ export const config: Config = {
   promotionsFile: resolve(process.env.AGENT_ENV_PROMOTIONS_FILE?.trim() || join(home, 'promotions', 'promotions.jsonl')),
   candidatesFile: resolve(
     process.env.AGENT_ENV_CANDIDATES_FILE?.trim() || join(home, 'trajectories', 'candidates.jsonl'),
+  ),
+  goldenTasksDir: resolve(process.env.AGENT_ENV_GOLDEN_TASKS_DIR?.trim() || join(home, 'golden', 'tasks')),
+  goldenRunsFile: resolve(process.env.AGENT_ENV_GOLDEN_RUNS_FILE?.trim() || join(home, 'golden', 'runs.jsonl')),
+  goldenScheduleFile: resolve(
+    process.env.AGENT_ENV_GOLDEN_SCHEDULE_FILE?.trim() || join(home, 'golden', 'schedule.json'),
   ),
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),
   promptsFile: resolve(process.env.AGENT_ENV_PROMPTS_FILE?.trim() || join(home, 'prompts.json')),

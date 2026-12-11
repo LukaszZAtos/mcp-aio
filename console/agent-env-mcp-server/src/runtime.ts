@@ -81,6 +81,8 @@ import { PromotionStore } from './store/promotions.js'
 import { registerPromotionTools } from './tools/promotion.js'
 import { CandidateStore } from './store/candidates.js'
 import { registerTrajectoryTools } from './tools/trajectory.js'
+import { registerEvaluationTools } from './tools/evaluation.js'
+import { GoldenRunStore } from './store/golden.js'
 import { registerGoalTools } from './tools/goals.js'
 import { registerOptimizationJournalTools } from './tools/optimization-journal.js'
 import { registerHandoverTools } from './tools/handovers.js'
@@ -801,11 +803,13 @@ export function buildMcpServerInstance(
   )
   registerGroundedReflectionTools(server, groundedReflections, stores.graph)
   const promotionStore = new PromotionStore(stores.config.promotionsFile)
+  const goldenRuns = new GoldenRunStore(stores.config.goldenRunsFile)
   registerPromotionTools(server, {
     skills: stores.skills,
     evals: stores.evals,
     outcomes: outcomeStore,
     promotions: promotionStore,
+    goldenRuns,
   })
   const candidateStore = new CandidateStore(stores.config.candidatesFile)
   registerTrajectoryTools(server, {
@@ -815,7 +819,9 @@ export function buildMcpServerInstance(
     evals: stores.evals,
     outcomes: outcomeStore,
     promotions: promotionStore,
+    goldenRuns,
   })
+  registerEvaluationTools(server, { config: stores.config, skills: stores.skills })
   registerSqliteTools(server, stores.sqlite)
   registerBridgeTools(server, stores.bridge)
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined

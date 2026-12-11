@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "console-runbook",
+  "prompt": "The operator runbook exists.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('docs/operator-runbook.md')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

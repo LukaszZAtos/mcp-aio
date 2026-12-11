@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "test-script",
+  "prompt": "The package defines a test script.",
+  "command": "node -e \"const p=require('./package.json');process.exit(p.scripts&&p.scripts.test?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

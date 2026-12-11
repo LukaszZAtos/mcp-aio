@@ -530,7 +530,43 @@ Trzy zasady, które wynikają z kodu:
 3. **Stan jest na dysku.** Kandydaci i dziennik są czytane przy każdym
    zapytaniu, a ucięty wiersz ląduje w `skippedLines`.
 
-## 9. Znane ograniczenie audytu
+## 9. Ewaluacje jako produkt
+
+Zadanie złote to plik z poleceniem i komendą, która je sprawdza. Wynik biegu
+jest dowodem w dzienniku, a nie notatką.
+
+1. **Repozytorium zadań.** Zadania leżą w `$AGENT_ENV_HOME/golden/tasks`
+   (`AGENT_ENV_GOLDEN_TASKS_DIR`). Każde ma `id`, `prompt`, `command`,
+   `expectExitCode`, opcjonalny `expectStdoutContains`, `timeoutMs` i `scope`
+   (`skillSlug`, `skillVersion`, `model`). 30 zadań startowych jest w paczce
+   (`console/agent-env-mcp-server/golden/tasks/`) i trafia do home przy pierwszym
+   `golden_task_list` albo `eval_run`. Nowe zadanie dodaj przez `golden_task_save`
+   albo wpisz plik; zepsuty plik jest pomijany i widoczny w `skippedFiles`.
+2. **Przebieg.** `eval_run` z `scope` (np. `{ "skillSlug": "moj-skill",
+   "skillVersion": "v2" }`) uruchamia komendy w cwd zadania, porównuje kod
+   wyjścia i fragment stdout, pilnuje timeoutu. Odpowiedź ma `tasks` (per zadanie
+   `passed`, `durationMs`, `detail`) oraz `total`, `passed`, `failed`, `passRate`,
+   `durationMs`, `p95Ms`. Przebieg zapisuje się w `golden/runs.jsonl`
+   (`AGENT_ENV_GOLDEN_RUNS_FILE`) i w dzienniku jako `source: "eval"`;
+   jakiekolwiek niezdane zadanie daje `failed`.
+3. **Nocny bieg.** `eval_schedule { "enabled": true, "intervalHours": 24,
+   "label": "nightly", "scope": { … } }` zapisuje okno w
+   `golden/schedule.json`. Tick serwera (30 s) uruchamia przebieg po `nextAt`
+   i przesuwa okno. `runNow: true` robi przebieg od razu. Po restarcie harmonogram
+   jest czytany z pliku.
+4. **Porównanie i regresja.** `eval_compare { "skillSlug": "moj-skill",
+   "candidateVersion": "v2", "baselineVersion": "v1" }` pokazuje obie wersje,
+   `deltaPoints`, p95, zadania ze zmienionym werdyktem i historię. Spadek większy
+   niż 3 pkt proc. to `regression` z `blocked: true`.
+5. **Bramka.** `skill_promote` i `skill_candidate_accept` wołają tę samą
+   `promotionGate`. Gdy obie wersje mają przebieg, spadek ponad 3 pkt proc.
+   dodaje powód `regression: …` i odmawia z `isError: true`; decyzja ląduje
+   w `promotions/promotions.jsonl` z kontrolą `golden_no_regression`.
+
+Uwaga: koszt nie jest liczony — zadanie nie ma modelu ani ceny, więc raport
+podaje sukces i p95. Harmonogram działa tylko w żywym procesie serwera.
+
+## 10. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "node-test-fixture-green",
+  "prompt": "The passing fixture test command exits zero.",
+  "command": "node --test test/math.test.mjs",
+  "cwd": "tests/fixtures/test-runner/node-pass",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

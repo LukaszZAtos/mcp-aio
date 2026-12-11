@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "console-root-plan",
+  "prompt": "The all-in-one plan is reachable from the console.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('../docs/all-in-one-plan.md')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

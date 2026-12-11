@@ -12,6 +12,7 @@ import {
   type PromotionCheck,
   type PromotionWindow,
 } from '../store/promotions.js'
+import { REGRESSION_LIMIT, type GoldenRunStore } from '../store/golden.js'
 import type { SkillStore } from '../store/skills.js'
 
 export interface PromotionDeps {
@@ -19,6 +20,8 @@ export interface PromotionDeps {
   evals: EvalStore
   outcomes: OutcomeStore
   promotions: PromotionStore
+  /** Golden runs, when the instance has them; without them the check is skipped. */
+  goldenRuns?: GoldenRunStore
 }
 
 export interface PromotionGateInput {
@@ -333,6 +336,37 @@ export async function promotionGate(
     )
   }
 
+  // A golden run measures the version on real tasks. When both the candidate and
+  // the version it would replace have one, a drop of more than 3 points is a
+  // regression and blocks the promotion with that exact reason.
+  let goldenDelta: number | null = null
+  let goldenCandidatePassRate: number | null = null
+  let goldenBaselinePassRate: number | null = null
+  if (deps.goldenRuns && previousVersionId) {
+    const candidateRun = await deps.goldenRuns.latestFor({ skillSlug: skill.slug, skillVersion: candidate.versionId })
+    const baselineRun = await deps.goldenRuns.latestFor({ skillSlug: skill.slug, skillVersion: previousVersionId })
+    if (candidateRun && baselineRun) {
+      goldenCandidatePassRate = candidateRun.passRate
+      goldenBaselinePassRate = baselineRun.passRate
+      goldenDelta = candidateRun.passRate - baselineRun.passRate
+      const detail = `candidate ${(candidateRun.passRate * 100).toFixed(2)}% against ${(baselineRun.passRate * 100).toFixed(2)}% on ${candidateRun.total} golden task(s), limit ${REGRESSION_LIMIT * 100} points`
+      if (goldenDelta < -REGRESSION_LIMIT) {
+        checks.push({ name: 'golden_no_regression', ok: false, detail })
+        reasons.push(
+          `regression: ${Math.abs(goldenDelta * 100).toFixed(2)} points below ${previousVersionId} (${(baselineRun.passRate * 100).toFixed(2)}% to ${(candidateRun.passRate * 100).toFixed(2)}%), more than the ${REGRESSION_LIMIT * 100} point limit`,
+        )
+      } else {
+        checks.push({ name: 'golden_no_regression', ok: true, detail })
+      }
+    } else {
+      checks.push({
+        name: 'golden_no_regression',
+        ok: true,
+        detail: 'no golden run for both versions; the regression check was skipped',
+      })
+    }
+  }
+
   const accepted = reasons.length === 0
   let activatedVersionId: string | null = null
   if (accepted) {
@@ -399,6 +433,12 @@ export async function promotionGate(
         evalRunId: evalProof.evalRunId,
         evalSuiteId: evalProof.evalSuiteId,
         evalSource,
+      },
+      golden: {
+        candidatePassRate: goldenCandidatePassRate,
+        baselinePassRate: goldenBaselinePassRate,
+        delta: goldenDelta,
+        limit: REGRESSION_LIMIT,
       },
       decision: stored.decision,
       stored: stored.stored,

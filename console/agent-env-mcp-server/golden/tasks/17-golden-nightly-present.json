@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "golden-nightly-present",
+  "prompt": "The nightly eval entry exists.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('agent-env-mcp-server/src/eval/nightly.ts')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

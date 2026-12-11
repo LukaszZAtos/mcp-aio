@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "skills-versioned",
+  "prompt": "The skill store keeps immutable versions.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.readFileSync('agent-env-mcp-server/src/store/skills.ts','utf8').includes('versionId')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

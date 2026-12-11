@@ -6,6 +6,7 @@ import { slugify } from '../lib/fsx.js'
 import { mineToolSequences, type MinedPattern } from '../trajectory/mine.js'
 import type { CandidateStore, SkillCandidate } from '../store/candidates.js'
 import type { EvalStore } from '../store/evals.js'
+import type { GoldenRunStore } from '../store/golden.js'
 import type { OutcomeStore } from '../store/outcomes.js'
 import type { PromotionStore } from '../store/promotions.js'
 import { summarizeWindow } from '../store/promotions.js'
@@ -21,6 +22,7 @@ export interface TrajectoryDeps {
   evals: EvalStore
   outcomes: OutcomeStore
   promotions: PromotionStore
+  goldenRuns?: GoldenRunStore
 }
 
 const TOOL_GROUP = new Map(TOOL_GROUPS.flatMap((entry) => entry.tools.map((tool) => [tool, entry.group] as const)))
@@ -254,7 +256,7 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
         }
 
         const gate = await promotionGate(
-          { skills, evals, outcomes, promotions },
+          { skills, evals, outcomes, promotions, ...(deps.goldenRuns ? { goldenRuns: deps.goldenRuns } : {}) },
           {
             skillName: candidate.name,
             versionId,

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "candidate-store-present",
+  "prompt": "The candidate store exists.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.existsSync('agent-env-mcp-server/src/store/candidates.ts')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "promotion-regression-check",
+  "prompt": "The gate checks golden regression.",
+  "command": "node -e \"const fs=require('fs');process.exit(fs.readFileSync('agent-env-mcp-server/src/tools/promotion.ts','utf8').includes('golden_no_regression')?0:1)\"",
+  "expectExitCode": 0,
+  "timeoutMs": 30000,
+  "scope": {}
+}
