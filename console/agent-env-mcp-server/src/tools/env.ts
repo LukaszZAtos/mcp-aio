@@ -35,6 +35,10 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'git', tools: ['git_status', 'git_diff', 'git_log', 'git_branch', 'git_commit'] },
   { group: 'test', tools: ['test_detect', 'test_run', 'test_failures', 'test_rerun_failed'] },
   { group: 'outcomes', tools: ['outcome_record', 'outcome_query', 'outcome_summary'] },
+  {
+    group: 'reflections',
+    tools: ['reflection_grounded_save', 'reflection_grounded_list', 'reflection_verify', 'reflection_evidence'],
+  },
   { group: 'sqlite', tools: ['db_list', 'db_schema', 'db_query', 'db_execute'] },
   { group: 'mcp_bridge', tools: ['mcp_bridge_list', 'mcp_bridge_add', 'mcp_bridge_sync', 'mcp_bridge_call', 'mcp_bridge_toggle', 'mcp_bridge_repin', 'mcp_bridge_remove'] },
   { group: 'inference', tools: ['ai_provider_list', 'ai_provider_models', 'ai_provider_test', 'ai_complete'] },
@@ -318,7 +322,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     name: 'Badania, RAG i Wiedza',
     description: 'RAG hybrydowy, graf wiedzy, web_fetch, HTTP, artefakty, katalog źródeł, dziennik optymalizacji oraz szablony promptów.',
     recommendedFor: 'Analiza dokumentacji, synteza wiedzy i audyt',
-    groups: ['environment', 'memory', 'skills', 'graph', 'rag', 'web', 'http', 'sources', 'prompts', 'artifacts', 'optimization_journal'],
+    groups: ['environment', 'memory', 'skills', 'graph', 'rag', 'web', 'http', 'sources', 'prompts', 'reflections', 'artifacts', 'optimization_journal'],
   },
   {
     id: 'ops',

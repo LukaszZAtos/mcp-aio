@@ -3,6 +3,43 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.4 - 2026-12-11
+
+### Added
+
+- **Refleksje z ugruntowaniem (`reflections`), 305 → 309 narzędzi, 36 → 37
+  grup.** Wniosek bez dowodu nie jest już przyjmowany po cichu. Każda refleksja
+  trafia do `$AGENT_ENV_HOME/reflections/grounded.jsonl` (domyślnie
+  `.agent-env/reflections/`), append-only, jeden wiersz na wpis, poza pamięcią
+  procesu; ścieżkę zmienia `AGENT_ENV_GROUNDED_REFLECTIONS_FILE`.
+- `reflection_grounded_save` — weryfikuje i zapisuje. Odwołanie `outcome`
+  (`out_...` albo `trun_...`) jest rozwiązywane w dzienniku z 0.1.3, odwołanie
+  `trace` (`trc_...`) w logu śladów. Brak rekordu, niezgodny `expectOutcome`,
+  brak dowodu i zbyt krótkie uzasadnienie dają `status: "rejected"` z listą
+  powodów i odpowiedź `isError: true`; wpis zostaje w pliku, więc odrzucenie jest
+  widoczne, a nie ukryte. Wpis przyjęty linkuje się w grafie
+  (`reflection → run` albo `reflection → trace`).
+- `reflection_grounded_list` — odczyt z dysku: filtry `status`, `kind`,
+  `sessionId`, `runId`, `since`, porządek i limit, `byStatus` z liczbą przyjętych
+  i odrzuconych, `skippedLines` z liczbą nieczytelnych wierszy.
+- `reflection_verify` — ponowna weryfikacja zapisanej refleksji na dzisiejszym
+  stanie magazynów, bez zapisu; `changed` mówi, czy werdykt się różni.
+- `reflection_evidence` — dowód refleksji: magazyn, id, werdykt albo status
+  śladu i fragment prawdziwego rekordu; `refresh` liczy od nowa.
+- Suita 62: jednostkowe (zapis, przyjęcie, odrzucenie z każdego powodu, 20 celowo
+  niepopartych refleksji bez ani jednego przyjęcia, filtry, uszkodzony wiersz,
+  magazyn, do którego nie da się pisać) i integracyjne na żywej instancji
+  (zielony i czerwony `test_run` z fixture'ów, refleksja ugruntowana przyjęta,
+  nieugruntowana odrzucona, drugi proces na tym samym home widzi oba wpisy).
+
+### Changed
+
+- `reflection_propose` i `reflection_list` zostają w grupie `evolution` dla
+  widoku raportów konsoli; nie wymuszają dowodu. Ścieżką z regułą dowodową jest
+  grupa `reflections` w profilach `research` i `full`.
+- Nowa grupa `reflections` w `console/README.md`, sekcja 6 w
+  `console/docs/operator-runbook.md` i stan C2 w `docs/all-in-one-plan.md`.
+
 ## 0.1.3 - 2026-12-11
 
 ### Added

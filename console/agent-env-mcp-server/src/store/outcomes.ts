@@ -227,6 +227,18 @@ export class OutcomeStore {
     return { records, skippedLines }
   }
 
+  /** One record by its own id, used when a reflection cites it. */
+  async get(id: string): Promise<OutcomeRecord | null> {
+    const { records } = await this.parseAll()
+    return records.find((record) => record.id === id) ?? null
+  }
+
+  /** One record by the test run id it carries, which is the id a caller sees. */
+  async findByRunId(runId: string): Promise<OutcomeRecord | null> {
+    const { records } = await this.parseAll()
+    return records.find((record) => record.evidence.runId === runId) ?? null
+  }
+
   async query(filter: OutcomeFilter = {}): Promise<OutcomeQueryResult> {
     const { records: all, skippedLines } = await this.parseAll()
     const matched = all.filter((record) => {

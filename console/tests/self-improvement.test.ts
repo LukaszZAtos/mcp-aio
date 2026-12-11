@@ -24,6 +24,8 @@ import { evaluateRunAgainstSuite } from '../src/server/ai-engine.js'
 import { parseCargoLibtest, parseGoTestJson, parseJestLike, parsePytestJunit } from '../agent-env-mcp-server/src/test/parsers.js'
 import { buildFailureFilter } from '../agent-env-mcp-server/src/test/runner.js'
 import { OutcomeStore } from '../agent-env-mcp-server/src/store/outcomes.js'
+import { GroundedReflectionStore } from '../agent-env-mcp-server/src/store/grounded-reflections.js'
+import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 
 function testConfig(homeDir: string): Config {
   return {
@@ -60,6 +62,7 @@ function testConfig(homeDir: string): Config {
     ragIndexFile: join(homeDir, 'rag-index.json'),
     testRunsDir: join(homeDir, 'test-runs'),
     outcomesFile: join(homeDir, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(homeDir, 'reflections', 'grounded.jsonl'),
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
     orchestratorFile: join(homeDir, 'orchestrator.json'),
@@ -11508,8 +11511,9 @@ async function runTests(): Promise<void> {
 
     await runTestRunnerToolsSuite(tempRoot)
     await runOutcomeLedgerSuite(tempRoot)
+    await runGroundedReflectionSuite(tempRoot)
 
-    process.stdout.write('ALL 61 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 62 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -11978,6 +11982,367 @@ async function runOutcomeLedgerSuite(tempRoot: string): Promise<void> {
       const byProject = await invoke('outcome_query', { project: 'tests/fixtures/test-runner/node-pass' })
       assert.equal(byProject.total, 1)
       assert.equal((byProject.records as Array<{ outcome: string }>)[0]?.outcome, 'success')
+    } finally {
+      await second.close()
+    }
+  }
+}
+
+async function runGroundedReflectionSuite(tempRoot: string): Promise<void> {
+  // 62a. Unit: a real ledger and a real trace log decide whether a lesson stands.
+  {
+    const dir = join(tempRoot, 'grounded-unit')
+    const outcomes = new OutcomeStore(join(dir, 'outcomes', 'outcomes.jsonl'))
+    const traces = new TraceStore(join(dir, 'traces'), 500)
+    await traces.init()
+
+    const green = await outcomes.record({
+      source: 'test',
+      kind: 'test_run',
+      outcome: 'success',
+      evidence: { runId: 'trun_ground_green', project: 'fixtures/green' },
+    })
+    assert.equal(green.ok, true)
+    const red = await outcomes.record({
+      source: 'test',
+      kind: 'test_run',
+      outcome: 'failed',
+      evidence: { runId: 'trun_ground_red', project: 'fixtures/red', failures: [{ test: 'subtracts', message: 'x' }] },
+    })
+    assert.equal(red.ok, true)
+    const trace = traces.record({
+      sessionId: 'ses_ground',
+      agent: 'tester',
+      kind: 'tool',
+      tool: 'fs_read',
+      status: 'error',
+      error: 'ENOENT: no such file or directory',
+    })
+    await traces.waitForPending()
+
+    const gem = new GroundedReflectionStore(join(dir, 'reflections', 'grounded.jsonl'), outcomes, traces)
+
+    // A lesson that points at the real green run and expects that verdict stands.
+    const grounded = await gem.save({
+      kind: 'lesson',
+      claim: 'The node fixture suite passes through node --test.',
+      rationale: 'The ledger record for this run says success with two passes and no failure.',
+      evidence: [{ kind: 'outcome', runId: 'trun_ground_green', expectOutcome: 'success' }],
+    })
+    assert.equal(grounded.stored, true)
+    assert.equal(grounded.record.status, 'grounded')
+    assert.deepEqual(grounded.record.reasons, [])
+    assert.match(grounded.record.id, /^grf_[0-9a-f]{16}$/)
+    assert.equal(grounded.record.resolvedEvidence[0]?.found, true)
+    assert.equal(grounded.record.resolvedEvidence[0]?.outcome, 'success')
+    assert.ok((grounded.record.resolvedEvidence[0]?.excerpt ?? '').includes('success'))
+
+    // A lesson cited by the ledger id, not the run id.
+    const byOutcomeId = await gem.save({
+      kind: 'improvement',
+      claim: 'Recording the verdict by ledger id works as well as by run id.',
+      rationale: 'The reference resolved to the record with that id and carried the failed outcome.',
+      evidence: [{ kind: 'outcome', id: red.record.id, expectOutcome: 'failed' }],
+    })
+    assert.equal(byOutcomeId.record.status, 'grounded')
+    assert.equal(byOutcomeId.record.resolvedEvidence[0]?.runId, 'trun_ground_red')
+
+    // A trace reference resolves against the trace log.
+    const byTrace = await gem.save({
+      kind: 'failure',
+      claim: 'fs_read failed with ENOENT in session ses_ground.',
+      rationale: 'The trace event with that id carries status error and the ENOENT message.',
+      evidence: [{ kind: 'trace', id: trace.id }],
+    })
+    assert.equal(byTrace.record.status, 'grounded')
+    assert.equal(byTrace.record.resolvedEvidence[0]?.tool, 'fs_read')
+
+    // A reference that names nothing real is refused, and stored as refused.
+    const missing = await gem.save({
+      kind: 'lesson',
+      claim: 'This claim cites a run that never happened.',
+      rationale: 'The reference is invented, so the store cannot resolve it at all.',
+      evidence: [{ kind: 'outcome', runId: 'trun_does_not_exist' }],
+    })
+    assert.equal(missing.stored, true)
+    assert.equal(missing.record.status, 'rejected')
+    assert.ok(missing.record.reasons.some((reason) => reason.startsWith('evidence_not_found')))
+
+    // No evidence at all is refused.
+    const bare = await gem.save({
+      kind: 'lesson',
+      claim: 'A model can write this sentence in any session.',
+      rationale: 'There is no record behind it, which is exactly the case this guard exists for.',
+      evidence: [],
+    })
+    assert.equal(bare.record.status, 'rejected')
+    assert.ok(bare.record.reasons.includes('evidence_missing: a reflection needs at least one outcome or trace reference'))
+
+    // The evidence exists but does not say what the reflection claims.
+    const mismatch = await gem.save({
+      kind: 'failure',
+      claim: 'The green fixture run failed on subtraction.',
+      rationale: 'This is the wrong reading of the record, and the expected outcome check catches it.',
+      evidence: [{ kind: 'outcome', runId: 'trun_ground_green', expectOutcome: 'failed' }],
+    })
+    assert.equal(mismatch.record.status, 'rejected')
+    assert.ok(mismatch.record.reasons.some((reason) => reason.startsWith('evidence_mismatch')))
+
+    // A claim and a rationale still have to say something.
+    const thin = await gem.save({
+      kind: 'lesson',
+      claim: 'short',
+      rationale: 'too short',
+      evidence: [{ kind: 'outcome', runId: 'trun_ground_green' }],
+    })
+    assert.equal(thin.record.status, 'rejected')
+    assert.ok(thin.record.reasons.some((reason) => reason.startsWith('claim_too_short')))
+    assert.ok(thin.record.reasons.some((reason) => reason.startsWith('rationale_too_short')))
+
+    // The acceptance rule from the plan: twenty deliberately unbacked
+    // reflections, none of them accepted.
+    const invented: Array<{ claim: string; rationale: string; evidence: Array<Record<string, unknown>> }> = []
+    for (let index = 0; index < 5; index += 1) {
+      invented.push({
+        claim: `Unbacked lesson number ${index}: the agent believes memory was the cause.`,
+        rationale: 'This is a confident sentence with nothing behind it, which is the failure mode under test.',
+        evidence: [],
+      })
+      invented.push({
+        claim: `Unbacked lesson number ${index}: a run that never happened passed.`,
+        rationale: 'The cited run id is invented, so verification must not resolve it in the ledger.',
+        evidence: [{ kind: 'outcome', runId: `trun_fabricated_${index}` }],
+      })
+      invented.push({
+        claim: `Unbacked lesson number ${index}: the green run failed on subtraction.`,
+        rationale: 'The record exists but says success, so the expected outcome cannot be satisfied.',
+        evidence: [{ kind: 'outcome', runId: 'trun_ground_green', expectOutcome: 'failed' }],
+      })
+      invented.push({
+        claim: `Unbacked lesson number ${index}: the trace proves a cache bug.`,
+        rationale: 'The trace id is invented and resolves to nothing in the trace log.',
+        evidence: [{ kind: 'trace', id: `trc_fabricated_${index}` }],
+      })
+    }
+    let acceptedInvented = 0
+    for (const entry of invented) {
+      const saved = await gem.save({
+        kind: 'lesson',
+        claim: entry.claim,
+        rationale: entry.rationale,
+        evidence: entry.evidence as never,
+      })
+      if (saved.record.status === 'grounded') acceptedInvented += 1
+    }
+    assert.equal(invented.length, 20)
+    assert.equal(acceptedInvented, 0)
+
+    // Read side: both verdicts are visible, filters work, the id lookup works.
+    const all = await gem.list({})
+    assert.equal(all.total, 27)
+    assert.equal(all.byStatus.grounded, 3)
+    assert.equal(all.byStatus.rejected, 24)
+    assert.equal(all.skippedLines, 0)
+    assert.equal(all.records[0]?.status, 'rejected')
+
+    const onlyGrounded = await gem.list({ status: 'grounded' })
+    assert.equal(onlyGrounded.total, 3)
+    const onlyRejected = await gem.list({ status: 'rejected' })
+    assert.equal(onlyRejected.total, 24)
+
+    const byRun = await gem.list({ runId: 'trun_ground_green' })
+    assert.equal(byRun.total, 8)
+
+    const byKind = await gem.list({ kind: 'failure' })
+    assert.equal(byKind.total, 2)
+
+    const fetched = await gem.get(grounded.record.id)
+    assert.equal(fetched?.claim, 'The node fixture suite passes through node --test.')
+
+    // Re-verification reads the stores again, and finds the same verdict.
+    const recheck = await gem.verify(fetched!)
+    assert.equal(recheck.status, 'grounded')
+
+    // A torn line is counted, not fatal.
+    await appendFile(join(dir, 'reflections', 'grounded.jsonl'), '{"version":1,"id":"grf_broken"\n', 'utf8')
+    await appendFile(join(dir, 'reflections', 'grounded.jsonl'), 'not json\n', 'utf8')
+    const afterDamage = await gem.list({})
+    assert.equal(afterDamage.total, 27)
+    assert.equal(afterDamage.skippedLines, 2)
+
+    // A store that cannot write reports it and keeps the verdict it computed.
+    const blockedPath = join(tempRoot, 'grounded-blocked')
+    await writeFile(blockedPath, 'not a directory', 'utf8')
+    const blocked = new GroundedReflectionStore(join(blockedPath, 'grounded.jsonl'), outcomes, traces)
+    const blockedSave = await blocked.save({
+      kind: 'lesson',
+      claim: 'The store cannot write, but the lesson is still grounded.',
+      rationale: 'The ledger record exists, so verification passes and only the file write fails.',
+      evidence: [{ kind: 'outcome', runId: 'trun_ground_green' }],
+    })
+    assert.equal(blockedSave.stored, false)
+    assert.equal(blockedSave.record.status, 'grounded')
+    assert.ok((blockedSave.error ?? '').length > 0)
+  }
+
+  // 62b. Integration: live test runs, a grounded reflection, a refused one, and a
+  // second process that finds both.
+  {
+    const home = join(tempRoot, 'grounded-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const call = async (
+      baseTest: string,
+      headers: Record<string, string>,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; json: Record<string, unknown> }> => {
+      const res = await fetch(`${baseTest}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tool, args }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      const parsed = (() => {
+        try {
+          return JSON.parse(body.output) as Record<string, unknown>
+        } catch {
+          // Plain-text errors from fail() are data too, not a reason to stop.
+          return { error: body.output } as Record<string, unknown>
+        }
+      })()
+      return { isError: body.isError, json: parsed }
+    }
+
+    const first = await start()
+    let groundedId = ''
+    let rejectedId = ''
+    let greenRunId = ''
+    try {
+      const claimRes = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'grounded-pass-1' }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const green = await call(first.base, headers, 'test_run', { cwd: 'tests/fixtures/test-runner/node-pass' })
+      assert.equal(green.isError, false)
+      assert.equal(green.json.ok, true)
+      greenRunId = String(green.json.runId)
+      const red = await call(first.base, headers, 'test_run', { cwd: 'tests/fixtures/test-runner/node-fail' })
+      assert.equal(red.json.ok, false)
+
+      const grounded = await call(first.base, headers, 'reflection_grounded_save', {
+        kind: 'lesson',
+        claim: 'The green fixture suite runs through node --test and passes.',
+        rationale: 'The ledger record for the run named in evidence exists, carries success and two passes.',
+        evidence: [{ kind: 'outcome', runId: greenRunId, expectOutcome: 'success' }],
+      })
+      assert.equal(grounded.isError, false)
+      assert.equal(grounded.json.status, 'grounded')
+      assert.equal(grounded.json.stored, true)
+      const groundedRecord = grounded.json.record as { id: string; resolvedEvidence: Array<{ found: boolean; outcome: string }> }
+      groundedId = groundedRecord.id
+      assert.equal(groundedRecord.resolvedEvidence[0]?.found, true)
+      assert.equal(groundedRecord.resolvedEvidence[0]?.outcome, 'success')
+      assert.equal(grounded.json.linkedToGraph, 1)
+
+      const rejected = await call(first.base, headers, 'reflection_grounded_save', {
+        kind: 'failure',
+        claim: 'A run that does not exist failed for a cache reason.',
+        rationale: 'This is the shape of a hallucinated lesson: a confident sentence with no record behind it.',
+        evidence: [{ kind: 'outcome', runId: 'trun_never_happened' }],
+      })
+      assert.equal(rejected.isError, true)
+      assert.equal(rejected.json.status, 'rejected')
+      const rejectedRecord = rejected.json.record as { id: string; reasons: string[] }
+      rejectedId = rejectedRecord.id
+      assert.ok(rejectedRecord.reasons.some((reason) => reason.startsWith('evidence_not_found')))
+
+      const listed = await call(first.base, headers, 'reflection_grounded_list', {})
+      assert.equal(listed.json.total, 2)
+      assert.deepEqual(listed.json.byStatus, { grounded: 1, rejected: 1 })
+
+      const byRun = await call(first.base, headers, 'reflection_grounded_list', { runId: greenRunId })
+      assert.equal(byRun.json.total, 1)
+
+      const evidence = await call(first.base, headers, 'reflection_evidence', { reflectionId: groundedId })
+      assert.equal(evidence.isError, false)
+      assert.equal(evidence.json.evidenceCount, 1)
+      assert.ok(JSON.stringify(evidence.json.resolvedEvidence).includes('success'))
+
+      const verify = await call(first.base, headers, 'reflection_verify', { reflectionId: groundedId })
+      assert.equal(verify.isError, false)
+      assert.equal(verify.json.status, 'grounded')
+      assert.equal(verify.json.changed, false)
+
+      const verifyRejected = await call(first.base, headers, 'reflection_verify', { reflectionId: rejectedId })
+      assert.equal(verifyRejected.json.status, 'rejected')
+
+      const unknownId = await call(first.base, headers, 'reflection_verify', { reflectionId: 'grf_nope' })
+      assert.equal(unknownId.isError, true)
+
+      // A refused lesson must not disturb the rest of the server.
+      const overview = await fetch(`${first.base}/api/overview`, { headers })
+      assert.equal(overview.status, 200)
+    } finally {
+      await first.close()
+    }
+
+    const second = await start()
+    try {
+      const loginRes = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'grounded-pass-1' }),
+      })
+      assert.equal(loginRes.status, 200)
+      const { sessionToken } = (await loginRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const listed = await call(second.base, headers, 'reflection_grounded_list', {})
+      assert.equal(listed.json.total, 2)
+      const ids = (listed.json.records as Array<{ id: string }>).map((record) => record.id)
+      assert.ok(ids.includes(groundedId))
+      assert.ok(ids.includes(rejectedId))
+      assert.equal(listed.json.skippedLines, 0)
+
+      const verifyAfterRestart = await call(second.base, headers, 'reflection_verify', { reflectionId: groundedId })
+      assert.equal(verifyAfterRestart.json.status, 'grounded')
+      assert.equal(verifyAfterRestart.json.changed, false)
+
+      const evidenceAfterRestart = await call(second.base, headers, 'reflection_evidence', {
+        reflectionId: groundedId,
+        refresh: true,
+      })
+      assert.equal(evidenceAfterRestart.json.evidenceCount, 1)
+
+      const rejectedOnly = await call(second.base, headers, 'reflection_grounded_list', { status: 'rejected' })
+      assert.equal(rejectedOnly.json.total, 1)
+      assert.equal((rejectedOnly.json.records as Array<{ id: string }>)[0]?.id, rejectedId)
     } finally {
       await second.close()
     }

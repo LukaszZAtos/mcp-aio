@@ -300,7 +300,79 @@ Dwie zasady, które wynikają z kodu:
 2. **Uszkodzony wiersz nie ukrywa historii.** Ucięta linia albo obcy tekst jest
    pomijany i policzony w `skippedLines`; reszta rekordów i trend liczą się dalej.
 
-## 6. Znane ograniczenie audytu
+## 6. Refleksje z ugruntowaniem
+
+Wniosek, który nie wskazuje na żaden realny rekord, nie jest wiedzą. Dlatego
+refleksja ma własny magazyn i własną regułę: zapis przechodzi tylko wtedy, gdy
+każde odwołanie do dowodu istnieje naprawdę.
+
+Magazyn: `$AGENT_ENV_HOME/reflections/grounded.jsonl` (domyślnie
+`.agent-env/reflections/`). Jeden wiersz na refleksję, append-only, poza pamięcią
+procesu. Ścieżkę zmienia `AGENT_ENV_GROUNDED_REFLECTIONS_FILE`.
+
+Rekord przyjęty:
+
+```json
+{
+  "version": 1,
+  "id": "grf_4f1c9a77be0d5e21",
+  "at": "2026-12-11T21:02:11.418Z",
+  "kind": "lesson",
+  "claim": "The green fixture suite runs through node --test and passes.",
+  "rationale": "The ledger record for trun_8f14... exists and carries success with two passes.",
+  "evidence": [{ "kind": "outcome", "runId": "trun_8f14...", "expectOutcome": "success" }],
+  "status": "grounded",
+  "checks": [{ "name": "claim_present", "ok": true, "detail": "66 characters" }],
+  "reasons": [],
+  "resolvedEvidence": [
+    { "kind": "outcome", "ref": "outcome:trun_8f14...", "found": true, "id": "out_...", "outcome": "success", "project": "tests/fixtures/test-runner/node-pass", "excerpt": "test_run success in tests/fixtures/test-runner/node-pass" }
+  ]
+}
+```
+
+Odrzucony wiersz ma ten sam kształt, `status: "rejected"`, a w `reasons` powód,
+np. `evidence_not_found: outcome:trun_never_happened does not exist in the outcome ledger`.
+
+| Narzędzie | Co robi |
+| --- | --- |
+| `reflection_grounded_save` | Weryfikuje i zapisuje. Odwołanie `outcome` po `out_...` albo `trun_...`, odwołanie `trace` po `trc_...`; oba są rozwiązywane w prawdziwym magazynie. Odrzucenie zwraca `isError: true`, ale wiersz zostaje w pliku z powodami. |
+| `reflection_grounded_list` | Lista od najnowszych, filtry `status`, `kind`, `sessionId`, `runId`, `since`, limit; `byStatus` liczy przyjęte i odrzucone, `skippedLines` liczbę nieczytelnych wierszy. |
+| `reflection_verify` | Sprawdza ponownie zapisaną refleksję na dzisiejszym stanie magazynów, bez zapisu; `changed: true` znaczy, że dowód zniknął albo zmienił werdykt. |
+| `reflection_evidence` | Pokazuje dowód: magazyn, id, werdykt albo status śladu i krótki fragment prawdziwego rekordu. `refresh: true` liczy od nowa. |
+
+Reguła weryfikacji, w kolejności:
+
+1. `claim` ma co najmniej 10 znaków, `rationale` co najmniej 20.
+2. Jest co najmniej jedno odwołanie do dowodu (maks. 10).
+3. Każde odwołanie istnieje w swoim magazynie. Brak rekordu to `evidence_not_found`.
+4. Jeśli podano `expectOutcome`, werdykt rekordu musi się zgadzać. Na przykład
+   twierdzenie „zielony przebieg padł na odejmowaniu” z `expectOutcome: "failed"`
+   przy rekordzie `success` daje `evidence_mismatch`.
+
+Trzy zasady, które wynikają z kodu:
+
+1. **Przyjęcie nie zależy od kształtu.** Sam poprawny JSON nie wystarcza; liczy
+   się to, czy rekord o wskazanym id jest w pliku dziennika albo w logu śladów.
+2. **Odrzucenie jest widoczne.** Wpis zostaje w pliku jako `rejected` z listą
+   powodów, więc metryka „odsetek odrzuconych” jest liczona z prawdziwych danych.
+3. **Awaria magazynu nie psuje reszty.** Gdy pliku nie da się zapisać, odpowiedź
+   ma `stored: false` i `storeError`, a werdykt zostaje ten, który dała
+   weryfikacja; inne narzędzia działają dalej.
+
+Przykład: sprawdzenie po restarcie procesu.
+
+```sh
+curl -s -X POST http://127.0.0.1:3000/mcp \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"reflection_grounded_list","arguments":{"status":"rejected","limit":10}}}'
+```
+
+Starsze narzędzia `reflection_propose` i `reflection_list` (grupa `evolution`)
+nadal obsługują widok raportów w konsoli. One nie odrzucają wpisu bez dowodu —
+kapują status na `observation_only`. Ścieżką, która wymusza dowód, są cztery
+narzędzia z grupy `reflections`.
+
+## 7. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

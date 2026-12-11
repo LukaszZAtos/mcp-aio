@@ -15,7 +15,7 @@ Dziś to zdanie jest prawdziwe w około 60%. Reszta to ten plan.
 
 | Obszar | Co jest | Dowód |
 | --- | --- | --- |
-| Narzędzia | 305 w 36 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
+| Narzędzia | 309 w 37 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
 | Konsola | 36 widoków, SSE, REST, SQLite, pliki | `console/src/App.tsx`, `console/README.md` |
 | Pamięć | notatki, graf, RAG, skarbiec wiedzy, Memory Fusion | `memory_*`, `graph_*`, `rag_*`, `knowledge_vault_*` |
 | Skille | wersje, diff, rollback, wyszukiwanie semantyczne, import | `skill_*`, `evolution` |
@@ -265,6 +265,7 @@ Cel wersji: **koszt na zadanie −20% przy niepogorszonej jakości**; **0 niepop
 - **Problem.** „Agent uważa, że problemem był brak pamięci" to hipoteza, nie wiedza. Bez reguły dowodowej produkt będzie się uczył fikcji.
 - **Akceptacja.** Zestaw 20 celowo niepopartych refleksji: **0** przechodzi weryfikację. Refleksja poparta trace'em przechodzi i linkuje się w grafie. Odsetek odrzuconych jest metryką produktu.
 - **Rozmiar.** M. **Zależności.** C1.
+- **Stan (0.1.4).** Zrobione: magazyn `$AGENT_ENV_HOME/reflections/grounded.jsonl` (append-only, jeden wiersz na refleksję, poza pamięcią procesu) i cztery narzędzia z grupy `reflections`: `reflection_grounded_save` (weryfikuje i zapisuje), `reflection_grounded_list` (filtry `status`/`kind`/`sessionId`/`runId`/`since`, `byStatus`, `skippedLines`), `reflection_verify` (ponowna weryfikacja bez zapisu, `changed`), `reflection_evidence` (dowód z fragmentem prawdziwego rekordu). Dowód jest rozwiązywany w realnym magazynie: `outcome` po `out_...` albo `trun_...` z dziennika C1, `trace` po `trc_...` z logu śladów. Brak rekordu (`evidence_not_found`), niezgodny `expectOutcome` (`evidence_mismatch`), brak dowodu (`evidence_missing`) i zbyt krótkie uzasadnienie odrzucają wpis jawnym błędem; wpis zostaje w pliku jako `rejected` z powodami, więc odsetek odrzuceń jest metryką z prawdziwych danych. Refleksja przyjęta dostaje krawędź w grafie (`reflection → run` albo `reflection → trace`). **Akceptacja:** 20 celowo niepopartych refleksji w teście 62a — 0 przyjętych; integracja 62b robi na żywej instancji zielony i czerwony `test_run`, zapisuje refleksję ugruntowaną (przyjęta) i nieugruntowaną (odrzucona z `evidence_not_found`), potem bootuje drugi proces na tym samym home i znajduje oba wpisy oraz powtarza `reflection_verify`. **Otwarte:** brak jeszcze metryki „odsetek odrzuconych” w widoku konsoli (dziś tylko w odpowiedzi narzędzia), brak wpisów refleksji spiętych z Dojo, brak promocji refleksji do skilla (to C3/C4), odwołanie `file`/`diff` jako dowodu nie jest jeszcze obsługiwane — są `outcome` i `trace`. Decyzja, której plan nie precyzował: nazwy narzędzi `reflection_grounded_save` i `reflection_grounded_list`, bo `reflection_propose` i `reflection_list` już istnieją w grupie `evolution`; nowa grupa `reflections` trafia do profilu `research` i `full`; brak flagi „zapisz bez weryfikacji” — obejścia nie ma.
 
 #### C3. Bramka promocji skilla
 
