@@ -183,8 +183,18 @@ export function guardCall(input: {
       : null,
     reason: degraded
       ? `budget_degrade: ${input.statuses
-          .filter((status) => status.state === 'degrade')
-          .map((status) => `${status.envelope.id} at ${Math.max(status.usedPct ?? 0, 0).toFixed(2)}%`)
+          .map((status) => {
+            const projectedUsdPct =
+              status.envelope.limitUsd > 0
+                ? ((status.spendUsd + input.estimateUsd) / status.envelope.limitUsd) * 100
+                : 0
+            const projectedTokenPct =
+              status.envelope.limitTokens > 0
+                ? ((status.spendTokens + input.estimateTokens) / status.envelope.limitTokens) * 100
+                : 0
+            const pct = Math.max(projectedUsdPct, projectedTokenPct)
+            return `${status.envelope.id} would reach ${pct.toFixed(2)}% of $${status.envelope.limitUsd}`
+          })
           .join(', ')}; use the cheaper tier (model_route with this budget picks the cheapest model)`
       : null,
   }
