@@ -259,7 +259,7 @@ Cel wersji: **koszt na zadanie −20% przy niepogorszonej jakości**; **0 niepop
 - **Rozmiar.** L. **Zależności.** A1, A6.
 - **Stan (0.1.3).** Zrobione: magazyn `$AGENT_ENV_HOME/outcomes/outcomes.jsonl` (append-only, poza pamięcią procesu), wpisy z `test_run` i `test_rerun_failed` (z `previousRunId` przy rerunie), narzędzia `outcome_record` / `outcome_query` / `outcome_summary` z filtrami i trendem, odporność na ucięty wiersz (`skippedLines`) i wpis bez dowodu jako `unknown`. Odczyt idzie z dysku przy każdym zapytaniu, więc restart i drugi proces widzą tę samą historię; test 61b bootuje drugi proces na tym samym home i znajduje oba przebiegi. **Otwarte:** wpisy z runów Dojo (dziś tylko ścieżka testowa), eksport OTLP, `partial` z prawdziwym dowodem częściowym. Decyzja, której plan nie precyzował: dziennik leży w `AGENT_ENV_HOME`, nie w katalogu projektu, bo domyślny home (`.agent-env/`) i tak jest w workspace, a plik stanu nie brudzi repozytorium użytkownika; ścieżkę zmienia `AGENT_ENV_OUTCOMES_FILE`.
 
-#### C2. Refleksje z ugruntowaniem
+#### C2. Refleksje z ugruntowaniem ✅ (0.1.4)
 
 - **Co budujemy.** Każda refleksja musi cytować `trace_id` i powtarzalny dowód (test, log, diff). `reflection_verify` odrzuca twierdzenie bez dowodu; `reflection_evidence` pokazuje, co potwierdza wniosek. Model może formułować wniosek, ale nie może go wymyślić.
 - **Problem.** „Agent uważa, że problemem był brak pamięci" to hipoteza, nie wiedza. Bez reguły dowodowej produkt będzie się uczył fikcji.
