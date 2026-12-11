@@ -301,10 +301,15 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .attr('x', (z) => z.cx)
       .attr('y', (z) => z.cy - z.ry + 18)
       .attr('text-anchor', 'middle')
-      .attr('fill', (z) => z.meta.color)
-      .style('font-size', '11px')
+      .attr('fill', 'var(--ph)')
+      .attr('stroke', '#000')
+      .attr('stroke-width', 3)
+      .style('paint-order', 'stroke')
+      .style('font-size', '12px')
       .style('font-weight', '700')
+      .style('letter-spacing', '0.02em')
       .style('font-family', 'ui-monospace, SFMono-Regular, monospace')
+      .style('pointer-events', 'none')
       .text((z) => `${z.meta.id}/* (${z.meta.memoriesCount})`)
 
     // 2. Prepare D3 Simulation Nodes and Links
@@ -418,8 +423,11 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .append('text')
       .attr('dy', 21)
       .attr('text-anchor', 'middle')
-      .attr('fill', 'currentColor')
-      .style('font-size', '10px')
+      .attr('fill', 'var(--ph)')
+      .attr('stroke', '#000')
+      .attr('stroke-width', 3)
+      .style('paint-order', 'stroke')
+      .style('font-size', '11px')
       .style('font-family', 'ui-monospace, SFMono-Regular, monospace')
       .style('pointer-events', 'none')
       .text((d) => (d.label.length > 22 ? `${d.label.slice(0, 20)}…` : d.label))
@@ -821,7 +829,12 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-semibold" style={{ color: ns.color }}>
+                      <span className="flex items-center gap-1.5 font-mono font-semibold text-ph">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-2 w-2 rounded-full shrink-0"
+                          style={{ backgroundColor: ns.color }}
+                        />
                         {ns.id}/*
                       </span>
                       <span className="font-mono text-[11px] tabular-nums text-slate-500">

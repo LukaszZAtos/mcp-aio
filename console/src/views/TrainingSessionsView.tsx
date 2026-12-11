@@ -974,7 +974,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       <span>
                         {ckpt.fromSkillVersion}→{ckpt.toSkillVersion}
                       </span>
-                      <span className={active ? 'text-emerald-200' : 'text-emerald-600 dark:text-emerald-400'}>
+                      <span className={active ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}>
                         (+{ckpt.successRateLiftPct}%)
                       </span>
                     </button>

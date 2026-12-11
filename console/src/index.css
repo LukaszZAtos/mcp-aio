@@ -16,6 +16,7 @@
   --ph: #ff9f2e;
   --ph-dim: #e08a2a;
   --ph-faint: #8a5418;
+  --ph-muted: #cf9331;
   --ph-ink: #1c0900;
   --ph-glow: rgb(255 140 30 / 0.55);
   --ph-glow-soft: rgb(255 120 20 / 0.22);
@@ -26,6 +27,7 @@
   --ph: #ffc23d;
   --ph-dim: #d9a133;
   --ph-faint: #7d5c17;
+  --ph-muted: #d9a133;
   --ph-ink: #1d1300;
   --ph-glow: rgb(255 190 60 / 0.5);
   --ph-glow-soft: rgb(255 180 40 / 0.2);
@@ -36,6 +38,7 @@
   --ph: #5cff86;
   --ph-dim: #45c967;
   --ph-faint: #1f6b33;
+  --ph-muted: #45c967;
   --ph-ink: #021a08;
   --ph-glow: rgb(80 255 130 / 0.45);
   --ph-glow-soft: rgb(60 255 120 / 0.18);
@@ -51,6 +54,7 @@
   --color-ph: var(--ph);
   --color-ph-dim: var(--ph-dim);
   --color-ph-faint: var(--ph-faint);
+  --color-ph-muted: var(--ph-muted);
   --color-ph-ink: var(--ph-ink);
   --color-glass: var(--glass);
   --color-glass-2: var(--glass-2);
@@ -124,11 +128,11 @@
   --color-slate-100: #100804;
   --color-slate-200: #1c1108;
   --color-slate-300: #2a1a0d;
-  --color-slate-400: #a06f26;
-  --color-slate-500: #b57d29;
-  --color-slate-600: #c98c2d;
-  --color-slate-700: #db9c31;
-  --color-slate-800: #eaa834;
+  --color-slate-400: #c98c2d;
+  --color-slate-500: #db9c31;
+  --color-slate-600: #eaa834;
+  --color-slate-700: #f2ae35;
+  --color-slate-800: #f7b53c;
   --color-slate-900: #ffb03a;
   --color-slate-950: #ffc25c;
 
@@ -194,7 +198,7 @@
   --color-red-300: #c44526;
   --color-red-400: #ff6b45;
   --color-red-500: #f2582f;
-  --color-red-600: #d94f2e;
+  --color-red-600: #f2582f;
   --color-red-700: #a83a20;
   --color-red-800: #5e2112;
   --color-red-900: #34130a;
@@ -456,14 +460,198 @@ summary,
     instead, and a copyable block adds the same glow as the rest of the tube.
   */
   .text-slate-50,
-  .dark .dark\\:text-slate-50,
+  .dark .dark\:text-slate-50,
   .text-slate-100,
-  .dark .dark\\:text-slate-100,
+  .dark .dark\:text-slate-100,
   .text-slate-200,
-  .dark .dark\\:text-slate-200,
+  .dark .dark\:text-slate-200,
   .text-slate-300,
-  .dark .dark\\:text-slate-300 {
+  .dark .dark\:text-slate-300 {
     color: var(--ph);
+  }
+
+  /*
+    Muted copy has one helper, and the shade utilities that `nightly` used on
+    a light page get the same answer. Every value below clears 4.5:1 on the
+    glass; each family keeps its hue so a status still reads green, red or
+    amber. Surfaces (`bg-*`) are untouched.
+  */
+  .text-muted,
+  .text-ph-muted {
+    color: var(--ph-muted);
+  }
+  .text-zinc-100,
+  .text-zinc-200,
+  .text-zinc-300 {
+    color: var(--ph);
+  }
+  .text-zinc-400 {
+    color: var(--ph-muted);
+  }
+  .text-zinc-500,
+  .text-zinc-600,
+  .text-zinc-700 {
+    color: var(--ph-dim);
+  }
+  /* Dark shades used as ink on a bright plate keep the ink colour. */
+  .text-slate-950,
+  .text-zinc-800,
+  .text-zinc-900,
+  .text-zinc-950 {
+    color: var(--ph-ink);
+  }
+
+  .text-emerald-200,
+  .dark .dark\:text-emerald-200,
+  .text-emerald-300,
+  .dark .dark\:text-emerald-300,
+  .text-emerald-700,
+  .dark .dark\:text-emerald-700,
+  .text-emerald-800,
+  .dark .dark\:text-emerald-800,
+  .text-emerald-900,
+  .text-emerald-950,
+  .text-green-200,
+  .text-green-300,
+  .text-green-700,
+  .text-green-800,
+  .text-green-900,
+  .text-green-950,
+  .text-teal-700,
+  .text-teal-800,
+  .text-teal-900,
+  .text-teal-950 {
+    color: #5cff86;
+  }
+  .text-amber-200,
+  .dark .dark\:text-amber-200,
+  .text-amber-300\/80,
+  .dark .dark\:text-amber-300\/80,
+  .text-amber-700\/80,
+  .text-amber-300,
+  .dark .dark\:text-amber-300,
+  .text-amber-700,
+  .dark .dark\:text-amber-700,
+  .text-amber-800,
+  .text-amber-900,
+  .text-amber-950,
+  .text-yellow-200,
+  .text-yellow-300,
+  .text-yellow-700,
+  .text-yellow-800,
+  .text-yellow-900,
+  .text-yellow-950 {
+    color: #ffc23d;
+  }
+  .text-red-200,
+  .dark .dark\:text-red-200,
+  .text-red-300,
+  .dark .dark\:text-red-300,
+  .text-red-700,
+  .dark .dark\:text-red-700,
+  .text-red-800,
+  .dark .dark\:text-red-800,
+  .text-red-900,
+  .text-red-950,
+  .text-rose-200,
+  .text-rose-300,
+  .text-rose-700,
+  .text-rose-800,
+  .text-rose-900,
+  .text-rose-950 {
+    color: #ff8a5c;
+  }
+  .text-blue-200,
+  .dark .dark\:text-blue-200,
+  .text-blue-300,
+  .dark .dark\:text-blue-300,
+  .text-blue-700,
+  .dark .dark\:text-blue-700,
+  .text-blue-800,
+  .text-blue-900,
+  .text-blue-950,
+  .text-sky-200,
+  .text-sky-300,
+  .text-sky-700,
+  .text-sky-800,
+  .text-sky-900,
+  .text-indigo-200,
+  .text-indigo-300,
+  .text-indigo-700,
+  .text-indigo-800,
+  .text-indigo-900,
+  .text-violet-200,
+  .text-violet-300,
+  .text-violet-700,
+  .text-violet-800,
+  .text-violet-900,
+  .text-purple-200,
+  .text-purple-300,
+  .text-purple-700,
+  .text-purple-800,
+  .text-purple-900,
+  .text-cyan-200,
+  .text-cyan-300,
+  .text-cyan-700,
+  .text-cyan-800,
+  .text-cyan-900 {
+    color: #ffb45c;
+  }
+
+  /*
+    Alpha surfaces. `bg-slate-800/40` and `bg-slate-900/60` mixed the pale
+    slate token with transparency, which drew a bright plate under pale text.
+    Each alpha stays; the pigment is the dark glass.
+  */
+  [class*="bg-slate-800/"],
+  [class*="bg-slate-900/"],
+  [class*="bg-slate-950/"] {
+    background-color: rgb(23 11 4 / 0.72);
+  }
+  .bg-slate-800\/30, .dark .dark\:bg-slate-800\/30, .bg-slate-900\/30, .dark .dark\:bg-slate-900\/30 { background-color: rgb(20 12 6 / 0.3); }
+  .bg-slate-800\/40, .dark .dark\:bg-slate-800\/40, .bg-slate-900\/40, .dark .dark\:bg-slate-900\/40 { background-color: rgb(20 12 6 / 0.4); }
+  .bg-slate-800\/50, .dark .dark\:bg-slate-800\/50, .bg-slate-900\/50, .dark .dark\:bg-slate-900\/50 { background-color: rgb(20 12 6 / 0.5); }
+  .bg-slate-800\/60, .dark .dark\:bg-slate-800\/60, .bg-slate-900\/60, .dark .dark\:bg-slate-900\/60 { background-color: rgb(20 12 6 / 0.6); }
+  .bg-slate-800\/80, .dark .dark\:bg-slate-800\/80, .bg-slate-900\/70, .dark .dark\:bg-slate-900\/70 { background-color: rgb(23 11 4 / 0.7); }
+  .bg-slate-800\/90, .dark .dark\:bg-slate-800\/90, .bg-slate-900\/80, .dark .dark\:bg-slate-900\/80 { background-color: rgb(23 11 4 / 0.8); }
+  .bg-slate-900\/85, .dark .dark\:bg-slate-900\/85 { background-color: rgb(23 11 4 / 0.85); }
+  .bg-slate-900\/90, .dark .dark\:bg-slate-900\/90 { background-color: rgb(23 11 4 / 0.9); }
+  .bg-slate-900\/95, .dark .dark\:bg-slate-900\/95 { background-color: rgb(23 11 4 / 0.95); }
+
+  /* SVG text: the same shades answer with phosphor instead of a surface tone. */
+  .fill-slate-200,
+  .dark .dark\:fill-slate-200,
+  .fill-slate-300,
+  .dark .dark\:fill-slate-300 {
+    fill: var(--ph);
+  }
+  .fill-slate-900\/45 {
+    fill: rgb(20 12 6 / 0.45);
+  }
+  .fill-slate-900\/60 {
+    fill: rgb(20 12 6 / 0.6);
+  }
+  .fill-slate-900\/90 {
+    fill: rgb(20 12 6 / 0.9);
+  }
+
+  /* Secondary buttons tint their plate dark, so white must read as phosphor. */
+  .bg-slate-600.text-white,
+  .bg-slate-700.text-white,
+  .bg-slate-800.text-white,
+  .bg-slate-900.text-white,
+  .bg-slate-950.text-white,
+  .dark .dark\:bg-slate-800.text-white,
+  .dark .dark\:bg-slate-900.text-white {
+    color: var(--ph);
+  }
+
+  /* A disabled control stays legible: 50% of the phosphor sinks under 4.5:1. */
+  .disabled\:opacity-30:disabled,
+  .disabled\:opacity-40:disabled,
+  .disabled\:opacity-50:disabled,
+  .disabled\:opacity-60:disabled {
+    opacity: 0.78;
   }
   pre,
   code,
