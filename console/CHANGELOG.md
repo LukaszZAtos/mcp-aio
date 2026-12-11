@@ -3,6 +3,37 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.3 - 2026-12-11
+
+### Added
+
+- **Dziennik wyników (`outcomes`), 302 → 305 narzędzi, 35 → 36 grup.** Każdy
+  przebieg `test_run` i `test_rerun_failed` dopisuje teraz jedną linię do
+  `$AGENT_ENV_HOME/outcomes/outcomes.jsonl` (domyślnie `.agent-env/outcomes/`):
+  czas, `source`, `kind`, `outcome` (`success`/`partial`/`failed`/`unknown`),
+  dowód (`runId`, runner, projekt, `cwd`, komenda, kod wyjścia, `summary`,
+  porażki, timeout, czas trwania) i `previousRunId` dla rerunu. Plik jest
+  append-only: nowy wiersz nigdy nie przepisuje historii.
+- `outcome_record` — zapis wyniku spoza testów (przegląd człowieka, deploy,
+  health check) z własnym dowodem.
+- `outcome_query` — odczyt dziennika z filtrami (`source`, `kind`, `outcome`,
+  `project`, `runId`, `since`, `until`), porządkiem i limitem, plus trend dla
+  dopasowanego okna.
+- `outcome_summary` — trend bez rekordów: liczba przebiegów, zielone, czerwone,
+  niepewne, odsetek sukcesu, aktualna seria, ostatnia porażka i ostatni sukces,
+  mediana czasu, rozbicie na projekt i źródło.
+
+### Notes
+
+- Dziennik jest czytany z dysku przy każdym zapytaniu, więc restart, drugi
+  proces albo ręczna edycja są widoczne od razu. Uszkodzony albo ucięty wiersz
+  jest pomijany i policzony w `skippedLines`; nie ukrywa reszty historii.
+- Błąd zapisu dziennika nie zmienia wyniku testów: odpowiedź dostaje
+  `outcomeRecorded: false` i `outcomeRecordError`, a `ok`, `summary` i `failures`
+  zostają nietknięte.
+- Wpis bez dowodu jest `unknown`; `partial` jest zarezerwowane dla wyniku
+  częściowego (np. przegląd obejmujący część ekranów).
+
 ## 0.1.2 - 2026-12-11
 
 ### Added

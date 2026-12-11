@@ -59,6 +59,7 @@ export interface Config {
   inferenceTimeoutMs: number
   ragIndexFile: string
   testRunsDir: string
+  outcomesFile: string
   workflowsFile: string
   promptsFile: string
   orchestratorFile?: string
@@ -143,6 +144,7 @@ export const config: Config = {
   inferenceTimeoutMs: intEnv('AGENT_ENV_INFERENCE_TIMEOUT_MS', 90_000),
   ragIndexFile: resolve(process.env.AGENT_ENV_RAG_FILE?.trim() || join(home, 'rag-index.json')),
   testRunsDir: resolve(process.env.AGENT_ENV_TEST_RUNS_DIR?.trim() || join(home, 'test-runs')),
+  outcomesFile: resolve(process.env.AGENT_ENV_OUTCOMES_FILE?.trim() || join(home, 'outcomes', 'outcomes.jsonl')),
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),
   promptsFile: resolve(process.env.AGENT_ENV_PROMPTS_FILE?.trim() || join(home, 'prompts.json')),
   orchestratorFile: resolve(process.env.AGENT_ENV_ORCHESTRATOR_FILE?.trim() || join(home, 'orchestrator.json')),

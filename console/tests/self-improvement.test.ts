@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer as createHttpServer } from 'node:http'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -23,6 +23,7 @@ import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { evaluateRunAgainstSuite } from '../src/server/ai-engine.js'
 import { parseCargoLibtest, parseGoTestJson, parseJestLike, parsePytestJunit } from '../agent-env-mcp-server/src/test/parsers.js'
 import { buildFailureFilter } from '../agent-env-mcp-server/src/test/runner.js'
+import { OutcomeStore } from '../agent-env-mcp-server/src/store/outcomes.js'
 
 function testConfig(homeDir: string): Config {
   return {
@@ -58,6 +59,7 @@ function testConfig(homeDir: string): Config {
     inferenceTimeoutMs: 30_000,
     ragIndexFile: join(homeDir, 'rag-index.json'),
     testRunsDir: join(homeDir, 'test-runs'),
+    outcomesFile: join(homeDir, 'outcomes', 'outcomes.jsonl'),
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
     orchestratorFile: join(homeDir, 'orchestrator.json'),
@@ -11505,8 +11507,9 @@ async function runTests(): Promise<void> {
     }
 
     await runTestRunnerToolsSuite(tempRoot)
+    await runOutcomeLedgerSuite(tempRoot)
 
-    process.stdout.write('ALL 60 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 61 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -11720,6 +11723,265 @@ async function runTestRunnerToolsSuite(tempRoot: string): Promise<void> {
     await new Promise<void>((resolveClose) => srv.close(() => resolveClose()))
   }
 }
+}
+
+async function runOutcomeLedgerSuite(tempRoot: string): Promise<void> {
+  // 61a. Unit: append, read back, filters, trend, a torn line, a write failure.
+  {
+    const dir = join(tempRoot, 'ledger-unit')
+    const file = join(dir, 'outcomes.jsonl')
+    const store = new OutcomeStore(file)
+
+    const first = await store.record({
+      source: 'test',
+      kind: 'test_run',
+      outcome: 'success',
+      evidence: {
+        runId: 'trun_unit_green',
+        project: 'fixtures/green',
+        durationMs: 120,
+        summary: { total: 2, passed: 2, failed: 0, skipped: 0 },
+        failures: [],
+      },
+    })
+    assert.equal(first.ok, true)
+    assert.match(first.record.id, /^out_[0-9a-f]{16}$/)
+    assert.equal(first.record.version, 1)
+
+    const second = await store.record({
+      source: 'test',
+      kind: 'test_run',
+      outcome: 'failed',
+      evidence: {
+        runId: 'trun_unit_red',
+        project: 'fixtures/red',
+        durationMs: 240,
+        summary: { total: 2, passed: 1, failed: 1, skipped: 0 },
+        failures: [{ test: 'subtracts', file: 'math.test.mjs', line: 10, message: 'x'.repeat(2000) }],
+      },
+    })
+    assert.equal(second.ok, true)
+
+    const third = await store.record({
+      source: 'manual',
+      kind: 'human_review',
+      outcome: 'success',
+      evidence: { project: 'fixtures/green', note: 'looks right' },
+    })
+    assert.equal(third.ok, true)
+
+    const all = await store.query({})
+    assert.equal(all.total, 3)
+    assert.equal(all.records.length, 3)
+    assert.equal(all.records[0]?.evidence.runId, undefined)
+    assert.equal(all.records[0]?.kind, 'human_review')
+    assert.equal(all.skippedLines, 0)
+
+    const oldest = await store.query({ order: 'oldest' })
+    assert.equal(oldest.records[0]?.evidence.runId, 'trun_unit_green')
+
+    const redOnly = await store.query({ outcome: 'failed' })
+    assert.equal(redOnly.total, 1)
+    assert.equal(redOnly.records[0]?.evidence.runId, 'trun_unit_red')
+
+    const byProject = await store.query({ project: 'fixtures/green' })
+    assert.equal(byProject.total, 2)
+
+    const byRun = await store.query({ runId: 'trun_unit_green' })
+    assert.equal(byRun.total, 1)
+
+    const bySource = await store.query({ source: 'manual' })
+    assert.equal(bySource.total, 1)
+    assert.equal(bySource.records[0]?.outcome, 'success')
+
+    const limited = await store.query({ limit: 2 })
+    assert.equal(limited.records.length, 2)
+    assert.equal(limited.total, 3)
+
+    // A long failure message is capped in the line that is stored.
+    assert.ok((second.record.evidence.failures?.[0]?.message.length ?? 0) <= 520)
+
+    const trend = await store.trend({})
+    assert.equal(trend.runs, 3)
+    assert.equal(trend.green, 2)
+    assert.equal(trend.red, 1)
+    assert.equal(trend.unknown, 0)
+    assert.equal(trend.successRate, 0.6667)
+    assert.deepEqual(trend.currentStreak, { outcome: 'success', count: 1 })
+    assert.equal(trend.lastFailure?.firstFailure, 'subtracts')
+    assert.equal(trend.medianDurationMs, 180)
+    assert.equal(trend.byProject[0]?.project, 'fixtures/green')
+    assert.equal(trend.byProject[0]?.runs, 2)
+    assert.equal(trend.bySource.find((entry) => entry.source === 'test')?.runs, 2)
+
+    const emptyTrend = await new OutcomeStore(join(tempRoot, 'ledger-empty', 'outcomes.jsonl')).trend({})
+    assert.equal(emptyTrend.runs, 0)
+    assert.equal(emptyTrend.successRate, null)
+    assert.equal(emptyTrend.lastFailure, null)
+
+    // A torn line and a half-written JSON object must not hide the history.
+    await appendFile(file, '{"version":1,"id":"out_broken"\n', 'utf8')
+    await appendFile(file, 'not json at all\n', 'utf8')
+    await appendFile(file, '\n', 'utf8')
+    const afterDamage = await store.query({})
+    assert.equal(afterDamage.total, 3)
+    assert.equal(afterDamage.skippedLines, 2)
+    const trendAfterDamage = await store.trend({})
+    assert.equal(trendAfterDamage.runs, 3)
+    assert.equal(trendAfterDamage.skippedLines, 2)
+
+    // A write that cannot land is reported, and the caller keeps its own result.
+    const blockingFile = join(tempRoot, 'ledger-blocked')
+    await writeFile(blockingFile, 'not a directory', 'utf8')
+    const blocked = await new OutcomeStore(join(blockingFile, 'outcomes.jsonl')).record({
+      source: 'test',
+      kind: 'test_run',
+      outcome: 'success',
+    })
+    assert.equal(blocked.ok, false)
+    assert.ok((blocked.error ?? '').length > 0)
+  }
+
+  // 61b. Integration: a live console records real runs, and a second process
+  // finds them after the first one stopped.
+  {
+    const home = join(tempRoot, 'ledger-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const first = await start()
+    let greenRunId = ''
+    let redRunId = ''
+    let recordedId = ''
+    try {
+      const claimRes = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'ledger-pass-1' }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const invoke = async (tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const res = await fetch(`${first.base}/api/tools/invoke`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ tool, args }),
+        })
+        assert.equal(res.status, 200)
+        const body = (await res.json()) as { isError: boolean; output: string }
+        assert.equal(body.isError, false, body.output)
+        return JSON.parse(body.output) as Record<string, unknown>
+      }
+
+      const green = await invoke('test_run', { cwd: 'tests/fixtures/test-runner/node-pass' })
+      assert.equal(green.ok, true)
+      assert.equal(green.outcomeRecorded, true)
+      assert.match(String(green.outcomeId), /^out_[0-9a-f]{16}$/)
+      greenRunId = String(green.runId)
+      recordedId = String(green.outcomeId)
+
+      const red = await invoke('test_run', { cwd: 'tests/fixtures/test-runner/node-fail' })
+      assert.equal(red.ok, false)
+      assert.equal(red.outcomeRecorded, true)
+      redRunId = String(red.runId)
+      assert.notEqual(red.outcomeId, recordedId)
+
+      const queried = await invoke('outcome_query', { source: 'test', limit: 10 })
+      assert.equal(queried.total, 2)
+      const records = queried.records as Array<{ id: string; outcome: string; evidence: { runId: string; project: string; summary: { failed: number } } }>
+      assert.equal(records[0]?.outcome, 'failed')
+      assert.equal(records[0]?.evidence.runId, redRunId)
+      assert.equal(records[1]?.outcome, 'success')
+      assert.equal(records[0]?.evidence.project, 'tests/fixtures/test-runner/node-fail')
+
+      const failureOnly = await invoke('outcome_query', { outcome: 'failed', runId: redRunId })
+      assert.equal(failureOnly.total, 1)
+      const failureRecord = (failureOnly.records as Array<{ evidence: { failures: Array<{ test: string; line: number }> } }>)[0]
+      assert.equal(failureRecord?.evidence.failures[0]?.test, 'subtracts two numbers')
+
+      const trend = await invoke('outcome_summary', { source: 'test', limit: 10 })
+      assert.equal(trend.runs, 2)
+      assert.equal(trend.green, 1)
+      assert.equal(trend.red, 1)
+      assert.equal(trend.successRate, 0.5)
+      assert.equal((trend.lastFailure as { firstFailure: string }).firstFailure, 'subtracts two numbers')
+
+      const manual = await invoke('outcome_record', {
+        outcome: 'partial',
+        source: 'review',
+        kind: 'human_review',
+        note: 'one screen not checked',
+        project: 'console',
+      })
+      assert.equal(manual.recorded, true)
+      const reviewTrend = await invoke('outcome_summary', { source: 'review' })
+      assert.equal(reviewTrend.runs, 1)
+      assert.equal(reviewTrend.unknown, 1)
+    } finally {
+      await first.close()
+    }
+
+    // The first process is gone. A new one on the same home must find both runs.
+    const second = await start()
+    try {
+      const loginRes = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'ledger-pass-1' }),
+      })
+      assert.equal(loginRes.status, 200)
+      const { sessionToken } = (await loginRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+      const invoke = async (tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const res = await fetch(`${second.base}/api/tools/invoke`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ tool, args }),
+        })
+        assert.equal(res.status, 200)
+        const body = (await res.json()) as { isError: boolean; output: string }
+        assert.equal(body.isError, false, body.output)
+        return JSON.parse(body.output) as Record<string, unknown>
+      }
+
+      const afterRestart = await invoke('outcome_query', { source: 'test', limit: 10 })
+      assert.equal(afterRestart.total, 2)
+      const runIds = (afterRestart.records as Array<{ evidence: { runId: string } }>).map((record) => record.evidence.runId)
+      assert.ok(runIds.includes(greenRunId), `expected ${greenRunId} in ${runIds.join(',')}`)
+      assert.ok(runIds.includes(redRunId), `expected ${redRunId} in ${runIds.join(',')}`)
+      assert.equal(afterRestart.skippedLines, 0)
+
+      const trendAfterRestart = await invoke('outcome_summary', { source: 'test', limit: 10 })
+      assert.equal(trendAfterRestart.runs, 2)
+      assert.equal(trendAfterRestart.red, 1)
+
+      const byProject = await invoke('outcome_query', { project: 'tests/fixtures/test-runner/node-pass' })
+      assert.equal(byProject.total, 1)
+      assert.equal((byProject.records as Array<{ outcome: string }>)[0]?.outcome, 'success')
+    } finally {
+      await second.close()
+    }
+  }
 }
 
 async function runFleetAndFlowchartSuites(

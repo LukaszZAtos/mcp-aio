@@ -7,6 +7,8 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { resolveInside } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import type { OutcomeStatus } from '../store/outcomes.js'
+import { OutcomeStore } from '../store/outcomes.js'
 import {
   buildFailureFilter,
   detectTestRunner,
@@ -15,6 +17,7 @@ import {
   readLastRun,
   runTests,
   saveLastRun,
+  type TestRunOutcome,
 } from '../test/runner.js'
 
 async function requireDirectory(root: string, relative: string): Promise<string> {
@@ -31,7 +34,60 @@ async function requireDirectory(root: string, relative: string): Promise<string>
   return resolved
 }
 
-export function registerTestTools(server: McpServer, config: Config): void {
+function outcomeStatus(run: TestRunOutcome): OutcomeStatus {
+  if (run.timedOut) return 'failed'
+  if (run.exitCode === null) return 'unknown'
+  return run.ok ? 'success' : 'failed'
+}
+
+/**
+ * The ledger is bookkeeping next to the run, not part of it. A write that fails
+ * is reported in the result and changes nothing about the verdict the tests
+ * produced.
+ */
+async function appendRunOutcome(
+  store: OutcomeStore,
+  kind: 'test_run' | 'test_rerun_failed',
+  run: TestRunOutcome,
+  project: string,
+  extra: { previousRunId?: string; rerunOf?: string[] } = {},
+): Promise<{ outcomeRecorded: boolean; outcomeId?: string; outcomeRecordError?: string }> {
+  try {
+    const result = await store.record({
+      source: 'test',
+      kind,
+      outcome: outcomeStatus(run),
+      ...(extra.previousRunId ? { previousRunId: extra.previousRunId } : {}),
+      evidence: {
+        runId: run.runId,
+        runner: run.runner,
+        project,
+        cwd: run.cwd,
+        command: run.displayCommand,
+        exitCode: run.exitCode,
+        timedOut: run.timedOut,
+        durationMs: run.durationMs,
+        structured: run.summary !== null,
+        summary: run.summary,
+        failures: run.failures.map((failure) => ({
+          test: failure.test,
+          ...(failure.file ? { file: failure.file } : {}),
+          ...(failure.line ? { line: failure.line } : {}),
+          message: failure.message,
+        })),
+        ...(extra.rerunOf ? { rerunOf: extra.rerunOf } : {}),
+        explanation: run.explanation,
+      },
+    })
+    return result.ok
+      ? { outcomeRecorded: true, outcomeId: result.record.id }
+      : { outcomeRecorded: false, outcomeId: result.record.id, ...(result.error ? { outcomeRecordError: result.error } : {}) }
+  } catch (error) {
+    return { outcomeRecorded: false, outcomeRecordError: describeError(error) }
+  }
+}
+
+export function registerTestTools(server: McpServer, config: Config, outcomes: OutcomeStore): void {
   const runsDir = config.testRunsDir
 
   server.registerTool(
@@ -110,7 +166,14 @@ export function registerTestTools(server: McpServer, config: Config): void {
           maxOutputChars: args.maxOutputChars ?? config.maxOutputChars,
         })
         const storedAt = await saveLastRun(runsDir, outcome)
-        return okJson({ ...outcome, storedAt, failureCount: outcome.failures.length, structured: outcome.summary !== null })
+        const ledger = await appendRunOutcome(outcomes, 'test_run', outcome, relative(config.workspaceDir, cwd))
+        return okJson({
+          ...outcome,
+          storedAt,
+          ...ledger,
+          failureCount: outcome.failures.length,
+          structured: outcome.summary !== null,
+        })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -209,8 +272,13 @@ export function registerTestTools(server: McpServer, config: Config): void {
           maxOutputChars: args.maxOutputChars ?? config.maxOutputChars,
         })
         const storedAt = await saveLastRun(runsDir, outcome)
+        const ledger = await appendRunOutcome(outcomes, 'test_rerun_failed', outcome, relative(config.workspaceDir, cwd), {
+          previousRunId: stored.runId,
+          rerunOf: plan.names,
+        })
         return okJson({
           ...outcome,
+          ...ledger,
           previousRunId: stored.runId,
           rerunOf: plan.names,
           filterApplied: true,

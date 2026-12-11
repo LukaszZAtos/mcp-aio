@@ -95,5 +95,24 @@ const own = await invoke('test_run', { cwd: '.', timeoutMs: 300000, maxOutputCha
 console.log('THIS REPO:', JSON.stringify({ ok: own.json?.ok, runner: own.json?.runner, structured: own.json?.structured, exitCode: own.json?.exitCode, explanation: own.json?.explanation }))
 check('this repository passes through its own script', own.json?.ok === true && own.json?.structured === false, own.json?.ok)
 
+// The ledger written by the runs above: same run ids, same verdicts, plus a trend.
+const ledger = await invoke('outcome_query', { source: 'test', limit: 20 })
+const records = ledger.json?.records ?? []
+const ledgerRunIds = records.map((record) => record.evidence?.runId)
+console.log('LEDGER:', JSON.stringify({ total: ledger.json?.total, skippedLines: ledger.json?.skippedLines, outcomes: records.map((r) => [r.outcome, r.evidence?.runId]) }))
+check('the ledger holds the runs from this session', records.some((r) => r.evidence?.runId === pass.json?.runId) && records.some((r) => r.evidence?.runId === fail.json?.runId), ledgerRunIds)
+
+const greenEntry = records.find((r) => r.evidence?.runId === pass.json?.runId)
+const redEntry = records.find((r) => r.evidence?.runId === fail.json?.runId)
+check('the green run is stored as success with its counts', greenEntry?.outcome === 'success' && greenEntry?.evidence?.summary?.passed === 2, greenEntry?.outcome)
+check('the red run is stored as failed with its failure', redEntry?.outcome === 'failed' && redEntry?.evidence?.failures?.[0]?.test === 'subtracts two numbers', redEntry?.outcome)
+
+const trend = await invoke('outcome_summary', { source: 'test', limit: 20 })
+console.log('TREND:', JSON.stringify({ runs: trend.json?.runs, green: trend.json?.green, red: trend.json?.red, successRate: trend.json?.successRate, lastFailure: trend.json?.lastFailure }))
+check('the trend counts the green and the red run', (trend.json?.green ?? 0) >= 1 && (trend.json?.red ?? 0) >= 1 && trend.json?.successRate !== null, trend.json?.successRate)
+
+const manual = await invoke('outcome_record', { outcome: 'partial', source: 'review', kind: 'human_review', note: 'recorded by the verification script' })
+check('a verdict from outside the tests is recorded', manual.json?.recorded === true && typeof manual.json?.record?.id === 'string', manual.json)
+
 console.log(failures === 0 ? '\nALL TEST-TOOL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`)
 process.exit(failures === 0 ? 0 : 1)

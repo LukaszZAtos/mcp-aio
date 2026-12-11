@@ -73,6 +73,8 @@ import { registerEvolutionTools } from './tools/evolution.js'
 import { registerGatewayTools } from './tools/gateway.js'
 import { registerGitTools } from './tools/git.js'
 import { registerTestTools } from './tools/test.js'
+import { registerOutcomeTools } from './tools/outcome.js'
+import { OutcomeStore } from './store/outcomes.js'
 import { registerGoalTools } from './tools/goals.js'
 import { registerOptimizationJournalTools } from './tools/optimization-journal.js'
 import { registerHandoverTools } from './tools/handovers.js'
@@ -781,7 +783,11 @@ export function buildMcpServerInstance(
   registerWebTools(server, stores.config)
   registerWorkspaceTools(server, stores.config)
   registerGitTools(server, stores.git, context)
-  registerTestTools(server, stores.config)
+  // One ledger for the process: the test tools append to it, the outcome tools
+  // read it, and both point at the same append-only file under the home.
+  const outcomeStore = new OutcomeStore(stores.config.outcomesFile)
+  registerTestTools(server, stores.config, outcomeStore)
+  registerOutcomeTools(server, outcomeStore)
   registerSqliteTools(server, stores.sqlite)
   registerBridgeTools(server, stores.bridge)
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined

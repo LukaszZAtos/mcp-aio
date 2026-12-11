@@ -15,7 +15,7 @@ Dziś to zdanie jest prawdziwe w około 60%. Reszta to ten plan.
 
 | Obszar | Co jest | Dowód |
 | --- | --- | --- |
-| Narzędzia | 302 w 35 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
+| Narzędzia | 305 w 36 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
 | Konsola | 36 widoków, SSE, REST, SQLite, pliki | `console/src/App.tsx`, `console/README.md` |
 | Pamięć | notatki, graf, RAG, skarbiec wiedzy, Memory Fusion | `memory_*`, `graph_*`, `rag_*`, `knowledge_vault_*` |
 | Skille | wersje, diff, rollback, wyszukiwanie semantyczne, import | `skill_*`, `evolution` |
@@ -251,12 +251,13 @@ Cel wersji: **escape rate ≤ 5%**; instalacja w ≤ 10 minut na Windows, macOS,
 
 Cel wersji: **koszt na zadanie −20% przy niepogorszonej jakości**; **0 niepopartych wniosków** w promowanych skillach.
 
-#### C1. Dziennik wyników (outcome ledger)
+#### C1. Dziennik wyników (outcome ledger) — **zrobione dla testów (0.1.3); Dojo i OTLP otwarte**
 
 - **Co budujemy.** Każdy run dostaje `outcome`: `success` / `partial` / `failed` / `unknown`, z **dowodem**: wynik testów, health URL, diff, zrzut, ocena człowieka. `outcome_record`, `outcome_query`, eksport OTLP do obserwowalności (Langfuse/Phoenix).
 - **Problem.** Dziś „sukces" to brak błędu w odpowiedzi narzędzia. Bez wyniku nie ma uczenia.
 - **Akceptacja.** 100% runów Dojo ma wiersz outcome; run bez dowodu jest `unknown` i widać go w raporcie jako lukę. Eksport OTLP waliduje się w Phoenix (test integracyjny na atrapie).
 - **Rozmiar.** L. **Zależności.** A1, A6.
+- **Stan (0.1.3).** Zrobione: magazyn `$AGENT_ENV_HOME/outcomes/outcomes.jsonl` (append-only, poza pamięcią procesu), wpisy z `test_run` i `test_rerun_failed` (z `previousRunId` przy rerunie), narzędzia `outcome_record` / `outcome_query` / `outcome_summary` z filtrami i trendem, odporność na ucięty wiersz (`skippedLines`) i wpis bez dowodu jako `unknown`. Odczyt idzie z dysku przy każdym zapytaniu, więc restart i drugi proces widzą tę samą historię; test 61b bootuje drugi proces na tym samym home i znajduje oba przebiegi. **Otwarte:** wpisy z runów Dojo (dziś tylko ścieżka testowa), eksport OTLP, `partial` z prawdziwym dowodem częściowym. Decyzja, której plan nie precyzował: dziennik leży w `AGENT_ENV_HOME`, nie w katalogu projektu, bo domyślny home (`.agent-env/`) i tak jest w workspace, a plik stanu nie brudzi repozytorium użytkownika; ścieżkę zmienia `AGENT_ENV_OUTCOMES_FILE`.
 
 #### C2. Refleksje z ugruntowaniem
 

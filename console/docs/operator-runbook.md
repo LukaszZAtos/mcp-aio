@@ -236,7 +236,71 @@ fałszem, a werdykt to kod wyjścia — narzędzie nie wymyśla liczb, których 
 nie wypisuje. Tak działa ten projekt: `test_detect` na `console/` zwraca
 `script`, a `test_run` kończy się `ok: true` po `ALL 60 … PASSED`.
 
-## 5. Znane ograniczenie audytu
+## 5. Dziennik wyników (outcome ledger)
+
+Każdy przebieg `test_run` i `test_rerun_failed` dopisuje jedną linię do
+`$AGENT_ENV_HOME/outcomes/outcomes.jsonl` (domyślnie `.agent-env/outcomes/`).
+Plik jest append-only: nowy wiersz nie przepisuje historii, więc `tail`, `jq`
+i kopia pliku działają bez tego serwera.
+
+Rekord:
+
+```json
+{
+  "version": 1,
+  "id": "out_1b2c3d4e5f607182",
+  "at": "2026-12-11T20:15:04.812Z",
+  "source": "test",
+  "kind": "test_run",
+  "outcome": "failed",
+  "evidence": {
+    "runId": "trun_8f14e45fceea167a5a36",
+    "runner": "node",
+    "project": "tests/fixtures/test-runner/node-fail",
+    "cwd": "/workspace/console/tests/fixtures/test-runner/node-fail",
+    "command": "node --test --test-reporter=tap",
+    "exitCode": 1,
+    "timedOut": false,
+    "durationMs": 187,
+    "structured": true,
+    "summary": { "total": 2, "passed": 1, "failed": 1, "skipped": 0 },
+    "failures": [
+      {
+        "test": "subtracts two numbers",
+        "file": "/repo/console/tests/fixtures/test-runner/node-fail/test/math.test.mjs",
+        "line": 10,
+        "message": "testCodeFailure: subtract(5, 2) must be 3"
+      }
+    ]
+  }
+}
+```
+
+Trzy narzędzia czytają i piszą dziennik:
+
+| Narzędzie | Co robi |
+| --- | --- |
+| `outcome_record` | Dopisuje wynik spoza testów (przegląd człowieka, deploy, health check) z własnym dowodem w polu `evidence`. |
+| `outcome_query` | Filtruje po `source`, `kind`, `outcome`, `project`, `runId`, `since`, `until`; zwraca rekordy i trend dopasowanego okna. `skippedLines` mówi, ile wierszy było nieczytelnych. |
+| `outcome_summary` | Sam trend: przebiegi, zielone, czerwone, niepewne, odsetek sukcesu, aktualna seria, ostatnia porażka, mediana czasu, rozbicie na projekt i źródło. |
+
+Przykład sprawdzenia po restarcie procesu:
+
+```sh
+curl -s -X POST http://127.0.0.1:3000/mcp \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"outcome_summary","arguments":{"source":"test","limit":20}}}'
+```
+
+Dwie zasady, które wynikają z kodu:
+
+1. **Błąd dziennika nie zafałszowuje testów.** Gdy zapis się nie uda, odpowiedź
+   `test_run` ma `outcomeRecorded: false` i `outcomeRecordError`, a `ok`,
+   `summary` i `failures` zostają takie, jakie dał runner.
+2. **Uszkodzony wiersz nie ukrywa historii.** Ucięta linia albo obcy tekst jest
+   pomijany i policzony w `skippedLines`; reszta rekordów i trend liczą się dalej.
+
+## 6. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje
