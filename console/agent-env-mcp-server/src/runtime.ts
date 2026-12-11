@@ -72,6 +72,7 @@ import { registerEnvTools, TOOL_GROUPS } from './tools/env.js'
 import { registerEvolutionTools } from './tools/evolution.js'
 import { registerGatewayTools } from './tools/gateway.js'
 import { registerGitTools } from './tools/git.js'
+import { registerTestTools } from './tools/test.js'
 import { registerGoalTools } from './tools/goals.js'
 import { registerOptimizationJournalTools } from './tools/optimization-journal.js'
 import { registerHandoverTools } from './tools/handovers.js'
@@ -780,6 +781,7 @@ export function buildMcpServerInstance(
   registerWebTools(server, stores.config)
   registerWorkspaceTools(server, stores.config)
   registerGitTools(server, stores.git, context)
+  registerTestTools(server, stores.config)
   registerSqliteTools(server, stores.sqlite)
   registerBridgeTools(server, stores.bridge)
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined

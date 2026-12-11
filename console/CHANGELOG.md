@@ -3,6 +3,43 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.2 - 2026-12-11
+
+### Added
+
+- **Grupa narzędzi `test` (298 → 302 narzędzi, 34 → 35 grup).** Cztery narzędzia
+  dają agentowi wynik testów projektu w formie, na której mogą stanąć kolejne
+  punkty planu (PR, deploy, dziennik wyników):
+  - `test_detect` — który runner rządzi katalogiem i na jakiej podstawie:
+    `vitest`, `jest`, `node --test` albo własny skrypt z `package.json`, `pytest`
+    z `pyproject.toml`/`pytest.ini`/`test_*.py`, `go` z `go.mod`, `cargo`
+    z `Cargo.toml`. Zwraca komendę, dowody i listę odrzuconych runnerów z powodem.
+  - `test_run` — uruchamia runner bez powłoki, z limitem czasu (SIGTERM, po 3 s
+    SIGKILL) i środowiskiem oczyszczonym z sekretów. Zwraca `summary`
+    (`total`, `passed`, `failed`, `skipped`), `failures[]` z plikiem, linią i
+    komunikatem, `exitCode`, `durationMs`, przycięty ogon wyjścia i `explanation`.
+    Raport czytany jest z pliku, który runner sam pisze (`--reporter=json`,
+    `--junitxml`, `go test -json`), nie ze zgadywania logu.
+  - `test_failures` — ostatni wynik z dysku (`$AGENT_ENV_HOME/test-runs/last.json`),
+    więc działa po restarcie i po innym procesie.
+  - `test_rerun_failed` — filtr z nazw porażek w składni runnera; odmawia
+    z powodem, gdy runner nie umie wyrazić filtra.
+- Własny skrypt testowy projektu jest obsługiwany jako runner `script`: wtedy
+  `summary` jest `null`, `structured` fałszem, a werdykt to kod wyjścia. Dzięki
+  temu `test_run` na `console/` daje `ok: true` po `ALL 60 … PASSED`, zamiast
+  zgadywać liczby z tekstu.
+- `console/tests/fixtures/test-runner/`: trzy prawdziwe projekty (zielony,
+  czerwony, wolny) uruchamiane przez `node --test`; `console/tests/fixtures/test-output/`:
+  przechwycone raporty vitest, pytest, `go test -json` i cargo/libtest dla parserów.
+
+### Changed
+
+- Profil `coding` wymienia `test` i nie zawiera już `tasks`, żeby nadal mieścić
+  się w limicie 40 narzędzi Cursor (39). Plan zadań jest w profilu
+  `orchestrator` i w `full`.
+- `console/README.md` podaje realne liczby (302 narzędzia, 35 grup, 60 suit)
+  zamiast nieaktualnych „140+ / 30".
+
 ## 0.1.1 - 2026-12-11
 
 ### Fixed

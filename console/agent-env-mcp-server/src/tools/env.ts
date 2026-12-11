@@ -33,6 +33,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'web', tools: ['web_fetch'] },
   { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
   { group: 'git', tools: ['git_status', 'git_diff', 'git_log', 'git_branch', 'git_commit'] },
+  { group: 'test', tools: ['test_detect', 'test_run', 'test_failures', 'test_rerun_failed'] },
   { group: 'sqlite', tools: ['db_list', 'db_schema', 'db_query', 'db_execute'] },
   { group: 'mcp_bridge', tools: ['mcp_bridge_list', 'mcp_bridge_add', 'mcp_bridge_sync', 'mcp_bridge_call', 'mcp_bridge_toggle', 'mcp_bridge_repin', 'mcp_bridge_remove'] },
   { group: 'inference', tools: ['ai_provider_list', 'ai_provider_models', 'ai_provider_test', 'ai_complete'] },
@@ -300,9 +301,9 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   {
     id: 'coding',
     name: 'Kodowanie i Sandbox (Cursor ≤40)',
-    description: 'Pliki, Git, Sandbox, pamięć, skille, zadania i artefakty — zoptymalizowany pod limit 40 narzędzi w Cursor i Claude Code.',
+    description: 'Pliki, Git, testy, Sandbox, pamięć, skille i artefakty — zoptymalizowany pod limit 40 narzędzi w Cursor i Claude Code. Plan zadań jest w profilu orchestration.',
     recommendedFor: 'Cursor, Claude Code, Windsurf, VS Code',
-    groups: ['environment', 'files', 'memory', 'skills', 'git', 'sandbox', 'tasks', 'artifacts'],
+    groups: ['environment', 'files', 'memory', 'skills', 'git', 'test', 'sandbox', 'artifacts'],
   },
   {
     id: 'orchestrator',

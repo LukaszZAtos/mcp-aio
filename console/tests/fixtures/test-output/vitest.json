@@ -1,0 +1,63 @@
+{
+  "numTotalTestSuites": 2,
+  "numPassedTestSuites": 1,
+  "numFailedTestSuites": 1,
+  "numTotalTests": 4,
+  "numPassedTests": 3,
+  "numFailedTests": 1,
+  "numPendingTests": 0,
+  "numTodoTests": 0,
+  "startTime": 1765488000000,
+  "success": false,
+  "testResults": [
+    {
+      "name": "/repo/tests/math.test.ts",
+      "status": "passed",
+      "message": "",
+      "assertionResults": [
+        {
+          "ancestorTitles": ["math"],
+          "fullName": "math adds two numbers",
+          "title": "adds two numbers",
+          "status": "passed",
+          "duration": 3,
+          "failureMessages": []
+        },
+        {
+          "ancestorTitles": ["math"],
+          "fullName": "math doubles a number",
+          "title": "doubles a number",
+          "status": "passed",
+          "duration": 1,
+          "failureMessages": []
+        }
+      ]
+    },
+    {
+      "name": "/repo/tests/format.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "ancestorTitles": ["format"],
+          "fullName": "format pads a short id",
+          "title": "pads a short id",
+          "status": "passed",
+          "duration": 2,
+          "failureMessages": []
+        },
+        {
+          "ancestorTitles": ["format"],
+          "fullName": "format keeps a long id",
+          "title": "keeps a long id",
+          "status": "failed",
+          "duration": 4,
+          "location": { "line": 18, "column": 3 },
+          "failureMessages": [
+            "AssertionError: expected 'abcd' to be 'abcdef' // Object.is equality\n    at /repo/tests/format.test.ts:18:3"
+          ]
+        }
+      ]
+    }
+  ]
+}

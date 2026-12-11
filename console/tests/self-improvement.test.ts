@@ -21,6 +21,8 @@ import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
 import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { evaluateRunAgainstSuite } from '../src/server/ai-engine.js'
+import { parseCargoLibtest, parseGoTestJson, parseJestLike, parsePytestJunit } from '../agent-env-mcp-server/src/test/parsers.js'
+import { buildFailureFilter } from '../agent-env-mcp-server/src/test/runner.js'
 
 function testConfig(homeDir: string): Config {
   return {
@@ -55,6 +57,7 @@ function testConfig(homeDir: string): Config {
     inferenceProvidersFile: join(homeDir, 'inference-providers.json'),
     inferenceTimeoutMs: 30_000,
     ragIndexFile: join(homeDir, 'rag-index.json'),
+    testRunsDir: join(homeDir, 'test-runs'),
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
     orchestratorFile: join(homeDir, 'orchestrator.json'),
@@ -11501,10 +11504,222 @@ async function runTests(): Promise<void> {
       }
     }
 
-    process.stdout.write('ALL 59 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    await runTestRunnerToolsSuite(tempRoot)
+
+    process.stdout.write('ALL 60 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
+}
+
+async function runTestRunnerToolsSuite(tempRoot: string): Promise<void> {
+// 60. Test runner tools: real projects in fixtures, detection, a passing and
+// a failing run, a rerun of only the failures, a timeout, and one parser per
+// runner family read from a captured report.
+{
+  const runnerHome = join(tempRoot, 'test-tools-env')
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(testConfig(runnerHome), { disableScheduler: true })
+  const srv = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolveListening, rejectListening) => {
+    srv.once('listening', resolveListening)
+    srv.once('error', rejectListening)
+  })
+  try {
+    const addr = srv.address()
+    assert.ok(addr && typeof addr === 'object')
+    const base = `http://127.0.0.1:${addr.port}`
+
+    const claimRes = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'test-runner-pass-1' }),
+    })
+    assert.equal(claimRes.status, 201)
+    const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+    const adminHeaders = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+    const invoke = async (
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; output: string; json: Record<string, unknown> | null }> => {
+      const res = await fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers: adminHeaders,
+        body: JSON.stringify({ tool, args }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      let json: Record<string, unknown> | null = null
+      try {
+        json = JSON.parse(body.output) as Record<string, unknown>
+      } catch {
+        json = null
+      }
+      return { ...body, json }
+    }
+
+    interface TestRunJson {
+      ok: boolean
+      runId: string
+      runner: string
+      exitCode: number | null
+      timedOut: boolean
+      explanation: string
+      summary: { total: number; passed: number; failed: number; skipped: number } | null
+      failures: Array<{ test: string; file?: string; line?: number; message: string; suite?: string }>
+      structured: boolean
+      reportSource: string
+    }
+
+    // 60a. Detection names the runner and the command it would run.
+    const detected = await invoke('test_detect', { cwd: 'tests/fixtures/test-runner/node-pass' })
+    assert.equal(detected.isError, false)
+    assert.equal(detected.json?.runner, 'node')
+    assert.equal(detected.json?.projectFile, 'package.json')
+    assert.ok(Array.isArray(detected.json?.command))
+    assert.equal((detected.json?.command as string[])[0], 'node')
+    assert.ok((detected.json?.evidence as string[]).some((line) => line.includes('node --test')))
+
+    // 60b. A real passing project.
+    const passRun = await invoke('test_run', { cwd: 'tests/fixtures/test-runner/node-pass' })
+    assert.equal(passRun.isError, false)
+    const pass = passRun.json as unknown as TestRunJson
+    assert.equal(pass.ok, true)
+    assert.equal(pass.runner, 'node')
+    assert.equal(pass.exitCode, 0)
+    assert.equal(pass.structured, true)
+    assert.equal(pass.summary?.passed, 2)
+    assert.equal(pass.summary?.failed, 0)
+    assert.equal(pass.failures.length, 0)
+    assert.equal(pass.reportSource, 'stdout')
+
+    // 60c. A real failing project: one failure, with its place and message.
+    const failRun = await invoke('test_run', { cwd: 'tests/fixtures/test-runner/node-fail' })
+    assert.equal(failRun.isError, false)
+    const failed = failRun.json as unknown as TestRunJson
+    assert.equal(failed.ok, false)
+    assert.equal(failed.exitCode, 1)
+    assert.equal(failed.summary?.passed, 1)
+    assert.equal(failed.summary?.failed, 1)
+    assert.equal(failed.failures.length, 1)
+    assert.equal(failed.failures[0]?.test, 'subtracts two numbers')
+    assert.ok(failed.failures[0]?.file?.endsWith('math.test.mjs'))
+    assert.ok(failed.failures[0]?.message.includes('must be 3'))
+    assert.ok(failed.explanation.includes('1 failed'))
+
+    // 60d. The failure list is read from disk, not from the last reply.
+    const listed = await invoke('test_failures', {})
+    assert.equal(listed.isError, false)
+    assert.equal(listed.json?.runId, failed.runId)
+    assert.equal(listed.json?.failureCount, 1)
+    assert.equal((listed.json?.failures as Array<{ test: string }>)[0]?.test, 'subtracts two numbers')
+    const wrongRun = await invoke('test_failures', { runId: 'trun_does_not_exist' })
+    assert.equal(wrongRun.isError, true)
+    assert.ok(wrongRun.output.includes(failed.runId))
+
+    // 60e. A rerun narrows the suite to the failing name and still reports.
+    const rerun = await invoke('test_rerun_failed', { timeoutMs: 60_000 })
+    assert.equal(rerun.isError, false)
+    const rerunJson = rerun.json as unknown as TestRunJson & { rerunOf: string[]; filterApplied: boolean }
+    assert.equal(rerunJson.filterApplied, true)
+    assert.deepEqual(rerunJson.rerunOf, ['subtracts two numbers'])
+    assert.equal(rerunJson.ok, false)
+    assert.equal(rerunJson.summary?.total, 1)
+    assert.equal(rerunJson.summary?.failed, 1)
+
+    // 60f. A timeout kills the runner and says so instead of reporting a pass.
+    const slow = await invoke('test_run', { cwd: 'tests/fixtures/test-runner/node-slow', timeoutMs: 1_000 })
+    assert.equal(slow.isError, false)
+    const slowJson = slow.json as unknown as TestRunJson
+    assert.equal(slowJson.timedOut, true)
+    assert.equal(slowJson.ok, false)
+    assert.ok(slowJson.explanation.includes('Timed out'))
+
+    // 60g. A directory with no runner fails with the list of what was checked.
+    const noRunner = await invoke('test_detect', { cwd: 'tests/fixtures/test-output' })
+    assert.equal(noRunner.isError, false)
+    assert.equal(noRunner.json?.runner, null)
+    assert.ok(String(noRunner.json?.reason ?? '').includes('No supported test runner found'))
+    const noRunnerRun = await invoke('test_run', { cwd: 'tests/fixtures/test-output' })
+    assert.equal(noRunnerRun.isError, true)
+    assert.ok(noRunnerRun.output.includes('package.json (vitest, jest, node --test, test script)'))
+
+    // 60g2. This repository's own console runs its tests through a script, so the
+    // detection names that script instead of guessing a framework.
+    const ownRepo = await invoke('test_detect', { cwd: '.' })
+    assert.equal(ownRepo.isError, false)
+    assert.equal(ownRepo.json?.runner, 'script')
+    assert.ok((ownRepo.json?.evidence as string[]).some((line) => line.includes('tsx tests/self-improvement.test.ts')))
+
+    // 60h. A path outside the workspace is refused before anything runs.
+    const escape = await invoke('test_run', { cwd: '../../etc' })
+    assert.equal(escape.isError, true)
+
+    // 60i. One parser per runner family, from a captured report.
+    const vitestReport = parseJestLike(
+      await readFile('tests/fixtures/test-output/vitest.json', 'utf8'),
+      'vitest-json',
+    )
+    assert.equal(vitestReport.summary?.total, 4)
+    assert.equal(vitestReport.summary?.passed, 3)
+    assert.equal(vitestReport.summary?.failed, 1)
+    assert.equal(vitestReport.failures[0]?.suite, 'format')
+    assert.equal(vitestReport.failures[0]?.line, 18)
+    assert.ok(vitestReport.failures[0]?.file?.endsWith('format.test.ts'))
+
+    const pytestReport = parsePytestJunit(await readFile('tests/fixtures/test-output/pytest-junit.xml', 'utf8'))
+    assert.equal(pytestReport.summary?.total, 3)
+    assert.equal(pytestReport.summary?.failed, 1)
+    assert.equal(pytestReport.summary?.skipped, 1)
+    assert.equal(pytestReport.failures[0]?.test, 'test_subtracts')
+    assert.equal(pytestReport.failures[0]?.file, 'tests/test_math.py')
+    assert.equal(pytestReport.failures[0]?.line, 8)
+    assert.ok(pytestReport.failures[0]?.message.includes('assert 2 == 3'))
+
+    const goReport = parseGoTestJson(await readFile('tests/fixtures/test-output/go-test.json', 'utf8'))
+    assert.equal(goReport.summary?.total, 2)
+    assert.equal(goReport.summary?.passed, 1)
+    assert.equal(goReport.summary?.failed, 1)
+    assert.equal(goReport.failures[0]?.test, 'TestSubtract')
+    assert.equal(goReport.failures[0]?.file, 'math_test.go')
+    assert.equal(goReport.failures[0]?.line, 14)
+
+    const cargoReport = parseCargoLibtest(await readFile('tests/fixtures/test-output/cargo-libtest.txt', 'utf8'))
+    assert.equal(cargoReport.summary?.total, 3)
+    assert.equal(cargoReport.summary?.passed, 1)
+    assert.equal(cargoReport.summary?.failed, 1)
+    assert.equal(cargoReport.summary?.skipped, 1)
+    assert.equal(cargoReport.failures[0]?.test, 'subtracts')
+    assert.equal(cargoReport.failures[0]?.suite, 'add')
+    assert.ok(cargoReport.failures[0]?.message.includes('left: 2'))
+
+    // 60j. Failure names become escaped patterns, and a runner that cannot
+    // express several names says so instead of running the whole suite.
+    assert.equal(buildFailureFilter('node', ['a.b (c)']).filter, 'a\\.b \\(c\\)')
+    assert.equal(buildFailureFilter('cargo', ['a::b', 'a::c']).applied, false)
+    assert.equal(buildFailureFilter('pytest', ['test_x', 'test_y']).filter, 'test_x or test_y')
+
+    // 60k. The group is exposed through MCP itself, in the coding profile.
+    const listRes = await fetch(`${base}/mcp?profile=coding`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${sessionToken}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 60, method: 'tools/list', params: {} }),
+    })
+    assert.equal(listRes.status, 200)
+    const listText = await listRes.text()
+    assert.ok(listText.includes('test_run'))
+    assert.ok(listText.includes('test_rerun_failed'))
+  } finally {
+    await stopBackground()
+    srv.closeAllConnections?.()
+    await new Promise<void>((resolveClose) => srv.close(() => resolveClose()))
+  }
+}
 }
 
 async function runFleetAndFlowchartSuites(

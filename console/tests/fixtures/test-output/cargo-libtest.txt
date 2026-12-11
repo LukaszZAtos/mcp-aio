@@ -1,0 +1,25 @@
+   Compiling m v0.1.0 (/repo)
+    Finished test [unoptimized + debuginfo] target(s) in 0.42s
+     Running unittests src/lib.rs (target/debug/deps/m-0f8f0f0f0f0f0f0f)
+
+running 3 tests
+test add::adds ... ok
+test add::subtracts ... FAILED
+test add::ignored_path ... ignored
+
+failures:
+
+---- add::subtracts stdout ----
+thread 'add::subtracts' panicked at src/lib.rs:14:5:
+assertion `left == right` failed
+  left: 2
+ right: 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    add::subtracts
+
+test result: FAILED. 1 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--lib`

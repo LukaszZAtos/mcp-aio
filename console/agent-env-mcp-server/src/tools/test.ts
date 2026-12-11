@@ -1,0 +1,226 @@
+import { promises as fs } from 'node:fs'
+import { relative } from 'node:path'
+
+import type { McpServer } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+import type { Config } from '../config.js'
+import { resolveInside } from '../lib/fsx.js'
+import { describeError, fail, okJson } from '../lib/result.js'
+import {
+  buildFailureFilter,
+  detectTestRunner,
+  MAX_TEST_TIMEOUT_MS,
+  MIN_TEST_TIMEOUT_MS,
+  readLastRun,
+  runTests,
+  saveLastRun,
+} from '../test/runner.js'
+
+async function requireDirectory(root: string, relative: string): Promise<string> {
+  const resolved = resolveInside(root, relative)
+  let stat
+  try {
+    stat = await fs.stat(resolved)
+  } catch {
+    throw new Error(`Directory "${relative}" does not exist inside the workspace.`)
+  }
+  if (!stat.isDirectory()) {
+    throw new Error(`"${relative}" is a file, not a directory. Name the project folder that holds the test runner.`)
+  }
+  return resolved
+}
+
+export function registerTestTools(server: McpServer, config: Config): void {
+  const runsDir = config.testRunsDir
+
+  server.registerTool(
+    'test_detect',
+    {
+      title: 'Detect the test runner of a project',
+      description:
+        'Report which test runner owns a workspace directory and the evidence for that answer: vitest, jest or node --test from package.json (scripts, dependencies, config files, lockfile), the project\'s own test script when no known runner matches, pytest from pyproject/pytest.ini/tests, go from go.mod, cargo from Cargo.toml. Returns the command that would run, plus every runner considered and why it was refused. Writes nothing.',
+      inputSchema: z.object({
+        cwd: z
+          .string()
+          .max(400)
+          .default('.')
+          .describe('Project directory to inspect, relative to the workspace root'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const cwd = await requireDirectory(config.workspaceDir, args.cwd)
+        const detection = await detectTestRunner(cwd)
+        return okJson({
+          ok: detection.runner !== null,
+          cwd,
+          runner: detection.runner,
+          projectFile: detection.projectFile ?? null,
+          packageManager: detection.packageManager ?? null,
+          command: detection.command,
+          displayCommand: detection.displayCommand,
+          evidence: detection.evidence,
+          rejected: detection.rejected,
+          reason: detection.reason ?? null,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'test_run',
+    {
+      title: 'Run a project test suite and return a structured report',
+      description:
+        'Detect the project runner and run it without a shell, with a timeout. Returns machine-readable counts (total, passed, failed, skipped), one entry per failure with file, line and message, the exit code, the duration and a capped output tail. `summary` is null when the project runs its own script that has no report format; then `structured` is false and the exit code is the verdict. `ok` is true only when the runner exited 0 and the report shows no failure. This executes the project code, so it is not read-only.',
+      inputSchema: z.object({
+        cwd: z.string().max(400).default('.').describe('Project directory relative to the workspace root'),
+        runner: z
+          .enum(['vitest', 'jest', 'node', 'pytest', 'go', 'cargo', 'script'])
+          .optional()
+          .describe('Force a runner instead of detecting one'),
+        filter: z
+          .string()
+          .max(400)
+          .optional()
+          .describe('Runner-native name filter: a regex for vitest/jest/node/go, a -k expression for pytest, a substring for cargo'),
+        timeoutMs: z
+          .number()
+          .int()
+          .min(MIN_TEST_TIMEOUT_MS)
+          .max(MAX_TEST_TIMEOUT_MS)
+          .default(180_000)
+          .describe('Kill the runner after this many milliseconds (SIGTERM, then SIGKILL after 3 s)'),
+        maxOutputChars: z.number().int().min(500).max(200_000).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const cwd = await requireDirectory(config.workspaceDir, args.cwd)
+        const outcome = await runTests({
+          cwd,
+          ...(args.runner ? { runner: args.runner } : {}),
+          ...(args.filter ? { filter: args.filter } : {}),
+          timeoutMs: args.timeoutMs,
+          maxOutputChars: args.maxOutputChars ?? config.maxOutputChars,
+        })
+        const storedAt = await saveLastRun(runsDir, outcome)
+        return okJson({ ...outcome, storedAt, failureCount: outcome.failures.length, structured: outcome.summary !== null })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'test_failures',
+    {
+      title: 'Read the failures of the last test run',
+      description:
+        'Return the failures the last `test_run` recorded for this environment: test name, suite, file, line and message, with the counts and the run id. Read from disk, so it still answers after a restart. Fails when nothing has run yet.',
+      inputSchema: z.object({
+        runId: z.string().max(80).optional().describe('Require the stored run to have this id'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const stored = await readLastRun(runsDir)
+        if (!stored) {
+          return fail('No test run has been recorded yet. Call test_run first.')
+        }
+        if (args.runId && args.runId !== stored.runId) {
+          return fail(`The last recorded run is ${stored.runId}, not ${args.runId}. Call test_run again to record a new one.`)
+        }
+        return okJson({
+          runId: stored.runId,
+          at: stored.at,
+          cwd: stored.cwd,
+          runner: stored.runner,
+          ok: stored.ok,
+          timedOut: stored.timedOut,
+          exitCode: stored.exitCode,
+          summary: stored.summary,
+          failures: stored.failures,
+          failureCount: stored.failures.length,
+          outputTail: stored.outputTail,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'test_rerun_failed',
+    {
+      title: 'Re-run only the tests that failed last time',
+      description:
+        'Read the last recorded run, build a runner-native filter from the failed test names and run only those. Returns the same structured report as `test_run`. Refuses with a stated reason when the runner cannot express the filter (a project test script, more than one cargo failure, or a filter above 400 characters) or when the last run had no failures.',
+      inputSchema: z.object({
+        runId: z.string().max(80).optional().describe('Require the stored run to have this id'),
+        cwd: z.string().max(400).optional().describe('Override the directory recorded in the last run'),
+        timeoutMs: z
+          .number()
+          .int()
+          .min(MIN_TEST_TIMEOUT_MS)
+          .max(MAX_TEST_TIMEOUT_MS)
+          .default(180_000),
+        maxOutputChars: z.number().int().min(500).max(200_000).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const stored = await readLastRun(runsDir)
+        if (!stored) {
+          return fail('No test run has been recorded yet. Call test_run first.')
+        }
+        if (args.runId && args.runId !== stored.runId) {
+          return fail(`The last recorded run is ${stored.runId}, not ${args.runId}.`)
+        }
+        if (stored.ok) {
+          return okJson({
+            ok: true,
+            skipped: true,
+            reason: 'the last recorded run passed, so there is nothing to re-run',
+            runId: stored.runId,
+            previousRunId: stored.runId,
+          })
+        }
+        const plan = buildFailureFilter(stored.runner, stored.failures.map((f) => f.test))
+        if (!plan.applied || !plan.filter) {
+          return fail(`Cannot re-run only the failures: ${plan.reason ?? 'no filter could be built'}.`)
+        }
+        const cwd = await requireDirectory(
+          config.workspaceDir,
+          args.cwd ?? relative(config.workspaceDir, stored.cwd),
+        )
+        const outcome = await runTests({
+          cwd,
+          runner: stored.runner,
+          filter: plan.filter,
+          timeoutMs: args.timeoutMs,
+          maxOutputChars: args.maxOutputChars ?? config.maxOutputChars,
+        })
+        const storedAt = await saveLastRun(runsDir, outcome)
+        return okJson({
+          ...outcome,
+          previousRunId: stored.runId,
+          rerunOf: plan.names,
+          filterApplied: true,
+          storedAt,
+          failureCount: outcome.failures.length,
+          structured: outcome.summary !== null,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+}

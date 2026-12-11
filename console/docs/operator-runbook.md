@@ -197,7 +197,46 @@ await client.callTool({ name: 'skill_list', arguments: {} })
 7. Poprawiaj w motywie `console/src/index.css`, nie w pojedynczych widokach; etykiety D3 dostają `fill: var(--ph)` i czarną obwódkę.
 8. Zmierz ponownie te same widoki i podaj minimum na widok.
 
-## 4. Znane ograniczenie audytu
+## 4. Uruchamianie testów projektu przez MCP
+
+Cztery narzędzia z grupy `test` dają operatorowi i agentowi ten sam wynik:
+liczby, listę porażek z miejscem i komunikat, kod wyjścia i limit czasu.
+
+| Narzędzie | Co robi |
+| --- | --- |
+| `test_detect` | Mówi, który runner rządzi katalogiem, i podaje dowód: skrypt z `package.json`, zależność, plik konfiguracji, `go.mod`, `Cargo.toml`, `pytest.ini`. Wypisuje też odrzucone runnery z powodem. Nic nie zapisuje. |
+| `test_run` | Uruchamia runner bez powłoki, z limitem czasu (domyślnie 180 s, maks. 900 s). Zwraca `summary` (`total`, `passed`, `failed`, `skipped`), `failures[]` (`test`, `suite`, `file`, `line`, `message`), `exitCode`, `durationMs` i przycięty ogon wyjścia. Zapisuje ostatni wynik w `$AGENT_ENV_HOME/test-runs/last.json`. |
+| `test_failures` | Czyta ostatni zapisany wynik z dysku, więc odpowiada też po restarcie. Zły `runId` kończy się błędem, który nazywa prawdziwy `runId`. |
+| `test_rerun_failed` | Buduje filtr z nazw porażek (`-t`, `--test-name-pattern`, `-run`, `-k`, substring dla cargo) i uruchamia tylko je. Odmawia z podanym powodem, gdy runner nie umie wyrazić filtra. |
+
+Przykład wyniku `test_run` na projekcie z jednym czerwonym testem:
+
+```json
+{
+  "ok": false,
+  "runner": "node",
+  "exitCode": 1,
+  "summary": { "total": 2, "passed": 1, "failed": 1, "skipped": 0 },
+  "failures": [
+    {
+      "test": "subtracts two numbers",
+      "file": "/repo/tests/fixtures/test-runner/node-fail/test/math.test.mjs",
+      "line": 10,
+      "message": "testCodeFailure: subtract(5, 2) must be 3\n\n4 !== 3"
+    }
+  ],
+  "structured": true,
+  "explanation": "1 passed, 1 failed, 0 skipped of 2. Failed: subtracts two numbers."
+}
+```
+
+Kiedy projekt uruchamia testy własnym skryptem (`npm test` → `tsx tests/...`),
+wykrywanie zwraca runner `script`. Wtedy `summary` jest `null`, `structured`
+fałszem, a werdykt to kod wyjścia — narzędzie nie wymyśla liczb, których skrypt
+nie wypisuje. Tak działa ten projekt: `test_detect` na `console/` zwraca
+`script`, a `test_run` kończy się `ok: true` po `ALL 60 … PASSED`.
+
+## 5. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

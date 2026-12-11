@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="pytest" errors="0" failures="1" skipped="1" tests="3" time="0.084" timestamp="2026-12-11T10:00:00" hostname="runner">
+    <testcase classname="tests.test_math" name="test_adds" time="0.001" file="tests/test_math.py" line="4" />
+    <testcase classname="tests.test_math" name="test_subtracts" time="0.002" file="tests/test_math.py" line="8">
+      <failure message="assert 2 == 3">def test_subtracts():
+&gt;       assert subtract(5, 2) == 3
+E       assert 2 == 3
+E        +  where 2 = subtract(5, 2)
+
+tests/test_math.py:10: AssertionError</failure>
+    </testcase>
+    <testcase classname="tests.test_math" name="test_slow_path" time="0.000" file="tests/test_math.py" line="14">
+      <skipped message="not on this platform" type="pytest.skip" />
+    </testcase>
+  </testsuite>
+</testsuites>

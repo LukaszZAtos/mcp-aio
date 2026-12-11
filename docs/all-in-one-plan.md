@@ -15,7 +15,7 @@ Dziś to zdanie jest prawdziwe w około 60%. Reszta to ten plan.
 
 | Obszar | Co jest | Dowód |
 | --- | --- | --- |
-| Narzędzia | 298 w 34 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
+| Narzędzia | 302 w 35 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
 | Konsola | 36 widoków, SSE, REST, SQLite, pliki | `console/src/App.tsx`, `console/README.md` |
 | Pamięć | notatki, graf, RAG, skarbiec wiedzy, Memory Fusion | `memory_*`, `graph_*`, `rag_*`, `knowledge_vault_*` |
 | Skille | wersje, diff, rollback, wyszukiwanie semantyczne, import | `skill_*`, `evolution` |
@@ -25,9 +25,9 @@ Dziś to zdanie jest prawdziwe w około 60%. Reszta to ten plan.
 | Wykonanie | pliki, git (odczyt + commit), sandbox, procesy, SQLite, workflow, automatyzacje | `fs_*`, `git_*`, `sandbox_*`, `process_*`, `db_*`, `workflow_*`, `cron_*` |
 | Świat | `web_fetch`, `http_request`, przeglądarka CDP (9 narzędzi), mostek MCP, flota | `web_*`, `http_request`, `browser_*`, `mcp_bridge_*`, `mcp_fleet_*` |
 | Dostawa | Docker (`app_*`), Cloudflare Pages + DNS, npm (pakiet gotowy), tarball | `app_*`, `pages_*`, `dns_*`, `agent-env-mcp-server/docs/releasing.md` |
-| Jakość | 555 testów E2E pakietu, 59 suit konsoli, `verify:docs`, `verify:hosting` | `npm test`, `npm run verify:docs` |
+| Jakość | 555 testów E2E pakietu, 60 suit konsoli, `verify:docs`, `verify:hosting` | `npm test`, `npm run verify:docs` |
 
-Liczby są przepisane z kodu, nie z pamięci. Punkt M6 (1.0) wymaga, żeby od tej chwili generował je skrypt, bo już raz doszło do rozjazdu: `console/README.md` mówi „140+ narzędzi w 30 grupach", gdy rejestr ma 298 w 34.
+Liczby są przepisane z kodu, nie z pamięci. `console/README.md` podawał „140+ narzędzi w 30 grupach", gdy rejestr miał 298 w 34; A1 poprawił ten dokument ręcznie i dopisał grupę `test`, ale ręczna poprawka to nie mechanizm. Punkt A7 (`docs_check`) i D7 (kontrakt dokumentacji) mają od tej chwili wyliczać te liczby ze źródła, bo inaczej rozjazd wróci przy następnej grupie.
 
 ---
 
@@ -102,12 +102,12 @@ Legenda: **W** = trzeba wyjść z MCP i użyć innego narzędzia; **O** = da si�
 
 Cel wersji: **escape rate ≤ 10%** na zestawie 30 zadań benchmarkowych (3.7).
 
-#### A1. `test_*`: strukturalne wyniki testów
+#### A1. `test_*`: strukturalne wyniki testów — **zrobione (0.1.2)**
 
 - **Co budujemy.** Grupa `test`: `test_detect` (wykrywa runner i komendę z `package.json`/`pyproject.toml`/`go.mod`/`Cargo.toml`), `test_run` (argv, `shell: false`, timeout, `filter`, `coverage`), `test_failures` (lista `{file, line, test, message, stack}`), `test_rerun_failed`. Parsery dla vitest/jest (`--json`), pytest (`--json-report`), `go test -json`, `cargo test --message-format json`.
 - **Problem.** Dziś agent czyta stdout i sam zgaduje, co padło; to zjada kontekst i myli się przy 200 testach.
-- **Akceptacja.** Na tym repozytorium `test_run` w `console/` zwraca `passed: 59, failed: 0` i `test_failures` zwraca `[]`; po celowym zepsuciu jednego testu zwraca dokładnie jedną porażkę z plikiem i linią. Na `agent-env-mcp-server/` zwraca `555 passed`. Wynik zajmuje < 2 000 tokenów dla 59 suit.
-- **Rozmiar.** M. **Zależności.** brak (używa sandboxa).
+- **Akceptacja.** Zmierzona i zapisana w suicie 60: projekt z fixtures daje `summary {total: 2, passed: 2, failed: 0}`; projekt z jednym czerwonym testem daje `failed: 1` z plikiem, linią i komunikatem, a `test_failures` zwraca ten sam `runId` z dysku; `test_rerun_failed` uruchamia tylko tę jedną nazwę (`total: 1`); timeout 1 000 ms zabija runner i zwraca `timedOut: true`; katalog bez runnera kończy się błędem, który wypisuje, czego szukano. Ten projekt (`console/`) uruchamia testy własnym skryptem, więc wykrywanie zwraca runner `script`: `summary: null`, `structured: false`, werdykt z kodu wyjścia — narzędzie nie wymyśla liczb. Pięć parserów (TAP, vitest/jest JSON, pytest JUnit, `go test -json`, cargo/libtest) jest sprawdzonych na przechwyconych raportach.
+- **Rozmiar.** M (wykonane). **Zależności.** brak (używa sandboxa).
 
 #### A2. `patch_apply`: wielohunkowy diff z rollbackiem
 

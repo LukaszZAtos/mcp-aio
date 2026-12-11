@@ -1,0 +1,10 @@
+{"Time":"2026-12-11T10:00:00.1Z","Action":"start","Package":"example.com/m"}
+{"Time":"2026-12-11T10:00:00.12Z","Action":"run","Package":"example.com/m","Test":"TestAdd"}
+{"Time":"2026-12-11T10:00:00.12Z","Action":"output","Package":"example.com/m","Test":"TestAdd","Output":"=== RUN   TestAdd\n"}
+{"Time":"2026-12-11T10:00:00.13Z","Action":"pass","Package":"example.com/m","Test":"TestAdd","Elapsed":0}
+{"Time":"2026-12-11T10:00:00.14Z","Action":"run","Package":"example.com/m","Test":"TestSubtract"}
+{"Time":"2026-12-11T10:00:00.14Z","Action":"output","Package":"example.com/m","Test":"TestSubtract","Output":"=== RUN   TestSubtract\n"}
+{"Time":"2026-12-11T10:00:00.15Z","Action":"output","Package":"example.com/m","Test":"TestSubtract","Output":"    math_test.go:14: subtract(5, 2) = 2, want 3\n"}
+{"Time":"2026-12-11T10:00:00.15Z","Action":"output","Package":"example.com/m","Test":"TestSubtract","Output":"--- FAIL: TestSubtract (0.00s)\n"}
+{"Time":"2026-12-11T10:00:00.15Z","Action":"fail","Package":"example.com/m","Test":"TestSubtract","Elapsed":0}
+{"Time":"2026-12-11T10:00:00.16Z","Action":"fail","Package":"example.com/m","Elapsed":0.006}
