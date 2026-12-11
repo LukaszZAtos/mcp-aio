@@ -73,6 +73,9 @@ export interface RouteInput {
   qualityFloorPct?: number
   ab?: boolean
   sequence: number
+  /** Set by the budget policy when the envelope is past its degrade share. */
+  preferCheapest?: boolean
+  budgetNote?: string
 }
 
 export interface RouteOutcome {
@@ -177,7 +180,13 @@ export function decideRoute(
   let reason: string
   let fallback = false
 
-  if (treatment && challengerModel) {
+  if (input.preferCheapest && challengerModel) {
+    // The budget policy, not the experiment: the cheapest priced model is used
+    // so the run can finish inside the envelope.
+    model = challengerModel
+    fallback = false
+    reason = `budget_degrade: ${input.budgetNote ?? 'the envelope is past its degrade share'}, so the cheapest priced model ${model} at ${money(costOf(model))} is used`
+  } else if (treatment && challengerModel) {
     // The experiment decides this call, so it runs even before a measurement
     // exists: that is how the challenger collects its first data.
     model = challengerModel

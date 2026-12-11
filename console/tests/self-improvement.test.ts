@@ -41,6 +41,8 @@ import {
   twoProportionZ,
 } from '../agent-env-mcp-server/src/routing/router.js'
 import { PriceStore, ReceiptStore, RouteStore, type PriceCatalog } from '../agent-env-mcp-server/src/store/routing.js'
+import { BudgetStore, statusOf } from '../agent-env-mcp-server/src/store/budgets.js'
+import { forecastTask, guardCall } from '../agent-env-mcp-server/src/budget/guard.js'
 import { CandidateStore } from '../agent-env-mcp-server/src/store/candidates.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 
@@ -88,6 +90,8 @@ function testConfig(homeDir: string): Config {
     pricesFile: join(homeDir, 'routing', 'prices.json'),
     routesFile: join(homeDir, 'routing', 'routes.jsonl'),
     receiptsFile: join(homeDir, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(homeDir, 'budgets.json'),
+    budgetsJournalFile: join(homeDir, 'budgets.jsonl'),
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
     orchestratorFile: join(homeDir, 'orchestrator.json'),
@@ -11541,8 +11545,9 @@ async function runTests(): Promise<void> {
     await runTrajectorySuite(tempRoot)
     await runGoldenEvaluationSuite(tempRoot)
     await runRoutingSuite(tempRoot)
+    await runBudgetSuite(tempRoot)
 
-    process.stdout.write('ALL 66 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 67 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -13450,6 +13455,8 @@ async function runRoutingSuite(tempRoot: string): Promise<void> {
         routeId: null,
         taskClass: 'unit-class',
         model: 'small',
+        taskId: null,
+        agent: null,
         tokensIn: 100,
         tokensOut: 100,
         price: priceSmall,
@@ -13762,6 +13769,346 @@ async function runRoutingSuite(tempRoot: string): Promise<void> {
 
       const prices = await invoke(second.base, headers, 'model_price_list', {})
       assert.equal(prices.json.baselineModel, 'tier-premium')
+    } finally {
+      await second.close()
+    }
+  }
+}
+
+async function runBudgetSuite(tempRoot: string): Promise<void> {
+  // 67a. Unit: the envelope, the spend, the states, the forecast and the stop.
+  {
+    const base = join(tempRoot, 'budget-unit')
+    const store = new BudgetStore(join(base, 'budgets.json'), join(base, 'budgets.jsonl'))
+    assert.equal(Object.keys((await store.read()).envelopes).length, 0)
+
+    const envelope = await store.set({ scope: 'task', ref: 'unit-task', limitUsd: 0.01, limitTokens: 10_000 })
+    assert.equal(envelope.id, 'task:unit-task')
+    assert.equal(envelope.degradeAtPct, 80)
+    assert.equal(envelope.hardStopPct, 100)
+    assert.equal((await store.read()).envelopes['task:unit-task']?.limitUsd, 0.01)
+    const agentEnvelope = await store.set({ scope: 'agent', ref: 'tester', limitUsd: 1, degradeAtPct: 50 })
+    assert.equal(agentEnvelope.scope, 'agent')
+
+    const receipt = (overrides: Partial<Record<string, unknown>>) => ({
+      version: 1 as const,
+      id: 'rcp_unit',
+      at: '2026-12-11T00:00:00.000Z',
+      routeId: null,
+      taskClass: 'unit-class',
+      model: 'small',
+      taskId: 'unit-task',
+      agent: 'tester',
+      tokensIn: 800,
+      tokensOut: 200,
+      price: { inputPerMTok: 1, outputPerMTok: 2 },
+      costUsd: 0.002,
+      baselineModel: 'big',
+      baselinePrice: { inputPerMTok: 20, outputPerMTok: 40 },
+      baselineCostUsd: 0.04,
+      savingPct: 95,
+      durationMs: 10,
+      outcome: 'success' as const,
+      regression: null,
+      ledgerId: 'out_1',
+      ...overrides,
+    })
+
+    const none = statusOf(envelope, [])
+    assert.equal(none.spendUsd, 0)
+    assert.equal(none.state, 'ok')
+
+    const two = statusOf(envelope, [receipt({}), receipt({ id: 'rcp_2' })] as never)
+    assert.equal(two.calls, 2)
+    assert.ok(Math.abs(two.spendUsd - 0.004) < 1e-12)
+    assert.ok(Math.abs((two.usedPct ?? 0) - 40) < 1e-9)
+    assert.equal(two.state, 'ok')
+    assert.ok(Math.abs(two.remainingUsd - 0.006) < 1e-12)
+
+    // The same receipts under an agent envelope are counted by the agent.
+    const byAgent = statusOf(agentEnvelope, [receipt({}), receipt({ id: 'rcp_2' })] as never)
+    assert.equal(byAgent.calls, 2)
+
+    // Another task's receipt does not spend this envelope.
+    const stranger = statusOf(envelope, [receipt({ taskId: 'other-task', costUsd: 0.009 })] as never)
+    assert.equal(stranger.spendUsd, 0)
+
+    const degrading = statusOf(envelope, [receipt({ costUsd: 0.008 })] as never)
+    assert.equal(degrading.state, 'degrade')
+    assert.ok(Math.abs((degrading.usedPct ?? 0) - 80) < 1e-9)
+    const stopped = statusOf(envelope, [receipt({ costUsd: 0.01 })] as never)
+    assert.equal(stopped.state, 'stop')
+
+    // Token spend can stop an envelope before the dollars do.
+    const tokenBound = statusOf(envelope, [receipt({ tokensIn: 8_000, tokensOut: 2_000 })] as never)
+    assert.equal(tokenBound.spendTokens, 10_000)
+    assert.equal(tokenBound.state, 'stop')
+
+    // The forecast reads the median of the history and multiplies by the steps.
+    const history = [receipt({ costUsd: 0.001, tokensIn: 500, tokensOut: 500 }), receipt({ id: 'rcp_3', costUsd: 0.003, tokensIn: 1_500, tokensOut: 500 })] as never
+    const fromHistory = forecastTask({
+      taskClass: 'unit-class',
+      steps: 3,
+      receipts: history,
+      envelopes: [envelope],
+      fallbackCostPerCallUsd: 0.5,
+      fallbackTokensPerCall: 1_000,
+    })
+    assert.equal(fromHistory.source, 'history')
+    assert.equal(fromHistory.samples, 2)
+    assert.ok(Math.abs(fromHistory.medianCostPerCallUsd - 0.002) < 1e-12)
+    assert.ok(Math.abs(fromHistory.estimatedCostUsd - 0.006) < 1e-12)
+    assert.equal(fromHistory.estimatedTokens, 4_500)
+    assert.equal(fromHistory.fits, true)
+    assert.equal(fromHistory.warnings.length, 0)
+
+    const blind = forecastTask({
+      taskClass: 'never-run',
+      steps: 3,
+      receipts: history,
+      envelopes: [envelope],
+      fallbackCostPerCallUsd: 0.5,
+      fallbackTokensPerCall: 1_000,
+    })
+    assert.equal(blind.source, 'price_list')
+    assert.ok(blind.warnings.some((warning) => warning.startsWith('no_history')))
+    assert.ok(blind.warnings.some((warning) => warning.startsWith('over_budget')))
+    assert.equal(blind.fits, false)
+
+    // The stop allows what fits, degrades what is near the limit, refuses what passes it.
+    const ok = guardCall({ statuses: [none], estimateUsd: 0.001, estimateTokens: 100, taskId: 'unit-task', agent: null })
+    assert.equal(ok.allowed, true)
+    assert.equal(ok.policy, 'ok')
+
+    const degrade = guardCall({ statuses: [degrading], estimateUsd: 0.001, estimateTokens: 100, taskId: 'unit-task', agent: null })
+    assert.equal(degrade.allowed, true)
+    assert.equal(degrade.policy, 'degrade')
+    assert.match(degrade.reason ?? '', /budget_degrade/)
+
+    const stop = guardCall({ statuses: [degrading], estimateUsd: 0.003, estimateTokens: 100, taskId: 'unit-task', agent: null })
+    assert.equal(stop.allowed, false)
+    assert.equal(stop.policy, 'stop')
+    assert.match(stop.reason ?? '', /budget_exceeded/)
+
+    const unbounded = guardCall({ statuses: [], estimateUsd: 99, estimateTokens: 99, taskId: 'x', agent: null })
+    assert.equal(unbounded.allowed, true)
+
+    await store.appendEvent({
+      type: 'set',
+      envelopeId: envelope.id,
+      taskId: 'unit-task',
+      agent: null,
+      spendUsd: null,
+      limitUsd: 0.01,
+      estimateUsd: null,
+      reason: 'unit event',
+      ledgerId: null,
+    })
+    await appendFile(store.journalPath, '{"version":1,"id":"bgt_torn"\n', 'utf8')
+    const journal = await store.events(10)
+    assert.equal(journal.total, 1)
+    assert.equal(journal.skippedLines, 1)
+  }
+
+  // 67b. Integration: a real receipt spends the envelope, the forecast warns,
+  // the route degrades, the stop refuses with a ledger line, and a second
+  // process reads the same spend and refusals.
+  {
+    const home = join(tempRoot, 'budget-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const invoke = async (
+      baseTest: string,
+      headers: Record<string, string>,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; json: Record<string, unknown> }> => {
+      const res = await fetch(`${baseTest}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tool, args }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      const parsed = (() => {
+        try {
+          return JSON.parse(body.output) as Record<string, unknown>
+        } catch {
+          return { error: body.output } as Record<string, unknown>
+        }
+      })()
+      return { isError: body.isError, json: parsed }
+    }
+
+    const taskId = 'budget-demo-task'
+    const taskClass = 'fixture-repair'
+    const first = await start()
+    try {
+      const claimRes = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'budget-pass-1' }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const set = await invoke(first.base, headers, 'budget_set', {
+        scope: 'task',
+        ref: taskId,
+        limitUsd: 0.002,
+        limitTokens: 20_000,
+        degradeAtPct: 80,
+      })
+      assert.equal(set.isError, false, JSON.stringify(set.json))
+      const envelope = set.json.envelope as { id: string; limitUsd: number; degradeAtPct: number }
+      assert.equal(envelope.id, `task:${taskId}`)
+      await invoke(first.base, headers, 'budget_set', { scope: 'agent', ref: 'tester', limitUsd: 1, degradeAtPct: 80 })
+
+      // Two real receipts, each carrying this task and agent.
+      for (let index = 0; index < 2; index += 1) {
+        const receipt = await invoke(first.base, headers, 'route_receipt', {
+          taskClass,
+          taskId,
+          agent: 'tester',
+          model: 'tier-economy',
+          tokensIn: 1_000,
+          tokensOut: 500,
+          outcome: 'success',
+        })
+        assert.equal(receipt.isError, false, JSON.stringify(receipt.json))
+      }
+
+      const status = await invoke(first.base, headers, 'budget_status', { taskId })
+      assert.equal(status.isError, false)
+      const statusRow = (status.json.envelopes as Array<{ spendUsd: number; usedPct: number; state: string; calls: number }>)[0]!
+      assert.equal(statusRow.calls, 2)
+      assert.ok(Math.abs(statusRow.spendUsd - 0.0012) < 1e-12)
+      assert.ok(Math.abs(statusRow.usedPct - 60) < 1e-9)
+      assert.equal(statusRow.state, 'ok')
+
+      // The forecast says the next three steps do not fit and why.
+      const forecast = await invoke(first.base, headers, 'budget_forecast', {
+        taskClass,
+        steps: 5,
+        taskId,
+      })
+      assert.equal(forecast.isError, false)
+      assert.equal(forecast.json.source, 'history')
+      assert.equal(forecast.json.fits, false)
+      assert.ok((forecast.json.warnings as string[]).some((warning) => warning.startsWith('over_budget')))
+
+      // At 90% the call is allowed and the policy says degrade.
+      const near = await invoke(first.base, headers, 'budget_check', {
+        taskId,
+        agent: 'tester',
+        taskClass,
+        steps: 1,
+      })
+      assert.equal(near.isError, false, JSON.stringify(near.json))
+      assert.equal(near.json.allowed, true)
+      assert.equal(near.json.policy, 'degrade')
+      assert.match(String(near.json.reason), /budget_degrade/)
+
+      const degradedRoute = await invoke(first.base, headers, 'model_route', {
+        taskClass,
+        tokensIn: 1_000,
+        tokensOut: 500,
+        budgetTaskId: taskId,
+      })
+      assert.equal(degradedRoute.isError, false, JSON.stringify(degradedRoute.json))
+      assert.equal(degradedRoute.json.model, 'tier-economy')
+      assert.match(String(degradedRoute.json.reason), /budget_degrade/)
+      const budgetRows = degradedRoute.json.budget as Array<{ id: string; state: string }>
+      assert.equal(budgetRows[0]?.state, 'degrade')
+
+      // A call that would pass the limit is refused with a reason, and the
+      // ledger says the work never started.
+      const refused = await invoke(first.base, headers, 'budget_check', {
+        taskId,
+        agent: 'tester',
+        estimatedCostUsd: 0.002,
+        estimatedTokens: 1_500,
+      })
+      assert.equal(refused.isError, true)
+      assert.ok(String(refused.json.error).includes('budget_exceeded'), String(refused.json.error))
+
+      const ledger = await invoke(first.base, headers, 'outcome_query', {
+        source: 'budget',
+        kind: 'budget_refusal',
+        limit: 5,
+      })
+      const refusal = (ledger.json.records as Array<{ outcome: string; taskId: string; evidence: { workStarted: boolean; reason: string } }>)[0]
+      assert.ok(refusal, 'no budget refusal in the ledger')
+      assert.equal(refusal.outcome, 'failed')
+      assert.equal(refusal.taskId, taskId)
+      assert.equal(refusal.evidence.workStarted, false)
+      assert.match(refusal.evidence.reason, /budget_exceeded/)
+
+      const report = await invoke(first.base, headers, 'budget_report', { taskId })
+      assert.equal(report.isError, false, JSON.stringify(report.json))
+      const row = (report.json.envelopes as Array<{ spendUsd: number; state: string; refusals: number; envelope: { limitUsd: number } }>)[0]!
+      assert.ok(row.spendUsd <= row.envelope.limitUsd, 'the spend must stay inside the limit')
+      assert.equal(row.refusals, 1)
+      assert.equal(report.json.refusals, 1)
+    } finally {
+      await first.close()
+    }
+
+    await appendFile(join(home, 'budgets.jsonl'), '{"version":1,"id":"bgt_torn"\n', 'utf8')
+
+    const second = await start()
+    try {
+      const loginRes = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'budget-pass-1' }),
+      })
+      assert.equal(loginRes.status, 200)
+      const { sessionToken } = (await loginRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const report = await invoke(second.base, headers, 'budget_report', { taskId })
+      const row = (report.json.envelopes as Array<{
+        spendUsd: number
+        calls: number
+        state: string
+        nextCallState: string
+        perModel: Array<{ model: string; calls: number }>
+      }>)[0]!
+      assert.equal(row.calls, 2)
+      assert.ok(Math.abs(row.spendUsd - 0.0012) < 1e-12)
+      assert.equal(row.state, 'ok', 'the spend alone is 60%')
+      assert.equal(row.nextCallState, 'degrade', 'the next call would reach 90%')
+      assert.equal(row.perModel[0]?.model, 'tier-economy')
+      assert.equal(report.json.refusals, 1)
+      const journal = report.json.journal as { skippedLines: number; total: number }
+      assert.equal(journal.skippedLines, 1)
+      assert.ok(journal.total >= 3, `expected set, degrade and refusal events, got ${journal.total}`)
+
+      const status = await invoke(second.base, headers, 'budget_status', { taskId })
+      const statusRow = (status.json.envelopes as Array<{ spendUsd: number; state: string }>)[0]!
+      assert.ok(Math.abs(statusRow.spendUsd - 0.0012) < 1e-12)
+      assert.equal(statusRow.state, 'ok', 'the spend alone is 60%; the degrade comes from the projection')
     } finally {
       await second.close()
     }

@@ -3,6 +3,41 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.9 - 2026-12-11
+
+### Dodane
+
+- Grupa `budget` z pięcioma narzędziami: `budget_set`, `budget_status`,
+  `budget_forecast`, `budget_check`, `budget_report`.
+- Koperta budżetu w `$AGENT_ENV_HOME/budgets.json` (`AGENT_ENV_BUDGETS_FILE`):
+  limit w USD, limit tokenów, `degradeAtPct` (domyślnie 80) i `hardStopPct`
+  (domyślnie 100), klucz `task:<taskId>`, `agent:<agent>`, `run:<taskId>`
+  albo `project:<taskClass>`. Dziennik `$AGENT_ENV_HOME/budgets.jsonl`
+  (`AGENT_ENV_BUDGETS_JOURNAL_FILE`) zapisuje `set`, `degrade`, `stop`
+  i `refusal`; ucięty wiersz trafia do `skippedLines`.
+- Zużycie liczy się z paragonów C6 (`costUsd`, tokeny wejścia i wyjścia)
+  powiązanych przez `taskId` lub `agent`; paragon dostał oba pola.
+- `budget_forecast` szacuje koszt zadania z mediany paragonów dla klasy
+  zadania razy liczbę kroków (bez historii: jedna cena z cennika i ostrzeżenie
+  `no_history`) i podaje `fits: false` z `over_budget`, gdy prognoza przekracza
+  kopertę.
+- `budget_check` to twardy stop: gdy zużycie plus szacunek przekracza limit,
+  odmawia z `isError: true` i `budget_exceeded`, zapisuje wpis C1
+  (`source: "budget"`, `kind: "budget_refusal"`, `workStarted: false`)
+  i zdarzenie `refusal`. Przy 80% budżetu zwraca `policy: "degrade"`.
+- Degradacja to polityka budżetu, nie nowy mechanizm: `model_route`
+  z `budgetTaskId` albo `budgetAgent` wybiera wtedy najtańszy model z cennika
+  i mówi to w `reason` jako `budget_degrade`.
+- `budget_report` rozlicza kopertę: zużycie, procent, resztę, wywołania,
+  podział na modele, stan i liczbę odmów; czyta z dysku, więc odpowiada po
+  restarcie.
+- Suita 67: jednostkowe (koperta i zapis, zużycie per zadanie i agent,
+  stany `ok`/`degrade`/`stop`, limit tokenów, prognoza z historii i bez niej,
+  stop, ucięty wiersz dziennika) i integracyjne na żywej instancji (dwa realne
+  paragony, prognoza ostrzegająca, zgoda z degradacją, odmowa z wpisem C1
+  i `workStarted: false`, raport bez przekroczenia limitu, restart z tym samym
+  zużyciem i `skippedLines: 1`).
+
 ## 0.1.8 - 2026-12-11
 
 ### Dodane

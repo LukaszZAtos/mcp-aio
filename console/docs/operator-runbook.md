@@ -602,7 +602,42 @@ paragon, z którego liczy się oszczędność.
 Uwaga: paragon nie dzieli ruchu cache'u (`roi_cache_*` działa osobno), a cennik
 startowy to przykładowe ceny — przed pomiarem kosztu wpisz ceny dostawcy.
 
-## 11. Znane ograniczenie audytu
+## 11. Budżety per zadanie i agent
+
+Koperta mówi, ile zadanie albo agent może wydać. Zużycie bierze się
+z paragonów C6, a nie z deklaracji.
+
+1. **Koperta.** `budget_set { "scope": "task", "ref": "zadanie-42",
+   "limitUsd": 0.5, "limitTokens": 200000 }` zapisuje kopertę w
+   `$AGENT_ENV_HOME/budgets.json` (`AGENT_ENV_BUDGETS_FILE`). `degradeAtPct`
+   (domyślnie 80) mówi, kiedy zacząć degradację, `hardStopPct` (domyślnie 100)
+   kiedy zatrzymać pracę. Zakresy: `task`, `agent`, `run`, `project`.
+2. **Zużycie.** `budget_status { "taskId": "zadanie-42" }` pokazuje wywołania,
+   wydane USD i tokeny, procent, resztę i stan `ok`, `degrade` albo `stop`.
+   Spend to suma paragonów C6 z tym samym `taskId` albo `agent`; paragon
+   przyjmuje oba pola w `route_receipt`.
+3. **Prognoza.** `budget_forecast { "taskClass": "code-fix", "steps": 5,
+   "taskId": "zadanie-42" }` liczy medianę kosztu i tokenów z paragonów dla
+   klasy zadania razy kroki. Odpowiedź ma `estimatedCostUsd`, `fits`
+   i ostrzeżenia `over_budget`, `degrade`, `no_history`.
+4. **Stop.** `budget_check { "taskId": "zadanie-42", "agent": "tester",
+   "taskClass": "code-fix" }` to brama przed pracą. Gdy zużycie plus szacunek
+   przekracza limit, odpowiedź ma `isError: true`, powód `budget_exceeded`,
+   wpis w dzienniku C1 (`source: "budget"`, `workStarted: false`)
+   i zdarzenie `refusal` w `budgets.jsonl`. Praca nie startuje.
+5. **Degradacja.** Przy 80% budżetu `budget_check` zwraca
+   `policy: "degrade"`, a `model_route` z `budgetTaskId` (albo `budgetAgent`)
+   wybiera najtańszy model z cennika i mówi to w `reason` jako
+   `budget_degrade`. To ta sama decyzja C6, tylko z innym wejściem.
+6. **Rozliczenie.** `budget_report { "taskId": "zadanie-42" }` podaje koszt,
+   procent, resztę, wywołania, podział na modele, stan i liczbę odmów. Czyta
+   z plików, więc po restarcie pokazuje te same liczby; ucięty wiersz jest
+   w `skippedLines`.
+
+Uwaga: koperta nie zna przyszłego kosztu — prognoza to mediana z historii.
+Budżety `run` i `project` korzystają z tego samego pola `taskId` i `taskClass`.
+
+## 12. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

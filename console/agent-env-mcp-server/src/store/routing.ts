@@ -78,6 +78,8 @@ export interface Receipt {
   routeId: string | null
   taskClass: string
   model: string
+  taskId: string | null
+  agent: string | null
   tokensIn: number
   tokensOut: number
   price: ModelPrice
@@ -253,6 +255,8 @@ export interface ReceiptInput {
   routeId: string | null
   taskClass: string
   model: string
+  taskId: string | null
+  agent: string | null
   tokensIn: number
   tokensOut: number
   price: ModelPrice
@@ -282,6 +286,8 @@ export class ReceiptStore {
       routeId: input.routeId,
       taskClass: input.taskClass,
       model: input.model,
+      taskId: input.taskId,
+      agent: input.agent,
       tokensIn: input.tokensIn,
       tokensOut: input.tokensOut,
       price: input.price,
@@ -329,7 +335,12 @@ export class ReceiptStore {
           skippedLines += 1
           continue
         }
-        receipts.push({ ...parsed, version: 1 })
+        receipts.push({
+          ...parsed,
+          version: 1,
+          taskId: typeof parsed.taskId === 'string' ? parsed.taskId : null,
+          agent: typeof parsed.agent === 'string' ? parsed.agent : null,
+        })
       } catch {
         skippedLines += 1
       }

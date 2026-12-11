@@ -69,6 +69,8 @@ export interface Config {
   pricesFile: string
   routesFile: string
   receiptsFile: string
+  budgetsFile: string
+  budgetsJournalFile: string
   workflowsFile: string
   promptsFile: string
   orchestratorFile?: string
@@ -169,6 +171,8 @@ export const config: Config = {
   pricesFile: resolve(process.env.AGENT_ENV_PRICES_FILE?.trim() || join(home, 'routing', 'prices.json')),
   routesFile: resolve(process.env.AGENT_ENV_ROUTES_FILE?.trim() || join(home, 'routing', 'routes.jsonl')),
   receiptsFile: resolve(process.env.AGENT_ENV_RECEIPTS_FILE?.trim() || join(home, 'routing', 'receipts.jsonl')),
+  budgetsFile: resolve(process.env.AGENT_ENV_BUDGETS_FILE?.trim() || join(home, 'budgets.json')),
+  budgetsJournalFile: resolve(process.env.AGENT_ENV_BUDGETS_JOURNAL_FILE?.trim() || join(home, 'budgets.jsonl')),
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),
   promptsFile: resolve(process.env.AGENT_ENV_PROMPTS_FILE?.trim() || join(home, 'prompts.json')),
   orchestratorFile: resolve(process.env.AGENT_ENV_ORCHESTRATOR_FILE?.trim() || join(home, 'orchestrator.json')),

@@ -13,6 +13,8 @@ import {
   summarizeSavings,
 } from '../routing/router.js'
 import { PriceStore, ReceiptStore, RouteStore } from '../store/routing.js'
+import { BudgetStore, statusOf } from '../store/budgets.js'
+import { projectedState } from '../budget/guard.js'
 import type { GoldenRunStore } from '../store/golden.js'
 import type { OutcomeStore } from '../store/outcomes.js'
 import { join, dirname } from 'node:path'
@@ -105,6 +107,8 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         qualityFloorPct: z.number().min(0).max(100).optional(),
         ab: z.boolean().default(false),
         sequence: z.number().int().min(0).max(1_000_000).optional(),
+        budgetTaskId: z.string().max(120).optional(),
+        budgetAgent: z.string().max(120).optional(),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -121,6 +125,46 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
           goldenMeasurements(golden.runs, args.taskClass),
           receiptMeasurements(storedReceipts, args.taskClass),
         )
+        // The budget policy reuses the C6 decision: past the degrade share the
+        // cheapest priced model is chosen, so no second mechanism is needed.
+        let preferCheapest = false
+        let budgetNote: string | undefined
+        const budgetStatuses: Array<{ id: string; state: string; usedPct: number | null; limitUsd: number }> = []
+        if (args.budgetTaskId || args.budgetAgent) {
+          const budgets = new BudgetStore(config.budgetsFile, config.budgetsJournalFile)
+          const catalog = await budgets.read()
+          const matching = Object.values(catalog.envelopes).filter((envelope) => {
+            if (envelope.scope === 'agent') return args.budgetAgent ? envelope.ref === args.budgetAgent : false
+            return args.budgetTaskId ? envelope.ref === args.budgetTaskId : false
+          })
+          const classReceipts = storedReceipts.filter((receipt) => receipt.taskClass === args.taskClass)
+          const nextCost =
+            classReceipts.length > 0 ? classReceipts[classReceipts.length - 1]!.costUsd : 0
+          const nextTokens =
+            classReceipts.length > 0
+              ? classReceipts[classReceipts.length - 1]!.tokensIn + classReceipts[classReceipts.length - 1]!.tokensOut
+              : 0
+          for (const envelope of matching) {
+            const status = statusOf(envelope, storedReceipts)
+            const state = projectedState(
+              envelope,
+              status.spendUsd,
+              status.spendTokens,
+              nextCost,
+              nextTokens,
+            )
+            budgetStatuses.push({
+              id: envelope.id,
+              state,
+              usedPct: status.usedPct,
+              limitUsd: envelope.limitUsd,
+            })
+            if (state !== 'ok') {
+              preferCheapest = true
+              budgetNote = `${envelope.id} is at ${(status.usedPct ?? 0).toFixed(2)}% of $${envelope.limitUsd} and the next call would reach ${state}`
+            }
+          }
+        }
         const decision = decideRoute(
           catalog,
           measurements,
@@ -131,6 +175,8 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
             ...(args.qualityFloorPct === undefined ? {} : { qualityFloorPct: args.qualityFloorPct }),
             ab: args.ab,
             sequence: args.sequence ?? existingRoutes.total,
+            preferCheapest,
+            ...(budgetNote ? { budgetNote } : {}),
           },
           { goldenRuns: golden.total, receipts: storedReceipts.length },
         )
@@ -154,6 +200,7 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
           at: saved.at,
           ...decision,
           tolerance: QUALITY_TOLERANCE,
+          budget: budgetStatuses,
           file: routes.filePath,
         })
       } catch (error) {
@@ -172,6 +219,8 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         routeId: z.string().max(80).optional(),
         taskClass: z.string().min(1).max(80),
         model: z.string().min(1).max(120),
+        taskId: z.string().max(120).optional(),
+        agent: z.string().max(120).optional(),
         tokensIn: z.number().int().min(0).max(10_000_000),
         tokensOut: z.number().int().min(0).max(10_000_000),
         durationMs: z.number().int().min(0).max(86_400_000).default(0),
@@ -228,6 +277,8 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
             tokensOut: args.tokensOut,
             costUsd,
             baselineCostUsd,
+            ...(args.taskId ? { taskId: args.taskId } : {}),
+            ...(args.agent ? { agent: args.agent } : {}),
             ...(args.runId ? { runId: args.runId } : {}),
           },
         })
@@ -237,6 +288,8 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
           routeId: args.routeId ?? null,
           taskClass: args.taskClass,
           model: args.model,
+          taskId: args.taskId ?? null,
+          agent: args.agent ?? null,
           tokensIn: args.tokensIn,
           tokensOut: args.tokensOut,
           price,
