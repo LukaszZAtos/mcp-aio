@@ -124,11 +124,21 @@ jobs:
         shell: bash
         run: |
           # The recipe in docs/releasing.md, resolved for this runner's platform.
-          # `latest` is deliberate: the CLI is the registry's own validator and
-          # asks the registry API for the schema, so a move upstream reaches this
-          # check instead of waiting for a pin to be bumped here.
+          # The newest release is picked, not `latest`: the CLI is the registry's
+          # own validator and asks the registry API for the schema, so a move
+          # upstream reaches this check instead of waiting for a pin. `latest`
+          # itself can name a release whose binaries are not attached yet
+          # (v1.8.25 shipped with no assets), so the tag is the newest one that
+          # actually carries this platform's asset.
           asset="mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz"
-          url="https://github.com/modelcontextprotocol/registry/releases/latest/download/$asset"
+          tag=$(curl -fsSL -H 'Accept: application/vnd.github+json' \
+            'https://api.github.com/repos/modelcontextprotocol/registry/releases?per_page=30' \
+            | jq -r --arg a "$asset" '[.[] | select(.assets | any(.name == $a))][0].tag_name // empty')
+          if [ -z "$tag" ]; then
+            echo "::error::No release of modelcontextprotocol/registry carries $asset, so server.json went unvalidated. This step fails instead of skipping: a run that cannot reach the registry's validator has not checked the entry."
+            exit 1
+          fi
+          url="https://github.com/modelcontextprotocol/registry/releases/download/$tag/$asset"
           if ! curl -fsSL -o "$RUNNER_TEMP/$asset" "$url"; then
             echo "::error::Could not download $url, so server.json went unvalidated. This step fails instead of skipping: a run that cannot reach the registry's validator has not checked the entry."
             exit 1
