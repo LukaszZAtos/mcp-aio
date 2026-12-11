@@ -187,6 +187,8 @@ Every unknown path falls back to `dist/index.html`, so a refresh on a deep link 
 
 ### Interface
 
+For the operator path — restarting the preview on port 3000 after the machine restarts, setting the operator passcode, minting the MCP token and running the three audit skills — read [docs/operator-runbook.md](docs/operator-runbook.md). Changes to this app are listed in [CHANGELOG.md](CHANGELOG.md).
+
 The console uses the CRT phosphor theme: VT323 type, a near-black glass and one phosphor colour (orange, amber or green). The active sidebar item is a solid phosphor block and panels take the same dotted rules as the site on `main`. Press `C`, or use the `Fosfor` button at the bottom of the sidebar, to change the phosphor; the choice is saved in `localStorage`.
 
 ---
@@ -218,7 +220,16 @@ npx tsx agent-env-mcp-server/src/index.ts --config
 
 ### Option B: Remote `Streamable HTTP` MCP (`/mcp`)
 
-1. Open **Access & Secrets** in the Operator Console and create a scoped token (e.g., `memory:read`, `traces:read`, `mcp:invoke`).
+1. Open **Access & Secrets** in the Operator Console and create a scoped token (e.g., `memory:read`, `traces:read`, `mcp:call`), or mint one from the command line. Both writers share `$AGENT_ENV_HOME/tokens.json`:
+   ```sh
+   curl -s -X POST http://127.0.0.1:3000/api/tokens -H "Authorization: Bearer $SESSION" \
+     -H 'Content-Type: application/json' \
+     -d '{"label":"operator-cli","role":"admin","scopes":["admin"]}'
+
+   cd ../agent-env-mcp-server && AGENT_ENV_HOME=/tmp/console-e2e \
+     npx tsx src/index.ts --token-create "operator-cli" --role admin --scopes admin
+   ```
+   The console reads both token shapes, so either one works on `/mcp`.
 2. Configure your MCP client:
 
 ```json

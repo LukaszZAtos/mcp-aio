@@ -593,3 +593,24 @@ moving produces findings that are stale before they are fixed.
    same commit as the code that earns it.
 
 `npm run verify:docs && npm test` is the bar for every step.
+
+## Console operator app
+
+The operator console in `console/` is a separate app: its own Express server on
+port 3000, its own React client, the same `.agent-env` files. It is not part of
+the published package, so it has its own checklist and its own
+[runbook](../../console/docs/operator-runbook.md).
+
+- [x] The runbook covers the machine-restart path end to end: install, build,
+      start with `NODE_ENV=production`, set the operator passcode, read the
+      server log, and show the preview. Followed twice on a live instance.
+- [x] A token minted by `agent-env-mcp --token-create` works on the console's
+      `/mcp` endpoint, and a token minted by `POST /api/tokens` shows up in
+      `agent-env-mcp --token-list`; neither writer drops the other's tokens.
+      Proved by calling `tools/list` with each token.
+- [x] The console's API helper sends a request body as JSON exactly once.
+      Proved by a form that returned `400` before the fix (`PATCH
+      /api/roi/config`) and `200` after it.
+- [ ] Click every button in every view, destructive ones included. The
+      December audit covered each view and only the verb-named actions;
+      `console/CHANGELOG.md` records that limit.

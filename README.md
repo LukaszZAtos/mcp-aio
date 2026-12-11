@@ -211,7 +211,7 @@ npm test                      # the console's end-to-end suite
 
 Open `http://127.0.0.1:3000`. On the first visit the console asks for an operator passcode and stores only its scrypt hash in `$AGENT_ENV_HOME/operator-auth.json`; later visits accept that passcode or any admin token from `$AGENT_ENV_HOME/tokens.json`. Set `AGENT_ENV_UI_TOKEN` to fix one admin token instead of the first-run claim. Press `C` to cycle the phosphor colour.
 
-`console/README.md` documents the platform itself: the architecture, the view list, the tool catalogue and the environment variables.
+`console/README.md` documents the platform itself: the architecture, the view list, the tool catalogue and the environment variables. `console/docs/operator-runbook.md` is the operator path: bringing the preview back on port 3000 after the machine restarts, setting the operator passcode, minting the MCP token from the API or from `--token-create`, listing the tools through the MCP client, and the three audit skills kept in MCP memory. `console/CHANGELOG.md` records what changed in the console app.
 
 ## Documentation
 

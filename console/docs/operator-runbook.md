@@ -1,0 +1,208 @@
+# Konsola operatora — runbook
+
+Ten dokument prowadzi operatora od zera do działającej konsoli, mostka MCP i
+trzech procedur audytu. Każda komenda i każdy endpoint zostały sprawdzone na
+żywej instancji 11 grudnia 2026 (konsola `mcp-aio-console` 0.1.0, silnik
+`mcp-aio` 0.6.0).
+
+Wszystkie komendy uruchamiaj z katalogu `console/`, chyba że sekcja mówi
+inaczej.
+
+## 1. Podgląd konsoli na porcie 3000
+
+### Po restarcie maszyny
+
+Katalogi robocze i `node_modules` nie przeżywają restartu. Kolejność:
+
+```sh
+cd console
+npm ci                                  # instaluje z package-lock.json
+npm run build                           # zapisuje klienta do console/dist
+
+# sprawdź, czy port jest wolny, i zabij stary proces po PID
+ps -eo pid,cmd | grep "tsx server.ts"
+
+NODE_ENV=production PORT=3000 AGENT_ENV_HOME=/tmp/console-e2e \
+  nohup npx tsx server.ts > /tmp/console-e2e/server.log 2>&1 &
+```
+
+`NODE_ENV=production` jest wymagane: bez niego serwer startuje middleware Vite
+zamiast serwować `dist/`. `AGENT_ENV_HOME` wskazuje katalog stanu: pamięć,
+tokeny, `operator-auth.json`, bazy SQLite. Log serwera to
+`/tmp/console-e2e/server.log`.
+
+Kontrola, że serwer odpowiada:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/api/health   # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/             # 200
+```
+
+### Hasło operatora
+
+Na pustym `AGENT_ENV_HOME` pierwsze wejście zakłada hasło. Ten sam efekt daje
+wywołanie:
+
+```sh
+curl -s -X POST http://127.0.0.1:3000/api/auth/claim \
+  -H 'Content-Type: application/json' \
+  -d '{"passcode":"e2e-pass-123"}'
+# 201 z sessionToken; hasło jest zapisane jako skrót scrypt w operator-auth.json
+```
+
+Gdy plik `operator-auth.json` już istnieje, `claim` jest odrzucany. Wtedy
+loguj się przez:
+
+```sh
+curl -s -X POST http://127.0.0.1:3000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"credential":"e2e-pass-123"}'
+# 200 z sessionToken
+```
+
+Uwaga na nazwy pól: `claim` przyjmuje `passcode`, `login` przyjmuje
+`credential`. Sesje żyją tylko w pamięci serwera, więc po restarcie trzeba
+zalogować się ponownie.
+
+### Adres podglądu
+
+Podgląd wystawia `cloud_show_dev_server(3000)`. Adres z sesji audytu:
+
+```text
+https://pv-ddc950ae9524-a37l-9f1ca16b-92ea-4e57-9973-dfa1e4381639.freebuff.site/
+```
+
+Host zawiera identyfikator maszyny, więc po restarcie albo po odtworzeniu
+środowiska zmienia się. Zawsze bierz aktualny adres z panelu Browser, nie z
+tego dokumentu. Hasło: `e2e-pass-123`.
+
+## 2. Mostek MCP konsoli
+
+Serwer wystawia transport Streamable HTTP pod:
+
+```text
+http://127.0.0.1:3000/mcp?profile=full
+```
+
+`profile` wybiera zestaw narzędzi: `gateway` (3 meta-narzędzia), `minimal`,
+`coding`, `orchestrator`, `research`, `ops`, `full`. `GET /api/mcp/profiles`
+zwraca aktualne listy z liczbą narzędzi. Token musi mieć zakres `mcp:call` albo
+rolę `admin`.
+
+### Token przez API konsoli
+
+```sh
+SESSION=$(curl -s -X POST http://127.0.0.1:3000/api/auth/login \
+  -H 'Content-Type: application/json' -d '{"credential":"e2e-pass-123"}' \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).sessionToken))')
+
+curl -s -X POST http://127.0.0.1:3000/api/tokens \
+  -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' \
+  -d '{"label":"operator-cli","role":"admin","scopes":["admin"],"defaultSessionId":"audit-session"}'
+# 201: {"record":{...},"token":"aenv_..."} — token widać tylko w tej odpowiedzi
+```
+
+Ten sam efekt daje zakładka **Dostęp i Sekrety** w konsoli.
+
+### Token przez CLI pakietu
+
+CLI `agent-env-mcp` pisze do tego samego `tokens.json`, więc `AGENT_ENV_HOME`
+musi wskazywać katalog konsoli:
+
+```sh
+cd ../agent-env-mcp-server
+npm ci                                                   # raz, po restarcie
+AGENT_ENV_HOME=/tmp/console-e2e npx tsx src/index.ts --token-create "operator-cli" --role admin --scopes admin
+# token created — the secret is shown this once
+#   token    aenv_xxxxxxxx_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+AGENT_ENV_HOME=/tmp/console-e2e npx tsx src/index.ts --token-list
+```
+
+Oba formaty tokenów (`aenv_<sekret>` z konsoli i `aenv_<id>_<sekret>` z CLI)
+działają w konsoli i w CLI od wersji z 11 grudnia 2026: `TokenStore` w obu
+miejscach czyta pole `hash` i `tokenHash` oraz porównuje skrót całego tokenu.
+
+### Klient MCP: `tools/list`
+
+Klient z SDK `@modelcontextprotocol/client` (zależność konsoli, więc uruchamiaj
+skrypt z katalogu `console/`):
+
+```js
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+
+const transport = new StreamableHTTPClientTransport(
+  new URL('http://127.0.0.1:3000/mcp?profile=full'),
+  { requestInit: { headers: { Authorization: `Bearer ${process.env.MCP_TOKEN}` } } },
+)
+const client = new Client({ name: 'operator-check', version: '1.0.0' })
+await client.connect(transport)
+const { tools } = await client.listTools()          // 298 narzędzi w audycie
+await client.callTool({ name: 'env_overview', arguments: {} })
+await client.close()
+```
+
+Zapis:
+
+```sh
+MCP_TOKEN=aenv_... node client.mjs
+```
+
+Narzędzia użyte w audycie i do napraw: `tools/list`, `env_overview`,
+`memory_list`, `memory_set`, `memory_get`, `task_list`,
+`skill_semantic_search`, `skill_create`, `skill_list`, `cost_attribution_report`,
+`git_status`, `git_log`.
+
+## 3. Skille zapisane w pamięci MCP
+
+Trzy procedury leżą w pamięci MCP pod kluczami `skills/preview-restart`,
+`skills/view-audit`, `skills/contrast-check` i jako wersje skilli
+`console-preview-restart`, `console-view-audit`, `console-contrast-check`.
+Odczyt:
+
+```sh
+# przez klienta MCP z sekcji 2
+await client.callTool({ name: 'memory_get', arguments: { key: 'skills/preview-restart' } })
+await client.callTool({ name: 'skill_list', arguments: {} })
+```
+
+### `skills/preview-restart` — podgląd po restarcie
+
+1. `cd console`, `npm ci`, `npm run build`.
+2. Zabij stary `tsx server.ts` po PID.
+3. Start: `NODE_ENV=production PORT=3000 AGENT_ENV_HOME=/tmp/console-e2e nohup npx tsx server.ts > /tmp/console-e2e/server.log 2>&1 &`.
+4. Sprawdź `/api/health` i `/` (200).
+5. Załóż hasło (`claim`) albo zaloguj się (`login`).
+6. Wydaj token (`POST /api/tokens` lub `--token-create`).
+7. Pokaż podgląd przez `cloud_show_dev_server(3000)`.
+
+### `skills/view-audit` — audyt widoku
+
+1. Zaloguj się, ustaw okno 1440×900 (wąskie okno chowa menu).
+2. Nawigacja to przyciski `nav[aria-label="Główna nawigacja"]`; widok nie ma adresu URL, zmienia go stan Reacta.
+3. Klikaj przez `page.evaluate` po indeksie, nie przez locator (locator czeka na akcję i przekracza limit czasu).
+4. Zbieraj błędy konsoli, `pageerror` i odpowiedzi ≥ 400; zapisuj widok i etykietę przycisku.
+5. Sprawdź tekst strony na `undefined`, `NaN`, `Nie udało się`.
+6. Sprawdź log serwera: `grep -iE "error|SyntaxError|unhandled" /tmp/console-e2e/server.log`.
+7. Testuj `/api/*` także przez `curl`; puste ciało ma dać 400 z komunikatem, nie 500.
+8. Zapisz tabelę: ekran, objaw, kroki powtórzenia, waga.
+
+### `skills/contrast-check` — kontrast tekstu
+
+1. Poczekaj na dane w widoku (min. 1,5 s).
+2. Zbierz elementy z własnym tekstem; pomiń ukryte i `text` w SVG.
+3. Kolor normalizuj przez canvas (`fillStyle` + `getImageData`), bo przeglądarka zwraca `oklab` i `color-mix`.
+4. Tło składaj z przodków: pierwsze nieprzezroczyste `background-color`, potem kolejne warstwy `rgba`, mnożąc `opacity`.
+5. Kontrast licz jak WCAG: `(L1 + 0.05) / (L2 + 0.05)`.
+6. Progi: 4,5:1 dla tekstu poniżej 18,66 px, 3:1 dla większego.
+7. Poprawiaj w motywie `console/src/index.css`, nie w pojedynczych widokach; etykiety D3 dostają `fill: var(--ph)` i czarną obwódkę.
+8. Zmierz ponownie te same widoki i podaj minimum na widok.
+
+## 4. Znane ograniczenie audytu
+
+Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
+sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje
+nazwane czasownikiem („Skanuj”, „Uruchom”, „Przelicz”, „Auto-Assign”,
+„Odśwież”, „Zapisz”, „Utwórz”), najwyżej dwie na widok, z pominięciem akcji
+niszczących („Usuń”, „Unieważnij”, „Wstrzymaj”). Formularze wypełniono tylko
+tam, gdzie test wymagał wartości. Nie każdy przycisk i nie każda kombinacja pól
+została przeklikana — to pozostaje do sprawdzenia ręcznego.

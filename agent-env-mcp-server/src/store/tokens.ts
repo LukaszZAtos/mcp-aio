@@ -55,6 +55,12 @@ interface TokenFile {
   tokens: TokenRecord[]
 }
 
+/**
+ * The console writes the same file with `tokenHash` instead of `hash`, so both
+ * field names are accepted when reading and both are written back.
+ */
+type TokenRecordOnDisk = TokenRecord & { tokenHash?: unknown }
+
 const TOKEN_PATTERN = /^aenv_([0-9a-f]{8})_[0-9a-f]{32}$/
 
 function hashToken(token: string): string {
@@ -107,7 +113,14 @@ export class TokenStore {
     try {
       const parsed = JSON.parse(raw) as Partial<TokenFile>
       if (!Array.isArray(parsed.tokens)) return []
-      return parsed.tokens.filter((token): token is TokenRecord => typeof token?.id === 'string' && typeof token?.hash === 'string')
+      const tokens = parsed.tokens as TokenRecordOnDisk[]
+      return tokens
+        .filter((token) => Boolean(token) && typeof token.id === 'string')
+        .map((token) => ({
+          ...token,
+          hash: typeof token.hash === 'string' ? token.hash : typeof token.tokenHash === 'string' ? token.tokenHash : '',
+        }))
+        .filter((token) => token.hash.length > 0)
     } catch {
       return []
     }
@@ -115,7 +128,9 @@ export class TokenStore {
 
   private async save(tokens: TokenRecord[]): Promise<void> {
     await this.init()
-    const payload: TokenFile = { version: 1, tokens }
+    // `tokenHash` is the console's field; writing both keeps its tokens readable.
+    const records = tokens.map((token) => ({ ...token, tokenHash: token.hash }))
+    const payload: TokenFile = { version: 1, tokens: records }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
@@ -183,12 +198,16 @@ export class TokenStore {
    * Returns null for unknown, revoked or expired tokens.
    */
   async verify(token: string): Promise<TokenRecord | null> {
-    const match = TOKEN_PATTERN.exec(token.trim())
-    if (!match) return null
+    const trimmed = token.trim()
+    const match = TOKEN_PATTERN.exec(trimmed)
     const tokens = await this.load()
-    const record = tokens.find((candidate) => candidate.id === match[1])
+    const incomingHash = hashToken(trimmed)
+    // The console mints `aenv_<secret>` without the id segment, so a token that
+    // does not match this store's pattern is still compared by its hash.
+    let record = match ? tokens.find((candidate) => candidate.id === match[1]) : undefined
+    if (record && !sameSecret(incomingHash, record.hash)) record = undefined
+    if (!record) record = tokens.find((candidate) => sameSecret(incomingHash, candidate.hash))
     if (!record) return null
-    if (!sameSecret(hashToken(token.trim()), record.hash)) return null
     if (record.revokedAt !== null) return null
     if (record.expiresAt !== null && Date.parse(record.expiresAt) <= Date.now()) return null
     record.uses += 1

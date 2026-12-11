@@ -1,7 +1,7 @@
 {
   "name": "mcp-aio-console",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP-AIO operator console: Express server, SSE stream and the React views that drive the agent-env MCP server.",
   "type": "module",
   "scripts": {

@@ -58,6 +58,12 @@ interface TokensFileShape {
   tokens: StoredTokenRecord[]
 }
 
+/**
+ * The published package CLI writes the same file with `hash` instead of
+ * `tokenHash`, so a record from either writer is read into one shape here.
+ */
+type TokenRecordOnDisk = StoredTokenRecord & { hash?: unknown }
+
 const KNOWN_TOOL_GROUP_SET = new Set(TOOL_GROUPS.map((g) => g.group))
 const KNOWN_PROFILE_SET = new Set<string>(MCP_PROFILE_IDS)
 
@@ -91,14 +97,23 @@ export class TokenStore {
     if (!raw) return []
     try {
       const parsed = JSON.parse(raw) as Partial<TokensFileShape>
-      return Array.isArray(parsed.tokens) ? parsed.tokens : []
+      const tokens = Array.isArray(parsed.tokens) ? (parsed.tokens as TokenRecordOnDisk[]) : []
+      return tokens
+        .filter((record) => Boolean(record) && typeof record.id === 'string')
+        .map((record) => {
+          const hash = typeof record.tokenHash === 'string' ? record.tokenHash : typeof record.hash === 'string' ? record.hash : ''
+          return { ...record, tokenHash: hash }
+        })
     } catch {
       return []
     }
   }
 
   private async persist(tokens: StoredTokenRecord[]): Promise<void> {
-    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tokens }, null, 2))
+    // Both keys are written so the package CLI finds its own field and does not
+    // drop tokens this store created.
+    const records = tokens.map((token) => ({ ...token, hash: token.tokenHash }))
+    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tokens: records }, null, 2))
   }
 
   private toPublic(rec: StoredTokenRecord): TokenPublicRecord {
@@ -200,6 +215,7 @@ export class TokenStore {
     const incomingHash = Buffer.from(sha256Hex(rawToken), 'hex')
     const tokens = await this.load()
     const match = tokens.find((t) => {
+      if (typeof t.tokenHash !== 'string' || t.tokenHash.length === 0) return false
       const candidate = Buffer.from(t.tokenHash, 'hex')
       return candidate.length === incomingHash.length && timingSafeEqual(candidate, incomingHash)
     })
