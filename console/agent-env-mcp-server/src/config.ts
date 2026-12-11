@@ -66,6 +66,9 @@ export interface Config {
   goldenTasksDir: string
   goldenRunsFile: string
   goldenScheduleFile: string
+  pricesFile: string
+  routesFile: string
+  receiptsFile: string
   workflowsFile: string
   promptsFile: string
   orchestratorFile?: string
@@ -163,6 +166,9 @@ export const config: Config = {
   goldenScheduleFile: resolve(
     process.env.AGENT_ENV_GOLDEN_SCHEDULE_FILE?.trim() || join(home, 'golden', 'schedule.json'),
   ),
+  pricesFile: resolve(process.env.AGENT_ENV_PRICES_FILE?.trim() || join(home, 'routing', 'prices.json')),
+  routesFile: resolve(process.env.AGENT_ENV_ROUTES_FILE?.trim() || join(home, 'routing', 'routes.jsonl')),
+  receiptsFile: resolve(process.env.AGENT_ENV_RECEIPTS_FILE?.trim() || join(home, 'routing', 'receipts.jsonl')),
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),
   promptsFile: resolve(process.env.AGENT_ENV_PROMPTS_FILE?.trim() || join(home, 'prompts.json')),
   orchestratorFile: resolve(process.env.AGENT_ENV_ORCHESTRATOR_FILE?.trim() || join(home, 'orchestrator.json')),

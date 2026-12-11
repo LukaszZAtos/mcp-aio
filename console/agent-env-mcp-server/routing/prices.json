@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "baselineModel": "tier-premium",
+  "models": {
+    "tier-economy": {
+      "inputPerMTok": 0.2,
+      "outputPerMTok": 0.8,
+      "tier": "economy",
+      "note": "Sample unit price. Replace it with the price your provider bills for the cheap model."
+    },
+    "tier-standard": {
+      "inputPerMTok": 1,
+      "outputPerMTok": 3,
+      "tier": "standard",
+      "note": "Sample unit price. This is the model the router picks when the cheap one loses quality."
+    },
+    "tier-premium": {
+      "inputPerMTok": 5,
+      "outputPerMTok": 15,
+      "tier": "premium",
+      "note": "Sample unit price. This is the baseline the saving is measured against."
+    }
+  },
+  "updatedAt": "2026-12-11T00:00:00.000Z"
+}

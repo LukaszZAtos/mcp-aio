@@ -3,6 +3,45 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.8 - 2026-12-11
+
+### Dodane
+
+- Grupa `routing` z pięcioma narzędziami: `model_price_list`,
+  `model_price_save`, `model_route`, `route_receipt`, `route_report`.
+- Cennik w `$AGENT_ENV_HOME/routing/prices.json` (`AGENT_ENV_PRICES_FILE`):
+  cena wejścia i wyjścia za 1 mln tokenów, tier, notatka i model bazowy.
+  Trzy przykładowe tiery są kopiowane z paczki przy pierwszym odczycie;
+  operator podmienia je na własne modele.
+- `model_route` wybiera z pomiarów: przebiegi złote z C5 (model w `scope`)
+  i paragony (model, klasa zadania, werdykt). Bierze najlepszy zmierzony
+  odsetek sukcesu, dopuszcza modele w granicach 3 pkt proc. i wybiera
+  najtańszy z dopuszczonych. Tańszy model dalej niż 3 pkt proc. dostaje
+  `regression_excluded`; brak pomiarów daje `no_data_fallback` i model bazowy;
+  `ab: true` wysyła 10% wywołań (stabilny bucket z klasy i numeru) do
+  najtańszego modelu.
+- Każda decyzja ma `routeId`, `reason`, listę alternatyw z liczbami,
+  `estimatedCostUsd`, `baselineCostUsd` i `savingPct`. Decyzje leżą
+  w `routing/routes.jsonl` (`AGENT_ENV_ROUTES_FILE`).
+- `route_receipt` liczy koszt z cennika: `costUsd`, `baselineCostUsd`,
+  `savingPct`, `durationMs`, werdykt, `routeId` i wpis w dzienniku C1
+  (`source: "model"`, `kind: "model_call"`). Model bez ceny to odmowa
+  `unknown_model` — koszt nigdy nie jest zerem ani „unknown”. Gdy tańszy
+  model wypada ponad 3 pkt proc. poniżej modelu bazowego, paragon niesie
+  `regression: { blocked: true, reason }`. Paragony leżą w
+  `routing/receipts.jsonl` (`AGENT_ENV_RECEIPTS_FILE`); ucięty wiersz trafia
+  do `skippedLines`.
+- `route_report` sumuje paragony: koszt, koszt tych samych tokenów na modelu
+  bazowym, oszczędność w dolarach i procentach, czy cel 20% jest osiągnięty
+  (albo wprost „poniżej celu”), koszt i sukces per model, liczbę regresji,
+  wynik A/B (kontrola i treatment, dwuproporcjowy test z, werdykt
+  `significant` / `no_effect` / `no_effect_yet`) oraz `skippedLines`.
+- Suita 66: jednostkowe (cennik, koszt, wybór, fallback, wykluczenie
+  regresji, próg jakości, bucket A/B, raport oszczędności, uszkodzone wiersze)
+  i integracyjne na żywej instancji (realne `eval_run` per model, trasa
+  tańsza o >90%, paragony z wpisem dziennika, odmowa bez ceny, spadek oceny
+  w C5 i powrót do droższego modelu, raport A/B, restart z `skippedLines: 1`).
+
 ## 0.1.7 - 2026-12-11
 
 ### Dodane

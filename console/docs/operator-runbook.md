@@ -566,7 +566,43 @@ jest dowodem w dzienniku, a nie notatką.
 Uwaga: koszt nie jest liczony — zadanie nie ma modelu ani ceny, więc raport
 podaje sukces i p95. Harmonogram działa tylko w żywym procesie serwera.
 
-## 10. Znane ograniczenie audytu
+## 10. Router modeli z paragonem
+
+Wybór modelu wynika z pomiarów, a koszt z cennika. Po każdym wywołaniu zostaje
+paragon, z którego liczy się oszczędność.
+
+1. **Cennik.** `model_price_list` pokazuje `$AGENT_ENV_HOME/routing/prices.json`
+   (`AGENT_ENV_PRICES_FILE`). Trzy przykładowe tiery (`tier-economy`,
+   `tier-standard`, `tier-premium`) są kopiowane z paczki przy pierwszym odczycie.
+   Własne modele dodaj przez `model_price_save { "model": "…",
+   "inputPerMTok": 0.2, "outputPerMTok": 0.8 }`, a model bazowy ustaw flagą
+   `baseline: true`.
+2. **Decyzja.** `model_route { "taskClass": "code-fix", "tokensIn": 1000,
+   "tokensOut": 500 }` czyta przebiegi złote z C5 (model w `scope`) i paragony.
+   Bierze najlepszy zmierzony sukces, dopuszcza modele w granicach 3 pkt proc.
+   i wybiera najtańszy. Odpowiedź ma `routeId`, `reason`, `alternatives`,
+   `estimatedCostUsd`, `baselineCostUsd` i `savingPct`. Brak pomiarów to
+   `no_data_fallback`; model dalej niż 3 pkt proc. to `regression_excluded`.
+   `qualityFloorPct` podnosi próg, a `ab: true` wysyła 10% wywołań do
+   najtańszego modelu z oznaczeniem ramienia.
+3. **Paragon.** `route_receipt { "routeId": "rte_…", "taskClass": "code-fix",
+   "model": "tier-economy", "tokensIn": 1000, "tokensOut": 500,
+   "outcome": "success" }` liczy `costUsd` z cennika, `baselineCostUsd` dla tych
+   samych tokenów na modelu bazowym i `savingPct`. Paragon ma `ledgerId` wpisu
+   C1 (`source: "model"`). Model bez ceny dostaje `unknown_model`.
+4. **Regresja.** Gdy tańszy model ma zmierzony sukces ponad 3 pkt proc. poniżej
+   modelu bazowego, paragon niesie `regression: { blocked: true, reason }`,
+   a `model_route` nie wybiera go ponownie — wraca do droższego modelu i mówi
+   to w `reason`. Spadek widać też w przebiegu ewaluacji z C5.
+5. **Raport.** `route_report { "taskClass": "code-fix" }` sumuje koszt,
+   oszczędność w procentach, `meetsTarget` (cel 20%), koszt per model, liczbę
+   regresji i wynik A/B (`significant`, `no_effect`, `no_effect_yet`). Gdy
+   oszczędność jest niższa niż 20%, raport mówi to wprost w `note`.
+
+Uwaga: paragon nie dzieli ruchu cache'u (`roi_cache_*` działa osobno), a cennik
+startowy to przykładowe ceny — przed pomiarem kosztu wpisz ceny dostawcy.
+
+## 11. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

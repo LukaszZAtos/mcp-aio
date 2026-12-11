@@ -34,6 +34,13 @@ import {
   REGRESSION_LIMIT,
 } from '../agent-env-mcp-server/src/store/golden.js'
 import { runGoldenTasks } from '../agent-env-mcp-server/src/eval/runner.js'
+import {
+  decideRoute,
+  mergeMeasurements,
+  summarizeSavings,
+  twoProportionZ,
+} from '../agent-env-mcp-server/src/routing/router.js'
+import { PriceStore, ReceiptStore, RouteStore, type PriceCatalog } from '../agent-env-mcp-server/src/store/routing.js'
 import { CandidateStore } from '../agent-env-mcp-server/src/store/candidates.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 
@@ -78,6 +85,9 @@ function testConfig(homeDir: string): Config {
     goldenTasksDir: join(homeDir, 'golden', 'tasks'),
     goldenRunsFile: join(homeDir, 'golden', 'runs.jsonl'),
     goldenScheduleFile: join(homeDir, 'golden', 'schedule.json'),
+    pricesFile: join(homeDir, 'routing', 'prices.json'),
+    routesFile: join(homeDir, 'routing', 'routes.jsonl'),
+    receiptsFile: join(homeDir, 'routing', 'receipts.jsonl'),
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
     orchestratorFile: join(homeDir, 'orchestrator.json'),
@@ -11530,8 +11540,9 @@ async function runTests(): Promise<void> {
     await runSkillPromotionSuite(tempRoot)
     await runTrajectorySuite(tempRoot)
     await runGoldenEvaluationSuite(tempRoot)
+    await runRoutingSuite(tempRoot)
 
-    process.stdout.write('ALL 65 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 66 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -13328,6 +13339,429 @@ async function runGoldenEvaluationSuite(tempRoot: string): Promise<void> {
       assert.equal(schedule.enabled, true)
       assert.equal(schedule.intervalHours, 24)
       assert.ok(schedule.lastRunId.startsWith('gtr_'))
+    } finally {
+      await second.close()
+    }
+  }
+}
+
+async function runRoutingSuite(tempRoot: string): Promise<void> {
+  // 66a. Unit: the price list, the cost, the choice, the fallback, the
+  // regression rule and the stores, without a server.
+  {
+    const base = join(tempRoot, 'routing-unit')
+    const seedFile = join(process.cwd(), 'agent-env-mcp-server', 'routing', 'prices.json')
+    const prices = new PriceStore(join(base, 'prices.json'), seedFile)
+    const seeded = await prices.read()
+    assert.equal(Object.keys(seeded.models).length, 3)
+    assert.equal(seeded.baselineModel, 'tier-premium')
+    assert.equal(PriceStore.cost(seeded.models['tier-premium']!, 1_000_000, 1_000_000), 20)
+    assert.equal(PriceStore.cost(seeded.models['tier-economy']!, 1_000_000, 1_000_000), 1)
+
+    const saved = await prices.saveModel({ model: 'test-small', inputPerMTok: 0.5, outputPerMTok: 1.5, tier: 'economy' })
+    assert.equal(saved.models['test-small']?.outputPerMTok, 1.5)
+    const rebased = await prices.saveModel({ model: 'test-small', inputPerMTok: 0.5, outputPerMTok: 1.5, baseline: true })
+    assert.equal(rebased.baselineModel, 'test-small')
+
+    const catalog: PriceCatalog = {
+      version: 1,
+      baselineModel: 'big',
+      models: {
+        small: { inputPerMTok: 1, outputPerMTok: 2 },
+        mid: { inputPerMTok: 5, outputPerMTok: 10 },
+        big: { inputPerMTok: 20, outputPerMTok: 40 },
+      },
+      updatedAt: new Date().toISOString(),
+    }
+    const input = { taskClass: 'unit-class', tokensIn: 1_000_000, tokensOut: 0, sequence: 0 }
+    const noData = decideRoute(catalog, [], input, { goldenRuns: 0, receipts: 0 })
+    assert.equal(noData.model, 'big')
+    assert.equal(noData.fallback, true)
+    assert.match(noData.reason, /no_data_fallback/)
+
+    // Equal quality: the cheapest model wins and the saving is measured.
+    const equal = decideRoute(
+      catalog,
+      mergeMeasurements(
+        [{ model: 'small', passRate: 1, samples: 2, source: 'golden' }],
+        [
+          { model: 'mid', passRate: 1, samples: 2, source: 'receipts' },
+          { model: 'big', passRate: 1, samples: 2, source: 'receipts' },
+        ],
+      ),
+      input,
+      { goldenRuns: 2, receipts: 2 },
+    )
+    assert.equal(equal.model, 'small')
+    assert.match(equal.reason, /cheapest_within_tolerance/)
+    assert.ok(Math.abs((equal.savingPct ?? 0) - 95) < 1e-9, 'small at $1 against big at $20 saves 95%')
+    assert.equal(equal.alternatives.find((entry) => entry.model === 'small')?.chosen, true)
+
+    // A model more than 3 points behind is excluded, and the router returns to a safer one.
+    const regressed = decideRoute(
+      catalog,
+      [
+        { model: 'big', passRate: 1, samples: 5, source: 'golden' },
+        { model: 'small', passRate: 0.5, samples: 5, source: 'receipts' },
+      ],
+      input,
+      { goldenRuns: 1, receipts: 5 },
+    )
+    assert.notEqual(regressed.model, 'small')
+    const small = regressed.alternatives.find((entry) => entry.model === 'small')
+    assert.match(small?.note ?? '', /regression_excluded/)
+
+    // A quality floor above the measured rate sends the call to the baseline.
+    const floored = decideRoute(
+      catalog,
+      [
+        { model: 'big', passRate: 1, samples: 2, source: 'golden' },
+        { model: 'small', passRate: 0.9, samples: 2, source: 'golden' },
+      ],
+      { ...input, qualityFloorPct: 95 },
+      { goldenRuns: 2, receipts: 0 },
+    )
+    assert.equal(floored.model, 'big')
+
+    // The A/B bucket is stable per class and only rarely lands in the treatment.
+    const arms = new Set<string>()
+    let treated = 0
+    for (let sequence = 0; sequence < 200; sequence += 1) {
+      const decision = decideRoute(catalog, [{ model: 'big', passRate: 1, samples: 2, source: 'golden' }], {
+        ...input,
+        ab: true,
+        sequence,
+      }, { goldenRuns: 1, receipts: 0 })
+      arms.add(decision.ab.arm)
+      if (decision.ab.arm === 'treatment') {
+        treated += 1
+        assert.equal(decision.model, 'small', 'the treatment arm runs the cheapest model')
+        assert.match(decision.reason, /ab_treatment/)
+      }
+    }
+    assert.deepEqual([...arms].sort(), ['control', 'treatment'])
+    assert.ok(treated > 5 && treated < 40, `about a tenth of 200 calls, got ${treated}`)
+
+    // The saving report says "below the target" instead of inflating it.
+    const receipts = new ReceiptStore(join(base, 'receipts.jsonl'))
+    const priceSmall = catalog.models['small']!
+    for (let index = 0; index < 2; index += 1) {
+      await receipts.append({
+        routeId: null,
+        taskClass: 'unit-class',
+        model: 'small',
+        tokensIn: 100,
+        tokensOut: 100,
+        price: priceSmall,
+        baselineModel: 'big',
+        baselinePrice: catalog.models['big']!,
+        durationMs: 10,
+        outcome: index === 0 ? 'success' : 'failed',
+        regression: null,
+        ledgerId: `out_${index}`,
+      })
+    }
+    const stored = await receipts.list({})
+    const firstReceipt = stored.receipts[0]!
+    assert.ok(firstReceipt.costUsd > 0)
+    assert.ok(firstReceipt.savingPct > 90)
+    const summary = summarizeSavings(stored.receipts, [])
+    assert.equal(summary.calls, 2)
+    assert.equal(summary.savingPct !== null && summary.savingPct > 90, true)
+    assert.equal(summary.ab.verdict.startsWith('no_effect_yet'), true)
+    assert.equal(twoProportionZ({ wins: 5, calls: 5 }, { wins: 5, calls: 5 }), null)
+    assert.equal(twoProportionZ({ wins: 10, calls: 10 }, { wins: 5, calls: 10 }) !== null, true)
+
+    await appendFile(receipts.filePath, '{"version":1,"id":"rcp_torn"\n', 'utf8')
+    const damaged = await receipts.list({})
+    assert.equal(damaged.total, 2)
+    assert.equal(damaged.skippedLines, 1)
+
+    const routes = new RouteStore(join(base, 'routes.jsonl'))
+    const route = await routes.append({
+      taskClass: 'unit-class',
+      model: 'small',
+      tier: 'economy',
+      reason: 'cheapest_within_tolerance: unit',
+      fallback: false,
+      qualityFloorPct: null,
+      ab: { enabled: false, bucket: 0, arm: 'control', challenger: 'small' },
+      alternatives: [],
+      evidence: { goldenRuns: 1, receipts: 0, perModel: [] },
+      estimatedCostUsd: 0.0001,
+      baselineCostUsd: 0.002,
+      savingPct: 95,
+    })
+    assert.match(route.id, /^rte_[0-9a-f]{16}$/)
+    assert.equal((await routes.get(route.id))?.model, 'small')
+    await appendFile(routes.filePath, '{"version":1,"id":"rte_torn"\n', 'utf8')
+    const routeList = await routes.list()
+    assert.equal(routeList.total, 1)
+    assert.equal(routeList.skippedLines, 1)
+  }
+
+  // 66b. Integration: eval evidence per model, a cheaper route, receipts that
+  // cost real tokens, a regression that sends the router back, an A/B report and
+  // a second process that reads the same receipts and sums.
+  {
+    const home = join(tempRoot, 'routing-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const invoke = async (
+      baseTest: string,
+      headers: Record<string, string>,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; json: Record<string, unknown> }> => {
+      const res = await fetch(`${baseTest}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tool, args }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      const parsed = (() => {
+        try {
+          return JSON.parse(body.output) as Record<string, unknown>
+        } catch {
+          return { error: body.output } as Record<string, unknown>
+        }
+      })()
+      return { isError: body.isError, json: parsed }
+    }
+
+    const taskClass = 'fixture-repair'
+    const first = await start()
+    let cheapRouteId = ''
+    try {
+      const claimRes = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'routing-pass-1' }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const priceList = await invoke(first.base, headers, 'model_price_list', {})
+      assert.equal(priceList.isError, false)
+      assert.equal(priceList.json.baselineModel, 'tier-premium')
+      assert.ok(Object.keys(priceList.json.models as Record<string, unknown>).length >= 3)
+
+      // Real golden runs, one per model, so C5 is the evidence the router reads.
+      for (const model of ['tier-economy', 'tier-standard', 'tier-premium']) {
+        for (const [id, command] of [
+          [`${model}-a`, 'node -e "process.exit(0)"'],
+          [`${model}-b`, 'node -e "console.log(1)"'],
+        ] as const) {
+          const savedTask = await invoke(first.base, headers, 'golden_task_save', {
+            id,
+            prompt: `Routing task ${id}`,
+            command,
+            scope: { skillSlug: taskClass, model },
+          })
+          assert.equal(savedTask.isError, false, JSON.stringify(savedTask.json))
+        }
+        const run = await invoke(first.base, headers, 'eval_run', {
+          label: 'routing',
+          scope: { skillSlug: taskClass, model },
+        })
+        assert.equal((run.json.run as { passRate: number }).passRate, 1)
+      }
+
+      // No measurement for a class nobody ran: the baseline and a reason.
+      const blind = await invoke(first.base, headers, 'model_route', { taskClass: 'never-seen' })
+      assert.equal(blind.json.model, 'tier-premium')
+      assert.match(String(blind.json.reason), /no_data_fallback/)
+
+      const routed = await invoke(first.base, headers, 'model_route', {
+        taskClass,
+        tokensIn: 1_000,
+        tokensOut: 500,
+      })
+      assert.equal(routed.isError, false, JSON.stringify(routed.json))
+      assert.equal(routed.json.model, 'tier-economy')
+      assert.match(String(routed.json.reason), /cheapest_within_tolerance/)
+      assert.ok(((routed.json.savingPct as number) ?? 0) > 90)
+      assert.match(String(routed.json.routeId), /^rte_[0-9a-f]{16}$/)
+      cheapRouteId = String(routed.json.routeId)
+      const alternatives = routed.json.alternatives as Array<{ model: string; chosen: boolean; estimatedCostUsd: number }>
+      assert.equal(alternatives.find((entry) => entry.chosen)?.model, 'tier-economy')
+      assert.ok(alternatives.every((entry) => entry.estimatedCostUsd > 0))
+
+      // Five cheap calls succeed, each one leaves a receipt and a ledger line.
+      for (let index = 0; index < 5; index += 1) {
+        const receipt = await invoke(first.base, headers, 'route_receipt', {
+          routeId: cheapRouteId,
+          taskClass,
+          model: 'tier-economy',
+          tokensIn: 1_000,
+          tokensOut: 500,
+          durationMs: 900 + index,
+          outcome: 'success',
+        })
+        assert.equal(receipt.isError, false, JSON.stringify(receipt.json))
+        const record = receipt.json.receipt as {
+          costUsd: number
+          baselineCostUsd: number
+          savingPct: number
+          price: { inputPerMTok: number; outputPerMTok: number }
+          ledgerId: string
+        }
+        assert.ok(record.costUsd > 0)
+        assert.ok(record.baselineCostUsd > record.costUsd)
+        assert.ok(record.savingPct > 90)
+        assert.equal(record.price.inputPerMTok, 0.2)
+        assert.match(record.ledgerId, /^out_[0-9a-f]{16}$/)
+      }
+
+      const ledger = await invoke(first.base, headers, 'outcome_query', { source: 'model', kind: 'model_call', limit: 10 })
+      assert.equal((ledger.json.records as unknown[]).length >= 5, true, 'every receipt points at a ledger entry')
+
+      // A model without a price cannot be costed at zero.
+      const unpriced = await invoke(first.base, headers, 'route_receipt', {
+        taskClass,
+        model: 'no-such-model',
+        tokensIn: 10,
+        tokensOut: 10,
+      })
+      assert.equal(unpriced.isError, true)
+      assert.match(String(unpriced.json.error), /unknown_model/)
+
+      // The eval says the cheap model got worse: C5 lowers its rate, and the
+      // router leaves it. The receipts that follow record the regression.
+      await invoke(first.base, headers, 'golden_task_save', {
+        id: 'tier-economy-broken',
+        prompt: 'A task the cheap model now fails',
+        command: 'node -e "process.exit(3)"',
+        expectExitCode: 0,
+        scope: { skillSlug: taskClass, model: 'tier-economy' },
+      })
+      const dropped = await invoke(first.base, headers, 'eval_run', {
+        label: 'routing',
+        scope: { skillSlug: taskClass, model: 'tier-economy' },
+      })
+      assert.ok(((dropped.json.run as { passRate: number }).passRate ?? 1) < 0.7)
+
+      for (let index = 0; index < 5; index += 1) {
+        const receipt = await invoke(first.base, headers, 'route_receipt', {
+          routeId: cheapRouteId,
+          taskClass,
+          model: 'tier-economy',
+          tokensIn: 1_000,
+          tokensOut: 500,
+          outcome: 'failed',
+        })
+        assert.equal(receipt.json.regression !== null, true, 'the receipt names the regression')
+        const regression = receipt.json.receipt as { regression: { blocked: boolean; reason: string } }
+        assert.equal(regression.regression.blocked, true)
+        assert.match(regression.regression.reason, /regression:/)
+      }
+
+      const rerouted = await invoke(first.base, headers, 'model_route', { taskClass, tokensIn: 1_000, tokensOut: 500 })
+      assert.notEqual(rerouted.json.model, 'tier-economy')
+      assert.equal(rerouted.json.fallback, false)
+      const excluded = (rerouted.json.alternatives as Array<{ model: string; note: string }>).find(
+        (entry) => entry.model === 'tier-economy',
+      )
+      assert.match(excluded?.note ?? '', /regression_excluded/)
+
+      // A/B: find a sequence that lands in the treatment arm and run it.
+      let treatment: { routeId: string; model: string; bucket: number } | null = null
+      for (let sequence = 0; sequence < 200 && !treatment; sequence += 1) {
+        const decision = await invoke(first.base, headers, 'model_route', {
+          taskClass: 'ab-class',
+          tokensIn: 1_000,
+          tokensOut: 500,
+          ab: true,
+          sequence,
+        })
+        const ab = decision.json.ab as { arm: string; bucket: number }
+        if (ab.arm === 'treatment') {
+          treatment = { routeId: String(decision.json.routeId), model: String(decision.json.model), bucket: ab.bucket }
+          assert.equal(treatment.model, 'tier-economy')
+        }
+      }
+      assert.ok(treatment, 'no treatment arm in 200 sequences')
+      await invoke(first.base, headers, 'route_receipt', {
+        routeId: treatment!.routeId,
+        taskClass: 'ab-class',
+        model: 'tier-economy',
+        tokensIn: 1_000,
+        tokensOut: 500,
+        outcome: 'success',
+      })
+
+      const report = await invoke(first.base, headers, 'route_report', { taskClass })
+      assert.equal(report.isError, false, JSON.stringify(report.json))
+      assert.equal(report.json.calls, 10)
+      assert.ok((report.json.costUsd as number) > 0)
+      const savingPct = report.json.savingPct as number
+      assert.ok(savingPct > 90 && savingPct <= 100, `saving ${savingPct}`)
+      assert.equal(report.json.meetsTarget, true)
+      assert.equal(report.json.regressions, 5)
+      const treated = report.json.ab as { treatment: { calls: number }; control: { calls: number }; verdict: string }
+      assert.equal(treated.treatment.calls, 0, 'the A/B call used another class')
+      assert.match(treated.verdict, /no_effect_yet/)
+
+      const globalReport = await invoke(first.base, headers, 'route_report', {})
+      const ab = globalReport.json.ab as {
+        treatment: { calls: number; passRate: number | null }
+        control: { calls: number }
+        verdict: string
+      }
+      assert.equal(ab.treatment.calls, 1)
+      assert.ok(ab.control.calls >= 1)
+      assert.match(ab.verdict, /no_effect|significant/)
+    } finally {
+      await first.close()
+    }
+
+    await appendFile(join(home, 'routing', 'receipts.jsonl'), '{"version":1,"id":"rcp_torn"\n', 'utf8')
+    await appendFile(join(home, 'routing', 'routes.jsonl'), '{"version":1,"id":"rte_torn"\n', 'utf8')
+
+    const second = await start()
+    try {
+      const loginRes = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'routing-pass-1' }),
+      })
+      assert.equal(loginRes.status, 200)
+      const { sessionToken } = (await loginRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const report = await invoke(second.base, headers, 'route_report', { taskClass })
+      assert.equal(report.json.calls, 10)
+      assert.ok((report.json.savingPct as number) > 90)
+      assert.equal(report.json.regressions, 5)
+      const skipped = report.json.skippedLines as { receipts: number; routes: number }
+      assert.equal(skipped.receipts, 1)
+      assert.equal(skipped.routes, 1)
+      const decisions = report.json.decisions as { recent: Array<{ id: string; model: string }> }
+      assert.ok(decisions.recent.length > 0)
+
+      const prices = await invoke(second.base, headers, 'model_price_list', {})
+      assert.equal(prices.json.baselineModel, 'tier-premium')
     } finally {
       await second.close()
     }
