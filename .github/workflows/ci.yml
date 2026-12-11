@@ -131,7 +131,12 @@ jobs:
           # (v1.8.25 shipped with no assets), so the tag is the newest one that
           # actually carries this platform's asset.
           asset="mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz"
+          # The token is what makes this call reliable: an unauthenticated
+          # request from a shared runner address is refused with 403 often
+          # enough that the job went red on an unchanged entry. It reads public
+          # release metadata only, and the strict failure below is unchanged.
           tag=$(curl -fsSL -H 'Accept: application/vnd.github+json' \
+            -H "Authorization: Bearer ${{ github.token }}" \
             'https://api.github.com/repos/modelcontextprotocol/registry/releases?per_page=30' \
             | jq -r --arg a "$asset" '[.[] | select(.assets | any(.name == $a))][0].tag_name // empty')
           if [ -z "$tag" ]; then
