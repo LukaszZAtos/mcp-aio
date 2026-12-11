@@ -32,6 +32,23 @@ Notable changes to the operator console in `console/`. The format follows
   (zielony i czerwony `test_run` z fixture'ów, refleksja ugruntowana przyjęta,
   nieugruntowana odrzucona, drugi proces na tym samym home widzi oba wpisy).
 
+### Fixed
+
+- `orchestrator_resource_status` było zarejestrowane w `tools/list`, ale brakowało
+  go w `TOOL_GROUPS` w `env.ts`, więc filtr grup i dokumentacja liczyły 308
+  narzędzi, gdy serwer podawał 309. Narzędzie jest teraz w grupie `orchestrator`,
+  a `tools/list`, rejestr i `console/README.md` mówią to samo: 309 w 37 grupach.
+- `verify:docs` (check „Documentation claims” w CI) czytał tylko paczkę
+  `agent-env-mcp-server` i nie widział `console/` ani `docs/`: liczba 305 przy
+  309 narzędziach w rejestrze przechodziła na zielono. Teraz sprawdza rejestr
+  konsoli, nagłówek katalogu w `console/README.md`, wiersze grup `test`,
+  `outcomes` i `reflections`, liczbę suit w czterech plikach, sekcję 6 runbooka,
+  najnowszą wersję w tym changelogu względem `console/package.json` i wiersz
+  narzędzi oraz odhaczenie C2 w `docs/all-in-one-plan.md`.
+- Filtr ścieżek w `.github/workflows/ci.yml` nie zawierał `docs/**`, więc commit
+  zmieniający tylko plan nie uruchamiał żadnego checku. `docs/**` jest teraz
+  w filtrze dla `push` i `pull_request`.
+
 ### Changed
 
 - `reflection_propose` i `reflection_list` zostają w grupie `evolution` dla

@@ -10,6 +10,10 @@
  *    files that exist in this repository, and that README carries no link
  *    without a scheme — a `docs/…` path or a `#anchor` has nothing to resolve
  *    against on npmjs.com, which is served from the package page, not a repo;
+ *  - the operator console's own registry, catalogue, runbook, changelog and plan
+ *    status agree with each other — its counts, its suite name, its newest
+ *    changelog version and the plan point it marks done — because none of the
+ *    checks above ever read a file under `console/` or `docs/`;
  *  - every tool registered in `src/tools/env.ts` has its `docs/tools.md` entry,
  *    and no entry describes a tool that no longer exists;
  *  - every number the docs state about the registry matches the registry, the
@@ -391,6 +395,174 @@ async function checkReleaseStatus(claims, published, packageName) {
   }
 }
 
+
+function lineOf(text, index) {
+  return text.slice(0, index).split('\n').length
+}
+
+/**
+ * The console keeps its own registry. The checks above read the packaged
+ * server's `src/tools/env.ts`, so nothing noticed that the console README said
+ * 305 tools while that registry registered 309, or that a tool was live in
+ * `tools/list` but absent from the group list the profile filter uses.
+ */
+function consoleRegistry() {
+  const where = 'console/agent-env-mcp-server/src/tools/env.ts'
+  const path = resolve(repoRoot, where)
+  if (!exists(path)) {
+    fail(where, 'the console registry is missing, so its counts cannot be checked')
+    return null
+  }
+  const source = readFileSync(path, 'utf8')
+  const start = source.indexOf('export const TOOL_GROUPS')
+  if (start === -1) {
+    fail(where, 'no TOOL_GROUPS export, so the console counts cannot be checked')
+    return null
+  }
+  const end = source.indexOf('\n]', start)
+  const block = source.slice(start, end === -1 ? undefined : end)
+  const entries = [...block.matchAll(/\{\s*group:\s*'([^']+)',\s*tools:\s*\[([\s\S]*?)\]/g)].map((match) => ({
+    group: match[1],
+    tools: [...match[2].matchAll(/'([A-Za-z0-9_]+)'/g)].map((tool) => tool[1]),
+  }))
+  if (entries.length < 20) {
+    fail(where, `only ${entries.length} groups parsed from TOOL_GROUPS; the parser is out of date`)
+    return null
+  }
+  return { groups: entries.map((entry) => entry.group), tools: entries.flatMap((entry) => entry.tools), entries }
+}
+
+/** The suite prints its own name; every file that quotes a count has to match it. */
+function consoleSuiteCount() {
+  const where = 'console/tests/self-improvement.test.ts'
+  const path = resolve(repoRoot, where)
+  if (!exists(path)) {
+    fail(where, 'the console suite is missing, so the documented count cannot be checked')
+    return null
+  }
+  const match = /ALL (\d+) ALL-IN-ONE/.exec(readFileSync(path, 'utf8'))
+  if (!match) {
+    fail(where, 'the suite no longer prints "ALL <n> ALL-IN-ONE …", so the documented count cannot be checked')
+    return null
+  }
+  return Number(match[1])
+}
+
+function checkConsoleDocs(registry, suiteTotal) {
+  if (!registry) return null
+  const toolCount = registry.tools.length
+  const groupCount = registry.groups.length
+  const readmeWhere = 'console/README.md'
+  const readmePath = resolve(repoRoot, readmeWhere)
+  if (!exists(readmePath)) {
+    fail(readmeWhere, 'the console README is missing, so its catalogue cannot be checked')
+    return null
+  }
+  const readme = readFileSync(readmePath, 'utf8')
+  const heading = /MCP Tool Catalog \((\d+) Tools Across (\d+) Groups\)/.exec(readme)
+  if (!heading) {
+    fail(readmeWhere, `no "MCP Tool Catalog (<n> Tools Across <n> Groups)" heading; the console registry has ${toolCount} tools in ${groupCount} groups`)
+  } else {
+    counts.claims += 2
+    if (Number(heading[1]) !== toolCount || Number(heading[2]) !== groupCount) {
+      fail(
+        `${readmeWhere}:${lineOf(readme, heading.index)}`,
+        `says ${heading[1]} tools across ${heading[2]} groups; the console registry has ${toolCount} tools in ${groupCount} groups`,
+      )
+    }
+  }
+
+  // The catalogue row is what a reader uses to find a tool, so the three groups
+  // this repository added last have to name every tool in the row.
+  for (const entry of registry.entries) {
+    if (!['test', 'outcomes', 'reflections'].includes(entry.group)) continue
+    const row = readme.split('\n').find((line) => line.startsWith(`| \`${entry.group}\` |`))
+    if (!row) {
+      fail(readmeWhere, `no catalogue row for the \`${entry.group}\` group`)
+      continue
+    }
+    for (const tool of entry.tools) {
+      if (!row.includes(`\`${tool}\``)) fail(readmeWhere, `the \`${entry.group}\` row does not list \`${tool}\``)
+    }
+  }
+
+  if (suiteTotal !== null) {
+    const quoting = [
+      ['README.md', resolve(repoRoot, 'README.md')],
+      ['.github/workflows/ci.yml', resolve(repoRoot, '.github/workflows/ci.yml')],
+      [readmeWhere, readmePath],
+    ]
+    for (const [label, path] of quoting) {
+      if (!exists(path)) continue
+      const text = readFileSync(path, 'utf8')
+      for (const match of text.matchAll(/(\d+)\s+suites\b/g)) {
+        counts.claims += 1
+        if (Number(match[1]) !== suiteTotal) {
+          fail(`${label}:${lineOf(text, match.index)}`, `says ${match[1]} suites; the console suite prints ${suiteTotal}`)
+        }
+      }
+    }
+  }
+
+  const runbookWhere = 'console/docs/operator-runbook.md'
+  const runbookPath = resolve(repoRoot, runbookWhere)
+  if (!exists(runbookPath)) {
+    fail(runbookWhere, 'the operator runbook is missing')
+  } else {
+    const runbook = readFileSync(runbookPath, 'utf8')
+    if (!/^## \d+\. Refleksje z ugruntowaniem$/m.test(runbook)) {
+      fail(runbookWhere, 'no "## <n>. Refleksje z ugruntowaniem" section, so the grounded reflections are not documented')
+    }
+    const reflections = registry.entries.find((entry) => entry.group === 'reflections')?.tools ?? []
+    for (const tool of reflections) {
+      if (!runbook.includes(`\`${tool}\``)) fail(runbookWhere, `does not document \`${tool}\``)
+    }
+  }
+
+  const packagePath = resolve(repoRoot, 'console/package.json')
+  const changelogWhere = 'console/CHANGELOG.md'
+  const changelogPath = resolve(repoRoot, changelogWhere)
+  if (exists(packagePath) && exists(changelogPath)) {
+    const version = JSON.parse(readFileSync(packagePath, 'utf8')).version
+    const changelog = readFileSync(changelogPath, 'utf8')
+    const newest = /^##\s+(\d+\.\d+\.\d+)/m.exec(changelog)
+    if (!newest) {
+      fail(changelogWhere, 'no "## <version>" section, so the version cannot be read')
+    } else if (newest[1] !== version) {
+      fail(
+        `${changelogWhere}:${lineOf(changelog, newest.index)}`,
+        `newest section is ${newest[1]}; console/package.json is ${version}`,
+      )
+    }
+    counts.claims += 1
+  }
+
+  const planWhere = 'docs/all-in-one-plan.md'
+  const planPath = resolve(repoRoot, planWhere)
+  if (!exists(planPath)) {
+    fail(planWhere, 'the plan is missing, so a point marked done cannot be checked')
+  } else {
+    const plan = readFileSync(planPath, 'utf8')
+    counts.claims += 1
+    if (!new RegExp(`\\|\\s*Narzędzia\\s*\\|\\s*${toolCount}\\s+w\\s+${groupCount}\\s+grupach`).test(plan)) {
+      fail(planWhere, `the tools row does not say "${toolCount} w ${groupCount} grupach"; the console registry has that count`)
+    }
+    const c2 = /^#### C2\.[^\n]*$/m.exec(plan)
+    if (!c2) {
+      fail(planWhere, 'no "#### C2." heading')
+    } else {
+      if (!c2[0].includes('✅')) fail(planWhere, 'the C2 heading is not marked done with ✅')
+      const next = plan.indexOf('\n#### ', c2.index + 1)
+      const body = plan.slice(c2.index, next === -1 ? undefined : next)
+      if (!body.includes('**Otwarte:**')) {
+        fail(planWhere, 'the C2 section names nothing under "**Otwarte:**", so what stays open is unstated')
+      }
+    }
+  }
+
+  return { tools: toolCount, groups: groupCount, suites: suiteTotal }
+}
+
 const markdown = [resolve(packageRoot, 'README.md')]
 for (const name of readdirSync(resolve(packageRoot, 'docs')).sort()) {
   if (name.endsWith('.md')) markdown.push(resolve(packageRoot, 'docs', name))
@@ -403,6 +575,7 @@ for (const file of markdown) {
   checkClaims(file, tools.length, groups.length)
 }
 const documented = checkToolReference(tools)
+const consoleDocs = checkConsoleDocs(consoleRegistry(), consoleSuiteCount())
 const meta = checkMetaDescription(tools.length, groups.length)
 const checks = checkCheckCounts(markdown)
 // Judging one of these means asking origin, so the remote is only asked when
@@ -427,6 +600,11 @@ console.log(`  links      ${counts.links} relative and repository links, ${count
 console.log(`  claims     ${counts.claims} numbers (${tools.length} tools, ${groups.length} groups${checks === null ? '' : `, ${checks} end-to-end checks`})`)
 console.log(`  reference  ${documented} documented tools for ${tools.length} registered`)
 console.log(
+  consoleDocs === null
+    ? '  console    the console catalogue could not be read'
+    : `  console    ${consoleDocs.tools} tools in ${consoleDocs.groups} groups in console/README.md${consoleDocs.suites === null ? '' : `, ${consoleDocs.suites} suites in the suite name, the root README, ci.yml and the console README`}`,
+)
+console.log(
   meta === null
     ? '  meta       index.html has no counts to show'
     : `  meta       ${meta.tools} tools in ${meta.groups} groups in index.html meta description`,
@@ -448,4 +626,4 @@ if (problems.length > 0) {
   console.log(`\n${problems.length} problem(s)`)
   process.exit(1)
 }
-console.log('\nEvery link resolves, every anchor exists, every number matches the registry and every unpublished version is still unpublished.')
+console.log('\nEvery link resolves, every anchor exists, every number matches the registry, the console catalogue agrees with its own registry and every unpublished version is still unpublished.')

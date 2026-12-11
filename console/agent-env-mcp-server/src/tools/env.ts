@@ -103,6 +103,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
       'orchestrator_submit_task_plan',
       'orchestrator_peer_review_signoff',
       'orchestrator_list_task_plans',
+      'orchestrator_resource_status',
     ],
   },
   {

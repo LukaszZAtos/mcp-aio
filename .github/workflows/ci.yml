@@ -21,6 +21,7 @@ on:
     paths:
       - 'agent-env-mcp-server/**'
       - 'console/**'
+      - 'docs/**'
       - 'README.md'
       - '.gitignore'
       - 'src/**'
@@ -39,6 +40,7 @@ on:
     paths:
       - 'agent-env-mcp-server/**'
       - 'console/**'
+      - 'docs/**'
       - 'README.md'
       - '.gitignore'
       - 'src/**'
