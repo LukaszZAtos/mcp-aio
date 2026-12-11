@@ -239,6 +239,8 @@ The full documentation lives in [`agent-env-mcp-server/docs/`](agent-env-mcp-ser
 | [Architecture](agent-env-mcp-server/docs/architecture.md) | Modules, storage formats, trade-offs |
 | [Troubleshooting](agent-env-mcp-server/docs/troubleshooting.md) | Symptom → cause → fix |
 | [Releasing](agent-env-mcp-server/docs/releasing.md) | The `v*` tag that publishes to npm: OIDC trusted publishing, the first release through `NPM_TOKEN`, and every setting the npm side needs |
+| [Market research](docs/mcp-landscape-research.md) | Competitors, sandboxes, cost layers and MCP registries, with sources: what each does, what it does not, and where this product is ahead |
+| [All-in-one plan](docs/all-in-one-plan.md) | The product plan 0.7 → 1.0: gaps, what to build, how each item is measured, order and dependencies |
 
 ## Repository layout
 

@@ -1,0 +1,501 @@
+# MCP-AIO: plan „all in one" (0.7 → 1.0 i dalej)
+
+Data: 2026-12-11. Część 2 (luki) i część 3 (plan) zadania „all in one".
+Research z linkami: [`mcp-landscape-research.md`](mcp-landscape-research.md).
+
+Zdanie, które ten plan ma uczynić prawdziwym:
+
+> Agent dostaje jedno połączenie MCP i kończy pracę — kod, pliki, terminal, przeglądarka, git, testy, deploy, dokumentacja, komunikacja, zadania — a produkt mierzy koszt i uczy się na własnych śladach.
+
+Dziś to zdanie jest prawdziwe w około 60%. Reszta to ten plan.
+
+---
+
+## 0. Punkt wyjścia (stan, który mierzymy)
+
+| Obszar | Co jest | Dowód |
+| --- | --- | --- |
+| Narzędzia | 298 w 34 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
+| Konsola | 36 widoków, SSE, REST, SQLite, pliki | `console/src/App.tsx`, `console/README.md` |
+| Pamięć | notatki, graf, RAG, skarbiec wiedzy, Memory Fusion | `memory_*`, `graph_*`, `rag_*`, `knowledge_vault_*` |
+| Skille | wersje, diff, rollback, wyszukiwanie semantyczne, import | `skill_*`, `evolution` |
+| Uczenie | refleksje, ewaluacje, profiler, prompt optimizer, training sessions | `reflection_*`, `eval_suite_*`, `profiler_*`, `trace_optimize_prompt` |
+| Koszty | atrybucja, prognoza, budżet, ROI cache, routing tierów | `cost_attribution_*`, `cost_predictor_*`, `roi_*`, `agent_efficiency_model_tier_route` |
+| Bezpieczeństwo | bramka zgód z SHA-256, AES-256-GCM, tokeny `aenv_*`, sandbox `shell: false`, redakcja | `policy_*`, `secret_*`, `sandbox_*`, `console/agent-env-mcp-server/src/lib/redact.ts` |
+| Wykonanie | pliki, git (odczyt + commit), sandbox, procesy, SQLite, workflow, automatyzacje | `fs_*`, `git_*`, `sandbox_*`, `process_*`, `db_*`, `workflow_*`, `cron_*` |
+| Świat | `web_fetch`, `http_request`, przeglądarka CDP (9 narzędzi), mostek MCP, flota | `web_*`, `http_request`, `browser_*`, `mcp_bridge_*`, `mcp_fleet_*` |
+| Dostawa | Docker (`app_*`), Cloudflare Pages + DNS, npm (pakiet gotowy), tarball | `app_*`, `pages_*`, `dns_*`, `agent-env-mcp-server/docs/releasing.md` |
+| Jakość | 555 testów E2E pakietu, 59 suit konsoli, `verify:docs`, `verify:hosting` | `npm test`, `npm run verify:docs` |
+
+Liczby są przepisane z kodu, nie z pamięci. Punkt M6 (1.0) wymaga, żeby od tej chwili generował je skrypt, bo już raz doszło do rozjazdu: `console/README.md` mówi „140+ narzędzi w 30 grupach", gdy rejestr ma 298 w 34.
+
+---
+
+## Część 2 — luki
+
+### 2.1 Co dziś wymusza wyjście z MCP
+
+Legenda: **W** = trzeba wyjść z MCP i użyć innego narzędzia; **O** = da się obejść w MCP, ale brzydko.
+
+| # | Zadanie użytkownika | Dziś | Dlaczego | Gdzie w planie |
+| --- | --- | --- | --- | --- |
+| 1 | „Uruchom testy i powiedz, co padło" | **W** | brak `test_run`; agent parsuje stdout z `sandbox_exec` i sam zgaduje format raportu | 0.7-A1 |
+| 2 | „Zastosuj ten diff / zrób refaktor w 40 miejscach" | **O** | `fs_edit` robi jedną podmianę; duży diff wymaga wielu wywołań i psuje się w połowie | 0.7-A2 |
+| 3 | „Znajdź definicję i wszystkie użycia symbolu" | **O** | `fs_grep` + `rag_search` działają tekstowo; brak symboli i referencji | 0.7-A3 |
+| 4 | „Wypchnij gałąź i otwórz PR" | **W** | `git_commit` jest, `push`/`PR` wymagają shella lub GitHuba w przeglądarce | 0.7-A4, 0.7-A5 |
+| 5 | „Wdróż to na mój serwer / VPS" | **O** | `app_deploy` (Docker) i `pages_deploy` (Cloudflare) są; brak preflight, health gate i auto-rollbacku | 0.7-A6 |
+| 6 | „Sprawdź, czy UI wygląda dobrze po zmianie" | **O** | `browser_screenshot` jest; brak diffu obrazu, progu i audytu dostępności | 0.7-A8 |
+| 7 | „Zaktualizuj dokumentację do kodu" | **W** | brak generatora; liczby i tabele pisze człowiek i się rozjeżdżają | 0.7-A7 |
+| 8 | „Dokończ po restarcie maszyny" | **O** | `goal_resume_brief` i ślady są; stan runu Dojo żyje w pamięci procesu | 0.7-A9 |
+| 9 | „Zainstaluj zależności i napraw środowisko" | **O** | `agent_env_dependency_doctor` diagnozuje; nie naprawia | 0.7-A10 |
+| 10 | „Wystaw issue w Linear / wyślij maila / powiadom Slacka" | **W** | brak connectorów; jest `mcp_bridge` i `http_request`, czyli praca ręczna | 0.8-B1…B3 |
+| 11 | „Zsynchronizuj plan z issues" | **W** | `tasks` żyje tylko lokalnie | 0.8-B2 |
+| 12 | „Sprawdź najnowszą dokumentację biblioteki X" | **W** | RAG indeksuje workspace, nie dokumentację zewnętrzną | 0.8-B7 |
+| 13 | „Zapytaj Postgresa w chmurze" | **W** | jest `sqlite`; brak connectora Postgresa/Supabase | 0.8-B8 |
+| 14 | „Czy produkt się poprawia?" | **O** | refleksje i ewaluacje są; brak dziennika wyników i reguły promocji | 0.9-C1…C4 |
+| 15 | „Zejdź z kosztem, nie tracąc jakości" | **O** | routing i budżety są; brak cache odpowiedzi i decyzji opartej na pomiarze | 0.9-C6…C8 |
+| 16 | „Pokaż mi, kto co zrobił i ile to kosztowało" | **O** | atrybucja jest; brak jednego raportu produktowego z pięcioma metrykami | 1.0-D6 |
+| 17 | „Zainstaluj to na Windowsie / Macu / w CI" | **W** | CI tylko Ubuntu, brak obrazu i Action | 0.8-B5 |
+| 18 | „Czy mogę to bezpiecznie dać agentowi?" | **O** | polityki i zgody są; brak spisanego przeglądu bezpieczeństwa i threat modelu mostków | 1.0-D1…D5 |
+
+### 2.2 Czego brakuje konstrukcyjnie (nie „funkcji", a zdolności)
+
+1. **Domkniętej pętli weryfikacji.** Mamy wykonanie (`sandbox_exec`, `process_*`) i ślad (`trace_*`), ale nie mamy **dowodu sukcesu** jako obiektu pierwszej klasy. Dziś „sukces" to brak błędu w odpowiedzi narzędzia. Potrzebny jest `outcome` z dowodem: testy, health URL, diff, zrzut.
+2. **Prawa do nieodwracalnych akcji.** `git_commit` jest bezpieczny, ale `push`, `deploy`, `publish`, `send` — nie istnieją jako kontrolowane operacje. Dziś agent robi je przez `sandbox_exec`, gdzie widać tylko komendę, nie intencję.
+3. **Pamięci wykonawczej.** Pamięć jest deklaratywna („co wiemy"). Brakuje pamięci proceduralnej z pomiarem: „ta sekwencja narzędzi dała sukces 8/10 razy, kosztowała X".
+4. **Wspólnego rachunku.** Koszt jest mierzony per wywołanie i per zadanie, ale nie ma jednego raportu „co ten tydzień kosztował i co za to dostaliśmy".
+5. **Granicy zaufania dla świata.** Mostek MCP przyjmuje obce narzędzia; nie ma polityki per mostek (budżet, dozwolone narzędzia, dane, które mogą wyjść).
+6. **Kontraktu wersji.** Store'y nie mają `schemaVersion` w trzech miejscach; brak polityki deprecjacji; brak `--print-schema`.
+7. **Dystrybucji.** Pakiet gotowy, ale niepublikowany; brak obrazu, Action, matrycy macOS/Windows.
+
+### 2.3 Gdzie jesteśmy już mocniejsi (nie ruszać)
+
+- Pamięć + graf + RAG + skarbiec + fuzja pamięci w jednym środowisku — żadne z badanych narzędzi tego nie łączy.
+- Skille z wersjonowaniem, diffem, rollbackiem i wyszukiwaniem semantycznym — Braintrust i Langfuse mają ewaluacje promptów, nie procedur narzędziowych.
+- Bramka zgód z wiązaniem parametrów po SHA-256 — Cline ma „approve", my mamy kryptograficzne powiązanie z argumentami.
+- 36 widoków operatorskich z jednym źródłem prawdy na dysku — żaden badany produkt nie łączy wykonania, pamięci, kosztu i audytu w jednym UI.
+- Praca lokalna bez chmury i bez konta — E2B, Daytona, Modal, Cloudflare, Codespaces i Vercel Sandbox sprzedają chmurę.
+
+---
+
+## Część 3 — plan rozwoju
+
+### 3.1 Zasady planu
+
+- **Jedna miara sukcesu produktu:** odsetek zadań wykonanych bez wyjścia z MCP („escape rate"). Liczba funkcji nie jest miarą.
+- **Rozmiar pracy:** S ≤ 2 dni, M 3–5, L 6–12, XL > 12 dni inżyniera (jeden doświadczony człowiek, bez review).
+- **Kryterium akceptacji** jest zawsze komendą lub liczbą, nie opisem. Jeśli nie da się go zmierzyć w CI, punkt nie jest gotowy.
+- **Kolejność:** najpierw domknięcie pętli, potem mostki, potem uczenie, na końcu zaufanie i kontrakt. Uzasadnienie w 3.7.
+- **Numeracja:** pakiet `agent-env-mcp-server` ma własną roadmapę (`agent-env-mcp-server/docs/roadmap.md`) z 0.8 = dystrybucja i 1.0 = stabilność. Ten plan jest planem **produktu** i te dwa punkty traktuje jako część swoich wersji 0.8 i 1.0. Nie zmieniamy numerów pakietu — zmieniamy to, co produkt obiecuje.
+
+### 3.2 Linia wersji
+
+| Wersja | Hasło | Efekt dla użytkownika | Punkty |
+| --- | --- | --- | --- |
+| **0.7** | Domknięcie pętli | Agent kończy zadanie: testuje, patchuje, commituje, deployuje, dokumentuje — bez wyjścia | A1–A11 |
+| **0.8** | Mostki i dystrybucja | Świat zewnętrzny jest w środku, a produkt instaluje się wszędzie | B1–B8 |
+| **0.9** | Uczenie i koszt | Produkt mierzy własne wyniki i tanieje bez utraty jakości | C1–C8 |
+| **1.0** | Zaufanie i kontrakt | Można to dać agentowi i zespołowi: audyt, wersje, metryki, SLO | D1–D8 |
+| **1.1+** | Skala | Wiele maszyn, rynek skilli, pamięć zespołu, opcjonalny relay | E1–E5 |
+
+### 3.3 0.7 — Domknięcie pętli
+
+Cel wersji: **escape rate ≤ 10%** na zestawie 30 zadań benchmarkowych (3.7).
+
+#### A1. `test_*`: strukturalne wyniki testów
+
+- **Co budujemy.** Grupa `test`: `test_detect` (wykrywa runner i komendę z `package.json`/`pyproject.toml`/`go.mod`/`Cargo.toml`), `test_run` (argv, `shell: false`, timeout, `filter`, `coverage`), `test_failures` (lista `{file, line, test, message, stack}`), `test_rerun_failed`. Parsery dla vitest/jest (`--json`), pytest (`--json-report`), `go test -json`, `cargo test --message-format json`.
+- **Problem.** Dziś agent czyta stdout i sam zgaduje, co padło; to zjada kontekst i myli się przy 200 testach.
+- **Akceptacja.** Na tym repozytorium `test_run` w `console/` zwraca `passed: 59, failed: 0` i `test_failures` zwraca `[]`; po celowym zepsuciu jednego testu zwraca dokładnie jedną porażkę z plikiem i linią. Na `agent-env-mcp-server/` zwraca `555 passed`. Wynik zajmuje < 2 000 tokenów dla 59 suit.
+- **Rozmiar.** M. **Zależności.** brak (używa sandboxa).
+
+#### A2. `patch_apply`: wielohunkowy diff z rollbackiem
+
+- **Co budujemy.** `patch_preview` (co się zmieni, ile plików, ile linii, czy stosuje się czysto), `patch_apply` (unified diff, wiele plików, atomowo: albo wszystkie, albo żaden), `patch_revert` (przywraca bajt w bajt z zapisanego stanu przed patchem).
+- **Problem.** `fs_edit` robi jedną podmianę. Refaktor w 40 miejscach to 40 wywołań, z których 39 może się udać.
+- **Akceptacja.** Diff 200 linii w 12 plikach stosuje się jednym wywołaniem, `npm run build` przechodzi, `patch_revert` przywraca `sha256sum` wszystkich plików do wartości sprzed patcha; patch z konfliktem w środku nie zmienia **żadnego** pliku.
+- **Rozmiar.** M. **Zależności.** brak.
+
+#### A3. `code_*`: symbole i referencje
+
+- **Co budujemy.** `code_outline` (struktura pliku: eksporty, klasy, funkcje, linie), `code_symbols` (szukanie definicji po nazwie i typie), `code_references` (użycia z `file:line`), fallback regex, gdy nie ma parsera dla języka; TS/JS/Python/Go na start.
+- **Problem.** Agent robi `fs_grep` po nazwie i dostaje 80 trafień w komentarzach; płaci kontekstem za filtrowanie.
+- **Akceptacja.** Na `console/` znalezienie definicji `TOOL_GROUPS` i wszystkich użyć zajmuje ≤ 2 wywołania i ≤ 2 000 tokenów; wynik zawiera plik, linię i rodzaj (definicja/użycie). Test na 3 językach.
+- **Rozmiar.** L. **Zależności.** brak.
+
+#### A4. Zapis do gita za bramką zgód
+
+- **Co budujemy.** `git_stage` (ścieżki, jawny zakres), `git_branch_create`, `git_merge_check` (czy merge przejdzie bez konfliktu, bez wykonywania merge'a), `git_push` **tylko** przez bramkę zgód, z `dry_run` domyślnym i powiązaniem zgody z `{remote, branch, commit sha}`.
+- **Problem.** Push istnieje dziś tylko przez `sandbox_exec`; w śladzie widać komendę, ale nie ma dowodu, że człowiek to zatwierdził.
+- **Akceptacja.** `git_push` bez zgody zwraca `policy: require_approval` i **nie** wywołuje gita; zgoda wydana dla innego SHA jest odrzucana (test). Na repo testowym push trafia do zdalnego bare repo i `git_status` pokazuje `ahead: 0`.
+- **Rozmiar.** M. **Zależności.** brak.
+
+#### A5. PR bez wychodzenia z MCP
+
+- **Co budujemy.** `pr_prepare` (tytuł i opis z diffu + **dowody**: wynik `test_run`, lista plików, ryzyka z `diff_review`, linki do śladów), `pr_create` (przez connector GitHub lub `http_request` z tokenem), `pr_status`, `pr_checks`.
+- **Problem.** Agent kończy kod i musi wyjść do przeglądarki, żeby opisać PR; opis nie zawiera dowodów, bo nie ma ich skąd wziąć.
+- **Akceptacja.** `pr_prepare` odmawia utworzenia opisu, gdy w ostatnim `test_run` są porażki, i mówi które. Utworzony opis zawiera sekcję „Dowody" z liczbą testów i czasem. Test na lokalnym atrapie API GitHuba.
+- **Rozmiar.** M. **Zależności.** A1, B1 (connector).
+
+#### A6. Deploy z preflightem i auto-rollbackiem
+
+- **Co budujemy.** `deploy_preflight` (build, obecność Dockerfile/lockfile, wolny port, plan rollbacku), `deploy_run` (nad `app_*`/`pages_*`), `deploy_verify` (HTTP 200 + oczekiwany tekst + opcjonalny zrzut), `deploy_rollback` (poprzedni obraz/deployment).
+- **Problem.** `app_deploy` mówi „uruchomione", nie „działa". `pages_rollback` jest, ale Docker nie ma odpowiednika.
+- **Akceptacja.** Wdrożenie konsoli: `deploy_verify` zwraca 200 dla `/api/health`; po wstrzyknięciu błędu startu `deploy_run` sam wycofuje i zwraca `rolledBack: true` z logiem przyczyny. Sprawdzone w `verify:hosting` na prawdziwym Dockerze.
+- **Rozmiar.** M. **Zależności.** A1 (dowód testów w preflight).
+
+#### A7. `docs_generate` z kontrolą rozjazdu
+
+- **Co budujemy.** `docs_generate` (README/API/CHANGELOG z kodu i śladów), `docs_check` (liczby, linki, tabele narzędzi — rozszerzenie `verify:docs` na `console/` i `docs/`), `docs_counts` (jedno źródło liczb: narzędzia, grupy, widoki, testy).
+- **Problem.** `console/README.md` twierdzi „140+ narzędzi w 30 grupach", a rejestr ma 298 w 34. Człowiek nie utrzyma tego ręcznie.
+- **Akceptacja.** `docs_check` przechodzi na całym repo; po zmianie liczby narzędzi w rejestrze bez aktualizacji dokumentu **failuje** i wypisuje plik oraz oczekiwaną liczbę. Zero liczb wpisanych ręcznie w wygenerowanych sekcjach.
+- **Rozmiar.** M. **Zależności.** brak.
+
+#### A8. Weryfikacja UI: diff obrazu i a11y
+
+- **Co budujemy.** `ui_capture` (zrzut z ustalonego viewportu i stanu), `ui_compare` (diff pikselowy, próg %, region), `ui_a11y` (kontrast, etykiety, kolejność nagłówków, focus), `ui_flow` (klik po selektorze z `evaluate`, bez limitu locatora).
+- **Problem.** „Wygląda dobrze" to twierdzenie bez dowodu; w tej sesji dwa razy trzeba było robić zrzuty ręcznie, żeby zobaczyć zwinięte alerty.
+- **Akceptacja.** Przesunięcie elementu o 2 px jest wykrywane przy progu 0,1% na 20 parach zrzutów, bez fałszywych alarmów na zmianie tekstu poza regionem. `ui_a11y` znajduje celowo wstawiony kontrast 2,1:1.
+- **Rozmiar.** M. **Zależności.** `browser_*` (jest).
+
+#### A9. Trwały stan sesji i runów
+
+- **Co budujemy.** Zapis stanu runu Dojo, batcha i workflow do `runs/<id>.json` po każdym kroku; `session_resume` (wznów od ostatniego checkpointu, bez powtórzenia wywołań — używa `idempotencyKey`), `run_recover` (po `kill -9` oznacza przerwane runy i proponuje wznowienie).
+- **Problem.** Restart procesu zabija run; użytkownik traci 20 minut pracy agenta.
+- **Akceptacja.** `kill -9` w środku runu, restart serwera, `session_resume` kończy run; liczba wywołań narzędzi z efektem ubocznym nie rośnie (test porównuje ślad). Run bez checkpointu jest oznaczony `interrupted`, nie `failed`.
+- **Rozmiar.** L. **Zależności.** brak.
+
+#### A10. `env_repair`
+
+- **Co budujemy.** `dependency_install` (tylko z lockfile: `npm ci`, `bun install --frozen-lockfile`, `pip install -r`, `cargo fetch`; allowlista, bez `npm install <cokolwiek>`), `env_repair` (brak Node/Python/Docker/przeglądarki → konkretna komenda instalacji, nie wykonanie), `env_verify` (build przechodzi po naprawie).
+- **Problem.** Świeża maszyna wymaga 10 ręcznych kroków; `--check` tylko diagnozuje.
+- **Akceptacja.** Na czystym kontenerze: `env_repair` → `dependency_install` → `npm run build` przechodzi, w ≤ 3 wywołaniach. Instalacja pakietu spoza lockfile jest odrzucana.
+- **Rozmiar.** M. **Zależności.** brak.
+
+#### A11. `publish_dry_run`
+
+- **Co budujemy.** `publish_dry_run` (`npm pack --dry-run`, rozmiar, liczba plików, wersja, zgodność z `CHANGELOG.md`), `publish_check` (czy `NPM_TOKEN` jest, czy wersja jest już zajęta).
+- **Problem.** Roadmapa 0.2 czeka na token, a nikt nie sprawdził tarballa po ostatnich zmianach.
+- **Akceptacja.** Na `agent-env-mcp-server/` raportuje wersję, rozmiar w granicach 10% od udokumentowanego i listę plików równą dokumentacji; brak tokenu daje `ready: false, reason: NPM_TOKEN` zamiast wyjątku.
+- **Rozmiar.** S. **Zależności.** brak.
+
+**Akceptacja wersji 0.7.** Wszystkie punkty zielone, `npm test` w `console/` i `agent-env-mcp-server/` przechodzi, a benchmark 30 zadań (3.7) daje escape rate ≤ 10%.
+
+---
+
+### 3.4 0.8 — Mostki i dystrybucja
+
+Cel wersji: **escape rate ≤ 5%**; instalacja w ≤ 10 minut na Windows, macOS, Linux i w CI.
+
+#### B1. Framework connectorów
+
+- **Co budujemy.** `connector_add` / `connector_list` / `connector_test` / `connector_remove`; adaptery: GitHub, Linear, Notion, Slack, Gmail, Google Calendar. Connector to **adapter nad MCP serverem lub HTTP API**, nie reimplementacja. Każdy connector deklaruje: narzędzia, wymagane scope'y, klasę akcji (`read` / `write` / `irreversible`), mapowanie sekretów, limity tempa. Sekrety zostają w serwerze; model nigdy ich nie widzi.
+- **Problem.** Dziś integracja zewnętrzna to `mcp_bridge_add` + ręczne wywołania albo `http_request` z tokenem w środku. To praca dla autora, nie dla użytkownika.
+- **Akceptacja.** Sześć connectorów w trybie read-only działa w testach z atrapami; każda akcja `write` wymaga zgody (test: bez zgody żądanie nie wychodzi); token nie pojawia się w żadnym wyniku, zasobie, śladzie ani odpowiedzi API (test na wzorce). `connector_test` na zły token zwraca nazwę zmiennej, nie wartość.
+- **Rozmiar.** XL (można dzielić po connectorze: każdy M). **Zależności.** A5 (dowody w PR), polityka zgód (jest).
+
+#### B2. Dwukierunkowa synchronizacja zadań
+
+- **Co budujemy.** `sync_link` (lokalne zadanie ↔ issue), `sync_pull`, `sync_push`, reguły konfliktu: zewnętrzny wygrywa tytuł i status, lokalny wygrywa notatki i ślady; każdy konflikt trafia do `sync_conflicts`. Mapowanie statusów: `todo/doing/done/dropped` ↔ Linear/GitHub.
+- **Problem.** Plan jest w MCP, a zespół patrzy w Linear albo issues. Dwa źródła prawdy to dwa razy więcej pracy.
+- **Akceptacja.** Trzy cykle synchronizacji nie tworzą duplikatów (test liczy zadania i issues); zmiana statusu po obu stronach kończy się jednym wpisem konfliktu i jednym zwycięzcą, zgodnie z regułą. Zero utraconych notatek (hash przed/po).
+- **Rozmiar.** L. **Zależności.** B1.
+
+#### B3. Komunikacja wychodząca
+
+- **Co budujemy.** `notify_send` (Slack, e-mail, webhook) z szablonem, `notify_digest` (podsumowanie runu: co zrobiono, testy, koszt, link do śladu), limity tempa i deduplikacja.
+- **Problem.** Wynik pracy zostaje w konsoli; zespół dowiaduje się o nim, gdy ktoś zajrzy.
+- **Akceptacja.** Digest zawiera testy, koszt i link; wysyłka powyżej limitu jest odrzucana z podaniem limitu; ten sam digest w 5 minut nie wychodzi dwa razy. Treść przechodzi redakcję sekretów (test).
+- **Rozmiar.** M. **Zależności.** B1, A7 (link do dokumentu).
+
+#### B4. Kalendarz i czas
+
+- **Co budujemy.** `calendar_list`, `calendar_create` (przez connector), `time_now` (jeden zegar w śladach, deterministyczny w testach), `schedule_external` (Dojo schedule ↔ kalendarz).
+- **Problem.** Harmonogram Dojo jest lokalny; zespół nie widzi, kiedy agent pracuje.
+- **Akceptacja.** Utworzenie wpisu w kalendarzu z harmonogramu i odczyt z powrotem; `time_now` jest jedynym źródłem czasu w śladach (test: dwa zdarzenia mają zgodny zegar). Wpis wymaga zgody.
+- **Rozmiar.** S. **Zależności.** B1.
+
+#### B5. Dystrybucja: npm, rejestr, Docker, Action, macOS/Windows
+
+- **Co budujemy.** Publikacja npm z `mcpName`; wpis w oficjalnym MCP Registry (namespace `io.github.LukaszZAtos`); obraz OCI z `AGENT_ENV_HOME` jako wolumenem i dashboardem na loopbacku; reużywalny GitHub Action (uruchamia serwer na jeden job, wgrywa handover i ślad jako artefakty); matryca CI `ubuntu`/`macos`/`windows`.
+- **Problem.** Instalacja to dziś `npx` z checkoutu albo tarball; CI dowodzi tylko Ubuntu.
+- **Akceptacja.** `npm view agent-env-mcp-server version` zwraca wersję; wpis w rejestrze jest widoczny i instalowalny; obraz odpowiada na `--version`; Action wgrywa artefakty w przykładzie; job Windows przechodzi ten sam `npm test` co Linux.
+- **Rozmiar.** L. **Zależności.** A11, sekret `NPM_TOKEN` (procedura w `agent-env-mcp-server/docs/releasing.md`).
+
+#### B6. Hartowanie mostka MCP
+
+- **Co budujemy.** Per mostek: budżet tokenów, allowlista narzędzi, klasyfikacja ryzyka, cache schematów, health check z degradacją < 1 s, timeout i circuit breaker, „dane, które mogą wyjść" (allowlista pól).
+- **Problem.** Martwy mostek blokuje run; obcy serwer widzi wszystko, co wyślemy.
+- **Akceptacja.** Martwy mostek nie zatrzymuje runu (test: 100% zadań kończy się, mostek oznaczony `degraded`); narzędzie spoza allowlisty jest odrzucane; wyjście danych zawiera tylko dozwolone pola (test na kanarku).
+- **Rozmiar.** L. **Zależności.** B1.
+
+#### B7. Dokumentacja zewnętrzna (Context7-like)
+
+- **Co budujemy.** `docs_lookup` (zapytanie do Context7 lub innego źródła dokumentacji bibliotek), `docs_pin` (zapis wersji dokumentacji w pamięci projektu), integracja z `rag_*` jako osobna kolekcja.
+- **Problem.** Agent zna bibliotekę z treningu i halucynuje API. Dziś ratuje go `web_fetch`, który nie jest indeksowany.
+- **Akceptacja.** Pytanie o API biblioteki zwraca fragment z linkiem i wersją; nieznana biblioteka zwraca `not found` zamiast zgadywania; zapisana dokumentacja jest dostępna offline w kolejnej sesji.
+- **Rozmiar.** M. **Zależności.** brak (Context7 to zewnętrzne źródło).
+
+#### B8. Connector bazy danych
+
+- **Co budujemy.** `db_connect` (Postgres/Supabase, read-only na poziomie roli, nie na poziomie SQL), `db_query_remote` (parametryzowane, limit wierszy, timeout), `db_schema_remote`, jawne oznaczenie „to nie jest sandbox".
+- **Problem.** Jest `sqlite`; chmurowa baza wymaga wyjścia z MCP.
+- **Akceptacja.** Zapytanie `DROP`/`UPDATE` jest odrzucane przed wysłaniem, gdy rola jest read-only; wynik > limitu wierszy jest obcinany z liczbą pominiętych; łańcuch połączenia nigdy nie trafia do wyniku.
+- **Rozmiar.** M. **Zależności.** B1.
+
+**Akceptacja wersji 0.8.** Escape rate ≤ 5%; instalacja na trzech systemach i w CI; sześć connectorów read-only + trzy write za zgodą; martwy mostek nie psuje runu.
+
+---
+
+### 3.5 0.9 — Uczenie i koszt
+
+Cel wersji: **koszt na zadanie −20% przy niepogorszonej jakości**; **0 niepopartych wniosków** w promowanych skillach.
+
+#### C1. Dziennik wyników (outcome ledger)
+
+- **Co budujemy.** Każdy run dostaje `outcome`: `success` / `partial` / `failed` / `unknown`, z **dowodem**: wynik testów, health URL, diff, zrzut, ocena człowieka. `outcome_record`, `outcome_query`, eksport OTLP do obserwowalności (Langfuse/Phoenix).
+- **Problem.** Dziś „sukces" to brak błędu w odpowiedzi narzędzia. Bez wyniku nie ma uczenia.
+- **Akceptacja.** 100% runów Dojo ma wiersz outcome; run bez dowodu jest `unknown` i widać go w raporcie jako lukę. Eksport OTLP waliduje się w Phoenix (test integracyjny na atrapie).
+- **Rozmiar.** L. **Zależności.** A1, A6.
+
+#### C2. Refleksje z ugruntowaniem
+
+- **Co budujemy.** Każda refleksja musi cytować `trace_id` i powtarzalny dowód (test, log, diff). `reflection_verify` odrzuca twierdzenie bez dowodu; `reflection_evidence` pokazuje, co potwierdza wniosek. Model może formułować wniosek, ale nie może go wymyślić.
+- **Problem.** „Agent uważa, że problemem był brak pamięci" to hipoteza, nie wiedza. Bez reguły dowodowej produkt będzie się uczył fikcji.
+- **Akceptacja.** Zestaw 20 celowo niepopartych refleksji: **0** przechodzi weryfikację. Refleksja poparta trace'em przechodzi i linkuje się w grafie. Odsetek odrzuconych jest metryką produktu.
+- **Rozmiar.** M. **Zależności.** C1.
+
+#### C3. Bramka promocji skilla
+
+- **Co budujemy.** Skill promowany tylko wtedy, gdy: (a) przechodzi `eval_suite`, (b) wygrał na ≥ 5 runach, (c) dolna granica przedziału Wilsona na sukces jest wyższa niż poprzedniej wersji. `skill_promote`, `skill_demote`, `skill_compare`.
+- **Problem.** Mamy wersje i rollback, ale nie mamy reguły, która mówi „ta wersja jest lepsza". Dziś decyduje wrażenie.
+- **Akceptacja.** Promocja bez ewaluacji jest odrzucana; promocja przy 4 runach jest odrzucana z podaniem braku próby; rollback w jednym wywołaniu przywraca poprzednią wersję i ślad to pokazuje. Test statystyczny na danych syntetycznych: 6/6 vs 5/10 nie promuje.
+- **Rozmiar.** M. **Zależności.** C1, `eval_suite_*` (jest).
+
+#### C4. Kompilator trajektorii → skill
+
+- **Co budujemy.** `trace_mine` (powtarzalne n-gramy narzędzi z `pattern_analyzer_scan`), `skill_candidate` (szkic `SKILL.md` z parametrami i warunkami), `skill_candidate_accept` (wymaga C3), pomiar użycia: ile razy skill został wybrany i z jakim wynikiem.
+- **Problem.** Doświadczenie zostaje w śladach i nikt go nie zamienia w procedurę.
+- **Akceptacja.** Na 200 śladach: ≥ 10 kandydatów, z tego ≥ 3 zaakceptowane i użyte w kolejnych runach (mierzone `skill_usage`), a użycie podnosi sukces o ≥ 5 pkt proc. w porównaniu z brakiem skilla.
+- **Rozmiar.** L. **Zależności.** C1, C3.
+
+#### C5. Ewaluacje jako produkt
+
+- **Co budujemy.** Repozytorium zadań złotych (30 startowych), uruchamianie nocne, wynik per skill/model/wersja, porównanie eksperymentów w jednym widoku, blokada promocji przy regresji.
+- **Problem.** Ewaluacje są, ale nie ma z nich decyzji. Braintrust i Langfuse robią to dobrze — my musimy to mieć w pętli.
+- **Akceptacja.** Nocny job publikuje wynik (sukces, koszt, p95); regresja > 3 pkt proc. blokuje promocję i tworzy wpis w dzienniku; widok pokazuje dwie wersje obok siebie.
+- **Rozmiar.** L. **Zależności.** C1, C3.
+
+#### C6. Router modeli z paragonem
+
+- **Co budujemy.** Decyzja o modelu na podstawie **własnych pomiarów** (klasa zadania → koszt i sukces z C1), A/B na 10% ruchu, cache odpowiedzi i cache semantyczny, kompresja kontekstu (`context_pack` jest), każde wywołanie dostaje `route_reason` i `route_id`.
+- **Problem.** Mamy `agent_efficiency_model_tier_route` i `roi_cache_*`, ale decyzja nie jest sprzężona z wynikiem. Routing bez pomiaru to zgadywanie.
+- **Akceptacja.** Ten sam sukces na benchmarku, koszt **−20%**; każdy wybór modelu ma w śladzie powód i identyfikator; A/B pokazuje różnicę istotną statystycznie albo eksperyment jest zamykany jako „brak efektu".
+- **Rozmiar.** L. **Zależności.** C1, C5.
+
+#### C7. Budżety per zadanie i agent
+
+- **Co budujemy.** Koperta budżetu (`task`, `run`, `project`, `agent`), twardy stop, plan degradacji (tańszy tier → mniej kroków → pytanie do człowieka), prognoza przed startem (`cost_predictor_*` jest), rozliczenie po.
+- **Problem.** `roi_budget_guard` istnieje, ale nie ma jednej koperty na zadanie i ścieżki „co robimy, gdy brakuje".
+- **Akceptacja.** Run nie przekracza budżetu o więcej niż 5%; przy 80% budżetu uruchamia się degradacja; przy 100% run zatrzymuje się z raportem, nie z wyjątkiem. Trzy scenariusze w teście.
+- **Rozmiar.** M. **Zależności.** C6.
+
+#### C8. Kiedy nie optymalizować
+
+- **Co budujemy.** Tabela decyzji: kiedy routing/cache/kompresja **nie** ma sensu (krótkie zadania, unikalny kontekst, wysoka zmienność, koszt narzutu > oszczędności). `optimization_advice` zwraca rekomendację z liczbami; automatyczne wyłączanie routingu poniżej progu tokenów.
+- **Problem.** Optymalizacja może kosztować więcej, niż oszczędza — najczęstszy błąd w takich systemach.
+- **Akceptacja.** Narzut routingu < 3% kosztu zadania (pomiar); dla 3 klas zadań system sam mówi „nie optymalizuj" i to uzasadnia liczbą; wyłączenie routingu daje wynik zgodny z rekomendacją.
+- **Rozmiar.** M. **Zależności.** C6, C7.
+
+**Akceptacja wersji 0.9.** Koszt na zadanie −20% bez spadku sukcesu > 1 pkt proc.; 0 niepopartych refleksji; każda promocja skilla ma dowód; budżet nieprzekroczony.
+
+---
+
+### 3.6 1.0 — Zaufanie i kontrakt
+
+Cel wersji: produkt można dać agentowi, zespołowi i audytorowi.
+
+#### D1. Spisany przegląd bezpieczeństwa
+
+- **Co budujemy.** Threat model po punktach wejścia: argument narzędzia, sandbox, guard komend, token dashboardu, CSP, sekret i jego klucz, containment ścieżek, importowane skille, socket Dockera, przeglądarka, `web_fetch`, **connectory i mostki**. Każdy wiersz: asset, atakujący, kontrola, ryzyko szczątkowe. Znaleziska z id, wagą, statusem i testem regresyjnym.
+- **Akceptacja.** Każde znalezisko `fixed` ma test w suite; żadne nie jest „miękkie" w prozie; strona `agent-env-mcp-server/docs/security.md` ma datę i tabelę. Zero znalezisk bez statusu.
+- **Rozmiar.** L. **Zależności.** B1, B6.
+
+#### D2. Wersje store'ów i migracje
+
+- **Co budujemy.** `schemaVersion` w każdym store (w tym notatka pamięci, frontmatter skilla, handover), migracja przy starcie, `--migrate --dry-run`, odmowa dla nowszej wersji bez przepisywania pliku.
+- **Akceptacja.** Home z 0.8 otwiera się w 1.0 po jednej migracji; home z 1.1 jest odrzucony z numerem wersji i plik pozostaje identyczny (hash); drugie uruchomienie nie zmienia bajtów.
+- **Rozmiar.** L. **Zależności.** brak (istnieje jako zadanie 7 w roadmapie pakietu).
+
+#### D3. Rejestr akcji nieodwracalnych
+
+- **Co budujemy.** Jedna lista akcji nieodwracalnych (`git_push`, `deploy_run`, `publish`, `notify_send` do wielu, `db_execute` na zdalnej bazie, `connector` write), każda z: wymaganą zgodą, TTL, powiązaniem hash, opcjonalną zasadą „cztery oczy", i `dry_run` tam, gdzie to możliwe.
+- **Problem.** Dziś zgoda jest per narzędzie, nie per klasa ryzyka; agent może obejść ją przez `sandbox_exec`.
+- **Akceptacja.** Guard obejmuje też `sandbox_exec` (komenda `git push` bez zgody jest odrzucana — test); każda akcja z listy ma test „bez zgody nic nie wyszło"; wygasła zgoda jest odrzucana.
+- **Rozmiar.** M. **Zależności.** A4, A6.
+
+#### D4. Twardszy sandbox
+
+- **Co budujemy.** Opcjonalny backend kontenerowy (Docker/Podman) dla `sandbox_exec`, allowlista egressu sieciowego, limity CPU/RAM/czasu, sekrety wstrzykiwane per zadanie, nie globalnie; `sandbox_policy` w konsoli.
+- **Problem.** „Sandbox jest katalogiem, nie kontenerem" — to uczciwe, ale nie wystarcza, gdy agent ma dostęp do sekretów.
+- **Akceptacja.** W trybie `container` próba odczytu `$HOME` poza wolumenem zawodzi; brak sieci blokuje `curl` poza allowlistą; sekret zadania A nie jest widoczny w zadaniu B (test).
+- **Rozmiar.** L. **Zależności.** A10.
+
+#### D5. Podpisany pakiet audytu
+
+- **Co budujemy.** `audit_bundle` (ślad + zgody + wyniki + koszty + hash plików, podpisane Ed25519 — snapshoty już są), `audit_verify` (weryfikacja offline), eksport do jednego pliku.
+- **Problem.** Audyt jest w UI, ale nie da się go wynieść i pokazać komuś, kto nie ma dostępu.
+- **Akceptacja.** Bundle z 100 zdarzeń weryfikuje się offline; zmiana jednego bajtu psuje weryfikację z podaniem zdarzenia; rozmiar < 5 MB na 1 000 zdarzeń.
+- **Rozmiar.** M. **Zależności.** C1, D1.
+
+#### D6. Metryki produktu z jednym źródłem
+
+- **Co budujemy.** Pięć metryk (3.8) liczonych z trace'ów i outcome ledger, widok „Produkt" w konsoli, SLO i alert przy przekroczeniu; żadna liczba nie jest wpisana ręcznie.
+- **Akceptacja.** Widok pokazuje wartości z ostatnich 7/30 dni; po wstawieniu sztucznych danych metryki się zmieniają; `docs_check` pilnuje, żeby liczby w dokumentacji pochodziły z tego samego źródła.
+- **Rozmiar.** M. **Zależności.** C1, A7.
+
+#### D7. Kontrakt dokumentacji
+
+- **Co budujemy.** `docs_check` obejmuje całe repo (konsola, pakiet, strona, ten katalog `docs/`); każda liczba w Markdownie, która ma odpowiednik w kodzie, jest generowana albo oznaczona jako „opisowa".
+- **Akceptacja.** Zmiana liczby narzędzi bez aktualizacji dokumentów failuje CI; zero ręcznych liczb w sekcjach „stan".
+- **Rozmiar.** S. **Zależności.** A7.
+
+#### D8. Zamrożone API i deprecjacja
+
+- **Co budujemy.** `--print-schema` (JSON Schema narzędzi i store'ów), polityka: narzędzie `deprecated` działa jedną wersję minor, ostrzega w każdym wyniku i jest w `CHANGELOG.md`; semver dla schematów.
+- **Akceptacja.** Wydrukowany dokument waliduje się jako JSON Schema 2020-12 i zgadza się z rejestrem (test); narzędzie usunięte bez deprecacji failuje CI.
+- **Rozmiar.** M. **Zależności.** D2.
+
+**Akceptacja wersji 1.0.** Przegląd bezpieczeństwa bez znalezisk bez statusu; migracja 0.8 → 1.0 przechodzi; wszystkie akcje nieodwracalne za bramką; pięć metryk z SLO; `--print-schema` stabilne.
+
+---
+
+### 3.7 1.1+ — dalej
+
+| # | Co budujemy | Problem | Akceptacja | Rozmiar | Zależności |
+| --- | --- | --- | --- | --- | --- |
+| E1 | Flota: wiele maszyn z heartbeatem, podział pracy, work stealing | Jeden home to jedno środowisko; zespół ma kilka | 3 maszyny wykonują 10 zadań bez kolizji plików; awaria jednej nie zatrzymuje kolejki | L | A9, B6 |
+| E2 | Rynek skilli i connectorów z podpisem i proweniencją | Import skilla to dziś akt zaufania | Instalacja odrzuca skill bez podpisu lub z niezgodnym hash; 10 skilli z rynku działa | M | C3, D5 |
+| E3 | Pamięć zespołu z uprawnieniami i recenzją | Pamięć jest wspólna albo prywatna, bez pomiędzy | 3 role widzą różne zestawy notatek; zmiana notatki wymaga recenzji wg polityki | M | D2 |
+| E4 | Opcjonalny relay dla zdalnego MCP bez VPN | Zdalny dostęp wymaga dziś tunelu | Relay wyłączony domyślnie; włączony wymaga OAuth i nie widzi sekretów | L | B1, D1 (decyzja właściciela: łamie „non-goal" braku usługi hostowanej) |
+| E5 | Publiczny benchmark modeli na naszych zadaniach | Routing opiera się na naszych danych, ale nikt ich nie widzi | Ranking publikowany co miesiąc z metodą i kosztem; kod ewaluacji otwarty | M | C5, C6 |
+
+---
+
+### 3.8 Metryki produktu
+
+Wszystkie liczone z `outcome` (C1) i śladów; żadna nie jest wpisana ręcznie (D6). „Escape" to zdarzenie, w którym użytkownik wykonał krok poza MCP — wykrywane w benchmarku przez obserwację, nie przez telemetrię użytkownika.
+
+| Metryka | Definicja | Cel 0.7 | Cel 1.0 | Skąd |
+| --- | --- | --- | --- | --- |
+| **TTFS** (czas do pierwszego sukcesu) | Od instalacji do pierwszego zadania z `outcome: success` | ≤ 15 min | ≤ 5 min | znaczniki w śladach + kreator konfiguracji |
+| **Autonomy rate** | Odsetek zadań z `success` bez zgody człowieka w środku | ≥ 50% | ≥ 80% | `outcome` + `approvals` |
+| **Escape rate** | Odsetek zadań, w których trzeba było wyjść z MCP | ≤ 10% | ≤ 3% | benchmark 3.9 |
+| **Koszt na zadanie** | Mediana kosztu zadania z `success` | −20% vs 0.6 | −40% vs 0.6 | `cost_attribution_*` |
+| **Retencja** | Aktywne home, które w tygodniu 4 wykonały ≥ 1 zadanie | pomiar | ≥ 40% | ślady z `home_id` |
+| **Jakość uczenia** | Odsetek refleksji odrzuconych przez `reflection_verify` (ma być wysoki) i promocji z dowodem (100%) | — | 100% promocji z dowodem | C2, C3 |
+| **Czas zatwierdzenia** | Mediana od żądania zgody do decyzji | pomiar | ≤ 5 min | `approvals` |
+| **Rollback rate** | Odsetek deployów wycofanych automatycznie | pomiar | ≤ 10% | A6 |
+
+Uwaga o koszcie: „−20%" to cel względem zmierzonej linii bazowej z 0.6 na **tym samym** benchmarku. Bez linii bazowej liczba jest reklamą, nie pomiarem.
+
+### 3.9 Benchmark 30 zadań
+
+Stały zestaw, wersjonowany w repo, bez którego nie da się zmierzyć escape rate:
+
+| Klasa | Liczba | Przykład | Dowód sukcesu |
+| --- | --- | --- | --- |
+| Naprawa błędu | 8 | test czerwony → zielony | `test_run` 0 porażek |
+| Funkcja | 6 | nowy endpoint + test | test + build |
+| Refaktor | 4 | zmiana nazwy w 20 plikach | build + testy |
+| Dokumentacja | 3 | README zgodne z kodem | `docs_check` |
+| Deploy | 3 | wdrożenie i health | `deploy_verify` 200 |
+| Integracja | 3 | issue → PR | `pr_status` + link |
+| Badanie | 3 | odpowiedź z 3 źródłami | cytowania + zapis w pamięci |
+
+Każde zadanie ma: punkt startowy (commit), komendę sprawdzającą, limit kosztu i listę kroków, które wymagają wyjścia z MCP (to jest licznik escape).
+
+### 3.10 Kolejność i uzasadnienie
+
+1. **0.7 przed 0.8.** Nie można ogłosić „all in one", dopóki agent nie umie **skończyć** zadania. Mostki bez domkniętej pętli zwiększają liczbę miejsc, w których użytkownik wychodzi — czyli pogarszają główną metrykę.
+2. **Testy przed PR-ami i deployem.** Bez `test_run` nie ma dowodu, a bez dowodu PR i deploy są teatrem (A5 i A6 zależą od A1).
+3. **Patch przed refaktorem na skalę.** `fs_edit` jest przyczyną połowicznych zmian; A2 jest tani i odblokowuje A3.
+4. **Connector przed synchronizacją.** B2 nie ma sensu bez B1; każdy connector to M, więc B1 można wydawać po jednym.
+5. **Uczenie po pętli.** C1 potrzebuje `outcome`, a `outcome` potrzebuje A1 i A6. Uczenie na „braku błędu" nauczyłoby produkt złych nawyków.
+6. **Koszt po jakości.** C6 routing bez C5 (pomiar jakości) to optymalizacja w ciemno. Najpierw wiemy, co jest sukcesem, potem tniemy koszt.
+7. **Zaufanie na końcu.** Przegląd bezpieczeństwa ruchomej powierzchni daje znaleziska nieaktualne przed naprawą (to samo uzasadnienie jest w roadmapie pakietu). 1.0 zamyka kontrakt, gdy kształt jest stabilny.
+8. **Dystrybucja w 0.8, nie później.** Bez instalacji w 10 minut reszta planu nie ma odbiorców. To jedyny punkt, który świadomie wyprzedza uczenie.
+
+Zależności w skrócie:
+
+```
+A1 ── A5 ── B1 ── B2, B3, B4, B8
+A1 ── A6 ── C1 ── C2, C3 ── C4, C5 ── C6 ── C7, C8
+A2, A3 ── (nic nie blokują)
+A4 ── D3;  A6 ── D3
+A11 ── B5 ── E1
+A7 ── D6, D7
+```
+
+### 3.11 Decyzje, które trzeba podjąć w środku (i reguła)
+
+**Kiedy integracja w środku, a kiedy przez mostek.**
+
+| Sytuacja | Decyzja | Dlaczego |
+| --- | --- | --- |
+| Narzędzie ma publiczne API i stabilny MCP (GitHub, Linear, Notion, Slack) | **Mostek / connector**, nie reimplementacja | Właściciel utrzymuje API; my nie chcemy ścigać zmian |
+| Narzędzie jest częścią pętli weryfikacji (testy, deploy, diff, a11y) | **W środku, natywnie** | Musi być w śladzie, mieć dowód i podlegać polityce |
+| Sekret nigdy nie może wyjść (baza, płatności) | **W środku**, z read-only na poziomie roli | Mostek oznacza, że dane idą do obcej usługi |
+| Wysoka częstotliwość, niski koszt, brak API (np. parsowanie logów) | **W środku** | Narzut mostka > wartość |
+| Wszystko inne | **Connector za zgodą**, z budżetem i allowlistą | Domyślnie ostrożnie, rozszerzamy po pomiarze |
+
+**Reguła pamięci (żeby nie halucynować).** Wniosek bez `trace_id` jest hipotezą. Hipoteza nie może promować skilla ani zmieniać routingu. Promocja wymaga ewaluacji i próby (C3). To jedyna obrona przed „produkt uczy się fikcji".
+
+**Reguła kosztu.** Optymalizacja wchodzi tylko wtedy, gdy narzut < 3% i pomiar na ≥ 20 zadaniach pokazuje oszczędność bez spadku sukcesu. Inaczej ją wyłączamy (C8).
+
+### 3.12 Ryzyka
+
+| Ryzyko | Skutek | Mitygacja |
+| --- | --- | --- |
+| 298 narzędzi w kontekście zabija tanie modele | wysoki koszt, gorsze wybory | profile + `gateway` (3 narzędzia, −98% schematu) + `tool_search`; mierzyć w C6 |
+| Mostki wprowadzają wyciek danych | utrata zaufania | B6: allowlista pól, budżet, circuit breaker; D1: threat model |
+| Uczenie na złych danych | produkt „doskonali" złe nawyki | C2, C3: dowód + statystyka |
+| Rozjazd dokumentacji | użytkownik traci zaufanie | A7, D7: liczby generowane |
+| Zbyt duży zakres 0.7 | nic nie wychodzi | A1, A2, A6 to minimum; reszta może się przesunąć |
+| Sandbox słabszy niż u konkurencji | odmowa w audycie | D4: backend kontenerowy, jawnie opisany |
+
+### 3.13 Czego nie robimy
+
+- Nie budujemy własnej chmury sandboxów. Podłączamy backend (E2B/Daytona/Modal) tylko jako opcję, jeśli użytkownik jej chce.
+- Nie piszemy własnych klientów GitHub/Linear/Notion/Slack. Adapter nad istniejącym API lub MCP.
+- Nie wprowadzamy bazy danych zamiast plików. Pliki zostają czytelne i diffowalne.
+- Nie uruchamiamy kodu pluginów w procesie serwera.
+- Nie publikujemy telemetrii użytkownika. Metryki (3.8) liczą się lokalnie; escape rate mierzymy na benchmarku, nie na cudzej pracy.
+
+### 3.14 Szacunek pracy
+
+| Wersja | Punkty | Rozmiary | Dni (bez review) |
+| --- | --- | --- | --- |
+| 0.7 | A1–A11 | 1×S, 8×M, 1×L, 1×L | ~55 |
+| 0.8 | B1–B8 | 1×S, 3×M, 3×L, 1×XL (6×M) | ~60 |
+| 0.9 | C1–C8 | 5×M, 3×L | ~45 |
+| 1.0 | D1–D8 | 2×S, 4×M, 2×L | ~40 |
+| 1.1+ | E1–E5 | 3×M, 2×L | ~40 |
+
+Razem około **240 dni inżyniera** do 1.0. Przy jednej osobie to 12 miesięcy; przy dwóch — 6. To jest liczba uczciwa, nie obietnica.
+
+---
+
+## 4. Czego potrzebuję od właściciela
+
+| # | Decyzja / rzecz | Blokuje | Domyślne, jeśli brak decyzji |
+| --- | --- | --- | --- |
+| 1 | `NPM_TOKEN` jako sekret projektu | B5, publikację 0.2.0 | pakiet zostaje niepublikowany |
+| 2 | Logowanie GitHub do oficjalnego MCP Registry i dowód namespace `io.github.LukaszZAtos` | B5 | brak wpisu w rejestrze |
+| 3 | Zgoda na connector write (Slack, Linear, GitHub, mail) — czy domyślnie „wymagaj zgody" | B1, B3, D3 | domyślnie zgoda wymagana |
+| 4 | Czy „all in one" ma obejmować opcjonalny relay hostowany (łamie obecny non-goal) | E4 | nie budujemy |
+| 5 | Który dostawca modeli jest referencyjny dla pomiaru kosztu (linia bazowa) | C6 | Gemini + OpenRouter, bo już skonfigurowane |
+| 6 | Czy benchmark 30 zadań ma być publiczny | C5, E5 | wewnętrzny do 1.0 |
+| 7 | Priorytet: 0.7 (pętla) czy 0.8 (instalacja) pierwszy, jeśli czasu wystarczy na jedną | cały plan | 0.7 |
+
+Bez punktów 1 i 2 produkt działa, ale nie jest instalowalny dla kogoś spoza repozytorium — a to jest warunek „gotowy do użycia".
