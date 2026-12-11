@@ -449,7 +449,88 @@ Cztery zasady, które wynikają z kodu:
 4. **Promocja to zapis wersji.** Aktywna wersja dostaje nowy numer snapshotu
    (`activatedVersionId`), więc cofnięcie jest zwykłym `skill_demote`.
 
-## 8. Znane ograniczenie audytu
+## 8. Kompilator trajektorii
+
+Doświadczenie zostaje w śladach. Ta sekcja zamienia je w procedurę — ale tylko
+wtedy, gdy ślad naprawdę się powtarza i naprawdę się udał.
+
+1. `trace_mine` czyta log śladów i liczy okna 3–5 wywołań narzędzi w obrębie
+   jednej sesji, tylko dla zdarzeń `ok`. Zwraca `support` (ile razy sekwencja
+   wystąpiła), sesje, identyfikatory śladów i `skippedErrors`. Sekwencja, która
+   wystąpiła raz, nie jest wzorcem.
+2. `skill_candidate` dostaje listę narzędzi, sprawdza ją w logu jeszcze raz
+   i zapisuje kandydata. Brak sekwencji albo mniejsze wsparcie niż `minSupport`
+   to odmowa `insufficient_evidence` — bez dowodu nie ma kandydata.
+3. `skill_candidate_accept` zapisuje kandydata jako wersję skilla i woła tę samą
+   bramkę co `skill_promote`: ewaluacja, 5 runów z werdyktem, dolna granica
+   Wilsona. Pierwsza wersja nowego skilla nie ma wersji zastępowanej, więc
+   obowiązuje tylko warunek „dolna granica > 0”. Odmowa jest zapisana w decyzji
+   promocji i w snapshocie kandydata.
+4. `skill_usage` liczy użycie z dziennika: wpisy `source: "skill"` z
+   `evidence.skillSlug`, opcjonalnie `skillVersion` i `runId`. Zwraca wywołania,
+   sukcesy, porażki, runy bez werdyktu, odsetek sukcesu z dolną granicą,
+   rozbicie na wersje i ostatnie wpisy.
+
+Rekord kandydata (`$AGENT_ENV_HOME/trajectories/candidates.jsonl`, append-only,
+jeden snapshot na linię, najnowszy wygrywa; zmienna `AGENT_ENV_CANDIDATES_FILE`):
+
+```json
+{
+  "version": 1,
+  "id": "cand_5c1d9e0b7a3f2248",
+  "at": "2026-12-11T23:04:12.008Z",
+  "status": "accepted",
+  "name": "Fixture Trace Path",
+  "slug": "fixture-trace-path",
+  "description": "Read failures the same way the trace log shows.",
+  "instructions": "# Fixture Trace Path\n\n## When to use …",
+  "steps": [
+    { "index": 1, "tool": "test_detect", "note": "Step 1 of a path that succeeded 3 time(s)." },
+    { "index": 2, "tool": "test_run", "note": "…" },
+    { "index": 3, "tool": "test_failures", "note": "…" }
+  ],
+  "conditions": {
+    "when": "Reuse when the work needs these tools in this order: …",
+    "toolGroups": ["test"],
+    "ngram": 3,
+    "minSupport": 3
+  },
+  "evidence": {
+    "traceIds": ["trc_…", "trc_…", "trc_…"],
+    "runIds": [],
+    "sessions": 1,
+    "support": 3
+  },
+  "acceptance": {
+    "at": "2026-12-11T23:05:40.117Z",
+    "decisionId": "prm_…",
+    "activatedVersionId": "v2",
+    "reasons": [],
+    "window": { "runs": 5, "wins": 5, "losses": 0, "unknown": 0, "lowerBound": 0.5655 }
+  },
+  "rejection": null
+}
+```
+
+| Narzędzie | Co robi |
+| --- | --- |
+| `trace_mine` | Szuka powtarzalnych udanych ścieżek; zwraca wsparcie, sesje, identyfikatory śladów i liczbę pominiętych błędów. |
+| `skill_candidate` | Buduje kandydata z ponownie sprawdzonego wzorca; bez dowodu zwraca `insufficient_evidence`. |
+| `skill_candidate_list` | Czyta kandydatów z pliku: status, powody odmowy, wersja przyjęcia, `skippedLines`. |
+| `skill_candidate_accept` | Przepuszcza kandydata przez bramkę C3 i aktywna wersję skilla. |
+| `skill_usage` | Liczy wywołania i wyniki z dziennika; liczby pochodzą z rekordów, nie z deklaracji. |
+
+Trzy zasady, które wynikają z kodu:
+
+1. **Dowód jest identyfikatorem.** Kandydat niesie `traceIds` i `support`
+   z prawdziwego logu; nie da się go zapisać dla ścieżki, której nie było.
+2. **Bramka jest wspólna.** `skill_candidate_accept` woła `promotionGate`, więc
+   odmowy (`no_evaluation`, `insufficient_runs`, `low_confidence`,
+   `evidence_not_found`) są te same co w `skill_promote`.
+3. **Stan jest na dysku.** Kandydaci i dziennik są czytane przy każdym
+   zapytaniu, a ucięty wiersz ląduje w `skippedLines`.
+
+## 9. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

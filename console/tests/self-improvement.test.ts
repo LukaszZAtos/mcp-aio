@@ -26,6 +26,8 @@ import { buildFailureFilter } from '../agent-env-mcp-server/src/test/runner.js'
 import { OutcomeStore } from '../agent-env-mcp-server/src/store/outcomes.js'
 import { GroundedReflectionStore } from '../agent-env-mcp-server/src/store/grounded-reflections.js'
 import { PromotionStore, summarizeWindow, wilsonLowerBound } from '../agent-env-mcp-server/src/store/promotions.js'
+import { mineToolSequences } from '../agent-env-mcp-server/src/trajectory/mine.js'
+import { CandidateStore } from '../agent-env-mcp-server/src/store/candidates.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 
 function testConfig(homeDir: string): Config {
@@ -65,6 +67,7 @@ function testConfig(homeDir: string): Config {
     outcomesFile: join(homeDir, 'outcomes', 'outcomes.jsonl'),
     groundedReflectionsFile: join(homeDir, 'reflections', 'grounded.jsonl'),
     promotionsFile: join(homeDir, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(homeDir, 'trajectories', 'candidates.jsonl'),
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
     orchestratorFile: join(homeDir, 'orchestrator.json'),
@@ -11515,8 +11518,9 @@ async function runTests(): Promise<void> {
     await runOutcomeLedgerSuite(tempRoot)
     await runGroundedReflectionSuite(tempRoot)
     await runSkillPromotionSuite(tempRoot)
+    await runTrajectorySuite(tempRoot)
 
-    process.stdout.write('ALL 63 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 64 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -12666,6 +12670,325 @@ async function runSkillPromotionSuite(tempRoot: string): Promise<void> {
         JSON.stringify(skillNow.json).includes(activeAfterDemote),
         `skill_read does not report ${activeAfterDemote} as the active version`,
       )
+    } finally {
+      await second.close()
+    }
+  }
+}
+
+async function runTrajectorySuite(tempRoot: string): Promise<void> {
+  // 64a. Unit: the mining rule and the candidate file, on real records.
+  {
+    const event = (
+      sessionId: string,
+      index: number,
+      tool: string,
+      status: 'ok' | 'error' = 'ok',
+    ): Record<string, unknown> => ({
+      id: `trc_${sessionId}_${index}`,
+      ts: new Date(2026, 0, 1, 10, 0, index).toISOString(),
+      sessionId,
+      agent: 'tester',
+      kind: 'tool',
+      tool,
+      status,
+    })
+
+    const traces = [
+      event('ses_a', 0, 'test_detect'),
+      event('ses_a', 1, 'test_run'),
+      event('ses_a', 2, 'test_failures'),
+      event('ses_a', 3, 'test_detect'),
+      event('ses_a', 4, 'test_run'),
+      event('ses_a', 5, 'test_failures'),
+      event('ses_b', 0, 'test_detect'),
+      event('ses_b', 1, 'test_run'),
+      event('ses_b', 2, 'test_failures'),
+      event('ses_b', 3, 'test_run', 'error'),
+    ] as never
+
+    const mined = mineToolSequences(traces, { minLength: 3, maxLength: 3, minSupport: 2 })
+    const pattern = mined.patterns.find((entry) => entry.key === 'test_detect>test_run>test_failures')
+    assert.ok(pattern, 'the repeated path was not mined')
+    assert.equal(pattern.support, 3)
+    assert.equal(pattern.sessions.length, 2)
+    assert.equal(pattern.traceIds.length, 9)
+    assert.equal(pattern.runIds.length, 0)
+    assert.equal(mined.skippedErrors, 1)
+
+    // A path that happened once is not a pattern.
+    const once = mineToolSequences(
+      [event('ses_c', 0, 'a_tool'), event('ses_c', 1, 'b_tool'), event('ses_c', 2, 'c_tool')] as never,
+      { minLength: 3, maxLength: 3, minSupport: 2 },
+    )
+    assert.equal(once.patterns.length, 0)
+    assert.equal(once.scannedEvents, 3)
+    assert.equal(mineToolSequences([]).patterns.length, 0)
+
+    const store = new CandidateStore(join(tempRoot, 'candidate-unit', 'candidates.jsonl'))
+    const built = {
+      name: 'Unit candidate',
+      slug: 'unit-candidate',
+      description: 'A candidate built from real traces',
+      instructions: '# Unit candidate',
+      steps: [{ index: 1, tool: 'test_detect', note: 'step 1' }],
+      conditions: { when: 'when the path repeats', toolGroups: ['test'], ngram: 1, minSupport: 2 },
+      evidence: { traceIds: ['trc_a', 'trc_b'], runIds: [], sessions: 1, support: 2 },
+    }
+    const pending = await store.append(built)
+    assert.equal(pending.stored, true)
+    assert.equal(pending.candidate.status, 'pending')
+    assert.match(pending.candidate.id, /^cand_[0-9a-f]{16}$/)
+
+    const accepted = await store.append({
+      ...pending.candidate,
+      status: 'accepted',
+      acceptance: { at: new Date().toISOString(), decisionId: 'prm_x', activatedVersionId: 'v2', reasons: [], window: null },
+    })
+    assert.equal(accepted.candidate.status, 'accepted')
+
+    const listed = await store.list({})
+    assert.equal(listed.total, 1, 'the newest snapshot must replace the older one, not add a candidate')
+    assert.deepEqual(listed.byStatus, { pending: 0, accepted: 1, rejected: 0 })
+    assert.equal((await store.get(pending.candidate.id))?.status, 'accepted')
+
+    await appendFile(store.filePath, '{"version":1,"id":"cand_torn"\n', 'utf8')
+    const damaged = await store.list({})
+    assert.equal(damaged.total, 1)
+    assert.equal(damaged.skippedLines, 1)
+  }
+
+  // 64b. Integration: mine a path from real tool traces, turn it into a
+  // candidate, accept it through the C3 gate, measure usage from the ledger,
+  // then restart and read the same state.
+  {
+    const home = join(tempRoot, 'trajectory-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const call = async (
+      baseTest: string,
+      headers: Record<string, string>,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; json: Record<string, unknown> }> => {
+      const res = await fetch(`${baseTest}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tool, args }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      const parsed = (() => {
+        try {
+          return JSON.parse(body.output) as Record<string, unknown>
+        } catch {
+          return { error: body.output } as Record<string, unknown>
+        }
+      })()
+      return { isError: body.isError, json: parsed }
+    }
+
+    const first = await start()
+    let candidateId = ''
+    let activatedVersionId = ''
+    let rejectedCandidateId = ''
+    try {
+      const claimRes = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'trajectory-pass-1' }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      // A real path, run three times: detect, run the red fixture, read failures.
+      for (let index = 0; index < 3; index += 1) {
+        const detect = await call(first.base, headers, 'test_detect', { cwd: 'tests/fixtures/test-runner/node-fail' })
+        assert.equal(detect.isError, false)
+        const run = await call(first.base, headers, 'test_run', { cwd: 'tests/fixtures/test-runner/node-fail' })
+        assert.equal(run.json.ok, false)
+        const failures = await call(first.base, headers, 'test_failures', { runId: run.json.runId })
+        assert.equal(failures.isError, false)
+      }
+
+      const mined = await call(first.base, headers, 'trace_mine', { minLength: 3, maxLength: 3, minSupport: 2 })
+      assert.equal(mined.isError, false)
+      const patterns = mined.json.patterns as Array<{ key: string; support: number; traceIds: string[]; sessions: string[] }>
+      const found = patterns.find((entry) => entry.key === 'test_detect>test_run>test_failures')
+      assert.ok(found, `the path was not mined; got ${patterns.map((entry) => entry.key).join(', ')}`)
+      assert.ok(found.support >= 3)
+      assert.ok(found.traceIds.length >= 3)
+      assert.equal((mined.json.scannedSessions as number) >= 1, true)
+
+      const candidate = await call(first.base, headers, 'skill_candidate', {
+        tools: ['test_detect', 'test_run', 'test_failures'],
+        name: 'Fixture Trace Path',
+        description: 'Read failures the same way the trace log shows: detect, run, read failures.',
+      })
+      assert.equal(candidate.isError, false, JSON.stringify(candidate.json))
+      const candidateRecord = candidate.json.candidate as {
+        id: string
+        status: string
+        steps: Array<{ tool: string }>
+        evidence: { traceIds: string[]; support: number }
+        conditions: { when: string; toolGroups: string[] }
+        instructions: string
+      }
+      candidateId = candidateRecord.id
+      assert.equal(candidateRecord.status, 'pending')
+      assert.deepEqual(candidateRecord.steps.map((step) => step.tool), ['test_detect', 'test_run', 'test_failures'])
+      assert.ok(candidateRecord.evidence.traceIds.length >= 3)
+      assert.ok(candidateRecord.evidence.support >= 3)
+      assert.ok(candidateRecord.instructions.includes('## Steps'))
+      assert.ok(candidateRecord.conditions.toolGroups.includes('test'))
+
+      // A path nobody ran is refused, not invented.
+      const invented = await call(first.base, headers, 'skill_candidate', {
+        tools: ['never_run_a', 'never_run_b'],
+        name: 'Invented Path',
+      })
+      assert.equal(invented.isError, true)
+      assert.ok(JSON.stringify(invented.json).includes('insufficient_evidence'))
+
+      // The gate runs before anything is activated.
+      const early = await call(first.base, headers, 'skill_candidate_accept', { candidateId })
+      assert.equal(early.isError, true)
+      rejectedCandidateId = candidateId
+      const earlyGate = early.json.gate as { reasons: string[] }
+      assert.ok(earlyGate.reasons.some((reason) => reason.startsWith('no_evaluation')))
+      assert.ok(earlyGate.reasons.some((reason) => reason.startsWith('insufficient_runs')))
+      const afterEarly = (early.json.candidate as { status: string }).status
+      assert.equal(afterEarly, 'rejected')
+
+      // Five real green runs and a real eval record for v1.
+      const runIds: string[] = []
+      for (let index = 0; index < 5; index += 1) {
+        const run = await call(first.base, headers, 'test_run', { cwd: 'tests/fixtures/test-runner/node-pass' })
+        assert.equal(run.json.ok, true)
+        runIds.push(String(run.json.runId))
+      }
+      const evalRecord = await call(first.base, headers, 'outcome_record', {
+        source: 'eval',
+        kind: 'eval',
+        outcome: 'success',
+        evidence: { skillSlug: 'fixture-trace-path', skillVersion: 'v1', evalSuite: 'trajectory-eval', runId: 'eval-traj-1' },
+      })
+      assert.equal(evalRecord.isError, false)
+
+      const accepted = await call(first.base, headers, 'skill_candidate_accept', {
+        candidateId,
+        runIds,
+        author: 'test-suite',
+      })
+      assert.equal(accepted.isError, false, JSON.stringify(accepted.json))
+      const gate = accepted.json.gate as {
+        status: string
+        activatedVersionId: string
+        window: { runs: number; wins: number; lowerBound: number }
+        decision: { id: string; status: string }
+      }
+      assert.equal(gate.status, 'accepted')
+      assert.equal(gate.decision.status, 'accepted')
+      assert.equal(gate.window.runs, 5)
+      assert.equal(gate.window.wins, 5)
+      activatedVersionId = gate.activatedVersionId
+      assert.ok(activatedVersionId.length > 0)
+
+      // Usage comes from ledger entries that name the skill.
+      for (let index = 0; index < runIds.length; index += 1) {
+        const record = await call(first.base, headers, 'outcome_record', {
+          source: 'skill',
+          kind: 'skill_run',
+          outcome: index === 4 ? 'failed' : 'success',
+          evidence: {
+            skillSlug: 'fixture-trace-path',
+            skillVersion: 'v1',
+            runId: runIds[index],
+            project: 'tests/fixtures/test-runner/node-pass',
+          },
+        })
+        assert.equal(record.isError, false)
+      }
+
+      const usage = await call(first.base, headers, 'skill_usage', { skillName: 'Fixture Trace Path' })
+      assert.equal(usage.isError, false)
+      assert.equal(usage.json.calls, 5)
+      assert.equal(usage.json.runs, 5)
+      assert.equal(usage.json.wins, 4)
+      assert.equal(usage.json.losses, 1)
+      assert.equal(usage.json.unknown, 0)
+      assert.ok(Math.abs((usage.json.successRate as number) - 0.8) < 1e-9)
+      assert.ok((usage.json.lowerBound as number) > 0.3 && (usage.json.lowerBound as number) < 0.4)
+      assert.deepEqual(usage.json.byVersion, { v1: 5 })
+      assert.equal((usage.json.recent as unknown[]).length, 5)
+
+      const list = await call(first.base, headers, 'skill_candidate_list', {})
+      assert.equal(list.json.total, 1)
+      assert.deepEqual(list.json.byStatus, { pending: 0, accepted: 1, rejected: 0 })
+
+      const comparison = await call(first.base, headers, 'skill_compare', {
+        skillName: 'Fixture Trace Path',
+        candidateVersionId: activatedVersionId,
+      })
+      assert.equal(comparison.isError, false)
+      assert.ok(((comparison.json.history as { accepted: number }).accepted ?? 0) >= 1)
+    } finally {
+      await first.close()
+    }
+
+    await appendFile(join(home, 'trajectories', 'candidates.jsonl'), '{"version":1,"id":"cand_torn"\n', 'utf8')
+
+    const second = await start()
+    try {
+      const loginRes = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'trajectory-pass-1' }),
+      })
+      assert.equal(loginRes.status, 200)
+      const { sessionToken } = (await loginRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const list = await call(second.base, headers, 'skill_candidate_list', {})
+      assert.equal(list.json.total, 1)
+      assert.equal(list.json.skippedLines, 1)
+      assert.deepEqual(list.json.byStatus, { pending: 0, accepted: 1, rejected: 0 })
+      const storedCandidate = (list.json.candidates as Array<{ id: string; status: string; acceptance: { activatedVersionId: string } | null }>)[0]
+      assert.equal(storedCandidate.id, candidateId)
+      assert.equal(storedCandidate.status, 'accepted')
+      assert.equal(storedCandidate.acceptance?.activatedVersionId, activatedVersionId)
+      assert.ok(rejectedCandidateId.length > 0)
+
+      const usage = await call(second.base, headers, 'skill_usage', { slug: 'fixture-trace-path' })
+      assert.equal(usage.json.calls, 5)
+      assert.equal(usage.json.wins, 4)
+      assert.equal(usage.json.losses, 1)
+      assert.deepEqual(usage.json.byVersion, { v1: 5 })
+      assert.ok((usage.json.lowerBound as number) > 0.3 && (usage.json.lowerBound as number) < 0.4)
+
+      const mined = await call(second.base, headers, 'trace_mine', { minLength: 3, maxLength: 3, minSupport: 2 })
+      const patterns = mined.json.patterns as Array<{ key: string; support: number }>
+      assert.ok(patterns.some((entry) => entry.key === 'test_detect>test_run>test_failures'))
     } finally {
       await second.close()
     }

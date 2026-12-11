@@ -79,6 +79,8 @@ import { OutcomeStore } from './store/outcomes.js'
 import { GroundedReflectionStore } from './store/grounded-reflections.js'
 import { PromotionStore } from './store/promotions.js'
 import { registerPromotionTools } from './tools/promotion.js'
+import { CandidateStore } from './store/candidates.js'
+import { registerTrajectoryTools } from './tools/trajectory.js'
 import { registerGoalTools } from './tools/goals.js'
 import { registerOptimizationJournalTools } from './tools/optimization-journal.js'
 import { registerHandoverTools } from './tools/handovers.js'
@@ -798,11 +800,21 @@ export function buildMcpServerInstance(
     stores.traces,
   )
   registerGroundedReflectionTools(server, groundedReflections, stores.graph)
+  const promotionStore = new PromotionStore(stores.config.promotionsFile)
   registerPromotionTools(server, {
     skills: stores.skills,
     evals: stores.evals,
     outcomes: outcomeStore,
-    promotions: new PromotionStore(stores.config.promotionsFile),
+    promotions: promotionStore,
+  })
+  const candidateStore = new CandidateStore(stores.config.candidatesFile)
+  registerTrajectoryTools(server, {
+    traces: stores.traces,
+    candidates: candidateStore,
+    skills: stores.skills,
+    evals: stores.evals,
+    outcomes: outcomeStore,
+    promotions: promotionStore,
   })
   registerSqliteTools(server, stores.sqlite)
   registerBridgeTools(server, stores.bridge)

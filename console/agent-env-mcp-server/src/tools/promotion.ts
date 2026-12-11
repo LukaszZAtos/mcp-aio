@@ -21,8 +21,31 @@ export interface PromotionDeps {
   promotions: PromotionStore
 }
 
-const MIN_RUNS = 5
-const MAX_RUN_IDS = 50
+export interface PromotionGateInput {
+  skillName: string
+  versionId: string
+  runIds: string[]
+  baselineRunIds?: string[]
+  evalRunId?: string
+  minRuns?: number
+  author?: string
+  /**
+   * A brand new skill has no version to replace. The run, eval and bound gates
+   * still apply; only the "already active" refusal and the baseline comparison
+   * are dropped, so the first version can be activated.
+   */
+  allowFirstActivation?: boolean
+  /**
+   * A candidate accept retries the same version that is already active, because
+   * the skill was written from the candidate on the first attempt. That is the
+   * version under test, not a promotion of the current one, so the
+   * "already active" refusal is skipped; the run, eval and bound gates stay.
+   */
+  allowActiveVersion?: boolean
+}
+
+export const MIN_RUNS = 5
+export const MAX_RUN_IDS = 50
 
 interface ResolvedRun {
   runId: string
@@ -53,11 +76,7 @@ async function resolveRuns(
 }
 
 /** Ledger runs that name this skill and version in their evidence. */
-async function scanRunsFor(
-  outcomes: OutcomeStore,
-  slug: string,
-  versionId: string,
-): Promise<string[]> {
+async function scanRunsFor(outcomes: OutcomeStore, slug: string, versionId: string): Promise<string[]> {
   const { records } = await outcomes.query({ limit: 500 })
   return records
     .filter((record) => {
@@ -136,6 +155,259 @@ async function passingEvalInLedger(
   }
 }
 
+/**
+ * The whole gate in one place, so `skill_promote` and `skill_candidate_accept`
+ * cannot drift apart: the runs, the eval, the Wilson bound, the stored
+ * decision and the activation. Throws only when the skill or the version does
+ * not exist; every refusal comes back as a stored decision.
+ */
+export async function promotionGate(
+  deps: PromotionDeps,
+  input: PromotionGateInput,
+): Promise<{ accepted: boolean; payload: Record<string, unknown> }> {
+  const { skills, evals, outcomes, promotions } = deps
+  const minRuns = Math.max(MIN_RUNS, input.minRuns ?? MIN_RUNS)
+  const author = input.author ?? 'skill_promote'
+
+  const skill = await skills.read(input.skillName)
+  if (!skill) {
+    throw new Error(`No skill named "${input.skillName}". Create it with skill_create first.`)
+  }
+  const candidate = await skills.getVersion(skill.name, input.versionId)
+  if (!candidate) {
+    const versions = await skills.listVersions(skill.name)
+    throw new Error(
+      `Version "${input.versionId}" does not exist for "${skill.name}". Available: ${versions.map((v) => v.versionId).join(', ') || 'none'}.`,
+    )
+  }
+
+  let previousVersionId = skill.latestVersion ?? null
+  if (input.allowActiveVersion && previousVersionId === candidate.versionId) {
+    previousVersionId = null
+  }
+  if (input.allowFirstActivation && previousVersionId === candidate.versionId) {
+    const versions = await skills.listVersions(skill.name)
+    if (versions.length === 1) previousVersionId = null
+  }
+
+  if (previousVersionId === candidate.versionId) {
+    const stored = await promotions.append({
+      action: 'promote',
+      status: 'rejected',
+      skill: skill.name,
+      slug: skill.slug,
+      fromVersionId: previousVersionId,
+      toVersionId: candidate.versionId,
+      candidate: summarizeWindow([]),
+      baseline: summarizeWindow([]),
+      minRuns,
+      checks: [{ name: 'candidate_is_new', ok: false, detail: `${candidate.versionId} is already active` }],
+      reasons: [
+        `already_active: ${candidate.versionId} is the version this skill already runs; save a new version and promote that`,
+      ],
+      evidence: {
+        runIds: [],
+        baselineRunIds: [],
+        missingRunIds: [],
+        unknownRunIds: [],
+        evalRunId: null,
+        evalSuiteId: null,
+        evalSource: null,
+      },
+      ...(input.author ? { author: input.author } : {}),
+    })
+    return {
+      accepted: false,
+      payload: {
+        ok: false,
+        status: 'rejected',
+        skill: skill.name,
+        candidateVersionId: candidate.versionId,
+        previousVersionId,
+        reasons: stored.decision.reasons,
+        decision: stored.decision,
+        stored: stored.stored,
+        file: promotions.filePath,
+      },
+    }
+  }
+
+  const candidateRunIds =
+    input.runIds.length > 0 ? input.runIds : await scanRunsFor(outcomes, skill.slug, candidate.versionId)
+  const candidateRuns = await resolveRuns(outcomes, candidateRunIds)
+  const candidateWindow = windowOf(candidateRuns.found)
+
+  const baselineRunIds =
+    input.baselineRunIds && input.baselineRunIds.length > 0
+      ? input.baselineRunIds
+      : previousVersionId
+        ? await scanRunsFor(outcomes, skill.slug, previousVersionId)
+        : []
+  const baselineRuns = await resolveRuns(outcomes, baselineRunIds)
+  const baselineWindow = windowOf(baselineRuns.found)
+
+  let evalSource: 'eval_store' | 'outcome_ledger' | null = null
+  let evalProof: { evalRunId: string | null; evalSuiteId: string | null; detail: string }
+  if (input.evalRunId) {
+    const results = await evals.listResults({ skillSlug: skill.slug, limit: 500 })
+    const pinned = results.find((result) => result.id === input.evalRunId)
+    evalProof = pinned
+      ? {
+          evalRunId: pinned.passed ? pinned.id : null,
+          evalSuiteId: pinned.suiteId,
+          detail: pinned.passed
+            ? `eval ${pinned.suiteName} passed ${pinned.passedAssertions}/${pinned.totalAssertions} assertions`
+            : `eval ${pinned.suiteName} failed ${pinned.totalAssertions - pinned.passedAssertions}/${pinned.totalAssertions} assertions`,
+        }
+      : { evalRunId: null, evalSuiteId: null, detail: `eval run ${input.evalRunId} does not exist` }
+    evalSource = evalProof.evalRunId !== null ? 'eval_store' : null
+  } else {
+    const fromStore = await passingEvalFor(evals, skill.slug, candidate.versionId)
+    evalProof =
+      fromStore.evalRunId !== null ? fromStore : await passingEvalInLedger(outcomes, skill.slug, candidate.versionId)
+    evalSource =
+      fromStore.evalRunId !== null ? 'eval_store' : evalProof.evalRunId !== null ? 'outcome_ledger' : null
+  }
+
+  const checks: PromotionCheck[] = []
+  const reasons: string[] = []
+  const unknownRunIds = candidateRuns.found.filter((run) => run.outcome === 'unknown').map((run) => run.runId)
+
+  if (candidateRuns.missing.length === 0) {
+    checks.push({
+      name: 'evidence_found',
+      ok: true,
+      detail: `${candidateRuns.found.length} cited run(s) resolved in the outcome ledger`,
+    })
+  } else {
+    checks.push({
+      name: 'evidence_found',
+      ok: false,
+      detail: `${candidateRuns.missing.length} cited run(s) are not in the ledger`,
+    })
+    reasons.push(
+      `evidence_not_found: ${candidateRuns.missing.join(', ')} ${candidateRuns.missing.length === 1 ? 'is' : 'are'} not in the outcome ledger`,
+    )
+  }
+
+  if (evalProof.evalRunId) {
+    checks.push({ name: 'eval_passed', ok: true, detail: evalProof.detail })
+  } else {
+    checks.push({ name: 'eval_passed', ok: false, detail: evalProof.detail })
+    reasons.push(`no_evaluation: ${evalProof.detail}; record a passing eval run for ${candidate.versionId} first`)
+  }
+
+  if (candidateWindow.runs >= minRuns) {
+    checks.push({
+      name: 'minimum_runs',
+      ok: true,
+      detail: `${candidateWindow.runs} run(s) with a verdict, ${minRuns} required`,
+    })
+  } else {
+    checks.push({
+      name: 'minimum_runs',
+      ok: false,
+      detail: `${candidateWindow.runs} run(s) with a verdict, ${minRuns} required`,
+    })
+    reasons.push(insufficientRunsReason(candidateWindow, minRuns))
+  }
+
+  const improves =
+    candidateWindow.lowerBound !== null &&
+    candidateWindow.lowerBound > 0 &&
+    (baselineWindow.lowerBound === null || candidateWindow.lowerBound > baselineWindow.lowerBound)
+  if (improves) {
+    checks.push({
+      name: 'wilson_improves',
+      ok: true,
+      detail: `candidate ${windowText(candidateWindow)} against previous ${windowText(baselineWindow)}`,
+    })
+  } else {
+    checks.push({
+      name: 'wilson_improves',
+      ok: false,
+      detail: `candidate ${windowText(candidateWindow)} against previous ${windowText(baselineWindow)}`,
+    })
+    reasons.push(
+      `low_confidence: ${windowText(candidateWindow)} is not above the version it would replace, ${windowText(baselineWindow)}; z=${WILSON_Z}`,
+    )
+  }
+
+  const accepted = reasons.length === 0
+  let activatedVersionId: string | null = null
+  if (accepted) {
+    const saved = await skills.save({
+      name: skill.name,
+      description: candidate.description,
+      instructions: candidate.instructions,
+      overwrite: true,
+      author,
+      reason: `Promocja ${candidate.versionId}: ${windowText(candidateWindow)}`,
+    })
+    activatedVersionId = saved.version.versionId
+  }
+
+  const stored = await promotions.append({
+    action: 'promote',
+    status: accepted ? 'accepted' : 'rejected',
+    skill: skill.name,
+    slug: skill.slug,
+    fromVersionId: previousVersionId,
+    toVersionId: candidate.versionId,
+    activatedVersionId,
+    candidate: candidateWindow,
+    baseline: baselineWindow,
+    minRuns,
+    checks,
+    reasons,
+    evidence: {
+      runIds: candidateRunIds,
+      baselineRunIds,
+      missingRunIds: candidateRuns.missing,
+      unknownRunIds,
+      evalRunId: evalProof.evalRunId,
+      evalSuiteId: evalProof.evalSuiteId,
+      evalSource,
+    },
+    ...(input.author ? { author: input.author } : {}),
+  })
+
+  return {
+    accepted,
+    payload: {
+      ok: accepted,
+      status: accepted ? 'accepted' : 'rejected',
+      skill: skill.name,
+      candidateVersionId: candidate.versionId,
+      previousVersionId,
+      activatedVersionId,
+      window: candidateWindow,
+      baseline: baselineWindow,
+      delta:
+        candidateWindow.lowerBound !== null && baselineWindow.lowerBound !== null
+          ? candidateWindow.lowerBound - baselineWindow.lowerBound
+          : null,
+      z: WILSON_Z,
+      minRuns,
+      checks,
+      reasons,
+      evidence: {
+        runIds: candidateRunIds,
+        baselineRunIds,
+        missingRunIds: candidateRuns.missing,
+        unknownRunIds,
+        evalRunId: evalProof.evalRunId,
+        evalSuiteId: evalProof.evalSuiteId,
+        evalSource,
+      },
+      decision: stored.decision,
+      stored: stored.stored,
+      file: promotions.filePath,
+      ...(stored.error ? { storeError: stored.error } : {}),
+    },
+  }
+}
+
 export function registerPromotionTools(server: McpServer, deps: PromotionDeps): void {
   const { skills, evals, outcomes, promotions } = deps
 
@@ -166,237 +438,15 @@ export function registerPromotionTools(server: McpServer, deps: PromotionDeps): 
     },
     async (args) => {
       try {
-        const skill = await skills.read(args.skillName)
-        if (!skill) {
-          return fail(`No skill named "${args.skillName}". Create it with skill_create first.`)
-        }
-        const candidate = await skills.getVersion(skill.name, args.versionId)
-        if (!candidate) {
-          const versions = await skills.listVersions(skill.name)
-          return fail(
-            `Version "${args.versionId}" does not exist for "${skill.name}". Available: ${versions.map((v) => v.versionId).join(', ') || 'none'}.`,
-          )
-        }
-
-        const previousVersionId = skill.latestVersion ?? null
-        if (previousVersionId === candidate.versionId) {
-          const stored = await promotions.append({
-            action: 'promote',
-            status: 'rejected',
-            skill: skill.name,
-            slug: skill.slug,
-            fromVersionId: previousVersionId,
-            toVersionId: candidate.versionId,
-            candidate: summarizeWindow([]),
-            baseline: summarizeWindow([]),
-            minRuns: args.minRuns,
-            checks: [{ name: 'candidate_is_new', ok: false, detail: `${candidate.versionId} is already active` }],
-            reasons: [`already_active: ${candidate.versionId} is the version this skill already runs; save a new version and promote that`],
-            evidence: {
-              runIds: [],
-              baselineRunIds: [],
-              missingRunIds: [],
-              unknownRunIds: [],
-              evalRunId: null,
-              evalSuiteId: null,
-              evalSource: null,
-            },
-            ...(args.author ? { author: args.author } : {}),
-          })
-          return {
-            ...okJson({
-              ok: false,
-              status: 'rejected',
-              skill: skill.name,
-              candidateVersionId: candidate.versionId,
-              previousVersionId,
-              reasons: stored.decision.reasons,
-              decision: stored.decision,
-              stored: stored.stored,
-              file: promotions.filePath,
-            }),
-            isError: true,
-          }
-        }
-        const candidateRunIds =
-          args.runIds.length > 0 ? args.runIds : await scanRunsFor(outcomes, skill.slug, candidate.versionId)
-        const candidateRuns = await resolveRuns(outcomes, candidateRunIds)
-        const candidateWindow = windowOf(candidateRuns.found)
-
-        const sameAsActive = previousVersionId === candidate.versionId
-        const baselineRunIds = sameAsActive
-          ? []
-          : args.baselineRunIds.length > 0
-            ? args.baselineRunIds
-            : previousVersionId
-              ? await scanRunsFor(outcomes, skill.slug, previousVersionId)
-              : []
-        const baselineRuns = await resolveRuns(outcomes, baselineRunIds)
-        const baselineWindow = windowOf(baselineRuns.found)
-
-        let evalSource: 'eval_store' | 'outcome_ledger' | null = null
-        let evalProof: { evalRunId: string | null; evalSuiteId: string | null; detail: string }
-        if (args.evalRunId) {
-          const results = await evals.listResults({ skillSlug: skill.slug, limit: 500 })
-          const pinned = results.find((result) => result.id === args.evalRunId)
-          evalProof = pinned
-            ? {
-                evalRunId: pinned.id,
-                evalSuiteId: pinned.suiteId,
-                detail: pinned.passed
-                  ? `eval ${pinned.suiteName} passed ${pinned.passedAssertions}/${pinned.totalAssertions} assertions`
-                  : `eval ${pinned.suiteName} failed ${pinned.totalAssertions - pinned.passedAssertions}/${pinned.totalAssertions} assertions`,
-              }
-            : { evalRunId: null, evalSuiteId: null, detail: `eval run ${args.evalRunId} does not exist` }
-          if (pinned && !pinned.passed) {
-            evalProof = { ...evalProof, evalRunId: null }
-          }
-          evalSource = evalProof.evalRunId !== null ? 'eval_store' : null
-        } else {
-          const fromStore = await passingEvalFor(evals, skill.slug, candidate.versionId)
-          evalProof =
-            fromStore.evalRunId !== null
-              ? fromStore
-              : await passingEvalInLedger(outcomes, skill.slug, candidate.versionId)
-          evalSource = fromStore.evalRunId !== null ? 'eval_store' : evalProof.evalRunId !== null ? 'outcome_ledger' : null
-        }
-
-        const checks: PromotionCheck[] = []
-        const reasons: string[] = []
-        const unknownRunIds = candidateRuns.found.filter((run) => run.outcome === 'unknown').map((run) => run.runId)
-
-        if (candidateRuns.missing.length === 0) {
-          checks.push({
-            name: 'evidence_found',
-            ok: true,
-            detail: `${candidateRuns.found.length} cited run(s) resolved in the outcome ledger`,
-          })
-        } else {
-          checks.push({
-            name: 'evidence_found',
-            ok: false,
-            detail: `${candidateRuns.missing.length} cited run(s) are not in the ledger`,
-          })
-          reasons.push(
-            `evidence_not_found: ${candidateRuns.missing.join(', ')} ${candidateRuns.missing.length === 1 ? 'is' : 'are'} not in the outcome ledger`,
-          )
-        }
-
-        if (evalProof.evalRunId) {
-          checks.push({ name: 'eval_passed', ok: true, detail: evalProof.detail })
-        } else {
-          checks.push({ name: 'eval_passed', ok: false, detail: evalProof.detail })
-          reasons.push(
-            `no_evaluation: ${evalProof.detail}; record a passing eval run for ${candidate.versionId} first`,
-          )
-        }
-
-        if (candidateWindow.runs >= args.minRuns) {
-          checks.push({
-            name: 'minimum_runs',
-            ok: true,
-            detail: `${candidateWindow.runs} run(s) with a verdict, ${args.minRuns} required`,
-          })
-        } else {
-          checks.push({
-            name: 'minimum_runs',
-            ok: false,
-            detail: `${candidateWindow.runs} run(s) with a verdict, ${args.minRuns} required`,
-          })
-          reasons.push(insufficientRunsReason(candidateWindow, args.minRuns))
-        }
-
-        const improves =
-          candidateWindow.lowerBound !== null &&
-          candidateWindow.lowerBound > 0 &&
-          (baselineWindow.lowerBound === null || candidateWindow.lowerBound > baselineWindow.lowerBound)
-        if (improves) {
-          checks.push({
-            name: 'wilson_improves',
-            ok: true,
-            detail: `candidate ${windowText(candidateWindow)} against previous ${windowText(baselineWindow)}`,
-          })
-        } else {
-          checks.push({
-            name: 'wilson_improves',
-            ok: false,
-            detail: `candidate ${windowText(candidateWindow)} against previous ${windowText(baselineWindow)}`,
-          })
-          reasons.push(
-            `low_confidence: ${windowText(candidateWindow)} is not above the version it would replace, ${windowText(baselineWindow)}; z=${WILSON_Z}`,
-          )
-        }
-
-        const accepted = reasons.length === 0
-        let activatedVersionId: string | null = null
-        if (accepted) {
-          const saved = await skills.save({
-            name: skill.name,
-            description: candidate.description,
-            instructions: candidate.instructions,
-            overwrite: true,
-            author: args.author ?? 'skill_promote',
-            reason: `Promocja ${candidate.versionId}: ${windowText(candidateWindow)}`,
-          })
-          activatedVersionId = saved.version.versionId
-        }
-
-        const stored = await promotions.append({
-          action: 'promote',
-          status: accepted ? 'accepted' : 'rejected',
-          skill: skill.name,
-          slug: skill.slug,
-          fromVersionId: previousVersionId,
-          toVersionId: candidate.versionId,
-          activatedVersionId,
-          candidate: candidateWindow,
-          baseline: baselineWindow,
+        const { accepted, payload } = await promotionGate(deps, {
+          skillName: args.skillName,
+          versionId: args.versionId,
+          runIds: args.runIds,
+          baselineRunIds: args.baselineRunIds,
+          ...(args.evalRunId ? { evalRunId: args.evalRunId } : {}),
           minRuns: args.minRuns,
-          checks,
-          reasons,
-          evidence: {
-            runIds: candidateRunIds,
-            baselineRunIds,
-            missingRunIds: candidateRuns.missing,
-            unknownRunIds,
-            evalRunId: evalProof.evalRunId,
-            evalSuiteId: evalProof.evalSuiteId,
-            evalSource,
-          },
           ...(args.author ? { author: args.author } : {}),
         })
-
-        const payload = {
-          ok: accepted,
-          status: accepted ? 'accepted' : 'rejected',
-          skill: skill.name,
-          candidateVersionId: candidate.versionId,
-          previousVersionId,
-          activatedVersionId,
-          window: candidateWindow,
-          baseline: baselineWindow,
-          delta:
-            candidateWindow.lowerBound !== null && baselineWindow.lowerBound !== null
-              ? candidateWindow.lowerBound - baselineWindow.lowerBound
-              : null,
-          z: WILSON_Z,
-          minRuns: args.minRuns,
-          checks,
-          reasons,
-          evidence: {
-            runIds: candidateRunIds,
-            baselineRunIds,
-            missingRunIds: candidateRuns.missing,
-            unknownRunIds,
-            evalRunId: evalProof.evalRunId,
-            evalSuiteId: evalProof.evalSuiteId,
-            evalSource,
-          },
-          decision: stored.decision,
-          stored: stored.stored,
-          file: promotions.filePath,
-          ...(stored.error ? { storeError: stored.error } : {}),
-        }
         return accepted ? okJson(payload) : { ...okJson(payload), isError: true }
       } catch (error) {
         return fail(describeError(error))
@@ -541,9 +591,17 @@ export function registerPromotionTools(server: McpServer, deps: PromotionDeps): 
             : await passingEvalInLedger(outcomes, skill.slug, candidate.versionId)
 
         const checks: PromotionCheck[] = [
-          { name: 'evidence_found', ok: candidateRuns.missing.length === 0, detail: `${candidateRuns.found.length} resolved, ${candidateRuns.missing.length} missing` },
+          {
+            name: 'evidence_found',
+            ok: candidateRuns.missing.length === 0,
+            detail: `${candidateRuns.found.length} resolved, ${candidateRuns.missing.length} missing`,
+          },
           { name: 'eval_passed', ok: evalProof.evalRunId !== null, detail: evalProof.detail },
-          { name: 'minimum_runs', ok: candidateWindow.runs >= args.minRuns, detail: `${candidateWindow.runs} run(s) with a verdict, ${args.minRuns} required` },
+          {
+            name: 'minimum_runs',
+            ok: candidateWindow.runs >= args.minRuns,
+            detail: `${candidateWindow.runs} run(s) with a verdict, ${args.minRuns} required`,
+          },
           {
             name: 'wilson_improves',
             ok:

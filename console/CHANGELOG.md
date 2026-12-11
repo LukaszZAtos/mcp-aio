@@ -3,6 +3,40 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.6 - 2026-12-11
+
+### Added
+
+- **Kompilator trajektorii (`trajectory`), 312 → 317 narzędzi, 38 → 39 grup.**
+  Powtarzalna, udana ścieżka z logu śladów zamienia się teraz w kandydata na
+  skilla, a kandydat przechodzi tę samą bramkę co `skill_promote`. Kandydaci
+  trafiają do `$AGENT_ENV_HOME/trajectories/candidates.jsonl` (append-only,
+  zmienna `AGENT_ENV_CANDIDATES_FILE`).
+- `trace_mine` — szuka krótkich sekwencji narzędzi (3–5, konfigurowalne) w
+  zdarzeniach `ok`, liczy wystąpienia i sesje, zwraca identyfikatory śladów.
+  Pojedyncze wystąpienie nie jest wzorcem; zdarzenia z błędem są pomijane
+  i liczone w `skippedErrors`.
+- `skill_candidate` — sprawdza podaną sekwencję w logu jeszcze raz, liczy
+  wsparcie i zapisuje kandydata: nazwę, opis, numerowane kroki, warunki użycia
+  (grupy narzędzi, długość, wsparcie), treść `SKILL.md` i dowód (identyfikatory
+  śladów). Sekwencja, której nikt nie uruchomił, kończy się
+  `insufficient_evidence` i nie tworzy kandydata.
+- `skill_candidate_list` — odczyt kandydatów z pliku ze statusami
+  (`pending`/`accepted`/`rejected`), powodami odmowy, wersją przyjęcia
+  i `skippedLines`.
+- `skill_candidate_accept` — zapisuje kandydata jako wersję skilla i przepuszcza
+  go przez `promotionGate` z 0.1.5 (ewaluacja, 5 runów, dolna granica Wilsona).
+  Odmowa wraca z `isError: true`, powodem w decyzji promocji i nowym snapshotem
+  kandydata; bramki nie da się ominąć.
+- `skill_usage` — z wpisów dziennika `source: "skill"` liczy wywołania, sukcesy,
+  porażki, runy bez werdyktu, odsetek sukcesu z dolną granicą Wilsona, rozbicie
+  na wersje i ostatnie wpisy z `runId`.
+- Suita 64: jednostkowe (wydobycie wzorca z dwóch sesji, pojedyncze wystąpienie,
+  pominięte błędy, plik kandydatów ze snapshotami i uciętym wierszem)
+  i integracyjne na żywej instancji (realne ślady `test_detect`→`test_run`→
+  `test_failures`, kandydat z dowodem, odmowa bez dowodu, bramka C3 przyjęta
+  i odrzucona, liczniki użycia z dziennika, drugi proces na tym samym home).
+
 ## 0.1.5 - 2026-12-11
 
 ### Added
