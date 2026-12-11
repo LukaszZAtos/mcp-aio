@@ -42,7 +42,10 @@ are typed by hand in six places.
       heading, the absolute GitHub links point at files that exist, every
       registered tool has a `docs/tools.md` entry and no entry describes a tool
       that no longer exists, every number the docs state about the registry
-      matches `src/tools/env.ts`, every GitHub release or comparison link
+      matches `src/tools/env.ts`, the site's meta description in `index.html`
+      states the same tool and group counts as that registry — a search result
+      is copy no Markdown check can see, so it had already drifted behind the
+      registry and now fails the run instead — every GitHub release or comparison link
       names a tag origin publishes, and every `CHANGELOG.md` section that calls
       its version unpublished is held to the tags origin publishes and to the
       versions npm serves — both asked only when such a link or claim exists,

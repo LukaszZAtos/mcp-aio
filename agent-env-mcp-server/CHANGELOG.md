@@ -192,7 +192,11 @@ Notable changes to `agent-env-mcp-server`. The format follows
   GitHub link in the package README, every `docs/tools.md` entry and every tool
   count the docs state, all read from the files and from `src/tools/env.ts`. It
   runs in `npm test` and as its own job in CI, so a renamed heading or a stale
-  count fails a build instead of a reader. A GitHub release or comparison link
+  count fails a build instead of a reader. The site's meta description in
+  `index.html` is checked the same way: it must name the tool and group counts
+  the registry has, because a search result is copy no Markdown check reads, and
+  that sentence had already drifted to the previous registry size while every
+  document agreed. A GitHub release or comparison link
   is held to the tags origin actually publishes, which is the only way to tell
   a live page from a 404: a URL with a scheme is invisible to a link walker, so
   two dead changelog links read exactly like real ones. A `CHANGELOG.md` section

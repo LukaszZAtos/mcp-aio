@@ -44,14 +44,32 @@ export async function apiRequest<T>(
     headers.Authorization = `Bearer ${inMemoryBearerToken}`
   }
 
+  // A caller may hand over a body that is already JSON text. Sending it through
+  // JSON.stringify again would wrap it in a second layer of quotes and the server
+  // would answer 400 "not valid JSON", so pass a string body through untouched.
+  let requestBodyObject = options?.body
+  let serializedBody: string | undefined
+  if (options?.body !== undefined) {
+    if (typeof options.body === 'string') {
+      serializedBody = options.body
+      try {
+        requestBodyObject = JSON.parse(options.body) as unknown
+      } catch {
+        requestBodyObject = options.body
+      }
+    } else {
+      serializedBody = JSON.stringify(options.body)
+    }
+  }
+
   const response = await fetch(path, {
     method,
     headers,
-    ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    ...(serializedBody !== undefined ? { body: serializedBody } : {}),
   })
 
   if (response.status === 204) {
-    notifyCrossTabMutationFromApi(method, path, options?.body, null)
+    notifyCrossTabMutationFromApi(method, path, requestBodyObject, null)
     return undefined as T
   }
 
@@ -83,7 +101,7 @@ export async function apiRequest<T>(
     )
   }
 
-  notifyCrossTabMutationFromApi(method, path, options?.body, parsed)
+  notifyCrossTabMutationFromApi(method, path, requestBodyObject, parsed)
   return parsed as T
 }
 

@@ -208,7 +208,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
     try {
       const [res, hubRes] = await Promise.all([
         apiRequest<CatalogResponse>('/api/tools/catalog'),
-        apiRequest<AgentCoordinationHubOverview>('/api/coordination-hub/overview').catch(() => null),
+        apiRequest<AgentCoordinationHubOverview>('/api/coordination-hub').catch(() => null),
       ])
       setGroups(Array.isArray(res.groups) ? res.groups : [])
       setTools(Array.isArray(res.tools) ? res.tools : [])
