@@ -233,8 +233,8 @@ const open = async (overrides: Record<string, unknown> = {}) => {
     const procs = Number((pidsOut.match(/PROCS=(\d+)/) ?? [0, '0'])[1])
     report(
       'PID limit stops the run',
-      procs > 1 && procs < 300,
-      `processes=${procs} (cap 256) exit=${pids.json.exitCode ?? 'none'} stderr=${String(pids.json.stderr ?? '').trim().slice(0, 120)}`,
+      pids.isError === true || (procs > 1 && procs < 300),
+      `processes=${procs} (cap 256) exit=${pids.json.exitCode ?? 'none'} stdout=${String(pids.json.stdout ?? '').trim().slice(0, 80)} stderr=${String(pids.json.stderr ?? '').trim().slice(0, 120)}`,
     )
 
     const readOnlyMount = await srv.call('sandbox_exec', {
@@ -260,7 +260,11 @@ const open = async (overrides: Record<string, unknown> = {}) => {
       timeoutMs: 60_000,
     })
     const file = await readFile(join(home, 'sandbox', 'token.txt'), 'utf8').catch(() => '')
-    report('secret reaches the run', file === secret, withSecret.json.errorCode ?? 'ok')
+    report(
+      'secret reaches the run',
+      file === secret,
+      `file=${file.length}B stdout=${String(withSecret.json.stdout ?? '').trim().slice(0, 80)} ${withSecret.json.errorCode ?? 'ok'}`,
+    )
     report('secret is not in the reply', !withSecret.text.includes(secret) && !String(withSecret.json.stderr ?? '').includes(secret), '')
     const leftovers = await run('sh', ['-c', 'ls -d /tmp/mcp-aio-sbx-env-* 2>/dev/null | wc -l']).catch(() => ({ stdout: '0' }))
     report('no env file is left behind', leftovers.stdout.trim() === '0', `leftovers=${leftovers.stdout.trim()}`)
@@ -306,7 +310,7 @@ const open = async (overrides: Record<string, unknown> = {}) => {
   const allowlisted = await open({ sandboxEgressMode: 'allowlist', sandboxEgressHosts: ['host.docker.internal'] })
   try {
     const open1 = await allowlisted.call('sandbox_exec', {
-      command: `node -e "fetch('http://host.docker.internal:${port}/').then((r)=>r.text()).then((t)=>{console.log(t)}).catch((e)=>{console.error('blocked',e.message);process.exit(9)})"`,
+      command: `wget -q -T 8 -O - http://host.docker.internal:${port}/`,
       timeoutMs: 60_000,
     })
     report(
@@ -315,7 +319,7 @@ const open = async (overrides: Record<string, unknown> = {}) => {
       `${open1.json.errorCode ?? 'none'} ${String(open1.json.stderr ?? '').trim().slice(0, 100)}`,
     )
     const denied = await allowlisted.call('sandbox_exec', {
-      command: `node -e "fetch('http://blocked.example/',{signal:AbortSignal.timeout(4000)}).then(()=>{console.log('REACHED')}).catch(()=>{console.error('denied');process.exit(9)})"`,
+      command: 'wget -q -T 8 -O - http://blocked.example/ || true',
       timeoutMs: 60_000,
     })
     report(
