@@ -58,7 +58,7 @@ Tests and typecheck:
 
 ```sh
 cd console
-npm test            # 71 suites: unit, security and REST/MCP integration against temporary homes
+npm test            # 72 suites: unit, security and REST/MCP integration against temporary homes
 npm run lint        # tsc --noEmit
 ```
 

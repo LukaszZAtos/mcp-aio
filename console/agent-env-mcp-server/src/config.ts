@@ -93,6 +93,13 @@ export interface Config {
   cloudflareAccountId: string
   cloudflareTimeoutMs: number
   shell: string
+  sandboxBackend: 'directory' | 'container'
+  sandboxImage: string
+  sandboxEgressMode: 'closed' | 'allowlist'
+  sandboxEgressHosts: string[]
+  sandboxMaxMemoryMb: number
+  sandboxMaxCpuSeconds: number
+  sandboxMaxOutputBytes: number
   commandTimeoutMs: number
   maxTimeoutMs: number
   maxOutputChars: number
@@ -203,6 +210,16 @@ export const config: Config = {
   cloudflareAccountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '',
   cloudflareTimeoutMs: intEnv('AGENT_ENV_CLOUDFLARE_TIMEOUT_MS', 120_000),
   shell: process.env.AGENT_ENV_SHELL?.trim() || (process.platform === 'win32' ? 'powershell.exe' : 'bash'),
+  // D4: the container backend is opt-in; the directory backend stays the default
+  // so an install without Docker keeps working, and a refused backend never
+  // reports a success it did not run.
+  sandboxBackend: process.env.AGENT_ENV_SANDBOX_BACKEND?.trim().toLowerCase() === 'container' ? 'container' : 'directory',
+  sandboxImage: process.env.AGENT_ENV_SANDBOX_IMAGE?.trim() || 'node:22-alpine',
+  sandboxEgressMode: listEnv('AGENT_ENV_SANDBOX_EGRESS', []).length > 0 ? 'allowlist' : 'closed',
+  sandboxEgressHosts: listEnv('AGENT_ENV_SANDBOX_EGRESS', []).map((host) => host.trim().toLowerCase()),
+  sandboxMaxMemoryMb: intEnv('AGENT_ENV_SANDBOX_MAX_MEMORY_MB', 512),
+  sandboxMaxCpuSeconds: intEnv('AGENT_ENV_SANDBOX_MAX_CPU_SECONDS', 30),
+  sandboxMaxOutputBytes: intEnv('AGENT_ENV_SANDBOX_MAX_OUTPUT_BYTES', 24_000),
   commandTimeoutMs: intEnv('AGENT_ENV_COMMAND_TIMEOUT_MS', 30_000),
   maxTimeoutMs: intEnv('AGENT_ENV_MAX_TIMEOUT_MS', 180_000),
   maxOutputChars: intEnv('AGENT_ENV_MAX_OUTPUT_CHARS', 24_000),

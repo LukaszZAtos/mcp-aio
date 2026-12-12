@@ -3,6 +3,52 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.14 - 2026-12-12
+
+### Twardszy sandbox (plan D4)
+
+- **Dwa backendy `sandbox_exec`.** `directory` (domyślny) uruchamia proces
+  potomny z oczyszczonym env i `ulimit`; `container` uruchamia `docker run --rm`
+  z `--network none` (gdy egress zamknięty), `--memory`, `--memory-swap`,
+  `--cpus 1`, `--pids-limit 256`, `--cap-drop ALL`,
+  `--security-opt no-new-privileges`, `--read-only`, `--tmpfs /tmp`,
+  użytkownikiem `65534:65534` i jednym montażem: katalog sandboxa na `/work`
+  (`HOME=/work`, więc `$HOME` poza wolumenem nie istnieje). Wybór:
+  `AGENT_ENV_SANDBOX_BACKEND`, obraz: `AGENT_ENV_SANDBOX_IMAGE`
+  (domyślnie `node:22-alpine`).
+- **Brak backendu nie udaje sukcesu.** Gdy demon Docker nie odpowiada albo
+  obrazu nie ma, `sandbox_exec` zwraca `SANDBOX_BACKEND_UNAVAILABLE`
+  z `isError: true` i wpisem `sandbox_refused` z `workPerformed: false`.
+- **Allowlista egressu, domyślnie zamknięta.** `AGENT_ENV_SANDBOX_EGRESS`
+  z jawnymi wpisami (`host`, `*.domena`) włącza proxy HTTP/HTTPS, które
+  przepuszcza tylko te hosty, resztę odrzuca z 403 i zapisuje w `deniedHosts`;
+  bieg z odmową kończy się `SANDBOX_EGRESS_DENIED`. Puste env = brak sieci
+  (proxy donikąd, a w kontenerze `--network none`).
+- **Limity egzekwowane.** Czas (`timeoutMs`), pamięć (`ulimit -v`
+  w katalogu, `--memory` w kontenerze), CPU (`ulimit -t`) i rozmiar wyjścia
+  (`maxOutputBytes`) zatrzymują zadanie i wracają z kodem
+  (`SANDBOX_TIMEOUT`, `SANDBOX_MEMORY_LIMIT`, `SANDBOX_CPU_LIMIT`,
+  `SANDBOX_OUTPUT_LIMIT`) oraz `limitHit`. Przekroczenie wyjścia zabija proces
+  od razu, zamiast czekać na timeout. Domyślne i maksymalne wartości podaje
+  `AGENT_ENV_SANDBOX_MAX_MEMORY_MB` (512), `AGENT_ENV_SANDBOX_MAX_CPU_SECONDS`
+  (30) i `AGENT_ENV_SANDBOX_MAX_OUTPUT_BYTES` (24 000).
+- **Sekrety per zadanie.** `secrets: ["NAZWA"]` czyta `SecretStore` na jeden
+  bieg i wstrzykuje wartości tylko do env tego biegu (kontener: plik env 0600
+  w katalogu tymczasowym, usuwany po biegu, nie argv). Odpowiedź podaje nazwy
+  i liczbę, wartości są redagowane w stdout/stderr i nie trafiają do ledgera.
+  Brak nazwy to `SANDBOX_SECRET_MISSING` przed uruchomieniem.
+- **Ledger C1.** Każdy bieg to `source: "sandbox"`, `kind: "sandbox_run"`
+  z `workPerformed: true` i `errorCode`/`limitHit`; każda odmowa to
+  `kind: "sandbox_refused"` z `workPerformed: false`, więc „odmowa” nie wygląda
+  jak „błąd wykonania”.
+- **`sandbox_policy`.** Nowe narzędzie read-only pokazuje backend, obraz,
+  dostępność Dockera, egress z listą hostów i limity oraz to, że sekrety są
+  tylko nazwami. `sandbox_exec` zostaje akcją D3 (zgoda i `dryRun`).
+- Suita 72 (6 bloków): polityka, każdy limit z kodem i wpisem C1, sekret tylko
+  w jednym biegu i brak sekretu bez uruchomienia, egress dozwolony/odrzucony/
+  zamknięty, kontener (jeden montaż, `--network none`, limity, sekret w env-file
+  zredagowany w odpowiedzi, brak demona = odmowa), strażnik D3 przed sandboxem.
+
 ## 0.1.13 - 2026-12-12
 
 ### Rejestr akcji nieodwracalnych (plan D3)

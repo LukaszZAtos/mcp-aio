@@ -924,7 +924,10 @@ export function buildMcpServerInstance(
   registerPromptTools(server, stores.prompts, context)
   registerProcessTools(server, stores.processes)
   registerAutomationTools(server, stores.automations, context)
-  registerSandboxTools(server, stores.config, stores.sandboxes, context)
+  registerSandboxTools(server, stores.config, stores.sandboxes, context, {
+    outcomes: outcomeStore,
+    secrets: stores.secrets,
+  })
   registerTraceTools(server, stores.traces, context, stores.handovers)
   registerHandoverTools(server, stores.handovers, stores.traces, context)
   registerTokenTools(server, stores.tokens, stores.config)

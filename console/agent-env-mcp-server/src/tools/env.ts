@@ -72,6 +72,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     tools: [
       'sandbox_exec',
       'sandbox_info',
+      'sandbox_policy',
       'sandbox_reset',
       'sandbox_create',
       'sandbox_list',

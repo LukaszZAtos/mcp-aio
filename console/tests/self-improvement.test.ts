@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer as createHttpServer } from 'node:http'
-import { appendFile, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { appendFile, chmod, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -11566,8 +11566,9 @@ async function runTests(): Promise<void> {
     await runSecurityReviewSuite(tempRoot)
     await runStoreMigrationSuite(tempRoot)
     await runIrreversibleRegistrySuite(tempRoot)
+    await runHardenedSandboxSuite(tempRoot)
 
-    process.stdout.write('ALL 71 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 72 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -17005,6 +17006,391 @@ async function runIrreversibleRegistrySuite(tempRoot: string): Promise<void> {
       assert.equal(dryRuns.records[0]!.evidence.workPerformed, false)
     } finally {
       await second.close()
+    }
+  }
+}
+async function runHardenedSandboxSuite(tempRoot: string): Promise<void> {
+  // 72. The hardened sandbox: a container backend that refuses instead of
+  // pretending, an egress allowlist that is closed by default, limits that stop
+  // the task, and secrets that live for one run and never reach a log.
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const { ConsentStore } = await import('../agent-env-mcp-server/src/store/consents.js')
+  const { OutcomeStore } = await import('../agent-env-mcp-server/src/store/outcomes.js')
+
+  interface SandboxServer {
+    call: (tool: string, args: Record<string, unknown>) => Promise<{ isError: boolean; text: string; json: Record<string, any> }>
+    close: () => Promise<void>
+  }
+
+  const open = async (
+    home: string,
+    overrides: Partial<Config> = {},
+    options: { irreversibleGuard?: boolean } = {},
+  ): Promise<SandboxServer> => {
+    const cfg = { ...testConfig(home), ...overrides }
+    const stores = await createUnifiedStores(cfg)
+    const { server } = buildMcpServerInstance(stores, {
+      sessionId: 'd4-suite',
+      agent: 'd4-tester',
+      enforcePolicyGates: false,
+      irreversibleGuard: options.irreversibleGuard ?? false,
+    })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'd4-suite-client', version: '0.1.14' })
+    await client.connect(clientTransport)
+    return {
+      call: async (tool, args) => {
+        const result = await client.callTool({ name: tool, arguments: args })
+        const text = Array.isArray(result.content)
+          ? result.content.map((item) => (typeof item === 'object' && item && 'text' in item ? String(item.text) : '')).join('\n')
+          : ''
+        let json: Record<string, any> = {}
+        try {
+          json = JSON.parse(text) as Record<string, any>
+        } catch {
+          json = {}
+        }
+        return { isError: Boolean(result.isError), text, json }
+      },
+      close: async () => {
+        await client.close().catch(() => undefined)
+        await server.close().catch(() => undefined)
+      },
+    }
+  }
+
+  // 72a. The policy a run obeys is readable before anything runs.
+  {
+    const home = join(tempRoot, 'd4-policy')
+    const srv = await open(home)
+    try {
+      const policy = await srv.call('sandbox_policy', {})
+      assert.equal(policy.isError, false, policy.text)
+      assert.equal(policy.json.backend, 'directory')
+      assert.equal(policy.json.egress.mode, 'closed')
+      assert.deepEqual(policy.json.egress.allowedHosts, [])
+      assert.equal(policy.json.limits.maxMemoryMb.default, 512)
+      assert.equal(policy.json.limits.maxOutputBytes.default, 24_000)
+      assert.match(String(policy.json.irreversibleAction), /sandbox_exec/)
+      assert.equal(policy.json.secrets.inReply, 'names only, values redacted')
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 72b. Every limit stops the task and reports a stable code, and a finished
+  // run with a secret is green only when nothing leaked.
+  {
+    const home = join(tempRoot, 'd4-limits')
+    const secret = 'd4-super-secret-value-4411'
+    const srv = await open(home)
+    try {
+      const stores = await createUnifiedStores({ ...testConfig(home) })
+      await stores.secrets.set({ name: 'TASK_TOKEN', value: secret, overwrite: true, agent: 'd4-suite' })
+
+      const ok = await srv.call('sandbox_exec', { command: 'echo "hello from sandbox"; echo "$TASK_TOKEN"' })
+      assert.equal(ok.isError, false, ok.text)
+      assert.equal(ok.json.ok, true)
+      assert.equal(ok.json.backend, 'directory')
+      assert.match(String(ok.json.stdout), /hello from sandbox/)
+      const okWithSecret = await srv.call('sandbox_exec', {
+        command: 'echo "$TASK_TOKEN"',
+        secrets: ['TASK_TOKEN'],
+      })
+      assert.equal(okWithSecret.isError, false, okWithSecret.text)
+      assert.equal(okWithSecret.json.secrets.injected, 1)
+      assert.deepEqual(okWithSecret.json.secrets.names, ['TASK_TOKEN'])
+      assert.equal(okWithSecret.text.includes(secret), false, 'the reply must not carry the secret value')
+      assert.match(String(okWithSecret.json.stdout), /\[REDACTED\]/)
+
+      // The secret reached this run: the file inside the sandbox has it.
+      const wrote = await srv.call('sandbox_exec', {
+        command: 'printf "%s" "$TASK_TOKEN" > token.txt',
+        secrets: ['TASK_TOKEN'],
+      })
+      assert.equal(wrote.isError, false, wrote.text)
+      assert.equal(await readFile(join(home, 'sandbox', 'token.txt'), 'utf8'), secret)
+      assert.equal(wrote.text.includes(secret), false)
+
+      const timeout = await srv.call('sandbox_exec', { command: 'sleep 5', timeoutMs: 700 })
+      assert.equal(timeout.isError, true, timeout.text)
+      assert.equal(timeout.json.errorCode, 'SANDBOX_TIMEOUT')
+      assert.equal(timeout.json.limitHit, 'time')
+      assert.equal(timeout.json.ok, false)
+
+      const startedOutput = Date.now()
+      const output = await srv.call('sandbox_exec', {
+        command: 'yes hello',
+        maxOutputBytes: 1_000,
+        timeoutMs: 15_000,
+      })
+      assert.equal(output.isError, true, output.text)
+      assert.equal(output.json.errorCode, 'SANDBOX_OUTPUT_LIMIT')
+      assert.equal(output.json.truncated, true)
+      assert.equal(output.json.stdout.length, 1_000)
+      assert.ok(Date.now() - startedOutput < 10_000, 'the output cap must stop the command, not wait for the timeout')
+
+      const cpu = await srv.call('sandbox_exec', {
+        command: 'while :; do :; done',
+        maxCpuSeconds: 1,
+        timeoutMs: 30_000,
+      })
+      assert.equal(cpu.isError, true, cpu.text)
+      assert.equal(cpu.json.errorCode, 'SANDBOX_CPU_LIMIT')
+      assert.equal(cpu.json.limitHit, 'cpu')
+
+      const memory = await srv.call('sandbox_exec', {
+        command: 'node -e "const a=[];while(true)a.push(Buffer.alloc(4*1024*1024))"',
+        maxMemoryMb: 64,
+        timeoutMs: 20_000,
+      })
+      assert.equal(memory.isError, true, memory.text)
+      assert.equal(memory.json.errorCode, 'SANDBOX_MEMORY_LIMIT')
+      assert.equal(memory.json.limitHit, 'memory')
+
+      // The ledger separates a limit from a refusal, and carries no secret value.
+      const outcomes = new OutcomeStore(join(home, 'outcomes', 'outcomes.jsonl'))
+      const runs = await outcomes.query({ source: 'sandbox', limit: 50 })
+      assert.ok(runs.records.length >= 7, String(runs.records.length))
+      const codes = runs.records.map((record) => record.evidence.errorCode).filter(Boolean)
+      for (const code of ['SANDBOX_TIMEOUT', 'SANDBOX_OUTPUT_LIMIT', 'SANDBOX_CPU_LIMIT', 'SANDBOX_MEMORY_LIMIT']) {
+        assert.ok(codes.includes(code), `the ledger has no ${code}: ${JSON.stringify(codes)}`)
+      }
+      const refusals = runs.records.filter((record) => record.kind === 'sandbox_refused')
+      assert.equal(refusals.length, 0)
+      assert.equal(runs.records.every((record) => record.evidence.workPerformed === true), true)
+      const ledgerText = await readFile(join(home, 'outcomes', 'outcomes.jsonl'), 'utf8')
+      assert.equal(ledgerText.includes(secret), false, 'the ledger must not carry the secret value')
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 72c. Secrets belong to one run: another run does not see them, a missing
+  // name is a refusal, and a refused run did nothing.
+  {
+    const home = join(tempRoot, 'd4-secrets')
+    const secret = 'd4-only-in-run-7733'
+    const srv = await open(home)
+    try {
+      const stores = await createUnifiedStores({ ...testConfig(home) })
+      await stores.secrets.set({ name: 'A_TOKEN', value: secret, overwrite: true, agent: 'd4-suite' })
+
+      const withSecret = await srv.call('sandbox_exec', {
+        command: 'printf "%s" "$A_TOKEN" > a.txt',
+        secrets: ['A_TOKEN'],
+      })
+      assert.equal(withSecret.isError, false, withSecret.text)
+      assert.equal(await readFile(join(home, 'sandbox', 'a.txt'), 'utf8'), secret)
+
+      const withoutSecret = await srv.call('sandbox_exec', {
+        command: 'node -e "process.stdout.write(process.env.A_TOKEN||\'absent\')"',
+      })
+      assert.equal(withoutSecret.isError, false, withoutSecret.text)
+      assert.equal(String(withoutSecret.json.stdout), 'absent')
+
+      const missing = await srv.call('sandbox_exec', {
+        command: 'touch ran.txt',
+        secrets: ['NOPE_TOKEN'],
+      })
+      assert.equal(missing.isError, true, missing.text)
+      assert.match(missing.text, /SANDBOX_SECRET_MISSING/)
+      assert.match(missing.text, /NOPE_TOKEN/)
+      assert.equal(existsSync(join(home, 'sandbox', 'ran.txt')), false, 'a refused run must not execute the command')
+
+      const outcomes = new OutcomeStore(join(home, 'outcomes', 'outcomes.jsonl'))
+      const sandboxRuns = await outcomes.query({ source: 'sandbox', limit: 10 })
+      const refusals = {
+        records: sandboxRuns.records.filter((record) => record.kind === 'sandbox_refused'),
+      }
+      assert.equal(refusals.records.length, 1)
+      assert.equal(refusals.records[0]!.evidence.code, 'SANDBOX_SECRET_MISSING')
+      assert.equal(refusals.records[0]!.evidence.workPerformed, false)
+      const all = await readFile(join(home, 'outcomes', 'outcomes.jsonl'), 'utf8')
+      assert.equal(all.includes(secret), false, 'no layer of the ledger may carry the secret value')
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 72d. Egress is closed by default, open only for the allowlist, and a host
+  // outside the list is refused and reported.
+  {
+    const { createServer: createStub } = await import('node:http')
+    const stub = createStub((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' })
+      res.end('stub-ok')
+    })
+    await new Promise<void>((resolveListen) => stub.listen(0, '127.0.0.1', () => resolveListen()))
+    const address = stub.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+
+    const allowHome = join(tempRoot, 'd4-egress-allow')
+    const allow = await open(allowHome, { sandboxEgressMode: 'allowlist', sandboxEgressHosts: ['127.0.0.1'] })
+    try {
+      const allowed = await allow.call('sandbox_exec', {
+        command: `curl -fsS --max-time 5 http://127.0.0.1:${port}/`,
+      })
+      assert.equal(allowed.isError, false, allowed.text)
+      assert.equal(allowed.json.egress.mode, 'allowlist')
+      assert.match(String(allowed.json.stdout), /stub-ok/)
+
+      const outside = await allow.call('sandbox_exec', {
+        command: `curl -fsS --max-time 5 http://blocked.example/ || true`,
+      })
+      assert.equal(outside.isError, true, outside.text)
+      assert.equal(outside.json.errorCode, 'SANDBOX_EGRESS_DENIED')
+      assert.deepEqual(outside.json.egress.deniedHosts, ['blocked.example'])
+      assert.equal(outside.json.egress.allowedHosts.includes('blocked.example'), false)
+    } finally {
+      await allow.close()
+    }
+
+    const closed = await open(join(tempRoot, 'd4-egress-closed'))
+    try {
+      const blocked = await closed.call('sandbox_exec', {
+        command: `curl -fsS --max-time 3 http://127.0.0.1:${port}/`,
+      })
+      assert.equal(blocked.isError, true, blocked.text)
+      assert.equal(blocked.json.egress.mode, 'closed')
+      assert.equal(blocked.json.errorCode, 'SANDBOX_EGRESS_DENIED')
+      assert.equal(String(blocked.json.stdout), '')
+    } finally {
+      await closed.close()
+      await new Promise<void>((resolveClose) => stub.close(() => resolveClose()))
+    }
+  }
+
+  // 72e. The container backend mounts only the sandbox directory, drops
+  // capabilities and carries the secret in a per-run env file; a Docker that
+  // cannot answer is a refusal, never a silent success.
+  {
+    const home = join(tempRoot, 'd4-container')
+    const stubDir = join(tempRoot, 'd4-docker-stub')
+    await mkdir(stubDir, { recursive: true })
+    const goodDocker = join(stubDir, 'docker-ok.sh')
+    await writeFile(
+      goodDocker,
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "version" ]; then echo "24.0.0|24.0.0"; exit 0; fi',
+        'if [ "$1" = "run" ]; then',
+        '  prev=""',
+        '  for arg in "$@"; do',
+        '    echo "ARG: $arg"',
+        '    if [ "$prev" = "--env-file" ]; then echo "ENVFILE: $arg"; cat "$arg"; fi',
+        '    prev="$arg"',
+        '  done',
+        '  echo "stdout-from-stub"',
+        '  exit 0',
+        'fi',
+        'echo "unexpected docker call: $@" >&2',
+        'exit 2',
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+    const badDocker = join(stubDir, 'docker-down.sh')
+    await writeFile(
+      badDocker,
+      ['#!/bin/sh', 'echo "Cannot connect to the Docker daemon at unix:///run/docker.sock." >&2', 'exit 1', ''].join('\n'),
+      'utf8',
+    )
+    await chmod(goodDocker, 0o755)
+    await chmod(badDocker, 0o755)
+
+    const secret = 'd4-container-secret-9911'
+    const srv = await open(home, {
+      sandboxBackend: 'container',
+      dockerBin: goodDocker,
+      sandboxImage: 'test-image:1',
+    })
+    try {
+      const stores = await createUnifiedStores({ ...testConfig(home) })
+      await stores.secrets.set({ name: 'TASK_TOKEN', value: secret, overwrite: true, agent: 'd4-suite' })
+
+      const run = await srv.call('sandbox_exec', {
+        command: 'echo inside',
+        secrets: ['TASK_TOKEN'],
+        maxMemoryMb: 128,
+      })
+      assert.equal(run.isError, false, run.text)
+      assert.equal(run.json.backend, 'container')
+      const argText = String(run.json.stdout)
+      const argLines = argText.split('\n').map((line) => line.replace(/^ARG: /, ''))
+      const argValue = (name: string): string | null => {
+        const index = argLines.indexOf(name)
+        return index >= 0 ? (argLines[index + 1] ?? null) : null
+      }
+      assert.equal(argValue('--network'), 'none')
+      assert.equal(argValue('--memory'), '128m')
+      assert.equal(argValue('--cpus'), '1')
+      assert.equal(argValue('--pids-limit'), '256')
+      assert.equal(argValue('--cap-drop'), 'ALL')
+      assert.equal(argValue('--security-opt'), 'no-new-privileges')
+      assert.ok(argLines.includes('--read-only'))
+      // One mount only: the sandbox directory. Never the home or the workspace.
+      const mounts = argText.split('\n').filter((line) => line === 'ARG: -v')
+      assert.equal(mounts.length, 1, String(mounts.length))
+      assert.equal(argValue('-v'), `${join(home, 'sandbox')}:/work:rw`)
+      assert.equal(argText.includes(`ARG: ${home}:/work`), false)
+      assert.equal(argText.includes('ARG: test-image:1'), true)
+      // The secret travels in the per-run env file, with HOME inside the mount.
+      assert.match(argText, /ENVFILE:/)
+      assert.match(argText, /HOME=\/work/)
+      assert.match(argText, /TASK_TOKEN=/)
+      assert.equal(run.text.includes(secret), false, 'the reply must redact the secret even when the stub echoes it')
+      assert.match(String(run.json.stdout), /\[REDACTED\]/)
+    } finally {
+      await srv.close()
+    }
+
+    const down = await open(join(tempRoot, 'd4-container-down'), {
+      sandboxBackend: 'container',
+      dockerBin: badDocker,
+    })
+    try {
+      const refused = await down.call('sandbox_exec', { command: 'echo never' })
+      assert.equal(refused.isError, true, refused.text)
+      assert.match(refused.text, /SANDBOX_BACKEND_UNAVAILABLE/)
+      assert.equal(refused.json.ok, false)
+      const outcomes = new OutcomeStore(join(tempRoot, 'd4-container-down', 'outcomes', 'outcomes.jsonl'))
+      const refusals = await outcomes.query({ kind: 'sandbox_refused', limit: 10 })
+      assert.equal(refusals.records.length, 1)
+      assert.equal(refusals.records[0]!.evidence.errorCode, 'SANDBOX_BACKEND_UNAVAILABLE')
+      assert.equal(refusals.records[0]!.evidence.backend, 'container')
+      assert.equal(refusals.records[0]!.evidence.workPerformed, false)
+    } finally {
+      await down.close()
+    }
+  }
+
+  // 72f. The D3 guard is still in front of the sandbox: a command through
+  // sandbox_exec is refused without consent, and runs with it.
+  {
+    const home = join(tempRoot, 'd4-guard')
+    const srv = await open(home, {}, { irreversibleGuard: true })
+    try {
+      const refused = await srv.call('sandbox_exec', { command: 'touch guard-ran.txt' })
+      assert.equal(refused.isError, true, refused.text)
+      assert.match(refused.text, /IRREVERSIBLE_CONSENT_REQUIRED:sandbox_exec/)
+      assert.equal(existsSync(join(home, 'sandbox', 'guard-ran.txt')), false)
+
+      const consents = new ConsentStore(join(home, 'consents', 'consents.jsonl'))
+      await consents.init()
+      await consents.grant({ action: 'sandbox_exec', grantedBy: 'operator', ttlMs: 60_000 })
+      const allowed = await srv.call('sandbox_exec', { command: 'touch guard-ran.txt' })
+      assert.equal(allowed.isError, false, allowed.text)
+      assert.equal(existsSync(join(home, 'sandbox', 'guard-ran.txt')), true)
+
+      const push = await srv.call('sandbox_exec', { command: 'git push origin main' })
+      assert.equal(push.isError, true, push.text)
+      assert.match(push.text, /IRREVERSIBLE_CONSENT_REQUIRED:git_push/)
+    } finally {
+      await srv.close()
     }
   }
 }

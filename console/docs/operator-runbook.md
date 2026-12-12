@@ -825,3 +825,87 @@ Hint: ... Zgoda operatora: npx tsx agent-env-mcp-server/src/index.ts --consent g
 Strażnik jest domyślnie włączony. Wyłącza go `AGENT_ENV_IRREVERSIBLE_GUARD=0`
 (tylko do diagnostyki na jednorazowym home), a plik zgód zmienia
 `AGENT_ENV_CONSENTS_FILE`.
+
+## 17. Twardszy sandbox: backend, egress, limity, sekrety
+
+`sandbox_exec` ma dwa backendy. `directory` (domyślny) uruchamia proces
+potomny w katalogu sandboxa. `container` uruchamia `docker run` bez montażu
+home, z wyłączoną siecią i limitami. Wybór jest w konfiguracji serwera, nie
+w argumencie narzędzia.
+
+```sh
+# backend i obraz
+AGENT_ENV_SANDBOX_BACKEND=container \
+AGENT_ENV_SANDBOX_IMAGE=node:22-alpine \
+  npx tsx server.ts
+
+# limity domyślne (można je zwężyć przy każdym wywołaniu)
+AGENT_ENV_SANDBOX_MAX_MEMORY_MB=512 \
+AGENT_ENV_SANDBOX_MAX_CPU_SECONDS=30 \
+AGENT_ENV_SANDBOX_MAX_OUTPUT_BYTES=24000 \
+  npx tsx server.ts
+
+# egress: brak wpisów = sieć zamknięta; wpisy = allowlista
+AGENT_ENV_SANDBOX_EGRESS=api.github.com,*.npmjs.org npx tsx server.ts
+```
+
+Politykę, której słucha `sandbox_exec`, odczytasz bez uruchamiania czegokolwiek:
+
+```sh
+# w konsoli: narzędzie read-only
+curl -s -X POST http://127.0.0.1:3000/api/tools/invoke \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"tool":"sandbox_policy","args":{},"sessionId":"ops-1"}'
+```
+
+### Co jest egzekwowane
+
+| Warstwa | `directory` | `container` |
+| --- | --- | --- |
+| katalog | `HOME` i `cwd` to katalog sandboxa | `/work` = jeden montaż katalogu sandboxa, `--read-only` poza nim |
+| czas | `timeoutMs`, zabicie całej grupy procesów | to samo + `docker rm -f` |
+| pamięć | `ulimit -v` | `--memory` i `--memory-swap` |
+| CPU | `ulimit -t` | `--cpus 1` + `ulimit -t` |
+| wyjście | `maxOutputBytes`, proces staje | to samo |
+| sieć | zamknięta domyślnie, allowlista przez proxy | `--network none` albo proxy na bramie |
+
+### Sekrety per zadanie
+
+Sekret podaje się nazwą z `SecretStore`, nie wartością:
+
+```json
+{ "tool": "sandbox_exec",
+  "args": { "command": "npm run deploy", "secrets": ["DEPLOY_TOKEN"] } }
+```
+
+Wartość żyje tylko w środowisku tego jednego biegu: w kontenerze trafia do
+pliku env 0600 w katalogu tymczasowym, który jest usuwany po biegu, a nie do
+argumentów procesu. Odpowiedź pokazuje nazwy i liczbę wstrzykniętych sekretów,
+a wartości są redagowane w `stdout`/`stderr`. Ledger dostaje wyłącznie nazwy.
+Drugi bieg bez `secrets` nie widzi sekretu pierwszego.
+
+### Co zrobić przy odmowie lub limicie
+
+Każdy przypadek ma stały kod w polu `errorCode` (albo w pierwszej linii tekstu
+przy odmowie) i `isError: true`. Praca się nie wykonała.
+
+| Kod | Co znaczy | Co zrobić |
+| --- | --- | --- |
+| `SANDBOX_BACKEND_UNAVAILABLE` | brak demona Docker albo obrazu | uruchom demona i pobierz obraz (`docker pull <obraz>`) albo wróć na `AGENT_ENV_SANDBOX_BACKEND=directory` |
+| `SANDBOX_EGRESS_DENIED` | host spoza allowlisty albo sieć zamknięta | dopisz host do `AGENT_ENV_SANDBOX_EGRESS` i zrestartuj serwer |
+| `SANDBOX_SECRET_MISSING` | nazwy nie ma w `SecretStore` | dodaj sekret (`secret_set`) albo popraw nazwę; nic nie zostało uruchomione |
+| `SANDBOX_TIMEOUT` | przekroczony czas | podnieś `timeoutMs` (do `AGENT_ENV_MAX_TIMEOUT_MS`) albo skróć pracę |
+| `SANDBOX_MEMORY_LIMIT` | przekroczona pamięć | podnieś `maxMemoryMb` (maks. 4096) albo `AGENT_ENV_SANDBOX_MAX_MEMORY_MB` |
+| `SANDBOX_CPU_LIMIT` | przekroczony czas CPU | podnieś `maxCpuSeconds` (maks. 600) |
+| `SANDBOX_OUTPUT_LIMIT` | wyjście przekroczyło limit | podnieś `maxOutputBytes` albo ogranicz wyjście komendy |
+| `SANDBOX_COMMAND_BLOCKED` | wzorzec niebezpiecznej komendy | podziel pracę albo użyj dozwolonego narzędzia |
+
+Odmowa (`SANDBOX_BACKEND_UNAVAILABLE`, `SANDBOX_SECRET_MISSING`,
+`SANDBOX_COMMAND_BLOCKED`) jest w ledgerze jako `kind: "sandbox_refused"`
+z `workPerformed: false`. Limit albo błąd wykonania to `kind: "sandbox_run"`
+z `outcome: "failed"` i `limitHit`. Dzięki temu raport odróżnia „nie mogłem
+zacząć” od „zaczęło się i padło”.
+
+`sandbox_exec` zostaje akcją nieodwracalną z punktu D3: bez zgody operatora
+strażnik odmawia, zanim cokolwiek ruszy, a `dryRun: true` pokazuje akcję bez
+wykonania.

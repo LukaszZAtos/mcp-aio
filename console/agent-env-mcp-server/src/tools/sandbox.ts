@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
@@ -6,62 +5,22 @@ import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { ensureDir, removeTree, resolveInside, walk } from '../lib/fsx.js'
 import { checkCommand } from '../lib/guard.js'
-import { capText, describeError, fail, okJson } from '../lib/result.js'
-import { buildScrubbedSandboxEnv, type SandboxStore } from '../store/sandboxes.js'
+import { redactText } from '../lib/redact.js'
+import { describeError, fail, okJson } from '../lib/result.js'
+import { describeEgress, EgressProxy, type EgressPolicy } from '../sandbox/egress.js'
+import { resolveTaskSecrets, runInContainer, runInDirectory } from '../sandbox/runner.js'
+import type { OutcomeStore } from '../store/outcomes.js'
+import type { SecretStore } from '../store/secrets.js'
+import type { SandboxStore } from '../store/sandboxes.js'
 
-function runShellCommand(
-  shell: string,
-  command: string,
-  cwd: string,
-  timeoutMs: number,
-  sandboxRoot: string,
-): Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean; durationMs: number }> {
-  return new Promise((resolvePromise, rejectPromise) => {
-    const started = Date.now()
-    const shellArgs = process.platform === 'win32' ? ['-Command', command] : ['-lc', command]
-    const child = spawn(shell, shellArgs, {
-      cwd,
-      env: buildScrubbedSandboxEnv(sandboxRoot, {
-        scrubHostEnv: false, // retains non-secret system env vars while stripping all secrets/tokens
-        maxMemoryMb: 512,
-        networkPolicy: 'loopback-only',
-      }),
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+export interface SandboxRunDeps {
+  outcomes?: OutcomeStore
+  secrets?: SecretStore
+}
 
-    let stdout = ''
-    let stderr = ''
-    let timedOut = false
-    const maxBuf = 256_000
-
-    child.stdout?.on('data', (chunk: Buffer) => {
-      if (stdout.length < maxBuf) stdout += chunk.toString('utf8')
-    })
-    child.stderr?.on('data', (chunk: Buffer) => {
-      if (stderr.length < maxBuf) stderr += chunk.toString('utf8')
-    })
-
-    const timer = setTimeout(() => {
-      timedOut = true
-      child.kill('SIGKILL')
-    }, timeoutMs)
-
-    child.once('error', (err) => {
-      clearTimeout(timer)
-      rejectPromise(err)
-    })
-
-    child.once('close', (code) => {
-      clearTimeout(timer)
-      resolvePromise({
-        exitCode: code,
-        stdout,
-        stderr,
-        timedOut,
-        durationMs: Date.now() - started,
-      })
-    })
-  })
+function clamp(value: number | undefined, fallback: number, min: number, max: number): number {
+  const chosen = Number.isFinite(value ?? NaN) ? (value as number) : fallback
+  return Math.max(min, Math.min(Math.round(chosen), max))
 }
 
 export function registerSandboxTools(
@@ -69,17 +28,28 @@ export function registerSandboxTools(
   config: Config,
   sandboxes?: SandboxStore,
   context?: AgentContext,
+  deps?: SandboxRunDeps,
 ): void {
   server.registerTool(
     'sandbox_exec',
     {
       title: 'Execute a shell command in the sandbox or workspace',
-      description: 'Run a shell command with timeout, secret-scrubbed environment, output capping, and dangerous-command guarding.',
+      description:
+        'Run a shell command with enforced time, memory, CPU and output limits, an egress policy (closed by default), per-run secrets and a scrubbed environment. The backend is configurable: `directory` runs a child process, `container` runs it in `docker run` with no host mount but the sandbox directory. A refusal or a limit breach comes back with a stable code (SANDBOX_BACKEND_UNAVAILABLE, SANDBOX_EGRESS_DENIED, SANDBOX_SECRET_MISSING, SANDBOX_TIMEOUT, SANDBOX_MEMORY_LIMIT, SANDBOX_CPU_LIMIT, SANDBOX_OUTPUT_LIMIT) and `isError: true`; every refusal and every run is written to the outcome ledger.',
       inputSchema: z.object({
         command: z.string().min(1).max(8000),
         cwd: z.string().max(400).optional().default('.'),
         scope: z.enum(['sandbox', 'workspace']).optional().default('sandbox'),
         timeoutMs: z.number().int().min(500).max(180_000).optional(),
+        maxMemoryMb: z.number().int().min(32).max(4096).optional().describe('Memory cap for this run in MB'),
+        maxCpuSeconds: z.number().int().min(1).max(600).optional().describe('CPU time cap for this run in seconds'),
+        maxOutputBytes: z.number().int().min(512).max(200_000).optional().describe('Output cap for this run in bytes'),
+        secrets: z
+          .array(z.string().min(1).max(64))
+          .max(10)
+          .optional()
+          .default([])
+          .describe('SecretStore names injected as environment variables for this run only'),
         dryRun: z
           .boolean()
           .optional()
@@ -89,29 +59,220 @@ export function registerSandboxTools(
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
     async (args) => {
+      const root = args.scope === 'workspace' ? config.workspaceDir : config.sandboxDir
+      const limits = {
+        timeoutMs: Math.min(args.timeoutMs ?? config.commandTimeoutMs, config.maxTimeoutMs),
+        maxMemoryMb: clamp(args.maxMemoryMb, config.sandboxMaxMemoryMb, 32, 4096),
+        maxCpuSeconds: clamp(args.maxCpuSeconds, config.sandboxMaxCpuSeconds, 1, 600),
+        maxOutputBytes: clamp(args.maxOutputBytes, config.sandboxMaxOutputBytes, 512, 200_000),
+      }
+      const secretNames = (args.secrets ?? []).map((name) => name.trim()).filter(Boolean)
+      const egress: EgressPolicy = { mode: config.sandboxEgressMode, hosts: config.sandboxEgressHosts }
+      const recordRefusal = async (code: string, message: string): Promise<void> => {
+        await deps?.outcomes
+          ?.record({
+            source: 'sandbox',
+            kind: 'sandbox_refused',
+            outcome: 'failed',
+            sessionId: context?.sessionId,
+            agent: context?.agent,
+            evidence: {
+              code,
+              backend: config.sandboxBackend,
+              command: redactText(args.command),
+              scope: args.scope,
+              secretNames,
+              egressMode: egress.mode,
+              workPerformed: false,
+              message,
+            },
+          })
+          .catch(() => undefined)
+      }
       try {
         if (!config.allowUnsafeCommands) {
           const blocked = checkCommand(args.command)
           if (blocked) {
-            return fail(`Blocked potentially destructive command (${blocked}).`)
+            await recordRefusal('SANDBOX_COMMAND_BLOCKED', `Zablokowano potencjalnie niebezpieczną komendę (${blocked}).`)
+            return {
+              isError: true,
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `SANDBOX_COMMAND_BLOCKED: Zablokowano potencjalnie niebezpieczną komendę (${blocked}). Nic nie zostało uruchomione.`,
+                },
+              ],
+            }
           }
         }
-        const root = args.scope === 'workspace' ? config.workspaceDir : config.sandboxDir
+
         await ensureDir(root)
         const cwd = resolveInside(root, args.cwd)
-        const timeout = Math.min(args.timeoutMs ?? config.commandTimeoutMs, config.maxTimeoutMs)
-        const result = await runShellCommand(config.shell, args.command, cwd, timeout, config.sandboxDir)
-        const out = capText(result.stdout, config.maxOutputChars)
-        const err = capText(result.stderr, config.maxOutputChars)
+
+        // Secrets are read for this run only. A name that does not exist is a
+        // refusal: a run that silently lacked its credential would look green.
+        let secretValues: Record<string, string> = {}
+        if (secretNames.length > 0) {
+          if (!deps?.secrets) {
+            await recordRefusal('SANDBOX_SECRET_MISSING', 'Magazyn sekretów nie jest podłączony.')
+            return {
+              isError: true,
+              content: [{ type: 'text' as const, text: 'SANDBOX_SECRET_MISSING: Magazyn sekretów nie jest podłączony. Nic nie zostało uruchomione.' }],
+            }
+          }
+          const resolved = await resolveTaskSecrets((name) => deps.secrets!.get(name), secretNames)
+          if (resolved.missing.length > 0) {
+            await recordRefusal('SANDBOX_SECRET_MISSING', `Brak sekretu w SecretStore: ${resolved.missing.join(', ')}.`)
+            return {
+              isError: true,
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `SANDBOX_SECRET_MISSING: Brak sekretu w SecretStore: ${resolved.missing.join(', ')}. Nic nie zostało uruchomione.`,
+                },
+              ],
+            }
+          }
+          secretValues = resolved.values
+        }
+
+        let proxy: EgressProxy | null = null
+        try {
+          let proxyUrl: string | null = null
+          if (egress.mode === 'allowlist') {
+            proxy = await EgressProxy.start({
+              hosts: egress.hosts,
+              host: config.sandboxBackend === 'container' ? '0.0.0.0' : '127.0.0.1',
+            })
+            proxyUrl = proxy.url(config.sandboxBackend === 'container' ? 'host.docker.internal' : '127.0.0.1')
+          }
+
+          const runInput = {
+            backend: config.sandboxBackend,
+            command: args.command,
+            cwd,
+            rootDir: root,
+            limits,
+            secrets: secretValues,
+            secretNames,
+            egress,
+            dockerBinary: config.dockerBin,
+            dockerImage: config.sandboxImage,
+            shell: config.shell,
+            proxyUrl,
+          }
+          const result =
+            config.sandboxBackend === 'container' ? await runInContainer(runInput) : await runInDirectory(runInput)
+          const deniedHosts = [...new Set((proxy?.denied() ?? []).map((entry) => entry.host))]
+          let errorCode = result.errorCode
+          let errorMessage = result.errorMessage
+          let ok = result.ok
+          if (deniedHosts.length > 0) {
+            errorCode = 'SANDBOX_EGRESS_DENIED'
+            ok = false
+            errorMessage = `Egress zablokowany dla: ${deniedHosts.join(', ')}. Dozwolone: ${egress.hosts.join(', ') || '(brak)'}.`
+          } else if (
+            !errorCode &&
+            !ok &&
+            egress.mode === 'closed' &&
+            /(proxy|could not resolve|couldn'?t connect|could not connect|failed to connect|connection refused|network is unreachable|no route to host|temporary failure in name resolution|ECONNREFUSED|ENOTFOUND|EAI_AGAIN)/i.test(
+              `${result.stdout}\n${result.stderr}`,
+            )
+          ) {
+            // A closed network is a policy, so a failed connection carries its code.
+            errorCode = 'SANDBOX_EGRESS_DENIED'
+            errorMessage = 'Egress jest zamknięty: próba połączenia sieciowego została zablokowana.'
+          }
+
+          const scrubValues = Object.values(secretValues)
+          const payload = {
+            ok,
+            backend: result.backend,
+            errorCode: errorCode ?? null,
+            error: errorMessage ?? null,
+            limitHit: result.limitHit,
+            exitCode: result.exitCode,
+            signal: result.signal,
+            timedOut: result.timedOut,
+            durationMs: result.durationMs,
+            truncated: result.truncated,
+            cwd,
+            limits,
+            egress: { mode: egress.mode, policy: describeEgress(egress), allowedHosts: egress.hosts, deniedHosts },
+            secrets: { names: secretNames, injected: Object.keys(secretValues).length },
+            stdout: redactText(result.stdout, scrubValues),
+            stderr: redactText(result.stderr, scrubValues),
+          }
+
+          // A refusal means no work started: the backend is missing, so the run is
+          // recorded as a refusal, not as a failed execution.
+          const refused = errorCode === 'SANDBOX_BACKEND_UNAVAILABLE'
+          await deps?.outcomes
+            ?.record({
+              source: 'sandbox',
+              kind: refused ? 'sandbox_refused' : 'sandbox_run',
+              outcome: ok ? 'success' : 'failed',
+              sessionId: context?.sessionId,
+              agent: context?.agent,
+              evidence: {
+                backend: result.backend,
+                errorCode: errorCode ?? null,
+                limitHit: result.limitHit,
+                exitCode: result.exitCode,
+                durationMs: result.durationMs,
+                truncated: result.truncated,
+                egressMode: egress.mode,
+                deniedHosts,
+                secretNames,
+                workPerformed: !refused,
+              },
+            })
+            .catch(() => undefined)
+
+          return { isError: !ok, content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }] }
+        } finally {
+          await proxy?.stop().catch(() => undefined)
+        }
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'sandbox_policy',
+    {
+      title: 'Show the sandbox backend, egress allowlist and limits',
+      description:
+        'Read the policy `sandbox_exec` obeys: backend (directory or container), container image, Docker availability, egress mode and allowlist hosts, and the default and maximum limits for time, memory, CPU and output. Secret values are never shown, only how they are injected per run.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async () => {
+      try {
+        const egress: EgressPolicy = { mode: config.sandboxEgressMode, hosts: config.sandboxEgressHosts }
+        const docker =
+          config.sandboxBackend === 'container'
+            ? await (await import('../sandbox/runner.js')).containerAvailable(config.dockerBin).catch(() => ({ available: false }))
+            : null
         return okJson({
-          ok: result.exitCode === 0 && !result.timedOut,
-          exitCode: result.exitCode,
-          timedOut: result.timedOut,
-          durationMs: result.durationMs,
-          cwd,
-          stdout: out.text,
-          stderr: err.text,
-          truncated: out.truncated || err.truncated,
+          backend: config.sandboxBackend,
+          image: config.sandboxImage,
+          docker,
+          egress: { mode: egress.mode, policy: describeEgress(egress), allowedHosts: egress.hosts },
+          limits: {
+            timeoutMs: { default: config.commandTimeoutMs, max: config.maxTimeoutMs },
+            maxMemoryMb: { default: config.sandboxMaxMemoryMb, min: 32, max: 4096 },
+            maxCpuSeconds: { default: config.sandboxMaxCpuSeconds, min: 1, max: 600 },
+            maxOutputBytes: { default: config.sandboxMaxOutputBytes, min: 512, max: 200_000 },
+          },
+          secrets: {
+            source: 'SecretStore',
+            scope: 'per run (environment variable of one execution only)',
+            inReply: 'names only, values redacted',
+            inLedger: 'names only',
+          },
+          irreversibleAction: 'sandbox_exec (guard D3: consent and dry run)',
         })
       } catch (error) {
         return fail(describeError(error))

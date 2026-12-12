@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (334 Tools Across 43 Groups)](#3-mcp-tool-catalog-334-tools-across-43-groups)
+3. [MCP Tool Catalog (335 Tools Across 43 Groups)](#3-mcp-tool-catalog-335-tools-across-43-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -98,7 +98,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (334 Tools Across 43 Groups)
+## 3. MCP Tool Catalog (335 Tools Across 43 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -112,7 +112,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `graph` | `graph_link`, `graph_neighbors`, `knowledge_context` | Relational graph linking memories, skills, traces, tasks, and evals |
 | `skills` | `skill_create`, `skill_list`, `skill_read`, `skill_delete`, `skill_semantic_search` | Versioned `SKILL.md` procedures and semantic vector search |
 | `files` | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete` | Workspace file operations with path-traversal protection and orchestrator write leases |
-| `sandbox` | `sandbox_create`, `sandbox_list`, `sandbox_run`, `sandbox_vm_eval`, `sandbox_destroy`, `sandbox_exec`, `sandbox_info`, `sandbox_reset` | Isolated execution sandboxes (`shell: false`, zero-I/O V8 `node:vm`, scrubbed env, network blocking) |
+| `sandbox` | `sandbox_create`, `sandbox_list`, `sandbox_run`, `sandbox_vm_eval`, `sandbox_destroy`, `sandbox_exec`, `sandbox_info`, `sandbox_policy`, `sandbox_reset` | Isolated execution sandboxes (directory or container backend, egress allowlist, enforced limits, per-run secrets) (`shell: false`, zero-I/O V8 `node:vm`, scrubbed env, network blocking) |
 | `git` | `git_status`, `git_diff`, `git_log`, `git_branch`, `git_commit` | Safe repository inspection and commit tooling via `execFile` |
 | `test` | `test_detect`, `test_run`, `test_failures`, `test_rerun_failed` | Test runner detection (vitest, jest, `node --test`, the project's own script, pytest, go, cargo) and structured results: counts, one entry per failure with file, line and message, a timeout, and a rerun of only the failures |
 | `trajectory` | `trace_mine`, `skill_candidate`, `skill_candidate_list`, `skill_candidate_accept`, `skill_usage` | Compile a trajectory into a skill: `trace_mine` finds short tool paths that repeat in the trace log and ended `ok`, with the trace ids as proof; `skill_candidate` re-reads the log for a given sequence and writes a candidate (name, description, numbered steps, when to use it, SKILL.md body, evidence) or refuses with `insufficient_evidence`; `skill_candidate_accept` activates it through the same gate as `skill_promote`; `skill_usage` counts the ledger entries that name the skill and reports calls, wins, losses, success rate, Wilson bound and the split by version |
@@ -360,7 +360,7 @@ npm run lint
 npm run build
 ```
 
-All 71 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 72 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 
