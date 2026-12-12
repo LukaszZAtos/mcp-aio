@@ -105,14 +105,17 @@ export function limitFromExit(
  * several times the heap it uses. The cap therefore allows headroom over the
  * nominal memory limit, and the heap itself is capped with
  * `--max-old-space-size`, so a run is stopped for using memory, not for being
- * a 64-bit process.
+ * a 64-bit process. Inside a container the memory limit is a cgroup, which
+ * counts what is used rather than what is reserved, so the virtual cap is left
+ * off there: `--memory` already stops the run.
  */
-export function buildLimitWrapper(command: string, limits: SandboxLimits): string {
+export function buildLimitWrapper(command: string, limits: SandboxLimits, memoryLimit = true): string {
   const virtualKb = Math.max(32, limits.maxMemoryMb) * 4 * 1024
   const cpu = Math.max(1, limits.maxCpuSeconds)
+  const memoryLine = memoryLimit ? [`ulimit -v ${virtualKb} 2>/dev/null || true`] : []
   return [
     `ulimit -t ${cpu} 2>/dev/null || true`,
-    `ulimit -v ${virtualKb} 2>/dev/null || true`,
+    ...memoryLine,
     `ulimit -f 262144 2>/dev/null || true`,
     `exec sh -c ${shellQuote(command)}`,
   ].join('; ')
@@ -338,6 +341,16 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
   await chmod(envDir, 0o700).catch(() => undefined)
   await chmod(envFile, 0o600).catch(() => undefined)
 
+  // The run keeps the caller's numeric identity so the one mount it gets is
+  // writable and its files stay removable afterwards; a server running as root
+  // drops to `nobody` and opens the mount to that user instead. Isolation comes
+  // from the namespaces, the dropped capabilities and the single mount, not from
+  // the uid.
+  const ownUid = typeof process.getuid === 'function' ? process.getuid() : 0
+  const ownGid = typeof process.getgid === 'function' ? process.getgid() : 0
+  const containerUser = ownUid === 0 ? '65534:65534' : `${ownUid}:${ownGid}`
+  if (ownUid === 0) await chmod(input.rootDir, 0o777).catch(() => undefined)
+
   const relativeCwd = input.cwd.replace(/^\/+/, '') || '.'
   const args = [
     'run',
@@ -360,7 +373,7 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
     '--security-opt',
     'no-new-privileges',
     '--user',
-    '65534:65534',
+    containerUser,
     '--read-only',
     '--tmpfs',
     '/tmp:rw,size=64m',
@@ -374,7 +387,7 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
     '/bin/sh',
     input.dockerImage,
     '-c',
-    buildLimitWrapper(input.command, input.limits),
+    buildLimitWrapper(input.command, input.limits, false),
   ]
 
   let outcome: ProcessOutcome

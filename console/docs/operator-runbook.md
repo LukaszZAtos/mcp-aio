@@ -922,7 +922,7 @@ AGENT_ENV_SANDBOX_IMAGE=node:22-alpine npm run verify:sandbox-container
 ```
 
 Skrypt idzie przez produkt (serwer MCP i narzędzie `sandbox_exec`), nie przez sam
-runner, i sprawdza po kolei: `HOME=/work`, `cwd` w montażu, użytkownik 65534,
+runner, i sprawdza po kolei: `HOME=/work`, `cwd` w montażu, użytkownik nie-root z zapisywalnym montażem,
 hostname kontenera inny niż hosta, brak katalogów użytkowników hosta, `/root`
 nieczytelny, plik znacznikowy hosta niewidoczny w kontenerze, główny system
 plików tylko do czytania, brak uprawnień (`CapEff` 0, `NoNewPrivs` 1), brak

@@ -17331,6 +17331,12 @@ async function runHardenedSandboxSuite(tempRoot: string): Promise<void> {
       assert.equal(argValue('--pids-limit'), '256')
       assert.equal(argValue('--cap-drop'), 'ALL')
       assert.equal(argValue('--security-opt'), 'no-new-privileges')
+      // The run keeps the caller's numeric identity, so the one mount it gets
+      // is writable and its files stay removable after the run.
+      assert.equal(
+        argValue('--user'),
+        process.getuid && process.getuid() !== 0 ? `${process.getuid()}:${process.getgid!()}` : '65534:65534',
+      )
       assert.ok(argLines.includes('--read-only'))
       // One mount only: the sandbox directory. Never the home or the workspace.
       const mounts = argText.split('\n').filter((line) => line === 'ARG: -v')

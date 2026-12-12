@@ -16,6 +16,12 @@ Notable changes to the operator console in `console/`. The format follows
   widoczne w cgroupach i zatrzymujące zadanie, sekret w jednym biegu bez wycieku
   do odpowiedzi, ledgera i plików tymczasowych, sieć zamknięta bez połączenia
   oraz allowlista, która przepuszcza nazwany host i odmawia innym.
+- **Dwie poprawki, które wyszły dopiero na prawdziwym silniku.** Kontener dostaje
+  tożsamość wywołującego (a serwer jako root zrzeka się do `65534:65534` i otwiera
+  montaż dla tego użytkownika), bo montaż tylko do czytania dla `nobody` nie
+  pozwalał zadaniu nic zapisać. W kontenerze nie ma też `ulimit -v`: liczy
+  zarezerwowany adres wirtualny, więc Node odmawiał startu mimo 512 MB cgroup;
+  pamięć ogranicza `--memory`, a `ulimit -t` i limit wyjścia zostają.
 - **Kody wyjścia.** 0 = wszystkie kontrole przeszły, 1 = kontrola nie przeszła,
   2 = brak demona albo obrazu (nic nie uruchomiono).
 - **CI.** Krok `Sandbox container backend against the daemon` w jobie

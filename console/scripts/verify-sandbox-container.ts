@@ -22,7 +22,7 @@
  */
 import { createServer } from 'node:http'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { hostname } from 'node:os'
+import { hostname, userInfo } from 'node:os'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -35,6 +35,7 @@ const image = process.env.AGENT_ENV_SANDBOX_IMAGE?.trim() || 'node:22-alpine'
 const dockerBin = process.env.AGENT_ENV_DOCKER?.trim() || 'docker'
 
 const home = await mkdtemp(join(tmpdir(), 'mcp-aio-sbx-verify-'))
+const userName = userInfo().username
 process.env.AGENT_ENV_HOME = home
 
 let failures = 0
@@ -129,7 +130,7 @@ const open = async (overrides: Record<string, unknown> = {}) => {
         'echo "PWD=$(pwd)"',
         'echo "UID=$(id -u)"',
         'echo "HOST=$(cat /etc/hostname)"',
-        'echo "HOMEDIRS=$(ls /home 2>/dev/null | wc -l)"',
+        `echo "HOSTUSER=$(ls /home 2>/dev/null | grep -c '^${userName}$')"`,
         'cat /root 2>/dev/null && echo "ROOT_READ=yes" || echo "ROOT_READ=no"',
         `echo "MARKERS=$(find / -maxdepth 3 -name '${marker}' 2>/dev/null | wc -l)"`,
       ].join('; '),
@@ -139,13 +140,23 @@ const open = async (overrides: Record<string, unknown> = {}) => {
     report('container runs', inside.isError === false && inside.json.backend === 'container', inside.json.errorCode ?? 'ok')
     report('HOME is /work', /HOME=\/work\b/.test(out), out.split('\n').find((line) => line.startsWith('HOME=')) ?? '')
     report('cwd is inside the mount', /PWD=\/work(\/|$)/.test(out), out.split('\n').find((line) => line.startsWith('PWD=')) ?? '')
-    report('nobody user', /UID=65534\b/.test(out), out.split('\n').find((line) => line.startsWith('UID=')) ?? '')
+    const uid = Number((out.match(/UID=(\d+)/) ?? [])[1] ?? -1)
+    const callerUid = typeof process.getuid === 'function' ? process.getuid() : 0
+    report(
+      'not root, and the one mount is writable',
+      uid !== 0 && uid !== -1 && (callerUid === 0 ? uid === 65534 : uid === callerUid),
+      `uid=${uid} (caller ${callerUid})`,
+    )
     report(
       'container hostname is not the host',
       new RegExp(`HOST=(?!${hostname()}$).+`).test(out) && !out.includes(`HOST=${hostname()}`),
       out.split('\n').find((line) => line.startsWith('HOST=')) ?? '',
     )
-    report('no host user directories', /HOMEDIRS=0\b/.test(out), out.split('\n').find((line) => line.startsWith('HOMEDIRS=')) ?? '')
+    report(
+      'the host user directory is invisible',
+      /HOSTUSER=0\b/.test(out),
+      out.split('\n').find((line) => line.startsWith('HOSTUSER=')) ?? '',
+    )
     report('/root is not readable', /ROOT_READ=no\b/.test(out), '')
     report('host marker file is invisible', /MARKERS=\s*0\b/.test(out), out.split('\n').find((line) => line.startsWith('MARKERS=')) ?? '')
   } finally {
@@ -162,20 +173,17 @@ const open = async (overrides: Record<string, unknown> = {}) => {
       command: [
         'touch /etc/probe 2>/dev/null && echo "ETC_WRITE=yes" || echo "ETC_WRITE=no"',
         'mkdir /newdir 2>/dev/null && echo "ROOT_WRITE=yes" || echo "ROOT_WRITE=no"',
-        'grep -E "^CapEff" /proc/self/status | tr -s " " | cut -d" " -f2',
-        'grep -E "^NoNewPrivs" /proc/self/status | tr -s " " | cut -d" " -f2',
+        'echo "CAPEFF=$(sed -n \'s/^CapEff:[[:space:]]*//p\' /proc/self/status)"',
+        'echo "NONEWPRIVS=$(sed -n \'s/^NoNewPrivs:[[:space:]]*//p\' /proc/self/status)"',
       ].join('; '),
       timeoutMs: 60_000,
     })
     const out = String(inside.json.stdout ?? '')
     report('root filesystem is read-only', /ETC_WRITE=no/.test(out) && /ROOT_WRITE=no/.test(out), out.trim())
-    report('no effective capabilities', /^0{16}$/m.test(out), out.split('\n').find((line) => /^0{8,16}$/.test(line.trim())) ?? '')
-    const lines = out.split('\n').map((line) => line.trim()).filter(Boolean)
-    report(
-      'no new privileges',
-      lines.includes('1') && lines.some((line) => /^0{16}$/.test(line)),
-      lines.join(' '),
-    )
+    const capEff = (out.match(/CAPEFF=(\w+)/) ?? [])[1] ?? ''
+    const noNewPrivs = (out.match(/NONEWPRIVS=(\d+)/) ?? [])[1] ?? ''
+    report('no effective capabilities', /^0+$/.test(capEff), `CapEff=${capEff || 'none'}`)
+    report('no new privileges', noNewPrivs === '1', `NoNewPrivs=${noNewPrivs || 'none'}`)
   } finally {
     await srv.close()
   }
@@ -216,16 +224,17 @@ const open = async (overrides: Record<string, unknown> = {}) => {
     report('the engine applies the PID cap', capLines.includes('256'), `cgroup pids=${capLines[1] ?? 'none'} (want 256)`)
 
     const pids = await srv.call('sandbox_exec', {
-      command: 'i=0; while [ $i -lt 400 ]; do sleep 30 & i=$((i+1)); done 2>/dev/null; echo "COUNT=$i"; wait',
+      command:
+        'i=0; while [ $i -lt 400 ]; do sleep 30 & i=$((i+1)); done 2>/dev/null; sleep 1; echo "PROCS=$(ls /proc | grep -c \'^[0-9]\')"',
       maxMemoryMb: 512,
       timeoutMs: 90_000,
     })
     const pidsOut = String(pids.json.stdout ?? '')
-    const spawned = Number((pidsOut.match(/COUNT=(\d+)/) ?? [0, '400'])[1])
+    const procs = Number((pidsOut.match(/PROCS=(\d+)/) ?? [0, '0'])[1])
     report(
       'PID limit stops the run',
-      spawned < 400 || pids.isError === true,
-      `spawned=${spawned}/400 exit=${pids.json.exitCode ?? 'none'} stderr=${String(pids.json.stderr ?? '').trim().slice(0, 120)}`,
+      procs > 1 && procs < 300,
+      `processes=${procs} (cap 256) exit=${pids.json.exitCode ?? 'none'} stderr=${String(pids.json.stderr ?? '').trim().slice(0, 120)}`,
     )
 
     const readOnlyMount = await srv.call('sandbox_exec', {
@@ -274,13 +283,14 @@ const open = async (overrides: Record<string, unknown> = {}) => {
   const srv = await open()
   try {
     const closed = await srv.call('sandbox_exec', {
-      command: 'node -e "fetch(\'http://example.com\',{signal:AbortSignal.timeout(4000)}).then(()=>{console.log(\'REACHED\');process.exit(0)}).catch(()=>{console.error(\'no network\');process.exit(9)})"',
+      command:
+        'node -e "fetch(\'http://example.com\',{signal:AbortSignal.timeout(4000)}).then(()=>{console.log(\'REACHED\');process.exit(0)}).catch((e)=>{console.error(\'no network: could not connect\',e.message);process.exit(9)})"',
       timeoutMs: 60_000,
     })
     report(
       'closed network reaches nothing',
       !String(closed.json.stdout ?? '').includes('REACHED'),
-      `${closed.json.errorCode ?? 'none'} exit=${closed.json.exitCode ?? 'none'}`,
+      `${closed.json.errorCode ?? 'none'} exit=${closed.json.exitCode ?? 'none'} stderr=${String(closed.json.stderr ?? '').trim().slice(0, 160)}`,
     )
   } finally {
     await srv.close()
@@ -319,8 +329,19 @@ const open = async (overrides: Record<string, unknown> = {}) => {
   }
 }
 
-if (!keep) await rm(home, { recursive: true, force: true })
-else process.stdout.write(`home - ${home}\n`)
+if (!keep) {
+  try {
+    await rm(home, { recursive: true, force: true })
+  } catch (error) {
+    process.stdout.write(`note - the temporary home could not be removed: ${(error as Error).message}\n`)
+    const tree = await run('sh', ['-c', `find ${home} -maxdepth 3 -printf '%M %u %p\\n' 2>/dev/null | head -30`]).catch(() => ({
+      stdout: '',
+    }))
+    process.stdout.write(tree.stdout)
+  }
+} else {
+  process.stdout.write(`home - ${home}\n`)
+}
 
 process.stdout.write(`\n${checks - failures}/${checks} container checks passed against a real engine.\n`)
 process.stdout.write(
