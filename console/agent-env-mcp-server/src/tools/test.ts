@@ -195,7 +195,13 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
       try {
         const stored = await readLastRun(runsDir)
         if (!stored) {
-          return fail('No test run has been recorded yet. Call test_run first.')
+          return okJson({
+            ok: true,
+            runId: null,
+            failures: [],
+            failureCount: 0,
+            next: 'Uruchom test_run (np. z runnerem auto), a potem wywołaj test_failures ponownie — lista będzie z ostatniego przebiegu.',
+          })
         }
         if (args.runId && args.runId !== stored.runId) {
           return fail(`The last recorded run is ${stored.runId}, not ${args.runId}. Call test_run again to record a new one.`)

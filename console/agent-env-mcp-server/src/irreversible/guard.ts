@@ -9,6 +9,8 @@
  * recorded in the C1 ledger as `kind: "irreversible_refused"` with
  * `workPerformed: false`, so "no consent" never looks like "it failed".
  */
+import { fileURLToPath } from 'node:url'
+
 import { fail, okJson, type ToolTextResult } from '../lib/result.js'
 import type { ConsentStore } from '../store/consents.js'
 import type { OutcomeStore } from '../store/outcomes.js'
@@ -51,9 +53,20 @@ export interface IrreversibleRefusal {
 
 export type IrreversibleGuardResult = IrreversibleAllowance | IrreversibleRefusal
 
+/**
+ * The CLI entry of the variant that is running, as an absolute path.
+ *
+ * A relative path only works from one working directory: the console runs from
+ * `console/`, the package from its own root, and a path copied from the other
+ * variant does not run at all. The absolute path works from both.
+ */
+function cliEntry(): string {
+  return fileURLToPath(new URL('../index.ts', import.meta.url))
+}
+
 function grantHint(action: IrreversibleAction): string {
   const ttl = Math.max(1, Math.round(action.consentTtlMs / 60_000))
-  const command = `npx tsx agent-env-mcp-server/src/index.ts --consent grant --action ${action.id} --ttl ${ttl}m --by operator`
+  const command = `npx tsx ${cliEntry()} --consent grant --action ${action.id} --ttl ${ttl}m --by operator`
   const second = action.fourEyes ? ' Ta akcja wymaga dwóch różnych operatorów (cztery oczy): wydaj drugą zgodę z innym --by.' : ''
   return `Zgoda operatora: ${command}.${second} Podgląd bez wykonania: dodaj "dryRun": true.`
 }

@@ -336,7 +336,12 @@ export function registerGoalTools(
           const active = await deps.goals.list({ status: 'active', limit: 1 })
           const fallback = active[0] ?? (await deps.goals.list({ limit: 1 }))[0]
           if (!fallback) {
-            return fail('No goals defined yet. Use goal_create to define an objective with verifiable criteria.')
+            return okJson({
+              ok: true,
+              goalId: null,
+              goals: [],
+              next: 'Utwórz pierwszy cel: goal_create z tytułem i kryteriami, które da się sprawdzić (np. "testy przechodzą"). Potem wywołaj goal_resume_brief ponownie.',
+            })
           }
           goalId = fallback.id
         }

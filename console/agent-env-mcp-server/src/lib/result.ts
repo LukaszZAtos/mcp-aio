@@ -1,3 +1,4 @@
+import { demoMode, stripSeedEntries } from './demo.js'
 import { redactMessage, redactText } from './redact.js'
 
 export interface ToolTextResult {
@@ -6,26 +7,80 @@ export interface ToolTextResult {
   content: Array<{ type: 'text'; text: string }>
 }
 
+/**
+ * One error shape for every tool: `{ ok: false, code, message, hint }`.
+ *
+ * The code is stable and machine readable (`IRREVERSIBLE_CONSENT_REQUIRED`,
+ * `unknown_model`, `INVALID_ARGUMENTS`, ...), the message says what happened in
+ * one sentence, and the hint says what to do next. A tool that already wrote a
+ * `CODE: text` message keeps both the code and its message; anything else
+ * becomes `TOOL_ERROR`.
+ */
+export interface ToolErrorBody {
+  ok: false
+  code: string
+  message: string
+  hint: string | null
+}
+
+const CODE_PREFIX = /^([A-Za-z][A-Za-z0-9_]{1,60}):\s*/
+
+function errorResult(code: string, message: string, hint: string | null): ToolTextResult {
+  const body: ToolErrorBody = { ok: false, code, message, hint }
+  return {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify(body, null, 2) }],
+  }
+}
+
 export function okJson(data: unknown, extraSecrets: string[] = []): ToolTextResult {
   const safe = redactMessage(data, extraSecrets)
+  // A fresh home must not look like a used one: seed rows are demo data and
+  // only leave the server when the demo flag is on. When they do, the payload
+  // says so with `demo: true`.
+  const visible = demoMode() ? markDemo(safe) : stripSeedEntries(safe)
   return {
     content: [
       {
         type: 'text',
-        text: JSON.stringify(safe, null, 2),
+        text: JSON.stringify(visible, null, 2),
       },
     ],
   }
 }
 
+function markDemo(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const text = JSON.stringify(value)
+  if (!text.includes('_seed_')) return value
+  return { ...(value as Record<string, unknown>), demo: true }
+}
+
 export function fail(message: string, hint?: string, extraSecrets: string[] = []): ToolTextResult {
   const safeMessage = redactText(message, extraSecrets)
-  const safeHint = hint ? redactText(hint, extraSecrets) : undefined
-  const body = safeHint ? `Error: ${safeMessage}\nHint: ${safeHint}` : `Error: ${safeMessage}`
-  return {
-    isError: true,
-    content: [{ type: 'text', text: body }],
+  const safeHint = hint ? redactText(hint, extraSecrets) : null
+  const match = CODE_PREFIX.exec(safeMessage)
+  if (match) {
+    // The code moves into its own field and the message keeps the text callers
+    // already log ("APPROVAL_REQUIRED:req_7f — ..."): the approval id stays
+    // readable and the code gets a stable place.
+    return errorResult(match[1]!, safeMessage, safeHint)
   }
+  return errorResult('TOOL_ERROR', safeMessage, safeHint)
+}
+
+/** A refusal with a code the caller can branch on. */
+export function failCode(
+  code: string,
+  message: string,
+  hint?: string,
+  extraSecrets: string[] = [],
+): ToolTextResult {
+  return errorResult(
+    code,
+    redactText(message, extraSecrets),
+    hint ? redactText(hint, extraSecrets) : null,
+  )
 }
 
 export function describeError(error: unknown): string {

@@ -574,9 +574,12 @@ paragon, z którego liczy się oszczędność.
 1. **Cennik.** `model_price_list` pokazuje `$AGENT_ENV_HOME/routing/prices.json`
    (`AGENT_ENV_PRICES_FILE`). Trzy przykładowe tiery (`tier-economy`,
    `tier-standard`, `tier-premium`) są kopiowane z paczki przy pierwszym odczycie.
-   Własne modele dodaj przez `model_price_save { "model": "…",
-   "inputPerMTok": 0.2, "outputPerMTok": 0.8 }`, a model bazowy ustaw flagą
-   `baseline: true`.
+   Katalog domyślny zna modele używane dziś: `claude-sonnet-5-5`,
+   `claude-haiku-5-5`, `claude-opus-5`, `gpt-5.2`, `gpt-5-mini`,
+   `gemini-3-pro`, `gemini-3-flash`, `deepseek-v4`, `qwen3-max`,
+   `llama-4-405b`, `mistral-large-3` oraz trzy tiery startowe. Własne modele
+   dodaj przez `model_price_save { "model": "…", "inputPerMTok": 0.2,
+   "outputPerMTok": 0.8 }`, a model bazowy ustaw flagą `baseline: true`.
 2. **Decyzja.** `model_route { "taskClass": "code-fix", "tokensIn": 1000,
    "tokensOut": 500 }` czyta przebiegi złote z C5 (model w `scope`) i paragony.
    Bierze najlepszy zmierzony sukces, dopuszcza modele w granicach 3 pkt proc.
@@ -589,7 +592,9 @@ paragon, z którego liczy się oszczędność.
    "model": "tier-economy", "tokensIn": 1000, "tokensOut": 500,
    "outcome": "success" }` liczy `costUsd` z cennika, `baselineCostUsd` dla tych
    samych tokenów na modelu bazowym i `savingPct`. Paragon ma `ledgerId` wpisu
-   C1 (`source: "model"`). Model bez ceny dostaje `unknown_model`.
+   C1 (`source: "model"`). Model bez ceny dostaje błąd `unknown_model`
+   w formacie `{ ok: false, code, message, hint }`, a `hint` mówi wprost:
+   dopisz cenę przez `model_price_save` (albo edytuj plik z `model_price_list`).
 4. **Regresja.** Gdy tańszy model ma zmierzony sukces ponad 3 pkt proc. poniżej
    modelu bazowego, paragon niesie `regression: { blocked: true, reason }`,
    a `model_route` nie wybiera go ponownie — wraca do droższego modelu i mówi
@@ -762,9 +767,13 @@ odmową `IRREVERSIBLE_CONSENT_REQUIRED:<id>`; wywołanie ze zgodą przechodzi.
 | `connector_write` | high | tak | 15 min |
 | `db_execute` | high | tak | 15 min |
 | `trace_wipe` | high | tak | 15 min |
-| `memory_write` | medium | tak | 60 min |
 | `notify_send` | medium | tak | 60 min |
+| `memory_write` | low | nie | — |
 | `secret_read` | low | nie (tylko nazwy) | — |
+
+`memory_write` nie pyta o zgodę: zapis notatki jest odwracalny przez
+`memory_delete`, które zgodę ma. Dzięki temu pierwsza obietnica produktu działa
+na świeżym home bez operatora.
 
 Wpisz `--consent list`, żeby zobaczyć listę z bieżącego kodu razem z żywymi
 zgodami.
@@ -798,12 +807,19 @@ Zgoda działa na jedną akcję; `--params <hash>` wiąże ją z jednym wywołani
 
 ### Co zrobić przy odmowie
 
-Odmowa jest zwrócona jako błąd narzędzia, więc praca się nie wykonała. Treść
-mówi, która akcja, dlaczego i jaka komenda daje zgodę:
+Odmowa jest zwrócona jako błąd narzędzia, w jednym formacie
+`{ ok: false, code, message, hint }`, więc praca się nie wykonała. `code` mówi,
+która akcja, `hint` podaje komendę zgody ze **ścieżką bezwzględną** do CLI
+bieżącego wariantu (konsola i pakiet mają inne pliki, a względna ścieżka
+z jednego nie działa w drugim):
 
-```
-Error: IRREVERSIBLE_CONSENT_REQUIRED:git_push — Brak zgody operatora na akcję "git_push".
-Hint: ... Zgoda operatora: npx tsx agent-env-mcp-server/src/index.ts --consent grant --action git_push --ttl 15m --by operator.
+```json
+{
+  "ok": false,
+  "code": "IRREVERSIBLE_CONSENT_REQUIRED",
+  "message": "IRREVERSIBLE_CONSENT_REQUIRED:git_push — Brak zgody operatora na akcję \"git_push\".",
+  "hint": "Wypchnięcie commitów do zdalnego repozytorium (git push, git send-email). Waga: high. Zgoda operatora: npx tsx /abs/sciezka/console/agent-env-mcp-server/src/index.ts --consent grant --action git_push --ttl 15m --by operator. Podgląd bez wykonania: dodaj \"dryRun\": true."
+}
 ```
 
 1. Przeczytaj `id` akcji i powód: `no_consent` (nikt nie wydał zgody),
@@ -1135,3 +1151,56 @@ sprawdzaniu nakładania nie wystarczy `scrollWidth` = `clientWidth`: dla każdej
 karty, tabeli i alertu trzeba sprawdzić, co jest pod punktem w jej wnętrzu
 (`document.elementFromPoint`) przy górze, środku i dole przewijania. Osiem
 kombinacji szerokości i okien dało zero trafień w inny element niż cel.
+
+## 20. Dane demo i jeden format błędu
+
+### Demo jest opt-in
+
+Store'y mają przykładowe wiersze z `_seed_` w identyfikatorze (44 wpisy w 10
+plikach). Bez flagi nie wychodzą z serwera: `okJson()` usuwa je z każdej
+odpowiedzi, a status synchronizacji na świeżym home zwraca
+`stateSyncRevision: 0` i pustą listę `recentEvents`. Puste home nie udaje
+historii.
+
+Chcesz zobaczyć konsolę na danych demo — ustaw flagę przed startem:
+
+```sh
+cd console
+AGENT_ENV_DEMO=1 PORT=3000 npx tsx server.ts
+```
+
+Wtedy każda odpowiedź, która zawiera wiersze demo, ma `demo: true` (także
+`GET /api/state-sync/status`). Flaga działa per proces: wyłączenie jej wraca do
+prawdziwych danych, a wiersze demo zostają w plikach tylko wtedy, gdy home był
+zasiany.
+
+### Błąd to `{ ok: false, code, message, hint }`
+
+Każde narzędzie zwraca odmowę w jednym kształcie. `code` jest stabilny i
+maszynowy, `message` mówi jednym zdaniem, co się stało, a `hint` — co zrobić
+dalej (albo `null`). Kody, które były wcześniej (`IRREVERSIBLE_CONSENT_REQUIRED`,
+`APPROVAL_REQUIRED`, `budget_exceeded`, `unknown_model`, `PRODUCT_METRICS_UNAVAILABLE`),
+zostają bez zmian — zmienia się tylko opakowanie.
+
+```json
+{ "ok": false, "code": "budget_exceeded", "message": "budget_exceeded — …", "hint": "…" }
+```
+
+Błąd walidacji parametrów to `INVALID_ARGUMENTS`: `message` wymienia pole i
+powód (`key: Invalid input: expected string, received number`), a `hint` mówi
+`Popraw pola: key.` SDK nie odpowiada już własnym `Input validation error: …` —
+strażnik w `runtime.ts` sprawdza schemat sam i zwraca ten sam kształt.
+
+### Pusty stan to nie błąd
+
+`goal_resume_brief`, `test_failures`, `trace_mine` i `orchestrator_claim_paths`
+na świeżym home zwracają `ok: true`, pustą listę i jedno pole `next` z krokiem,
+który coś doda: `goal_set`, pierwsze zadanie testowe, `trace_record` albo
+`orchestrator_project_create`. Pusta lista nie jest awarią i nie potrzebuje
+zgody.
+
+Suita 76 pilnuje czterech rzeczy naraz: zapis notatki na świeżym home działa,
+`secret_set` nadal jest odmawiany, `_seed_` i `demo` nie wychodzą bez flagi,
+paragon dla `claude-sonnet-5-5` i `claude-haiku-5-5` liczy koszt, a odmowa,
+pusty stan i błąd walidacji mają trzy opisane wyżej kształty. Każdy blok 76
+pada bez swojej poprawki.

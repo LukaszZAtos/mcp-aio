@@ -15,6 +15,7 @@ import { type Config } from './agent-env-mcp-server/src/config.js'
 import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
 import { runDueGoldenEvaluations } from './agent-env-mcp-server/src/eval/nightly.js'
 import { renderHostConfig } from './agent-env-mcp-server/src/hostconfig.js'
+import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
 import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
@@ -9954,7 +9955,10 @@ export async function createMcpAioApp(
           limit: Number.isFinite(limitRaw) ? limitRaw : 30,
         },
       )
-      sendRedactedJson(res, 200, status)
+      const visible = demoMode()
+        ? { ...status, ...(hasSeedRows(status) ? { demo: true } : {}) }
+        : stripSeedEntries(status)
+      sendRedactedJson(res, 200, visible)
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }

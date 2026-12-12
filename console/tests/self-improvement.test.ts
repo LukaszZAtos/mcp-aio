@@ -11104,10 +11104,43 @@ async function runTests(): Promise<void> {
                                   }>
                                 }
                                 assert.equal(initSyncBody.channelName, 'mcp_aio_agent_state_sync_v1')
-                                assert.ok(initSyncBody.monotonicRevision >= 3)
                                 assert.equal(initSyncBody.stateVectorSha256.length, 64)
-                                assert.ok(initSyncBody.activeSessionSubscriptions.length >= 3)
-                                const revBefore = initSyncBody.monotonicRevision
+                                // No fake history: every subscription here comes from
+                                // a real session, and the three below are added by
+                                // this test rather than read from sample rows.
+                                assert.ok(
+                                  initSyncBody.activeSessionSubscriptions.every(
+                                    (sub) => !sub.sessionId.includes('_seed_'),
+                                  ),
+                                  'the sync service must not report sample subscriptions',
+                                )
+
+                                for (const index of [1, 2, 3]) {
+                                  const subRes = await fetch(`${base}/api/state-sync/sessions/sync`, {
+                                    method: 'POST',
+                                    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      sessionId: `suite47-session-${index}`,
+                                      agentId: `suite47-agent-${index}`,
+                                      tabInstanceId: `suite47-tab-${index}`,
+                                    }),
+                                  })
+                                  assert.equal(subRes.status, 200)
+                                }
+
+                                const filledSyncRes = await fetch(`${base}/api/state-sync/status`, {
+                                  headers: adminHeaders,
+                                })
+                                const filledSyncBody = (await filledSyncRes.json()) as {
+                                  monotonicRevision: number
+                                  activeSessionSubscriptions: Array<{ sessionId: string }>
+                                }
+                                assert.ok(filledSyncBody.activeSessionSubscriptions.length >= 3)
+                                assert.ok(
+                                  filledSyncBody.monotonicRevision >= initSyncBody.monotonicRevision,
+                                  'a subscription must not rewind the revision',
+                                )
+                                const revBefore = filledSyncBody.monotonicRevision
 
                                 // 47.1 Verify real BroadcastChannel API cross-tab/cross-instance instant message delivery
                                 const bcTab1 = new BroadcastChannel('mcp_aio_agent_state_sync_v1')
@@ -11570,8 +11603,9 @@ async function runTests(): Promise<void> {
     await runAuditBundleSuite(tempRoot)
     await runProductMetricsSuite(tempRoot)
     await runConsoleLayoutSuite()
+    await runBlockerSuite(tempRoot)
 
-    process.stdout.write('ALL 75 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 76 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -13382,7 +13416,10 @@ async function runRoutingSuite(tempRoot: string): Promise<void> {
     const seedFile = join(process.cwd(), 'agent-env-mcp-server', 'routing', 'prices.json')
     const prices = new PriceStore(join(base, 'prices.json'), seedFile)
     const seeded = await prices.read()
-    assert.equal(Object.keys(seeded.models).length, 3)
+    // The default catalog ships the three starter tiers and the models used
+    // today (claude-sonnet-5-5, claude-haiku-5-5, ...), so the count is a floor.
+    assert.ok(Object.keys(seeded.models).length >= 3)
+    assert.ok(seeded.models['claude-sonnet-5-5'], 'the default catalog knows the current models')
     assert.equal(seeded.baselineModel, 'tier-premium')
     assert.equal(PriceStore.cost(seeded.models['tier-premium']!, 1_000_000, 1_000_000), 20)
     assert.equal(PriceStore.cost(seeded.models['tier-economy']!, 1_000_000, 1_000_000), 1)
@@ -13676,7 +13713,8 @@ async function runRoutingSuite(tempRoot: string): Promise<void> {
         tokensOut: 10,
       })
       assert.equal(unpriced.isError, true)
-      assert.match(String(unpriced.json.error), /unknown_model/)
+      assert.equal(unpriced.json.code, 'unknown_model')
+      assert.match(String(unpriced.json.hint), /model_price_save/)
 
       // The eval says the cheap model got worse: C5 lowers its rate, and the
       // router leaves it. The receipts that follow record the regression.
@@ -14074,7 +14112,10 @@ async function runBudgetSuite(tempRoot: string): Promise<void> {
         estimatedTokens: 1_500,
       })
       assert.equal(refused.isError, true)
-      assert.ok(String(refused.json.error).includes('budget_exceeded'), String(refused.json.error))
+      assert.match(
+        String(refused.json.code ?? refused.json.error ?? refused.json.message ?? ''),
+        /budget_exceeded/,
+      )
 
       const ledger = await invoke(first.base, headers, 'outcome_query', {
         source: 'budget',
@@ -14614,7 +14655,10 @@ async function runSecurityReviewSuite(tempRoot: string): Promise<void> {
     // 5. A file tool cannot leave its root, by relative path or by a null byte.
     const traversalRead = await invoke('fs_read', { path: '../../../../etc/passwd' }, operatorToken)
     assert.equal(traversalRead.isError, true)
-    assert.match(String(traversalRead.json.error ?? traversalRead.json.raw ?? ''), /escapes/i)
+    assert.match(
+      JSON.stringify(traversalRead.json),
+      /escapes/i,
+    )
     const traversalWrite = await invoke('fs_write', { path: '../escaped.txt', content: 'pwned' }, operatorToken)
     assert.equal(traversalWrite.isError, true)
     assert.equal(existsSync(join(tempRoot, 'escaped.txt')), false)
@@ -18253,4 +18297,192 @@ async function runConsoleLayoutSuite(): Promise<void> {
     shell.includes('ref={setSyncBannerSlot}') && shell.includes('bannerSlot={syncBannerSlot}'),
     'App must keep the in-flow banner slot under the header',
   )
+}
+
+/**
+ * 76. Four blockers from a real MCP client on 8d28324.
+ *
+ * 76a a note can be written on a fresh home and a truly irreversible action is
+ * still refused; 76b demo rows are opt-in and marked; 76c the models in use
+ * have a price; 76d one error shape, one empty state and a validation error
+ * that names the field.
+ */
+async function runBlockerSuite(tempRoot: string): Promise<void> {
+  const { buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+
+  interface BlockerServer {
+    call: (tool: string, args: Record<string, unknown>) => Promise<{ isError: boolean; text: string; json: Record<string, any> }>
+    close: () => Promise<void>
+  }
+
+  const open = async (home: string): Promise<BlockerServer> => {
+    const cfg = { ...testConfig(home) }
+    const stores = await createUnifiedStores(cfg)
+    const { server } = buildMcpServerInstance(stores, {
+      sessionId: 'b76-suite',
+      agent: 'b76-tester',
+      enforcePolicyGates: false,
+      irreversibleGuard: true,
+    })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'b76-suite-client', version: '0.1.21' })
+    await client.connect(clientTransport)
+    return {
+      call: async (tool, args) => {
+        const result = await client.callTool({ name: tool, arguments: args })
+        const text = Array.isArray(result.content)
+          ? result.content
+              .map((item) => (typeof item === 'object' && item && 'text' in item ? String(item.text) : ''))
+              .join('\n')
+          : ''
+        let json: Record<string, any> = {}
+        try {
+          json = JSON.parse(text) as Record<string, any>
+        } catch {
+          json = {}
+        }
+        return { isError: Boolean(result.isError), text, json }
+      },
+      close: async () => {
+        await client.close().catch(() => undefined)
+        await server.close().catch(() => undefined)
+      },
+    }
+  }
+
+  // 76a. The first promise of the product works on a fresh home: a note is a
+  // reversible write. A truly irreversible action still needs consent, and the
+  // hint names a CLI file that exists in this variant.
+  {
+    const srv = await open(join(tempRoot, 'b76-memory'))
+    try {
+      const write = await srv.call('memory_set', { key: 'notes/first', value: 'pierwsza notatka' })
+      assert.equal(write.isError, false, write.text)
+      const search = await srv.call('memory_search', { query: 'pierwsza' })
+      assert.equal(search.isError, false, search.text)
+      assert.equal(search.json.total, 1)
+      assert.equal(search.json.hits[0].key, 'notes/first')
+
+      const refused = await srv.call('secret_set', { name: 'API_KEY', value: 'x' })
+      assert.equal(refused.isError, true, 'a secret write must still ask for consent')
+      assert.equal(refused.json.ok, false)
+      assert.equal(refused.json.code, 'IRREVERSIBLE_CONSENT_REQUIRED')
+      assert.match(refused.json.message, /secret_write/)
+      const command = /npx tsx (\S+) --consent grant --action secret_write/.exec(String(refused.json.hint))
+      assert.ok(command, `the hint must carry the consent command: ${refused.json.hint}`)
+      assert.ok(existsSync(command![1]!), `the consent hint must point at a real CLI: ${command![1]}`)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 76b. A fresh home shows no seed rows and no demo flag. The same home with
+  // the demo flag on shows them and says so.
+  {
+    const plainHome = join(tempRoot, 'b76-demo-off')
+    const previousDemo = process.env.AGENT_ENV_DEMO
+    delete process.env.AGENT_ENV_DEMO
+    const plain = await open(plainHome)
+    try {
+      const status = await plain.call('agent_state_sync_status', {})
+      assert.equal(status.isError, false, status.text)
+      assert.ok(!status.text.includes('_seed_'), 'a fresh home must not show demo rows')
+      assert.equal(status.json.demo, undefined, 'a fresh home must not claim demo')
+      assert.equal((status.json.recentEvents ?? []).length, 0)
+    } finally {
+      await plain.close()
+    }
+
+    const demoHome = join(tempRoot, 'b76-demo-on')
+    process.env.AGENT_ENV_DEMO = '1'
+    let demo: BlockerServer | null = null
+    try {
+      demo = await open(demoHome)
+      const status = await demo.call('agent_state_sync_status', {})
+      assert.equal(status.isError, false, status.text)
+      assert.equal(status.json.demo, true, 'demo data must be labelled')
+      assert.ok(status.text.includes('_seed_'), 'the demo flag must bring the sample rows back')
+    } finally {
+      if (previousDemo === undefined) delete process.env.AGENT_ENV_DEMO
+      else process.env.AGENT_ENV_DEMO = previousDemo
+      if (demo) await demo.close()
+    }
+  }
+
+  // 76c. The models a client uses today cost money, and an unknown model names
+  // the tool that fixes it.
+  {
+    const srv = await open(join(tempRoot, 'b76-prices'))
+    try {
+      for (const model of ['claude-sonnet-5-5', 'claude-haiku-5-5']) {
+        const receipt = await srv.call('route_receipt', {
+          model,
+          taskClass: 'coding',
+          tokensIn: 1000,
+          tokensOut: 500,
+        })
+        assert.equal(receipt.isError, false, receipt.text)
+        assert.equal(receipt.json.receipt.model, model)
+        assert.ok(receipt.json.receipt.costUsd > 0, `${model} must have a price`)
+      }
+      const unknown = await srv.call('route_receipt', {
+        model: 'no-such-model-9',
+        taskClass: 'coding',
+        tokensIn: 10,
+        tokensOut: 10,
+      })
+      assert.equal(unknown.isError, true)
+      assert.equal(unknown.json.code, 'unknown_model')
+      assert.match(String(unknown.json.hint), /model_price_save/)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 76d. One error shape, one empty state, and a validation error that names
+  // the field to fix.
+  {
+    const srv = await open(join(tempRoot, 'b76-format'))
+    try {
+      const refused = await srv.call('secret_set', { name: 'API_KEY', value: 'x' })
+      assert.deepEqual(Object.keys(refused.json).sort(), ['code', 'hint', 'message', 'ok'])
+      assert.equal(refused.json.ok, false)
+      assert.equal(typeof refused.json.hint, 'string')
+
+      const failures = await srv.call('test_failures', {})
+      assert.equal(failures.isError, false, failures.text)
+      assert.equal(failures.json.ok, true)
+      assert.deepEqual(failures.json.failures, [])
+      assert.equal(typeof failures.json.next, 'string')
+
+      const brief = await srv.call('goal_resume_brief', {})
+      assert.equal(brief.isError, false, brief.text)
+      assert.equal(brief.json.ok, true)
+      assert.deepEqual(brief.json.goals, [])
+      assert.equal(typeof brief.json.next, 'string')
+
+      const mined = await srv.call('trace_mine', {})
+      assert.equal(mined.isError, false, mined.text)
+      assert.equal(mined.json.ok, true)
+      assert.deepEqual(mined.json.patterns, [])
+      assert.equal(typeof mined.json.next, 'string')
+
+      const claims = await srv.call('orchestrator_claim_paths', {})
+      assert.equal(claims.isError, false, claims.text)
+      assert.equal(claims.json.ok, true)
+      assert.deepEqual(claims.json.granted, [])
+      assert.equal(typeof claims.json.next, 'string')
+
+      const invalid = await srv.call('memory_set', { key: 123 })
+      assert.equal(invalid.isError, true)
+      assert.equal(invalid.json.code, 'INVALID_ARGUMENTS')
+      assert.match(String(invalid.json.message), /key/)
+      assert.match(String(invalid.json.hint), /Popraw pola: key/)
+    } finally {
+      await srv.close()
+    }
+  }
 }

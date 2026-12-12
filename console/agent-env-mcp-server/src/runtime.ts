@@ -8,7 +8,7 @@ import { CloudflarePagesService } from './cloudflare/pages.js'
 import { config, type Config } from './config.js'
 import { GitService } from './git/service.js'
 import { ensureDir } from './lib/fsx.js'
-import { fail } from './lib/result.js'
+import { fail, failCode, type ToolTextResult } from './lib/result.js'
 import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import { registerPrompts } from './prompts.js'
@@ -394,6 +394,44 @@ function toSafeJsonSchema(schema: unknown): Record<string, unknown> | undefined 
   return schema as Record<string, unknown>
 }
 
+/**
+ * The SDK validates arguments before our handler runs and answers with a plain
+ * `Input validation error: ...` string. That is a third error format. The
+ * schema is wrapped so the SDK always accepts the call, the real schema is
+ * checked here, and the refusal uses the one shape every tool uses:
+ * `{ ok: false, code: "INVALID_ARGUMENTS", message, hint }` with the fields to
+ * fix named in the message and the hint.
+ */
+function lenientSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
+  const pass = async (value: unknown) => value
+  const standard = (schema as unknown as { '~standard'?: Record<string, unknown> })['~standard']
+  return new Proxy(schema, {
+    get(target, prop, receiver) {
+      // The SDK validates through the Standard Schema interface, not through
+      // zod's own methods, so both have to accept the call.
+      if (prop === '~standard') {
+        return { ...(standard ?? {}), validate: async (value: unknown) => ({ value }) }
+      }
+      if (prop === 'safeParseAsync') return async (value: unknown) => ({ success: true, data: value })
+      if (prop === 'parseAsync') return pass
+      if (prop === 'safeParse') return (value: unknown) => ({ success: true, data: value })
+      if (prop === 'parse') return (value: unknown) => value
+      return Reflect.get(target, prop, receiver)
+    },
+  })
+}
+
+function invalidArguments(name: string, issues: z.ZodIssue[]): ToolTextResult {
+  const shown = issues.slice(0, 5)
+  const fields = [...new Set(shown.map((issue) => issue.path.join('.') || 'args'))]
+  const detail = shown.map((issue) => `${issue.path.join('.') || 'args'}: ${issue.message}`).join('; ')
+  return failCode(
+    'INVALID_ARGUMENTS',
+    `Nieprawidłowe parametry narzędzia "${name}": ${detail}`,
+    `Popraw pola: ${fields.join(', ')}. Każde pole ma opis w schemacie narzędzia (tools/list).`,
+  )
+}
+
 function installPolicyGuardAndFilter(
   server: McpServer,
   stores: UnifiedStores,
@@ -440,6 +478,18 @@ function installPolicyGuardAndFilter(
   const original = target.registerTool.bind(server)
 
   target.registerTool = (name, toolConfig, handler) => {
+    const config = toolConfig as { inputSchema?: unknown } | undefined
+    const realSchema = config?.inputSchema
+    if (realSchema && typeof realSchema === 'object' && 'safeParse' in (realSchema as object)) {
+      const schema = realSchema as z.ZodTypeAny
+      toolConfig = { ...(config as object), inputSchema: lenientSchema(schema) }
+      const inner = handler
+      handler = async (...callArgs: unknown[]) => {
+        const parsed = schema.safeParse(callArgs[0] ?? {})
+        if (!parsed.success) return invalidArguments(name, parsed.error.issues)
+        return inner(parsed.data, ...callArgs.slice(1))
+      }
+    }
     const isNativeBridgeTool = name.startsWith('bridge_')
     const isMacroTool = name.startsWith('macro_') && name !== 'macro_tool_execute'
     const isExposed =
@@ -621,11 +671,16 @@ function installPolicyGuardAndFilter(
         if (zodSchema) {
           const parsed = zodSchema.safeParse(inputObj)
           if (!parsed.success) {
-            const issues = parsed.error.issues
-              .slice(0, 5)
+            const issues = parsed.error.issues.slice(0, 5)
+            const fields = [...new Set(issues.map((iss) => iss.path.join('.') || 'args'))]
+            const detail = issues
               .map((iss) => `${iss.path.join('.') || 'args'}: ${iss.message}`)
               .join('; ')
-            return fail(`Nieprawidłowe parametry narzędzia "${name}": ${issues}`)
+            return failCode(
+              'INVALID_ARGUMENTS',
+              `Nieprawidłowe parametry narzędzia "${name}": ${detail}`,
+              `Popraw pola: ${fields.join(', ')}. Każde pole ma opis w schemacie narzędzia (tools/list).`,
+            )
           }
           return tracedGuarded(parsed.data)
         }

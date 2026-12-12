@@ -256,6 +256,7 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         if (!price) {
           return fail(
             `unknown_model: ${args.model} has no price in ${prices.filePath}; add it with model_price_save before costing a call`,
+            `Dodaj cenę: model_price_save { "model": "${args.model}", "inputPerMTok": 3, "outputPerMTok": 15, "tier": "standard" }. Cennik: ${prices.filePath}. Lista modeli z ceną: model_price_list.`,
           )
         }
         const baselinePrice = catalog.models[catalog.baselineModel] ?? null

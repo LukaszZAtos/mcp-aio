@@ -174,10 +174,11 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'memory_write',
-    description: 'Trwała zmiana pamięci współdzielonej — kolejny agent przeczyta to jako fakt.',
-    weight: 'medium',
-    requiresConsent: true,
-    consentTtlMs: 60 * MINUTE,
+    description:
+      'Zapis notatki w pamięci współdzielonej. Odwracalny: usuwa się go przez memory_delete, które ma zgodę, więc zapis nie wymaga zgody — inaczej pierwsza obietnica produktu nie działa na świeżym home.',
+    weight: 'low',
+    requiresConsent: false,
+    consentTtlMs: 0,
     fourEyes: false,
     dryRun: false,
     tools: ['memory_set', 'memory_cross_pollinate', 'graph_link'],

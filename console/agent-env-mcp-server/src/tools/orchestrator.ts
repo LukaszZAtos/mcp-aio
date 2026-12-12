@@ -70,12 +70,36 @@ export function registerOrchestratorTools(
           sessionId: context.sessionId,
           claimPaths: args.claimPaths,
           releasePaths: args.releasePaths,
+        }).catch((error: unknown) => {
+          // An empty home has no project yet, so there is nothing to lock. That
+          // is an empty state, not a failure: answer with an empty list and the
+          // one step that fixes it.
+          const message = describeError(error)
+          if (/Brak aktywnego projektu/i.test(message)) {
+            return okJson({
+              ok: true,
+              granted: [],
+              released: [],
+              conflicts: [],
+              overlapsDetected: 0,
+              next: 'Utwórz albo wybierz projekt Orkiestratora (orchestrator_project_create), potem podaj claimPaths, żeby zarezerwować ścieżki zapisu.',
+            })
+          }
+          throw error
         })
+        if ('content' in res) return res
+        const idle = res.granted.length === 0 && res.released.length === 0
         return okJson({
+          ok: true,
           granted: res.granted,
           released: res.released,
           conflicts: res.conflicts,
           overlapsDetected: res.project.overlaps.length,
+          ...(idle
+            ? {
+                next: 'Nic nie zarezerwowano: podaj claimPaths (np. ["src/views/NewView.tsx"]), żeby zablokować ścieżki dla innych agentów, albo releasePaths, żeby je zwolnić.',
+              }
+            : {}),
         })
       } catch (error) {
         return fail(describeError(error))

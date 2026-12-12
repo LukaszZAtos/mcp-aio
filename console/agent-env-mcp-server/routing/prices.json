@@ -19,7 +19,73 @@
       "outputPerMTok": 15,
       "tier": "premium",
       "note": "Sample unit price. This is the baseline the saving is measured against."
+    },
+    "claude-sonnet-5-5": {
+      "inputPerMTok": 3,
+      "outputPerMTok": 15,
+      "tier": "standard",
+      "note": "Anthropic Claude Sonnet 5.5 list price. Check your invoice before you trust the saving."
+    },
+    "claude-haiku-5-5": {
+      "inputPerMTok": 1,
+      "outputPerMTok": 5,
+      "tier": "economy",
+      "note": "Anthropic Claude Haiku 5.5 list price."
+    },
+    "claude-opus-5": {
+      "inputPerMTok": 15,
+      "outputPerMTok": 75,
+      "tier": "premium",
+      "note": "Anthropic Claude Opus 5 list price."
+    },
+    "gpt-5.2": {
+      "inputPerMTok": 2.5,
+      "outputPerMTok": 10,
+      "tier": "standard",
+      "note": "OpenAI GPT-5.2 list price."
+    },
+    "gpt-5-mini": {
+      "inputPerMTok": 0.25,
+      "outputPerMTok": 2,
+      "tier": "economy",
+      "note": "OpenAI GPT-5 mini list price."
+    },
+    "gemini-3-pro": {
+      "inputPerMTok": 2,
+      "outputPerMTok": 12,
+      "tier": "standard",
+      "note": "Google Gemini 3 Pro list price."
+    },
+    "gemini-3-flash": {
+      "inputPerMTok": 0.3,
+      "outputPerMTok": 2.5,
+      "tier": "economy",
+      "note": "Google Gemini 3 Flash list price."
+    },
+    "deepseek-v4": {
+      "inputPerMTok": 0.28,
+      "outputPerMTok": 1.1,
+      "tier": "economy",
+      "note": "DeepSeek V4 list price."
+    },
+    "qwen3-max": {
+      "inputPerMTok": 1.2,
+      "outputPerMTok": 6,
+      "tier": "standard",
+      "note": "Alibaba Qwen3 Max list price."
+    },
+    "llama-4-405b": {
+      "inputPerMTok": 0.9,
+      "outputPerMTok": 0.9,
+      "tier": "standard",
+      "note": "Llama 4 405B hosted list price."
+    },
+    "mistral-large-3": {
+      "inputPerMTok": 2,
+      "outputPerMTok": 6,
+      "tier": "standard",
+      "note": "Mistral Large 3 list price."
     }
   },
-  "updatedAt": "2026-12-11T00:00:00.000Z"
+  "updatedAt": "2026-12-12T00:00:00.000Z"
 }

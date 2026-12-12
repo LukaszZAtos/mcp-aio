@@ -384,6 +384,13 @@ Cel wersji: produkt można dać agentowi, zespołowi i audytorowi.
 - **Akceptacja.** Wydrukowany dokument waliduje się jako JSON Schema 2020-12 i zgadza się z rejestrem (test); narzędzie usunięte bez deprecacji failuje CI.
 - **Rozmiar.** M. **Zależności.** D2.
 
+#### D9. Cztery blokery z oceny klienta MCP ✅ (0.1.21, 2026-12-12)
+
+- **Co budujemy.** Naprawa tego, co prawdziwy klient MCP znalazł na commicie `8d28324`: pierwszy krok produktu (`memory_set`) nie działał bez zgody operatora, `agent_state_sync_status` pokazywał 44 wiersze `*_seed_*` jako historię, `route_receipt` nie znał modeli używanych dziś, a błędy miały trzy formaty.
+- **Akceptacja.** Świeży home: `memory_set` → `memory_search` zwraca notatkę, a `secret_set`/`git_push` nadal są odmawiane; `_seed_` i `demo` nie wychodzą bez flagi; paragon dla `claude-sonnet-5-5` i `claude-haiku-5-5` liczy `costUsd`; odmowa, pusty stan i błąd walidacji mają jeden kształt. Każdy blok pada bez swojej poprawki.
+- **Rozmiar.** M. **Zależności.** C1, C6, D2, D3.
+- **Stan (0.1.21).** Zrobione: `memory_write` jest w rejestrze z `weight: low` i bez zgody (zapis notatki jest odwracalny przez `memory_delete`, które zgodę ma), a `hint` odmowy podaje **ścieżkę bezwzględną** do CLI bieżącego wariantu (`cliEntry()` z `import.meta.url`), więc komenda z konsoli nie wskazuje już pliku, którego tam nie ma. Seeding jest opt-in: nowy `src/lib/demo.ts` (`AGENT_ENV_DEMO`), `stripSeedEntries()` w `okJson()`, `demo: true` przy danych demo i `defaultState()`/`seedState()` w hubie — świeży home ma `stateSyncRevision: 0` i pustą listę zdarzeń, także na trasie `/api/state-sync/status`. Cennik domyślny zna `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-opus-5`, `gpt-5.2`, `gpt-5-mini`, `gemini-3-pro`, `gemini-3-flash`, `deepseek-v4`, `qwen3-max`, `llama-4-405b`, `mistral-large-3`; `unknown_model` niesie `hint` z `model_price_save`. Błędy: `fail()` zwraca `{ ok: false, code, message, hint }` (kod z prefiksu `CODE:`, inaczej `TOOL_ERROR`; istniejące kody bez zmian), walidacja schematu w `runtime.ts` daje `INVALID_ARGUMENTS` z nazwą pola zamiast `Input validation error: …` z SDK, a `goal_resume_brief`, `test_failures`, `trace_mine` i `orchestrator_claim_paths` na pustym home zwracają `ok: true`, pustą listę i `next`. Suita 76 (4 bloki) pokrywa każdy z czterech blokerów.
+
 **Akceptacja wersji 1.0.** Przegląd bezpieczeństwa bez znalezisk bez statusu; migracja 0.8 → 1.0 przechodzi; wszystkie akcje nieodwracalne za bramką; pięć metryk z SLO; `--print-schema` stabilne.
 
 ---
@@ -497,7 +504,7 @@ A7 ── D6, D7
 | 0.7 | A1–A11 | 1×S, 8×M, 1×L, 1×L | ~55 |
 | 0.8 | B1–B8 | 1×S, 3×M, 3×L, 1×XL (6×M) | ~60 |
 | 0.9 | C1–C8 | 5×M, 3×L | ~45 |
-| 1.0 | D1–D8 | 2×S, 4×M, 2×L | ~40 |
+| 1.0 | D1–D9 | 2×S, 5×M, 2×L | ~45 |
 | 1.1+ | E1–E5 | 3×M, 2×L | ~40 |
 
 Razem około **240 dni inżyniera** do 1.0. Przy jednej osobie to 12 miesięcy; przy dwóch — 6. To jest liczba uczciwa, nie obietnica.

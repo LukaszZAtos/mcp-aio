@@ -124,10 +124,16 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
           groupBy: args.groupBy,
         })
         return okJson({
+          ok: true,
           patterns: result.patterns,
           scannedEvents: result.scannedEvents,
           scannedSessions: result.scannedSessions,
           skippedErrors: result.skippedErrors,
+          ...(result.patterns.length === 0
+            ? {
+                next: 'Brak powtarzalnych ścieżek: uruchom narzędzia w tej samej kolejności co najmniej dwa razy (minSupport), potem wywołaj trace_mine ponownie.',
+              }
+            : {}),
         })
       } catch (error) {
         return fail(describeError(error))

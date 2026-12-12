@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
+import { demoMode } from '../lib/demo.js'
 import { ensureDir, readTextFile, resolveInside, slugify, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 import { TOOL_GROUPS } from '../tools/env.js'
@@ -3167,7 +3168,18 @@ export class AgentCoordinationAndEnvHubStore {
     }
   }
 
+  /**
+   * The sample state. It is demo data: a fresh home gets an empty sync history
+   * unless AGENT_ENV_DEMO=1, so the console never shows a past that did not
+   * happen.
+   */
   private defaultState(): CoordinationHubFileShape {
+    const seeded = this.seedState()
+    if (demoMode()) return seeded
+    return { ...seeded, stateSyncRevision: 0, stateSyncEvents: [] }
+  }
+
+  private seedState(): CoordinationHubFileShape {
     const now = new Date().toISOString()
     return {
       version: 1,

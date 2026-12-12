@@ -3,6 +3,48 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.21 - 2026-12-12
+
+### Cztery blokery z oceny klienta MCP (commit 8d28324)
+
+- **Pamięć działa od razu.** `memory_set` jest zwykłym zapisem notatki: w
+  rejestrze akcji nieodwracalnych ma wagę `low` i nie wymaga zgody, bo
+  `memory_delete` (które zgodę ma) odwraca zapis. Na świeżym home
+  `memory_set` → `memory_search` zwraca notatkę bez operatora. Akcje naprawdę
+  nieodwracalne (`secret_set`, `git_push`, `publish`, `deploy_run`, …) nadal
+  odmawiają kodem `IRREVERSIBLE_CONSENT_REQUIRED`, a `hint` podaje komendę
+  zgody ze **ścieżką bezwzględną** do CLI bieżącego wariantu — w konsoli było
+  `agent-env-mcp-server/src/index.ts`, co nie działa z innego katalogu.
+- **Koniec danych demo udających historię.** Nowy `src/lib/demo.ts` czyta
+  `AGENT_ENV_DEMO`; `okJson()` usuwa wiersze `*_seed_*` z każdej odpowiedzi,
+  gdy flaga jest wyłączona, a gdy jest włączona — dodaje `demo: true`. Hub
+  koordynacji ma `demo: false` domyślnie: `agent_state_sync_status` na świeżym
+  home zwraca `stateSyncRevision: 0` i pustą listę `recentEvents`, także przez
+  `/api/state-sync/status`. 44 wiersze `_seed_` w 10 store'ach są odtąd
+  wyłącznie danymi demo.
+- **Ceny modeli na bieżąco.** `routing/prices.json` zna modele używane dziś:
+  `claude-sonnet-5-5` (3/15), `claude-haiku-5-5` (1/5), `claude-opus-5`,
+  `gpt-5.2`, `gpt-5-mini`, `gemini-3-pro`, `gemini-3-flash`, `deepseek-v4`,
+  `qwen3-max`, `llama-4-405b`, `mistral-large-3`. Paragon liczy `costUsd`, a
+  model bez ceny dostaje `unknown_model` z `hint`, który mówi wprost:
+  dopisz cenę przez `model_price_save`.
+- **Jeden format błędu i pustego stanu.** `fail()` zwraca
+  `{ ok: false, code, message, hint }`; kod bierze z prefiksu `CODE:` w
+  komunikacie, inaczej `TOOL_ERROR`, a istniejące kody
+  (`IRREVERSIBLE_CONSENT_REQUIRED`, `APPROVAL_REQUIRED`, `budget_exceeded`,
+  `unknown_model`, `PRODUCT_METRICS_UNAVAILABLE`) zostają bez zmian. Walidacja
+  argumentów nie kończy się już surowym `Input validation error: …` z SDK:
+  `runtime.ts` sprawdza schemat sam i zwraca `INVALID_ARGUMENTS` z nazwą pola i
+  `hint` „Popraw pola: …”. `goal_resume_brief`, `test_failures`, `trace_mine` i
+  `orchestrator_claim_paths` na pustym home zwracają `ok: true`, pustą listę i
+  jedno pole `next`.
+- **Suita 76.** Cztery bloki, każdy pada bez swojej poprawki: 76a pamięć i
+  nadal zamknięta akcja nieodwracalna (sprawdza, że plik CLI z `hint` istnieje),
+  76b brak `_seed_`/`demo` bez flagi i `demo: true` z flagą, 76c paragon dla
+  `claude-sonnet-5-5` i `claude-haiku-5-5`, 76d trzy kształty odmowy, pustego
+  stanu i błędu walidacji. Suita 47 rejestruje teraz własne subskrypcje
+  synchronizacji zamiast czytać wiersze demo.
+
 ## 0.1.20 - 2026-12-12
 
 ### Baner synchronizacji kart nie zasłania metryk
