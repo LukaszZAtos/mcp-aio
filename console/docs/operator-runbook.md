@@ -1112,3 +1112,10 @@ rekordy zmieniają wszystkie metryki i podnoszą `SLO_TTFS_CRITICAL` oraz
 autonomii), narzędzie i moduł zwracają te same liczby, a żywa konsola po
 restarcie z uciętymi wierszami dzienników pokazuje te same wartości i liczy
 `skippedLines`.
+
+Suita 75 pilnuje układu, który sprawdzono w przeglądarce na 375, 768, 1440 i
+2560 px w obu oknach: skrót w nagłówku jest ukryty poniżej progu `lg` (przy
+375 px jego etykieta rozpychała stronę o 24 px, a przy 768 px ucinała tytuł),
+karty metryk mają kroki jedna–dwie–trzy kolumny bez stałej szerokości, a każda
+tabela siedzi w `overflow-x-auto`. Bez poprawki 75a pada. Widok nie ma
+poziomego przewijania strony na żadnej z tych szerokości.

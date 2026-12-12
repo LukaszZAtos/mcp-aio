@@ -3,6 +3,24 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.18 - 2026-12-12
+
+### Widok metryk produktu na każdej szerokości
+
+- **Nagłówek nie rozpycha strony.** Skrót kontekstowy w nagłówku („AUDYT 10
+  FILARÓW EFEKTYWNOŚCI”) ma etykietę 262 px i nie pozwalał się zwinąć, więc przy
+  375 px strona była szersza o 24 px, a przy 768 px ucinał tytuł sekcji. Skrót
+  pojawia się teraz od progu `lg`; poniżej niego tę samą akcję otwiera
+  nawigacja.
+- **Suita 75.** Trzy kontrole pilnują tego, co sprawdzono w przeglądarce: skrót
+  w nagłówku jest ukryty poniżej `lg` (i nie wraca na `sm`), karty metryk mają
+  kroki jedna–dwie–trzy kolumny bez stałej szerokości, a każda tabela siedzi
+  w `overflow-x-auto`. Bez poprawki 75a pada.
+- **Dowód.** Widok „Metryki produktu” sprawdzony na żywej instancji ze świeżego
+  klonu na 375, 768, 1440 i 2560 px w oknach 7 i 30 dni: brak poziomego
+  przewijania (`scrollWidth` = `clientWidth`), pięć kart, dwa alerty, sześć
+  tabel, przełącznik okna z `aria-pressed`, zero nachodzących kart.
+
 ## 0.1.17 - 2026-12-12
 
 ### Metryki produktu z jednym źródłem (plan D6)

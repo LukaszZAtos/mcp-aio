@@ -11569,8 +11569,9 @@ async function runTests(): Promise<void> {
     await runHardenedSandboxSuite(tempRoot)
     await runAuditBundleSuite(tempRoot)
     await runProductMetricsSuite(tempRoot)
+    await runConsoleLayoutSuite()
 
-    process.stdout.write('ALL 74 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 75 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -18179,4 +18180,45 @@ async function runProductMetricsSuite(tempRoot: string): Promise<void> {
       await second.close()
     }
   }
+}
+
+/**
+ * 75. Console layout guards
+ *
+ * The product view was checked in a browser at 375, 768, 1440 and 2560 px in
+ * both windows. Two things made that possible and must not come back: the
+ * header shortcut that pushed the page 24 px wide at 375 px, and the card grid
+ * and table wrappers that keep a narrow screen readable. These checks read the
+ * source, because this suite has no browser; the Real Chromium job drives the
+ * real page.
+ */
+async function runConsoleLayoutSuite(): Promise<void> {
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  const headerStart = app.indexOf('<header')
+  const header = app.slice(headerStart, app.indexOf('</header>', headerStart))
+  assert.ok(headerStart !== -1 && header.length > 0, 'the console header must exist')
+
+  // 75a. The contextual shortcut is hidden below the large breakpoint. At
+  // 375 px its 262 px label plus the sync bar made the page 389 px wide, and a
+  // 640 px breakpoint still squeezed the title at 768 px.
+  const shortcutStart = header.indexOf('primaryActionTarget')
+  assert.ok(shortcutStart !== -1, 'the header must keep its contextual shortcut')
+  const shortcut = header.slice(shortcutStart, header.indexOf('</button>', shortcutStart))
+  assert.ok(shortcut.includes('hidden'), 'the header shortcut must start hidden on a narrow screen')
+  assert.ok(shortcut.includes('lg:inline-flex'), 'the header shortcut may only appear from the large breakpoint')
+  assert.ok(!/\bsm:inline-flex\b/.test(shortcut), 'a 640 px breakpoint still squeezes the title at 768 px')
+
+  // 75b. The metric cards go from one column to three and never to a fixed width.
+  const view = await readFile(new URL('../src/views/ProductMetricsView.tsx', import.meta.url), 'utf8')
+  assert.ok(
+    view.includes('grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'),
+    'the metric cards must keep their one, two and three column steps',
+  )
+  assert.ok(!/grid-cols-\[/.test(view), 'no fixed column width may replace the responsive steps')
+
+  // 75c. Every table sits in a horizontal scroller, so a long row cannot widen the page.
+  const tables = view.split('<table').length - 1
+  const scrollers = view.split('overflow-x-auto').length - 1
+  assert.ok(tables >= 2, 'the view must render its source tables')
+  assert.ok(scrollers >= tables, `every table needs an overflow-x-auto wrapper (${tables} tables, ${scrollers} wrappers)`)
 }

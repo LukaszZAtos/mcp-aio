@@ -503,7 +503,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleNavigate(currentNav.primaryActionTarget!)}
-                className="min-h-8 shrink-0 cursor-pointer whitespace-nowrap bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] hover:brightness-110"
+                className="hidden min-h-8 shrink-0 cursor-pointer whitespace-nowrap bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] hover:brightness-110 lg:inline-flex lg:items-center"
               >
                 {currentNav.primaryActionLabel}
               </button>
