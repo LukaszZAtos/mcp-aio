@@ -1184,6 +1184,26 @@ Wtedy każda odpowiedź, która zawiera wiersze demo, ma `demo: true` (także
 prawdziwych danych, a wiersze demo zostają w plikach tylko wtedy, gdy home był
 zasiany.
 
+### Język komunikatów narzędzi
+
+Teksty, które czyta agent, są po angielsku i leżą w
+`agent-env-mcp-server/src/lib/messages.ts` (walidacja, brak aktywnego projektu,
+puste stany). Opisy 338 narzędzi, opisy pól i etykiety metryk też są angielskie.
+Teksty interfejsu konsoli (`console/src`) zostają po polsku: to osobna warstwa,
+którą przełączy późniejszy wybór języka. Zdanie z ograniczeniem (np.
+„Minimum length: 6.”) dokłada generowanie schematu z zod, więc nowe `.min()`
+nie wymaga drugiej zmiany. Zostaje proza raportów w `store/` (Dojo, rój
+agentów) — lista w `CHANGELOG.md` 0.1.24.
+
+### Pusty stan i brak projektu
+
+Pusty stan to `ok: true`, pusta lista i `next` z jednym krokiem dalej
+(`goal_resume_brief`, `test_failures`, `test_rerun_failed`,
+`orchestrator_claim_paths`). Brak wymaganego argumentu to `INVALID_ARGUMENTS`
+z `hint`, który nazywa pole. Brak projektu w Orkiestratorze to
+`NO_ACTIVE_PROJECT` (albo `PROJECT_NOT_FOUND` dla podanego id) z `hint`;
+narzędzie z opcjonalnym `projectId` bierze wtedy aktywny projekt.
+
 ### Błąd to `{ ok: false, code, message, hint }`
 
 Każde narzędzie zwraca odmowę w jednym kształcie. `code` jest stabilny i

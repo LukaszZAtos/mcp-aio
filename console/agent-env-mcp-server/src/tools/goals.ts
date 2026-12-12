@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { MESSAGES } from '../lib/messages.js'
 import type { EvalStore } from '../store/evals.js'
 import {
   GOAL_CRITERION_KINDS,
@@ -340,7 +341,7 @@ export function registerGoalTools(
               ok: true,
               goalId: null,
               goals: [],
-              next: 'Utwórz pierwszy cel: goal_create z tytułem i kryteriami, które da się sprawdzić (np. "testy przechodzą"). Potem wywołaj goal_resume_brief ponownie.',
+              next: MESSAGES.goalResumeEmptyNext,
             })
           }
           goalId = fallback.id

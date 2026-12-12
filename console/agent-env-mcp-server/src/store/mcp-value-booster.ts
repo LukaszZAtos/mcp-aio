@@ -399,26 +399,26 @@ function buildSynthesizedDocstring(toolName: string, group: string, originalDesc
   enrichedDescription: string
 } {
   const cleanOrig = originalDescription.trim().replace(/\.$/, '')
-  let whenToUse = `Użyj gdy zadanie wymaga operacji z grupy "${group}" (${toolName}) na zweryfikowanych zasobach przestrzeni roboczej.`
-  let parameterRules = `Przekazuj wyłącznie kanoniczne ścieżki względne bez ".." oraz jawne limity paginacji/rozmiaru.`
-  let recoveryHint = `W przypadku błędu APPROVAL_REQUIRED poczekaj na token zgody; przy błędzie ścieżki zweryfikuj dzierżawę orchestrator_status.`
+  let whenToUse = `Use it when the task needs an operation from group "${group}" (${toolName}) on verified workspace resources.`
+  let parameterRules = `Pass canonical relative paths only, without ".." and state explicit paging and size limits.`
+  let recoveryHint = `On APPROVAL_REQUIRED wait for the consent token; on a path error check the lease with orchestrator_status.`
 
   if (toolName.startsWith('fs_')) {
-    whenToUse = `Użyj gdy agent musi bezpiecznie odczytać, wyszukać lub zmodyfikować pliki w workspace/sandbox (${toolName}).`
-    parameterRules = `Wymagana względna ścieżka POSIX wewnątrz scope ('workspace' | 'sandbox'); przed wieloma zapisami otwórz transakcję mcp_booster_tx_begin.`
-    recoveryHint = `Przy PATH_OUTSIDE_ROOT usuń wiodący '/' lub '..'; przy błędzie dzierżawy wywołaj orchestrator_claim_paths.`
+    whenToUse = `Use it when the agent must read, search or change files safely in workspace/sandbox (${toolName}).`
+    parameterRules = `A relative POSIX path inside scope is required ('workspace' | 'sandbox'); open an mcp_booster_tx_begin transaction before many writes.`
+    recoveryHint = `On PATH_OUTSIDE_ROOT drop the leading '/' or '..'; on a lease error call orchestrator_claim_paths.`
   } else if (toolName.startsWith('db_')) {
-    whenToUse = `Użyj do parametryzowanych operacji SQL na lokalnej bazie SQLite (${toolName}).`
-    parameterRules = `Tylko pojedyncze instrukcje SQL z tablicą params (?); wielokrotne instrukcje i ATTACH DATABASE są blokowane.`
-    recoveryHint = `Przy błędzie składni lub braku tabeli najpierw wywołaj db_schema w celu inspekcji aktualnego schematu.`
+    whenToUse = `Use it for parameterized SQL on the local SQLite database (${toolName}).`
+    parameterRules = `Single SQL statements with a params array (?) only; multiple statements and ATTACH DATABASE are blocked.`
+    recoveryHint = `On a syntax error or a missing table call db_schema first to inspect the current schema.`
   } else if (toolName.startsWith('git_')) {
-    whenToUse = `Użyj do kontroli wersji repozytorium roboczego i weryfikacji diffów (${toolName}).`
-    parameterRules = `Przed git_commit sprawdź git_status i git_diff; mutacje gałęzi wymagają zgody w Bramce Zgód.`
-    recoveryHint = `Jeśli repozytorium nie istnieje, wywołaj najpierw git_init.`
+    whenToUse = `Use it for version control of the working repository and diff checks (${toolName}).`
+    parameterRules = `Call git_status and git_diff before git_commit; branch changes need consent in the Approvals gate.`
+    recoveryHint = `If the repository does not exist, call git_init first.`
   } else if (toolName.startsWith('sandbox_')) {
-    whenToUse = `Użyj do izolowanego testowania kodu lub wyrażeń JS w piaskownicy Zero-I/O V8 (${toolName}).`
-    parameterRules = `Oddziel program od tablicy args (shell:false); w trybie isolated narzędzia sieciowe są zablokowane.`
-    recoveryHint = `Przy przekroczeniu czasu (timeout) uprość wyrażenie lub użyj sandbox_vm_eval.`
+    whenToUse = `Use it to test code or JS expressions in isolation in the Zero-I/O V8 sandbox (${toolName}).`
+    parameterRules = `Keep the program separate from the args array (shell:false); in isolated mode network tools are blocked.`
+    recoveryHint = `On a timeout simplify the expression or use sandbox_vm_eval.`
   }
 
   const enrichedDescription = `${cleanOrig}. [WHEN]: ${whenToUse} [PARAMS]: ${parameterRules} [RECOVERY]: ${recoveryHint}`

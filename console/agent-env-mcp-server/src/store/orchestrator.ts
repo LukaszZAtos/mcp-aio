@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { MESSAGES, MESSAGE_CODES } from '../lib/messages.js'
 
 export type ProjectMissionStatus = 'planning' | 'active' | 'paused' | 'completed'
 export type WorkstreamStatus = 'idle' | 'running' | 'awaiting_handoff' | 'paused' | 'blocked' | 'done'
@@ -1142,6 +1143,27 @@ export class OrchestratorStore {
     })
   }
 
+  /**
+   * Point 3: a tool that takes an optional projectId never writes into an empty
+   * id. It uses the active project, or it says plainly that none is active and
+   * what to do next.
+   */
+  private resolveProject<T extends { id: string; status?: string }>(projects: T[], projectId?: string): T {
+    if (projectId && projectId.trim()) {
+      const wanted = projectId.trim()
+      const found = projects.find((p) => p.id === wanted)
+      if (!found) {
+        throw new Error(`${MESSAGE_CODES.projectNotFound}: ${MESSAGES.projectNotFound(wanted)}`)
+      }
+      return found
+    }
+    const active = projects.find((p) => p.status === 'active') ?? projects[0]
+    if (!active) {
+      throw new Error(`${MESSAGE_CODES.noActiveProject}: ${MESSAGES.noActiveProject}`)
+    }
+    return active
+  }
+
   async claimPaths(input: {
     projectId?: string
     agentId: string
@@ -1156,13 +1178,7 @@ export class OrchestratorStore {
   }> {
     return withLock(this.lockDir, 'orchestrator', async () => {
       const projects = await this.load()
-      const project =
-        (input.projectId ? projects.find((p) => p.id === input.projectId) : null) ??
-        projects.find((p) => p.status === 'active') ??
-        projects[0]
-      if (!project) {
-        throw new Error('Brak aktywnego projektu w Orkiestratorze.')
-      }
+      const project = this.resolveProject(projects, input.projectId)
 
       const now = new Date().toISOString()
       let ws = project.workstreams.find(
@@ -1252,7 +1268,7 @@ export class OrchestratorStore {
   }
 
   async publishContract(
-    projectId: string,
+    projectId: string | undefined,
     input: {
       name: string
       kind?: SharedContractKind
@@ -1265,9 +1281,7 @@ export class OrchestratorStore {
   ): Promise<{ contract: SharedContract; project: OrchestrationProjectView }> {
     return withLock(this.lockDir, 'orchestrator', async () => {
       const projects = await this.load()
-      const project =
-        projects.find((p) => p.id === projectId) ?? projects.find((p) => p.status === 'active') ?? projects[0]
-      if (!project) throw new Error(`Nie znaleziono projektu "${projectId}".`)
+      const project = this.resolveProject(projects, projectId)
 
       const now = new Date().toISOString()
       const cleanName = input.name.trim()
@@ -1319,7 +1333,7 @@ export class OrchestratorStore {
   }
 
   async postMessage(
-    projectId: string,
+    projectId: string | undefined,
     input: {
       fromAgent: string
       toAgent?: string
@@ -1330,9 +1344,7 @@ export class OrchestratorStore {
   ): Promise<{ message: OrchestratorMessage; project: OrchestrationProjectView }> {
     return withLock(this.lockDir, 'orchestrator', async () => {
       const projects = await this.load()
-      const project =
-        projects.find((p) => p.id === projectId) ?? projects.find((p) => p.status === 'active') ?? projects[0]
-      if (!project) throw new Error(`Nie znaleziono projektu "${projectId}".`)
+      const project = this.resolveProject(projects, projectId)
 
       const now = new Date().toISOString()
       const msg: OrchestratorMessage = {
@@ -1426,11 +1438,7 @@ export class OrchestratorStore {
   }): Promise<OrchestrationProjectView> {
     return withLock(this.lockDir, 'orchestrator', async () => {
       const projects = await this.load()
-      const project =
-        (input.projectId ? projects.find((p) => p.id === input.projectId) : null) ??
-        projects.find((p) => p.status === 'active') ??
-        projects[0]
-      if (!project) throw new Error('Brak aktywnego projektu w Orkiestratorze.')
+      const project = this.resolveProject(projects, input.projectId)
 
       const ws = project.workstreams.find(
         (w) =>
@@ -1438,7 +1446,7 @@ export class OrchestratorStore {
           w.agentName === input.agentId ||
           (input.sessionId && w.boundSessionId === input.sessionId),
       )
-      if (!ws) throw new Error(`Nie znaleziono workstreamu dla agenta "${input.agentId}".`)
+      if (!ws) throw new Error(`WORKSTREAM_NOT_FOUND: No workstream for agent "${input.agentId}" in project ${project.id}. Call orchestrator_claim_paths to join the project first.`)
 
       const now = new Date().toISOString()
       if (input.status) ws.status = input.status

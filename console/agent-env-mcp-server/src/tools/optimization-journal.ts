@@ -2,7 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
-import { describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, failForProjectError } from '../lib/result.js'
+import { MESSAGES, MESSAGE_CODES } from '../lib/messages.js'
 import type { ArtifactSpillStore } from '../store/artifacts.js'
 import type { McpBridgeService } from '../store/bridge.js'
 import type { CollaborationStore } from '../store/collaborations.js'
@@ -2073,7 +2074,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Commit a Multi-Modal Context Grounder (image, PDF, or code snippet) from upload, camera, or clipboard into the Dojo',
       description:
-        'Rejestruje wielomodalny artefakt uziemiający (obraz, dokument PDF lub snippet kodu) pobrany z pliku, kamery lub schowka wraz ze skrótem SHA-256 i wyekstrahowanymi faktami uziemiającymi dla bieżącego zadania Dojo.',
+        'Register a multimodal grounding artifact (image, PDF, or code snippet) read from a file, camera, or clipboard, with its SHA-256 digest and the grounding facts extracted for the current Dojo task.',
       inputSchema: z.object({
         title: z.string().min(2).max(200),
         modality: z.enum(['image', 'pdf', 'code_snippet']),
@@ -2108,7 +2109,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'List Multi-Modal Context Grounders available in the Dojo',
       description:
-        'Zwraca listę wielomodalnych artefaktów uziemiających (obrazy, PDF-y, snippety kodu) wraz ze statusem przypięcia do aktywnego kontekstu Dojo i blokiem promptu uziemiającego.',
+        'List multimodal grounding artifacts (images, PDFs, code snippets) with their pin status for the active Dojo context and the grounding prompt block.',
       inputSchema: z.object({
         modality: z.enum(['image', 'pdf', 'code_snippet']).optional(),
         sourceChannel: z.enum(['file_upload', 'camera_capture', 'clipboard_paste']).optional(),
@@ -2149,7 +2150,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Compile and inject pinned Multi-Modal Context Grounders into a Dojo task prompt',
       description:
-        'Kompiluje wybrane lub przypięte artefakty Multi-Modal Context Grounders (obrazy, PDF, snippety kodu) do ustrukturyzowanego bloku uziemiającego i łączy go z promptem zadania Dojo.',
+        'Compile selected or pinned Multi-Modal Context Grounders (images, PDFs, code snippets) into one structured grounding block and merge it into the Dojo task prompt.',
       inputSchema: z.object({
         basePrompt: z.string().min(1).max(12_000),
         grounderIds: z.array(z.string().max(120)).optional(),
@@ -2180,7 +2181,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Analyze real-time Dojo session inputs against initial system instructions to detect hallucination or task focus drift',
       description:
-        'Analizuje wejścia sesji Dojo w czasie rzeczywistym względem początkowych instrukcji systemowych, celu zadania, dozwolonych grup narzędzi i przypiętych Multi-Modal Context Grounders, wykrywając halucynacje i utratę skupienia.',
+        'Analyze Dojo session input in real time against the starting system instructions, the task goal, allowed tool groups and pinned Multi-Modal Context Grounders, and flag hallucinations and focus loss.',
       inputSchema: z.object({
         runId: z.string().max(120).optional(),
         initialSystemInstructions: z.string().max(10_000).optional(),
@@ -2219,7 +2220,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Get Dojo Agent Drift Detector overview and recent drift reports',
       description:
-        'Zwraca podsumowanie detektora dryfu agenta w Dojo (wskaźniki zgodności z instrukcją początkową, wykryte halucynacje, utrata skupienia i historia sesji Re-Anchor).',
+        'Return a Dojo agent drift summary: instruction-compliance indicators, detected hallucinations, focus loss and the Re-Anchor session history.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -2252,7 +2253,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Apply corrective re-anchoring directive for a flagged Dojo drift report',
       description:
-        'Oznacza raport dryfu w Dojo jako skorygowany (Re-Anchored) i zwraca gotowy prompt naprawczy przywracający zgodność z początkową instrukcją systemową oraz Multi-Modal Context Grounders.',
+        'Mark a Dojo drift report as corrected (Re-Anchored) and return a ready repair prompt that restores compliance with the starting system instruction and the Multi-Modal Context Grounders.',
       inputSchema: z.object({
         reportId: z.string().min(2).max(120),
         reanchoredRunId: z.string().max(120).optional(),
@@ -2284,7 +2285,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Scan Workspace graph memory nodes for utility scores and idle-period archive candidates',
       description:
-        'Analizuje węzły pamięci i grafu wiedzy (GraphStore + MemoryStore), obliczając wskaźnik użyteczności (0-100), status bezczynności systemu (idle) oraz potencjalną redukcję tokenów aktywnego okna kontekstowego.',
+        'Analyze memory and knowledge-graph nodes (GraphStore + MemoryStore): compute a usefulness score (0-100), the system idle status and the token reduction possible in the active context window.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -2325,7 +2326,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Archive low-utility knowledge nodes from active graph memory during idle periods',
       description:
-        'Wykonuje cykl Ephemeral Memory Sweeper (w trybie idle_auto_sweep, manual_sweep lub dry_run_scan), archiwizując węzły niskiej użyteczności do zimnego archiwum SHA-256 i odchudzając aktywne okno kontekstowe.',
+        'Run one Ephemeral Memory Sweeper cycle (idle_auto_sweep, manual_sweep or dry_run_scan): archive low-usefulness nodes to a cold SHA-256 archive and trim the active context window.',
       inputSchema: z.object({
         mode: z.enum(['idle_auto_sweep', 'manual_sweep', 'dry_run_scan']).optional(),
         targetMemoryKeys: z.array(z.string().max(180)).optional(),
@@ -2364,7 +2365,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Restore an archived knowledge node back into active graph memory',
       description:
-        'Przywraca zarchiwizowany węzeł wiedzy wraz z jego krawędziami grafu z zimnego archiwum Ephemeral Memory Sweeper z powrotem do aktywnej pamięci roboczej.',
+        'Restore an archived knowledge node and its graph edges from the Ephemeral Memory Sweeper cold archive back into active working memory.',
       inputSchema: z.object({
         archiveId: z.string().min(2).max(120),
       }),
@@ -2391,7 +2392,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Evaluate and rank Project Orchestrator workstreams and Dojo tasks using RL bottleneck-resolution feedback',
       description:
-        'Oblicza priorytety zadań i strumieni Orkiestratora przy użyciu tablicy Q-learning (RL) z historycznych przebiegów Dojo, przypisując tagi wysokiego priorytetu zadaniom rozwiązującym wąskie gardła.',
+        'Score Orchestrator task and workstream priorities with a Q-learning table built from past Dojo runs, and tag the tasks that clear bottlenecks as high priority.',
       inputSchema: z.object({
         projectId: z.string().max(120).optional(),
         applyToStores: z.boolean().optional(),
@@ -2428,7 +2429,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Record Reinforcement Learning episode feedback from a Dojo run to update bottleneck-resolution Q-values',
       description:
-        'Rejestruje sygnał nagrody RL (reward) z zakończonego przebiegu Dojo, aktualizując wartości Q-value dla archetypu zadania oraz przeliczając kolejkę priorytetów w Project Orchestrator.',
+        'Record an RL reward signal from a finished Dojo run: update the Q-values for the task archetype and recompute the Project Orchestrator priority queue.',
       inputSchema: z.object({
         runId: z.string().max(120).optional(),
         projectId: z.string().max(120).optional(),
@@ -2472,7 +2473,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Apply RL high-priority tags and elevate bottleneck-resolving tasks in Project Orchestrator',
       description:
-        'Automatycznie przypisuje tagi wysokiego priorytetu RL (rl:high-priority-bottleneck-resolver) i podnosi priorytet (critical/high) strumieniom pracy w Orkiestratorze Projektów oraz zadaniom Dojo.',
+        'Apply the high-priority RL tag (rl:high-priority-bottleneck-resolver) and raise the priority (critical/high) of Project Orchestrator workstreams and Dojo tasks.',
       inputSchema: z.object({
         projectId: z.string().max(120).optional(),
       }),
@@ -2509,7 +2510,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Run Dojo Auto-Compliance Auditor scan for security misconfigurations and outdated API usage patterns',
       description:
-        'Skanuje aktywne konfiguracje agentów (reguły polityk, strumienie robocze Orkiestratora, skille i przebiegi Dojo) pod kątem błędów bezpieczeństwa (np. ALLOW na wysokim ryzyku, Lethal Trifecta) oraz przestarzałych wzorców API (np. GoogleGenerativeAI zamiast @google/genai, gemini-pro) i oznacza je do podświetlenia w widoku Approvals and Policies.',
+        'Scan active agent configuration (policy rules, Orchestrator workstreams, skills and Dojo runs) for security mistakes (for example ALLOW on high risk, Lethal Trifecta) and outdated API patterns (for example GoogleGenerativeAI instead of @google/genai, gemini-pro), and mark them for highlighting in the Approvals and Policies view.',
       inputSchema: z.object({
         trigger: z.enum(['manual_scan', 'background_daemon', 'policy_change']).optional().default('manual_scan'),
       }),
@@ -2542,7 +2543,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Auto-remediate a security misconfiguration or outdated API compliance finding',
       description:
-        'Automatycznie naprawia wykryte naruszenie zgodności (np. przywraca bramkę require_approval na regule polityki o wysokim ryzyku lub aktualizuje wzorzec API SDK) i zapisuje ślad audytowy remediacji.',
+        'Fix a detected compliance violation automatically (for example restore a require_approval gate on a high-risk policy rule, or update an SDK API pattern) and write a remediation audit trail.',
       inputSchema: z.object({
         findingId: z.string().min(2).max(120),
         note: z.string().max(500).optional(),
@@ -2583,7 +2584,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Get Dojo Auto-Compliance Auditor daemon status, compliance score, and highlighted policy rule IDs',
       description:
-        'Zwraca aktualny raport Auto-Compliance Auditor wraz z konfiguracją procesu tła Dojo, listą wykrytych błędów bezpieczeństwa i przestarzałych wzorców API oraz identyfikatorami reguł podświetlonych w widoku Zgody i Polityki.',
+        'Return the current Auto-Compliance Auditor report with the Dojo background process configuration, the detected security mistakes and outdated API patterns, and the ids of the rules highlighted in the Approvals and Policies view.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -2605,7 +2606,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'List Agent Brainstorming free-form strategy canvas boards',
       description:
-        'Zwraca listę tablic Agent Brainstorming zawierających karteczki strategii (Sticky Notes), strzałki zależności/kontraktów oraz ostatnio zserializowaną kolejkę zadań dla Project Orchestrator.',
+        'List Agent Brainstorming boards with their strategy notes (Sticky Notes), dependency and contract arrows, and the last serialized task queue for the Project Orchestrator.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -2627,7 +2628,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Create or update an Agent Brainstorming canvas board with sticky notes and connecting arrows',
       description:
-        'Tworzy lub aktualizuje tablicę burzy mózgów agentów ze swobodnymi karteczkami (Sticky Notes) oraz łączącymi je strzałkami przepływu strategii.',
+        'Create or update an agent brainstorming board with free-form notes (Sticky Notes) and the strategy-flow arrows between them.',
       inputSchema: z.object({
         id: z.string().max(120).optional(),
         name: z.string().min(2).max(180),
@@ -2654,7 +2655,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Serialize an Agent Brainstorming sticky-note & arrow canvas into a task queue for the Project Orchestrator',
       description:
-        'Sortuje topologicznie karteczki (Sticky Notes) i strzałki połączeń na kanwie Agent Brainstorming w fale wykonawcze, tworzy lub aktualizuje projekt i strumienie robocze w Project Orchestrator, publikuje kontrakty handoff i rejestruje uporządkowaną kolejkę zadań.',
+        'Sort the Sticky Notes and connection arrows of an Agent Brainstorming canvas topologically into execution waves, create or update the Project Orchestrator project and workstreams, publish handoff contracts and record the ordered task queue.',
       inputSchema: z.object({
         boardId: z.string().min(2).max(120),
         targetProjectId: z.string().max(120).nullable().optional(),
@@ -2700,7 +2701,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Bootstrap unified shared MCP environment manifest, readiness checks, active Blackboard facts, and Role Bundles',
       description:
-        'Zwraca kompletny manifest wspólnego środowiska agentów (SharedEnvironmentBootstrapManifest z odciskiem SHA-256), adresy połączeń Streamable HTTP /mcp, stan gotowości magazynów, podsumowanie tablicy Blackboard, aktywne blokady semantyczne oraz gotowe pakiety narzędzi i skilli (Role Bundles).',
+        'Return the complete shared agent environment manifest (SharedEnvironmentBootstrapManifest with its SHA-256 digest), the Streamable HTTP /mcp endpoints, store readiness, the Blackboard board summary, active semantic locks, and the ready tool and skill bundles (Role Bundles).',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -2728,7 +2729,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Publish or update a shared fact, contract, or hypothesis on the Multi-Agent Blackboard',
       description:
-        'Publikuje lub aktualizuje współdzielony slot wiedzy na tablicy koordynacyjnej Blackboard (status: hypothesis | in_progress | verified | blocked) i automatycznie synchronizuje go ze wspólną pamięcią MCP.',
+        'Publish or update a shared knowledge slot on the Blackboard coordination board (status: hypothesis | in_progress | verified | blocked) and sync it to shared MCP memory automatically.',
       inputSchema: z.object({
         key: z.string().min(2).max(160),
         namespace: z.string().max(80).optional(),
@@ -2762,7 +2763,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Query shared facts, verified contracts, and active hypotheses from the Multi-Agent Blackboard',
       description:
-        'Przeszukuje tablicę koordynacyjną Blackboard po przestrzeni nazw (namespace), statusie weryfikacji lub frazie tekstowej.',
+        'Search the Blackboard coordination board by namespace, verification status or text phrase.',
       inputSchema: z.object({
         namespace: z.string().max(80).optional(),
         status: z.enum(['hypothesis', 'in_progress', 'verified', 'blocked']).optional(),
@@ -2788,7 +2789,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Acquire a distributed semantic intent lock on a code symbol, API contract, or database schema',
       description:
-        'Rezerwuje rozproszoną blokadę intencji na logicznym zasobie (np. symbol:buildMcpServerInstance, api:POST /api/orders, db:schema_v2) z czasem ważności TTL i kolejką oczekujących agentów.',
+        'Reserve a distributed intent lock on a logical resource (for example symbol:buildMcpServerInstance, api:POST /api/orders, db:schema_v2) with a TTL and a queue of waiting agents.',
       inputSchema: z.object({
         resourceKey: z.string().min(2).max(180),
         resourceKind: z
@@ -2820,7 +2821,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Release a distributed semantic intent lock and promote the next waiting agent',
       description:
-        'Zwalnia blokadę semantyczną na zasobie i automatycznie przekazuje ją pierwszemu oczekującemu agentowi w kolejce waitingAgentIds.',
+        'Release a semantic lock on a resource and pass it automatically to the first waiting agent in waitingAgentIds.',
       inputSchema: z.object({
         lockIdOrKey: z.string().min(2).max(180),
         agentId: z.string().max(80).optional(),
@@ -2845,7 +2846,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Open a multi-agent Consensus RFC proposal for architectural or contract arbitration',
       description:
-        'Tworzy propozycję konsensusu wieloagentowego (RFC) z wariantami technicznymi i progiem kworum do głosowania przez zespół agentów.',
+        'Create a multi-agent consensus proposal (RFC) with technical options and the quorum threshold the agent team votes with.',
       inputSchema: z.object({
         title: z.string().min(3).max(200),
         category: z
@@ -2887,7 +2888,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Cast a weighted agent vote on a multi-agent Consensus RFC proposal',
       description:
-        'Rejestruje ważony głos agenta (approve | reject | abstain_with_caveat) wraz z uzasadnieniem i automatycznie przelicza status kworum oraz werdykt.',
+        'Record one weighted agent vote (approve | reject | abstain_with_caveat) with its rationale, and recompute the quorum status and verdict automatically.',
       inputSchema: z.object({
         proposalId: z.string().min(2).max(120),
         agentId: z.string().min(2).max(80),
@@ -2918,7 +2919,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'List curated Role-Based Tool & Skill Capability Bundles for rapid agent onboarding',
       description:
-        'Zwraca listę gotowych pakietów narzędzi MCP i skilli (Role Bundles) wraz z szacowanym kosztem tokenów schematu i listą kontrolną gotowości.',
+        'List the ready MCP tool and skill bundles (Role Bundles) with their estimated schema token cost and a readiness checklist.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -2940,7 +2941,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Assemble or update a Role-Based Tool & Skill Capability Bundle',
       description:
-        'Tworzy lub aktualizuje spakowany zestaw grup narzędzi MCP, przypiętych narzędzi, skilli oraz przestrzeni pamięci dla wybranej roli agenta.',
+        'Create or update a packed bundle of MCP tool groups, pinned tools, skills and memory namespaces for one agent role.',
       inputSchema: z.object({
         slug: z.string().max(100).optional(),
         name: z.string().min(2).max(180),
@@ -2975,7 +2976,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Match a task objective to the optimal Role-Based Tool & Skill Capability Bundle',
       description:
-        'Analizuje opis zadania i automatycznie dobiera najlepszy pakiet narzędzi MCP, skilli oraz kluczy Blackboard z uzasadnieniem.',
+        'Read a task description and pick the best MCP tool bundle, skills and Blackboard keys for it, with a rationale.',
       inputSchema: z.object({
         taskObjective: z.string().min(3).max(1000),
       }),
@@ -3002,7 +3003,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Register or update live agent presence, mounted tools/skills, and context window load in the shared environment',
       description:
-        'Rejestruje lub aktualizuje obecność agenta (heartbeat) we wspólnym środowisku MCP: status (idle | busy | awaiting_handoff | offline), aktywny pakiet roli, zamontowane grupy narzędzi i skille oraz procent zajętości okna kontekstu.',
+        'Record or update an agent presence heartbeat in the shared MCP environment: status (idle | busy | awaiting_handoff | offline), active role bundle, mounted tool groups and skills, and context-window usage in percent.',
       inputSchema: z.object({
         agentId: z.string().min(2).max(80),
         agentName: z.string().max(120).optional(),
@@ -3034,7 +3035,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Run a capability-scored multi-agent task auction and auto-delegate to the best available agent',
       description:
-        'Przeprowadza aukcję zadania pomiędzy wszystkimi zarejestrowanymi agentami we wspólnym środowisku na podstawie pokrycia grup narzędzi MCP, skilli, wolnego okna kontekstu oraz dostępności, przypisuje zadanie zwycięskiemu agentowi i publikuje delegację na tablicy Blackboard.',
+        'Auction one task among all agents registered in the shared environment, ranked by MCP tool-group coverage, skills, free context window and availability; assign the task to the winner and publish the delegation on the Blackboard.',
       inputSchema: z.object({
         taskTitle: z.string().min(3).max(200),
         taskObjective: z.string().min(4).max(1200),
@@ -3064,7 +3065,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'List shared composite Tool-Skill Playbooks for multi-step agent execution',
       description:
-        'Zwraca katalog współdzielonych potoków narzędziowo-skillowych (Playbooks), które definiują sprawdzone sekwencje wywołań narzędzi MCP, skilli i zapisów na tablicy Blackboard.',
+        'List the shared tool-and-skill pipelines (Playbooks) that define proven sequences of MCP tool calls, skills and Blackboard writes.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -3086,7 +3087,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Compose or update a shared composite Tool-Skill Playbook for the multi-agent team',
       description:
-        'Tworzy lub aktualizuje współdzielony potok narzędziowo-skillowy (Playbook) łączący uporządkowane kroki wywołań narzędzi MCP, skille oraz punkty kontrolne na tablicy Blackboard.',
+        'Create or update a shared tool-and-skill pipeline (Playbook) that joins ordered MCP tool calls, skills and Blackboard checkpoints.',
       inputSchema: z.object({
         slug: z.string().max(100).optional(),
         name: z.string().min(2).max(180),
@@ -3130,7 +3131,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Create a SHA-256 Zero-Loss Context Handoff Capsule between agents with automatic semantic lock transfer',
       description:
-        'Tworzy kryptograficznie podpisaną skrótem SHA-256 kapsułę przekazania kontekstu pracy (Handoff Capsule) od jednego agenta do drugiego, automatycznie transferuje aktywne blokady semantyczne i zapisuje kapsułę we wspólnej pamięci MCP.',
+        'Create a handoff capsule signed with a SHA-256 digest that carries work context from one agent to another, transfer the active semantic locks automatically and store the capsule in shared MCP memory.',
       inputSchema: z.object({
         fromAgentId: z.string().min(2).max(80),
         fromAgentRole: z.string().max(120).optional(),
@@ -3166,7 +3167,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Audit shared environment Role Bundles and Playbooks for missing skills/dependencies and optionally auto-provision them',
       description:
-        'Skanuje wszystkie pakiety ról, potoki Playbooks oraz obecność agentów we wspólnym środowisku pod kątem brakujących skilli w SkillStore, nieznanych grup narzędzi lub przeciążenia okna kontekstu; przy autoProvisionMissing=true automatycznie generuje i instaluje brakujące skille SKILL.md.',
+        'Scan every role bundle, Playbook and agent presence in the shared environment for skills missing from SkillStore, unknown tool groups and context-window overload; with autoProvisionMissing=true it generates and installs the missing SKILL.md skills automatically.',
       inputSchema: z.object({
         autoProvisionMissing: z.boolean().optional(),
       }),
@@ -3193,7 +3194,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Register or update a global skill or tool definition in the MCP Universal Registry with automatic versioning and DAG dependency tracking',
       description:
-        'Rejestruje lub aktualizuje definicję skilla lub narzędzia w globalnym MCP Universal Registry z automatycznym wersjonowaniem semantycznym (semver + v1/v2), śledzeniem zależności (requiresSkills, requiresTools) i synchronizacją do SkillStore.',
+        'Register or update a skill or tool definition in the global MCP Universal Registry with automatic semantic versioning (semver + v1/v2), dependency tracking (requiresSkills, requiresTools) and a sync into SkillStore.',
       inputSchema: z.object({
         slug: z.string().max(100).optional(),
         name: z.string().min(2).max(160),
@@ -3239,7 +3240,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Query and rank global skills in the MCP Universal Registry by usage-based effectiveness score',
       description:
-        'Wyszukuje skille i narzędzia w MCP Universal Registry posortowane malejąco według rankingu skuteczności użycia (effectivenessRankScore), pozwalając agentom błyskawicznie znaleźć najbardziej niezawodne i oszczędne narzędzia.',
+        'Search skills and tools in the MCP Universal Registry ordered by usage effectiveness (effectivenessRankScore), so an agent finds the most reliable and cheapest tools fast.',
       inputSchema: z.object({
         query: z.string().max(200).optional(),
         category: z
@@ -3267,7 +3268,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Resolve the transitive DAG dependency tree of a skill in the MCP Universal Registry and optionally auto-install all required skills',
       description:
-        'Oblicza pełne drzewo zależności (requiresSkills) w porządku topologicznym (installOrder), wykrywa ewentualne cykle i przy autoInstallToSkillStore=true automatycznie instaluje wszystkie wymagane skille w SkillStore.',
+        'Compute the full dependency tree (requiresSkills) in topological order (installOrder), detect cycles, and with autoInstallToSkillStore=true install every required skill into SkillStore automatically.',
       inputSchema: z.object({
         slug: z.string().min(2).max(100),
         autoInstallToSkillStore: z.boolean().optional(),
@@ -3295,7 +3296,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Record skill execution telemetry in the MCP Universal Registry to update usage-based effectiveness ranking',
       description:
-        'Rejestruje wynik użycia skilla (succeeded, latencyMs, tokensSaved), przeliczając wskaźnik niezawodności oraz ranking skuteczności (effectivenessRankScore) dla całego roju agentów.',
+        'Record one skill usage result (succeeded, latencyMs, tokensSaved) and recompute the reliability score and the effectiveness ranking (effectivenessRankScore) for the whole agent swarm.',
       inputSchema: z.object({
         slug: z.string().min(2).max(100),
         succeeded: z.boolean(),
@@ -3326,7 +3327,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Pull a verified skill or tool definition and its transitive DAG dependencies from the MCP Universal Registry into a team agent profile',
       description:
-        'Pobiera zweryfikowany skill lub definicję narzędzia z MCP Universal Registry wraz z pełnym drzewem zależności (requiresSkills + requiredToolGroups), instaluje je w SkillStore, montuje bezpośrednio na profilu obecności wskazanego agenta (mountedSkillSlugs / mountedToolGroups) i wystawia pokwitowanie SHA-256 (AgentSkillPullReceipt).',
+        'Pull a verified skill or tool definition from the MCP Universal Registry with its full dependency tree (requiresSkills + requiredToolGroups), install it into SkillStore, mount it directly on the named agent presence profile (mountedSkillSlugs / mountedToolGroups) and issue a SHA-256 receipt (AgentSkillPullReceipt).',
       inputSchema: z.object({
         slug: z.string().min(2).max(100),
         targetAgentId: z.string().min(2).max(80).optional(),
@@ -3361,7 +3362,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Peer-verify or promote a skill/tool in the MCP Universal Registry to Gold Standard',
       description:
-        'Pozwala agentowi z zespołu zweryfikować (peer_verified lub gold_standard) skill lub narzędzie opublikowane przez innego agenta, zapisując ślad audytowy verifiedByAgents i podnosząc jego ranking w roju.',
+        'Let an agent from the team verify (peer_verified or gold_standard) a skill or tool published by another agent, record the verifiedByAgents audit trail and raise its swarm ranking.',
       inputSchema: z.object({
         slug: z.string().min(2).max(100),
         verifierAgentId: z.string().min(2).max(80).optional(),
@@ -3393,7 +3394,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Assemble a Shared Team Environment Pack bundling verified Universal Registry skills, transitive DAG dependencies, MCP tool groups, and Blackboard keys for a multi-agent team',
       description:
-        'Tworzy kompletny pakiet wspólnego środowiska zespołu (SharedTeamEnvironmentPack): rozwiązuje wszystkie przechodnie zależności DAG skilli, kompletuje grupy narzędzi MCP, generuje gotowy profil połączenia MCP (Cursor/Claude Code) i automatycznie montuje skille na wskazanych agentach zespołu.',
+        'Create a complete shared team environment pack (SharedTeamEnvironmentPack): resolve every transitive skill DAG dependency, collect the MCP tool groups, generate a ready MCP connection profile (Cursor/Claude Code) and mount the skills on the named team agents automatically.',
       inputSchema: z.object({
         slug: z.string().max(100).optional(),
         title: z.string().min(3).max(180),
@@ -3432,7 +3433,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'List all assembled Shared Team Environment Packs for multi-agent teams',
       description:
-        'Zwraca listę gotowych pakietów wspólnego środowiska zespołu (SharedTeamEnvironmentPack) wraz z rozwiązanym drzewem skilli DAG, grupami narzędzi MCP i konfiguracją połączenia.',
+        'List the ready shared team environment packs (SharedTeamEnvironmentPack) with the resolved skill DAG, the MCP tool groups and the connection settings.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -3454,7 +3455,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Broadcast a Cross-Agent Swarm Help or Peer-Review Request with automatic specialist matching',
       description:
-        'Publikuje zgłoszenie blokady lub prośbę o peer-review do roju agentów i automatycznie dopasowuje najlepiej wykwalifikowanego dostępnego agenta z Live Agent Presence Registry.',
+        'Publish a blocker or peer-review request to the agent swarm and match the best qualified available agent from the Live Agent Presence Registry automatically.',
       inputSchema: z.object({
         requesterAgentId: z.string().min(2).max(80).optional(),
         requesterRole: z.string().max(120).optional(),
@@ -3491,7 +3492,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Resolve a Cross-Agent Swarm Help Request and publish the verified unblock artifact to the Shared Blackboard',
       description:
-        'Zamyka zgłoszenie pomocy w roju agentów i automatycznie publikuje zweryfikowane rozwiązanie na wspólnej tablicy Blackboard (shared/swarm-unblocks/<id>).',
+        'Close a swarm help request and publish the verified solution on the shared Blackboard (shared/swarm-unblocks/<id>) automatically.',
       inputSchema: z.object({
         requestId: z.string().min(2).max(100),
         resolvedByAgentId: z.string().min(2).max(80).optional(),
@@ -3524,7 +3525,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Federate and synchronize verified skills, DAG dependencies, and MCP tool groups across all squad agents',
       description:
-        'Skanuje profil obecności agentów zespołu i automatycznie wyrównuje ich pasy narzędziowe (mountedSkillSlugs / mountedToolGroups), instalując brakujące skille z MCP Universal Registry wraz z drzewem zależności DAG i wystawiając pokwitowanie SHA-256 na tablicy Blackboard.',
+        'Scan team agent presence profiles and align their tool belts (mountedSkillSlugs / mountedToolGroups) automatically: install missing skills from the MCP Universal Registry with the DAG dependency tree and issue a SHA-256 receipt on the Blackboard.',
       inputSchema: z.object({
         initiatorAgentId: z.string().max(80).optional(),
         targetAgentIds: z.array(z.string().max(80)).max(25).optional(),
@@ -3561,7 +3562,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Analyze Dojo task description and suggest relevant unutilized MCP tools and skills from Universal Registry',
       description:
-        'Analizuje opis aktualnego zadania w Poligonie Dojo pod kątem intencji i domen, porównuje go z narzędziami już wykorzystanymi przez agenta (RunStore/TraceStore) i sugeruje najbardziej trafne, niewykorzystane jeszcze narzędzia MCP oraz skille z Universal Registry wraz z prognozowanym wzrostem skuteczności (estimatedSuccessRateLiftPct) i gotowym patchem konfiguracji Dojo.',
+        'Analyze the current Dojo task description for intent and domains, compare it with the tools the agent already used (RunStore/TraceStore) and suggest the most fitting unused MCP tools and Universal Registry skills, with the predicted success lift (estimatedSuccessRateLiftPct) and a ready Dojo configuration patch.',
       inputSchema: z.object({
         taskDescription: z.string().min(4).max(8000),
         agentId: z.string().max(80).optional(),
@@ -3601,7 +3602,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Adopt and pull suggested Universal Registry skills and unutilized MCP tools into the Dojo task and agent profile',
       description:
-        'Pobiera sugerowany skill (wraz z zależnościami DAG) z Universal Registry do SkillStore oraz na profil obecności agenta, uzupełnia brakujące grupy narzędzi MCP i wstrzykuje dyrektywę wykonawczą z niewykorzystanymi narzędziami do promptu zadania Dojo, zwracając pokwitowanie SHA-256.',
+        'Pull the suggested skill (with its DAG dependencies) from the Universal Registry into SkillStore and onto the agent presence profile, fill in the missing MCP tool groups, inject an execution directive with the unused tools into the Dojo task prompt and return a SHA-256 receipt.',
       inputSchema: z.object({
         taskDescription: z.string().min(4).max(8000),
         targetAgentId: z.string().max(80).optional(),
@@ -3641,7 +3642,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector',
       description:
-        'Zwraca aktualny stan usługi Agent State Sync monitorującej współdzieloną pamięć MCP, polityki oraz skille pomiędzy kartami przeglądarki (BroadcastChannel mcp_aio_agent_state_sync_v1) i aktywnymi sesjami agentów, w tym monotonicRevision, skrót stateVectorSha256, subskrypcje sesji oraz deltę zdarzeń od wskazanej rewizji.',
+        'Return the current Agent State Sync status for shared MCP memory, policies and skills across browser tabs (BroadcastChannel mcp_aio_agent_state_sync_v1) and active agent sessions: monotonicRevision, the stateVectorSha256 digest, session subscriptions and the event delta since a given revision.',
       inputSchema: z.object({
         sinceRevision: z.number().int().min(0).optional(),
         limit: z.number().int().min(1).max(80).optional(),
@@ -3673,7 +3674,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Broadcast a policy, skill, or shared MCP memory mutation across all active agent sessions and browser tabs via Agent State Sync',
       description:
-        'Rejestruje i natychmiast rozgłasza zmianę stanu (policy | skill | shared_memory | blackboard | universal_registry | agent_session) do wszystkich aktywnych sesji agentów i otwartych kart przeglądarki (BroadcastChannel + SSE), podbijając monotoniczną rewizję i aktualizując snapshoty polityk oraz skilli we wszystkich sesjach.',
+        'Record and broadcast a state change at once (policy | skill | shared_memory | blackboard | universal_registry | agent_session) to every active agent session and open browser tab (BroadcastChannel + SSE), raise the monotonic revision and update policy and skill snapshots in all sessions.',
       inputSchema: z.object({
         domain: z.enum([
           'policy',
@@ -3721,7 +3722,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Reconcile an active agent session or browser tab instance with the latest shared MCP policies, skills, and memory state vector',
       description:
-        'Synchronizuje sesję agenta lub instancję karty przeglądarki (tabInstanceId) z najnowszą rewizją stanu MCP, zwracając deltę pominiętych zdarzeń (deltaEvents) oraz zaktualizowaną subskrypcję sesji z bieżącymi politykami i skillami.',
+        'Sync one agent session or browser tab instance (tabInstanceId) with the newest MCP state revision, return the delta of missed events (deltaEvents) and the updated session subscription with the current policies and skills.',
       inputSchema: z.object({
         sessionId: z.string().min(2).max(120),
         agentId: z.string().max(80).optional(),
@@ -3759,7 +3760,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'List Agent Persona Modeler YAML behavioral archetypes and Dojo system-prompt injection telemetry',
       description:
-        'Zwraca listę archetypów behawioralnych zdefiniowanych w szablonach YAML (np. Conservative Debugger, Creative Prototyper), aktywną domyślną personę wstrzykiwaną automatycznie do sesji Dojo oraz historię wstrzyknięć.',
+        'List the behavioural archetypes defined in the YAML templates (for example Conservative Debugger, Creative Prototyper), the active default persona injected into Dojo sessions automatically, and the injection history.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -3779,7 +3780,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Define or update an Agent Persona behavioral archetype from a YAML template and compile its Dojo system-prompt modifier',
       description:
-        'Parsuje i waliduje szablon YAML archetypu behawioralnego (archetype_name, role_directive, risk_tolerance, verification_policy, core_directives, forbidden_behaviors), kompiluje modyfikator system-promptu SHA-256 i opcjonalnie ustawia go jako domyślny auto-inject dla nowych sesji Dojo.',
+        'Parse and validate a behavioural archetype YAML template (archetype_name, role_directive, risk_tolerance, verification_policy, core_directives, forbidden_behaviors), compile the SHA-256 system-prompt modifier and optionally make it the default auto-inject for new Dojo sessions.',
       inputSchema: z.object({
         yamlTemplate: z.string().min(20).max(20_000),
         slug: z.string().max(120).optional(),
@@ -3803,7 +3804,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'List standardized TypeScript MCP Plugin Scaffolder templates for creating new team MCP servers',
       description:
-        'Zwraca katalog szablonów TypeScript MCP Plugin Scaffolder (stdio-tool-server, streamable-http-microservice, workspace-security-scanner, stateful-sqlite-memory-plugin, external-rest-api-wrapper) z domyślnymi narzędziami i konfiguracją Mostka MCP.',
+        'Return the catalog of TypeScript MCP Plugin Scaffolder templates (stdio-tool-server, streamable-http-microservice, workspace-security-scanner, stateful-sqlite-memory-plugin, external-rest-api-wrapper) with their default tools and MCP Bridge configuration.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -3859,7 +3860,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Compile and export a Dojo session audit report (execution logs, memory graphs, and skill evolution checkpoints) as Markdown and PDF',
       description:
-        'Kompiluje kompletny raport audytowy sesji Dojo obejmujący logi wykonania i ślady protokołu MCP, topologię grafu pamięci (węzły i krawędzie) oraz punkty kontrolne ewolucji skilli do czystego dokumentu Markdown (.md) oraz binarnego dokumentu PDF 1.4 (.pdf z pieczęcią SHA-256).',
+        'Compile a complete Dojo session audit report - execution logs and MCP protocol traces, memory graph topology (nodes and edges) and skill evolution checkpoints - into a clean Markdown document (.md) and a binary PDF 1.4 document (.pdf with a SHA-256 stamp).',
       inputSchema: z.object({
         runId: z.string().max(120).optional(),
         sessionId: z.string().max(120).optional(),
@@ -3928,7 +3929,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Get MCP Fleet Overview aggregating active server connections, tool call success rates, and average latency per tool across all registered MCP servers',
       description:
-        'Agreguje stan całej floty serwerów MCP (główny serwer Stdio, brama Streamable HTTP /mcp oraz wszystkie podłączone serwery Mostka MCP), aktywne połączenia sesji agentów, wskaźniki skuteczności wywołań (Success Rate %) oraz średnie i p95 opóźnienia (latency ms) dla każdego narzędzia.',
+        'Aggregate the state of the whole MCP server fleet (the main Stdio server, the Streamable HTTP /mcp gateway and every connected MCP Bridge server), active agent session connections, per-tool success rates (Success Rate %) and mean and p95 latency (latency ms).',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -3952,7 +3953,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Execute a live connectivity and latency health probe across all registered MCP servers in the fleet',
       description:
-        'Wykonuje aktywne sondowanie diagnostyczne (Health & Latency RTT Probe) wszystkich zarejestrowanych serwerów MCP we flocie, zapisuje ślady pomiarowe i aktualizuje telemetrię MCP Fleet Overview.',
+        'Run an active health and latency RTT probe against every MCP server registered in the fleet, store the measurement traces and refresh MCP Fleet Overview telemetry.',
       inputSchema: z.object({
         targetServerId: z.string().max(120).optional(),
       }),
@@ -3981,7 +3982,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Execute a real-time heartbeat latency poll across all registered MCP servers and evaluate disconnect alerts',
       description:
-        'Wykonuje odpytanie pulsu (Heartbeat RTT Poll) dla każdego serwera MCP we flocie, zapisuje próbki opóźnień (lastRttMs, min/avg/max, jitterMs, uptimePct) i automatycznie wyzwala alerty rozłączenia (server_disconnected), gdy którykolwiek serwer MCP jest niedostępny.',
+        'Poll a heartbeat RTT for every MCP server in the fleet, store latency samples (lastRttMs, min/avg/max, jitterMs, uptimePct) and raise disconnect alerts (server_disconnected) automatically when any MCP server is unreachable.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -4012,7 +4013,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'List, simulate, acknowledge, or resolve MCP server disconnect and heartbeat latency alerts',
       description:
-        'Zarządza alertami rozłączenia serwerów MCP (McpFleetDisconnectAlert): pozwala odczytać aktywne alerty, potwierdzić alert (acknowledge), wymusić reconnect i zamknąć alert (reconnect_and_resolve) albo przetestować wykrywanie utraty połączenia (simulate_disconnect / simulate_reconnect).',
+        'Manage MCP server disconnect alerts (McpFleetDisconnectAlert): read active alerts, acknowledge one, force a reconnect and resolve it (reconnect_and_resolve), or test disconnect detection (simulate_disconnect / simulate_reconnect).',
       inputSchema: z.object({
         operation: z
           .enum([
@@ -4104,7 +4105,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Inspect or step-by-step advance the real-time Workflow & Dojo Agent Routing Flowchart',
       description:
-        'Zwraca lub przesuwa poklatkowo interaktywny graf przepływu (Step-by-Step Agent Routing Flowchart) dla wybranego workflow i uruchomienia Dojo, podświetlający aktywne ścieżki routingu agentów, wywołania narzędzi MCP, wyszukiwania RAG i bramki weryfikacji.',
+        'Return or step through the interactive routing flowchart (Step-by-Step Agent Routing Flowchart) for a chosen workflow and Dojo run, highlighting the active agent routing paths, MCP tool calls, RAG searches and verification gates.',
       inputSchema: z.object({
         operation: z
           .enum(['inspect', 'start_live_dojo_trace', 'advance_step', 'jump_to_step', 'reset_trace'])
@@ -4160,7 +4161,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Validate and test new MCP tool parameters and skills against live sandbox environments',
       description:
-        'Przeprowadza interaktywną walidację parametrów narzędzi MCP (typy, granice ścieżek, sondy negatywnej izolacji) na żywym środowisku piaskownicy (js-vm, program-args lub guarded-shell), generuje certyfikat SHA-256 i opcjonalnie publikuje zweryfikowany plik SKILL.md w SkillStore.',
+        'Validate MCP tool parameters interactively (types, path boundaries, negative isolation probes) in a live sandbox (js-vm, program-args or guarded-shell), issue a SHA-256 certificate and optionally publish the verified SKILL.md file to SkillStore.',
       inputSchema: z.object({
         operation: z.enum(['overview', 'validate_and_test']).optional(),
         templateId: z.string().max(120).optional(),
@@ -4260,12 +4261,17 @@ export function registerOptimizationJournalTools(
     {
       title: 'Inspect or execute Project Orchestrator Autonomous Swarm Mode negotiation and parallel jobs',
       description:
-        'Dynamicznie negocjuje podział strumieni zadań pomiędzy agentami roju (aukcja kompetencji, automatyczna de-kolizja lease zapisu, kworum Peer Review bez udziału człowieka) i uruchamia równoległe zadania Dojo.',
+        'Negotiate the split of task streams among swarm agents dynamically (capability auction, automatic write-lease de-collision, human-free Peer Review quorum) and start parallel Dojo tasks.',
       inputSchema: z.object({
         operation: z
           .enum(['status', 'run_autonomous_cycle', 'toggle_autonomous_mode', 'renegotiate_distribution'])
           .optional(),
-        projectId: z.string().min(1).max(120),
+        projectId: z
+          .string()
+          .min(1)
+          .max(120)
+          .optional()
+          .describe('Target Orchestrator project; defaults to the active project'),
         enabled: z.boolean().optional(),
         negotiationStrategy: z
           .enum(['capability_auction_bid', 'work_stealing_load_balance', 'critical_path_first'])
@@ -4280,13 +4286,21 @@ export function registerOptimizationJournalTools(
       try {
         if (!deps.coordinationHub) return fail('AgentCoordinationAndEnvHubStore is not initialized.')
         const op = args.operation ?? 'status'
+        // The project id is optional: without one the call uses the active
+        // project, and with none it says so instead of writing into an empty id.
+        const projects = deps.orchestrator ? await deps.orchestrator.listProjects() : []
+        const projectId =
+          args.projectId ?? (projects.find((p) => p.status === 'active') ?? projects[0])?.id ?? undefined
+        if (!projectId) {
+          return failForProjectError(new Error(`${MESSAGE_CODES.noActiveProject}: ${MESSAGES.noActiveProject}`))!
+        }
         const swarm =
           op === 'status'
             ? await deps.coordinationHub.getAutonomousSwarmStatusReport(
                 {
                   orchestrator: deps.orchestrator,
                 },
-                args.projectId,
+                projectId,
               )
             : await deps.coordinationHub.executeAutonomousSwarmCycle(
                 {
@@ -4295,7 +4309,7 @@ export function registerOptimizationJournalTools(
                   traces: deps.traces,
                 },
                 {
-                  projectId: args.projectId,
+                  projectId,
                   action: op,
                   enabled: args.enabled,
                   negotiationStrategy: args.negotiationStrategy,
@@ -4336,7 +4350,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Inspect or trigger real-time message routing paths and node connection animations on an Agent Brainstorming board',
       description:
-        'Zwraca telemetrię strumieniowania pakietów A2A wzdłuż połączeń strzałek na kanwie Agent Brainstorming lub wyzwala kolejny impuls routingu / tworzy nowe połączenie drag-and-drop z natychmiastową animacją przekazywania komunikatu.',
+        'Return A2A packet streaming telemetry along the arrow connections of the Agent Brainstorming canvas, or trigger the next routing pulse / create a new drag-and-drop connection with an immediate message-passing animation.',
       inputSchema: z.object({
         operation: z
           .enum(['telemetry', 'step_next_hop', 'broadcast_full_wave', 'connect_and_route', 'reset_routing'])
@@ -4416,7 +4430,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Aggregate Autonomous Swarm Analytics negotiation success rates and parallel throughput metrics across active tasks',
       description:
-        'Agreguje współczynniki skuteczności negocjacji wieloagentowych, prędkość kworum Peer Review, przepustowość roju (zadania/min, tokeny/s, współczynnik przyspieszenia równoległego) oraz macierz wygranych aukcji agentów we wszystkich aktywnych zadaniach.',
+        'Aggregate multi-agent negotiation success rates, Peer Review quorum speed, swarm throughput (tasks/min, tokens/s, parallel speedup) and the agent auction win matrix across all active tasks.',
       inputSchema: z.object({
         projectId: z.string().max(120).optional(),
       }),
@@ -4453,7 +4467,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Run standardized AI evaluation datasets against registered agents to score accuracy and token efficiency',
       description:
-        'Uruchamia zautomatyzowany zestaw benchmarków (Automated Benchmarking Suite) na standaryzowanych zbiorach ewaluacyjnych AI przeciwko zarejestrowanym agentom w celu oceny dokładności (Accuracy %) i wydajności tokenowej (Token Efficiency %).',
+        'Run the automated benchmark suite (Automated Benchmarking Suite) on standard AI evaluation sets against registered agents to measure accuracy (Accuracy %) and token efficiency (Token Efficiency %).',
       inputSchema: z.object({
         operation: z
           .enum(['overview', 'run_dataset'])
@@ -4520,7 +4534,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Trace raw JSON-RPC 2.0 inputs and outputs for any selected MCP tool in real time',
       description:
-        'Pobiera lub przechwytuje na żywo surowe ramki JSON-RPC 2.0 (żądania tools/call i odpowiedzi) dla wybranego narzędzia MCP we flocie wraz ze skrótem SHA-256 i telemetrią opóźnień.',
+        'Fetch or capture raw JSON-RPC 2.0 frames (tools/call requests and responses) live for one chosen MCP tool in the fleet, with a SHA-256 digest and latency telemetry.',
       inputSchema: z.object({
         operation: z.enum(['inspect', 'capture_probe']).optional().default('inspect'),
         toolName: z.string().min(1).max(120),
@@ -4592,7 +4606,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Real-time analytics breakdown of tool invocation frequency and error rates per MCP server',
       description:
-        'Zwraca analitykę w czasie rzeczywistym rozbijającą częstotliwość wywołań narzędzi (invocations/min, udział we flocie, top narzędzia) oraz wskaźniki błędów (error rate %, błędy protokołu JSON-RPC, timeouty, blokady polityk) w podziale na każdy serwer MCP.',
+        'Return real-time analytics that break down tool call frequency (invocations/min, fleet share, top tools) and error indicators (error rate %, JSON-RPC protocol errors, timeouts, policy blocks) per MCP server.',
       inputSchema: z.object({
         serverId: z.string().max(120).optional(),
       }),
@@ -4630,7 +4644,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Compile raw JSON-RPC 2.0 traces and MCP server health metrics into a downloadable PDF and Markdown audit report',
       description:
-        'Kompiluje surowe ramki śledzenia JSON-RPC 2.0 (tools/call request/response), metryki zdrowia i RTT heartbeat serwerów MCP oraz analitykę częstotliwości wywołań i błędów do podpisanego kryptograficznie (SHA-256) raportu audytowego PDF 1.4 oraz Markdown.',
+        'Compile raw JSON-RPC 2.0 trace frames (tools/call request/response), MCP server health and heartbeat RTT metrics, and call-frequency and error analytics into a cryptographically signed (SHA-256) PDF 1.4 and Markdown audit report.',
       inputSchema: z.object({
         serverId: z.string().max(120).nullable().optional(),
         format: z.enum(['pdf', 'markdown', 'both']).optional().default('both'),
@@ -4683,7 +4697,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Automated Agent Behavior Audit module for static compliance checks on active agent prompts and tool permissions',
       description:
-        'Okresowy moduł statycznego audytu zachowania agentów (Agent Behavior Audit): analizuje aktywne prompty agentów (archetypy person i przebiegi Dojo) pod kątem dyrektyw nieograniczonej autonomii, podatności na pośrednie wstrzyknięcia promptu oraz zahardkodowanych poświadczeń, a także uprawnienia narzędziowe (Lethal Trifecta, nadmiarowe pakiety grup narzędzi, wildcard allow na wysokim ryzyku) i umożliwia automatyczną remediację.',
+        'Periodic static agent behaviour audit (Agent Behavior Audit): read active agent prompts (persona archetypes and Dojo runs) for unlimited-autonomy directives, indirect prompt-injection exposure and hardcoded credentials, plus tool permissions (Lethal Trifecta, redundant tool-group bundles, wildcard allow on high risk), and allow automatic remediation.',
       inputSchema: z.object({
         operation: z.enum(['report', 'scan', 'remediate', 'configure']).default('report'),
         trigger: z.enum(['periodic_daemon', 'manual_scan', 'policy_or_prompt_hook']).optional(),

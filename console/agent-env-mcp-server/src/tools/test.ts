@@ -7,6 +7,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { resolveInside } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { MESSAGES } from '../lib/messages.js'
 import type { OutcomeStatus } from '../store/outcomes.js'
 import { OutcomeStore } from '../store/outcomes.js'
 import {
@@ -200,7 +201,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
             runId: null,
             failures: [],
             failureCount: 0,
-            next: 'Uruchom test_run (np. z runnerem auto), a potem wywołaj test_failures ponownie — lista będzie z ostatniego przebiegu.',
+            next: MESSAGES.testFailuresEmptyNext,
           })
         }
         if (args.runId && args.runId !== stored.runId) {
@@ -248,7 +249,19 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
       try {
         const stored = await readLastRun(runsDir)
         if (!stored) {
-          return fail('No test run has been recorded yet. Call test_run first.')
+          // Nothing has failed yet, so there is nothing to re-run. That is an
+          // empty state: answer like the other list tools and name the next call.
+          return okJson({
+            ok: true,
+            skipped: true,
+            runId: null,
+            previousRunId: null,
+            rerunOf: [],
+            failures: [],
+            failureCount: 0,
+            filterApplied: false,
+            next: MESSAGES.testRerunEmptyNext,
+          })
         }
         if (args.runId && args.runId !== stored.runId) {
           return fail(`The last recorded run is ${stored.runId}, not ${args.runId}.`)

@@ -3,6 +3,65 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.24 - 2026-12-12
+
+### One talk from the tools: English, honest empty states, limits in the schema
+
+The evidence came from a real MCP client on `8d28324`. Each point below was
+checked on current `main` and only what still failed was changed.
+
+- **The catalogue speaks English.** 69 tool names, descriptions and field texts
+  were Polish (`dojo_*`, `agent_*`, `mcp_universal_registry_*`, fleet reports,
+  the synthesized `fs_*`/`db_*`/`git_*`/`sandbox_*` docstrings). They are now
+  English, so no tool name, description or schema text carries a Polish
+  diacritic. The console UI keeps its Polish texts in `console/src`; only what
+  the agent reads changed.
+- **One text layer for the agent.** New `agent-env-mcp-server/src/lib/messages.ts`
+  holds validation titles and hints, the no-active-project pair, and the empty
+  state `next` steps. Helpers read it, so a later language switch has one place
+  to translate.
+- **An empty state is not an error.** `test_rerun_failed` refused with
+  "No test run has been recorded yet"; it now answers `ok: true` with an empty
+  list and one next step, like `goal_resume_brief`, `test_failures` and
+  `orchestrator_claim_paths`. The missing-argument refusals
+  (`reflection_verify`, `reflection_evidence`, `skill_candidate_accept`,
+  `mcp_bridge_toggle`, `orchestrator_autonomous_swarm`) now say which field is
+  required and what to pass: `Invalid arguments for tool "x": ...` plus
+  `Fix these fields: ... Required and missing: ...`.
+- **No empty id in a message.** `orchestrator_publish_contract` and
+  `orchestrator_handoff` passed `args.projectId ?? ''` into the store and got
+  back `project ""`. The store now resolves the active project, and with no
+  project it answers `NO_ACTIVE_PROJECT` with a hint. A given but unknown id
+  answers `PROJECT_NOT_FOUND` with the ids hint. `orchestrator_autonomous_swarm`
+  makes `projectId` optional with the same rule. A test creates a project and
+  proves the fallback writes into it.
+- **Every limit is in the schema.** Zod already emitted `minLength`,
+  `minItems`, `minimum`; the field text never said so (`artifactId` >= 6,
+  `targetInstructions` >= 10, `yamlTemplate` >= 20, `sequence` >= 2, `prompt` >= 6).
+  The schema the client receives is now built through the same zod object with
+  each limit appended as a sentence ("Minimum length: 6."). The sweep in suite
+  76h reads all 338 tools and finds zero gaps.
+- **A partial result has one shape.** `reflection_grounded_save` answered
+  `ok: false` together with `stored: true` for a rejected lesson. It now answers
+  `{ ok: true, accepted: false, stored: true, status: "rejected", reasons: [...] }`
+  and the tool description says so. `stored: false` (a write error) stays an
+  error.
+- **Metrics and product text in English.** `product_metrics` labels
+  ("TTFS - time to first success"), its SLO sentences and the missing-signal
+  notes are English.
+- **Suita 76h.** 13 tool probes plus a 338-tool schema sweep. Red before the fix
+  ("test_rerun_failed must not fail on an unused home", "every constraint must be
+  in the schema"), green after.
+
+### Otwarte
+
+- Store prose still has Polish strings: ~1000 distinct messages in 58 files
+  (`store/agent-coordination-hub.ts`, `store/dojo-*`, `store/cost-attribution-vault.ts`,
+  and the other report builders), 5428 diacritics in total. They reach tool
+  responses for flows that need real data (Dojo reports, swarm reports). The
+  catalogue, the validation layer and the reported tools are clean; the store
+  reports need a separate pass with the same message layer.
+
 ## 0.1.23 - 2026-12-12
 
 ### Świeży home nie ma historii bootstrapu

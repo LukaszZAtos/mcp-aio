@@ -1,4 +1,5 @@
 import { demoMode, stripSeedEntries } from './demo.js'
+import { MESSAGES } from './messages.js'
 import { redactMessage, redactText } from './redact.js'
 
 export interface ToolTextResult {
@@ -67,6 +68,23 @@ export function fail(message: string, hint?: string, extraSecrets: string[] = []
     return errorResult(match[1]!, safeMessage, safeHint)
   }
   return errorResult('TOOL_ERROR', safeMessage, safeHint)
+}
+
+/**
+ * A missing project is not a generic tool error: it has its own code and says
+ * what to do. Tools wrap their catch block with this helper so the hint is the
+ * same everywhere.
+ */
+export function failForProjectError(error: unknown): ToolTextResult | null {
+  const message = describeError(error)
+  if (message.includes('NO_ACTIVE_PROJECT')) {
+    return failCode('NO_ACTIVE_PROJECT', MESSAGES.noActiveProject, MESSAGES.noActiveProjectHint)
+  }
+  if (message.includes('PROJECT_NOT_FOUND')) {
+    const cleaned = message.replace(/^[A-Z_]+:\s*/, '')
+    return failCode('PROJECT_NOT_FOUND', cleaned, MESSAGES.projectNotFoundHint)
+  }
+  return null
 }
 
 /** A refusal with a code the caller can branch on. */

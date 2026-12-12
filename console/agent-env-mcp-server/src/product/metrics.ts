@@ -121,11 +121,11 @@ export interface ProductReport {
 }
 
 const METRIC_LABELS: Record<ProductMetricId, string> = {
-  ttfs: 'TTFS — czas do pierwszego sukcesu',
-  autonomy: 'Autonomy rate — sukces bez zgody w środku',
-  costPerTask: 'Koszt na zadanie',
-  approvalTime: 'Czas zatwierdzenia',
-  learningQuality: 'Jakość uczenia',
+  ttfs: 'TTFS - time to first success',
+  autonomy: 'Autonomy rate - success without an approval in the middle',
+  costPerTask: 'Cost per task',
+  approvalTime: 'Approval time',
+  learningQuality: 'Learning quality',
 }
 
 const ALERT_ID: Record<ProductMetricId, string> = {
@@ -303,7 +303,7 @@ export function computeWindow(records: CollectedRecords, days: ProductWindowDays
       Math.max(0, elapsedMinutes(firstRecordAt, firstSuccess.at)),
       1,
       { outcomes: records.outcomes.length, traces: records.traces.length },
-      'Liczba minut od pierwszego zapisu w home do pierwszego zadania z outcome: success. Nie zależy od okna.',
+      'Minutes from the first write in the home to the first task with outcome: success. Independent of the window.',
     )
   } else {
     push('ttfs', null, 0, { outcomes: records.outcomes.length }, firstSuccess ? 'Brak pierwszego zapisu.' : 'Brak zadania z outcome: success.')
@@ -325,7 +325,7 @@ export function computeWindow(records: CollectedRecords, days: ProductWindowDays
       unlinked: successes.length - linked.length,
       approvalSessions: approvalSessions.size,
     },
-    'Sukcesy, których sesja nie ma żadnego żądania zgody; sukcesy bez sessionId są liczone osobno jako unlinked.',
+    'Successes whose session has no approval request; successes without a sessionId are counted separately as unlinked.',
   )
 
   // Cost per task: median of the summed receipt cost of successful tasks. The
@@ -356,7 +356,7 @@ export function computeWindow(records: CollectedRecords, days: ProductWindowDays
     },
     savingPct === null
       ? 'Brak zadania z sukcesem i paragonem; cel −20% wymaga linii bazowej.'
-      : `Mediana wobec ceny bazowej z paragonu: oszczędność ${(savingPct * 100).toFixed(1)}%. Cel −20% z planu wymaga benchmarku 0.6 na tym samym zestawie zadań, więc alertu nie ma.`,
+      : `Median against the receipt baseline price: ${(savingPct * 100).toFixed(1)}% saved. The -20% plan target needs a 0.6 benchmark on the same task set, so no alert is raised.`,
   )
 
   // Approval time: median from a request to its decision.
@@ -371,7 +371,7 @@ export function computeWindow(records: CollectedRecords, days: ProductWindowDays
       decided: decided.length,
       pending: approvals.filter((record) => record.status === 'pending').length,
     },
-    'Mediana od żądania zgody do decyzji; nierozstrzygnięte prośby nie wchodzą do mediany.',
+    'Median from approval request to decision; unresolved requests stay out of the median.',
   )
 
   // Learning quality: the share of rejected reflections (reported, no target)
@@ -391,7 +391,7 @@ export function computeWindow(records: CollectedRecords, days: ProductWindowDays
       reflectionsRejected: records.reflections.rejected,
       rejectedShare: reflectionTotal > 0 ? round(records.reflections.rejected / reflectionTotal) ?? 0 : 0,
     },
-    'Wartość to odsetek przyjętych promocji z dowodem (runIds). Odsetek odrzuconych refleksji jest w sources.rejectedShare i nie ma progu.',
+    'The value is the share of accepted promotions that carry evidence (runIds). The share of rejected reflections is in sources.rejectedShare and has no threshold.',
   )
 
   return { days, since, until, metrics, alerts }
@@ -424,8 +424,8 @@ export function computeReport(records: CollectedRecords, now = new Date()): Prod
     windowIndependent: ['ttfs'],
     deferred: [
       { id: 'escapeRate', needs: 'benchmark 3.9 (obserwacja poza MCP)' },
-      { id: 'retention', needs: 'home_id w śladach' },
-      { id: 'rollbackRate', needs: 'A6 (historia deployów)' },
+      { id: 'retention', needs: 'home_id in traces' },
+      { id: 'rollbackRate', needs: 'A6 (deploy history)' },
     ],
   }
 }

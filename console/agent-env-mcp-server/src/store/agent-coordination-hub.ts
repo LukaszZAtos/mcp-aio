@@ -5179,7 +5179,7 @@ export class AgentCoordinationAndEnvHubStore {
 
       const rootEntry = state.universalRegistry.find((e) => e.slug.toLowerCase() === cleanSlug)
       if (!rootEntry) {
-        throw new Error(`Nie znaleziono skilla/narzędzia "${input.slug}" w MCP Universal Registry.`)
+        throw new Error(`REGISTRY_ENTRY_NOT_FOUND: No skill or tool "${input.slug}" in the MCP Universal Registry. Call mcp_universal_registry_query to search the catalogue.`)
       }
 
       const slugsToMount =

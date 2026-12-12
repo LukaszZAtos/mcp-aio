@@ -12394,8 +12394,14 @@ async function runGroundedReflectionSuite(tempRoot: string): Promise<void> {
         rationale: 'This is the shape of a hallucinated lesson: a confident sentence with no record behind it.',
         evidence: [{ kind: 'outcome', runId: 'trun_never_happened' }],
       })
-      assert.equal(rejected.isError, true)
+      // A rejected lesson is still stored on purpose: the call succeeded, the
+      // lesson was not accepted. That is one shape, not ok: false with stored: true.
+      assert.equal(rejected.isError, false)
+      assert.equal(rejected.json.ok, true)
+      assert.equal(rejected.json.accepted, false)
+      assert.equal(rejected.json.stored, true)
       assert.equal(rejected.json.status, 'rejected')
+      assert.ok(Array.isArray(rejected.json.reasons) && rejected.json.reasons.length > 0)
       const rejectedRecord = rejected.json.record as { id: string; reasons: string[] }
       rejectedId = rejectedRecord.id
       assert.ok(rejectedRecord.reasons.some((reason) => reason.startsWith('evidence_not_found')))
@@ -18509,7 +18515,7 @@ async function runBlockerSuite(tempRoot: string): Promise<void> {
       assert.equal(invalid.isError, true)
       assert.equal(invalid.json.code, 'INVALID_ARGUMENTS')
       assert.match(String(invalid.json.message), /key/)
-      assert.match(String(invalid.json.hint), /Popraw pola: key/)
+      assert.match(String(invalid.json.hint), /Fix these fields: key/)
     } finally {
       await srv.close()
     }
@@ -18590,7 +18596,7 @@ async function runBlockerSuite(tempRoot: string): Promise<void> {
       const invalidCard = parseToolError(invalid.text)
       assert.ok(invalidCard)
       assert.equal(invalidCard.code, 'INVALID_ARGUMENTS')
-      assert.match(String(invalidCard.hint), /Popraw pola: key/)
+      assert.match(String(invalidCard.hint), /Fix these fields: key/)
       assert.doesNotMatch(String(invalidCard.message), /Input validation error/)
 
       assert.equal(parseToolError('{"ok":true,"total":0}'), null)
@@ -18659,6 +18665,165 @@ async function runBlockerSuite(tempRoot: string): Promise<void> {
     } finally {
       if (previousDemoFlag === undefined) delete process.env.AGENT_ENV_DEMO
       else process.env.AGENT_ENV_DEMO = previousDemoFlag
+    }
+  }
+  // 76h. One contract for the agent: messages in English, an empty state is not
+  // an error, a missing project never prints an empty id, every limit is in the
+  // schema, and a partial result has one clear shape.
+  {
+    const pl = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/
+    const contractStores = await createUnifiedStores({ ...testConfig(join(tempRoot, 'b76h-contract')) })
+    const { server: contractServer } = buildMcpServerInstance(contractStores, {
+      sessionId: 'b76h-suite',
+      agent: 'b76h-tester',
+      enforcePolicyGates: false,
+      irreversibleGuard: true,
+    })
+    const [contractClientTransport, contractServerTransport] = InMemoryTransport.createLinkedPair()
+    await contractServer.connect(contractServerTransport)
+    const contractClient = new Client({ name: 'b76h-client', version: '0.1.24' })
+    await contractClient.connect(contractClientTransport)
+    const srv = {
+      call: async (tool: string, args: Record<string, unknown>) => {
+        const result = await contractClient.callTool({ name: tool, arguments: args })
+        const text = Array.isArray(result.content)
+          ? result.content
+              .map((item) => (typeof item === 'object' && item && 'text' in item ? String(item.text) : ''))
+              .join('\n')
+          : ''
+        let json: Record<string, any> = {}
+        try {
+          json = JSON.parse(text) as Record<string, any>
+        } catch {
+          json = {}
+        }
+        return { isError: Boolean(result.isError), text, json }
+      },
+      listTools: async () =>
+        (await contractClient.listTools()).tools as Array<{
+          name: string
+          description?: string
+          inputSchema?: Record<string, unknown>
+        }>,
+      close: async () => {
+        await contractClient.close().catch(() => undefined)
+        await contractServer.close().catch(() => undefined)
+      },
+    }
+    try {
+      // (1) Empty states answer ok: true with one next step, in English.
+      for (const tool of ['goal_resume_brief', 'test_failures', 'test_rerun_failed', 'orchestrator_claim_paths']) {
+        const r = await srv.call(tool, {})
+        assert.equal(r.isError, false, `${tool} must not fail on an unused home: ${r.text}`)
+        assert.equal(r.json.ok, true, `${tool} must answer ok: true`)
+        assert.ok(typeof r.json.next === 'string' && r.json.next.length > 20, `${tool} must name the next call`)
+        assert.doesNotMatch(r.text, pl, `${tool} must speak English`)
+      }
+
+      // (2) A missing required argument is an error that names the field.
+      for (const [tool, field] of [
+        ['reflection_verify', 'reflectionId'],
+        ['reflection_evidence', 'reflectionId'],
+        ['skill_candidate_accept', 'candidateId'],
+        ['mcp_bridge_toggle', 'serverId'],
+        ['skill_matrix_auto_assign_training', 'agentId'],
+      ]) {
+        const r = await srv.call(tool, {})
+        assert.equal(r.isError, true, `${tool} must refuse without ${field}`)
+        assert.equal(r.json.code, 'INVALID_ARGUMENTS')
+        assert.match(String(r.json.message), new RegExp(field), `${tool} must name ${field}`)
+        assert.match(String(r.json.hint), new RegExp(field), `${tool} must point at ${field}`)
+        assert.doesNotMatch(r.text, pl)
+      }
+
+      // (3) A tool that takes an optional projectId never prints an empty id.
+      for (const [tool, args] of [
+        ['orchestrator_publish_contract', { name: 'Orders API', summary: 'GET /api/orders returns 200' }],
+        ['orchestrator_handoff', { content: 'the parser is finished' }],
+      ] as Array<[string, Record<string, unknown>]>) {
+        const r = await srv.call(tool, args)
+        assert.equal(r.isError, true, `${tool} has nowhere to write on an empty home`)
+        assert.equal(r.json.code, 'NO_ACTIVE_PROJECT')
+        assert.match(String(r.json.message), /No Orchestrator project is active/)
+        assert.match(String(r.json.hint), /project/i)
+        assert.doesNotMatch(r.text, /""/, `${tool} must not quote an empty id`)
+        assert.doesNotMatch(r.text, /\s"\s/, `${tool} must not carry an empty id`)
+      }
+
+      // ... and with one project it uses the active project instead of "".
+      const created = await contractStores.orchestrator.createProject({
+        name: 'Contract closeout',
+        goal: 'Prove the optional projectId falls back to the active project',
+        createdBy: 'b76h-tester',
+      })
+      const withProject = await srv.call('orchestrator_publish_contract', {
+        name: 'Orders API',
+        summary: 'GET /api/orders returns 200',
+      })
+      assert.equal(withProject.isError, false, withProject.text)
+      assert.equal(withProject.json.contract.name, 'Orders API')
+      const projectRow = await contractStores.orchestrator.listProjects()
+      assert.ok(projectRow.some((p: { id: string }) => p.id === created.id))
+      const handoff = await srv.call('orchestrator_handoff', { content: 'the parser is finished' })
+      assert.equal(handoff.isError, false, handoff.text)
+      assert.equal(handoff.json.projectId, created.id)
+      assert.doesNotMatch(handoff.text, pl)
+
+      // (4) Every limit the validator enforces is readable in the schema, and the
+      // field description says it in words. Runs over every exposed tool.
+      const exposed = await srv.listTools()
+      const missing: string[] = []
+      const walkSchema = (node: any, tool: string, path: string) => {
+        if (!node || typeof node !== 'object') return
+        const keys: Array<[string, string]> = [
+          ['minLength', 'Minimum length'],
+          ['maxLength', 'Maximum length'],
+          ['minItems', 'Minimum items'],
+          ['maxItems', 'Maximum items'],
+          ['minimum', 'Minimum value'],
+          ['maximum', 'Maximum value'],
+        ]
+        for (const [key, sentence] of keys) {
+          if (typeof node[key] === 'number') {
+            const text = typeof node.description === 'string' ? node.description : ''
+            if (!text.includes(`${sentence}: ${node[key]}.`)) missing.push(`${tool}${path}.${key}`)
+          }
+        }
+        if (node.properties) {
+          for (const [k, v] of Object.entries(node.properties)) walkSchema(v, tool, `${path}.${k}`)
+        }
+        if (node.items) walkSchema(node.items, tool, `${path}[]`)
+      }
+      for (const tool of exposed) walkSchema(tool.inputSchema, tool.name, '')
+      assert.deepEqual(missing, [], `every constraint must be in the schema and its description: ${missing.slice(0, 5).join(', ')}`)
+      assert.ok(exposed.length >= 300, 'the sweep must see the whole catalogue')
+
+      // (5) A rejected reflection is a stored result, not a failure.
+      const rejected = await srv.call('reflection_grounded_save', { claim: 'short', rationale: 'short' })
+      assert.equal(rejected.isError, false, rejected.text)
+      assert.equal(rejected.json.ok, true)
+      assert.equal(rejected.json.accepted, false)
+      assert.equal(rejected.json.stored, true)
+      assert.ok(Array.isArray(rejected.json.reasons) && rejected.json.reasons.length > 0)
+      assert.doesNotMatch(rejected.text, pl)
+
+      // The language rule for the agent-facing text layer and the catalogue.
+      const messageLayer = await readFile(
+        join(process.cwd(), 'agent-env-mcp-server', 'src', 'lib', 'messages.ts'),
+        'utf8',
+      )
+      assert.doesNotMatch(messageLayer, pl, 'the shared message layer is English only')
+      const cataloguePolish = exposed.filter(
+        (t: { name: string; description?: string; inputSchema?: Record<string, unknown> }) =>
+          pl.test(t.name) || pl.test(t.description ?? '') || pl.test(JSON.stringify(t.inputSchema ?? {})),
+      )
+      assert.deepEqual(
+        cataloguePolish.map((t: { name: string }) => t.name),
+        [],
+        'no tool name, description or field text is Polish',
+      )
+    } finally {
+      await srv.close()
     }
   }
 }

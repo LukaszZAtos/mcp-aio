@@ -2,7 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { AgentContext } from '../lib/context.js'
-import { describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, failForProjectError, okJson } from '../lib/result.js'
+import { MESSAGES } from '../lib/messages.js'
 import type { GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
 import {
@@ -75,14 +76,14 @@ export function registerOrchestratorTools(
           // is an empty state, not a failure: answer with an empty list and the
           // one step that fixes it.
           const message = describeError(error)
-          if (/Brak aktywnego projektu/i.test(message)) {
+          if (/NO_ACTIVE_PROJECT/.test(message)) {
             return okJson({
               ok: true,
               granted: [],
               released: [],
               conflicts: [],
               overlapsDetected: 0,
-              next: 'Utwórz albo wybierz projekt Orkiestratora (orchestrator_project_create), potem podaj claimPaths, żeby zarezerwować ścieżki zapisu.',
+              next: MESSAGES.orchestratorClaimEmptyNext,
             })
           }
           throw error
@@ -97,7 +98,7 @@ export function registerOrchestratorTools(
           overlapsDetected: res.project.overlaps.length,
           ...(idle
             ? {
-                next: 'Nic nie zarezerwowano: podaj claimPaths (np. ["src/views/NewView.tsx"]), żeby zablokować ścieżki dla innych agentów, albo releasePaths, żeby je zwolnić.',
+                next: MESSAGES.orchestratorClaimIdleNext,
               }
             : {}),
         })
@@ -132,7 +133,7 @@ export function registerOrchestratorTools(
           .trim()
           .toLowerCase()
           .replace(/[^a-z0-9_-]+/g, '-')}`
-        const res = await orchestrator.publishContract(args.projectId ?? '', {
+        const res = await orchestrator.publishContract(args.projectId, {
           name: args.name,
           kind: args.kind as SharedContractKind,
           ownerAgentId: context.agent,
@@ -159,7 +160,7 @@ export function registerOrchestratorTools(
         })
         return okJson({ contract: res.contract, memoryKey: memKey })
       } catch (error) {
-        return fail(describeError(error))
+        return failForProjectError(error) ?? fail(describeError(error))
       }
     },
   )
@@ -184,7 +185,7 @@ export function registerOrchestratorTools(
     },
     async (args) => {
       try {
-        const res = await orchestrator.postMessage(args.projectId ?? '', {
+        const res = await orchestrator.postMessage(args.projectId, {
           fromAgent: context.agent,
           toAgent: args.toAgent,
           kind: args.kind,
@@ -193,7 +194,7 @@ export function registerOrchestratorTools(
         })
         return okJson({ message: res.message, projectId: res.project.id })
       } catch (error) {
-        return fail(describeError(error))
+        return failForProjectError(error) ?? fail(describeError(error))
       }
     },
   )
@@ -235,7 +236,7 @@ export function registerOrchestratorTools(
           })),
         })
       } catch (error) {
-        return fail(describeError(error))
+        return failForProjectError(error) ?? fail(describeError(error))
       }
     },
   )

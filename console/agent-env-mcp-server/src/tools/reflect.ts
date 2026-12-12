@@ -33,7 +33,7 @@ export function registerGroundedReflectionTools(
     {
       title: 'Save a reflection only if a real record backs it',
       description:
-        'Verify a lesson against the stores and store it. Every evidence reference is resolved for real: an `outcome` reference by ledger id or test run id, a `trace` reference by trace id. A reference that does not exist, a claim shorter than 10 characters, a rationale shorter than 20, or an `expectOutcome` that the record does not carry makes the reflection rejected: it is stored with its reasons, and this call returns an error naming them. Nothing is accepted on its shape alone.',
+        'Verify a lesson against the stores and store it. Every evidence reference is resolved for real: an `outcome` reference by ledger id or test run id, a `trace` reference by trace id. A reference that does not exist, a claim shorter than 10 characters, a rationale shorter than 20, or an `expectOutcome` that the record does not carry makes the reflection rejected. A rejected reflection is still written, on purpose, and answers `{ ok: true, accepted: false, stored: true, reasons: [...] }`: `ok` means the call stored it, `accepted` means the evidence held up. `stored` is false only when the file could not be written, and that case is an error. Nothing is accepted on its shape alone.',
       inputSchema: z.object({
         kind: z.enum(['lesson', 'failure', 'improvement']).default('lesson'),
         claim: z.string().min(1).max(2000).describe('What was learned, in one or two sentences'),
@@ -58,10 +58,16 @@ export function registerGroundedReflectionTools(
           ...(args.sessionId ? { sessionId: args.sessionId } : {}),
           ...(args.agent ? { agent: args.agent } : {}),
         })
+        const rejected = result.record.status === 'rejected'
+        // One clear shape for a partial result: the write happened, the lesson
+        // was refused. `ok` means "the call did what it promises", `accepted`
+        // says whether the evidence held up.
         const payload = {
-          ok: result.record.status === 'grounded',
-          status: result.record.status,
+          ok: result.stored,
+          accepted: result.stored && !rejected,
           stored: result.stored,
+          status: result.record.status,
+          reasons: rejected ? result.record.reasons : [],
           file: store.filePath,
           record: result.record,
           ...(result.error ? { storeError: result.error } : {}),
@@ -69,8 +75,10 @@ export function registerGroundedReflectionTools(
         if (!result.stored) {
           return { ...okJson(payload), isError: true }
         }
-        if (result.record.status === 'rejected') {
-          return { ...okJson(payload), isError: true }
+        if (rejected) {
+          // Stored on purpose: a wrong lesson stays visible with its reasons, so
+          // the caller reads a result, not a failure.
+          return okJson(payload)
         }
         // A grounded lesson links to what proves it, so the graph can answer
         // "which lessons rest on this run". A graph failure never undoes the save.
