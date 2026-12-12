@@ -474,7 +474,7 @@ jobs:
           fi
           title="$(curl -fsS http://127.0.0.1:8788/ | grep -o '<title>[^<]*</title>')"
           echo "GET / -> $title"
-          if ! printf '%s' "$title" | grep -q 'AGENT-ENV / MCP server terminal'; then
+          if ! printf '%s' "$title" | grep -q 'MCP-AIO: the most complete working environment for an MCP agent'; then
             echo "::error::The served page did not carry the agent-env-mcp-server title."
             exit 1
           fi

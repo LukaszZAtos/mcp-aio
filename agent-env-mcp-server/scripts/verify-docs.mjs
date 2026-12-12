@@ -624,8 +624,15 @@ for (const file of markdown) {
   checkClaims(file, tools.length, groups.length)
 }
 const documented = checkToolReference(tools)
-const consoleDocs = checkConsoleDocs(consoleRegistry(), consoleSuiteCount())
-const meta = checkMetaDescription(tools.length, groups.length)
+const consoleCatalogue = consoleRegistry()
+const consoleDocs = checkConsoleDocs(consoleCatalogue, consoleSuiteCount())
+// The root page is the product page for the console (the 338-tool catalogue),
+// not the packaged 88-tool server page it replaced, so its meta description is
+// held to the console registry it actually advertises.
+const meta = checkMetaDescription(
+  consoleCatalogue ? consoleCatalogue.tools.length : tools.length,
+  consoleCatalogue ? consoleCatalogue.groups.length : groups.length,
+)
 const checks = checkCheckCounts(markdown)
 // Judging one of these means asking origin, so the remote is only asked when
 // there is a link to judge: a run whose docs name no release stays offline, and
