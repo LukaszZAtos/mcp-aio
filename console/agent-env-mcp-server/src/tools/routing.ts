@@ -180,6 +180,24 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
           },
           { goldenRuns: golden.total, receipts: storedReceipts.length },
         )
+        // C8: a task below the token threshold is not worth a routing decision,
+        // so the baseline model is used and the answer says why.
+        const tokens = args.tokensIn + args.tokensOut
+        const routingDisabled = tokens < config.minRoutingTokens
+        if (routingDisabled) {
+          decision.model = catalog.baselineModel || decision.model
+          decision.tier = catalog.models[decision.model]?.tier ?? null
+          decision.fallback = true
+          decision.reason = `routing_disabled: short_task — ${tokens} tokens is below the ${config.minRoutingTokens} token threshold, so the baseline model ${decision.model} is used and the routing overhead is skipped`
+          for (const alternative of decision.alternatives) {
+            alternative.chosen = alternative.model === decision.model
+            alternative.note =
+              alternative.model === decision.model
+                ? `chosen: ${decision.reason}`
+                : alternative.note
+          }
+        }
+
         const saved = await routes.append({
           taskClass: args.taskClass,
           model: decision.model,
@@ -200,6 +218,7 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
           at: saved.at,
           ...decision,
           tolerance: QUALITY_TOLERANCE,
+          routing: routingDisabled ? 'disabled' : 'enabled',
           budget: budgetStatuses,
           file: routes.filePath,
         })

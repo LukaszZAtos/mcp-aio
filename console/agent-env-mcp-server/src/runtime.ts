@@ -84,6 +84,7 @@ import { registerTrajectoryTools } from './tools/trajectory.js'
 import { registerEvaluationTools } from './tools/evaluation.js'
 import { registerRoutingTools } from './tools/routing.js'
 import { registerBudgetTools } from './tools/budget.js'
+import { registerOptimizationTools } from './tools/optimization.js'
 import { GoldenRunStore } from './store/golden.js'
 import { registerGoalTools } from './tools/goals.js'
 import { registerOptimizationJournalTools } from './tools/optimization-journal.js'
@@ -826,6 +827,7 @@ export function buildMcpServerInstance(
   registerEvaluationTools(server, { config: stores.config, skills: stores.skills })
   registerRoutingTools(server, { config: stores.config, goldenRuns, outcomes: outcomeStore })
   registerBudgetTools(server, { config: stores.config, outcomes: outcomeStore })
+  registerOptimizationTools(server, { config: stores.config, outcomes: outcomeStore })
   registerSqliteTools(server, stores.sqlite)
   registerBridgeTools(server, stores.bridge)
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined

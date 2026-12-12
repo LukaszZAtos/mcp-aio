@@ -3,6 +3,37 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.10 - 2026-12-11
+
+### Dodane
+
+- Grupa `optimization_advice` z narzędziami `optimization_advice`
+  i `optimization_advice_history`.
+- `optimization_advice` odpowiada `optimize` albo `do_not_optimize` z kodem
+  i liczbą: `short_task` (mniej tokenów niż próg routingu, domyślnie 1000),
+  `overhead_above_limit` (decyzja routingu to 3% lub więcej kosztu zadania),
+  `high_variance` (koszt klasy waha się ponad 100% wokół średniej), `no_data`,
+  `budget_exhausted`, `no_saving`; `worth_it` i `budget_degrade` mówią „tak”.
+  Odpowiedź ma koszt zadania, koszt najtańszego modelu, oczekiwaną
+  oszczędność, udział narzutu, wariancję i pozostały budżet.
+- Decyzja o pominięciu trafia do dziennika C1 jako osobny rodzaj wpisu:
+  `source: "optimization"`, `kind: "optimization_skip"`, `outcome: "success"`,
+  `evidence.workPerformed: false`, `evidence.skippedOptimization: true` —
+  „nie opłacało się” nie wygląda jak „nie udało się”. Wybór optymalizacji ma
+  `kind: "optimization_choice"`.
+- Decyzje leżą w `$AGENT_ENV_HOME/optimization/advice.jsonl`
+  (`AGENT_ENV_ADVICE_FILE`); ucięty wiersz trafia do `skippedLines`.
+- Router stosuje ten sam próg tokenów: `model_route` poniżej progu zwraca
+  model bazowy z `routing: "disabled"` i powodem
+  `routing_disabled: short_task`, więc wynik zgadza się z rekomendacją.
+  Próg to `AGENT_ENV_MIN_ROUTING_TOKENS` (domyślnie 1000), a koszt narzutu
+  `AGENT_ENV_ROUTING_OVERHEAD_USD` (domyślnie 0.00002 USD na decyzję).
+- Suita 68: jednostkowe (każdy powód `do_not_optimize` z liczbą, `worth_it`,
+  budżet `stop` i `degrade`, magazyn z uciętym wierszem) i integracyjne na
+  żywej instancji (trzy klasy zadań mówiące „nie optymalizuj” z różnego
+  powodu, wpisy C1 `optimization_skip` z `workPerformed: false`, zgoda routera
+  z rekomendacją, restart z tymi samymi decyzjami i `skippedLines: 1`).
+
 ## 0.1.9 - 2026-12-11
 
 ### Dodane

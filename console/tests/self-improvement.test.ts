@@ -43,6 +43,8 @@ import {
 import { PriceStore, ReceiptStore, RouteStore, type PriceCatalog } from '../agent-env-mcp-server/src/store/routing.js'
 import { BudgetStore, statusOf } from '../agent-env-mcp-server/src/store/budgets.js'
 import { forecastTask, guardCall } from '../agent-env-mcp-server/src/budget/guard.js'
+import { advise, variationPct } from '../agent-env-mcp-server/src/optimization/advice.js'
+import { AdviceStore } from '../agent-env-mcp-server/src/store/advice.js'
 import { CandidateStore } from '../agent-env-mcp-server/src/store/candidates.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 
@@ -92,6 +94,9 @@ function testConfig(homeDir: string): Config {
     receiptsFile: join(homeDir, 'routing', 'receipts.jsonl'),
     budgetsFile: join(homeDir, 'budgets.json'),
     budgetsJournalFile: join(homeDir, 'budgets.jsonl'),
+    adviceFile: join(homeDir, 'optimization', 'advice.jsonl'),
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
     workflowsFile: join(homeDir, 'workflows.json'),
     promptsFile: join(homeDir, 'prompts.json'),
     orchestratorFile: join(homeDir, 'orchestrator.json'),
@@ -11546,8 +11551,9 @@ async function runTests(): Promise<void> {
     await runGoldenEvaluationSuite(tempRoot)
     await runRoutingSuite(tempRoot)
     await runBudgetSuite(tempRoot)
+    await runOptimizationAdviceSuite(tempRoot)
 
-    process.stdout.write('ALL 67 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 68 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -14109,6 +14115,370 @@ async function runBudgetSuite(tempRoot: string): Promise<void> {
       const statusRow = (status.json.envelopes as Array<{ spendUsd: number; state: string }>)[0]!
       assert.ok(Math.abs(statusRow.spendUsd - 0.0012) < 1e-12)
       assert.equal(statusRow.state, 'ok', 'the spend alone is 60%; the degrade comes from the projection')
+    } finally {
+      await second.close()
+    }
+  }
+}
+
+async function runOptimizationAdviceSuite(tempRoot: string): Promise<void> {
+  // 68a. Unit: each reason "do not optimize" is a number, not an opinion.
+  {
+    const base = join(tempRoot, 'advice-unit')
+    const catalog: PriceCatalog = {
+      version: 1,
+      baselineModel: 'big',
+      models: {
+        small: { inputPerMTok: 1, outputPerMTok: 2 },
+        big: { inputPerMTok: 20, outputPerMTok: 40 },
+      },
+      updatedAt: new Date().toISOString(),
+    }
+    const receipt = (overrides: Partial<Record<string, unknown>>) => ({
+      version: 1 as const,
+      id: 'rcp_adv',
+      at: '2026-12-11T00:00:00.000Z',
+      routeId: null,
+      taskClass: 'steady-class',
+      model: 'small',
+      taskId: null,
+      agent: null,
+      tokensIn: 800,
+      tokensOut: 200,
+      price: { inputPerMTok: 1, outputPerMTok: 2 },
+      costUsd: 0.002,
+      baselineModel: 'big',
+      baselinePrice: { inputPerMTok: 20, outputPerMTok: 40 },
+      baselineCostUsd: 0.04,
+      savingPct: 95,
+      durationMs: 10,
+      outcome: 'success' as const,
+      regression: null,
+      ledgerId: 'out_1',
+      ...overrides,
+    })
+    const steady = [receipt({}), receipt({ id: 'rcp_2', costUsd: 0.0021 }), receipt({ id: 'rcp_3', costUsd: 0.0019 })] as never
+
+    const short = advise({
+      taskClass: 'steady-class',
+      tokensIn: 200,
+      tokensOut: 100,
+      receipts: steady,
+      prices: catalog,
+      minRoutingTokens: 1_000,
+      overheadUsd: 0.00002,
+    })
+    assert.equal(short.decision, 'do_not_optimize')
+    assert.equal(short.code, 'short_task')
+    assert.equal(short.numbers.tokens, 300)
+    assert.match(short.reason, /do_not_optimize: short_task/)
+
+    const overhead = advise({
+      taskClass: 'steady-class',
+      tokensIn: 10,
+      tokensOut: 10,
+      receipts: steady,
+      prices: catalog,
+      minRoutingTokens: 0,
+      overheadUsd: 0.00002,
+    })
+    assert.equal(overhead.code, 'overhead_above_limit')
+    assert.ok((overhead.numbers.overheadSharePct ?? 0) >= 3)
+    assert.ok(overhead.numbers.taskCostUsd !== null && overhead.numbers.taskCostUsd > 0)
+
+    assert.equal(variationPct([0.002, 0.0021, 0.0019]) !== null, true)
+    assert.equal(await Promise.resolve(variationPct([0.001])), null)
+    const spiky = [
+      receipt({ costUsd: 0.0006 }),
+      receipt({ id: 'rcp_2', costUsd: 0.0125 }),
+      receipt({ id: 'rcp_3', costUsd: 0.055 }),
+    ] as never
+    const noisy = advise({
+      taskClass: 'steady-class',
+      tokensIn: 1_000,
+      tokensOut: 500,
+      receipts: spiky,
+      prices: catalog,
+      minRoutingTokens: 0,
+      overheadUsd: 0.00002,
+    })
+    assert.equal(noisy.code, 'high_variance')
+    assert.ok((noisy.numbers.variationPct ?? 0) > 100)
+
+    const blind = advise({
+      taskClass: 'never-seen',
+      tokensIn: 1_000,
+      tokensOut: 500,
+      receipts: steady,
+      prices: catalog,
+      minRoutingTokens: 0,
+      overheadUsd: 0.00002,
+    })
+    assert.equal(blind.code, 'no_data')
+
+    const flat = advise({
+      taskClass: 'steady-class',
+      tokensIn: 1_000,
+      tokensOut: 500,
+      receipts: steady,
+      prices: { ...catalog, models: { big: catalog.models['big']! } },
+      minRoutingTokens: 0,
+      overheadUsd: 0.00002,
+    })
+    assert.equal(flat.code, 'no_saving')
+
+    const exhausted = advise({
+      taskClass: 'steady-class',
+      tokensIn: 1_000,
+      tokensOut: 500,
+      receipts: steady,
+      prices: catalog,
+      minRoutingTokens: 0,
+      overheadUsd: 0.00002,
+      budget: { id: 'task:unit', state: 'stop', remainingUsd: 0 },
+    })
+    assert.equal(exhausted.code, 'budget_exhausted')
+
+    const degrade = advise({
+      taskClass: 'steady-class',
+      tokensIn: 1_000,
+      tokensOut: 500,
+      receipts: steady,
+      prices: catalog,
+      minRoutingTokens: 0,
+      overheadUsd: 0.00002,
+      budget: { id: 'task:unit', state: 'degrade', remainingUsd: 0.001 },
+    })
+    assert.equal(degrade.code, 'budget_degrade')
+    assert.equal(degrade.decision, 'optimize')
+
+    const worth = advise({
+      taskClass: 'steady-class',
+      tokensIn: 10_000,
+      tokensOut: 5_000,
+      receipts: steady,
+      prices: catalog,
+      minRoutingTokens: 1_000,
+      overheadUsd: 0.00002,
+    })
+    assert.equal(worth.code, 'worth_it')
+    assert.equal(worth.decision, 'optimize')
+    assert.ok((worth.numbers.expectedSavingPct ?? 0) > 90)
+    assert.ok((worth.numbers.overheadSharePct ?? 100) < 3, 'the overhead must stay below 3% on a large task')
+
+    const store = new AdviceStore(join(base, 'advice.jsonl'))
+    await store.append({ advice: short, durationMs: 3, ledgerId: 'out_x' })
+    await appendFile(store.filePath, '{"version":1,"id":"adv_torn"\n', 'utf8')
+    const listed = await store.list({})
+    assert.equal(listed.total, 1)
+    assert.equal(listed.skippedLines, 1)
+    assert.equal((await store.list({ decision: 'do_not_optimize' })).total, 1)
+    assert.equal((await store.list({ decision: 'optimize' })).total, 0)
+  }
+
+  // 68b. Integration: three task classes each get a "do not optimize" with its
+  // own number, the router agrees by keeping the baseline, and a second process
+  // reads the same decisions and tolerates a torn line.
+  {
+    const home = join(tempRoot, 'advice-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const invoke = async (
+      baseTest: string,
+      headers: Record<string, string>,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; json: Record<string, unknown> }> => {
+      const res = await fetch(`${baseTest}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tool, args }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      const parsed = (() => {
+        try {
+          return JSON.parse(body.output) as Record<string, unknown>
+        } catch {
+          return { error: body.output } as Record<string, unknown>
+        }
+      })()
+      return { isError: body.isError, json: parsed }
+    }
+
+    const first = await start()
+    try {
+      const claimRes = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'advice-pass-1' }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      // Real receipts: a steady class and a class whose cost swings.
+      for (let index = 0; index < 3; index += 1) {
+        const receipt = await invoke(first.base, headers, 'route_receipt', {
+          taskClass: 'batch-fix',
+          model: 'tier-economy',
+          tokensIn: 1_000,
+          tokensOut: 500,
+          outcome: 'success',
+        })
+        assert.equal(receipt.isError, false, JSON.stringify(receipt.json))
+      }
+      for (const [model, tokensIn, tokensOut] of [
+        ['tier-economy', 1_000, 500],
+        ['tier-premium', 1_000, 500],
+        ['tier-premium', 5_000, 2_000],
+      ] as const) {
+        const receipt = await invoke(first.base, headers, 'route_receipt', {
+          taskClass: 'spiky-job',
+          model,
+          tokensIn,
+          tokensOut,
+          outcome: 'success',
+        })
+        assert.equal(receipt.isError, false, JSON.stringify(receipt.json))
+      }
+
+      // 1. Too short to be worth a decision.
+      const short = await invoke(first.base, headers, 'optimization_advice', {
+        taskClass: 'batch-fix',
+        tokensIn: 200,
+        tokensOut: 100,
+      })
+      assert.equal(short.isError, false, JSON.stringify(short.json))
+      assert.equal(short.json.decision, 'do_not_optimize')
+      assert.equal(short.json.code, 'short_task')
+      assert.equal((short.json.numbers as { tokens: number }).tokens, 300)
+      assert.match(String(short.json.reason), /short_task/)
+
+      // 2. The routing overhead would swallow the task.
+      const overhead = await invoke(first.base, headers, 'optimization_advice', {
+        taskClass: 'batch-fix',
+        tokensIn: 10,
+        tokensOut: 10,
+        minRoutingTokens: 0,
+      })
+      assert.equal(overhead.json.code, 'overhead_above_limit')
+      assert.ok(((overhead.json.numbers as { overheadSharePct: number }).overheadSharePct ?? 0) >= 3)
+
+      // 3. The cost of this class jumps too much to predict a saving.
+      const spiky = await invoke(first.base, headers, 'optimization_advice', {
+        taskClass: 'spiky-job',
+        tokensIn: 1_000,
+        tokensOut: 500,
+      })
+      assert.equal(spiky.json.code, 'high_variance')
+      assert.ok(((spiky.json.numbers as { variationPct: number }).variationPct ?? 0) > 100)
+
+      // A large steady task is worth optimizing.
+      const worth = await invoke(first.base, headers, 'optimization_advice', {
+        taskClass: 'batch-fix',
+        tokensIn: 2_000,
+        tokensOut: 1_000,
+      })
+      assert.equal(worth.json.decision, 'optimize')
+      assert.equal(worth.json.code, 'worth_it')
+
+      // Every verdict is in the C1 ledger, and a skip is not a failure.
+      const skips = await invoke(first.base, headers, 'outcome_query', {
+        source: 'optimization',
+        kind: 'optimization_skip',
+        limit: 20,
+      })
+      const skipRecords = skips.json.records as Array<{
+        outcome: string
+        evidence: { decision: string; code: string; workPerformed: boolean; skippedOptimization: boolean }
+      }>
+      assert.equal(skipRecords.length, 3)
+      assert.ok(skipRecords.every((record) => record.outcome === 'success'))
+      assert.ok(skipRecords.every((record) => record.evidence.workPerformed === false))
+      assert.ok(skipRecords.every((record) => record.evidence.skippedOptimization === true))
+      assert.deepEqual(
+        skipRecords.map((record) => record.evidence.code).sort(),
+        ['high_variance', 'overhead_above_limit', 'short_task'],
+      )
+      const choices = await invoke(first.base, headers, 'outcome_query', {
+        source: 'optimization',
+        kind: 'optimization_choice',
+        limit: 5,
+      })
+      assert.equal((choices.json.records as unknown[]).length, 1)
+
+      // The router agrees with the short-task verdict: baseline, routing off.
+      const shortRoute = await invoke(first.base, headers, 'model_route', {
+        taskClass: 'batch-fix',
+        tokensIn: 200,
+        tokensOut: 100,
+      })
+      assert.equal(shortRoute.json.routing, 'disabled')
+      assert.equal(shortRoute.json.model, 'tier-premium')
+      assert.match(String(shortRoute.json.reason), /routing_disabled: short_task/)
+
+      const bigRoute = await invoke(first.base, headers, 'model_route', {
+        taskClass: 'batch-fix',
+        tokensIn: 2_000,
+        tokensOut: 1_000,
+      })
+      assert.equal(bigRoute.json.routing, 'enabled')
+      assert.equal(bigRoute.json.model, 'tier-economy')
+
+      const history = await invoke(first.base, headers, 'optimization_advice_history', {})
+      assert.equal(history.json.total, 4)
+      assert.equal(history.json.skipped, 3)
+    } finally {
+      await first.close()
+    }
+
+    await appendFile(join(home, 'optimization', 'advice.jsonl'), '{"version":1,"id":"adv_torn"\n', 'utf8')
+
+    const second = await start()
+    try {
+      const loginRes = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'advice-pass-1' }),
+      })
+      assert.equal(loginRes.status, 200)
+      const { sessionToken } = (await loginRes.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const history = await invoke(second.base, headers, 'optimization_advice_history', {})
+      assert.equal(history.json.total, 4)
+      assert.equal(history.json.skipped, 3)
+      assert.equal(history.json.skippedLines, 1)
+      const records = history.json.records as Array<{ advice: { code: string; decision: string }; ledgerId: string }>
+      assert.ok(records.some((record) => record.advice.code === 'high_variance'))
+      assert.ok(records.every((record) => record.ledgerId.startsWith('out_')))
+
+      const skips = await invoke(second.base, headers, 'outcome_query', {
+        source: 'optimization',
+        kind: 'optimization_skip',
+        limit: 20,
+      })
+      assert.equal((skips.json.records as unknown[]).length, 3)
     } finally {
       await second.close()
     }

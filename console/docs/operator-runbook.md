@@ -637,7 +637,39 @@ z paragonów C6, a nie z deklaracji.
 Uwaga: koperta nie zna przyszłego kosztu — prognoza to mediana z historii.
 Budżety `run` i `project` korzystają z tego samego pola `taskId` i `taskClass`.
 
-## 12. Znane ograniczenie audytu
+## 12. Kiedy nie optymalizować
+
+Optymalizacja może kosztować więcej, niż oszczędza. Ta sekcja mówi, kiedy ją
+pominąć, i pokazuje liczbę, która o tym zdecydowała.
+
+1. **Decyzja.** `optimization_advice { "taskClass": "batch-fix", "tokensIn": 200,
+   "tokensOut": 100 }` czyta paragony C6, cennik C6 i koperty C7. Odpowiedź ma
+   `decision` (`optimize` albo `do_not_optimize`), `code`, `reason` i `numbers`:
+   koszt zadania, koszt najtańszego modelu, oczekiwaną oszczędność, udział
+   narzutu, wariancję i pozostały budżet.
+2. **Kody „nie optymalizuj”.** `short_task` (mniej tokenów niż próg routingu),
+   `overhead_above_limit` (narzut to 3% lub więcej kosztu zadania),
+   `high_variance` (koszt klasy waha się ponad 100% wokół średniej), `no_data`,
+   `budget_exhausted`, `no_saving`. Kody „tak” to `worth_it` i
+   `budget_degrade`.
+3. **Dziennik C1.** Każda decyzja to wpis `source: "optimization"`.
+   Pominięcie ma `kind: "optimization_skip"`, `outcome: "success"`
+   i `evidence.workPerformed: false`; wybór ma `kind: "optimization_choice"`.
+   Dzięki temu `outcome_query { "kind": "optimization_skip" }` pokazuje
+   „nie opłacało się”, a `outcome: "failed"` dalej znaczy „nie udało się”.
+4. **Router stosuje decyzję.** `model_route` poniżej progu tokenów zwraca model
+   bazowy z `routing: "disabled"` i powodem `routing_disabled: short_task`.
+   Próg ustawia `AGENT_ENV_MIN_ROUTING_TOKENS` (domyślnie 1000), a koszt
+   narzutu `AGENT_ENV_ROUTING_OVERHEAD_USD` (domyślnie 0.00002 USD).
+5. **Historia.** `optimization_advice_history` czyta
+   `$AGENT_ENV_HOME/optimization/advice.jsonl` (`AGENT_ENV_ADVICE_FILE`)
+   z filtrem po decyzji i klasie zadania; ucięty wiersz jest w `skippedLines`.
+
+Uwaga: narzut routingu to udokumentowane założenie (jeden koszt na decyzję),
+a nie zmierzony rachunek dostawcy; wariancja i oszczędność liczą się z paragonów
+C6, więc bez historii decyzja brzmi `no_data`.
+
+## 13. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

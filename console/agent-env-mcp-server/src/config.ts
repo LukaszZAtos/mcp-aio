@@ -71,6 +71,9 @@ export interface Config {
   receiptsFile: string
   budgetsFile: string
   budgetsJournalFile: string
+  adviceFile: string
+  minRoutingTokens: number
+  routingOverheadUsd: number
   workflowsFile: string
   promptsFile: string
   orchestratorFile?: string
@@ -173,6 +176,9 @@ export const config: Config = {
   receiptsFile: resolve(process.env.AGENT_ENV_RECEIPTS_FILE?.trim() || join(home, 'routing', 'receipts.jsonl')),
   budgetsFile: resolve(process.env.AGENT_ENV_BUDGETS_FILE?.trim() || join(home, 'budgets.json')),
   budgetsJournalFile: resolve(process.env.AGENT_ENV_BUDGETS_JOURNAL_FILE?.trim() || join(home, 'budgets.jsonl')),
+  adviceFile: resolve(process.env.AGENT_ENV_ADVICE_FILE?.trim() || join(home, 'optimization', 'advice.jsonl')),
+  minRoutingTokens: intEnv('AGENT_ENV_MIN_ROUTING_TOKENS', 1_000),
+  routingOverheadUsd: Number.parseFloat(process.env.AGENT_ENV_ROUTING_OVERHEAD_USD?.trim() || '0.00002') || 0.00002,
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),
   promptsFile: resolve(process.env.AGENT_ENV_PROMPTS_FILE?.trim() || join(home, 'prompts.json')),
   orchestratorFile: resolve(process.env.AGENT_ENV_ORCHESTRATOR_FILE?.trim() || join(home, 'orchestrator.json')),
