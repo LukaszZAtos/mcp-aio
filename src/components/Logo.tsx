@@ -1,31 +1,23 @@
+import { BRAND } from '../content'
 import { cx } from '../lib/cx'
+import { Link } from '../lib/router'
 
-// A chunky pixel asterisk drawn on a 10x10 grid: the tube's mark.
-const PATTERN = [
-  '....##....',
-  '.#..##..#.',
-  '.##.##.##.',
-  '..######..',
-  '##########',
-  '##########',
-  '..######..',
-  '.##.##.##.',
-  '.#..##..#.',
-  '....##....',
-]
-
-export function Logo({ className, title = 'agent-env' }: { className?: string; title?: string }) {
+/** The mark: a chevron prompt and a cursor block. Replace with your own logo. */
+export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 10 10"
-      shapeRendering="crispEdges"
-      role="img"
-      aria-label={title}
-      className={cx('fill-current text-ph [filter:drop-shadow(0_0_4px_var(--ph-glow))]', className)}
-    >
-      {PATTERN.flatMap((row, y) =>
-        [...row].map((c, x) => (c === '#' ? <rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} /> : null)),
-      )}
+    <svg viewBox="0 0 32 32" aria-hidden className={cx('size-7', className)}>
+      <rect x="1" y="1" width="30" height="30" rx="9" fill="#14100c" stroke="rgb(255 214 170 / 0.18)" />
+      <path d="M12.5 10.5 7.5 16l5 5.5" fill="none" stroke="#ff9f2e" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="16" y="18.5" width="9" height="3.4" rx="1.2" fill="#ff9f2e" className="animate-caret" />
     </svg>
+  )
+}
+
+export function Logo({ className }: { className?: string }) {
+  return (
+    <Link href="/" className={cx('inline-flex min-h-10 items-center gap-2.5 rounded-lg text-[23px] font-bold tracking-[-0.02em] text-white', className)} aria-label={`${BRAND.name} home`}>
+      <LogoMark />
+      <span>{BRAND.name}</span>
+    </Link>
   )
 }
