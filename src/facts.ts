@@ -1,11 +1,12 @@
 /*
   The facts the page states, in one place. `bun run check:facts` compares them
-  with the mcp-aio repository: the tool registry in
-  console/agent-env-mcp-server/src/tools/env.ts, the documented suite count and
-  the generated group counts in src/chart-data.ts. If the registry moves past
-  the page, the check fails instead of the copy drifting.
+  with the mcp-aio repository: the console version in console/package.json, the
+  tool registry in console/agent-env-mcp-server/src/tools/env.ts, the documented
+  suite count and the generated group counts in src/chart-data.ts. If the
+  registry moves past the page, the check fails instead of the copy drifting.
 */
 export const FACTS = {
+  version: '0.1.25',
   tools: 338,
   groups: 45,
   suites: 76,

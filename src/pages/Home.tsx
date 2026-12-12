@@ -13,6 +13,7 @@ import { Savings } from '../sections/Savings'
 import { Security } from '../sections/Security'
 import { Tools } from '../sections/Tools'
 import { Verify } from '../sections/Verify'
+import { WhatsNew } from '../sections/WhatsNew'
 
 export function Home() {
   return (
@@ -29,6 +30,7 @@ export function Home() {
       <Security />
       <Console />
       <Verify />
+      <WhatsNew />
       <Install />
       <Faq />
       <Cta />
