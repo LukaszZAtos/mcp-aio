@@ -70,6 +70,7 @@ const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-e
 const { Client } = await import('@modelcontextprotocol/client')
 const { InMemoryTransport } = await import('@modelcontextprotocol/server')
 
+process.stdout.write(`home - ${home}\nsandbox - ${config.sandboxDir}\n`)
 const cfg = {
   ...config,
   home,
@@ -259,7 +260,10 @@ const open = async (overrides: Record<string, unknown> = {}) => {
       secrets: ['TASK_TOKEN'],
       timeoutMs: 60_000,
     })
-    const file = await readFile(join(home, 'sandbox', 'token.txt'), 'utf8').catch(() => '')
+    const listed = await run('sh', ['-c', `find ${home} -name token.txt 2>/dev/null | head -3`]).catch(() => ({ stdout: '' }))
+    const found = listed.stdout.trim().split('\n').filter(Boolean)[0]
+    const file = found ? await readFile(found, 'utf8').catch(() => '') : ''
+    process.stdout.write(`debug - cwd=${String(withSecret.json.cwd ?? 'none')} found=${found ?? 'none'}\n`)
     report(
       'secret reaches the run',
       file === secret,
