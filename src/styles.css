@@ -1,4 +1,24 @@
-@import 'tailwindcss';
+/*
+  Scan only the product page. The legacy terminal screens stay in the tree, but
+  their classes are not part of this page, and scanning them grew the sheet from
+  9.8 KB to 26 KB gzipped. Every path below is a file the page actually renders.
+*/
+@import 'tailwindcss' source(none);
+
+@source '../src/App.tsx';
+@source '../src/pages/Home.tsx';
+@source '../src/pages/NotFound.tsx';
+@source '../src/sections';
+@source '../src/components/Art.tsx';
+@source '../src/components/Button.tsx';
+@source '../src/components/Card.tsx';
+@source '../src/components/Container.tsx';
+@source '../src/components/CopyButton.tsx';
+@source '../src/components/CountUp.tsx';
+@source '../src/components/Logo.tsx';
+@source '../src/components/Reveal.tsx';
+@source '../src/components/SectionHeading.tsx';
+@source '../src/components/Shot.tsx';
 
 /*
   agent-env design tokens. A deep console lit by a phosphor orange, the same
