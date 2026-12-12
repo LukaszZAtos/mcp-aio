@@ -722,8 +722,12 @@ to `1` (`STORE_SCHEMA_VERSION` w `agent-env-mcp-server/src/store/schema.ts`).
    wersją albo przywróć backup. To samo dotyczy rekordu JSONL i wpisu
    `schema_version` w `SKILL.md`.
 5. **Idempotencja.** Drugi start nie zmienia ani jednego bajtu: migrator
-   zapisuje tylko pliki, które naprawdę wymagają zmiany. Możesz to sprawdzić:
-   `sha256sum` plików przed i po restarcie.
+   zapisuje tylko pliki, które naprawdę wymagają zmiany. Plik zapisany po
+   ostatniej migracji (mtime późniejszy niż `updatedAt` w `.schema.json`) jest
+   bieżący i nie jest stemplowany, więc store, który przy własnym zapisie gubi
+   `schemaVersion`, nie wywołuje zapisu przy każdym starcie. Starszy plik bez
+   wersji nadal jest adoptowany. Możesz to sprawdzić: `sha256sum` plików przed
+   i po restarcie.
 6. **Dane uszkodzone.** Plik, którego nie da się sparsować, jest raportowany
    jako `skip` z powodem i zostaje nietknięty; reszta home migruje. Store i tak
    pomija uszkodzony wpis przy odczycie.

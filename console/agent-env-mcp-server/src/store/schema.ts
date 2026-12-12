@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 
 import { readTextFile, writeFileAtomic } from '../lib/fsx.js'
@@ -139,8 +139,19 @@ interface JsonPlan {
   next?: Record<string, unknown>
 }
 
+interface PlanContext {
+  /** When the last successful migration finished; files written after it are current. */
+  manifestMs: number | null
+}
+
+async function writtenAfterManifest(filePath: string, context: PlanContext): Promise<boolean> {
+  if (context.manifestMs === null) return false
+  const info = await stat(filePath).catch(() => null)
+  return Boolean(info && info.mtimeMs > context.manifestMs)
+}
+
 /** Plans one JSON document: adopt a legacy document, accept a current one, refuse a newer one. */
-function planJsonDocument(home: string, filePath: string, raw: string): JsonPlan {
+async function planJsonDocument(home: string, filePath: string, raw: string, context: PlanContext): Promise<JsonPlan> {
   const file = relative(home, filePath) || filePath
   let parsed: unknown
   try {
@@ -165,6 +176,20 @@ function planJsonDocument(home: string, filePath: string, raw: string): JsonPlan
   const document = parsed as Record<string, unknown>
   const from = storedVersion(document)
   if (from === null) {
+    if (await writtenAfterManifest(filePath, context)) {
+      // Written after this home was migrated, so it already follows the current
+      // format even though its writer did not stamp a version.
+      return {
+        entry: {
+          file,
+          kind: 'json',
+          from: null,
+          to: STORE_SCHEMA_VERSION,
+          action: 'none',
+          reason: 'written after the last migration',
+        },
+      }
+    }
     // A document from a release before store versions: keep every field and
     // record the version next to it.
     return {
@@ -180,7 +205,11 @@ function planJsonDocument(home: string, filePath: string, raw: string): JsonPlan
   if (from < STORE_SCHEMA_VERSION) {
     return {
       entry: { file, kind: 'json', from, to: STORE_SCHEMA_VERSION, action: 'migrate', reason: 'older schema' },
-      next: { ...document, schemaVersion: STORE_SCHEMA_VERSION },
+      next: {
+        ...document,
+        ...(typeof document.version === 'number' ? { version: STORE_SCHEMA_VERSION } : {}),
+        schemaVersion: STORE_SCHEMA_VERSION,
+      },
     }
   }
   return { entry: { file, kind: 'json', from, to: STORE_SCHEMA_VERSION, action: 'none' } }
@@ -233,7 +262,7 @@ interface SkillPlan {
 }
 
 /** A skill keeps its schema version in the SKILL.md frontmatter. */
-function planSkillDocument(home: string, filePath: string, raw: string): SkillPlan {
+async function planSkillDocument(home: string, filePath: string, raw: string, context: PlanContext): Promise<SkillPlan> {
   const file = relative(home, filePath) || filePath
   const match = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n[\s\S]*)?$/.exec(raw)
   if (!match) {
@@ -253,6 +282,18 @@ function planSkillDocument(home: string, filePath: string, raw: string): SkillPl
     }
     return { entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'none' } }
   }
+  if (await writtenAfterManifest(filePath, context)) {
+    return {
+      entry: {
+        file,
+        kind: 'skill',
+        from: null,
+        to: STORE_SCHEMA_VERSION,
+        action: 'none',
+        reason: 'written after the last migration',
+      },
+    }
+  }
   return {
     entry: { file, kind: 'skill', from: null, to: STORE_SCHEMA_VERSION, action: 'adopt' },
     next: `---\nschema_version: ${STORE_SCHEMA_VERSION}\n${body}\n---${rest}`,
@@ -266,6 +307,20 @@ function planSkillDocument(home: string, filePath: string, raw: string): SkillPl
 async function planAgentHome(home: string, dryRun: boolean): Promise<{ report: StoreMigrationReport; writes: Array<{ file: string; next: string }> }> {
   const entries: StoreMigrationEntry[] = []
   const writes: Array<{ file: string; next: string }> = []
+  const manifest = await readTextFile(join(home, '.schema.json'))
+  let manifestMs: number | null = null
+  if (manifest) {
+    try {
+      const parsed = JSON.parse(manifest) as { updatedAt?: unknown }
+      if (typeof parsed.updatedAt === 'string') {
+        const parsedMs = Date.parse(parsed.updatedAt)
+        if (Number.isFinite(parsedMs)) manifestMs = parsedMs
+      }
+    } catch {
+      manifestMs = null
+    }
+  }
+  const context: PlanContext = { manifestMs }
 
   const jsonFiles = [...(await listRootJsonFiles(home))]
   for (const dir of ['memory', 'handovers', 'golden']) {
@@ -274,7 +329,7 @@ async function planAgentHome(home: string, dryRun: boolean): Promise<{ report: S
   for (const filePath of jsonFiles.sort()) {
     const raw = await readTextFile(filePath)
     if (raw === null) continue
-    const plan = planJsonDocument(home, filePath, raw)
+    const plan = await planJsonDocument(home, filePath, raw, context)
     entries.push(plan.entry)
     if (plan.next) writes.push({ file: filePath, next: `${JSON.stringify(plan.next, null, 2)}\n` })
   }
@@ -292,7 +347,7 @@ async function planAgentHome(home: string, dryRun: boolean): Promise<{ report: S
   for (const filePath of await listSkillFiles(home)) {
     const raw = await readTextFile(filePath)
     if (raw === null) continue
-    const plan = planSkillDocument(home, filePath, raw)
+    const plan = await planSkillDocument(home, filePath, raw, context)
     entries.push(plan.entry)
     if (plan.next) writes.push({ file: filePath, next: plan.next })
   }

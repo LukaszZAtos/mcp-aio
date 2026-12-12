@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer as createHttpServer } from 'node:http'
-import { appendFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -14218,6 +14218,7 @@ async function runStoreMigrationSuite(tempRoot: string): Promise<void> {
       tasks: Array<{ id: string; title: string }>
     }
     assert.equal(tasks.schemaVersion, STORE_SCHEMA_VERSION)
+    assert.equal(tasks.version, STORE_SCHEMA_VERSION, 'an older own version is moved forward too')
     assert.deepEqual(tasks.tasks.map((task) => task.id), ['t1', 't2'])
     assert.equal(tasks.tasks[1]!.title, 'Legacy two')
     const goals = JSON.parse(await readFile(join(home, 'goals.json'), 'utf8')) as { schemaVersion: number; goals: unknown[] }
@@ -14253,6 +14254,22 @@ async function runStoreMigrationSuite(tempRoot: string): Promise<void> {
     assert.deepEqual(await digestTree(files), afterFirst, 'the second run must not change a byte')
     assert.equal(await digest(manifestPath), manifestHash, 'the manifest is written once')
     assert.equal(second.dryRun, false)
+
+    // A file a store creates after the migration is current by age, so the next
+    // start does not stamp it; an older unversioned file still is adopted.
+    const newStore = join(home, 'new-store.json')
+    await writeFile(newStore, JSON.stringify({ items: [] }, null, 2), 'utf8')
+    const createdByCurrentRelease = await digest(newStore)
+    const afterNewFile = await migrateAgentHome(home)
+    const newEntry = afterNewFile.entries.find((entry) => entry.file === 'new-store.json')
+    assert.equal(newEntry?.action, 'none')
+    assert.match(String(newEntry?.reason), /after the last migration/)
+    assert.equal(await digest(newStore), createdByCurrentRelease)
+    const old = new Date(Date.now() - 86_400_000)
+    await utimes(newStore, old, old)
+    const afterOldStamp = await migrateAgentHome(home)
+    assert.equal(afterOldStamp.entries.find((entry) => entry.file === 'new-store.json')?.action, 'adopt')
+    assert.equal(JSON.parse(await readFile(newStore, 'utf8')).schemaVersion, STORE_SCHEMA_VERSION)
   }
 
   // 70b. Dry run reports the same plan and writes nothing, not even the manifest.

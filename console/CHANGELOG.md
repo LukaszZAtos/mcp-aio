@@ -19,6 +19,11 @@ Notable changes to the operator console in `console/`. The format follows
 - **`--migrate --dry-run`.** Nowa flaga CLI pokazuje plan migracji i nic nie
   zapisuje; `--migrate` wykonuje go ręcznie. Oba tryby korzystają z tego samego
   planu, więc podgląd i wynik się nie rozjeżdżają.
+- **Brak churnu po migracji.** Plik zapisany po ostatniej udanej migracji
+  (mtime późniejszy niż `updatedAt` w `.schema.json`) jest bieżący, więc kolejny
+  start go nie stempluje; starszy plik bez wersji nadal jest adoptowany. Store,
+  który przy własnym zapisie gubi `schemaVersion`, nie powoduje już zapisu przy
+  każdym starcie.
 - **Odmowa dla nowszej wersji.** Home z nowszego wydania kończy start
   komunikatem z numerem wersji i plikiem, bez zapisu ani jednego bajtu (test
   porównuje hash każdego pliku). Dotyczy to też rekordu JSONL i wpisu
