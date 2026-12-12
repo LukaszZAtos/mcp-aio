@@ -1122,7 +1122,15 @@ poziomego przewijania strony na żadnej z tych szerokości.
 
 Panel „Resource Notification Service” stoi w układzie strony pod treścią
 widoku, a nie w rogu ekranu: jako `fixed` przykrywał kartę metryk przy
-przewijaniu. Suita 75d pilnuje, żeby nie wrócił do `fixed` ani `sticky`. Przy
+przewijaniu. Suita 75d pilnuje, żeby nie wrócił do `fixed` ani `sticky`.
+
+Tak samo baner „BroadcastChannel State Sync” (`AgentStateSyncBar`) renderuje
+się przez portal do slotu pod nagłówkiem, który należy do `App`, więc przesuwa
+treść w dół zamiast ją zasłaniać. Suita 75e pilnuje, żeby w tym pliku nie było
+elementu `fixed`/`sticky` z przesunięciem narożnym; modal panelu (`fixed
+inset-0`) jest dozwolony, bo zamyka się i nie udaje banera. Baner widać po
+rozgłoszeniu zmiany w panelu synchronizacji (przycisk „Rozgłoś aktualizację do
+wszystkich sesji i kart”). Przy
 sprawdzaniu nakładania nie wystarczy `scrollWidth` = `clientWidth`: dla każdej
 karty, tabeli i alertu trzeba sprawdzić, co jest pod punktem w jej wnętrzu
 (`document.elementFromPoint`) przy górze, środku i dole przewijania. Osiem

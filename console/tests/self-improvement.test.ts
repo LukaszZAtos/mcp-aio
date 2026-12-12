@@ -18234,4 +18234,23 @@ async function runConsoleLayoutSuite(): Promise<void> {
     0,
     `the resource notification panel must stay in the page flow, not float over the metrics: ${floating[0]?.trim()}`,
   )
+
+  // 75e. The cross-tab sync banner lives in the flow under the header too. As a
+  // corner card it covered the first metric card at 375 px while scrolling. The
+  // sync drawer may stay a full-screen modal, so only corner offsets count.
+  const syncBar = await readFile(new URL('../src/components/AgentStateSyncBar.tsx', import.meta.url), 'utf8')
+  const cornerFixed = syncBar
+    .split('\n')
+    .filter((line) => /className="[^"]*\bfixed\b[^"]*\b(bottom|top|left|right)-/.test(line))
+  assert.equal(
+    cornerFixed.length,
+    0,
+    `the cross-tab sync banner must stay in the page flow, not float over the metrics: ${cornerFixed[0]?.trim()}`,
+  )
+  assert.ok(syncBar.includes('bannerSlot'), 'the sync banner must render into the in-flow slot App owns')
+  const shell = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  assert.ok(
+    shell.includes('ref={setSyncBannerSlot}') && shell.includes('bannerSlot={syncBannerSlot}'),
+    'App must keep the in-flow banner slot under the header',
+  )
 }

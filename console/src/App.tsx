@@ -165,6 +165,9 @@ export default function App() {
 
   const [sseConnected, setSseConnected] = useState(false)
   const [lastSyncIso, setLastSyncIso] = useState<string | null>(null)
+  // In-flow slot for the cross-tab sync banner: it pushes the view down instead
+  // of floating over the metric cards.
+  const [syncBannerSlot, setSyncBannerSlot] = useState<HTMLDivElement | null>(null)
   const streamCleanupRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
@@ -495,6 +498,7 @@ export default function App() {
                 triggerGlobalSync()
               }}
               onNavigate={(nextSec) => handleNavigate(nextSec)}
+              bannerSlot={syncBannerSlot}
             />
             <span className="hidden font-mono text-micro text-ph-dim md:inline">
               {session.label} ({session.role})
@@ -510,6 +514,10 @@ export default function App() {
             )}
           </div>
         </header>
+
+        {/* The sync banner renders here, in the page flow, so it can never cover
+            a card, a table or an alert. */}
+        <div ref={setSyncBannerSlot} />
 
         <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
           {section === 'overview' && (

@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import {
   AGENT_STATE_SYNC_CHANNEL_NAME,
@@ -34,6 +35,12 @@ interface AgentStateSyncBarProps {
   refreshSignal: number
   onCrossTabMutationReceived: (frame: AgentStateSyncBroadcastFrame) => void
   onNavigate?: (section: NavSection) => void
+  /**
+   * In-flow slot for the live broadcast banner. The banner used to be a fixed
+   * corner card, which covered the first metric card while scrolling; App owns
+   * the slot right under the header, so the banner pushes content instead.
+   */
+  bannerSlot?: HTMLElement | null
 }
 
 const DOMAIN_BADGE_MAP: Record<
@@ -70,6 +77,7 @@ export function AgentStateSyncBar({
   refreshSignal,
   onCrossTabMutationReceived,
   onNavigate,
+  bannerSlot,
 }: AgentStateSyncBarProps) {
   const localTabId = getLocalTabInstanceId()
   const bcSupported = isBroadcastChannelSupported()
@@ -225,7 +233,7 @@ export function AgentStateSyncBar({
 
   return (
     <>
-      {/* Compact Header Status Trigger */}
+      {/* Compact Header Status Trigger (drawer state lives here, the banner does not) */}
       <button
         type="button"
         onClick={() => setDrawerOpen(true)}
@@ -244,47 +252,48 @@ export function AgentStateSyncBar({
         </span>
       </button>
 
-      {/* Instant Live Cross-Tab Broadcast Toast Banner when a mutation occurs */}
-      {lastLiveAlert && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-4 left-4 z-40 max-w-md bg-white dark:bg-[#111827] border border-emerald-500/40 rounded-lg shadow-lg p-3.5 text-xs space-y-1.5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-              <Radio className="w-3.5 h-3.5 shrink-0" />
-              <span>BroadcastChannel State Sync (rev #{lastLiveAlert.monotonicRevision ?? rev})</span>
+      {/* Live Cross-Tab Broadcast Banner. It renders into the in-flow slot under
+          the header (App owns it), never on top of the content. */}
+      {lastLiveAlert &&
+        bannerSlot &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-col gap-1.5 border-b-2 border-emerald-400/50 bg-emerald-950/30 px-4 py-2.5 text-body sm:px-6"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-1.5 text-ph">
+                <Radio className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                <span className="truncate font-mono text-micro uppercase tracking-wide">
+                  BroadcastChannel State Sync (rev #{lastLiveAlert.monotonicRevision ?? rev})
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  className="cursor-pointer text-micro text-emerald-300 hover:underline"
+                >
+                  Szczegóły →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLastLiveAlert(null)}
+                  className="cursor-pointer p-0.5 text-ph-dim hover:text-ph"
+                  aria-label="Zamknij powiadomienie synchronizacji"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setLastLiveAlert(null)}
-              className="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-              aria-label="Zamknij powiadomienie synchronizacji"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
-            {lastLiveAlert.summary}
-          </p>
-          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-1">
-            <span>
+            <p className="text-ph-dim">{lastLiveAlert.summary}</p>
+            <p className="font-mono text-micro text-ph-dim">
               Kanał: {lastLiveAlert.channelName} · Źródło: {lastLiveAlert.originTabId}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setLastLiveAlert(null)
-                setDrawerOpen(true)
-              }}
-              className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-            >
-              Szczegóły →
-            </button>
-          </div>
-        </div>
-      )}
+            </p>
+          </div>,
+          bannerSlot,
+        )}
 
       {/* Expandable Agent State Sync Drawer Modal */}
       {drawerOpen && (

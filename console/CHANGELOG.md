@@ -3,6 +3,25 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.20 - 2026-12-12
+
+### Baner synchronizacji kart nie zasłania metryk
+
+- **Baner wraca do układu strony.** Toast `AgentStateSyncBar` („BroadcastChannel
+  State Sync”) był `fixed bottom-4 left-4` i przy przewijaniu przykrywał kartę
+  metryk. Teraz renderuje się przez portal do slotu pod nagłówkiem, który należy
+  do `App`; przesuwa treść w dół zamiast ją zasłaniać, w motywie fosforowym.
+  Przycisk „Szczegóły →” nadal otwiera panel synchronizacji.
+- **Suita 75e.** Kontrola pilnuje, żeby w `AgentStateSyncBar` nie było elementu
+  `fixed`/`sticky` z przesunięciem narożnym (`bottom-`, `top-`, `left-`,
+  `right-`) oraz żeby baner trafiał do slotu `App`. Modal panelu (`fixed
+  inset-0`) jest dozwolony, bo zamyka się i nie udaje banera. Bez poprawki 75e
+  pada.
+- **Dowód.** Osiem kombinacji (375, 768, 1440, 2560 px × 7 i 30 dni) na żywej
+  instancji ze świeżego klonu, z banerem faktycznie na ekranie: 13 celów × 3
+  pozycje przewijania × 16 punktów — zero trafień w inny element,
+  `scrollWidth` = `clientWidth`.
+
 ## 0.1.19 - 2026-12-12
 
 ### Panel powiadomień nie zasłania metryk
