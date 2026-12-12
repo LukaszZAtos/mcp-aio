@@ -1156,6 +1156,16 @@ kombinacji szerokości i okien dało zero trafień w inny element niż cel.
 
 ### Demo jest opt-in
 
+Dotyczy to także bootstrapu przy pierwszym starcie. `src/server/seed.ts` pisze
+skille, notatki, zadania, ślady, przekazanie, refleksję, zestaw ewaluacyjny
+i krawędzie grafu tylko z `AGENT_ENV_DEMO=1`. Bez flagi świeży `AGENT_ENV_HOME`
+zostaje pusty, a Overview pokazuje puste stany z krokiem dalej (brak refleksji,
+brak procesów Poligonu, liczniki na zero). Wiersze bootstrapu mają `_seed_`
+w identyfikatorze sesji i w autorze; `GET /api/overview` zwraca wtedy
+`demo: true`, a ekran rysuje baner „Dane demo — nie Twoja historia pracy".
+Chcesz czystego środowiska po zabawie z demo: wskaż nowy katalog w
+`AGENT_ENV_HOME`.
+
 Store'y mają przykładowe wiersze z `_seed_` w identyfikatorze (44 wpisy w 10
 plikach). Bez flagi nie wychodzą z serwera: `okJson()` usuwa je z każdej
 odpowiedzi, a status synchronizacji na świeżym home zwraca

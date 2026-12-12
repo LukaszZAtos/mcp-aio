@@ -3,6 +3,41 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.23 - 2026-12-12
+
+### Świeży home nie ma historii bootstrapu
+
+Ostatni punkt z poprzedniej rundy: `src/server/seed.ts` pisał przy pierwszym
+starcie skille, notatki, zadania, ślady, przekazanie, refleksję, zestaw
+ewaluacyjny i krawędzie grafu. Overview pokazywał je jako historię pracy
+(`ses_bootstrap_01`, `workspace-audit-protocol`, 2 skille), nawet bez
+`AGENT_ENV_DEMO`.
+
+- **Bootstrap działa tylko z `AGENT_ENV_DEMO=1`.** `seedInitialWorkspaceIfEmpty`
+  zaczyna się od `if (!demoMode()) return`. Świeży `AGENT_ENV_HOME` zostaje
+  pusty i Overview pokazuje własne puste stany: brak refleksji („Wybierz
+  zakończoną sesję…"), brak procesów Poligonu, liczniki skilli i zadań na zero,
+  a zakładki Skill i Ewaluacje, Zadania oraz Refleksja i Ślady mają swoje
+  komunikaty z krokiem dalej.
+- **Demo jest oznaczone na ekranie.** Każdy wiersz bootstrapu ma marker `_seed_`
+  (sesja `ses_bootstrap_seed_01`, autor `bootstrap_seed_01`). `GET /api/overview`
+  liczy `hasSeedRows(overviewBody)` i zwraca `demo: true`; Overview rysuje wtedy
+  baner „Dane demo — nie Twoja historia pracy" z `data-testid="overview-demo-badge"`.
+  Bez markera baner się nie pojawia.
+- **Nic nie zniknęło z realnej funkcjonalności.** Skille, refleksje, zadania
+  i ewale nadal powstają z prawdziwych akcji (`skill_save`, analiza sesji,
+  `task_add`, zapis zestawu). Bootstrap nie jest potrzebny, żeby produkt
+  działał: puste ekrany podają następny krok.
+- **Suita 76g.** Tworzy dwa świeże home. Bez flagi wymaga zera skilli, notatek,
+  zadań, refleksji, ewali, przekazań, śladów i krawędzi grafu. Z flagą
+  `AGENT_ENV_DEMO=1` wymaga próbek, markera `_seed_` i `hasSeedRows(...) === true`
+  dla payloadu w kształcie Overview, oraz pilnuje bramki i banera w źródłach.
+  Test jest czerwony bez poprawki („a fresh home has no bootstrap skills")
+  i zielony po niej.
+- **Dowód na żywo.** Konsola na świeżym `AGENT_ENV_HOME`, zrzuty Overview,
+  Skill i Ewaluacji, Zadań, Refleksji oraz Overview w trybie demo
+  w `console/docs/proof-console/` (375/768/1440/2560 px).
+
 ## 0.1.22 - 2026-12-12
 
 ### Konsola pokazuje nowy kontrakt odpowiedzi

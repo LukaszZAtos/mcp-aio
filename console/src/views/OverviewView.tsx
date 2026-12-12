@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  FlaskConical,
   Play,
   RefreshCw,
   ShieldAlert,
@@ -184,6 +185,25 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
   return (
     <div className="space-y-6">
+      {data.demo && (
+        <div
+          data-testid="overview-demo-badge"
+          className="p-4 rounded-lg bg-violet-50/80 dark:bg-violet-950/30 border border-violet-300 dark:border-violet-800/80 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <FlaskConical className="w-5 h-5 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold">Dane demo — nie Twoja historia pracy</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Ta instancja pracuje na przykładach bootstrapu (marker <span className="font-mono">_seed_</span>). Wyłącz{' '}
+                <span className="font-mono">AGENT_ENV_DEMO</span> i uruchom konsolę na świeżym{' '}
+                <span className="font-mono">AGENT_ENV_HOME</span>, aby zacząć od pustego stanu z krokami dalej.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Pending approvals or missing Gemini key operational callouts */}
       {data.counts.pendingApprovals > 0 && (
         <div className="p-4 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/80 flex flex-wrap items-center justify-between gap-4">

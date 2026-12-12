@@ -913,6 +913,8 @@ export interface OverviewResponse {
   pendingApprovals: ApprovalRequestRecord[]
   openTasks: TaskRecord[]
   recentReflections: ReflectionReport[]
+  /** True when the payload still carries rows written by the bootstrap seed (`_seed_`). */
+  demo?: boolean
 }
 
 export type CloudflareCredentialSource = 'env' | 'secret_store' | 'missing'

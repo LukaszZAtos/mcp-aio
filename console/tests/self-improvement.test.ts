@@ -18610,4 +18610,55 @@ async function runBlockerSuite(tempRoot: string): Promise<void> {
       await srv.close()
     }
   }
+  // 76g. A fresh home stays empty: the bootstrap seed writes skills, notes,
+  // tasks, traces and a reflection only with AGENT_ENV_DEMO=1, and each of those
+  // rows carries the `_seed_` marker so the API labels it as demo. Without the
+  // flag Overview shows its own empty states instead of a fake history.
+  {
+    const { seedInitialWorkspaceIfEmpty } = await import('../src/server/seed.js')
+    const { hasSeedRows } = await import('../agent-env-mcp-server/src/lib/demo.js')
+    const previousDemoFlag = process.env.AGENT_ENV_DEMO
+    try {
+      delete process.env.AGENT_ENV_DEMO
+      const freshStores = await createUnifiedStores({ ...testConfig(join(tempRoot, 'h76g-fresh')) })
+      await seedInitialWorkspaceIfEmpty(freshStores)
+      assert.deepEqual(await freshStores.skills.list(), [], 'a fresh home has no bootstrap skills')
+      assert.deepEqual(await freshStores.memory.list(), [], 'a fresh home has no bootstrap notes')
+      assert.deepEqual(await freshStores.tasks.list({ limit: 50 }), [], 'a fresh home has no bootstrap tasks')
+      assert.deepEqual(await freshStores.reflections.list(), [], 'a fresh home has no bootstrap reflection')
+      assert.deepEqual(await freshStores.evals.listSuites(), [], 'a fresh home has no bootstrap eval suite')
+      assert.deepEqual(await freshStores.handovers.list(20), [], 'a fresh home has no bootstrap handover')
+      assert.equal((await freshStores.traces.read({ limit: 20 })).length, 0, 'a fresh home has no bootstrap traces')
+      assert.deepEqual(await freshStores.graph.listEdges(), [], 'a fresh home has no bootstrap edges')
+
+      process.env.AGENT_ENV_DEMO = '1'
+      const demoStores = await createUnifiedStores({ ...testConfig(join(tempRoot, 'h76g-demo')) })
+      await seedInitialWorkspaceIfEmpty(demoStores)
+      const demoSkills = await demoStores.skills.list()
+      assert.ok(demoSkills.length >= 2, 'with the flag the sample skills appear')
+      const demoTraces = await demoStores.traces.read({ limit: 20 })
+      assert.ok(demoTraces.some((t) => String(t.sessionId).includes('_seed_')), 'sample traces carry the demo marker')
+      const demoReflections = await demoStores.reflections.list()
+      assert.ok(demoReflections.length > 0)
+      assert.match(String(demoReflections[0]!.sessionId), /_seed_/)
+      const overviewLikePayload = {
+        counts: { skills: demoSkills.length },
+        recentReflections: demoReflections.slice(0, 4),
+        openTasks: await demoStores.tasks.list({ limit: 8 }),
+      }
+      assert.equal(hasSeedRows(overviewLikePayload), true, 'Overview must be able to label the sample rows as demo')
+
+      // The gate and the label live in the shipped sources, not only in this test.
+      const seedSrc = await readFile(join(process.cwd(), 'src', 'server', 'seed.ts'), 'utf8')
+      assert.match(seedSrc, /if \(!demoMode\(\)\) return/)
+      const serverSrc = await readFile(join(process.cwd(), 'server.ts'), 'utf8')
+      assert.match(serverSrc, /demo: hasSeedRows\(overviewBody\)/)
+      const overviewView = await readFile(join(process.cwd(), 'src', 'views', 'OverviewView.tsx'), 'utf8')
+      assert.match(overviewView, /data-testid="overview-demo-badge"/)
+      assert.match(overviewView, /data\.demo/)
+    } finally {
+      if (previousDemoFlag === undefined) delete process.env.AGENT_ENV_DEMO
+      else process.env.AGENT_ENV_DEMO = previousDemoFlag
+    }
+  }
 }

@@ -1,12 +1,22 @@
+import { demoMode } from '../../agent-env-mcp-server/src/lib/demo.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 
 /**
- * Populates an empty .agent-env store on first boot with real on-disk skills (including
+ * Populates an empty .agent-env store on first boot with sample skills (including
  * v1 -> v2 version history), memory notes, tasks, an evaluation benchmark suite, a sample
  * trace session with a structured reflection report, and provenance graph edges.
+ *
+ * This is demo content: a fresh home must not look like a used one, so the rows are
+ * written only with `AGENT_ENV_DEMO=1` (see `demoMode()`), and every row carries the
+ * `_seed_` marker, which makes the API answer `demo: true`. Without the flag a fresh
+ * home stays empty and the console shows its own empty states instead of fake history.
  * Never overwrites or touches an already-initialized workspace.
  */
+const BOOTSTRAP_AUTHOR = 'bootstrap_seed_01'
+
 export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promise<void> {
+  if (!demoMode()) return
+
   const [existingSkills, existingMemories, existingTraces] = await Promise.all([
     stores.skills.list(),
     stores.memory.list(),
@@ -33,7 +43,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
       '3. Zapisz kluczowe ustalenia architektoniczne w `memory_set` pod prefiksem `architecture/`.',
     ].join('\n'),
     overwrite: true,
-    author: 'bootstrap-seed',
+    author: BOOTSTRAP_AUTHOR,
     reason: 'Wersja bazowa v1 procedury audytu przestrzeni roboczej',
   })
 
@@ -57,7 +67,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
       '- Koszt kontekstu pojedynczego odczytu poniżej 2500 tokenów.',
     ].join('\n'),
     overwrite: true,
-    author: 'bootstrap-seed',
+    author: BOOTSTRAP_AUTHOR,
     reason: 'Dodano ochronę budżetu kontekstu i weryfikację ścieżek przed fs_edit (v2)',
   })
 
@@ -73,7 +83,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
       '3. Po zakończeniu sesji zapisz przekazanie kontekstu przez `handover_save`.',
     ].join('\n'),
     overwrite: true,
-    author: 'bootstrap-seed',
+    author: BOOTSTRAP_AUTHOR,
     reason: 'Utworzenie procedury bezpiecznej weryfikacji w piaskownicy',
   })
 
@@ -83,7 +93,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     'Środowisko MCP-AIO łączy lokalny transport stdio, zdalny endpoint Streamable HTTP (/mcp) oraz wbudowanego runnera AI na wspólnym atomowym magazynie dyskowym (.agent-env).',
     ['architecture', 'mcp', 'core'],
     'overwrite',
-    { author: 'bootstrap-seed', sessionId: 'ses_bootstrap_01' },
+    { author: BOOTSTRAP_AUTHOR, sessionId: 'ses_bootstrap_seed_01' },
   )
 
   const ruleMem = await stores.memory.set(
@@ -91,7 +101,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     'Unikaj odczytywania całych plików powyżej 400 linii bez wcześniejszego zawężenia zakresu za pomocą fs_grep. Powtarzanie identycznych argumentów narzędzia marnuje budżet tokenów.',
     ['rules', 'performance', 'tokens'],
     'overwrite',
-    { author: 'bootstrap-seed', sessionId: 'ses_bootstrap_01' },
+    { author: BOOTSTRAP_AUTHOR, sessionId: 'ses_bootstrap_seed_01' },
   )
 
   // 3. Seed shared Tasks
@@ -99,25 +109,25 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     title: 'Przeprowadzić benchmark porównawczy v1 vs v2 dla workspace-audit-protocol',
     note: 'Sprawdzić zużycie tokenów oraz brak błędów ścieżek w zakładce Skille i Ewaluacje.',
     status: 'todo',
-    agent: 'bootstrap-seed',
+    agent: BOOTSTRAP_AUTHOR,
   })
 
   await stores.tasks.add({
     title: 'Skonfigurować zewnętrznego klienta MCP (Claude Code / Cursor) przez endpoint /mcp',
     note: 'Wygenerować token z zakresem traces:write i memory:read w zakładce Dostęp i Sekrety.',
     status: 'doing',
-    agent: 'bootstrap-seed',
+    agent: BOOTSTRAP_AUTHOR,
   })
 
   // 4. Seed initial trace events + handover + evidence-backed reflection report
   stores.traces.record({
-    sessionId: 'ses_bootstrap_01',
+    sessionId: 'ses_bootstrap_seed_01',
     agent: 'cursor-agent',
     kind: 'session-start',
     status: 'ok',
   })
   const okTrace = stores.traces.record({
-    sessionId: 'ses_bootstrap_01',
+    sessionId: 'ses_bootstrap_seed_01',
     agent: 'cursor-agent',
     kind: 'tool',
     tool: 'env_overview',
@@ -128,7 +138,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     args: '{}',
   })
   const readTrace = stores.traces.record({
-    sessionId: 'ses_bootstrap_01',
+    sessionId: 'ses_bootstrap_seed_01',
     agent: 'cursor-agent',
     kind: 'tool',
     tool: 'fs_read',
@@ -139,7 +149,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     args: '{"path":"package.json"}',
   })
   stores.traces.record({
-    sessionId: 'ses_bootstrap_01',
+    sessionId: 'ses_bootstrap_seed_01',
     agent: 'cursor-agent',
     kind: 'tool',
     tool: 'fs_list',
@@ -150,7 +160,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     args: '{"path":"src"}',
   })
   stores.traces.record({
-    sessionId: 'ses_bootstrap_01',
+    sessionId: 'ses_bootstrap_seed_01',
     agent: 'cursor-agent',
     kind: 'session-end',
     status: 'ok',
@@ -159,7 +169,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
   await stores.traces.waitForPending()
 
   await stores.handovers.save({
-    sessionId: 'ses_bootstrap_01',
+    sessionId: 'ses_bootstrap_seed_01',
     agent: 'cursor-agent',
     title: 'Inicjalizacja magazynu wiedzy i procedur audytu MCP-AIO',
     summary: 'Zapisano architekturę bazową, dwie procedury skilli (w tym aktualizację v2 optymalizującą budżet kontekstu) oraz zestaw ewaluacyjny.',
@@ -170,8 +180,8 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
   })
 
   const reflection = await stores.reflections.create({
-    sessionId: 'ses_bootstrap_01',
-    title: 'Optymalizacja kolejności odczytu i budżetu kontekstu w sesji ses_bootstrap_01',
+    sessionId: 'ses_bootstrap_seed_01',
+    title: 'Optymalizacja kolejności odczytu i budżetu kontekstu w sesji ses_bootstrap_seed_01',
     severity: 'low',
     confidence: 'high',
     verificationStatus: 'applied_to_skill',
@@ -249,7 +259,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     toId: readTrace.id,
     relation: 'derived_from_trace',
     note: 'Dowód z audytu sesji początkowej',
-    author: 'bootstrap-seed',
+    author: BOOTSTRAP_AUTHOR,
   })
   await stores.graph.addEdge({
     fromKind: 'reflection',
@@ -258,7 +268,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     toId: 'workspace-audit-protocol',
     relation: 'improves_skill',
     note: 'Zastosowano poprawkę tworzącą wersję v2',
-    author: 'bootstrap-seed',
+    author: BOOTSTRAP_AUTHOR,
   })
   await stores.graph.addEdge({
     fromKind: 'eval',
@@ -267,7 +277,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     toId: 'workspace-audit-protocol',
     relation: 'validates_skill',
     note: 'Zestaw asercji regresyjnych skilla',
-    author: 'bootstrap-seed',
+    author: BOOTSTRAP_AUTHOR,
   })
   await stores.graph.addEdge({
     fromKind: 'memory',
@@ -275,7 +285,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     toKind: 'trace',
     toId: okTrace.id,
     relation: 'authored_in_session',
-    author: 'bootstrap-seed',
+    author: BOOTSTRAP_AUTHOR,
   })
   await stores.graph.addEdge({
     fromKind: 'memory',
@@ -284,7 +294,7 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     toId: 'workspace-audit-protocol',
     relation: 'relates_to',
     note: 'Reguła ochrony budżetu kontekstu egzekwowana w v2',
-    author: 'bootstrap-seed',
+    author: BOOTSTRAP_AUTHOR,
   })
   await stores.graph.addEdge({
     fromKind: 'task',
@@ -292,6 +302,6 @@ export async function seedInitialWorkspaceIfEmpty(stores: UnifiedStores): Promis
     toKind: 'eval',
     toId: suite.id,
     relation: 'relates_to',
-    author: 'bootstrap-seed',
+    author: BOOTSTRAP_AUTHOR,
   })
 }

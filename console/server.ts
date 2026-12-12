@@ -877,7 +877,7 @@ export async function createMcpAioApp(
       const stdioEntry = resolve(__dirname, 'agent-env-mcp-server', 'src', 'index.ts')
       const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
 
-      sendRedactedJson(res, 200, {
+      const overviewBody = {
         caller,
         geminiConfigured: isGeminiConfigured(),
         aiConfigured: inferenceState.anyConfigured,
@@ -921,7 +921,10 @@ export async function createMcpAioApp(
         pendingApprovals: pendingApprovals.slice(0, 6),
         openTasks: tasks.filter((t) => t.status !== 'done').slice(0, 8),
         recentReflections: reflections.slice(0, 4),
-      })
+      }
+      // Sample rows written by the bootstrap seed carry the `_seed_` marker, so the
+      // page can label them as demo content instead of showing them as history.
+      sendRedactedJson(res, 200, { ...overviewBody, demo: hasSeedRows(overviewBody) })
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
