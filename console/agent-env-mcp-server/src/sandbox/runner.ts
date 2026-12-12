@@ -17,7 +17,7 @@
 import { spawn } from 'node:child_process'
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix, relative, sep } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
 import { runDocker, engineInfo } from '../lib/docker.js'
@@ -351,7 +351,7 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
   const containerUser = ownUid === 0 ? '65534:65534' : `${ownUid}:${ownGid}`
   if (ownUid === 0) await chmod(input.rootDir, 0o777).catch(() => undefined)
 
-  const relativeCwd = input.cwd.replace(/^\/+/, '') || '.'
+  const workdir = posix.join('/work', ...relative(input.rootDir, input.cwd).split(sep))
   const args = [
     'run',
     '--rm',
@@ -380,7 +380,7 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
     '-v',
     `${input.rootDir}:/work:rw`,
     '--workdir',
-    `/work/${relativeCwd}`,
+    workdir,
     '--env-file',
     envFile,
     '--entrypoint',

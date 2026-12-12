@@ -17342,6 +17342,7 @@ async function runHardenedSandboxSuite(tempRoot: string): Promise<void> {
       const mounts = argText.split('\n').filter((line) => line === 'ARG: -v')
       assert.equal(mounts.length, 1, String(mounts.length))
       assert.equal(argValue('-v'), `${join(home, 'sandbox')}:/work:rw`)
+      assert.equal(argValue('--workdir'), '/work')
       assert.equal(argText.includes(`ARG: ${home}:/work`), false)
       assert.equal(argText.includes('ARG: test-image:1'), true)
       // The secret travels in the per-run env file, with HOME inside the mount.

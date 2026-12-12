@@ -95,13 +95,15 @@ export class EgressProxy {
         res.end(JSON.stringify({ error: 'EGRESS_DENIED', host: target.hostname }))
         return
       }
+      const headers = { ...req.headers, host: target.host }
+      delete headers['proxy-authorization']
       const upstream = httpRequest(
         {
           host: target.hostname,
           port: target.port || 80,
           path: `${target.pathname}${target.search}`,
           method: req.method,
-          headers: { ...req.headers, host: target.host, 'proxy-authorization': undefined as unknown as string },
+          headers,
         },
         (upstreamRes) => {
           res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers)

@@ -140,7 +140,7 @@ const open = async (overrides: Record<string, unknown> = {}) => {
     const out = String(inside.json.stdout ?? '')
     report('container runs', inside.isError === false && inside.json.backend === 'container', inside.json.errorCode ?? 'ok')
     report('HOME is /work', /HOME=\/work\b/.test(out), out.split('\n').find((line) => line.startsWith('HOME=')) ?? '')
-    report('cwd is inside the mount', /PWD=\/work(\/|$)/.test(out), out.split('\n').find((line) => line.startsWith('PWD=')) ?? '')
+    report('cwd is inside the mount', /^PWD=\/work$/m.test(out), out.split('\n').find((line) => line.startsWith('PWD=')) ?? '')
     const uid = Number((out.match(/UID=(\d+)/) ?? [])[1] ?? -1)
     const callerUid = typeof process.getuid === 'function' ? process.getuid() : 0
     report(
@@ -195,7 +195,7 @@ const open = async (overrides: Record<string, unknown> = {}) => {
   const srv = await open()
   try {
     const memory = await srv.call('sandbox_exec', {
-      command: 'node -e "const a=[];while(true)a.push(Buffer.alloc(8*1024*1024))"',
+      command: 'node -e "const a=[];while(true)a.push(Buffer.alloc(8*1024*1024,1))"',
       maxMemoryMb: 96,
       timeoutMs: 60_000,
     })
@@ -304,17 +304,21 @@ const open = async (overrides: Record<string, unknown> = {}) => {
     await srv.close()
   }
 
-  const server = createServer((_req, res) => {
+  const server = createServer((req, res) => {
+    if (req.headers['proxy-authorization']) {
+      res.writeHead(400).end()
+      return
+    }
     res.writeHead(200, { 'content-type': 'text/plain' })
     res.end('allowlisted-ok')
   })
-  await new Promise<void>((resolve) => server.listen(0, '0.0.0.0', () => resolve()))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
   const address = server.address()
   const port = typeof address === 'object' && address ? address.port : 0
-  const allowlisted = await open({ sandboxEgressMode: 'allowlist', sandboxEgressHosts: ['host.docker.internal'] })
+  const allowlisted = await open({ sandboxEgressMode: 'allowlist', sandboxEgressHosts: ['127.0.0.1'] })
   try {
     const open1 = await allowlisted.call('sandbox_exec', {
-      command: `wget -q -T 8 -O - http://host.docker.internal:${port}/`,
+      command: `no_proxy= NO_PROXY= wget -q -T 8 -O - http://127.0.0.1:${port}/`,
       timeoutMs: 60_000,
     })
     report(
