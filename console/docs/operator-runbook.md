@@ -741,3 +741,87 @@ nazwane czasownikiem („Skanuj”, „Uruchom”, „Przelicz”, „Auto-Assig
 niszczących („Usuń”, „Unieważnij”, „Wstrzymaj”). Formularze wypełniono tylko
 tam, gdzie test wymagał wartości. Nie każdy przycisk i nie każda kombinacja pól
 została przeklikana — to pozostaje do sprawdzenia ręcznego.
+
+## 16. Rejestr akcji nieodwracalnych i zgody
+
+Nieodwracalna akcja nie pyta o zgodę w każdym narzędziu. Jest jedna lista
+(`console/agent-env-mcp-server/src/irreversible/registry.ts`), a jeden strażnik
+czyta ją przed handlerem każdego narzędzia. Wywołanie bez zgody kończy się
+odmową `IRREVERSIBLE_CONSENT_REQUIRED:<id>`; wywołanie ze zgodą przechodzi.
+
+### Rejestr
+
+| Akcja | Waga | Zgoda | Czas życia |
+| --- | --- | --- | --- |
+| `publish` | critical | tak, cztery oczy | 30 min |
+| `secret_write` | critical | tak, cztery oczy | 10 min |
+| `git_push` | high | tak | 15 min |
+| `deploy_run` | high | tak | 30 min |
+| `home_delete` | high | tak | 15 min |
+| `sandbox_exec` | high | tak | 15 min |
+| `connector_write` | high | tak | 15 min |
+| `db_execute` | high | tak | 15 min |
+| `trace_wipe` | high | tak | 15 min |
+| `memory_write` | medium | tak | 60 min |
+| `notify_send` | medium | tak | 60 min |
+| `secret_read` | low | nie (tylko nazwy) | — |
+
+Wpisz `--consent list`, żeby zobaczyć listę z bieżącego kodu razem z żywymi
+zgodami.
+
+### Zgoda i odmowa
+
+```sh
+cd console
+
+# co jest w rejestrze i jakie zgody są żywe
+AGENT_ENV_HOME=/tmp/console-e2e npx tsx agent-env-mcp-server/src/index.ts --consent list
+
+# zgoda na jedną akcję na 30 minut
+AGENT_ENV_HOME=/tmp/console-e2e npx tsx agent-env-mcp-server/src/index.ts \
+  --consent grant --action deploy_run --ttl 30m --by ala --note "wydanie 0.1.13"
+
+# cztery oczy: ta sama komenda z innym --by, bo jedna osoba to za mało
+AGENT_ENV_HOME=/tmp/console-e2e npx tsx agent-env-mcp-server/src/index.ts \
+  --consent grant --action publish --ttl 30m --by ola
+
+# odwołanie: id z --consent list (albo z --all)
+AGENT_ENV_HOME=/tmp/console-e2e npx tsx agent-env-mcp-server/src/index.ts \
+  --consent revoke --id cns_... --by ala --note "po wydaniu"
+```
+
+Zgody leżą w `$AGENT_ENV_HOME/consents/consents.jsonl`. Plik jest append-only:
+odwołanie to nowy wiersz tego samego `id`, więc historia zostaje czytelna.
+Zgoda działa na jedną akcję; `--params <hash>` wiąże ją z jednym wywołaniem
+(skrót parametrów jest w treści odmowy), a bez `--params` obejmuje każdy
+`git push` w swoim czasie życia.
+
+### Co zrobić przy odmowie
+
+Odmowa jest zwrócona jako błąd narzędzia, więc praca się nie wykonała. Treść
+mówi, która akcja, dlaczego i jaka komenda daje zgodę:
+
+```
+Error: IRREVERSIBLE_CONSENT_REQUIRED:git_push — Brak zgody operatora na akcję "git_push".
+Hint: ... Zgoda operatora: npx tsx agent-env-mcp-server/src/index.ts --consent grant --action git_push --ttl 15m --by operator.
+```
+
+1. Przeczytaj `id` akcji i powód: `no_consent` (nikt nie wydał zgody),
+   `expired` (minęło `expiresAt`), `revoked` (ktoś odwołał), `params_mismatch`
+   (zgoda dotyczy innych parametrów), `second_eye_required` (brakuje drugiego
+   operatora) albo `read_only_access` (profil nie ma prawa zapisu).
+2. Przy `read_only_access` nie wydawaj zgody — uruchom serwer z profilem
+   `ops`/`full` albo `coding`; `research` i `minimal` są tylko do odczytu,
+   a `AGENT_ENV_ACCESS=read` zwęża każdy profil.
+3. Przy `second_eye_required` poproś drugą osobę o `--consent grant` z innym
+   `--by`.
+4. Chcesz najpierw zobaczyć, co by się stało: dodaj `"dryRun": true` do
+   `sandbox_exec`. Odpowiedź podaje akcję, skrót parametrów i stan zgody, i nic
+   nie wykonuje.
+5. Każda odmowa jest w dzienniku C1 jako `kind: "irreversible_refused"` z
+   `workPerformed: false`, więc w raporcie widać „nie miał zgody” osobno od
+   „nie udało się”.
+
+Strażnik jest domyślnie włączony. Wyłącza go `AGENT_ENV_IRREVERSIBLE_GUARD=0`
+(tylko do diagnostyki na jednorazowym home), a plik zgód zmienia
+`AGENT_ENV_CONSENTS_FILE`.

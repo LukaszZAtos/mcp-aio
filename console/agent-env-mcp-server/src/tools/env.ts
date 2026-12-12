@@ -309,6 +309,11 @@ export interface McpClientProfile {
   recommendedFor: string
   groups: string[]
   extraTools?: string[]
+  /**
+   * `read` means the profile may not run an irreversible action, even with a
+   * consent: it has no right to write, so it has no right to undo nothing.
+   */
+  access: 'read' | 'write'
 }
 
 export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
@@ -320,6 +325,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     recommendedFor: 'Cursor, Claude Code, długie sesje wielokrokowe i minimalny koszt kontekstu',
     groups: ['gateway'],
     extraTools: ['tool_search'],
+    access: 'write',
   },
   {
     id: 'minimal',
@@ -327,6 +333,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     description: 'Pamięć, skille, środowisko i tool_search. Najniższy narzut tokenów schematu na turę.',
     recommendedFor: 'Szybkie sesje z dynamicznym wyszukiwaniem narzędzi',
     groups: ['environment', 'memory', 'skills', 'sources'],
+    access: 'read',
   },
   {
     id: 'coding',
@@ -334,6 +341,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     description: 'Pliki, Git, testy, Sandbox, pamięć, skille i artefakty — zoptymalizowany pod limit 40 narzędzi w Cursor i Claude Code. Plan zadań jest w profilu orchestration.',
     recommendedFor: 'Cursor, Claude Code, Windsurf, VS Code',
     groups: ['environment', 'files', 'memory', 'skills', 'git', 'test', 'sandbox', 'artifacts'],
+    access: 'write',
   },
   {
     id: 'orchestrator',
@@ -341,6 +349,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     description: 'Współpraca równoległa z dzierżawami ścieżek, kontraktami, handoverami, celami, artefaktami i grafem wiedzy.',
     recommendedFor: 'Zespoły agentów dzielące jedno repozytorium',
     groups: ['environment', 'files', 'memory', 'skills', 'graph', 'tasks', 'goals', 'artifacts', 'handovers', 'orchestrator'],
+    access: 'write',
   },
   {
     id: 'research',
@@ -348,6 +357,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     description: 'RAG hybrydowy, graf wiedzy, web_fetch, HTTP, artefakty, katalog źródeł, dziennik optymalizacji oraz szablony promptów.',
     recommendedFor: 'Analiza dokumentacji, synteza wiedzy i audyt',
     groups: ['environment', 'memory', 'skills', 'graph', 'rag', 'web', 'http', 'sources', 'prompts', 'reflections', 'artifacts', 'optimization_journal'],
+    access: 'read',
   },
   {
     id: 'ops',
@@ -355,6 +365,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     description: 'Pipeline workflow, automatyzacje, procesy, SQLite, ślady, Bramka Zgód, artefakty, optymalizacja, AI oraz most zewnętrznych MCP.',
     recommendedFor: 'Operatorzy DevOps, monitorowanie i integracje',
     groups: ['environment', 'memory', 'skills', 'traces', 'outcomes', 'promotion', 'trajectory', 'evaluation', 'routing', 'budget', 'optimization_advice', 'governance', 'workflows', 'automations', 'processes', 'sqlite', 'mcp_bridge', 'inference', 'artifacts', 'optimization_journal'],
+    access: 'write',
   },
   {
     id: 'full',
@@ -362,6 +373,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     description: 'Pełny zestaw wszystkich zarejestrowanych grup narzędzi MCP bez filtrowania.',
     recommendedFor: 'Zaawansowane środowisko bez limitu narzędzi',
     groups: TOOL_GROUPS.map((g) => g.group),
+    access: 'write',
   },
 ]
 
@@ -403,6 +415,8 @@ export function sanitizeAgentLabel(raw?: string | null): string | null {
 export interface ResolvedMcpProfileSelection {
   profileId: string
   groups: string[] | undefined
+  /** `read` profiles may not run an irreversible action, even with a consent. */
+  accessMode: 'read' | 'write'
   effectiveGroups: string[]
   allowedExtraTools: string[]
   isFiltered: boolean
@@ -444,6 +458,7 @@ export function resolveMcpProfileSelection(input: {
   let isFiltered = false
   let profileId = 'full'
   let candidateExtras: string[] = []
+  let accessMode: 'read' | 'write' = 'write'
 
   if (matchedProfile && matchedProfile.id !== 'full') {
     const merged = new Set<string>([...matchedProfile.groups, ...validExtraGroups])
@@ -451,6 +466,8 @@ export function resolveMcpProfileSelection(input: {
     isFiltered = true
     profileId = validExtraGroups.length > 0 ? `${matchedProfile.id}+custom` : matchedProfile.id
     candidateExtras = matchedProfile.extraTools ?? []
+    // Extra groups do not grant the right to write: the profile still decides it.
+    accessMode = matchedProfile.access
   } else if (validExtraGroups.length > 0) {
     effectiveGroups = [...new Set(validExtraGroups)]
     isFiltered = effectiveGroups.length < TOOL_GROUPS.length
@@ -475,6 +492,7 @@ export function resolveMcpProfileSelection(input: {
   return {
     profileId,
     groups: isFiltered ? effectiveGroups : undefined,
+    accessMode,
     effectiveGroups,
     allowedExtraTools,
     isFiltered,
@@ -571,6 +589,7 @@ export function enforceTokenMcpPolicy(
   return {
     profileId,
     groups: isFiltered ? effectiveGroups : undefined,
+    accessMode: requested.accessMode,
     effectiveGroups,
     allowedExtraTools,
     isFiltered,

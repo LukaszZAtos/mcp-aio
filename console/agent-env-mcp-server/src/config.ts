@@ -72,6 +72,9 @@ export interface Config {
   budgetsFile: string
   budgetsJournalFile: string
   adviceFile: string
+  consentsFile: string
+  irreversibleGuard: boolean
+  accessMode: 'read' | 'write'
   minRoutingTokens: number
   routingOverheadUsd: number
   workflowsFile: string
@@ -179,6 +182,9 @@ export const config: Config = {
   budgetsFile: resolve(process.env.AGENT_ENV_BUDGETS_FILE?.trim() || join(home, 'budgets.json')),
   budgetsJournalFile: resolve(process.env.AGENT_ENV_BUDGETS_JOURNAL_FILE?.trim() || join(home, 'budgets.jsonl')),
   adviceFile: resolve(process.env.AGENT_ENV_ADVICE_FILE?.trim() || join(home, 'optimization', 'advice.jsonl')),
+  consentsFile: resolve(process.env.AGENT_ENV_CONSENTS_FILE?.trim() || join(home, 'consents', 'consents.jsonl')),
+  irreversibleGuard: boolEnv('AGENT_ENV_IRREVERSIBLE_GUARD', true),
+  accessMode: process.env.AGENT_ENV_ACCESS?.trim().toLowerCase() === 'read' ? 'read' : 'write',
   minRoutingTokens: intEnv('AGENT_ENV_MIN_ROUTING_TOKENS', 1_000),
   routingOverheadUsd: Number.parseFloat(process.env.AGENT_ENV_ROUTING_OVERHEAD_USD?.trim() || '0.00002') || 0.00002,
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),

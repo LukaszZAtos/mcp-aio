@@ -3,6 +3,52 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.13 - 2026-12-12
+
+### Rejestr akcji nieodwracalnych (plan D3)
+
+- **Jedna lista zamiast warunku w każdym narzędziu.**
+  `agent-env-mcp-server/src/irreversible/registry.ts` ma 12 akcji: `publish`
+  i `secret_write` (waga `critical`, cztery oczy), `git_push`, `deploy_run`,
+  `home_delete`, `sandbox_exec`, `connector_write`, `db_execute` i `trace_wipe`
+  (`high`), `memory_write` i `notify_send` (`medium`) oraz `secret_read`
+  (`low`, bez zgody). Każda akcja ma opis, wagę, czas życia zgody i to, czy
+  wolno jej użyć `dry_run`. Dodanie wiersza do listy wystarcza, żeby chronić
+  nową akcję.
+- **Jeden strażnik.** `src/irreversible/guard.ts` jest wołany w
+  `installPolicyGuardAndFilter` przed handlerem każdego narzędzia, więc nie da
+  się go ominąć per narzędzie. Komenda `git push` albo `npm publish` ukryta
+  w `sandbox_exec`/`sandbox_run` jest klasyfikowana po tekście komendy, a przy
+  kilku akcjach naraz wygrywa najcięższa.
+- **Zgoda z czasem życia.** Zgody leżą w
+  `$AGENT_ENV_HOME/consents/consents.jsonl` (`AGENT_ENV_CONSENTS_FILE`),
+  append-only: akcja, kto wydał, `expiresAt`, opcjonalny `paramsHash`
+  (zgoda związana z jednym wywołaniem). Zgoda wygasa, daje się odwołać nowym
+  wierszem tego samego id, nie działa na inną akcję ani na inne parametry;
+  przy czterech oczach liczą się dwaj różni operatorzy. Ucięty wiersz trafia do
+  `skippedLines`.
+- **Odmowa jest wpisem w dzienniku C1.** Każda odmowa to
+  `source: "irreversible"`, `kind: "irreversible_refused"`, `outcome: "failed"`,
+  `evidence.workPerformed: false` z id akcji, powodem i skrótem parametrów —
+  „nie mam zgody” nie wygląda jak „nie udało się”.
+- **`dryRun` na `sandbox_exec`.** Podgląd zwraca akcję, skrót parametrów i stan
+  zgody, nic nie wykonuje, i też jest wpisem C1 (`kind: "irreversible_dry_run"`).
+- **Profil bez prawa zapisu.** Profile `research` i `minimal` mają dostęp
+  `read` i nie uruchomią akcji nieodwracalnej nawet ze zgodą; `ops`, `full`,
+  `coding`, `orchestrator` i `gateway` mają `write`. `AGENT_ENV_ACCESS=read`
+  zwęża każdy profil, `AGENT_ENV_IRREVERSIBLE_GUARD=0` wyłącza strażnika
+  (domyślnie włączony).
+- **CLI operatora.** `--consent list [--action <id>] [--all]`,
+  `--consent grant --action <id> [--ttl 30m] [--by <nazwa>] [--note <tekst>]
+  [--params <hash>]`, `--consent revoke --id <cns_...>`; `--consent list`
+  pokazuje rejestr razem z żywymi zgodami.
+- Suita 71 (4 bloki): rejestr i klasyfikacja wywołań, czas życia, odwołanie,
+  inna akcja i inne parametry, cztery oczy, restart i ucięty wiersz, profil
+  `read`, nowy wiersz rejestru, który od razu chroni nową akcję, oraz żywa
+  instancja: `git push` bez zgody odrzucony i brak gałęzi na zdalnym
+  repozytorium, podgląd `dryRun`, zgoda na inną akcję bez skutku, zgoda i realne
+  wypchnięcie, restart z zachowaną zgodą, odwołanie i odmowa.
+
 ## 0.1.12 - 2026-12-12
 
 ### Wersje store'ów i migracje (plan D2)

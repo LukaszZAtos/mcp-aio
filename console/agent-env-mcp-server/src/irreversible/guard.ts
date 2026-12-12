@@ -1,0 +1,211 @@
+/**
+ * The one guard every tool passes through before its handler runs.
+ *
+ * It reads the registry, asks the consent store and writes a ledger line when
+ * it refuses. Nothing here is per tool: a call is classified from `tool` and
+ * `args`, so a push hidden inside `sandbox_exec` is judged as a push.
+ *
+ * A refusal is `isError: true` with the action id in the first line, and it is
+ * recorded in the C1 ledger as `kind: "irreversible_refused"` with
+ * `workPerformed: false`, so "no consent" never looks like "it failed".
+ */
+import { fail, okJson, type ToolTextResult } from '../lib/result.js'
+import type { ConsentStore } from '../store/consents.js'
+import type { OutcomeStore } from '../store/outcomes.js'
+import {
+  detectIrreversibleCall,
+  type IrreversibleAction,
+  IRREVERSIBLE_ACTIONS,
+  type IrreversibleMatch,
+} from './registry.js'
+
+export type AccessMode = 'read' | 'write'
+
+export interface IrreversibleGuardInput {
+  tool: string
+  args: Record<string, unknown>
+  consents: ConsentStore
+  outcomes?: OutcomeStore
+  accessMode?: AccessMode
+  sessionId: string
+  agent: string
+  registry?: IrreversibleAction[]
+  now?: number
+}
+
+export type IrreversibleRefusalReason = 'no_consent' | 'expired' | 'revoked' | 'params_mismatch' | 'second_eye_required' | 'read_only_access'
+
+export interface IrreversibleAllowance {
+  allowed: true
+  action: IrreversibleAction | null
+}
+
+export interface IrreversibleRefusal {
+  allowed: false
+  response: ToolTextResult
+  action: IrreversibleAction
+  reason: IrreversibleRefusalReason
+  /** True for a dry run: the call was answered with a preview, not refused. */
+  preview: boolean
+}
+
+export type IrreversibleGuardResult = IrreversibleAllowance | IrreversibleRefusal
+
+function grantHint(action: IrreversibleAction): string {
+  const ttl = Math.max(1, Math.round(action.consentTtlMs / 60_000))
+  const command = `npx tsx agent-env-mcp-server/src/index.ts --consent grant --action ${action.id} --ttl ${ttl}m --by operator`
+  const second = action.fourEyes ? ' Ta akcja wymaga dwóch różnych operatorów (cztery oczy): wydaj drugą zgodę z innym --by.' : ''
+  return `Zgoda operatora: ${command}.${second} Podgląd bez wykonania: dodaj "dryRun": true.`
+}
+
+function refusalReasonText(reason: IrreversibleRefusalReason, action: IrreversibleAction): string {
+  switch (reason) {
+    case 'read_only_access':
+      return `Profil albo tryb dostępu ma tylko prawo odczytu, więc akcja "${action.id}" jest niedostępna.`
+    case 'expired':
+      return `Zgoda na "${action.id}" wygasła przed tym wywołaniem.`
+    case 'revoked':
+      return `Zgoda na "${action.id}" została odwołana.`
+    case 'params_mismatch':
+      return `Zgoda na "${action.id}" dotyczy innych parametrów (niezgodny skrót wywołania).`
+    case 'second_eye_required':
+      return `Zgoda na "${action.id}" wymaga dwóch różnych operatorów (cztery oczy).`
+    case 'no_consent':
+    default:
+      return `Brak zgody operatora na akcję "${action.id}".`
+  }
+}
+
+/** Ask the registry whether this call needs anything at all. */
+export function classifyIrreversibleCall(
+  tool: string,
+  args: Record<string, unknown>,
+  registry: IrreversibleAction[] = IRREVERSIBLE_ACTIONS,
+): IrreversibleMatch | null {
+  return detectIrreversibleCall(tool, args, registry)
+}
+
+export async function guardIrreversibleCall(input: IrreversibleGuardInput): Promise<IrreversibleGuardResult> {
+  const match = classifyIrreversibleCall(input.tool, input.args, input.registry ?? IRREVERSIBLE_ACTIONS)
+  if (!match || !match.action.requiresConsent) {
+    return { allowed: true, action: match?.action ?? null }
+  }
+  const action = match.action
+  const now = input.now ?? Date.now()
+
+  // A preview never executes anything, so it needs no consent: it is how an
+  // operator or an agent sees which action a call is before asking for one.
+  if (input.args.dryRun === true && action.dryRun) {
+    const decision = await input.consents.check({
+      action: action.id,
+      paramsHash: match.paramsHash,
+      fourEyes: action.fourEyes,
+      now,
+    })
+    await recordOutcome(input, 'irreversible_dry_run', 'success', match, {
+      reason: 'dry_run',
+      workPerformed: false,
+      wouldRequireConsent: !decision.ok,
+      consentState: decision.ok ? 'granted' : (decision.reason ?? 'no_consent'),
+    })
+    return {
+      allowed: false,
+      preview: true,
+      action,
+      reason: 'no_consent',
+      response: okJson({
+        dryRun: true,
+        executed: false,
+        action: {
+          id: action.id,
+          description: action.description,
+          weight: action.weight,
+          requiresConsent: action.requiresConsent,
+          consumesConsent: true,
+        },
+        call: { tool: input.tool, target: match.target, paramsHash: match.paramsHash },
+        consent: {
+          satisfied: decision.ok,
+          reason: decision.ok ? null : (decision.reason ?? 'no_consent'),
+          grantedBy: decision.grantedBy,
+        },
+        message: `Podgląd akcji "${action.id}". Nic nie zostało wykonane.`,
+      }),
+    }
+  }
+
+  if ((input.accessMode ?? 'write') === 'read') {
+    await recordOutcome(input, 'irreversible_refused', 'failed', match, {
+      reason: 'read_only_access',
+      workPerformed: false,
+      accessMode: input.accessMode,
+    })
+    return {
+      allowed: false,
+      preview: false,
+      action,
+      reason: 'read_only_access',
+      response: fail(
+        `IRREVERSIBLE_CONSENT_REQUIRED:${action.id} — ${refusalReasonText('read_only_access', action)}`,
+        `${action.description} Włącz prawo zapisu (AGENT_ENV_ACCESS=write albo profil ops/full) i wydaj zgodę: ${grantHint(action)}`,
+      ),
+    }
+  }
+
+  const decision = await input.consents.check({
+    action: action.id,
+    paramsHash: match.paramsHash,
+    fourEyes: action.fourEyes,
+    now,
+  })
+  if (!decision.ok) {
+    const reason = (decision.reason ?? 'no_consent') as IrreversibleRefusalReason
+    await recordOutcome(input, 'irreversible_refused', 'failed', match, {
+      reason,
+      workPerformed: false,
+      activeConsents: decision.consents.filter((record) => record.active).length,
+      grantedBy: decision.grantedBy,
+    })
+    return {
+      allowed: false,
+      preview: false,
+      action,
+      reason,
+      response: fail(
+        `IRREVERSIBLE_CONSENT_REQUIRED:${action.id} — ${refusalReasonText(reason, action)}`,
+        `${action.description} Waga: ${action.weight}. ${grantHint(action)}`,
+      ),
+    }
+  }
+
+  return { allowed: true, action }
+}
+
+async function recordOutcome(
+  input: IrreversibleGuardInput,
+  kind: 'irreversible_refused' | 'irreversible_dry_run',
+  outcome: 'success' | 'failed',
+  match: IrreversibleMatch,
+  extra: Record<string, unknown>,
+): Promise<void> {
+  if (!input.outcomes) return
+  await input.outcomes
+    .record({
+      source: 'irreversible',
+      kind,
+      outcome,
+      sessionId: input.sessionId,
+      agent: input.agent,
+      evidence: {
+        action: match.action.id,
+        actionWeight: match.action.weight,
+        tool: input.tool,
+        target: match.target,
+        paramsHash: match.paramsHash,
+        matchedBy: match.matchedBy,
+        fourEyes: match.action.fourEyes,
+        ...extra,
+      },
+    })
+    .catch(() => undefined)
+}

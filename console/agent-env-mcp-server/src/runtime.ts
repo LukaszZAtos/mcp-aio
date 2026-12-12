@@ -57,6 +57,9 @@ import { SkillStore } from './store/skills.js'
 import { SnapshotStore } from './store/snapshots.js'
 import { defaultSources, SourceStore } from './store/sources.js'
 import { migrateAgentHome } from './store/schema.js'
+import { ConsentStore } from './store/consents.js'
+import { guardIrreversibleCall, type AccessMode } from './irreversible/guard.js'
+import type { IrreversibleAction } from './irreversible/registry.js'
 import { SqliteStore } from './store/sqlite.js'
 import { TaskStore } from './store/tasks.js'
 import { TokenStore } from './store/tokens.js'
@@ -135,6 +138,7 @@ export interface UnifiedStores {
   secrets: SecretStore
   graph: GraphStore
   policies: PolicyStore
+  consents: ConsentStore
   reflections: ReflectionStore
   evals: EvalStore
   runs: RunStore
@@ -216,6 +220,7 @@ export async function createUnifiedStores(
   const secrets = new SecretStore(cfg.secretsFile, cfg.secretKey)
   const graph = new GraphStore(cfg.graphFile, cfg.embeddingsFile)
   const policies = new PolicyStore(cfg.policiesFile, cfg.approvalsFile)
+  const consents = new ConsentStore(cfg.consentsFile)
   const reflections = new ReflectionStore(cfg.reflectionsFile)
   const evals = new EvalStore(cfg.evalsFile)
   const runs = new RunStore(cfg.runsFile)
@@ -280,6 +285,7 @@ export async function createUnifiedStores(
     secrets.init(),
     graph.init(),
     policies.init(),
+    consents.init(),
     reflections.init(),
     evals.init(),
     runs.init(),
@@ -335,6 +341,7 @@ export async function createUnifiedStores(
     secrets,
     graph,
     policies,
+    consents,
     reflections,
     evals,
     runs,
@@ -399,6 +406,10 @@ function installPolicyGuardAndFilter(
     enableHiddenDispatch?: boolean
     maxInlineOutputChars?: number | null
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
+    irreversibleGuard?: boolean
+    accessMode?: AccessMode
+    irreversibleRegistry?: IrreversibleAction[]
+    outcomes?: OutcomeStore
     handlerRegistry?: Map<string, (...callArgs: unknown[]) => unknown>
     exposedCatalogRegistry?: RegisteredToolCatalogEntry[]
     dispatchCatalogRegistry?: RegisteredToolCatalogEntry[]
@@ -488,6 +499,24 @@ function installPolicyGuardAndFilter(
     const isGatewayMetaTool = name === 'tool_dispatch' || name === 'code_mode_exec'
     const guarded = async (...callArgs: unknown[]) => {
       const rawArgs = (callArgs[0] && typeof callArgs[0] === 'object' ? callArgs[0] : {}) as Record<string, unknown>
+
+      // One registry for the actions that cannot be undone. This runs before
+      // any handler, so no tool can be reached around it.
+      if (options.irreversibleGuard) {
+        const verdict = await guardIrreversibleCall({
+          tool: name,
+          args: rawArgs,
+          consents: stores.consents,
+          outcomes: options.outcomes,
+          accessMode: options.accessMode ?? stores.config.accessMode,
+          sessionId: options.sessionId,
+          agent: options.agent,
+          registry: options.irreversibleRegistry,
+        })
+        if (!verdict.allowed) {
+          return verdict.response
+        }
+      }
 
       // Exclusive Multi-Agent Write-Path Lease Guard (always active when an orchestration project enforces leases)
       if (isWorkspaceWriteTool && rawArgs.scope !== 'sandbox' && typeof rawArgs.path === 'string') {
@@ -622,11 +651,16 @@ export function buildMcpServerInstance(
     dispatchableGroups?: string[]
     maxInlineOutputChars?: number | null
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
+    irreversibleGuard?: boolean
+    accessMode?: AccessMode
+    irreversibleRegistry?: IrreversibleAction[]
   },
 ): { server: McpServer; sessionId: string; agent: string; registeredToolsCount: number; registeredTools: string[] } {
   const sessionId = options?.sessionId ?? newSessionId()
   const agent = options?.agent ?? stores.config.agentLabel
   const enforcePolicyGates = options?.enforcePolicyGates ?? false
+  const irreversibleGuard = options?.irreversibleGuard ?? stores.config.irreversibleGuard
+  const accessMode = options?.accessMode ?? stores.config.accessMode
   const enableHiddenDispatch = !options?.allowedGroups || options.allowedGroups.includes('gateway')
 
   const server = new McpServer(
@@ -638,12 +672,20 @@ export function buildMcpServerInstance(
   const exposedCatalogRegistry: RegisteredToolCatalogEntry[] = []
   const dispatchCatalogRegistry: RegisteredToolCatalogEntry[] = []
 
+  // One ledger for the process: the guard writes its refusals here, the test
+  // tools append their runs, and the outcome tools read the same file.
+  const outcomeStore = new OutcomeStore(stores.config.outcomesFile)
+
   installToolTracing(server, stores.traces, sessionId, agent, stores.secrets)
   installPolicyGuardAndFilter(server, stores, {
     sessionId,
     agent,
     runId: options?.runId ?? null,
     enforcePolicyGates,
+    irreversibleGuard,
+    accessMode,
+    irreversibleRegistry: options?.irreversibleRegistry,
+    outcomes: outcomeStore,
     allowedGroups: options?.allowedGroups,
     allowedExtraTools: options?.allowedExtraTools,
     dispatchableGroups: options?.dispatchableGroups,
@@ -798,9 +840,6 @@ export function buildMcpServerInstance(
   registerWebTools(server, stores.config)
   registerWorkspaceTools(server, stores.config)
   registerGitTools(server, stores.git, context)
-  // One ledger for the process: the test tools append to it, the outcome tools
-  // read it, and both point at the same append-only file under the home.
-  const outcomeStore = new OutcomeStore(stores.config.outcomesFile)
   registerTestTools(server, stores.config, outcomeStore)
   registerOutcomeTools(server, outcomeStore)
   const groundedReflections = new GroundedReflectionStore(

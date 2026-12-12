@@ -80,6 +80,11 @@ export function registerSandboxTools(
         cwd: z.string().max(400).optional().default('.'),
         scope: z.enum(['sandbox', 'workspace']).optional().default('sandbox'),
         timeoutMs: z.number().int().min(500).max(180_000).optional(),
+        dryRun: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe('Show which irreversible action this command is and which consent it needs; run nothing.'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },

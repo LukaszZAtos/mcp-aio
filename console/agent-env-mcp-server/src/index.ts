@@ -7,6 +7,8 @@ import { config } from './config.js'
 import { checkToolchain } from './env/toolchain.js'
 import { renderHostConfig } from './hostconfig.js'
 import { createUnifiedStores } from './runtime.js'
+import { describeRegistry, findIrreversibleAction, IRREVERSIBLE_ACTIONS } from './irreversible/registry.js'
+import { ConsentStore, parseConsentDuration } from './store/consents.js'
 import { describeMigrationReport, migrateAgentHome } from './store/schema.js'
 import { resolveMcpProfileSelection, sanitizeAgentLabel, sanitizeSessionId } from './tools/env.js'
 import { startUi } from './ui/server.js'
@@ -28,6 +30,98 @@ function readFlagValue(args: string[], flag: string): string | undefined {
   return inline ? inline.slice(prefix.length) : undefined
 }
 
+async function runConsentCommand(args: string[]): Promise<number> {
+  const sub = (readFlagValue(args, '--consent') ?? 'list').trim().toLowerCase()
+  const store = new ConsentStore(config.consentsFile)
+  await store.init()
+
+  if (sub === 'list') {
+    const action = readFlagValue(args, '--action')
+    const registry = action ? IRREVERSIBLE_ACTIONS.filter((item) => item.id === action) : IRREVERSIBLE_ACTIONS
+    const listed = await store.list({ action, includeInactive: args.includes('--all') })
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          registry: describeRegistry(registry),
+          consents: listed.consents,
+          skippedLines: listed.skippedLines,
+          file: listed.file,
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    return 0
+  }
+
+  if (sub === 'grant') {
+    const actionId = readFlagValue(args, '--action')
+    if (!actionId) {
+      process.stderr.write(`Pass --action <id>. Known actions: ${IRREVERSIBLE_ACTIONS.map((a) => a.id).join(', ')}\n`)
+      return 1
+    }
+    const definition = findIrreversibleAction(actionId)
+    if (!definition || !definition.requiresConsent) {
+      process.stderr.write(`Action \"${actionId}\" needs no consent or does not exist.\n`)
+      return 1
+    }
+    const ttlRaw = readFlagValue(args, '--ttl')
+    const ttlMs = ttlRaw ? parseConsentDuration(ttlRaw) : definition.consentTtlMs
+    if (ttlMs === null || ttlMs === undefined) {
+      process.stderr.write(`Cannot read --ttl \"${ttlRaw}\". Use 30s, 15m, 2h or 1d.\n`)
+      return 1
+    }
+    const record = await store.grant({
+      action: actionId,
+      grantedBy: readFlagValue(args, '--by') ?? 'operator',
+      ttlMs,
+      paramsHash: readFlagValue(args, '--params') ?? null,
+      note: readFlagValue(args, '--note') ?? null,
+    })
+    const decision = await store.check({ action: actionId, fourEyes: definition.fourEyes })
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          granted: record,
+          satisfied: decision.ok,
+          reason: decision.reason ?? null,
+          fourEyes: definition.fourEyes,
+          fourEyesHint:
+            !decision.ok && decision.reason === 'second_eye_required'
+              ? 'Ta akcja wymaga drugiej zgody od innego operatora: powtórz grant z innym --by.'
+              : null,
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    return 0
+  }
+
+  if (sub === 'revoke') {
+    const id = readFlagValue(args, '--id')
+    if (!id) {
+      process.stderr.write('Pass --id <cns_...>. Use --consent list to read the ids.\n')
+      return 1
+    }
+    try {
+      const revoked = await store.revoke({
+        id,
+        revokedBy: readFlagValue(args, '--by') ?? 'operator',
+        note: readFlagValue(args, '--note') ?? null,
+      })
+      process.stdout.write(`${JSON.stringify({ revoked }, null, 2)}\n`)
+      return 0
+    } catch (error) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+      return 1
+    }
+  }
+
+  process.stderr.write(`Unknown --consent command \"${sub}\". Use list, grant or revoke.\n`)
+  return 1
+}
+
 export async function serveMcp(options?: ServeMcpOptions): Promise<void> {
   const stores = await createUnifiedStores(config)
   const resolved = resolveMcpProfileSelection({
@@ -41,6 +135,9 @@ export async function serveMcp(options?: ServeMcpOptions): Promise<void> {
     enforcePolicyGates: true,
     allowedGroups: resolved.groups,
     allowedExtraTools: resolved.allowedExtraTools,
+    // A profile without the right to write cannot run an irreversible action,
+    // even with a consent. The environment can only narrow this, never widen it.
+    accessMode: resolved.accessMode === 'read' ? 'read' : stores.config.accessMode,
     sessionId: safeSessionId,
     agent: safeAgent,
   })
@@ -64,8 +161,16 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts --ui        Start legacy standalone HTTP console\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --check     Check available CLI runtimes & browser\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --migrate [--dry-run]   Version and migrate every store in AGENT_ENV_HOME\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts --consent list [--action <id>] [--all]   Irreversible actions and live consents\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts --consent grant --action <id> [--ttl 30m] [--by <name>] [--note <text>] [--params <hash>]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts --consent revoke --id <cns_...> [--by <name>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n`,
     )
+    return
+  }
+
+  if (args.includes('--consent')) {
+    process.exitCode = await runConsentCommand(args)
     return
   }
 

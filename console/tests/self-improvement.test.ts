@@ -99,6 +99,11 @@ function testConfig(homeDir: string): Config {
     budgetsFile: join(homeDir, 'budgets.json'),
     budgetsJournalFile: join(homeDir, 'budgets.jsonl'),
     adviceFile: join(homeDir, 'optimization', 'advice.jsonl'),
+    consentsFile: join(homeDir, 'consents', 'consents.jsonl'),
+    // The irreversible guard is off in the older suites, which call these tools
+    // by the hundred; suite 71 turns it on and proves it refuses without consent.
+    irreversibleGuard: false,
+    accessMode: 'write',
     minRoutingTokens: 1_000,
     routingOverheadUsd: 0.00002,
     workflowsFile: join(homeDir, 'workflows.json'),
@@ -11560,8 +11565,9 @@ async function runTests(): Promise<void> {
     await runOptimizationAdviceSuite(tempRoot)
     await runSecurityReviewSuite(tempRoot)
     await runStoreMigrationSuite(tempRoot)
+    await runIrreversibleRegistrySuite(tempRoot)
 
-    process.stdout.write('ALL 70 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 71 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -16598,3 +16604,407 @@ runTests().catch((err) => {
   process.stderr.write(`TEST FAILURE: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`)
   process.exit(1)
 })
+async function runIrreversibleRegistrySuite(tempRoot: string): Promise<void> {
+  // 71. The registry of irreversible actions: one list, one guard, consents with
+  // a lifetime that survive a restart, a read-only profile, and a push that
+  // cannot leave the machine without an operator saying yes.
+  const { IRREVERSIBLE_ACTIONS, detectIrreversibleCall, describeRegistry, findIrreversibleAction } = await import(
+    '../agent-env-mcp-server/src/irreversible/registry.js'
+  )
+  const { guardIrreversibleCall } = await import('../agent-env-mcp-server/src/irreversible/guard.js')
+  const { ConsentStore, parseConsentDuration } = await import('../agent-env-mcp-server/src/store/consents.js')
+  const { resolveMcpProfileSelection } = await import('../agent-env-mcp-server/src/tools/env.js')
+  const { spawnSync } = await import('node:child_process')
+  const { createMcpAioApp } = await import('../server.js')
+
+  // 71a. Every action the plan demands is in the list with a weight, a consent
+  // rule and a lifetime, and the guard classifies calls the same way.
+  {
+    const required = [
+      'home_delete',
+      'memory_write',
+      'secret_write',
+      'secret_read',
+      'sandbox_exec',
+      'git_push',
+      'deploy_run',
+      'publish',
+      'notify_send',
+      'connector_write',
+      'db_execute',
+      'trace_wipe',
+    ]
+    const weights = ['low', 'medium', 'high', 'critical']
+    for (const id of required) {
+      const action = findIrreversibleAction(id)
+      assert.ok(action, `the registry has no "${id}" action`)
+      assert.ok(weights.includes(action.weight), `${id} has an unknown weight ${action.weight}`)
+      assert.ok(action.description.length > 20, `${id} has no description an operator can read`)
+      if (action.requiresConsent) {
+        assert.ok(action.consentTtlMs > 0, `${id} requires consent but has no lifetime`)
+      }
+      assert.ok(
+        action.tools.length > 0 || (action.commandPatterns?.length ?? 0) > 0 || Boolean(action.matches),
+        `${id} matches nothing, so it can never fire`,
+      )
+    }
+    const ids = IRREVERSIBLE_ACTIONS.map((action) => action.id)
+    assert.equal(new Set(ids).size, ids.length, 'two actions share an id')
+    assert.equal(describeRegistry().length, IRREVERSIBLE_ACTIONS.length)
+
+    const cases: Array<[string, Record<string, unknown>, string | null]> = [
+      ['sandbox_exec', { command: 'git push origin main' }, 'git_push'],
+      ['sandbox_exec', { command: 'git -C repo push --force' }, 'git_push'],
+      ['sandbox_exec', { command: 'npm publish --access public' }, 'publish'],
+      ['sandbox_exec', { command: 'cargo publish' }, 'publish'],
+      ['sandbox_run', { program: 'git', args: ['push', 'origin', 'main'] }, 'git_push'],
+      ['sandbox_exec', { command: 'ls -la' }, 'sandbox_exec'],
+      ['sandbox_exec', { command: 'wrangler pages deploy dist' }, 'deploy_run'],
+      ['sandbox_reset', { confirm: true }, 'trace_wipe'],
+      ['secret_set', { name: 'a', value: 'b' }, 'secret_write'],
+      ['secret_remove', { name: 'a' }, 'secret_write'],
+      ['secret_list', {}, 'secret_read'],
+      ['db_execute', { database: 'd', sql: 'DELETE FROM t' }, 'db_execute'],
+      ['memory_set', { key: 'k', value: 'v' }, 'memory_write'],
+      ['memory_delete', { key: 'k' }, 'home_delete'],
+      ['app_deploy', { name: 'app' }, 'deploy_run'],
+      ['pages_delete', { projectName: 'p' }, 'deploy_run'],
+      ['mcp_bridge_add', { name: 's', transport: 'sse' }, 'connector_write'],
+      ['mcp_bridge_call', { serverId: 's', toolName: 'issues.create' }, 'connector_write'],
+      ['mcp_bridge_call', { serverId: 's', toolName: 'issues.list' }, null],
+      ['http_request', { method: 'POST', url: 'https://hooks.slack.com/services/x' }, 'notify_send'],
+      ['http_request', { method: 'GET', url: 'https://hooks.slack.com/services/x' }, null],
+      ['http_request', { method: 'POST', url: 'https://example.com/api' }, null],
+      ['fs_read', { path: 'a.txt' }, null],
+    ]
+    for (const [tool, args, expected] of cases) {
+      const match = detectIrreversibleCall(tool, args)
+      assert.equal(match?.action.id ?? null, expected, `${tool} ${JSON.stringify(args)}`)
+    }
+    // The heaviest action wins when a call is several at once.
+    assert.equal(detectIrreversibleCall('sandbox_exec', { command: 'git push && npm publish' })?.action.id, 'publish')
+    assert.equal(findIrreversibleAction('publish')?.fourEyes, true)
+    assert.equal(findIrreversibleAction('git_push')?.dryRun, true)
+  }
+
+  // 71b. A consent is an action plus a lifetime: it expires, it can be revoked,
+  // it does not cover another action or other parameters, four eyes need two
+  // operators, a restart reads the same file, and a torn line hides nothing.
+  {
+    const dir = join(tempRoot, 'irreversible-store')
+    const file = join(dir, 'consents', 'consents.jsonl')
+    const store = new ConsentStore(file)
+    await store.init()
+
+    const grant = await store.grant({ action: 'git_push', grantedBy: 'ops-1', ttlMs: 1_000, note: 'first' })
+    assert.equal(grant.state, 'active')
+    assert.equal(grant.remainingMs <= 1_000 && grant.remainingMs > 0, true)
+    assert.equal((await store.check({ action: 'git_push' })).ok, true)
+    // A consent for one action is not a consent for another.
+    const other = await store.check({ action: 'deploy_run' })
+    assert.equal(other.ok, false)
+    assert.equal(other.reason, 'no_consent')
+    // A consent bound to one parameter hash does not cover a different call.
+    await store.grant({ action: 'db_execute', grantedBy: 'ops-1', ttlMs: 60_000, paramsHash: 'abc' })
+    assert.equal((await store.check({ action: 'db_execute', paramsHash: 'abc' })).ok, true)
+    assert.equal((await store.check({ action: 'db_execute', paramsHash: 'def' })).reason, 'params_mismatch')
+    // Four eyes: one operator twice is still one operator.
+    await store.grant({ action: 'publish', grantedBy: 'ops-1', ttlMs: 60_000 })
+    await store.grant({ action: 'publish', grantedBy: 'ops-1', ttlMs: 60_000 })
+    const single = await store.check({ action: 'publish', fourEyes: true })
+    assert.equal(single.ok, false)
+    assert.equal(single.reason, 'second_eye_required')
+    assert.deepEqual(single.grantedBy, ['ops-1'])
+    await store.grant({ action: 'publish', grantedBy: 'ops-2', ttlMs: 60_000 })
+    const two = await store.check({ action: 'publish', fourEyes: true })
+    assert.equal(two.ok, true)
+    assert.deepEqual(two.grantedBy.sort(), ['ops-1', 'ops-2'])
+
+    // The lifetime runs out.
+    await new Promise((resolveWait) => setTimeout(resolveWait, 1_100))
+    const expired = await store.check({ action: 'git_push' })
+    assert.equal(expired.ok, false)
+    assert.equal(expired.reason, 'expired')
+
+    // A restart reads the same file, so a consent outlives the process.
+    const reopened = new ConsentStore(file)
+    const afterRestart = await reopened.list({ action: 'git_push', includeInactive: true })
+    assert.equal(afterRestart.consents.length, 1)
+    assert.equal(afterRestart.consents[0]!.state, 'expired')
+    const live = await reopened.grant({ action: 'git_push', grantedBy: 'ops-1', ttlMs: 60_000 })
+    const liveCheck = await reopened.check({ action: 'git_push' })
+    assert.equal(liveCheck.ok, true)
+    const revoked = await reopened.revoke({ id: live.id, revokedBy: 'ops-1', note: 'stop' })
+    assert.equal(revoked.state, 'revoked')
+    assert.equal((await reopened.check({ action: 'git_push' })).reason, 'revoked')
+
+    // A cut line is counted, never fatal, and does not hide the history.
+    await appendFile(file, '{"id": "cns_torn", "action": "git_pu')
+    await appendFile(file, '\n')
+    const torn = await reopened.list({ action: 'git_push', includeInactive: true })
+    assert.equal(torn.skippedLines, 1)
+    assert.equal(torn.consents.length, 2, JSON.stringify(torn.consents))
+
+    assert.equal(parseConsentDuration('15m'), 900_000)
+    assert.equal(parseConsentDuration('2h'), 7_200_000)
+    assert.equal(parseConsentDuration('900000'), 900_000)
+    assert.equal(parseConsentDuration('nonsense'), null)
+  }
+
+  // 71c. A profile without the right to write cannot run an irreversible action,
+  // even with a consent, and one new row in the registry protects it at once.
+  {
+    const dir = join(tempRoot, 'irreversible-guard')
+    const consents = new ConsentStore(join(dir, 'consents', 'consents.jsonl'))
+    await consents.init()
+    const outcomes = new OutcomeStore(join(dir, 'outcomes', 'outcomes.jsonl'))
+    const base = {
+      tool: 'sandbox_exec',
+      args: { command: 'echo SEND' },
+      consents,
+      outcomes,
+      sessionId: 'sess-guard',
+      agent: 'tester',
+    }
+    await consents.grant({ action: 'sandbox_exec', grantedBy: 'ops-1', ttlMs: 60_000 })
+    const readOnly = await guardIrreversibleCall({ ...base, accessMode: 'read' as const })
+    assert.equal(readOnly.allowed, false)
+    if (!readOnly.allowed) {
+      assert.equal(readOnly.reason, 'read_only_access')
+      assert.match(String(readOnly.response.content[0]!.text), /IRREVERSIBLE_CONSENT_REQUIRED:sandbox_exec/)
+    }
+    assert.equal(resolveMcpProfileSelection({ profile: 'research' }).accessMode, 'read')
+    assert.equal(resolveMcpProfileSelection({ profile: 'minimal' }).accessMode, 'read')
+    assert.equal(resolveMcpProfileSelection({ profile: 'ops' }).accessMode, 'write')
+    assert.equal(resolveMcpProfileSelection({ profile: 'full' }).accessMode, 'write')
+    // An extra group does not buy the right to write.
+    assert.equal(resolveMcpProfileSelection({ profile: 'research', groups: 'sandbox' }).accessMode, 'read')
+
+    // Adding an action to the list is all it takes to protect it.
+    const extended = [
+      ...IRREVERSIBLE_ACTIONS,
+      {
+        id: 'test_send',
+        description: 'Test-only action: a command that must not run without an operator.',
+        weight: 'high' as const,
+        requiresConsent: true,
+        consentTtlMs: 60_000,
+        fourEyes: false,
+        dryRun: false,
+        tools: [],
+        commandPatterns: ['\\becho\\s+SEND\\b'],
+      },
+    ]
+    // `fs_list` carries no action of its own, so only the new row can stop it.
+    const blocked = await guardIrreversibleCall({
+      ...base,
+      tool: 'fs_list',
+      accessMode: 'write' as const,
+      registry: extended,
+    })
+    assert.equal(blocked.allowed, false)
+    if (!blocked.allowed) {
+      assert.equal(blocked.action.id, 'test_send')
+      assert.equal(blocked.reason, 'no_consent')
+      assert.match(String(blocked.response.content[0]!.text), /IRREVERSIBLE_CONSENT_REQUIRED:test_send/)
+    }
+    // The same call is untouched when neither the tool nor the command is listed.
+    const unlisted = IRREVERSIBLE_ACTIONS.filter((action) => action.id !== 'sandbox_exec')
+    const allowed = await guardIrreversibleCall({ ...base, accessMode: 'write' as const, registry: unlisted })
+    assert.equal(allowed.allowed, true)
+
+    const ledger = await outcomes.query({ kind: 'irreversible_refused', limit: 20 })
+    assert.equal(ledger.records.length, 2, JSON.stringify(ledger.records.map((record) => record.evidence)))
+    assert.equal(ledger.records[0]!.evidence.workPerformed, false)
+    assert.equal(ledger.records[0]!.source, 'irreversible')
+  }
+
+  // 71d. Live: a git push through sandbox_exec leaves nothing without consent,
+  // a dry run shows the action and runs nothing, a consent for another action
+  // does not help, a real consent lets the push through, the consent survives a
+  // restart, and a revoke stops the next push.
+  {
+    const home = join(tempRoot, 'irreversible-live')
+    const sandbox = join(home, 'sandbox')
+    const work = join(sandbox, 'work')
+    const remote = join(sandbox, 'remote.git')
+    await mkdir(work, { recursive: true })
+    const git = (cwd: string, ...args: string[]): string => {
+      const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
+      assert.equal(result.status, 0, `git ${args.join(' ')} failed: ${result.stderr}`)
+      return result.stdout
+    }
+    spawnSync('git', ['init', '--bare', remote], { encoding: 'utf8' })
+    git(work, 'init')
+    git(work, 'config', 'user.email', 'tester@example.com')
+    git(work, 'config', 'user.name', 'Tester')
+    await writeFile(join(work, 'file.txt'), 'one\n', 'utf8')
+    git(work, 'add', '.')
+    git(work, 'commit', '-m', 'first')
+    const remoteHead = (): string | null => {
+      const result = spawnSync('git', ['--git-dir', remote, 'rev-parse', '--verify', 'refs/heads/main'], {
+        encoding: 'utf8',
+      })
+      return result.status === 0 ? result.stdout.trim() : null
+    }
+    assert.equal(remoteHead(), null)
+
+    const cfg = { ...testConfig(home), irreversibleGuard: true }
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(cfg, { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+    const invoke = async (
+      base: string,
+      headers: Record<string, string>,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; output: string; json: Record<string, any> }> => {
+      const res = await fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        // One logical session for the whole block: an approval is bound to it,
+        // and without it every request would get a new one.
+        body: JSON.stringify({ tool, args, sessionId: 'irreversible-live' }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      let parsed: Record<string, any> = {}
+      try {
+        parsed = JSON.parse(body.output) as Record<string, any>
+      } catch {
+        parsed = {}
+      }
+      return { isError: body.isError, output: body.output, json: parsed }
+    }
+    const pushArgs = { command: 'git push ../remote.git HEAD:refs/heads/main', cwd: 'work' }
+    // The home keeps the default Approval Gate too, so a call that carries a
+    // consent still waits for the operator's decision on the same parameters.
+    // The test plays the operator, which is what the console does.
+    const approveOnce = async (output: string): Promise<boolean> => {
+      const match = /APPROVAL_REQUIRED:(apr_[A-Za-z0-9]+)/.exec(output)
+      if (!match) return false
+      const policies = new PolicyStore(cfg.policiesFile, cfg.approvalsFile)
+      await policies.decideApproval(match[1]!, 'approved', 'ops-1', 'test operator')
+      return true
+    }
+    const pushWithApproval = async (
+      base: string,
+      headers: Record<string, string>,
+    ): Promise<{ isError: boolean; output: string; json: Record<string, any> }> => {
+      const first = await invoke(base, headers, 'sandbox_exec', pushArgs)
+      if (!first.isError || !(await approveOnce(first.output))) return first
+      return invoke(base, headers, 'sandbox_exec', pushArgs)
+    }
+
+    const first = await start()
+    let consentId = ''
+    try {
+      const claim = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'irreversible-pass-1' }),
+      })
+      assert.equal(claim.status, 201)
+      const token = ((await claim.json()) as { sessionToken: string }).sessionToken
+      const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+
+      // No consent: refused with the action id, and the remote has no branch.
+      const refused = await invoke(first.base, headers, 'sandbox_exec', pushArgs)
+      assert.equal(refused.isError, true, refused.output)
+      assert.match(refused.output, /IRREVERSIBLE_CONSENT_REQUIRED:git_push/)
+      assert.equal(remoteHead(), null, 'nothing may leave the machine without consent')
+
+      // Dry run: the action is named, nothing runs, no consent is needed.
+      const preview = await invoke(first.base, headers, 'sandbox_exec', { ...pushArgs, dryRun: true })
+      assert.equal(preview.isError, false, preview.output)
+      assert.equal(preview.json.dryRun, true)
+      assert.equal(preview.json.executed, false)
+      assert.equal(preview.json.action.id, 'git_push')
+      assert.equal(preview.json.consent.satisfied, false)
+      assert.equal(remoteHead(), null)
+
+      // A consent for a different action does not help.
+      const store = new ConsentStore(cfg.consentsFile)
+      await store.init()
+      await store.grant({ action: 'deploy_run', grantedBy: 'ops-1', ttlMs: 60_000 })
+      const wrongAction = await invoke(first.base, headers, 'sandbox_exec', pushArgs)
+      assert.equal(wrongAction.isError, true)
+      assert.match(wrongAction.output, /IRREVERSIBLE_CONSENT_REQUIRED:git_push/)
+
+      // With the consent the push happens and the branch exists on the remote.
+      const granted = await store.grant({ action: 'git_push', grantedBy: 'ops-1', ttlMs: 60_000 })
+      consentId = granted.id
+      const pushed = await pushWithApproval(first.base, headers)
+      assert.equal(pushed.isError, false, pushed.output)
+      assert.equal(pushed.json.ok, true, pushed.output)
+      const localHead = git(work, 'rev-parse', 'HEAD').trim()
+      assert.equal(remoteHead(), localHead)
+    } finally {
+      await first.close()
+    }
+
+    // A second commit, then a restart: the consent is still valid, so the next
+    // push goes through without a new grant.
+    await writeFile(join(work, 'file.txt'), 'two\n', 'utf8')
+    git(work, 'add', '.')
+    git(work, 'commit', '-m', 'second')
+    const second = await start()
+    try {
+      const login = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'irreversible-pass-1' }),
+      })
+      assert.equal(login.status, 200)
+      const token = ((await login.json()) as { sessionToken: string }).sessionToken
+      const headers2 = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+      const afterRestart = await pushWithApproval(second.base, headers2)
+      assert.equal(afterRestart.isError, false, afterRestart.output)
+      assert.equal(remoteHead(), git(work, 'rev-parse', 'HEAD').trim())
+
+      // A revoked consent stops the next push.
+      const store = new ConsentStore(cfg.consentsFile)
+      await store.revoke({ id: consentId, revokedBy: 'ops-1', note: 'done' })
+      await writeFile(join(work, 'file.txt'), 'three\n', 'utf8')
+      git(work, 'add', '.')
+      git(work, 'commit', '-m', 'third')
+      const afterRevoke = await invoke(second.base, headers2, 'sandbox_exec', pushArgs)
+      assert.equal(afterRevoke.isError, true, afterRevoke.output)
+      assert.match(afterRevoke.output, /IRREVERSIBLE_CONSENT_REQUIRED:git_push/)
+      assert.match(afterRevoke.output, /odwołana/)
+
+      // The ledger tells "no consent" apart from "it failed".
+      const outcomes = new OutcomeStore(cfg.outcomesFile)
+      const refusals = await outcomes.query({ kind: 'irreversible_refused', limit: 50 })
+      assert.ok(refusals.records.length >= 3, JSON.stringify(refusals.records.length))
+      const reasons = refusals.records.map((record) => record.evidence.reason)
+      assert.ok(reasons.includes('no_consent'), JSON.stringify(reasons))
+      assert.ok(reasons.includes('revoked'), JSON.stringify(reasons))
+      for (const record of refusals.records) {
+        assert.equal(record.source, 'irreversible')
+        assert.equal(record.evidence.action, 'git_push')
+        assert.equal(record.evidence.workPerformed, false)
+      }
+      const dryRuns = await outcomes.query({ kind: 'irreversible_dry_run', limit: 10 })
+      assert.equal(dryRuns.records.length, 1)
+      assert.equal(dryRuns.records[0]!.evidence.workPerformed, false)
+    } finally {
+      await second.close()
+    }
+  }
+}
