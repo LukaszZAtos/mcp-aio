@@ -1,294 +1,339 @@
 @import 'tailwindcss';
 
 /*
-  Design tokens. The whole site is one CRT tube: a near-black glass with a
-  single phosphor colour. Three phosphors (orange, amber, green) swap through
-  `data-phosphor` on <html>; components only use the `ph-*` tokens, so a new
-  phosphor is one block below. `data-fx="off"` (and reduced motion) turns off
-  scanline drift, flicker and the travelling signal.
-
-  Contrast: `--ph` and `--ph-dim` carry text and pass AA on `--glass`.
-  `--ph-faint` is for rules, leaders and borders only, never for text.
+  agent-env design tokens. A deep console lit by a phosphor orange, the same
+  light as the operator console. `brand` is the fill colour (buttons, glows,
+  chart bars); text on dark uses `brand-text`, which passes AA. Warm yellow,
+  teal and a muted red complete the chart palette.
 */
+@theme {
+  --font-sans: 'Jost', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-:root,
-[data-phosphor='orange'] {
-  --ph: #ff9f2e;
-  --ph-dim: #e08a2a;
-  --ph-faint: #8a5418;
-  --ph-ink: #1c0900;
-  --ph-glow: rgb(255 140 30 / 0.55);
-  --ph-glow-soft: rgb(255 120 20 / 0.22);
-  --glass: #0d0703;
-  --glass-2: #170b04;
-}
-[data-phosphor='amber'] {
-  --ph: #ffc23d;
-  --ph-dim: #d9a133;
-  --ph-faint: #7d5c17;
-  --ph-ink: #1d1300;
-  --ph-glow: rgb(255 190 60 / 0.5);
-  --ph-glow-soft: rgb(255 180 40 / 0.2);
-  --glass: #0c0903;
-  --glass-2: #161005;
-}
-[data-phosphor='green'] {
-  --ph: #5cff86;
-  --ph-dim: #45c967;
-  --ph-faint: #1f6b33;
-  --ph-ink: #021a08;
-  --ph-glow: rgb(80 255 130 / 0.45);
-  --ph-glow-soft: rgb(60 255 120 / 0.18);
-  --glass: #030a05;
-  --glass-2: #061309;
-}
+  --color-bg: #050b0d;
+  --color-surface: #0a1315;
+  --color-surface-2: #0e1a1d;
+  --color-raised: #142427;
+  --color-chip: #1c2a2d;
+  --color-line: rgb(255 214 170 / 0.08);
+  --color-line-strong: rgb(255 214 170 / 0.15);
+  --color-fg: #edf4f1;
+  --color-muted: #9fb1ad;
+  --color-faint: #7c8f8b;
+  --color-brand: #ff9f2e;
+  --color-brand-deep: #a35a08;
+  --color-brand-text: #ffb865;
+  --color-on-brand: #1a0d00;
+  --color-teal: #2ec4b6;
+  --color-amber: #ffd166;
+  --color-danger: #ff8f7a;
+  --color-danger-fill: #b8382a;
+  --color-info: #7cc4ff;
 
-@theme inline {
-  --font-mono: 'VT323', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* Syntax colours for the editor. */
+  --color-syn-kw: #c79bff;
+  --color-syn-str: #f4bd5a;
+  --color-syn-num: #ff9e7a;
+  --color-syn-fn: #7cc4ff;
+  --color-syn-com: #6f8682;
 
-  --color-ph: var(--ph);
-  --color-ph-dim: var(--ph-dim);
-  --color-ph-faint: var(--ph-faint);
-  --color-ph-ink: var(--ph-ink);
-  --color-glass: var(--glass);
-  --color-glass-2: var(--glass-2);
-  --color-void: #000000;
+  --radius-control: 12px;
+  --radius-control-lg: 14px;
+  --radius-card: 22px;
+  --radius-card-sm: 16px;
+  --radius-window: 18px;
 
-  --text-micro: 16px;
-  --text-micro--line-height: 1.1;
-  --text-body: 20px;
-  --text-body--line-height: 1.1;
-  --text-lead: 24px;
-  --text-lead--line-height: 1.05;
-  --text-title: 34px;
-  --text-title--line-height: 1;
-  --text-display: 56px;
-  --text-display--line-height: 0.95;
+  --shadow-float: 0 24px 70px -20px rgb(0 0 0 / 0.75);
+  --shadow-glow: 0 0 0 1px rgb(255 159 46 / 0.35), 0 10px 40px -8px rgb(255 159 46 / 0.45);
+  --shadow-cta: 0 0 0 1px rgb(255 255 255 / 0.12), 0 18px 50px -12px rgb(255 159 46 / 0.35);
 
-  --radius-chip: 2px;
-  --radius-tube: 48px;
-  --radius-tube-sm: 22px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --shadow-glow-sm: 0 0 6px var(--ph-glow-soft);
-  --shadow-glow: 0 0 10px var(--ph-glow), 0 0 28px var(--ph-glow-soft);
-  --shadow-tube: 0 0 0 2px #050302, 0 0 60px 8px var(--ph-glow-soft), inset 0 0 120px rgb(0 0 0 / 0.85);
+  --animate-pop: pop 320ms var(--ease-out) both;
+  --animate-rise: rise 380ms var(--ease-out) both;
+  --animate-flow: flow 1.6s linear infinite;
+  --animate-scan: scan 4.5s ease-in-out infinite;
+  --animate-line: line 260ms var(--ease-out) both;
+  --animate-travel: travel 1.8s linear infinite;
+  --animate-aurora: aurora 18s ease-in-out infinite alternate;
+  --animate-sweep-down: sweep-down 11s linear infinite;
+  --animate-breathe: breathe 7s ease-in-out infinite;
+  --animate-twinkle: twinkle 3.6s ease-in-out infinite;
+  --animate-drift: drift 14s ease-in-out infinite alternate;
+  --animate-glow: glow 4s ease-in-out infinite;
+  --animate-spin-slow: spin 18s linear infinite;
+  --animate-caret: caret 1.1s steps(1) infinite;
+  --animate-sweep: sweep 6s ease-in-out infinite;
+  --animate-marquee: marquee 38s linear infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
 
-  --ease-crt: cubic-bezier(0.2, 0.7, 0.1, 1);
-  --duration-blip: 120ms;
-  --duration-swap: 260ms;
-
-  --animate-blink: blink 1.06s steps(1) infinite;
-  --animate-flicker: flicker 5s steps(1) infinite;
-  --animate-scan: scan 9s linear infinite;
-  --animate-power-on: power-on 520ms var(--ease-crt) both;
-  --animate-row-in: row-in 260ms var(--ease-crt) both;
-
-  @keyframes blink {
-    0%, 49% { opacity: 1; }
-    50%, 100% { opacity: 0; }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: none; }
   }
-  /* Small dips only (max 4%): flicker is mood, not a strobe. */
-  @keyframes flicker {
-    0%, 100% { opacity: 1; }
-    8% { opacity: 0.975; }
-    9% { opacity: 1; }
-    47% { opacity: 0.985; }
-    48% { opacity: 1; }
-    71% { opacity: 0.96; }
-    72% { opacity: 1; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes flow {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: -16; }
+  }
+  @keyframes line {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes travel {
+    from { transform: translateX(0); opacity: 0; }
+    15%, 85% { opacity: 1; }
+    to { transform: translateX(34px); opacity: 0; }
+  }
+  @keyframes aurora {
+    from { transform: translate3d(-2%, -1%, 0) scale(1); opacity: 0.8; }
+    to { transform: translate3d(2%, 2%, 0) scale(1.08); opacity: 1; }
+  }
+  @keyframes sweep-down {
+    from { background-position: 0 -260px; }
+    to { background-position: 0 100%; }
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: 0.5; transform: scale(1); }
+    50% { opacity: 0.95; transform: scale(1.06); }
   }
   @keyframes scan {
-    from { transform: translateY(-30%); }
-    to { transform: translateY(130%); }
+    0%, 100% { transform: translateX(-40px); opacity: 0; }
+    20%, 80% { opacity: 1; }
+    50% { transform: translateX(560px); }
   }
-  @keyframes power-on {
-    0% { transform: scale(1, 0.004); filter: brightness(3); opacity: 0.6; }
-    45% { transform: scale(1, 0.004); filter: brightness(3); opacity: 1; }
-    100% { transform: scale(1, 1); filter: brightness(1); }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
   }
-  @keyframes row-in {
-    from { opacity: 0; clip-path: inset(0 100% 0 0); }
-    to { opacity: 1; clip-path: inset(0 0 0 0); }
+  @keyframes drift {
+    from { transform: translate3d(-2%, 0, 0) rotate(-2deg); }
+    to { transform: translate3d(2%, -2%, 0) rotate(2deg); }
+  }
+  @keyframes glow {
+    0%, 100% { filter: drop-shadow(0 0 6px rgb(255 159 46 / 0.5)); }
+    50% { filter: drop-shadow(0 0 16px rgb(255 159 46 / 0.9)); }
+  }
+  @keyframes caret {
+    0%, 50% { opacity: 1; }
+    50.01%, 100% { opacity: 0; }
+  }
+  @keyframes sweep {
+    0%, 100% { stroke-dashoffset: 320; opacity: 0.2; }
+    50% { stroke-dashoffset: 0; opacity: 1; }
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
   }
 }
 
-html {
-  background: #000;
-  color-scheme: dark;
+@layer base {
+  /* Every rounded rectangle is a squircle. True circles opt out with .round. */
+  *,
+  *::before,
+  *::after {
+    corner-shape: squircle;
+    border-color: var(--color-line);
+  }
+  .round,
+  .round::before,
+  .round::after {
+    corner-shape: round;
+  }
+
+  html {
+    background-color: var(--color-bg);
+    color-scheme: dark;
+    overscroll-behavior-y: none;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+  ::selection {
+    background: rgb(255 159 46 / 0.32);
+    color: #fff;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+  button:not(:disabled),
+  [role='button'],
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible,
+  [data-force='focus'] {
+    outline: 2px solid rgb(255 184 101 / 0.9);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
-body {
-  margin: 0;
-  background: #000;
-  color: var(--ph);
+
+/*
+  The depth edge: no painted border, an inset 1px edge and a highlight along
+  the top so a surface reads as lit from above. Drawn on ::after so it sits
+  over children that reach the edge. The element must be positioned.
+*/
+@utility depth {
+  border-color: transparent;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 1px var(--depth-edge, var(--color-line-strong)),
+      inset 0 1.5px 0 var(--depth-highlight, rgb(255 255 255 / 0.08));
+    transition: box-shadow 0.25s;
+  }
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+@utility text-pretty {
+  text-wrap: pretty;
+}
+
+@utility text-phosphor {
+  color: var(--color-brand-text);
+  background: linear-gradient(100deg, #ffffff 0%, #ffd9a8 45%, #ff9f2e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    color: transparent;
+  }
+}
+
+@utility noise {
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+@utility grid-lines {
+  background-image:
+    linear-gradient(to right, rgb(255 200 150 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 200 150 / 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 100%);
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.04) 0%, rgb(255 255 255 / 0.1) 50%, rgb(255 255 255 / 0.04) 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Editor: the transparent textarea sits exactly over the highlighted <pre>. */
+.code-layer {
   font-family: var(--font-mono);
-  font-size: 20px;
-  -webkit-font-smoothing: antialiased;
-}
-::selection {
-  background: var(--ph);
-  color: var(--ph-ink);
-}
-
-/* Glow on everything inside the tube. */
-.phosphor {
-  text-shadow: 0 0 1px var(--ph), 0 0 6px var(--ph-glow), 0 0 16px var(--ph-glow-soft);
-}
-.phosphor .ink,
-.ink {
-  text-shadow: none;
-}
-
-/* The tube: curved glass, vignette, scanlines and a slow bright band. */
-.tube {
-  position: relative;
-  background: radial-gradient(120% 95% at 50% 45%, var(--glass-2) 0%, var(--glass) 55%, #020100 100%);
-  border-radius: var(--radius-tube) / calc(var(--radius-tube) * 1.25);
-  box-shadow: var(--shadow-tube);
-  overflow: hidden;
-  isolation: isolate;
-}
-.tube-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-}
-.tube-scanlines {
-  z-index: 20;
-  background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0) 0 2px, rgb(0 0 0 / 0.32) 2px 3px);
-  mix-blend-mode: multiply;
-}
-.tube-vignette {
-  z-index: 21;
-  background:
-    radial-gradient(130% 110% at 50% 50%, transparent 58%, rgb(0 0 0 / 0.55) 82%, rgb(0 0 0 / 0.92) 100%),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.025), transparent 18%);
-}
-.tube-band {
-  z-index: 22;
-  overflow: hidden;
-}
-.tube-band::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 22%;
-  background: linear-gradient(to bottom, transparent, var(--ph-glow-soft), transparent);
-  opacity: 0.25;
-  animation: var(--animate-scan);
-}
-.tube-content {
-  position: relative;
-  z-index: 10;
-}
-.flicker {
-  animation: var(--animate-flicker);
-}
-
-/* Dotted leaders and rules, drawn the way the tube draws them. */
-.leader {
-  flex: 1 1 auto;
-  min-width: 1.5rem;
-  height: 0;
-  border-bottom: 3px dotted var(--ph-faint);
-  transform: translateY(-0.3em);
-}
-.rule-dots {
-  height: 0;
-  border-bottom: 3px dotted var(--ph-faint);
-}
-
-.focus-ring:focus-visible,
-.focus-ring[data-force='focus'] {
-  outline: 2px solid var(--ph);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 5px var(--ph-ink), var(--shadow-glow);
-}
-a,
-button,
-input,
-textarea,
-select,
-summary,
-[tabindex] {
-  -webkit-tap-highlight-color: transparent;
-}
-:where(a, button, input, [tabindex]):focus-visible {
-  outline: 2px solid var(--ph);
-  outline-offset: 3px;
-}
-
-.cursor-block {
-  display: inline-block;
-  width: 0.55em;
-  height: 0.95em;
-  background: var(--ph);
-  vertical-align: -0.12em;
-  box-shadow: var(--shadow-glow-sm);
-  animation: var(--animate-blink);
-}
-
-.art {
+  font-size: 13.5px;
+  line-height: 22px;
+  tab-size: 2;
   white-space: pre;
-  font-size: clamp(9px, 1.05vw, 15px);
-  line-height: 1;
-  letter-spacing: 0.11em;
-  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-ligatures: none;
 }
-
-.art-block {
-  background: var(--ph);
-  box-shadow: 0 0 6px var(--ph-glow);
+.code-input {
+  caret-color: var(--color-brand);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  resize: none;
+  outline: none;
 }
+.code-input::selection {
+  background: rgb(255 159 46 / 0.25);
+  -webkit-text-fill-color: transparent;
+}
+.tok-kw { color: var(--color-syn-kw); }
+.tok-str { color: var(--color-syn-str); }
+.tok-num { color: var(--color-syn-num); }
+.tok-fn { color: var(--color-syn-fn); }
+.tok-com { color: var(--color-syn-com); font-style: italic; }
+.tok-punc { color: #9fb1ad; }
 
-.scroll-ph {
+.scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: var(--ph-faint) transparent;
+  scrollbar-color: rgb(255 214 170 / 0.15) transparent;
 }
 
-/* Effects off: by the user (F) or by the system. */
-:root[data-fx='off'] .tube-scanlines,
-:root[data-fx='off'] .tube-band {
-  display: none;
-}
-:root[data-fx='off'] .flicker {
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tube-band,
-  [data-motion='decor'] {
-    display: none !important;
+/* Cards lift a little on hover; the motion is removed with reduced motion. */
+@utility lift {
+  transition: transform 260ms var(--ease-out), background-color 260ms, box-shadow 260ms;
+  &:hover {
+    transform: translateY(-2px);
   }
-  .flicker,
-  .cursor-block,
-  .power-on,
-  .row-in {
-    animation: none !important;
-  }
-  * {
-    transition-duration: 0ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-.power-on {
-  animation: var(--animate-power-on);
-}
-.row-in {
-  animation: var(--animate-row-in);
-}
-:root[data-replay='1'] .power-on {
-  animation: none;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+/* A soft phosphor halo behind an accent number or badge. */
+@utility halo {
+  text-shadow: 0 0 18px rgb(255 159 46 / 0.35);
+}
+
+/* Hero light: two slow phosphor clouds drifting behind the headline. */
+@utility aurora {
+  background:
+    radial-gradient(38% 42% at 22% 18%, rgb(255 159 46 / 0.14), transparent 70%),
+    radial-gradient(30% 36% at 78% 6%, rgb(46 196 182 / 0.1), transparent 70%);
+  animation: var(--animate-aurora);
+}
+
+/* A perspective floor under the hero, fading out as it recedes. */
+@utility floor-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 200 150 / 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 200 150 / 0.12) 1px, transparent 1px);
+  background-size: 64px 64px;
+  transform: perspective(420px) rotateX(62deg);
+  transform-origin: bottom;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 82%);
+  mask-image: linear-gradient(to top, #000 0%, transparent 82%);
+}
+
+/* One slow scan line across the hero. */
+@utility scanline {
+  background: linear-gradient(to bottom, transparent, rgb(255 159 46 / 0.06) 50%, transparent);
+  background-size: 100% 260px;
+  background-repeat: no-repeat;
+  animation: var(--animate-sweep-down);
+}
+
+/* The closing panel breathes. */
+@utility cta-glow {
+  background: radial-gradient(45% 60% at 50% 0%, rgb(255 159 46 / 0.22), transparent 70%);
+  animation: var(--animate-breathe);
 }

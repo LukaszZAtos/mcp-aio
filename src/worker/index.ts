@@ -1,10 +1,11 @@
 import { Hono } from 'hono'
 
-// The Worker in front of the static site. API routes live under /api; every
-// other path falls through to the built assets (single-page-application mode).
-type Env = {
-  ASSETS: Fetcher
-}
+/*
+  A minimal Worker in front of the static site: one health route for checks and
+  the asset handler for everything else. Add API routes here when the page
+  needs them.
+*/
+type Env = { ASSETS: Fetcher }
 
 const app = new Hono<{ Bindings: Env }>()
 

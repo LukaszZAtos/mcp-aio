@@ -1,68 +1,42 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
+import type { ReactNode } from 'react'
 
-import { ShortcutsOverlay, SignalOverlay } from './components/Overlays'
-import { Toast } from './components/Toast'
-import { isTypingTarget, overlayOpen } from './lib/motion'
-import { TerminalProvider, useTerminal } from './lib/terminal'
-import { Changelog } from './pages/Changelog'
-import { Docs } from './pages/Docs'
+import { BRAND } from './content'
+import { match, scrollToHash, useLocation } from './lib/router'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
-import { Pricing } from './pages/Pricing'
-import { Styleguide } from './pages/Styleguide'
+import { Footer } from './sections/Footer'
+import { Nav } from './sections/Nav'
 
-/** Keys that work on every screen. Home adds its own (arrows, U, E, A, /). */
-function GlobalKeys() {
-  const navigate = useNavigate()
-  const { cyclePhosphor, fx, setFx, openOverlay } = useTerminal()
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (overlayOpen() || isTypingTarget(e)) return
-      const go: Record<string, string> = { h: '/', d: '/docs', g: '/pricing', l: '/changelog' }
-      const k = e.key.toLowerCase()
-      if (go[k]) navigate(go[k])
-      else if (k === 'c') cyclePhosphor()
-      else if (k === 'f') setFx(!fx)
-      else if (k === 'k') openOverlay('signal')
-      else if (e.key === '?') openOverlay('shortcuts')
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [navigate, cyclePhosphor, fx, setFx, openOverlay])
-  return null
-}
-
-function ScrollTop() {
-  const { pathname } = useLocation()
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [pathname])
-  return null
-}
+/* The site is one product page: `/` plus the 404. Section links use hashes. */
+const routes: { path: string; title: string; render: () => ReactNode }[] = [
+  { path: '/', title: '', render: () => <Home /> },
+]
 
 export function App() {
+  const { path, hash } = useLocation()
+  const hit = routes.find((r) => match(r.path, path))
+  const title = hit ? hit.title : 'Page not found'
+
+  useEffect(() => {
+    document.title = title ? `${title} | ${BRAND.name}` : `${BRAND.name}: ${BRAND.tagline}`
+  }, [title])
+
+  useEffect(() => {
+    const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
+    scrollToHash(hash, !!target)
+  }, [path, hash])
+
   return (
-    <TerminalProvider>
-      <BrowserRouter>
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:bg-[var(--ph)] focus:px-3 focus:py-2 focus:text-[var(--ph-ink)]">
-          SKIP TO CONTENT
-        </a>
-        <GlobalKeys />
-        <ScrollTop />
-        <Routes>
-          <Route index element={<Home />} />
-          <Route path="docs" element={<Docs />} />
-          <Route path="docs/:slug" element={<Docs />} />
-          <Route path="pricing" element={<Pricing />} />
-          <Route path="changelog" element={<Changelog />} />
-          <Route path="styleguide" element={<Styleguide />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-        <ShortcutsOverlay />
-        <SignalOverlay />
-        <Toast />
-      </BrowserRouter>
-    </TerminalProvider>
+    <>
+      <a href="#main" className="sr-only z-50 rounded-lg bg-brand px-4 py-2 text-on-brand focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        Skip to content
+      </a>
+      <Nav />
+      <main id="main" tabIndex={-1} className="min-h-[60vh] focus:outline-none">
+        {hit ? hit.render() : <NotFound />}
+      </main>
+      <Footer />
+    </>
   )
 }
