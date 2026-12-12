@@ -62,13 +62,13 @@ export function Nav() {
     }
   }, [path])
 
-  const link = 'rounded-lg px-1 py-2 text-[15px] text-[#b4c2bf] transition-colors hover:text-white xl:text-[15.5px]'
+  const link = 'whitespace-nowrap rounded-lg px-1 py-2 text-[14px] text-[#b4c2bf] transition-colors hover:text-white xl:text-[15.5px]'
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/7 bg-bg/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-[76px] max-w-[1440px] items-center gap-8 px-4 sm:px-6 lg:px-10">
-        <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-5 lg:flex xl:gap-7">
+      <div className="mx-auto flex h-[76px] max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:gap-6 lg:px-10">
+        <Logo className="shrink-0 whitespace-nowrap" />
+        <nav aria-label="Main" className="hidden items-center gap-3.5 lg:flex xl:gap-7">
           {NAV_ITEMS.map((n) => {
             const on = active === n.href.split('#')[1]
             return (
