@@ -7,6 +7,7 @@ import { config } from './config.js'
 import { checkToolchain } from './env/toolchain.js'
 import { renderHostConfig } from './hostconfig.js'
 import { createUnifiedStores } from './runtime.js'
+import { describeMigrationReport, migrateAgentHome } from './store/schema.js'
 import { resolveMcpProfileSelection, sanitizeAgentLabel, sanitizeSessionId } from './tools/env.js'
 import { startUi } from './ui/server.js'
 
@@ -62,9 +63,22 @@ async function main(): Promise<void> {
         `      Profiles: gateway, minimal, coding, orchestrator, research, ops, full\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --ui        Start legacy standalone HTTP console\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --check     Check available CLI runtimes & browser\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts --migrate [--dry-run]   Version and migrate every store in AGENT_ENV_HOME\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n`,
     )
     return
+  }
+
+  if (args.includes('--migrate')) {
+    const dryRun = args.includes('--dry-run')
+    try {
+      const report = await migrateAgentHome(config.home, { dryRun })
+      process.stdout.write(`${describeMigrationReport(report)}\n${JSON.stringify(report, null, 2)}\n`)
+      return
+    } catch (error) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+      process.exit(1)
+    }
   }
 
   if (args.includes('--check')) {

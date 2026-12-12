@@ -56,6 +56,7 @@ import { SecretStore } from './store/secrets.js'
 import { SkillStore } from './store/skills.js'
 import { SnapshotStore } from './store/snapshots.js'
 import { defaultSources, SourceStore } from './store/sources.js'
+import { migrateAgentHome } from './store/schema.js'
 import { SqliteStore } from './store/sqlite.js'
 import { TaskStore } from './store/tasks.js'
 import { TokenStore } from './store/tokens.js'
@@ -200,6 +201,9 @@ export async function createUnifiedStores(
   options?: { allowLocalBridge?: boolean; allowLocalInference?: boolean },
 ): Promise<UnifiedStores> {
   await prepareAgentHome(cfg)
+  // Move every store forward before a store reads it. A home from a newer
+  // release throws here, before anything is written.
+  await migrateAgentHome(cfg.home)
   const memory = new MemoryStore(cfg.memoryDir)
   const skills = new SkillStore(cfg.skillsDir)
   const handovers = new HandoverStore(cfg.handoversDir)

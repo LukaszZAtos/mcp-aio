@@ -693,7 +693,42 @@ Co operator ma zrobić z wynikiem:
    `X-Content-Type-Options`, `Referrer-Policy`. W trybie deweloperskim Vite
    używa własnego serwera, więc nagłówki zobaczysz na produkcyjnym buildzie.
 
-## 14. Znane ograniczenie audytu
+## 14. Wersje store'ów i migracja
+
+Każdy store w `$AGENT_ENV_HOME` ma zapisaną wersję schematu. Dokument JSON
+nosi `schemaVersion`, a gdy store ma już własne pole `version`, to pole jest
+wersją schematu. Rekord w pliku JSONL (JSONL = jedna linia na rekord) ma pole
+`version`, a `SKILL.md` ma `schema_version` we frontmatterze. Bieżąca wersja
+to `1` (`STORE_SCHEMA_VERSION` w `agent-env-mcp-server/src/store/schema.ts`).
+
+1. **Start migruje sam.** `createUnifiedStores` woła `migrateAgentHome(home)`
+   przed pierwszym odczytem store'u. Dokument bez wersji dostaje
+   `schemaVersion: 1` i zachowuje wszystkie pola; dokument ze starszą wersją
+   jest przenoszony do bieżącej. Każdy plik zapisuje się atomowo (tmp + rename),
+   więc po przerwaniu jest albo stary, albo w pełni nowy. Następny start
+   kończy resztę. Plik `.schema.json` w home zapisuje listę zmigrowanych
+   plików i powstaje dopiero po udanych zapisach.
+2. **Podgląd bez zapisu.** `npx tsx agent-env-mcp-server/src/index.ts --migrate
+   --dry-run` wypisuje plan (JSON) i nic nie zmienia. `--migrate` wykonuje go
+   ręcznie, np. przed startem nowej wersji.
+3. **Backup przed podniesieniem wersji.** Zatrzymaj serwer i skopiuj cały home:
+   `tar -czf agent-env-home-$(date +%F).tgz -C "$AGENT_ENV_HOME" .`. Migracja
+   nie usuwa rekordów, ale backup jest jedynym sposobem na powrót do starszego
+   wydania, gdy nowe już coś zapisało.
+4. **Stan niekompatybilny.** Gdy home pochodzi z nowszego wydania, start kończy
+   się komunikatem `Store schema 2 in tasks.json is newer than this release
+   supports (1). Refusing to open the home ... No file was changed.` Serwer nie
+   startuje, żaden plik nie jest zmieniany (hash bez zmian). Otwórz home nowszą
+   wersją albo przywróć backup. To samo dotyczy rekordu JSONL i wpisu
+   `schema_version` w `SKILL.md`.
+5. **Idempotencja.** Drugi start nie zmienia ani jednego bajtu: migrator
+   zapisuje tylko pliki, które naprawdę wymagają zmiany. Możesz to sprawdzić:
+   `sha256sum` plików przed i po restarcie.
+6. **Dane uszkodzone.** Plik, którego nie da się sparsować, jest raportowany
+   jako `skip` z powodem i zostaje nietknięty; reszta home migruje. Store i tak
+   pomija uszkodzony wpis przy odczycie.
+
+## 15. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

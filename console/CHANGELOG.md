@@ -3,6 +3,34 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.12 - 2026-12-12
+
+### Wersje store'ów i migracje (plan D2)
+
+- **Każdy store ma wersję schematu.** Dokument JSON w `$AGENT_ENV_HOME` nosi
+  `schemaVersion` (albo własne `version`, które jest wersją schematu), rekord
+  JSONL ma `version`, a `SKILL.md` ma `schema_version` we frontmatterze.
+  Bieżąca wersja to `1` (`STORE_SCHEMA_VERSION`).
+- **Start migruje home.** `createUnifiedStores` woła `migrateAgentHome(home)`
+  przed pierwszym odczytem store'u: dokument bez wersji dostaje
+  `schemaVersion: 1` i zachowuje wszystkie pola, dokument ze starszą wersją
+  idzie do bieżącej, a każdy zapis jest atomowy. Plik `.schema.json` zapisuje
+  listę zmigrowanych plików po udanych zapisach.
+- **`--migrate --dry-run`.** Nowa flaga CLI pokazuje plan migracji i nic nie
+  zapisuje; `--migrate` wykonuje go ręcznie. Oba tryby korzystają z tego samego
+  planu, więc podgląd i wynik się nie rozjeżdżają.
+- **Odmowa dla nowszej wersji.** Home z nowszego wydania kończy start
+  komunikatem z numerem wersji i plikiem, bez zapisu ani jednego bajtu (test
+  porównuje hash każdego pliku). Dotyczy to też rekordu JSONL i wpisu
+  `schema_version` w skilli.
+- **Dane uszkodzone nie blokują reszty.** Nieparsowalny plik jest raportowany
+  jako `skip` z powodem i zostaje nietknięty.
+- Suita 70 (6 bloków): migracja starego home z zachowaniem rekordów, wpis
+  w `SKILL.md`, idempotencja (bit w bit), dry-run, przyszła wersja (JSON,
+  skill, JSONL), uszkodzony plik, przerwany zapis i ukończenie po restarcie
+  oraz żywa instancja, która otwiera stary home, czyta rekordy i po restarcie
+  nie zmienia plików.
+
 ## 0.1.11 - 2026-12-12
 
 ### Bezpieczeństwo

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createServer as createHttpServer } from 'node:http'
 import { appendFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -11558,8 +11559,9 @@ async function runTests(): Promise<void> {
     await runBudgetSuite(tempRoot)
     await runOptimizationAdviceSuite(tempRoot)
     await runSecurityReviewSuite(tempRoot)
+    await runStoreMigrationSuite(tempRoot)
 
-    process.stdout.write('ALL 69 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 70 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -14124,6 +14126,330 @@ async function runBudgetSuite(tempRoot: string): Promise<void> {
     } finally {
       await second.close()
     }
+  }
+}
+
+async function runStoreMigrationSuite(tempRoot: string): Promise<void> {
+  const { migrateAgentHome, SchemaTooNewError, STORE_SCHEMA_VERSION, describeMigrationReport } = await import(
+    '../agent-env-mcp-server/src/store/schema.js'
+  )
+  const digest = async (path: string): Promise<string> => createHash('sha256').update(await readFile(path)).digest('hex')
+  const digestTree = async (paths: string[]): Promise<Record<string, string>> => {
+    const out: Record<string, string> = {}
+    for (const path of paths.sort()) out[path] = await digest(path)
+    return out
+  }
+  // Memory notes are stored under the base64url form of the key.
+  const memoryFileName = `${Buffer.from('legacy-note', 'utf8').toString('base64url')}.json`
+  const legacyHome = async (name: string): Promise<{ home: string; files: string[] }> => {
+    const home = join(tempRoot, name)
+    await mkdir(join(home, 'memory'), { recursive: true })
+    await mkdir(join(home, 'handovers'), { recursive: true })
+    await mkdir(join(home, 'skills', 'legacy-skill'), { recursive: true })
+    await mkdir(join(home, 'traces'), { recursive: true })
+    await writeFile(
+      join(home, 'tasks.json'),
+      JSON.stringify({ version: 0, tasks: [{ id: 't1', title: 'Legacy one' }, { id: 't2', title: 'Legacy two' }] }, null, 2),
+      'utf8',
+    )
+    await writeFile(join(home, 'goals.json'), JSON.stringify({ goals: [{ id: 'g1', title: 'Ship 1.0' }] }, null, 2), 'utf8')
+    await writeFile(
+      join(home, 'memory', memoryFileName),
+      JSON.stringify(
+        {
+          key: 'legacy-note',
+          value: 'hello from 0.8',
+          tags: ['legacy'],
+          author: 'old-release',
+          authors: ['old-release'],
+          sessionId: null,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    )
+    await writeFile(
+      join(home, 'handovers', 'hnd1.json'),
+      JSON.stringify({ version: 1, id: 'hnd1', title: 'Current handover' }, null, 2),
+      'utf8',
+    )
+    await writeFile(
+      join(home, 'skills', 'legacy-skill', 'SKILL.md'),
+      '---\nname: Legacy skill\ndescription: Written before store versions\n---\n\nStep one.\nKeep the body.\n',
+      'utf8',
+    )
+    await writeFile(
+      join(home, 'traces', 'traces.jsonl'),
+      `${JSON.stringify({ version: 1, id: 'trc_1', tool: 'fs_read' })}\n${JSON.stringify({ version: 1, id: 'trc_2', tool: 'fs_list' })}\n`,
+      'utf8',
+    )
+    return {
+      home,
+      files: [
+        join(home, 'tasks.json'),
+        join(home, 'goals.json'),
+        join(home, 'memory', memoryFileName),
+        join(home, 'handovers', 'hnd1.json'),
+        join(home, 'skills', 'legacy-skill', 'SKILL.md'),
+        join(home, 'traces', 'traces.jsonl'),
+      ],
+    }
+  }
+
+  // 70a. A home from the previous release is adopted in one pass, keeps every
+  // record, and a second pass writes nothing.
+  {
+    const { home, files } = await legacyHome('migrate-legacy')
+    const before = await digestTree(files)
+    const report = await migrateAgentHome(home)
+    assert.equal(report.schemaVersion, STORE_SCHEMA_VERSION)
+    assert.equal(report.adopted, 3, JSON.stringify(report.entries))
+    assert.equal(report.migrated, 1, JSON.stringify(report.entries))
+    assert.equal(report.refused, 0)
+    assert.equal(report.skipped, 0, JSON.stringify(report.entries))
+    assert.match(describeMigrationReport(report), /3 adopted, 1 migrated/)
+
+    const tasks = JSON.parse(await readFile(join(home, 'tasks.json'), 'utf8')) as {
+      schemaVersion: number
+      version: number
+      tasks: Array<{ id: string; title: string }>
+    }
+    assert.equal(tasks.schemaVersion, STORE_SCHEMA_VERSION)
+    assert.deepEqual(tasks.tasks.map((task) => task.id), ['t1', 't2'])
+    assert.equal(tasks.tasks[1]!.title, 'Legacy two')
+    const goals = JSON.parse(await readFile(join(home, 'goals.json'), 'utf8')) as { schemaVersion: number; goals: unknown[] }
+    assert.equal(goals.schemaVersion, STORE_SCHEMA_VERSION)
+    assert.equal(goals.goals.length, 1)
+    const note = JSON.parse(await readFile(join(home, 'memory', memoryFileName), 'utf8')) as {
+      schemaVersion: number
+      value: string
+      createdAt: string
+    }
+    assert.equal(note.schemaVersion, STORE_SCHEMA_VERSION)
+    assert.equal(note.value, 'hello from 0.8')
+    assert.equal(note.createdAt, '2025-01-01T00:00:00.000Z')
+    assert.equal(JSON.parse(await readFile(join(home, 'handovers', 'hnd1.json'), 'utf8')).version, 1)
+
+    const skill = await readFile(join(home, 'skills', 'legacy-skill', 'SKILL.md'), 'utf8')
+    assert.match(skill, /^---\nschema_version: 1\nname: Legacy skill\ndescription: Written before store versions\n---\n\nStep one\.\nKeep the body\.\n$/)
+
+    // The append-only log is read, never rewritten.
+    assert.equal(await digest(join(home, 'traces', 'traces.jsonl')), before[join(home, 'traces', 'traces.jsonl')])
+
+    const afterFirst = await digestTree(files)
+    const manifestPath = join(home, '.schema.json')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { schemaVersion: number; migrated: string[] }
+    assert.equal(manifest.schemaVersion, STORE_SCHEMA_VERSION)
+    assert.ok(manifest.migrated.includes(`memory/${memoryFileName}`))
+    const manifestHash = await digest(manifestPath)
+
+    const second = await migrateAgentHome(home)
+    assert.equal(second.adopted, 0)
+    assert.equal(second.migrated, 0)
+    assert.equal(second.unchanged, files.length, JSON.stringify(second.entries))
+    assert.deepEqual(await digestTree(files), afterFirst, 'the second run must not change a byte')
+    assert.equal(await digest(manifestPath), manifestHash, 'the manifest is written once')
+    assert.equal(second.dryRun, false)
+  }
+
+  // 70b. Dry run reports the same plan and writes nothing, not even the manifest.
+  {
+    const { home, files } = await legacyHome('migrate-dry')
+    const before = await digestTree(files)
+    const report = await migrateAgentHome(home, { dryRun: true })
+    assert.equal(report.dryRun, true)
+    assert.equal(report.adopted, 3)
+    assert.equal(report.migrated, 1)
+    assert.match(describeMigrationReport(report), /dry run/)
+    assert.deepEqual(await digestTree(files), before)
+    assert.equal(existsSync(join(home, '.schema.json')), false)
+  }
+
+  // 70c. A home written by a newer release is refused with the number, and no
+  // file changes — not even one that could have been adopted.
+  {
+    const { home, files } = await legacyHome('migrate-future')
+    await writeFile(join(home, 'tasks.json'), JSON.stringify({ version: 9, tasks: [] }, null, 2), 'utf8')
+    const before = await digestTree(files)
+    let caught: unknown = null
+    try {
+      await migrateAgentHome(home)
+    } catch (error) {
+      caught = error
+    }
+    assert.ok(caught instanceof SchemaTooNewError, String(caught))
+    assert.equal((caught as InstanceType<typeof SchemaTooNewError>).details[0]!.found, 9)
+    assert.match((caught as Error).message, /newer than this release supports \(1\)/)
+    assert.match((caught as Error).message, /No file was changed/)
+    assert.deepEqual(await digestTree(files), before, 'a refused home must stay byte-identical')
+    assert.equal(existsSync(join(home, '.schema.json')), false)
+
+    await writeFile(
+      join(home, 'skills', 'legacy-skill', 'SKILL.md'),
+      '---\nschema_version: 3\nname: Future skill\n---\n\nFrom 1.1.\n',
+      'utf8',
+    )
+    await writeFile(join(home, 'tasks.json'), JSON.stringify({ version: 1, tasks: [] }, null, 2), 'utf8')
+    await assert.rejects(() => migrateAgentHome(home), /schema 3 in skills\/legacy-skill\/SKILL\.md/)
+
+    const jsonlHome = join(tempRoot, 'migrate-future-jsonl')
+    await mkdir(join(jsonlHome, 'outcomes'), { recursive: true })
+    await writeFile(join(jsonlHome, 'outcomes', 'outcomes.jsonl'), `${JSON.stringify({ version: 2, id: 'out_1' })}\n`, 'utf8')
+    const jsonlBefore = await digest(join(jsonlHome, 'outcomes', 'outcomes.jsonl'))
+    await assert.rejects(() => migrateAgentHome(jsonlHome), /newer release/)
+    assert.equal(await digest(join(jsonlHome, 'outcomes', 'outcomes.jsonl')), jsonlBefore)
+  }
+
+  // 70d. A damaged file is reported and skipped, and it does not block the rest
+  // or change a byte.
+  {
+    const { home } = await legacyHome('migrate-corrupt')
+    await writeFile(join(home, 'runs.json'), '{ "version": 1, "runs": [', 'utf8')
+    const corruptBefore = await digest(join(home, 'runs.json'))
+    const report = await migrateAgentHome(home)
+    const skipped = report.entries.find((entry) => entry.file === 'runs.json')
+    assert.equal(skipped?.action, 'skip')
+    assert.match(String(skipped?.reason), /not valid JSON/)
+    assert.equal(report.skipped, 1)
+    assert.equal(report.adopted, 3)
+    assert.equal(await digest(join(home, 'runs.json')), corruptBefore)
+    const again = await migrateAgentHome(home)
+    assert.equal(again.skipped, 1)
+    assert.equal(again.adopted, 0)
+  }
+
+  // 70e. A crash between two writes leaves the first store new, the second old
+  // and complete; the next start finishes the job without losing a record.
+  {
+    const home = join(tempRoot, 'migrate-interrupted')
+    await mkdir(home, { recursive: true })
+    await writeFile(join(home, 'a.json'), JSON.stringify({ items: [{ id: 'a1' }] }), 'utf8')
+    await writeFile(join(home, 'b.json'), JSON.stringify({ items: [{ id: 'b1' }, { id: 'b2' }] }), 'utf8')
+    const bBefore = await readFile(join(home, 'b.json'), 'utf8')
+    let writes = 0
+    await assert.rejects(
+      () =>
+        migrateAgentHome(home, {
+          onBeforeWrite: (file) => {
+            writes += 1
+            if (writes === 2) throw new Error('simulated crash')
+          },
+        }),
+      /simulated crash/,
+    )
+    assert.equal(JSON.parse(await readFile(join(home, 'a.json'), 'utf8')).schemaVersion, STORE_SCHEMA_VERSION)
+    assert.equal(await readFile(join(home, 'b.json'), 'utf8'), bBefore)
+    assert.equal(existsSync(join(home, '.schema.json')), false)
+
+    const finished = await migrateAgentHome(home)
+    assert.equal(finished.adopted, 1)
+    const b = JSON.parse(await readFile(join(home, 'b.json'), 'utf8')) as { schemaVersion: number; items: unknown[] }
+    assert.equal(b.schemaVersion, STORE_SCHEMA_VERSION)
+    assert.equal(b.items.length, 2)
+    const a = JSON.parse(await readFile(join(home, 'a.json'), 'utf8')) as { items: Array<{ id: string }> }
+    assert.deepEqual(a.items, [{ id: 'a1' }])
+  }
+
+  // 70f. Live: a server opens a home from the previous release, every tool sees
+  // the records, and a restart does not rewrite a byte.
+  {
+    const { home, files } = await legacyHome('migrate-live')
+    const { createMcpAioApp } = await import('../server.js')
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+    const invoke = async (
+      base: string,
+      headers: Record<string, string>,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; json: Record<string, any> }> => {
+      const res = await fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tool, args }),
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { isError: boolean; output: string }
+      let parsed: Record<string, any>
+      try {
+        parsed = JSON.parse(body.output) as Record<string, any>
+      } catch {
+        parsed = { raw: body.output }
+      }
+      return { isError: body.isError, json: parsed }
+    }
+
+    const stableFiles = files.filter((file) => !file.includes(`${join('traces')}`))
+    const first = await start()
+    let adminToken = ''
+    try {
+      const claim = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'migrate-pass-1' }),
+      })
+      assert.equal(claim.status, 201)
+      adminToken = ((await claim.json()) as { sessionToken: string }).sessionToken
+      const headers = { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' }
+
+      const memory = await invoke(first.base, headers, 'memory_get', { key: 'legacy-note' })
+      assert.equal(memory.isError, false, JSON.stringify(memory.json))
+      assert.equal(memory.json.record.value, 'hello from 0.8')
+      const skill = await invoke(first.base, headers, 'skill_list', {})
+      assert.equal((skill.json.skills as Array<{ name: string }>).some((item) => item.name === 'Legacy skill'), true)
+    } finally {
+      await first.close()
+    }
+    const afterFirstStart = await digestTree(stableFiles)
+    assert.equal(JSON.parse(await readFile(join(home, 'memory', memoryFileName), 'utf8')).schemaVersion, 1)
+
+    // Opening the same home again runs the migration and writes nothing.
+    const second = await start()
+    try {
+      const login = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'migrate-pass-1' }),
+      })
+      assert.equal(login.status, 200)
+      const token = ((await login.json()) as { sessionToken: string }).sessionToken
+      const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+      const memory = await invoke(second.base, headers, 'memory_get', { key: 'legacy-note' })
+      assert.equal(memory.json.record.value, 'hello from 0.8')
+    } finally {
+      await second.close()
+    }
+    assert.deepEqual(await digestTree(stableFiles), afterFirstStart, 'a restart must leave the stores byte-identical')
+    const report = await migrateAgentHome(home)
+    assert.equal(report.adopted, 0)
+    assert.equal(report.migrated, 0)
+
+    // A home from a newer release is refused before any store opens.
+    const futureHome = join(tempRoot, 'migrate-live-future')
+    await mkdir(futureHome, { recursive: true })
+    await writeFile(join(futureHome, 'tasks.json'), JSON.stringify({ version: 4, tasks: [] }, null, 2), 'utf8')
+    const futureBefore = await digest(join(futureHome, 'tasks.json'))
+    await assert.rejects(() => createMcpAioApp(testConfig(futureHome), { disableScheduler: true }), /store schema 4/i)
+    assert.equal(await digest(join(futureHome, 'tasks.json')), futureBefore)
   }
 }
 

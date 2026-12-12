@@ -1,0 +1,363 @@
+import { readdir } from 'node:fs/promises'
+import { join, relative, resolve } from 'node:path'
+
+import { readTextFile, writeFileAtomic } from '../lib/fsx.js'
+
+/**
+ * The version of every on-disk store format. One number for the whole home:
+ * a store document carries it as `schemaVersion`, or as its own `version` field
+ * when the store already writes one. A home that stores a higher number was
+ * written by a newer release and is refused, never rewritten.
+ */
+export const STORE_SCHEMA_VERSION = 1
+
+export class SchemaTooNewError extends Error {
+  readonly details: Array<{ file: string; found: number; supported: number; kind: string }>
+
+  constructor(details: Array<{ file: string; found: number; supported: number; kind: string }>) {
+    const first = details[0]!
+    super(
+      `Store schema ${first.found} in ${first.file} is newer than this release supports (${STORE_SCHEMA_VERSION}). ` +
+        `Refusing to open the home: a newer release must read it. No file was changed. ` +
+        details.map((detail) => `${detail.file} (v${detail.found})`).join(', '),
+    )
+    this.name = 'SchemaTooNewError'
+    this.details = details
+  }
+}
+
+export type StoreMigrationAction = 'none' | 'migrate' | 'adopt' | 'refuse' | 'skip'
+
+export interface StoreMigrationEntry {
+  /** Path relative to the home. */
+  file: string
+  kind: 'json' | 'jsonl' | 'skill'
+  from: number | null
+  to: number
+  action: StoreMigrationAction
+  records?: number
+  skippedLines?: number
+  unversioned?: number
+  reason?: string
+}
+
+export interface StoreMigrationReport {
+  home: string
+  dryRun: boolean
+  schemaVersion: number
+  entries: StoreMigrationEntry[]
+  migrated: number
+  adopted: number
+  unchanged: number
+  skipped: number
+  refused: number
+}
+
+export interface StoreMigrationOptions {
+  dryRun?: boolean
+  /** Test hook: runs before a write and may throw to simulate a crash. */
+  onBeforeWrite?: (file: string) => void | Promise<void>
+}
+
+/** Directories that hold copies, binaries or user files, never store state. */
+const SKIP_DIRS = new Set([
+  '.git',
+  '.locks',
+  'node_modules',
+  'sandbox',
+  'browser',
+  'snapshots',
+  'artifacts',
+  'databases',
+  'sources-cache',
+  'test-runs',
+  'traces',
+  'outcomes',
+  'routing',
+  'optimization',
+  'golden',
+  'promotions',
+  'trajectories',
+  'reflections',
+  'budgets',
+  'apps',
+  'dojo',
+  'packages',
+])
+
+/** Files that are not store state even at the top level of the home. */
+const SKIP_FILES = new Set(['.schema.json'])
+
+function storedVersion(document: Record<string, unknown>): number | null {
+  if (typeof document.schemaVersion === 'number' && Number.isFinite(document.schemaVersion)) {
+    return document.schemaVersion
+  }
+  if (typeof document.version === 'number' && Number.isFinite(document.version)) {
+    return document.version
+  }
+  return null
+}
+
+async function listRootJsonFiles(home: string): Promise<string[]> {
+  const entries = await readdir(home, { withFileTypes: true }).catch(() => [])
+  return entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.json') && !SKIP_FILES.has(entry.name))
+    .map((entry) => join(home, entry.name))
+    .sort()
+}
+
+async function listFilesWithSuffix(dir: string, suffix: string, depth = 1): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  const out: string[] = []
+  for (const entry of entries) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name) || depth <= 1) continue
+      out.push(...(await listFilesWithSuffix(full, suffix, depth - 1)))
+      continue
+    }
+    if (entry.isFile() && entry.name.endsWith(suffix)) out.push(full)
+  }
+  return out.sort()
+}
+
+async function listSkillFiles(home: string): Promise<string[]> {
+  const skillsDir = join(home, 'skills')
+  const entries = await readdir(skillsDir, { withFileTypes: true }).catch(() => [])
+  const out: string[] = []
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+    const file = join(skillsDir, entry.name, 'SKILL.md')
+    const raw = await readTextFile(file)
+    if (raw !== null) out.push(file)
+  }
+  return out.sort()
+}
+
+interface JsonPlan {
+  entry: StoreMigrationEntry
+  next?: Record<string, unknown>
+}
+
+/** Plans one JSON document: adopt a legacy document, accept a current one, refuse a newer one. */
+function planJsonDocument(home: string, filePath: string, raw: string): JsonPlan {
+  const file = relative(home, filePath) || filePath
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return {
+      entry: { file, kind: 'json', from: null, to: STORE_SCHEMA_VERSION, action: 'skip', reason: 'not valid JSON; left untouched' },
+    }
+  }
+  if (Array.isArray(parsed) || parsed === null || typeof parsed !== 'object') {
+    return {
+      entry: {
+        file,
+        kind: 'json',
+        from: null,
+        to: STORE_SCHEMA_VERSION,
+        action: 'skip',
+        reason: 'document is not a JSON object; left untouched',
+      },
+    }
+  }
+  const document = parsed as Record<string, unknown>
+  const from = storedVersion(document)
+  if (from === null) {
+    // A document from a release before store versions: keep every field and
+    // record the version next to it.
+    return {
+      entry: { file, kind: 'json', from: null, to: STORE_SCHEMA_VERSION, action: 'adopt' },
+      next: { schemaVersion: STORE_SCHEMA_VERSION, ...document },
+    }
+  }
+  if (from > STORE_SCHEMA_VERSION) {
+    return {
+      entry: { file, kind: 'json', from, to: STORE_SCHEMA_VERSION, action: 'refuse', reason: 'written by a newer release' },
+    }
+  }
+  if (from < STORE_SCHEMA_VERSION) {
+    return {
+      entry: { file, kind: 'json', from, to: STORE_SCHEMA_VERSION, action: 'migrate', reason: 'older schema' },
+      next: { ...document, schemaVersion: STORE_SCHEMA_VERSION },
+    }
+  }
+  return { entry: { file, kind: 'json', from, to: STORE_SCHEMA_VERSION, action: 'none' } }
+}
+
+interface JsonlPlan {
+  entry: StoreMigrationEntry
+}
+
+/**
+ * JSONL stores are append-only, so the migration reads and checks them but never
+ * rewrites a line. A record from a newer release refuses the home; a damaged
+ * line is counted and left for the reader, which already skips it.
+ */
+function planJsonlDocument(home: string, filePath: string, raw: string): JsonlPlan {
+  const file = relative(home, filePath) || filePath
+  const lines = raw.split('\n').filter((line) => line.trim().length > 0)
+  let skippedLines = 0
+  let unversioned = 0
+  let highest = 0
+  for (const line of lines) {
+    let record: unknown
+    try {
+      record = JSON.parse(line)
+    } catch {
+      skippedLines += 1
+      continue
+    }
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      unversioned += 1
+      continue
+    }
+    const from = storedVersion(record as Record<string, unknown>)
+    if (from === null) {
+      unversioned += 1
+      continue
+    }
+    highest = Math.max(highest, from)
+  }
+  const base = { file, kind: 'jsonl' as const, from: highest > 0 ? highest : null, to: STORE_SCHEMA_VERSION, records: lines.length, skippedLines, unversioned }
+  if (highest > STORE_SCHEMA_VERSION) {
+    return { entry: { ...base, action: 'refuse', reason: 'a record was written by a newer release' } }
+  }
+  return { entry: { ...base, action: 'none' } }
+}
+
+interface SkillPlan {
+  entry: StoreMigrationEntry
+  next?: string
+}
+
+/** A skill keeps its schema version in the SKILL.md frontmatter. */
+function planSkillDocument(home: string, filePath: string, raw: string): SkillPlan {
+  const file = relative(home, filePath) || filePath
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n[\s\S]*)?$/.exec(raw)
+  if (!match) {
+    return {
+      entry: { file, kind: 'skill', from: null, to: STORE_SCHEMA_VERSION, action: 'skip', reason: 'no frontmatter; left untouched' },
+    }
+  }
+  const body = match[1] ?? ''
+  const rest = match[2] ?? ''
+  const versionLine = /^schema_version:\s*(\d+)\s*$/m.exec(body)
+  if (versionLine) {
+    const from = Number.parseInt(versionLine[1]!, 10)
+    if (from > STORE_SCHEMA_VERSION) {
+      return {
+        entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'refuse', reason: 'written by a newer release' },
+      }
+    }
+    return { entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'none' } }
+  }
+  return {
+    entry: { file, kind: 'skill', from: null, to: STORE_SCHEMA_VERSION, action: 'adopt' },
+    next: `---\nschema_version: ${STORE_SCHEMA_VERSION}\n${body}\n---${rest}`,
+  }
+}
+
+/**
+ * Reads every store in the home and returns what a migration would do. Nothing
+ * is written here, so `--migrate --dry-run` and the real run agree by design.
+ */
+async function planAgentHome(home: string, dryRun: boolean): Promise<{ report: StoreMigrationReport; writes: Array<{ file: string; next: string }> }> {
+  const entries: StoreMigrationEntry[] = []
+  const writes: Array<{ file: string; next: string }> = []
+
+  const jsonFiles = [...(await listRootJsonFiles(home))]
+  for (const dir of ['memory', 'handovers', 'golden']) {
+    jsonFiles.push(...(await listFilesWithSuffix(join(home, dir), '.json', 2)))
+  }
+  for (const filePath of jsonFiles.sort()) {
+    const raw = await readTextFile(filePath)
+    if (raw === null) continue
+    const plan = planJsonDocument(home, filePath, raw)
+    entries.push(plan.entry)
+    if (plan.next) writes.push({ file: filePath, next: `${JSON.stringify(plan.next, null, 2)}\n` })
+  }
+
+  const jsonlFiles: string[] = []
+  for (const dir of ['traces', 'outcomes', 'routing', 'optimization', 'golden', 'promotions', 'trajectories', 'reflections']) {
+    jsonlFiles.push(...(await listFilesWithSuffix(join(home, dir), '.jsonl', 2)))
+  }
+  for (const filePath of jsonlFiles.sort()) {
+    const raw = await readTextFile(filePath)
+    if (raw === null) continue
+    entries.push(planJsonlDocument(home, filePath, raw).entry)
+  }
+
+  for (const filePath of await listSkillFiles(home)) {
+    const raw = await readTextFile(filePath)
+    if (raw === null) continue
+    const plan = planSkillDocument(home, filePath, raw)
+    entries.push(plan.entry)
+    if (plan.next) writes.push({ file: filePath, next: plan.next })
+  }
+
+  const refused = entries.filter((entry) => entry.action === 'refuse')
+  const report: StoreMigrationReport = {
+    home,
+    dryRun,
+    schemaVersion: STORE_SCHEMA_VERSION,
+    entries,
+    migrated: entries.filter((entry) => entry.action === 'migrate').length,
+    adopted: entries.filter((entry) => entry.action === 'adopt').length,
+    unchanged: entries.filter((entry) => entry.action === 'none').length,
+    skipped: entries.filter((entry) => entry.action === 'skip').length,
+    refused: refused.length,
+  }
+  return { report, writes }
+}
+
+/**
+ * Opens a home for a new release.
+ *
+ * - A store without a version gets `schemaVersion: 1` and keeps every field.
+ * - A store with an older version is moved forward in one atomic write per file.
+ * - A store or JSONL record from a newer release refuses the whole home before
+ *   a single byte is written, so the old state is still readable by the release
+ *   that wrote it.
+ * - Running it again writes nothing.
+ */
+export async function migrateAgentHome(home: string, options: StoreMigrationOptions = {}): Promise<StoreMigrationReport> {
+  const target = resolve(home)
+  const dryRun = options.dryRun === true
+  const { report, writes } = await planAgentHome(target, dryRun)
+
+  if (report.refused > 0) {
+    const details = report.entries
+      .filter((entry) => entry.action === 'refuse')
+      .map((entry) => ({ file: entry.file, found: entry.from ?? -1, supported: STORE_SCHEMA_VERSION, kind: entry.kind }))
+    throw new SchemaTooNewError(details)
+  }
+  if (dryRun) return report
+
+  for (const write of writes) {
+    await options.onBeforeWrite?.(write.file)
+    await writeFileAtomic(write.file, write.next)
+  }
+
+  if (writes.length > 0) {
+    const manifest = {
+      schemaVersion: STORE_SCHEMA_VERSION,
+      updatedAt: new Date().toISOString(),
+      migrated: writes.map((write) => relative(target, write.file)),
+    }
+    await writeFileAtomic(join(target, '.schema.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  }
+
+  return report
+}
+
+/** Short human summary for the CLI and the startup log. */
+export function describeMigrationReport(report: StoreMigrationReport): string {
+  const prefix = report.dryRun ? 'Store migration (dry run)' : 'Store migration'
+  if (report.entries.length === 0) return `${prefix}: no stores found in ${report.home}`
+  return (
+    `${prefix}: schema v${report.schemaVersion}, ${report.entries.length} store file(s) — ` +
+    `${report.adopted} adopted, ${report.migrated} migrated, ${report.unchanged} already current, ${report.skipped} skipped`
+  )
+}
