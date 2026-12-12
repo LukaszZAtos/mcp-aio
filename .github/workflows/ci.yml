@@ -209,7 +209,8 @@ jobs:
         shell: bash
         run: |
           set +e
-          cd console
+          # The workflow runs from agent-env-mcp-server/; the console is its sibling.
+          cd ../console
           npm ci --no-audit --no-fund
           npm run verify:sandbox-container
           status=$?
