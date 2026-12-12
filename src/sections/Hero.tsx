@@ -5,6 +5,7 @@ import { Container } from '../components/Container'
 import { StatText } from '../components/CountUp'
 import { Shot } from '../components/Shot'
 import { CONSOLE_SHOTS, HERO, NUMBERS } from '../content'
+import { FACTS } from '../facts'
 import { cx } from '../lib/cx'
 
 /*
@@ -28,6 +29,7 @@ export function Hero() {
             <p className="inline-flex items-center gap-2.5 rounded-full border border-brand/25 bg-brand/8 px-3 py-1.5 font-mono text-[12.5px] tracking-[0.02em] text-brand-text">
               <span aria-hidden className="round size-1.5 animate-twinkle rounded-full bg-brand" />
               {HERO.eyebrow}
+              <span className="rounded-full bg-brand/15 px-1.5 py-0.5 font-mono text-[11px] leading-none text-brand-text">v{FACTS.version}</span>
             </p>
             <h1 id="hero-title" className="mt-6 animate-rise text-balance text-[42px] leading-[1.02] font-normal tracking-[-0.035em] sm:text-[58px] lg:text-[62px]">
               <span className="text-fg block">{HERO.titleOne}</span>

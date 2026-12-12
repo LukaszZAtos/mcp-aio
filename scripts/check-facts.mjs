@@ -25,6 +25,7 @@ const REGISTRY = 'console/agent-env-mcp-server/src/tools/env.ts'
 const TESTS = 'console/tests/self-improvement.test.ts'
 const PLAN = 'docs/all-in-one-plan.md'
 const CONFIG = 'console/agent-env-mcp-server/src/config.ts'
+const CONSOLE_PKG = 'console/package.json'
 const FACTS_FILE = 'src/facts.ts'
 const CHART_DATA = 'src/chart-data.ts'
 const PROFILE_DATA = 'src/profile-data.ts'
@@ -57,11 +58,15 @@ const suiteCount = suiteNumbers.length ? Math.max(...suiteNumbers) : 0
 
 const factsSource = await readFile(FACTS_FILE, 'utf8')
 const facts = {
+  version: factsSource.match(/version:\s*'([^']+)'/)?.[1],
   tools: Number(factsSource.match(/tools:\s*(\d+)/)?.[1]),
   groups: Number(factsSource.match(/groups:\s*(\d+)/)?.[1]),
   suites: Number(factsSource.match(/suites:\s*(\d+)/)?.[1]),
   profiles: Number(factsSource.match(/profiles:\s*(\d+)/)?.[1]),
 }
+
+/* The console version, so the release section cannot quote an old one. */
+const consoleVersion = JSON.parse(await read(CONSOLE_PKG)).version
 
 /* Defaults read from the server, so a cap tile cannot outlive the cap. */
 const configSource = await read(CONFIG)
@@ -155,6 +160,10 @@ for (const [name, page, repo] of checks) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(10)} page=${page} repo=${repo}`)
 }
 
+const versionOk = !!facts.version && facts.version === consoleVersion
+if (!versionOk) failed = true
+console.log(`${versionOk ? 'ok  ' : 'FAIL'} version    page=${facts.version} repo=${consoleVersion}`)
+
 const codingToolsOk = !!codingFacts && Number(codingFacts[1]) === codingTools
 const codingGroupsOk = !!codingFacts && codingProfile?.groups.length === Number(codingFacts[2])
 if (!codingToolsOk || !codingGroupsOk) failed = true
@@ -183,5 +192,5 @@ if (failed) {
   process.exit(1)
 }
 console.log(
-  `\nfacts match: ${toolCount} tools in ${groups.length} groups, ${suiteCount} test suites, ${profiles.length} client profiles (${LOCAL ? 'local checkout' : `github ${REF}`})`,
+  `\nfacts match: ${consoleVersion} with ${toolCount} tools in ${groups.length} groups, ${suiteCount} test suites, ${profiles.length} client profiles (${LOCAL ? 'local checkout' : `github ${REF}`})`,
 )
