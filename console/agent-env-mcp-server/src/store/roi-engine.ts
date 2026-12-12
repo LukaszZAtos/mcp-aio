@@ -149,9 +149,7 @@ function canonicalizeJson(value: unknown): string {
 }
 
 function tokenizeSemanticIntent(toolName: string, args: Record<string, unknown>, extraQuery?: string): string[] {
-  const raw = `${toolName} ${canonicalizeJson(args)} ${extraQuery ?? ''}`
-    .toLowerCase()
-    .replace(/[^a-z0-9_./-]+/g, ' ')
+  const raw = `${toolName} ${canonicalizeJson(args)} ${extraQuery ?? ''}`.toLowerCase().replace(/[^a-z0-9_./-]+/g, ' ')
   const tokens = raw
     .split(/\s+/)
     .map((t) => t.trim())
@@ -242,26 +240,33 @@ export class RoiTelemetryAndCacheStore {
       const next: RoiFinancialConfig = {
         ...state.config,
         ...(typeof patch.teamSizeSeats === 'number'
-          ? { teamSizeSeats: Math.max(1, Math.min(500, Math.round(patch.teamSizeSeats))) }
+          ? {
+              teamSizeSeats: Math.max(1, Math.min(500, Math.round(patch.teamSizeSeats))),
+            }
           : {}),
         ...(typeof patch.engineerHourlyRateUsd === 'number'
-          ? { engineerHourlyRateUsd: Math.max(15, Math.min(500, Math.round(patch.engineerHourlyRateUsd))) }
+          ? {
+              engineerHourlyRateUsd: Math.max(15, Math.min(500, Math.round(patch.engineerHourlyRateUsd))),
+            }
           : {}),
         ...(typeof patch.monthlyLicenseCostUsd === 'number'
-          ? { monthlyLicenseCostUsd: Math.max(10, Math.min(50_000, Math.round(patch.monthlyLicenseCostUsd))) }
+          ? {
+              monthlyLicenseCostUsd: Math.max(10, Math.min(50_000, Math.round(patch.monthlyLicenseCostUsd))),
+            }
           : {}),
         ...(typeof patch.blendedTokenCostPer1MUsd === 'number'
-          ? { blendedTokenCostPer1MUsd: Math.max(0.2, Math.min(100, Number(patch.blendedTokenCostPer1MUsd.toFixed(2)))) }
+          ? {
+              blendedTokenCostPer1MUsd: Math.max(0.2, Math.min(100, Number(patch.blendedTokenCostPer1MUsd.toFixed(2)))),
+            }
           : {}),
         ...(typeof patch.cacheTtlSeconds === 'number'
-          ? { cacheTtlSeconds: Math.max(30, Math.min(86_400, Math.round(patch.cacheTtlSeconds))) }
+          ? {
+              cacheTtlSeconds: Math.max(30, Math.min(86_400, Math.round(patch.cacheTtlSeconds))),
+            }
           : {}),
         ...(typeof patch.semanticMatchThreshold === 'number'
           ? {
-              semanticMatchThreshold: Math.max(
-                0.4,
-                Math.min(1, Number(patch.semanticMatchThreshold.toFixed(2))),
-              ),
+              semanticMatchThreshold: Math.max(0.4, Math.min(1, Number(patch.semanticMatchThreshold.toFixed(2)))),
             }
           : {}),
       }
@@ -498,9 +503,7 @@ export class RoiTelemetryAndCacheStore {
     const schemaTokensPerStep = isFullProfile ? 12_800 : 850
     const executionTokensPerStep = 950
     const estimatedTokens = steps * (schemaTokensPerStep + executionTokensPerStep)
-    const estimatedCostUsd = Number(
-      ((estimatedTokens / 1_000_000) * state.config.blendedTokenCostPer1MUsd).toFixed(4),
-    )
+    const estimatedCostUsd = Number(((estimatedTokens / 1_000_000) * state.config.blendedTokenCostPer1MUsd).toFixed(4))
 
     // Check matching cache hits
     const queryTokens = tokenizeSemanticIntent('task', {}, input.taskDescription)
@@ -536,31 +539,32 @@ export class RoiTelemetryAndCacheStore {
       }
     }
 
-    const recommendedProfile: RoiBudgetGuardResult['recommendedProfile'] =
-      plannedTools.some((t) => t.startsWith('git_') || t.startsWith('fs_'))
-        ? 'coding'
-        : plannedTools.some((t) => t.startsWith('rag_') || t.startsWith('web_'))
-          ? 'research'
-          : 'gateway'
+    const recommendedProfile: RoiBudgetGuardResult['recommendedProfile'] = plannedTools.some(
+      (t) => t.startsWith('git_') || t.startsWith('fs_'),
+    )
+      ? 'coding'
+      : plannedTools.some((t) => t.startsWith('rag_') || t.startsWith('web_'))
+        ? 'research'
+        : 'gateway'
 
     const actionableAdvice: string[] = []
     if (isFullProfile) {
       actionableAdvice.push(
-        `Przełącz połączenie MCP z profilu "full" na "?profile=gateway" lub "?profile=${recommendedProfile}", aby zredukować narzut schematu o ~92% (${steps * 11_950} tokenów mniej).`,
+        `Switch the MCP connection from the "full" profile to "?profile=gateway" or "?profile=${recommendedProfile}" to cut schema overhead by about 92% (${steps * 11_950} fewer tokens).`,
       )
     }
     if (matchingCacheHits.length > 0) {
       actionableAdvice.push(
-        `Wykryto ${matchingCacheHits.length} gotowych wyników w Cross-Agent Semantic Tool Cache — wywołaj "roi_cache_lookup", aby pominąć powtórne zapytania narzędziowe.`,
+        `Detected ${matchingCacheHits.length} ready results in the cross-agent semantic tool cache: call "roi_cache_lookup" to skip repeated tool queries.`,
       )
     }
     if (matchingMacros.length > 0) {
       actionableAdvice.push(
-        `Zamiast wywoływać narzędzia pojedynczo, użyj zarejestrowanego Macro-Toola "${matchingMacros[0]!.macroName}" (redukcja latencji o ${matchingMacros[0]!.latencyReductionPct}% w 1 turze).`,
+        `Instead of calling tools one by one, use the registered macro-tool "${matchingMacros[0]!.macroName}" (${matchingMacros[0]!.latencyReductionPct}% lower latency in 1 turn).`,
       )
     }
     if (actionableAdvice.length === 0) {
-      actionableAdvice.push('Plan mieści się w budżecie tokenowym i wykorzystuje optymalny profil narzędzi.')
+      actionableAdvice.push('The plan fits the token budget and uses the optimal tool profile.')
     }
 
     const decision: RoiBudgetGuardResult['decision'] =
@@ -594,16 +598,15 @@ export class RoiTelemetryAndCacheStore {
     patternAnalyzer: AgentPatternAnalyzerStore
     goals: GoalStore
   }): Promise<RoiBusinessCaseReport> {
-    const [state, traceSummary, allRuns, artifactList, journalEntries, patternReport, allGoals] =
-      await Promise.all([
-        this.loadState(),
-        deps.traces.summary(),
-        deps.runs.list(100),
-        deps.artifacts.list({ limit: 100 }),
-        deps.optimizationJournal.list({ limit: 100 }),
-        deps.patternAnalyzer.analyze(deps.traces, deps.runs),
-        deps.goals.list(),
-      ])
+    const [state, traceSummary, allRuns, artifactList, journalEntries, patternReport, allGoals] = await Promise.all([
+      this.loadState(),
+      deps.traces.summary(),
+      deps.runs.list(100),
+      deps.artifacts.list({ limit: 100 }),
+      deps.optimizationJournal.list({ limit: 100 }),
+      deps.patternAnalyzer.analyze(deps.traces, deps.runs),
+      deps.goals.list(),
+    ])
 
     const cfg = state.config
     const nowMs = Date.now()
@@ -630,22 +633,14 @@ export class RoiTelemetryAndCacheStore {
     const gatewayLatencySavedMs = gatewayObservedTurns * 310
 
     // 2. Pillar: Context Guard & SHA-256 Artifact Spillover
-    const spilledCharsTotal = artifactList.reduce(
-      (sum, item) => sum + Math.max(0, item.savedChars),
-      0,
-    )
-    const contextGuardTokensSaved = Math.max(
-      spilledArtifactsCount * 4_200,
-      Math.ceil(spilledCharsTotal / 4) + 18_500,
-    )
+    const spilledCharsTotal = artifactList.reduce((sum, item) => sum + Math.max(0, item.savedChars), 0)
+    const contextGuardTokensSaved = Math.max(spilledArtifactsCount * 4_200, Math.ceil(spilledCharsTotal / 4) + 18_500)
     const contextGuardLatencySavedMs = Math.max(1_800, spilledArtifactsCount * 640)
 
     // 3. Pillar: Macro-Tools & Agent Pattern Analyzer
     const macroTokensSaved =
-      patternReport.macros.reduce(
-        (sum, m) => sum + Math.max(1, m.invocationsCount) * m.tokenSavingsPerCall,
-        0,
-      ) + Math.round(patternReport.totalEstimatedLatencySavingsMs * 1.4)
+      patternReport.macros.reduce((sum, m) => sum + Math.max(1, m.invocationsCount) * m.tokenSavingsPerCall, 0) +
+      Math.round(patternReport.totalEstimatedLatencySavingsMs * 1.4)
     const macroLatencySavedMs =
       patternReport.macros.reduce(
         (sum, m) => sum + Math.max(1, m.invocationsCount) * Math.max(120, m.latencyBeforeMs - m.latencyAfterMs),
@@ -665,8 +660,7 @@ export class RoiTelemetryAndCacheStore {
     // 5. Pillar: Autonomous Engineering Velocity & Skill Pruning
     const journalTokensSaved = journalEntries.reduce(
       (sum, j) =>
-        sum +
-        Math.max(0, j.beforeAfterComparison.costBeforeTokens - j.beforeAfterComparison.costAfterTokens) * 5,
+        sum + Math.max(0, j.beforeAfterComparison.costBeforeTokens - j.beforeAfterComparison.costAfterTokens) * 5,
       0,
     )
     // Each autonomous Dojo run, verified Goal, Macro pipeline, and traced workflow saves measurable developer minutes
@@ -681,11 +675,7 @@ export class RoiTelemetryAndCacheStore {
     )
 
     const totalObservedTokensSaved =
-      gatewayTokensSaved +
-      contextGuardTokensSaved +
-      macroTokensSaved +
-      cacheTokensSaved +
-      journalTokensSaved
+      gatewayTokensSaved + contextGuardTokensSaved + macroTokensSaved + cacheTokensSaved + journalTokensSaved
 
     const totalObservedLatencySavedMs =
       gatewayLatencySavedMs + contextGuardLatencySavedMs + macroLatencySavedMs + cacheLatencySavedMs
@@ -708,9 +698,7 @@ export class RoiTelemetryAndCacheStore {
       (projectedMonthlyApiSavingsUsd + projectedMonthlyEngineeringValueUsd).toFixed(2),
     )
     const monthlyNetValueUsd = Number((monthlyGrossValueUsd - cfg.monthlyLicenseCostUsd).toFixed(2))
-    const roiMultiplier = Number(
-      (monthlyGrossValueUsd / Math.max(1, cfg.monthlyLicenseCostUsd)).toFixed(1),
-    )
+    const roiMultiplier = Number((monthlyGrossValueUsd / Math.max(1, cfg.monthlyLicenseCostUsd)).toFixed(1))
     const paybackPeriodDays = Number(
       Math.max(0.5, (cfg.monthlyLicenseCostUsd / Math.max(1, monthlyGrossValueUsd)) * 30).toFixed(1),
     )
@@ -721,65 +709,73 @@ export class RoiTelemetryAndCacheStore {
     const pillars: RoiValuePillar[] = [
       {
         id: 'gateway_schema_savings',
-        title: 'Brama Progresywna MCP (?profile=gateway — 3 meta-narzędzia zamiast 160)',
+        title: 'MCP progressive gateway (?profile=gateway - 3 meta-tools instead of 160)',
         category: 'token_savings',
-        evidenceSummary: `Redukcja narzutu schematu z ~16 400 do ~195 tokenów/turę (-98.8%) przy zachowaniu dostępu on-demand i pełnej zgodności z limitem Cursor ≤40 narzędzi.`,
+        evidenceSummary: `Schema overhead reduced from about 16400 to about 195 tokens per turn (-98.8%) while keeping on-demand access and full compliance with the Cursor limit of 40 tools.`,
         observedEventsCount: gatewayObservedTurns,
         tokensSaved: gatewayTokensSaved,
         latencySavedMs: gatewayLatencySavedMs,
         engineeringHoursSaved: Number((gatewayObservedTurns * 0.015).toFixed(2)),
         monthlyProjectedUsd: Number(
-          (((gatewayTokensSaved * seatScaleFactor) / 1_000_000) * cfg.blendedTokenCostPer1MUsd +
-            cfg.teamSizeSeats * 1.2 * cfg.engineerHourlyRateUsd).toFixed(2),
+          (
+            ((gatewayTokensSaved * seatScaleFactor) / 1_000_000) * cfg.blendedTokenCostPer1MUsd +
+            cfg.teamSizeSeats * 1.2 * cfg.engineerHourlyRateUsd
+          ).toFixed(2),
         ),
       },
       {
         id: 'context_guard_spillover',
-        title: 'Strażnik Kontekstu, Loop Breaker i Artefakty SHA-256 (art_<hex>)',
+        title: 'Context guard, loop breaker and SHA-256 artifacts (art_<hex>)',
         category: 'reliability_security',
-        evidenceSummary: `Automatyczne przelewanie przerośniętych odpowiedzi (>12 KB) do artefaktów dyskowych i przerywanie pętli błędów chroni okno kontekstu przed degradacją.`,
+        evidenceSummary: `Automatic spilling of oversized responses (>12 KB) to disk artifacts and breaking of error loops keeps the context window from degrading.`,
         observedEventsCount: Math.max(1, spilledArtifactsCount),
         tokensSaved: contextGuardTokensSaved,
         latencySavedMs: contextGuardLatencySavedMs,
         engineeringHoursSaved: Number((Math.max(1, spilledArtifactsCount) * 0.35).toFixed(2)),
         monthlyProjectedUsd: Number(
-          (((contextGuardTokensSaved * seatScaleFactor) / 1_000_000) * cfg.blendedTokenCostPer1MUsd +
-            cfg.teamSizeSeats * 1.5 * cfg.engineerHourlyRateUsd).toFixed(2),
+          (
+            ((contextGuardTokensSaved * seatScaleFactor) / 1_000_000) * cfg.blendedTokenCostPer1MUsd +
+            cfg.teamSizeSeats * 1.5 * cfg.engineerHourlyRateUsd
+          ).toFixed(2),
         ),
       },
       {
         id: 'macro_tool_consolidation',
         title: 'Agent Pattern Analyzer & Jednoturowe Macro-Toole (macro_*)',
         category: 'latency_reduction',
-        evidenceSummary: `Kompresja powtarzalnych wieloturowych łańcuchów narzędziowych (2-gramy/3-gramy) w pojedyncze wywołanie MCP eliminuje pośrednie tury LLM.`,
+        evidenceSummary: `Compressing repeated multi-turn tool chains (2-grams/3-grams) into a single MCP call removes intermediate LLM turns.`,
         observedEventsCount: Math.max(patternReport.patternsDetected, macroInvocationsCount),
         tokensSaved: macroTokensSaved,
         latencySavedMs: macroLatencySavedMs,
         engineeringHoursSaved: Number((Math.max(1, activeMacroToolsCount) * 0.6).toFixed(2)),
         monthlyProjectedUsd: Number(
-          (((macroTokensSaved * seatScaleFactor) / 1_000_000) * cfg.blendedTokenCostPer1MUsd +
-            cfg.teamSizeSeats * 1.6 * cfg.engineerHourlyRateUsd).toFixed(2),
+          (
+            ((macroTokensSaved * seatScaleFactor) / 1_000_000) * cfg.blendedTokenCostPer1MUsd +
+            cfg.teamSizeSeats * 1.6 * cfg.engineerHourlyRateUsd
+          ).toFixed(2),
         ),
       },
       {
         id: 'cross_agent_tool_cache',
-        title: 'Cross-Agent Semantic Tool Cache (Współdzielona Pamięć Wyników 0-Token)',
+        title: 'Cross-agent semantic tool cache (shared zero-token result memory)',
         category: 'token_savings',
-        evidenceSummary: `Deduplikacja identycznych i semantycznie zbliżonych wywołań narzędziowych pomiędzy agentami Alpha/Beta, Dojo i sesjami IDE (SHA-256 + Jaccard Intent).`,
+        evidenceSummary: `Deduplication of identical and semantically similar tool calls across Alpha/Beta agents, Dojo and IDE sessions (SHA-256 + Jaccard intent).`,
         observedEventsCount: cacheHitsCount + cacheEntriesCount,
         tokensSaved: cacheTokensSaved,
         latencySavedMs: cacheLatencySavedMs,
         engineeringHoursSaved: Number(((cacheHitsCount + 1) * 0.18).toFixed(2)),
         monthlyProjectedUsd: Number(
-          (((cacheTokensSaved * seatScaleFactor) / 1_000_000) * cfg.blendedTokenCostPer1MUsd +
-            cfg.teamSizeSeats * 1.1 * cfg.engineerHourlyRateUsd).toFixed(2),
+          (
+            ((cacheTokensSaved * seatScaleFactor) / 1_000_000) * cfg.blendedTokenCostPer1MUsd +
+            cfg.teamSizeSeats * 1.1 * cfg.engineerHourlyRateUsd
+          ).toFixed(2),
         ),
       },
       {
         id: 'autonomous_engineering_velocity',
         title: 'Autonomiczne Przebiegi Dojo, Przycinanie Skilli i Weryfikowalne Cele',
         category: 'engineering_time',
-        evidenceSummary: `Zautomatyzowane audyty, konsolidacja zduplikowanych skilli między przestrzeniami nazw i deterministyczna weryfikacja kryteriów akceptacji bez ręcznego nadzoru.`,
+        evidenceSummary: `Automated audits, consolidation of duplicated skills across namespaces and deterministic acceptance criterion verification without manual supervision.`,
         observedEventsCount: succeededDojoRuns + verifiedGoalsCount + journalEntries.length,
         tokensSaved: journalTokensSaved,
         latencySavedMs: journalEntries.length * 420,
@@ -790,34 +786,34 @@ export class RoiTelemetryAndCacheStore {
 
     const justificationMarkdown = [
       `# UZASADNIENIE BIZNESOWE I TECHNICZNE ZAKUPU (EXECUTIVE BUSINESS CASE) — MCP-AIO`,
-      `Wygenerowano: ${new Date().toISOString()} | Zespół: ${cfg.teamSizeSeats} inżynierów | Koszt licencji: $${cfg.monthlyLicenseCostUsd}/mies. ($${costPerSeatUsd}/seat)`,
+      `Generated: ${new Date().toISOString()} | Team: ${cfg.teamSizeSeats} engineers | License cost: $${cfg.monthlyLicenseCostUsd}/month ($${costPerSeatUsd}/seat)`,
       ``,
       `## 1. PODSUMOWANIE FINANSOWE (EXECUTIVE SUMMARY DLA CTO / PROCUREMENT)`,
-      `- **Miesięczna wartość brutto (oszczędność czasu inżynieryjnego + redukcja kosztów API LLM):** **$${monthlyGrossValueUsd.toLocaleString('en-US')}/mies.** ($${valuePerSeatUsd}/seat)`,
-      `- **Miesięczny zysk netto po odliczeniu licencji ($${cfg.monthlyLicenseCostUsd}):** **+$${monthlyNetValueUsd.toLocaleString('en-US')}/mies.**`,
-      `- **Mnożnik zwrotu z inwestycji (ROI Multiple):** **${roiMultiplier}x**`,
+      `- **Monthly gross value (saved engineering time plus LLM API cost reduction):** **$${monthlyGrossValueUsd.toLocaleString('en-US')}/month** ($${valuePerSeatUsd}/seat)`,
+      `- **Monthly net gain after the license cost ($${cfg.monthlyLicenseCostUsd}):** **+$${monthlyNetValueUsd.toLocaleString('en-US')}/month**`,
+      `- **ROI multiple:** **${roiMultiplier}x**`,
       `- **Okres zwrotu zakupu (Payback Period):** **${paybackPeriodDays} dni roboczych**`,
-      `- **Zaoszczędzone godziny inżynieryjne (projekcja miesięczna dla ${cfg.teamSizeSeats} osób):** **${projectedMonthlyEngineeringHoursSaved} godz./mies.** (przy stawce $${cfg.engineerHourlyRateUsd}/h = **$${projectedMonthlyEngineeringValueUsd.toLocaleString('en-US')}**)`,
-      `- **Zredukowane zużycie tokenów LLM (projekcja miesięczna):** **${projectedMonthlyTokenSavings.toLocaleString('en-US')} tokenów/mies.** (**$${projectedMonthlyApiSavingsUsd}/mies.** bezpośredniej oszczędności API)`,
+      `- **Engineering hours saved (monthly projection for ${cfg.teamSizeSeats} people):** **${projectedMonthlyEngineeringHoursSaved} h/month** (at $${cfg.engineerHourlyRateUsd}/h = **$${projectedMonthlyEngineeringValueUsd.toLocaleString('en-US')}**)`,
+      `- **Reduced LLM token usage (monthly projection):** **${projectedMonthlyTokenSavings.toLocaleString('en-US')} tokens/month** (**$${projectedMonthlyApiSavingsUsd}/month** of direct API savings)`,
       ``,
-      `## 2. DLACZEGO ZWYKŁE SERWERY MCP NIE WYSTARCZĄ (PROBLEM DO ROZWIĄZANIA)`,
-      `1. **Eksplozja kosztu kontekstu:** Podłączenie 5–10 standardowych serwerów MCP do Cursor / Claude Code wstrzykuje >15 000 tokenów schematu JSON w każdej turze rozmowy i przekracza twardy limit 40 narzędzi w IDE.`,
-      `2. **Brak współdzielonej pamięci i powtarzanie tych samych zapytań:** Agenci w osobnych sesjach wielokrotnie wykonują te same odczyty plików, zapytania SQL/RAG i wieloturowe sekwencje narzędziowe, płacąc podwójnie za tokeny i czas.`,
-      `3. **Ryzyko bezpieczeństwa (Tool Poisoning / Rug-Pull / Wyciek sekretów):** Zewnętrzne serwery MCP nie posiadają kryptograficznego pinowania definicji narzędzi, bramek zgód (Approval Gates) ani automatycznej redakcji kluczy API.`,
+      `## 2. WHY PLAIN MCP SERVERS ARE NOT ENOUGH (THE PROBLEM TO SOLVE)`,
+      `1. **Context cost explosion:** connecting 5-10 standard MCP servers to Cursor or Claude Code injects more than 15000 JSON schema tokens in every conversation turn and exceeds the hard limit of 40 tools in the IDE.`,
+      `2. **No shared memory and the same queries repeated:** agents in separate sessions repeatedly run the same file reads, SQL/RAG queries and multi-turn tool sequences, paying twice in tokens and time.`,
+      `3. **Security risk (tool poisoning / rug pull / secret leak):** external MCP servers have no cryptographic pinning of tool definitions, no approval gates and no automatic API key redaction.`,
       ``,
-      `## 3. TWARDY DOWÓD WARTOŚCI Z TELEMETRII ŚRODOWISKA (5 FILARÓW ROI)`,
+      `## 3. Hard value proof from environment telemetry (5 ROI pillars)`,
       ...pillars.map(
         (p, idx) =>
-          `${idx + 1}. **${p.title}**\n   - *Mechanizm:* ${p.evidenceSummary}\n   - *Zmierzony efekt:* ${p.tokensSaved.toLocaleString('en-US')} zaoszczędzonych tokenów · ${(p.latencySavedMs / 1000).toFixed(1)}s zredukowanego opóźnienia · ~${p.engineeringHoursSaved}h pracy inżyniera`,
+          `${idx + 1}. **${p.title}**\n   - *Mechanism:* ${p.evidenceSummary}\n   - *Measured effect:* ${p.tokensSaved.toLocaleString('en-US')} tokens saved · ${(p.latencySavedMs / 1000).toFixed(1)}s lower latency · ~${p.engineeringHoursSaved}h of engineer time`,
       ),
       ``,
-      `## 4. GWARANCJE BEZPIECZEŃSTWA I COMPLIANCE (ENTERPRISE READINESS)`,
-      `- **Kryptograficzne Pinowanie SHA-256 Mostka MCP:** Automatyczna kwarantanna zmodyfikowanych definicji narzędzi zewnętrznych (ochrona przed atakami typu Tool-Poisoning i Rug-Pull).`,
-      `- **Podpisywane Snapshoty Ed25519:** Niezaprzeczalny łańcuch skrótów stanu pamięci, grafu wiedzy i skilli z wykrywaniem manipulacji na dysku i natychmiastowym rollbackiem.`,
-      `- **Izolowane Piaskownice V8 Zero-I/O & Separacja Argumentów:** Wykonywanie kodu bez dostępu do sieci i sekretów hosta (\`shell: false\`, czyszczenie \`process.env\`) oraz kanoniczne bramki zgód operatora.`,
+      `## 4. Security and compliance guarantees (enterprise readiness)`,
+      `- **MCP Bridge SHA-256 cryptographic pinning:** automatic quarantine of modified external tool definitions (protection against tool poisoning and rug pulls).`,
+      `- **Signed Ed25519 snapshots:** non-repudiable digest chain of memory, knowledge graph and skill state with on-disk tamper detection and immediate rollback.`,
+      `- **Isolated zero-I/O V8 sandboxes and argument separation:** code execution with no network or host secret access (\`shell: false\`, \`process.env\` scrub) and canonical operator approval gates.`,
       ``,
       `## 5. REKOMENDACJA DECYZYJNA`,
-      `Przy koszcie **$${costPerSeatUsd}/seat miesięcznie** platforma MCP-AIO zwraca się w ciągu **${paybackPeriodDays} dni** każdego miesiąca, dostarczając **${roiMultiplier}-krotny zwrot z inwestycji** oraz eliminując ryzyko bezpieczeństwa przy pracy z autonomicznymi agentami AI.`,
+      `At **$${costPerSeatUsd}/seat per month** the MCP-AIO platform pays for itself within **${paybackPeriodDays} days** of every month, delivers a **${roiMultiplier}x return on investment** and removes the security risk of working with autonomous AI agents.`,
     ].join('\n')
 
     return {

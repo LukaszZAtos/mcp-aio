@@ -6,13 +6,7 @@ import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 
 export type CollaborationStatus =
-  | 'queued'
-  | 'running'
-  | 'awaiting_approval'
-  | 'cancelling'
-  | 'succeeded'
-  | 'failed'
-  | 'cancelled'
+  'queued' | 'running' | 'awaiting_approval' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled'
 
 export interface CollaborationAgentSpec {
   id: 'alpha' | 'beta'
@@ -100,7 +94,10 @@ export class CollaborationStore {
 
   private async saveAll(sessions: CollaborationSessionRecord[]): Promise<void> {
     await this.init()
-    const payload: CollaborationsFile = { version: 1, sessions: sessions.slice(-150) }
+    const payload: CollaborationsFile = {
+      version: 1,
+      sessions: sessions.slice(-150),
+    }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
@@ -168,7 +165,7 @@ export class CollaborationStore {
     return withLock(this.lockDir, 'collaborations', async () => {
       const all = await this.loadAll()
       const rec = all.find((s) => s.id === id)
-      if (!rec) throw new Error(`Nie znaleziono sesji współpracy ${id}.`)
+      if (!rec) throw new Error(`No collaboration session ${id} found.`)
       const now = turn.ts ?? new Date().toISOString()
       const cleanContent = redactText(turn.content).slice(0, 6000)
       const entry: CollaborationTurnEntry = {
@@ -203,7 +200,7 @@ export class CollaborationStore {
     return withLock(this.lockDir, 'collaborations', async () => {
       const all = await this.loadAll()
       const rec = all.find((s) => s.id === id)
-      if (!rec) throw new Error(`Nie znaleziono sesji współpracy ${id}.`)
+      if (!rec) throw new Error(`No collaboration session ${id} found.`)
       const clean = redactText(message.trim()).slice(0, 2000)
       const now = new Date().toISOString()
       rec.operatorQueue.push(clean)
@@ -247,7 +244,7 @@ export class CollaborationStore {
     return withLock(this.lockDir, 'collaborations', async () => {
       const all = await this.loadAll()
       const rec = all.find((s) => s.id === id)
-      if (!rec) throw new Error(`Nie znaleziono sesji współpracy ${id}.`)
+      if (!rec) throw new Error(`No collaboration session ${id} found.`)
       const now = new Date().toISOString()
       rec.status = status
       if (status === 'running' && !rec.startedAt) rec.startedAt = now

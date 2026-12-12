@@ -70,21 +70,30 @@ const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,48}$/i
 
 export function interpolateTemplate(
   template: string,
-  context: { inputs: Record<string, string>; steps: Record<string, { output: string; status: string }> },
+  context: {
+    inputs: Record<string, string>
+    steps: Record<string, { output: string; status: string }>
+  },
 ): string {
-  return template.replace(/\{\{\s*(inputs|steps)\.([a-zA-Z0-9_-]+)(?:\.(output|status))?\s*\}\}/g, (_match, scope, key, field) => {
-    if (scope === 'inputs') {
-      return context.inputs[key] ?? ''
-    }
-    const step = context.steps[key]
-    if (!step) return ''
-    return field === 'status' ? step.status : step.output
-  })
+  return template.replace(
+    /\{\{\s*(inputs|steps)\.([a-zA-Z0-9_-]+)(?:\.(output|status))?\s*\}\}/g,
+    (_match, scope, key, field) => {
+      if (scope === 'inputs') {
+        return context.inputs[key] ?? ''
+      }
+      const step = context.steps[key]
+      if (!step) return ''
+      return field === 'status' ? step.status : step.output
+    },
+  )
 }
 
 export function interpolateUnknown(
   value: unknown,
-  context: { inputs: Record<string, string>; steps: Record<string, { output: string; status: string }> },
+  context: {
+    inputs: Record<string, string>
+    steps: Record<string, { output: string; status: string }>
+  },
 ): unknown {
   if (typeof value === 'string') return interpolateTemplate(value, context)
   if (Array.isArray(value)) return value.map((item) => interpolateUnknown(item, context))
@@ -103,8 +112,9 @@ function starterWorkflows(): WorkflowDefinition[] {
   return [
     {
       id: 'wf_project_audit',
-      name: 'Audyt Środowiska i Repozytorium Git',
-      description: 'Zbiera przegląd MCP, sprawdza status Git oraz zapisuje syntetyczną notatkę audytu w pamięci trwałej.',
+      name: 'Environment and Git repository audit',
+      description:
+        'Collects the MCP overview, checks the Git status and stores a synthetic audit note in durable memory.',
       tags: ['audit', 'git', 'starter'],
       author: 'system',
       createdAt: now,
@@ -112,7 +122,7 @@ function starterWorkflows(): WorkflowDefinition[] {
       steps: [
         {
           id: 'overview',
-          title: 'Zbierz przegląd środowiska MCP',
+          title: 'Collect the MCP environment overview',
           kind: 'mcp_tool',
           toolName: 'env_overview',
           toolArgs: {},
@@ -120,7 +130,7 @@ function starterWorkflows(): WorkflowDefinition[] {
         },
         {
           id: 'git_check',
-          title: 'Sprawdź bieżący status Git',
+          title: 'Check current Git status',
           kind: 'mcp_tool',
           toolName: 'git_status',
           toolArgs: {},
@@ -128,7 +138,7 @@ function starterWorkflows(): WorkflowDefinition[] {
         },
         {
           id: 'save_note',
-          title: 'Zapisz raport w pamięci agenta',
+          title: 'Store the report in agent memory',
           kind: 'mcp_tool',
           toolName: 'memory_set',
           toolArgs: {
@@ -154,7 +164,11 @@ export class WorkflowStore {
     await ensureDir(dirname(this.filePath))
     const raw = await readTextFile(this.filePath)
     if (raw === null) {
-      await this.writeFile({ version: 1, workflows: starterWorkflows(), runs: [] })
+      await this.writeFile({
+        version: 1,
+        workflows: starterWorkflows(),
+        runs: [],
+      })
     }
   }
 
@@ -206,31 +220,30 @@ export class WorkflowStore {
     author?: string
   }): Promise<WorkflowDefinition> {
     const name = input.name.trim().slice(0, 120)
-    if (!name) throw new Error('Nazwa workflow jest wymagana.')
+    if (!name) throw new Error('A workflow name is required.')
     if (!Array.isArray(input.steps) || input.steps.length === 0) {
-      throw new Error('Workflow musi zawierać co najmniej jeden krok.')
+      throw new Error('A workflow must contain at least one step.')
     }
     if (input.steps.length > 15) {
-      throw new Error('Maksymalna liczba kroków w jednym workflow to 15.')
+      throw new Error('A workflow can have at most 15 steps.')
     }
 
     const seenIds = new Set<string>()
     const normalizedSteps: WorkflowStepDefinition[] = input.steps.map((s, idx) => {
       const id = (s.id?.trim() || `step_${idx + 1}`).replace(/[^a-zA-Z0-9_-]+/g, '_')
       if (!STEP_ID_RE.test(id)) {
-        throw new Error(`Nieprawidłowy identyfikator kroku "${s.id}".`)
+        throw new Error(`Invalid step id "${s.id}".`)
       }
       if (seenIds.has(id)) {
         throw new Error(`Duplikat identyfikatora kroku "${id}".`)
       }
       seenIds.add(id)
-      const kind: WorkflowStepKind =
-        s.kind === 'ai_prompt' || s.kind === 'agent_run' ? s.kind : 'mcp_tool'
+      const kind: WorkflowStepKind = s.kind === 'ai_prompt' || s.kind === 'agent_run' ? s.kind : 'mcp_tool'
       if (kind === 'mcp_tool' && !s.toolName?.trim()) {
-        throw new Error(`Krok "${id}" typu mcp_tool wymaga nazwy narzędzia (toolName).`)
+        throw new Error(`Step "${id}" of type mcp_tool requires a tool name (toolName).`)
       }
       if ((kind === 'ai_prompt' || kind === 'agent_run') && !s.prompt?.trim()) {
-        throw new Error(`Krok "${id}" typu ${kind} wymaga treści promptu.`)
+        throw new Error(`Step "${id}" of type ${kind} requires a prompt body.`)
       }
       return {
         id,
@@ -259,7 +272,10 @@ export class WorkflowStore {
         id,
         name,
         description: (input.description ?? '').trim().slice(0, 500),
-        tags: (input.tags ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 10),
+        tags: (input.tags ?? [])
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .slice(0, 10),
         steps: normalizedSteps,
         author: input.author?.trim() || 'operator',
         createdAt: existingIdx >= 0 ? data.workflows[existingIdx]!.createdAt : now,

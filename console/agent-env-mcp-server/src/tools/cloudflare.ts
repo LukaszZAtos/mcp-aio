@@ -25,7 +25,12 @@ Args:
       inputSchema: z.object({
         verify: z.boolean().default(true).describe('Verify connection and list Cloudflare Pages projects'),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
     },
     async (args) => {
       try {
@@ -37,7 +42,7 @@ Args:
           ...(status.configured
             ? {}
             : {
-                hint: 'Poproś operatora o zapisanie "cloudflare-api-token" oraz "cloudflare-account-id" w zakładce Dostęp i Sekrety lub ustawienie zmiennych CLOUDFLARE_API_TOKEN i CLOUDFLARE_ACCOUNT_ID.',
+                hint: 'Ask the operator to save "cloudflare-api-token" and "cloudflare-account-id" in the Access and Secrets tab or set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID variables.',
               }),
         })
       } catch (error) {
@@ -65,13 +70,21 @@ Returns: JSON {projectName, projectCreated, environment, branch, url, production
       inputSchema: z.object({
         projectName: z.string().min(1).max(58).describe('Cloudflare Pages project name'),
         sourcePath: z.string().max(400).default('.').describe('Folder relative to workspace or sandbox'),
-        sourceScope: z.enum(['workspace', 'sandbox']).default('workspace').describe('Whether sourcePath is inside workspace or sandbox'),
+        sourceScope: z
+          .enum(['workspace', 'sandbox'])
+          .default('workspace')
+          .describe('Whether sourcePath is inside workspace or sandbox'),
         outputDir: z.string().max(400).optional().describe('Build output directory inside sourcePath (e.g. dist)'),
         build: z.boolean().default(false).describe('Run npm build script before uploading'),
         buildScript: z.string().max(64).default('build').describe('npm script to execute when build=true'),
         branch: z.string().max(100).optional().describe('Target branch ("main" = production, other = preview)'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
     },
     async (args) => {
       try {
@@ -102,7 +115,7 @@ Returns: JSON {projectName, projectCreated, environment, branch, url, production
             toKind: 'trace',
             toId: context.sessionId,
             relation: 'authored_in_session',
-            note: `Wdrożenie Cloudflare Pages (${result.environment}): ${result.url ?? result.productionUrl ?? result.projectName}`,
+            note: `Cloudflare Pages deployment (${result.environment}): ${result.url ?? result.productionUrl ?? result.projectName}`,
             author: context.agent,
           })
           .catch(() => undefined)
@@ -119,12 +132,12 @@ Returns: JSON {projectName, projectCreated, environment, branch, url, production
           totalFiles: result.totalFiles,
           totalBytes: result.totalBytes,
           localRecordId: result.localRecord.id,
-          hint: `Aplikacja dostępna publicznie pod linkiem: ${result.url ?? result.productionUrl ?? '(brak URL)'} — przekaż ten link operatorowi.`,
+          hint: `The application is public at: ${result.url ?? result.productionUrl ?? '(no URL)'} - pass this link to the operator.`,
         })
       } catch (error) {
         return fail(
           describeError(error),
-          'Sprawdź konfigurację kluczy przez pages_status oraz upewnij się, że katalog źródłowy lub build output istnieje.',
+          'Check the key configuration with pages_status and make sure the source directory or build output exists.',
         )
       }
     },
@@ -139,14 +152,17 @@ Returns: JSON {projectName, projectCreated, environment, branch, url, production
         projectName: z.string().min(1).max(58).describe('Cloudflare Pages project name'),
         deploymentId: z.string().max(80).optional().describe('Optional deployment ID to fetch detailed logs for'),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
     },
     async (args) => {
       try {
         const listed = await pages.listDeployments(args.projectName)
-        const logs = args.deploymentId
-          ? await pages.getDeploymentLogs(args.projectName, args.deploymentId)
-          : null
+        const logs = args.deploymentId ? await pages.getDeploymentLogs(args.projectName, args.deploymentId) : null
         return okJson({
           projectName: args.projectName,
           deployments: listed.deployments,
@@ -166,13 +182,22 @@ Returns: JSON {projectName, projectCreated, environment, branch, url, production
       description: `Delete either a single deployment (when deploymentId is provided) or an entire Cloudflare Pages project. Requires confirm: true.`,
       inputSchema: z.object({
         projectName: z.string().min(1).max(58).describe('Cloudflare Pages project name'),
-        deploymentId: z.string().max(80).optional().describe('If provided, deletes only this deployment instead of the whole project'),
+        deploymentId: z
+          .string()
+          .max(80)
+          .optional()
+          .describe('If provided, deletes only this deployment instead of the whole project'),
         confirm: z.boolean().describe('Must be true to confirm deletion'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
     },
     async (args) => {
-      if (!args.confirm) return fail('Przekaż confirm: true, aby potwierdzić usunięcie w Cloudflare Pages.')
+      if (!args.confirm) return fail('Pass confirm: true to confirm deletion in Cloudflare Pages.')
       try {
         if (args.deploymentId && args.deploymentId.trim()) {
           return okJson(await pages.deleteDeployment(args.projectName, args.deploymentId))

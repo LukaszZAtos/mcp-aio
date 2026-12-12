@@ -96,8 +96,10 @@ export const DEFAULT_STRICT_BINARIES: string[] = [
   'env',
 ]
 
-const NETWORK_BINARIES_PATTERN = /(?:^|[;&|()\s])(?:curl|wget|nc|netcat|ncat|ssh|scp|sftp|ftp|telnet|socat|dig|nslookup|ping)\b/i
-const SECRET_ENV_KEY_PATTERN = /(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|CREDENTIAL|AUTH|COOKIE|SESSION|GH_|GITHUB_|GEMINI_|OPENAI_|ANTHROPIC_|CLOUDFLARE_|AWS_|AZURE_|GCP_)/i
+const NETWORK_BINARIES_PATTERN =
+  /(?:^|[;&|()\s])(?:curl|wget|nc|netcat|ncat|ssh|scp|sftp|ftp|telnet|socat|dig|nslookup|ping)\b/i
+const SECRET_ENV_KEY_PATTERN =
+  /(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|CREDENTIAL|AUTH|COOKIE|SESSION|GH_|GITHUB_|GEMINI_|OPENAI_|ANTHROPIC_|CLOUDFLARE_|AWS_|AZURE_|GCP_)/i
 
 export function buildScrubbedSandboxEnv(
   sandboxRoot: string,
@@ -163,18 +165,18 @@ export function validateProgramAndArgs(input: {
   sandboxRoot: string
 }): string | null {
   const prog = input.program.trim()
-  if (!prog) return 'Nazwa programu nie może być pusta.'
+  if (!prog) return 'The program name must not be empty.'
   if (prog.includes('/') || prog.includes('\\') || prog.includes('..')) {
-    return `Niedozwolona ścieżka binarki "${prog}" — podaj nazwę programu z listy dozwolonych bez ścieżek.`
+    return `Disallowed binary path "${prog}": give a program name from the allowlist without a path.`
   }
 
   const allowlist = input.allowedBinaries.length > 0 ? input.allowedBinaries : DEFAULT_STRICT_BINARIES
   if (input.profile === 'strict' && !allowlist.includes(prog)) {
-    return `Program "${prog}" nie znajduje się na liście dozwolonych binarek profilu strict (${allowlist.join(', ')}).`
+    return `Program "${prog}" is not on the strict profile allowlist (${allowlist.join(', ')}).`
   }
 
   if (input.networkPolicy === 'isolated' && NETWORK_BINARIES_PATTERN.test(prog)) {
-    return `Program sieciowy "${prog}" jest zablokowany przez politykę sieciową "isolated".`
+    return `Network program "${prog}" is blocked by the "isolated" network policy.`
   }
 
   const joinedForGuard = [prog, ...input.args].join(' ')
@@ -188,16 +190,16 @@ export function validateProgramAndArgs(input: {
       return 'Argument zawiera niedozwolony bajt zerowy (NUL).'
     }
     if (arg.includes('..')) {
-      return `Argument "${arg}" zawiera sekwencję przejścia katalogu nadrzędnego (".."), co narusza izolację klatki.`
+      return `Argument "${arg}" contains a parent directory traversal (".."), which breaks the frame isolation.`
     }
     if (input.profile === 'strict' && arg.startsWith('/')) {
       const normalizedRoot = input.sandboxRoot.endsWith('/') ? input.sandboxRoot : `${input.sandboxRoot}/`
       if (arg !== input.sandboxRoot && !arg.startsWith(normalizedRoot) && !arg.startsWith('/dev/null')) {
-        return `Argument "${arg}" odwołuje się do ścieżki bezwzględnej spoza klatki sandboxa.`
+        return `Argument "${arg}" refers to an absolute path outside the sandbox frame.`
       }
     }
     if (input.networkPolicy === 'isolated' && /(?:https?|ftp|ws|wss):\/\//i.test(arg)) {
-      return `Argument "${arg}" zawiera zewnętrzny adres URL przy aktywnej polityce "isolated".`
+      return `Argument "${arg}" contains an external URL while the "isolated" policy is active.`
     }
   }
 
@@ -210,19 +212,22 @@ export function validateGuardedShellCommand(input: {
   networkPolicy: SandboxNetworkPolicy
 }): string | null {
   const cmd = input.command.trim()
-  if (!cmd) return 'Polecenie nie może być puste.'
+  if (!cmd) return 'The command must not be empty.'
   const guardHit = checkCommand(cmd)
   if (guardHit) {
     return `Zablokowano niebezpieczne polecenie (${guardHit}).`
   }
   if (cmd.includes('..')) {
-    return 'Polecenie zawiera odwołanie do katalogu nadrzędnego (".."), co jest zablokowane w izolowanym sandboxie.'
+    return 'The command contains a parent directory reference (".."), which is blocked in the isolated sandbox.'
   }
   if (input.networkPolicy === 'isolated' && NETWORK_BINARIES_PATTERN.test(cmd)) {
-    return 'Narzędzia komunikacji sieciowej (curl/wget/nc/ssh/ping) są zablokowane w sandboxie z polityką "isolated".'
+    return 'Network tools (curl/wget/nc/ssh/ping) are blocked in the sandbox with the "isolated" policy.'
   }
-  if (input.profile === 'strict' && /(?:\/etc\/passwd|\/etc\/shadow|\/proc\/|\/sys\/|\.agent-env|secrets\.json|tokens\.json)/i.test(cmd)) {
-    return 'Polecenie próbuje odczytać chronione pliki systemowe lub magazyn sekretów poza sandboxem.'
+  if (
+    input.profile === 'strict' &&
+    /(?:\/etc\/passwd|\/etc\/shadow|\/proc\/|\/sys\/|\.agent-env|secrets\.json|tokens\.json)/i.test(cmd)
+  ) {
+    return 'The command tries to read protected system files or the secret store outside the sandbox.'
   }
   return null
 }
@@ -235,7 +240,13 @@ function runSeparatedProcess(options: {
   timeoutMs: number
   maxOutputBytes: number
   stdin?: string
-}): Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean; durationMs: number }> {
+}): Promise<{
+  exitCode: number | null
+  stdout: string
+  stderr: string
+  timedOut: boolean
+  durationMs: number
+}> {
   return new Promise((resolvePromise) => {
     const started = Date.now()
     let stdout = ''
@@ -295,11 +306,7 @@ function runSeparatedProcess(options: {
   })
 }
 
-function runIsolatedJsVm(options: {
-  code: string
-  contextData: Record<string, unknown>
-  timeoutMs: number
-}): {
+function runIsolatedJsVm(options: { code: string; contextData: Record<string, unknown>; timeoutMs: number }): {
   status: 'succeeded' | 'failed' | 'timed_out' | 'blocked'
   stdout: string
   stderr: string
@@ -315,19 +322,23 @@ function runIsolatedJsVm(options: {
       stdout: '',
       stderr: '',
       returnValue: null,
-      blockedReason: 'Kod JavaScript nie może być pusty.',
+      blockedReason: 'The JavaScript code must not be empty.',
       durationMs: 0,
     }
   }
 
   // Static check against prototype/constructor escape attempts
-  if (/(?:constructor\s*\.\s*constructor|__proto__|process\.binding|process\.dlopen|require\s*\(\s*['"]child_process)/i.test(code)) {
+  if (
+    /(?:constructor\s*\.\s*constructor|__proto__|process\.binding|process\.dlopen|require\s*\(\s*['"]child_process)/i.test(
+      code,
+    )
+  ) {
     return {
       status: 'blocked',
       stdout: '',
       stderr: '',
       returnValue: null,
-      blockedReason: 'Wykryto próbę ucieczki z kontekstu VM (constructor/prototype/process escape).',
+      blockedReason: 'Detected a VM context escape attempt (constructor/prototype/process escape).',
       durationMs: Date.now() - started,
     }
   }
@@ -439,7 +450,11 @@ export class SandboxStore {
   private readonly filePath: string
   private readonly instancesRootDir: string
   private readonly lockDir: string
-  private state: SandboxesPersistenceFile = { version: 1, sandboxes: [], executions: [] }
+  private state: SandboxesPersistenceFile = {
+    version: 1,
+    sandboxes: [],
+    executions: [],
+  }
 
   constructor(private readonly config: Config) {
     this.filePath = join(config.home, 'sandboxes.json')
@@ -493,8 +508,9 @@ export class SandboxStore {
       }
       this.state.sandboxes.push({
         id: defaultId,
-        name: 'Domyślna Klatka Audytowa (Strict)',
-        description: 'Izolowane środowisko wykonawcze z wyczyszczonym env, blokadą sieci i separacją argumentów programu.',
+        name: 'Default audit frame (strict)',
+        description:
+          'Isolated execution environment with a scrubbed env, network blocking and program argument separation.',
         profile: 'strict',
         networkPolicy: 'isolated',
         scrubHostEnv: true,
@@ -534,9 +550,7 @@ export class SandboxStore {
   }
 
   listExecutions(sandboxId?: string, limit = 50): SandboxExecutionRecord[] {
-    const filtered = sandboxId
-      ? this.state.executions.filter((e) => e.sandboxId === sandboxId)
-      : this.state.executions
+    const filtered = sandboxId ? this.state.executions.filter((e) => e.sandboxId === sandboxId) : this.state.executions
     return filtered.slice(0, Math.max(1, Math.min(200, limit)))
   }
 
@@ -555,11 +569,12 @@ export class SandboxStore {
   }): Promise<SandboxInstance> {
     return this.runLocked(async () => {
       const now = new Date().toISOString()
-      const slug = input.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 24) || 'cell'
+      const slug =
+        input.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 24) || 'cell'
       const id = `sbx-${slug}-${randomUUID().slice(0, 6)}`
       const rootDir = resolveInside(this.instancesRootDir, id)
       await ensureDir(rootDir)
@@ -600,7 +615,7 @@ export class SandboxStore {
 
   async listFiles(sandboxId: string): Promise<SandboxFileEntry[]> {
     const sbx = this.get(sandboxId)
-    if (!sbx) throw new Error(`Nie znaleziono sandboxa "${sandboxId}".`)
+    if (!sbx) throw new Error(`No sandbox "${sandboxId}" found.`)
     await ensureDir(sbx.rootDir)
     const rawFiles = await walk(sbx.rootDir, { depth: 4, limit: 150 })
     const entries: SandboxFileEntry[] = []
@@ -627,16 +642,16 @@ export class SandboxStore {
 
   async writeFileInSandbox(sandboxId: string, relPath: string, content: string): Promise<SandboxFileEntry> {
     const sbx = this.get(sandboxId)
-    if (!sbx) throw new Error(`Nie znaleziono sandboxa "${sandboxId}".`)
+    if (!sbx) throw new Error(`No sandbox "${sandboxId}" found.`)
     const cleanRel = relPath.trim().replace(/^\/+/, '')
     if (!cleanRel || cleanRel.includes('..') || cleanRel.startsWith('.tmp')) {
-      throw new Error('Nieprawidłowa ścieżka pliku w sandboxie.')
+      throw new Error('Invalid file path in the sandbox.')
     }
     const targetPath = resolveInside(sbx.rootDir, cleanRel)
     await ensureDir(dirname(targetPath))
     const buf = Buffer.from(content, 'utf8')
     if (buf.byteLength > 2 * 1024 * 1024) {
-      throw new Error('Rozmiar pliku w sandboxie nie może przekraczać 2 MB.')
+      throw new Error('The sandbox file size must not exceed 2 MB.')
     }
     await writeFile(targetPath, buf)
     const info = await stat(targetPath)
@@ -649,12 +664,21 @@ export class SandboxStore {
     }
   }
 
-  async readFileInSandbox(sandboxId: string, relPath: string): Promise<{ path: string; content: string; size: number; sha256: string; truncated: boolean }> {
+  async readFileInSandbox(
+    sandboxId: string,
+    relPath: string,
+  ): Promise<{
+    path: string
+    content: string
+    size: number
+    sha256: string
+    truncated: boolean
+  }> {
     const sbx = this.get(sandboxId)
-    if (!sbx) throw new Error(`Nie znaleziono sandboxa "${sandboxId}".`)
+    if (!sbx) throw new Error(`No sandbox "${sandboxId}" found.`)
     const cleanRel = relPath.trim().replace(/^\/+/, '')
     if (!cleanRel || cleanRel.includes('..')) {
-      throw new Error('Nieprawidłowa ścieżka pliku w sandboxie.')
+      throw new Error('Invalid file path in the sandbox.')
     }
     const targetPath = resolveInside(sbx.rootDir, cleanRel)
     const buf = await readFile(targetPath)
@@ -672,7 +696,7 @@ export class SandboxStore {
   async resetSandbox(sandboxId: string): Promise<SandboxInstance> {
     return this.runLocked(async () => {
       const sbx = this.get(sandboxId)
-      if (!sbx) throw new Error(`Nie znaleziono sandboxa "${sandboxId}".`)
+      if (!sbx) throw new Error(`No sandbox "${sandboxId}" found.`)
       await removeTree(sbx.rootDir)
       await ensureDir(sbx.rootDir)
       await ensureDir(join(sbx.rootDir, '.tmp'))
@@ -712,13 +736,13 @@ export class SandboxStore {
     },
   ): Promise<SandboxExecutionRecord> {
     const sbx = this.get(sandboxId)
-    if (!sbx) throw new Error(`Nie znaleziono sandboxa "${sandboxId}".`)
+    if (!sbx) throw new Error(`No sandbox "${sandboxId}" found.`)
     await ensureDir(sbx.rootDir)
     await ensureDir(join(sbx.rootDir, '.tmp'))
 
     const cwdRel = (input.cwd ?? '.').trim() || '.'
     if (cwdRel.includes('..')) {
-      throw new Error('Katalog roboczy (cwd) nie może zawierać "..".')
+      throw new Error('The working directory (cwd) must not contain "..".')
     }
     const resolvedCwd = resolveInside(sbx.rootDir, cwdRel)
     await ensureDir(resolvedCwd)

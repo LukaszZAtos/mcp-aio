@@ -113,13 +113,7 @@ const MAX_SINGLE_FILE_BYTES = 25 * 1024 * 1024
 const UPLOAD_BATCH_MAX_BYTES = 16 * 1024 * 1024
 const UPLOAD_BATCH_MAX_FILES = 250
 
-const IGNORED_NAMES = new Set([
-  '.git',
-  'node_modules',
-  '.agent-env',
-  '.DS_Store',
-  'Thumbs.db',
-])
+const IGNORED_NAMES = new Set(['.git', 'node_modules', '.agent-env', '.DS_Store', 'Thumbs.db'])
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -148,10 +142,14 @@ const CONTENT_TYPES: Record<string, string> = {
 }
 
 export function normalizePagesProjectName(raw: string): string {
-  const normalized = raw.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
+  const normalized = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
   if (!PROJECT_NAME_PATTERN.test(normalized)) {
     throw new Error(
-      `Nieprawidłowa nazwa projektu Cloudflare Pages: "${raw}". Użyj małych liter, cyfr oraz myślników (1–58 znaków).`,
+      `Invalid Cloudflare Pages project name: "${raw}". Use lowercase letters, digits and dashes (1-58 characters).`,
     )
   }
   return normalized
@@ -287,11 +285,11 @@ export class CloudflarePagesService {
     const creds = await this.resolveCredentials()
     if (!creds.token || !creds.accountId) {
       throw new Error(
-        'Brak pełnych poświadczeń Cloudflare Pages. Zapisz sekrety "cloudflare-api-token" oraz "cloudflare-account-id" w zakładce Dostęp i Sekrety lub ustaw zmienne CLOUDFLARE_API_TOKEN i CLOUDFLARE_ACCOUNT_ID.',
+        'Cloudflare Pages credentials are incomplete. Save the "cloudflare-api-token" and "cloudflare-account-id" secrets in the Access and Secrets tab or set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID variables.',
       )
     }
     if (!/^[a-zA-Z0-9_-]{8,128}$/.test(creds.accountId)) {
-      throw new Error('Nieprawidłowy format Cloudflare Account ID.')
+      throw new Error('Invalid Cloudflare Account ID format.')
     }
     return creds
   }
@@ -332,11 +330,14 @@ export class CloudflarePagesService {
       if (!res.ok || (parsed && parsed.success === false)) {
         const firstErr = parsed?.errors?.[0]
         const cfMessage =
-          parsed?.errors?.map((e) => (e.code ? `[${e.code}] ${e.message ?? ''}` : e.message ?? '')).filter(Boolean).join('; ') ||
+          parsed?.errors
+            ?.map((e) => (e.code ? `[${e.code}] ${e.message ?? ''}` : (e.message ?? '')))
+            .filter(Boolean)
+            .join('; ') ||
           rawText.slice(0, 300) ||
           `HTTP ${res.status}`
         throw new CloudflareHttpError(
-          scrubSecretText(`Błąd Cloudflare API (${res.status}): ${cfMessage}`, [
+          scrubSecretText(`Cloudflare API error (${res.status}): ${cfMessage}`, [
             options.bearerToken,
             ...(options.scrubValues ?? []),
           ]),
@@ -352,7 +353,12 @@ export class CloudflarePagesService {
     } catch (error) {
       if (error instanceof CloudflareHttpError) throw error
       const msg = error instanceof Error ? error.message : String(error)
-      throw new Error(scrubSecretText(`Błąd połączenia z Cloudflare API: ${msg}`, [options.bearerToken, ...(options.scrubValues ?? [])]))
+      throw new Error(
+        scrubSecretText(`Cloudflare API connection error: ${msg}`, [
+          options.bearerToken,
+          ...(options.scrubValues ?? []),
+        ]),
+      )
     } finally {
       clearTimeout(timer)
     }
@@ -394,12 +400,8 @@ export class CloudflarePagesService {
 
   private mapProject(raw: RawCfProject): CloudflareProjectSummary {
     const name = raw.name ?? 'unnamed'
-    const productionUrl =
-      formatPagesDevUrl(raw.subdomain) ??
-      formatPagesDevUrl(name)
-    const domains = Array.isArray(raw.domains)
-      ? raw.domains.filter((d): d is string => typeof d === 'string')
-      : []
+    const productionUrl = formatPagesDevUrl(raw.subdomain) ?? formatPagesDevUrl(name)
+    const domains = Array.isArray(raw.domains) ? raw.domains.filter((d): d is string => typeof d === 'string') : []
 
     return {
       id: raw.id ?? name,
@@ -503,13 +505,16 @@ export class CloudflarePagesService {
     const creds = await this.requireCredentials()
     const normalized = normalizePagesProjectName(projectName)
     if (!DEPLOYMENT_ID_PATTERN.test(deploymentId.trim())) {
-      throw new Error('Nieprawidłowy identyfikator wdrożenia Cloudflare.')
+      throw new Error('Invalid Cloudflare deployment id.')
     }
     const cleanId = deploymentId.trim()
 
     const [localRecord, cfLogs] = await Promise.all([
       this.store.get(cleanId),
-      this.cfRequest<{ total?: number; data?: Array<{ ts?: string; line?: string }> }>(
+      this.cfRequest<{
+        total?: number
+        data?: Array<{ ts?: string; line?: string }>
+      }>(
         `/accounts/${encodeURIComponent(creds.accountId)}/pages/projects/${encodeURIComponent(normalized)}/deployments/${encodeURIComponent(cleanId)}/history/logs`,
         { bearerToken: creds.token, scrubValues: [creds.accountId] },
       ).catch(() => ({ total: 0, data: [] })),
@@ -532,11 +537,14 @@ export class CloudflarePagesService {
     }
   }
 
-  async deleteDeployment(projectName: string, deploymentId: string): Promise<{ deleted: true; projectName: string; deploymentId: string }> {
+  async deleteDeployment(
+    projectName: string,
+    deploymentId: string,
+  ): Promise<{ deleted: true; projectName: string; deploymentId: string }> {
     const creds = await this.requireCredentials()
     const normalized = normalizePagesProjectName(projectName)
     if (!DEPLOYMENT_ID_PATTERN.test(deploymentId.trim())) {
-      throw new Error('Nieprawidłowy identyfikator wdrożenia Cloudflare.')
+      throw new Error('Invalid Cloudflare deployment id.')
     }
     const cleanId = deploymentId.trim()
     await this.cfRequest<unknown>(
@@ -568,7 +576,7 @@ export class CloudflarePagesService {
 
   private async runSafeBuild(sourceDir: string, buildScript: string, secretValues: string[]): Promise<string> {
     if (!BUILD_SCRIPT_PATTERN.test(buildScript)) {
-      throw new Error(`Nieprawidłowa nazwa skryptu build: "${buildScript}".`)
+      throw new Error(`Invalid build script name: "${buildScript}".`)
     }
     const pkgPath = resolveInside(sourceDir, 'package.json')
     const rawPkg = await readTextFile(pkgPath)
@@ -579,7 +587,7 @@ export class CloudflarePagesService {
     try {
       parsedPkg = JSON.parse(rawPkg) as { scripts?: Record<string, unknown> }
     } catch {
-      throw new Error('Nie udało się sparsować package.json w katalogu projektu.')
+      throw new Error('Could not parse package.json in the project directory.')
     }
     if (!parsedPkg.scripts || typeof parsedPkg.scripts[buildScript] !== 'string') {
       throw new Error(`Brak skryptu "${buildScript}" w package.json.`)
@@ -605,27 +613,34 @@ export class CloudflarePagesService {
         windowsHide: true,
       })
       const combined = [outcome.stdout, outcome.stderr].filter(Boolean).join('\n').trim()
-      return scrubSecretText(combined || `npm run ${buildScript} zakończone kodem 0.`, secretValues)
+      return scrubSecretText(combined || `npm run ${buildScript} finished with code 0.`, secretValues)
     } catch (error) {
-      const errObj = error as { stdout?: string; stderr?: string; message?: string }
+      const errObj = error as {
+        stdout?: string
+        stderr?: string
+        message?: string
+      }
       const detail = [errObj.stdout, errObj.stderr, errObj.message].filter(Boolean).join('\n').trim()
       throw new Error(
-        scrubSecretText(
-          `Budowanie "npm run ${buildScript}" nie powiodło się:\n${detail.slice(-1500)}`,
-          secretValues,
-        ),
+        scrubSecretText(`The "npm run ${buildScript}" build failed:\n${detail.slice(-1500)}`, secretValues),
       )
     }
   }
 
-  private async resolveBuildOutputDir(sourceDir: string, requestedOutputDir?: string): Promise<{ dir: string; label: string }> {
+  private async resolveBuildOutputDir(
+    sourceDir: string,
+    requestedOutputDir?: string,
+  ): Promise<{ dir: string; label: string }> {
     if (requestedOutputDir && requestedOutputDir.trim()) {
       const resolved = resolveInside(sourceDir, requestedOutputDir.trim())
       const info = await stat(resolved).catch(() => null)
       if (!info || !info.isDirectory()) {
-        throw new Error(`Wskazany katalog wynikowy "${requestedOutputDir}" nie istnieje lub nie jest katalogiem.`)
+        throw new Error(`The output directory "${requestedOutputDir}" does not exist or is not a directory.`)
       }
-      return { dir: resolved, label: toPosix(relative(sourceDir, resolved)) || '.' }
+      return {
+        dir: resolved,
+        label: toPosix(relative(sourceDir, resolved)) || '.',
+      }
     }
 
     const candidates = ['dist', 'build', 'out', 'public', '.']
@@ -643,7 +658,7 @@ export class CloudflarePagesService {
     }
 
     throw new Error(
-      'Nie znaleziono katalogu statycznego do wdrożenia (sprawdzono dist, build, out, public oraz index.html w katalogu źródłowym). Wskaż parametr outputDir.',
+      'No static directory to deploy was found (checked dist, build, out, public and index.html in the source directory). Pass the outputDir parameter.',
     )
   }
 
@@ -665,7 +680,7 @@ export class CloudflarePagesService {
         if (!dirent.isFile()) continue
 
         if (assets.length >= MAX_ASSET_FILES) {
-          throw new Error(`Przekroczono limit ${MAX_ASSET_FILES} plików dla wdrożenia Cloudflare Pages.`)
+          throw new Error(`The limit of ${MAX_ASSET_FILES} files for a Cloudflare Pages deployment is exceeded.`)
         }
         const info = await stat(full)
         if (info.size > MAX_SINGLE_FILE_BYTES) {
@@ -691,7 +706,7 @@ export class CloudflarePagesService {
 
     await visit(outputDir)
     if (assets.length === 0) {
-      throw new Error('Katalog wyjściowy jest pusty — brak plików statycznych do wysłania na Cloudflare Pages.')
+      throw new Error('The output directory is empty: no static files to upload to Cloudflare Pages.')
     }
     return { assets, totalBytes }
   }
@@ -705,7 +720,7 @@ export class CloudflarePagesService {
 
     const sourceStat = await stat(sourceDir).catch(() => null)
     if (!sourceStat || !sourceStat.isDirectory()) {
-      throw new Error(`Katalog źródłowy "${relSource}" nie istnieje w ${scope}.`)
+      throw new Error(`Source directory "${relSource}" does not exist in ${scope}.`)
     }
 
     const creds = await this.requireCredentials()
@@ -713,7 +728,7 @@ export class CloudflarePagesService {
 
     let buildLogs = ''
     const buildRan = Boolean(input.build)
-    const buildScript = buildRan ? (input.buildScript?.trim() || 'build') : null
+    const buildScript = buildRan ? input.buildScript?.trim() || 'build' : null
     let outputLabel = input.outputDir?.trim() || '.'
 
     try {
@@ -770,21 +785,18 @@ export class CloudflarePagesService {
       )
       const uploadJwt = tokenResult?.jwt?.trim()
       if (!uploadJwt) {
-        throw new Error('Cloudflare API nie zwróciło tokenu JWT upload-token dla bezpośredniego wdrożenia.')
+        throw new Error('The Cloudflare API did not return a JWT upload token for a direct deployment.')
       }
 
       // 3. Check missing asset hashes
       const allHashes = Array.from(new Set(assets.map((a) => a.key)))
-      const missingHashesRaw = await this.cfRequest<string[]>(
-        '/pages/assets/check-missing',
-        {
-          method: 'POST',
-          bearerToken: uploadJwt,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ hashes: allHashes }),
-          scrubValues: [...scrubValues, uploadJwt],
-        },
-      )
+      const missingHashesRaw = await this.cfRequest<string[]>('/pages/assets/check-missing', {
+        method: 'POST',
+        bearerToken: uploadJwt,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hashes: allHashes }),
+        scrubValues: [...scrubValues, uploadJwt],
+      })
       const missingSet = new Set(Array.isArray(missingHashesRaw) ? missingHashesRaw : allHashes)
 
       // Deduplicate by content hash before uploading

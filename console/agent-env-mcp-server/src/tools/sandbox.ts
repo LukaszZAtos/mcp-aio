@@ -56,7 +56,12 @@ export function registerSandboxTools(
           .default(false)
           .describe('Show which irreversible action this command is and which consent it needs; run nothing.'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       const root = args.scope === 'workspace' ? config.workspaceDir : config.sandboxDir
@@ -67,7 +72,10 @@ export function registerSandboxTools(
         maxOutputBytes: clamp(args.maxOutputBytes, config.sandboxMaxOutputBytes, 512, 200_000),
       }
       const secretNames = (args.secrets ?? []).map((name) => name.trim()).filter(Boolean)
-      const egress: EgressPolicy = { mode: config.sandboxEgressMode, hosts: config.sandboxEgressHosts }
+      const egress: EgressPolicy = {
+        mode: config.sandboxEgressMode,
+        hosts: config.sandboxEgressHosts,
+      }
       const recordRefusal = async (code: string, message: string): Promise<void> => {
         await deps?.outcomes
           ?.record({
@@ -93,13 +101,13 @@ export function registerSandboxTools(
         if (!config.allowUnsafeCommands) {
           const blocked = checkCommand(args.command)
           if (blocked) {
-            await recordRefusal('SANDBOX_COMMAND_BLOCKED', `Zablokowano potencjalnie niebezpieczną komendę (${blocked}).`)
+            await recordRefusal('SANDBOX_COMMAND_BLOCKED', `Blocked a potentially dangerous command (${blocked}).`)
             return {
               isError: true,
               content: [
                 {
                   type: 'text' as const,
-                  text: `SANDBOX_COMMAND_BLOCKED: Zablokowano potencjalnie niebezpieczną komendę (${blocked}). Nic nie zostało uruchomione.`,
+                  text: `SANDBOX_COMMAND_BLOCKED: blocked a potentially dangerous command (${blocked}). Nothing was run.`,
                 },
               ],
             }
@@ -114,10 +122,15 @@ export function registerSandboxTools(
         let secretValues: Record<string, string> = {}
         if (secretNames.length > 0) {
           if (!deps?.secrets) {
-            await recordRefusal('SANDBOX_SECRET_MISSING', 'Magazyn sekretów nie jest podłączony.')
+            await recordRefusal('SANDBOX_SECRET_MISSING', 'The secret store is not connected.')
             return {
               isError: true,
-              content: [{ type: 'text' as const, text: 'SANDBOX_SECRET_MISSING: Magazyn sekretów nie jest podłączony. Nic nie zostało uruchomione.' }],
+              content: [
+                {
+                  type: 'text' as const,
+                  text: 'SANDBOX_SECRET_MISSING: the secret store is not connected. Nothing was run.',
+                },
+              ],
             }
           }
           const resolved = await resolveTaskSecrets((name) => deps.secrets!.get(name), secretNames)
@@ -128,7 +141,7 @@ export function registerSandboxTools(
               content: [
                 {
                   type: 'text' as const,
-                  text: `SANDBOX_SECRET_MISSING: Brak sekretu w SecretStore: ${resolved.missing.join(', ')}. Nic nie zostało uruchomione.`,
+                  text: `SANDBOX_SECRET_MISSING: missing secret in SecretStore: ${resolved.missing.join(', ')}. Nothing was run.`,
                 },
               ],
             }
@@ -181,7 +194,7 @@ export function registerSandboxTools(
           ) {
             // A closed network is a policy, so a failed connection carries its code.
             errorCode = 'SANDBOX_EGRESS_DENIED'
-            errorMessage = 'Egress jest zamknięty: próba połączenia sieciowego została zablokowana.'
+            errorMessage = 'Egress is closed: the network connection attempt was blocked.'
           }
 
           const scrubValues = Object.values(secretValues)
@@ -198,8 +211,16 @@ export function registerSandboxTools(
             truncated: result.truncated,
             cwd,
             limits,
-            egress: { mode: egress.mode, policy: describeEgress(egress), allowedHosts: egress.hosts, deniedHosts },
-            secrets: { names: secretNames, injected: Object.keys(secretValues).length },
+            egress: {
+              mode: egress.mode,
+              policy: describeEgress(egress),
+              allowedHosts: egress.hosts,
+              deniedHosts,
+            },
+            secrets: {
+              names: secretNames,
+              injected: Object.keys(secretValues).length,
+            },
             stdout: redactText(result.stdout, scrubValues),
             stderr: redactText(result.stderr, scrubValues),
           }
@@ -229,7 +250,10 @@ export function registerSandboxTools(
             })
             .catch(() => undefined)
 
-          return { isError: !ok, content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }] }
+          return {
+            isError: !ok,
+            content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],
+          }
         } finally {
           await proxy?.stop().catch(() => undefined)
         }
@@ -246,25 +270,56 @@ export function registerSandboxTools(
       description:
         'Read the policy `sandbox_exec` obeys: backend (directory or container), container image, Docker availability, egress mode and allowlist hosts, and the default and maximum limits for time, memory, CPU and output. Secret values are never shown, only how they are injected per run.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
-        const egress: EgressPolicy = { mode: config.sandboxEgressMode, hosts: config.sandboxEgressHosts }
+        const egress: EgressPolicy = {
+          mode: config.sandboxEgressMode,
+          hosts: config.sandboxEgressHosts,
+        }
         const docker =
           config.sandboxBackend === 'container'
-            ? await (await import('../sandbox/runner.js')).containerAvailable(config.dockerBin).catch(() => ({ available: false }))
+            ? await (
+                await import('../sandbox/runner.js')
+              )
+                .containerAvailable(config.dockerBin)
+                .catch(() => ({ available: false }))
             : null
         return okJson({
           backend: config.sandboxBackend,
           image: config.sandboxImage,
           docker,
-          egress: { mode: egress.mode, policy: describeEgress(egress), allowedHosts: egress.hosts },
+          egress: {
+            mode: egress.mode,
+            policy: describeEgress(egress),
+            allowedHosts: egress.hosts,
+          },
           limits: {
-            timeoutMs: { default: config.commandTimeoutMs, max: config.maxTimeoutMs },
-            maxMemoryMb: { default: config.sandboxMaxMemoryMb, min: 32, max: 4096 },
-            maxCpuSeconds: { default: config.sandboxMaxCpuSeconds, min: 1, max: 600 },
-            maxOutputBytes: { default: config.sandboxMaxOutputBytes, min: 512, max: 200_000 },
+            timeoutMs: {
+              default: config.commandTimeoutMs,
+              max: config.maxTimeoutMs,
+            },
+            maxMemoryMb: {
+              default: config.sandboxMaxMemoryMb,
+              min: 32,
+              max: 4096,
+            },
+            maxCpuSeconds: {
+              default: config.sandboxMaxCpuSeconds,
+              min: 1,
+              max: 600,
+            },
+            maxOutputBytes: {
+              default: config.sandboxMaxOutputBytes,
+              min: 512,
+              max: 200_000,
+            },
           },
           secrets: {
             source: 'SecretStore',
@@ -286,7 +341,12 @@ export function registerSandboxTools(
       title: 'Inspect sandbox directory and shell settings',
       description: 'Show sandbox path, shell binary, timeouts, isolated sandbox cell count, and top-level files.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -323,7 +383,12 @@ export function registerSandboxTools(
       inputSchema: z.object({
         confirm: z.boolean().optional().default(true),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       if (!args.confirm) {
@@ -359,7 +424,12 @@ export function registerSandboxTools(
         maxTimeoutMs: z.number().int().min(500).max(120_000).optional().default(15_000),
         maxMemoryMb: z.number().int().min(32).max(2048).optional().default(256),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -383,7 +453,12 @@ export function registerSandboxTools(
         sandboxId: z.string().max(80).optional(),
         limit: z.number().int().min(1).max(100).optional().default(20),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -413,7 +488,12 @@ export function registerSandboxTools(
         stdin: z.string().max(20_000).optional(),
         timeoutMs: z.number().int().min(100).max(120_000).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -448,7 +528,12 @@ export function registerSandboxTools(
         contextData: z.record(z.string(), z.unknown()).optional().default({}),
         timeoutMs: z.number().int().min(50).max(15_000).optional().default(3000),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -477,13 +562,22 @@ export function registerSandboxTools(
       inputSchema: z.object({
         sandboxId: z.string().min(1).max(80),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         if (args.sandboxId === 'sbx-default-strict') {
           const reset = await sandboxes.resetSandbox(args.sandboxId)
-          return okJson({ destroyed: false, resetDefault: true, sandbox: reset })
+          return okJson({
+            destroyed: false,
+            resetDefault: true,
+            sandbox: reset,
+          })
         }
         const destroyed = await sandboxes.destroySandbox(args.sandboxId)
         return okJson({ destroyed, sandboxId: args.sandboxId })

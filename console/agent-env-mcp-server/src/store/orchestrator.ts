@@ -157,10 +157,7 @@ export interface PathOverlapConflict {
 export type TaskPlanReviewStatus = 'pending_review' | 'approved' | 'changes_requested' | 'rejected'
 
 export type DojoPlanConflictKind =
-  | 'path_lease_collision'
-  | 'concurrent_peer_plan_collision'
-  | 'unverified_contract_dependency'
-  | 'missing_tool_group'
+  'path_lease_collision' | 'concurrent_peer_plan_collision' | 'unverified_contract_dependency' | 'missing_tool_group'
 
 export interface TaskPlanProposedStep {
   stepNumber: number
@@ -485,7 +482,7 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
     for (const depRef of ws.dependsOnWorkstreams) {
       const upstream = byId.get(depRef) ?? byAgent.get(depRef)
       if (upstream) {
-        pushEdge(upstream, ws, 'explicit_dependency', 'wymaga zakończenia')
+        pushEdge(upstream, ws, 'explicit_dependency', 'needs completion')
       }
     }
   }
@@ -510,12 +507,7 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
     const requester = byAgent.get(msg.fromAgent)
     const blockerOwner = byAgent.get(msg.toAgent)
     if (requester && blockerOwner) {
-      pushEdge(
-        blockerOwner,
-        requester,
-        'active_blocker',
-        msg.kind === 'blocker' ? 'bloker aktywny' : 'prośba o dostęp',
-      )
+      pushEdge(blockerOwner, requester, 'active_blocker', msg.kind === 'blocker' ? 'bloker aktywny' : 'access request')
     }
   }
 
@@ -545,10 +537,7 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
         const idx = stack.indexOf(v)
         if (idx >= 0) {
           const cycleLoop = stack.slice(idx)
-          const minIdx = cycleLoop.reduce(
-            (best, cur, i, arr) => (cur < arr[best]! ? i : best),
-            0,
-          )
+          const minIdx = cycleLoop.reduce((best, cur, i, arr) => (cur < arr[best]! ? i : best), 0)
           const rotated = [...cycleLoop.slice(minIdx), ...cycleLoop.slice(0, minIdx)]
           const sig = rotated.join('>')
           if (!seenCycleKeys.has(sig)) {
@@ -558,7 +547,7 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
             cycles.push({
               workstreamIds: fullPath,
               agentIds,
-              description: `Zależność cykliczna: ${agentIds.join(' → ')}`,
+              description: `Circular dependency: ${agentIds.join(' -> ')}`,
             })
             for (let k = 0; k < fullPath.length - 1; k += 1) {
               cycleNodeIds.add(fullPath[k]!)
@@ -678,7 +667,10 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
     const isStalled = ws.status === 'blocked' || ws.status === 'paused' || ws.status === 'awaiting_handoff'
     const blocksCollaborative = reach.some((id) => {
       const downstream = byId.get(id)
-      return downstream && (downstream.isCollaborativeWorkflow || downstream.priority === 'critical' || downstream.priority === 'high')
+      return (
+        downstream &&
+        (downstream.isCollaborativeWorkflow || downstream.priority === 'critical' || downstream.priority === 'high')
+      )
     })
 
     if (cycleNodeIds.has(ws.id)) {
@@ -691,9 +683,13 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
         severity: 'high',
         downstreamCount: reach.length,
         blockedAgents,
-        reason: `Uczestniczy w zależności cyklicznej (zakleszczenie kolejek między agentami).`,
+        reason: `Participates in a circular dependency (queue deadlock between agents).`,
       })
-    } else if (ws.status !== 'done' && (isStalled || ws.status === 'idle') && (reach.length >= 2 || (outD >= 1 && (isStalled || blocksCollaborative)))) {
+    } else if (
+      ws.status !== 'done' &&
+      (isStalled || ws.status === 'idle') &&
+      (reach.length >= 2 || (outD >= 1 && (isStalled || blocksCollaborative)))
+    ) {
       bottleneckNodeIds.add(ws.id)
       bottlenecks.push({
         workstreamId: ws.id,
@@ -704,8 +700,8 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
         downstreamCount: reach.length,
         blockedAgents,
         reason: isStalled
-          ? `Zadanie w stanie "${ws.status}" blokuje ${reach.length} kolejnych agentów (${blockedAgents.join(', ')}).`
-          : `Wąskie gardło startowe (fan-out ${outD}): blokuje ${reach.length} zależnych workstreamów.`,
+          ? `Task in state "${ws.status}" blocks ${reach.length} further agents (${blockedAgents.join(', ')}).`
+          : `Start bottleneck (fan-out ${outD}): blocks ${reach.length} dependent workstreams.`,
       })
     } else if (ws.status !== 'done' && (inD + outD >= 3 || reach.length >= 2)) {
       bottleneckNodeIds.add(ws.id)
@@ -717,7 +713,7 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
         severity: 'medium',
         downstreamCount: reach.length,
         blockedAgents,
-        reason: `Węzeł synchronizacji (${inD} wejść / ${outD} wyjść) — opóźnienie spowolni ${reach.length} agentów.`,
+        reason: `Synchronization node (${inD} inputs / ${outD} outputs): the delay will slow ${reach.length} agents.`,
       })
     }
   }
@@ -795,9 +791,7 @@ export class OrchestratorStore {
 
   async listProjects(): Promise<OrchestrationProjectView[]> {
     const projects = await this.load()
-    return projects
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map((p) => this.toView(p))
+    return projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((p) => this.toView(p))
   }
 
   async getProject(projectId: string): Promise<OrchestrationProjectView | null> {
@@ -832,7 +826,7 @@ export class OrchestratorStore {
     const name = input.name.trim()
     const goal = input.goal.trim()
     if (!name || !goal) {
-      throw new Error('Podaj nazwę projektu oraz główny cel misji wieloagentowej.')
+      throw new Error('Give the project name and the main multi-agent mission goal.')
     }
 
     return withLock(this.lockDir, 'orchestrator', async () => {
@@ -871,9 +865,7 @@ export class OrchestratorStore {
       for (const ws of workstreams) {
         ws.dependsOnWorkstreams = Array.from(
           new Set(
-            ws.dependsOnWorkstreams
-              .map((ref) => agentIdToWsId.get(ref) ?? ref)
-              .filter((ref) => ref && ref !== ws.id),
+            ws.dependsOnWorkstreams.map((ref) => agentIdToWsId.get(ref) ?? ref).filter((ref) => ref && ref !== ws.id),
           ),
         )
       }
@@ -899,7 +891,7 @@ export class OrchestratorStore {
             fromAgent: input.createdBy ?? 'operator',
             toAgent: 'all',
             kind: 'directive',
-            content: `Utworzono misję projektową "${name}". Przydzielono ${workstreams.length} ścieżek pracy z izolowanymi blokadami zapisu MCP.`,
+            content: `Created the project mission "${name}". Assigned ${workstreams.length} work paths with isolated MCP write locks.`,
             relatedPaths: [],
             resolved: true,
             resolvedNote: null,
@@ -992,9 +984,7 @@ export class OrchestratorStore {
 
       const resolveDeps = (rawDeps: string[], selfId: string) => {
         const byAgent = new Map(project.workstreams.map((w) => [w.agentId, w.id]))
-        return Array.from(
-          new Set(rawDeps.map((ref) => byAgent.get(ref) ?? ref).filter((id) => id && id !== selfId)),
-        )
+        return Array.from(new Set(rawDeps.map((ref) => byAgent.get(ref) ?? ref).filter((id) => id && id !== selfId)))
       }
 
       if (existing) {
@@ -1089,7 +1079,11 @@ export class OrchestratorStore {
       const claimedByEarlier: Array<{ ownerId: string; pat: string }> = []
 
       // Pass 1: exact files / deep patterns first
-      const entries: Array<{ ws: AgentWorkstream; pat: string; specificity: number }> = []
+      const entries: Array<{
+        ws: AgentWorkstream
+        pat: string
+        specificity: number
+      }> = []
       for (const ws of active) {
         for (const pat of ws.ownedPaths) {
           const wildPenalty = (pat.match(/\*/g) ?? []).length * 10
@@ -1130,7 +1124,7 @@ export class OrchestratorStore {
           fromAgent: 'orchestrator',
           toAgent: 'all',
           kind: 'directive',
-          content: `Auto-izolacja ścieżek usunęła ${removedCount} nakładających się uprawnień zapisu i przeniosła je do odczytu (read-only).`,
+          content: `Path auto-isolation removed ${removedCount} overlapping write permissions and turned them read-only.`,
           relatedPaths: [],
           resolved: true,
           resolvedNote: null,
@@ -1173,7 +1167,12 @@ export class OrchestratorStore {
   }): Promise<{
     granted: string[]
     released: string[]
-    conflicts: Array<{ path: string; heldByAgent: string; heldByWorkstream: string; pattern: string }>
+    conflicts: Array<{
+      path: string
+      heldByAgent: string
+      heldByWorkstream: string
+      pattern: string
+    }>
     project: OrchestrationProjectView
   }> {
     return withLock(this.lockDir, 'orchestrator', async () => {
@@ -1193,8 +1192,8 @@ export class OrchestratorStore {
           id: `ws_${randomBytes(4).toString('hex')}`,
           agentId: input.agentId,
           agentName: input.agentId,
-          role: 'Agent Zewnętrzny MCP',
-          goal: 'Dynamiczna rezerwacja ścieżek roboczych',
+          role: 'External MCP agent',
+          goal: 'Dynamic reservation of working paths',
           status: 'running',
           priority: 'normal',
           isCollaborativeWorkflow: false,
@@ -1231,15 +1230,28 @@ export class OrchestratorStore {
 
       const claimList = sanitizePathsList(input.claimPaths)
       const granted: string[] = []
-      const conflicts: Array<{ path: string; heldByAgent: string; heldByWorkstream: string; pattern: string }> = []
+      const conflicts: Array<{
+        path: string
+        heldByAgent: string
+        heldByWorkstream: string
+        pattern: string
+      }> = []
 
       for (const reqPath of claimList) {
-        let blockedBy: { agentId: string; wsId: string; pattern: string } | null = null
+        let blockedBy: {
+          agentId: string
+          wsId: string
+          pattern: string
+        } | null = null
         for (const peer of project.workstreams) {
           if (peer.id === ws.id || peer.status === 'done') continue
           for (const peerPat of peer.ownedPaths) {
             if (patternsOverlap(reqPath, peerPat)) {
-              blockedBy = { agentId: peer.agentId, wsId: peer.id, pattern: peerPat }
+              blockedBy = {
+                agentId: peer.agentId,
+                wsId: peer.id,
+                pattern: peerPat,
+              }
               break
             }
           }
@@ -1341,7 +1353,10 @@ export class OrchestratorStore {
       content: string
       relatedPaths?: string[]
     },
-  ): Promise<{ message: OrchestratorMessage; project: OrchestrationProjectView }> {
+  ): Promise<{
+    message: OrchestratorMessage
+    project: OrchestrationProjectView
+  }> {
     return withLock(this.lockDir, 'orchestrator', async () => {
       const projects = await this.load()
       const project = this.resolveProject(projects, projectId)
@@ -1382,7 +1397,8 @@ export class OrchestratorStore {
       const now = new Date().toISOString()
 
       msg.resolved = true
-      msg.resolvedNote = options?.note?.trim() || (options?.grantAccess ? 'Przyznano czasowy dostęp do ścieżek' : 'Oznaczono jako obsłużone')
+      msg.resolvedNote =
+        options?.note?.trim() || (options?.grantAccess ? 'Temporary path access granted' : 'Marked as handled')
 
       if (options?.grantAccess && msg.relatedPaths.length > 0) {
         const requesterWs = project.workstreams.find(
@@ -1414,7 +1430,7 @@ export class OrchestratorStore {
           fromAgent: options?.resolverAgent ?? 'operator',
           toAgent: msg.fromAgent,
           kind: 'directive',
-          content: `Przekazano własność zapisu ścieżek [${msg.relatedPaths.join(', ')}] do ${msg.fromAgent}.`,
+          content: `Handed over write ownership of the paths [${msg.relatedPaths.join(', ')}] to ${msg.fromAgent}.`,
           relatedPaths: msg.relatedPaths,
           resolved: true,
           resolvedNote: null,
@@ -1446,7 +1462,10 @@ export class OrchestratorStore {
           w.agentName === input.agentId ||
           (input.sessionId && w.boundSessionId === input.sessionId),
       )
-      if (!ws) throw new Error(`WORKSTREAM_NOT_FOUND: No workstream for agent "${input.agentId}" in project ${project.id}. Call orchestrator_claim_paths to join the project first.`)
+      if (!ws)
+        throw new Error(
+          `WORKSTREAM_NOT_FOUND: No workstream for agent "${input.agentId}" in project ${project.id}. Call orchestrator_claim_paths to join the project first.`,
+        )
 
       const now = new Date().toISOString()
       if (input.status) ws.status = input.status
@@ -1467,7 +1486,7 @@ export class OrchestratorStore {
         toAgent: 'all',
         kind: 'status_update',
         content: `[${ws.status}] ${ws.progressNote || 'Zaktualizowano punkt kontrolny pracy.'}${
-          input.releaseLocks ? ' (zwolniono blokady zapisu ścieżek)' : ''
+          input.releaseLocks ? ' (path write locks released)' : ''
         }`,
         relatedPaths: [],
         resolved: true,
@@ -1480,11 +1499,7 @@ export class OrchestratorStore {
     })
   }
 
-  async syncForAgent(input: {
-    projectId?: string
-    agentId?: string
-    sessionId?: string
-  }): Promise<{
+  async syncForAgent(input: { projectId?: string; agentId?: string; sessionId?: string }): Promise<{
     project: OrchestrationProjectView | null
     myWorkstream: AgentWorkstream | null
     peerBoundaries: Array<{
@@ -1560,12 +1575,7 @@ export class OrchestratorStore {
    * (`fs_write`, `fs_edit`, `fs_delete`). Blocks cross-agent write collisions when a path is
    * exclusively leased to a different active workstream.
    */
-  async checkWriteAccess(input: {
-    path: string
-    sessionId: string
-    agent: string
-    tool: string
-  }): Promise<{
+  async checkWriteAccess(input: { path: string; sessionId: string; agent: string; tool: string }): Promise<{
     allowed: boolean
     reason?: string
     collision?: LeaseCollisionEvent
@@ -1612,7 +1622,7 @@ export class OrchestratorStore {
           ownerAgentId: primaryOwner.agentId,
           ownerWorkstreamId: primaryOwner.id,
           blocked: true,
-          resolutionHint: `Ścieżka "${cleanPath}" jest zablokowana wyłącznością zapisu (Write Lease) przez "${primaryOwner.agentName}" (${primaryOwner.agentId}). Użyj orchestrator_handoff(toAgent="${primaryOwner.agentId}", kind="request_access", relatedPaths=["${cleanPath}"]) lub pracuj w swojej przestrzeni.`,
+          resolutionHint: `Path "${cleanPath}" is under an exclusive write lease held by "${primaryOwner.agentName}" (${primaryOwner.agentId}). Use orchestrator_handoff(toAgent="${primaryOwner.agentId}", kind="request_access", relatedPaths=["${cleanPath}"]) or work inside your own space.`,
         }
 
         project.leaseViolations.unshift(collision)
@@ -1657,7 +1667,7 @@ export class OrchestratorStore {
         action: 'budget_updated',
         targetWorkstreamId: null,
         targetAgentId: null,
-        reason: `${actor}: Auto-Governor=${project.resourceBudget.autoThrottleNonCritical ? 'ON' : 'OFF'}, tryb=${project.resourceBudget.throttleMode}, limit tokenów=${project.resourceBudget.maxTokenBudget}, limit pamięci=${Math.round(project.resourceBudget.maxMemoryBytes / 1024)} KB`,
+        reason: `${actor}: auto-governor=${project.resourceBudget.autoThrottleNonCritical ? 'ON' : 'OFF'}, mode=${project.resourceBudget.throttleMode}, token limit=${project.resourceBudget.maxTokenBudget}, memory limit=${Math.round(project.resourceBudget.maxMemoryBytes / 1024)} KB`,
         tokensUsedAtEvent: snapshotTokens,
         memoryBytesAtEvent: snapshotMemoryBytes,
       })
@@ -1726,7 +1736,10 @@ export class OrchestratorStore {
     projectId: string,
     snapshotTokens = 0,
     snapshotMemoryBytes = 0,
-  ): Promise<{ project: OrchestrationProjectView | null; restoredCount: number }> {
+  ): Promise<{
+    project: OrchestrationProjectView | null
+    restoredCount: number
+  }> {
     return withLock(this.lockDir, 'orchestrator', async () => {
       const projects = await this.load()
       const project = projects.find((p) => p.id === projectId)
@@ -1754,7 +1767,7 @@ export class OrchestratorStore {
             action: 'restored_workstream',
             targetWorkstreamId: ws.id,
             targetAgentId: ws.agentId,
-            reason: `Przywrócono zadania agenta "${ws.agentId}" po zwolnieniu zasobów projektu.`,
+            reason: `Restored the tasks of agent "${ws.agentId}" after the project resources were released.`,
             tokensUsedAtEvent: snapshotTokens,
             memoryBytesAtEvent: snapshotMemoryBytes,
           })
@@ -1811,8 +1824,8 @@ export class OrchestratorStore {
               targetPathOrResource: propPath,
               conflictingAgentId: peer.agentId,
               conflictingWorkstreamId: peer.id,
-              description: `Planowana ścieżka "${propPath}" koliduje z wyłączną blokadą zapisu (ownedPaths: "${peerPat}") należącą do agenta "${peer.agentName}" (${peer.agentId}).`,
-              remediationHint: `Usuń "${propPath}" z targetPaths planu lub poproś agenta "${peer.agentId}" o przekazanie ścieżki podczas Peer Review.`,
+              description: `The planned path "${propPath}" collides with the exclusive write lock (ownedPaths: "${peerPat}") held by agent "${peer.agentName}" (${peer.agentId}).`,
+              remediationHint: `Remove "${propPath}" from the plan targetPaths or ask agent "${peer.agentId}" to hand over the path during peer review.`,
             })
           }
         }
@@ -1833,8 +1846,8 @@ export class OrchestratorStore {
               targetPathOrResource: propPath,
               conflictingAgentId: otherReview.authorAgentId,
               conflictingWorkstreamId: otherReview.workstreamId,
-              description: `Równoległy plan zadań "${otherReview.planTitle}" (autor: ${otherReview.authorAgentId}) również zamierza modyfikować "${otherPath}" w Poligonie Dojo.`,
-              remediationHint: `Skonsoliduj zmiany w "${propPath}" w jednym workstreamie lub ustaw sekwencyjną zależność dependsOnWorkstreams.`,
+              description: `The parallel task plan "${otherReview.planTitle}" (author: ${otherReview.authorAgentId}) also intends to modify "${otherPath}" in the Dojo.`,
+              remediationHint: `Consolidate the changes in "${propPath}" into one workstream or set a sequential dependsOnWorkstreams dependency.`,
             })
           }
         }
@@ -1846,9 +1859,7 @@ export class OrchestratorStore {
       const upstream = project.workstreams.find((w) => w.id === depRef || w.agentId === depRef)
       if (!upstream) continue
       const unverifiedContracts = project.contracts.filter(
-        (c) =>
-          c.ownerAgentId === upstream.agentId &&
-          (c.status === 'draft' || c.status === 'needs_change'),
+        (c) => c.ownerAgentId === upstream.agentId && (c.status === 'draft' || c.status === 'needs_change'),
       )
       for (const ctr of unverifiedContracts) {
         conflicts.push({
@@ -1858,8 +1869,8 @@ export class OrchestratorStore {
           targetPathOrResource: `contract:${ctr.name}`,
           conflictingAgentId: upstream.agentId,
           conflictingWorkstreamId: upstream.id,
-          description: `Workstream zależy od kontraktu "${ctr.name}" (${upstream.agentId}), który ma status "${ctr.status}".`,
-          remediationHint: `Poproś agenta "${upstream.agentId}" o weryfikację i zatwierdzenie kontraktu przed uruchomieniem w Dojo.`,
+          description: `The workstream depends on contract "${ctr.name}" (${upstream.agentId}), which has status "${ctr.status}".`,
+          remediationHint: `Ask agent "${upstream.agentId}" to verify and approve the contract before the Dojo run.`,
         })
       }
     }
@@ -1875,8 +1886,8 @@ export class OrchestratorStore {
           targetPathOrResource: `toolGroup:${grp}`,
           conflictingAgentId: null,
           conflictingWorkstreamId: ws.id,
-          description: `Plan wymaga grupy narzędzi MCP "${grp}", która nie jest zamontowana w allowedToolGroups workstreamu.`,
-          remediationHint: `Dodaj grupę "${grp}" do allowedToolGroups workstreamu przy zatwierdzaniu Peer Review.`,
+          description: `The plan requires the MCP tool group "${grp}", which is not mounted in the workstream allowedToolGroups.`,
+          remediationHint: `Add the group "${grp}" to the workstream allowedToolGroups when approving the peer review.`,
         })
       }
     }
@@ -1927,15 +1938,18 @@ export class OrchestratorStore {
       requiredApprovalsCount?: number
       assignedReviewerAgentIds?: string[]
     },
-  ): Promise<{ review: OrchestratorTaskPlanReview; project: OrchestrationProjectView }> {
+  ): Promise<{
+    review: OrchestratorTaskPlanReview
+    project: OrchestrationProjectView
+  }> {
     const cleanTitle = input.planTitle.trim()
     const cleanSummary = input.planSummary.trim()
     const cleanAuthorId = input.authorAgentId.trim()
     if (!cleanTitle || !cleanSummary || !cleanAuthorId) {
-      throw new Error('Podaj autora planu (authorAgentId), tytuł (planTitle) oraz podsumowanie planu zadań.')
+      throw new Error('Give the plan author (authorAgentId), title (planTitle) and task plan summary.')
     }
     if (!Array.isArray(input.proposedSteps) || input.proposedSteps.length === 0) {
-      throw new Error('Plan zadań do Peer Review musi zawierać co najmniej jeden proponowany krok wykonawczy.')
+      throw new Error('A task plan for peer review must contain at least one proposed execution step.')
     }
 
     return withLock(this.lockDir, 'orchestrator', async () => {
@@ -1943,7 +1957,7 @@ export class OrchestratorStore {
       const project =
         projects.find((p) => p.id === projectId) ?? projects.find((p) => p.status === 'active') ?? projects[0]
       if (!project) {
-        throw new Error(`Nie znaleziono projektu "${projectId}".`)
+        throw new Error(`No project "${projectId}" found.`)
       }
 
       const now = new Date().toISOString()
@@ -1973,7 +1987,7 @@ export class OrchestratorStore {
               : ['environment', 'files', 'memory', 'skills', 'orchestrator', 'sandbox'],
           boundSessionId: null,
           lastRunId: null,
-          progressNote: 'Oczekuje na Peer Review planu zadań.',
+          progressNote: 'Waiting for a peer review of the task plan.',
           deliverables: [],
           updatedAt: now,
         }
@@ -2013,15 +2027,14 @@ export class OrchestratorStore {
       const existingIdx = project.peerReviews.findIndex((r) => r.workstreamId === ws!.id)
       const existingReview = existingIdx >= 0 ? project.peerReviews[existingIdx] : undefined
 
-      const { detectedConflicts, conflictSeverity, logicQualityScorePct } =
-        this.analyzeTaskPlanConflictsAndQuality(
-          project,
-          ws,
-          targetPaths,
-          normalizedSteps,
-          requiredToolGroups,
-          existingReview?.id,
-        )
+      const { detectedConflicts, conflictSeverity, logicQualityScorePct } = this.analyzeTaskPlanConflictsAndQuality(
+        project,
+        ws,
+        targetPaths,
+        normalizedSteps,
+        requiredToolGroups,
+        existingReview?.id,
+      )
 
       const planSha256 = createHash('sha256')
         .update(
@@ -2070,7 +2083,7 @@ export class OrchestratorStore {
         project.peerReviews.unshift(review)
       }
 
-      ws.progressNote = `Plan zadań "${cleanTitle}" v${review.version} oczekuje na Peer Review (${assignedReviewerAgentIds.join(', ')}).`
+      ws.progressNote = `Task plan "${cleanTitle}" v${review.version} awaits peer review (${assignedReviewerAgentIds.join(', ')}).`
       ws.updatedAt = now
 
       project.messages.unshift({
@@ -2079,7 +2092,7 @@ export class OrchestratorStore {
         fromAgent: cleanAuthorId,
         toAgent: assignedReviewerAgentIds.join(', ') || 'all',
         kind: 'handoff',
-        content: `[PEER REVIEW WYMAGANY] Agent ${cleanAuthorId} zgłosił plan zadań "${cleanTitle}" (v${review.version}, kroki: ${normalizedSteps.length}, ocena logiki: ${logicQualityScorePct}%, konflikty: ${detectedConflicts.length}).`,
+        content: `[PEER REVIEW REQUIRED] Agent ${cleanAuthorId} submitted task plan "${cleanTitle}" (v${review.version}, steps: ${normalizedSteps.length}, logic score: ${logicQualityScorePct}%, conflicts: ${detectedConflicts.length}).`,
         relatedPaths: targetPaths,
         resolved: false,
         resolvedNote: null,
@@ -2104,11 +2117,14 @@ export class OrchestratorStore {
       suggestedPathAdjustments?: string[]
       resolveBlockingPathConflicts?: boolean
     },
-  ): Promise<{ review: OrchestratorTaskPlanReview; project: OrchestrationProjectView }> {
+  ): Promise<{
+    review: OrchestratorTaskPlanReview
+    project: OrchestrationProjectView
+  }> {
     const cleanReviewer = input.reviewerAgentId.trim()
     const cleanComments = input.comments.trim()
     if (!cleanReviewer || !cleanComments) {
-      throw new Error('Podaj identyfikator recenzenta (reviewerAgentId) oraz komentarz weryfikacyjny (comments).')
+      throw new Error('Give the reviewer id (reviewerAgentId) and the verification comment (comments).')
     }
 
     return withLock(this.lockDir, 'orchestrator', async () => {
@@ -2116,25 +2132,23 @@ export class OrchestratorStore {
       const project =
         projects.find((p) => p.id === projectId) ?? projects.find((p) => p.status === 'active') ?? projects[0]
       if (!project) {
-        throw new Error(`Nie znaleziono projektu "${projectId}".`)
+        throw new Error(`No project "${projectId}" found.`)
       }
 
       const review = project.peerReviews.find((r) => r.id === reviewId || r.workstreamId === reviewId)
       if (!review) {
-        throw new Error(`Nie znaleziono planu zadań Peer Review "${reviewId}".`)
+        throw new Error(`No peer review task plan "${reviewId}" found.`)
       }
 
       if (cleanReviewer.toLowerCase() === review.authorAgentId.toLowerCase()) {
         throw new Error(
-          `SELF_SIGNOFF_FORBIDDEN: Agent "${cleanReviewer}" nie może zatwierdzić własnego planu zadań — wymagany jest podpis innego agenta z zespołu (Peer Review).`,
+          `SELF_SIGNOFF_FORBIDDEN: agent "${cleanReviewer}" cannot approve its own task plan; a sign-off from another team agent (peer review) is required.`,
         )
       }
 
       const now = new Date().toISOString()
       const ws = project.workstreams.find((w) => w.id === review.workstreamId)
-      const reviewerWs = project.workstreams.find(
-        (w) => w.agentId.toLowerCase() === cleanReviewer.toLowerCase(),
-      )
+      const reviewerWs = project.workstreams.find((w) => w.agentId.toLowerCase() === cleanReviewer.toLowerCase())
 
       const suggestedPaths = sanitizePathsList(input.suggestedPathAdjustments)
 
@@ -2148,9 +2162,7 @@ export class OrchestratorStore {
       } else if (input.resolveBlockingPathConflicts && ws) {
         // Remove paths that collide with peer ownedPaths from review.targetPaths & ws.ownedPaths and move to readOnlyPaths
         const collidingPaths = new Set(
-          review.detectedConflicts
-            .filter((c) => c.severity === 'blocking')
-            .map((c) => c.targetPathOrResource),
+          review.detectedConflicts.filter((c) => c.severity === 'blocking').map((c) => c.targetPathOrResource),
         )
         if (collidingPaths.size > 0) {
           review.targetPaths = review.targetPaths.filter((p) => !collidingPaths.has(p))
@@ -2247,7 +2259,7 @@ export class OrchestratorStore {
       if (ws) {
         ws.progressNote =
           review.status === 'approved'
-            ? `Plan zadań zatwierdzony w Peer Review (SHA-256: ${review.approvalReceiptSha256?.slice(0, 12)}…) — gotowy do wykonania w Dojo.`
+            ? `Task plan approved in peer review (SHA-256: ${review.approvalReceiptSha256?.slice(0, 12)}...): ready to run in Dojo.`
             : `Peer Review (${cleanReviewer} → ${input.decision}): ${cleanComments}`
         ws.updatedAt = now
       }
@@ -2261,9 +2273,7 @@ export class OrchestratorStore {
         content: `[PEER REVIEW ${input.decision.toUpperCase()}] Plan "${review.planTitle}" — decyzja: ${input.decision} (ocena logiki: ${rating}%). ${cleanComments}`,
         relatedPaths: review.targetPaths,
         resolved: review.status === 'approved',
-        resolvedNote: review.approvalReceiptSha256
-          ? `Approval Receipt SHA-256: ${review.approvalReceiptSha256}`
-          : null,
+        resolvedNote: review.approvalReceiptSha256 ? `Approval Receipt SHA-256: ${review.approvalReceiptSha256}` : null,
       })
 
       project.updatedAt = now
@@ -2282,11 +2292,19 @@ export class OrchestratorStore {
   }> {
     const project = await this.getProject(projectId)
     if (!project) {
-      return { allowed: false, reason: `Nie znaleziono projektu "${projectId}".`, activeReview: null }
+      return {
+        allowed: false,
+        reason: `No project "${projectId}" found.`,
+        activeReview: null,
+      }
     }
     const ws = project.workstreams.find((w) => w.id === workstreamId)
     if (!ws) {
-      return { allowed: false, reason: `Nie znaleziono workstreamu "${workstreamId}".`, activeReview: null }
+      return {
+        allowed: false,
+        reason: `No workstream "${workstreamId}" found.`,
+        activeReview: null,
+      }
     }
 
     const activeReview =
@@ -2298,7 +2316,7 @@ export class OrchestratorStore {
       if (project.requirePeerReviewSignOff) {
         return {
           allowed: false,
-          reason: `PEER_REVIEW_SIGNOFF_REQUIRED: Projekt "${project.name}" wymaga zgłoszenia i zatwierdzenia planu zadań (Peer Review) przez innego agenta przed uruchomieniem workstreamu "${ws.agentId}" w Poligonie Dojo.`,
+          reason: `PEER_REVIEW_SIGNOFF_REQUIRED: project "${project.name}" requires another agent to submit and approve a task plan (peer review) before workstream "${ws.agentId}" runs in the Dojo.`,
           activeReview: null,
         }
       }
@@ -2310,7 +2328,7 @@ export class OrchestratorStore {
       const blockingCount = activeReview.detectedConflicts.filter((c) => c.severity === 'blocking').length
       return {
         allowed: false,
-        reason: `PEER_REVIEW_SIGNOFF_REQUIRED: Plan zadań "${activeReview.planTitle}" dla agenta "${ws.agentId}" ma status "${activeReview.status}" (podpisy zatwierdzające: ${approvedCount}/${activeReview.requiredApprovalsCount}, konflikty blokujące w Dojo: ${blockingCount}). Wymagany jest sign-off od agenta recenzującego (${activeReview.assignedReviewerAgentIds.join(', ')}).`,
+        reason: `PEER_REVIEW_SIGNOFF_REQUIRED: task plan "${activeReview.planTitle}" for agent "${ws.agentId}" has status "${activeReview.status}" (approval sign-offs: ${approvedCount}/${activeReview.requiredApprovalsCount}, blocking Dojo conflicts: ${blockingCount}). A sign-off from the reviewing agent is required (${activeReview.assignedReviewerAgentIds.join(', ')}).`,
         activeReview,
       }
     }

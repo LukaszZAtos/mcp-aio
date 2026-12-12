@@ -4,14 +4,24 @@ import { z } from 'zod'
 import type { GitService } from '../git/service.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 
-export function registerGitTools(server: McpServer, git: GitService, context: { sessionId: string; agent: string }): void {
+export function registerGitTools(
+  server: McpServer,
+  git: GitService,
+  context: { sessionId: string; agent: string },
+): void {
   server.registerTool(
     'git_status',
     {
       title: 'Inspect Git repository status',
-      description: 'Return active Git branch, ahead/behind counts, staged, unstaged, and untracked files in the workspace repository.',
+      description:
+        'Return active Git branch, ahead/behind counts, staged, unstaged, and untracked files in the workspace repository.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -26,17 +36,29 @@ export function registerGitTools(server: McpServer, git: GitService, context: { 
     'git_diff',
     {
       title: 'Inspect Git diff for workspace or file',
-      description: 'Return unified diff for unstaged or staged changes in the workspace repository, optionally scoped to a relative file path.',
+      description:
+        'Return unified diff for unstaged or staged changes in the workspace repository, optionally scoped to a relative file path.',
       inputSchema: z.object({
         path: z.string().max(400).optional().describe('Optional relative path inside workspace'),
         staged: z.boolean().default(false).describe('Inspect staged (--cached) changes instead of unstaged'),
         maxChars: z.number().int().min(500).max(50_000).default(16_000).describe('Maximum diff characters to return'),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
-        return okJson(await git.diff({ path: args.path, staged: args.staged, maxChars: args.maxChars }))
+        return okJson(
+          await git.diff({
+            path: args.path,
+            staged: args.staged,
+            maxChars: args.maxChars,
+          }),
+        )
       } catch (error) {
         return fail(describeError(error))
       }
@@ -51,7 +73,12 @@ export function registerGitTools(server: McpServer, git: GitService, context: { 
       inputSchema: z.object({
         limit: z.number().int().min(1).max(100).default(20).describe('Number of commits to return'),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -66,14 +93,20 @@ export function registerGitTools(server: McpServer, git: GitService, context: { 
     'git_branch',
     {
       title: 'List or manage Git branches',
-      description: 'List local Git branches (action="list") or create, checkout, or delete a branch. Mutating actions require Approval Gate consent.',
+      description:
+        'List local Git branches (action="list") or create, checkout, or delete a branch. Mutating actions require Approval Gate consent.',
       inputSchema: z.object({
         action: z.enum(['list', 'create', 'checkout', 'delete']).default('list').describe('Branch operation'),
         name: z.string().min(1).max(80).optional().describe('Target branch name (required for create/checkout/delete)'),
         from: z.string().min(1).max(80).optional().describe('Optional base branch/ref when creating a new branch'),
         force: z.boolean().default(false).describe('Force delete (-D) when action="delete"'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -81,7 +114,7 @@ export function registerGitTools(server: McpServer, git: GitService, context: { 
           return okJson(await git.listBranches())
         }
         if (!args.name?.trim()) {
-          return fail('Parametr "name" jest wymagany dla operacji create/checkout/delete.')
+          return fail('The "name" parameter is required for the create/checkout/delete operations.')
         }
         return okJson(
           await git.branchMutation({
@@ -101,13 +134,19 @@ export function registerGitTools(server: McpServer, git: GitService, context: { 
     'git_commit',
     {
       title: 'Stage files and create a Git commit',
-      description: 'Stage selected workspace files (or all changes) and create a Git commit. Protected by the Approval Gate.',
+      description:
+        'Stage selected workspace files (or all changes) and create a Git commit. Protected by the Approval Gate.',
       inputSchema: z.object({
         message: z.string().min(1).max(500).describe('Commit message'),
         files: z.array(z.string().min(1).max(400)).max(100).optional().describe('Specific relative paths to stage'),
         stageAll: z.boolean().default(false).describe('Stage all modified and untracked files (git add -A)'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {

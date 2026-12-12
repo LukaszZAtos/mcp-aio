@@ -83,7 +83,10 @@ function constantTimeHexMatch(a: string, b: string): boolean {
 }
 
 function matchCronField(field: string, value: number, min: number, max: number): boolean {
-  const parts = field.split(',').map((p) => p.trim()).filter(Boolean)
+  const parts = field
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
   for (const part of parts) {
     if (part === '*') return true
     if (part.startsWith('*/')) {
@@ -110,11 +113,13 @@ function matchCronField(field: string, value: number, min: number, max: number):
 export function validateCronExpression(expr: string): string {
   const parts = expr.trim().split(/\s+/)
   if (parts.length !== 5) {
-    throw new Error('Wyrażenie cron musi składać się z 5 pól: minuta godzina dzień-miesiąca miesiąc dzień-tygodnia (np. "*/15 * * * *").')
+    throw new Error(
+      'A cron expression must have 5 fields: minute hour day-of-month month day-of-week (for example "*/15 * * * *").',
+    )
   }
   for (const p of parts) {
     if (!/^[\d*,/-]+$/.test(p)) {
-      throw new Error(`Nieprawidłowe pole wyrażenia cron: "${p}".`)
+      throw new Error(`Invalid cron expression field: "${p}".`)
     }
   }
   return parts.join(' ')
@@ -132,7 +137,10 @@ export function matchesCronExpression(expr: string, date: Date): boolean {
   )
 }
 
-export function computeNextRunIso(job: { intervalMinutes: number; cronExpr: string | null; enabled: boolean }, fromMs = Date.now()): string | null {
+export function computeNextRunIso(
+  job: { intervalMinutes: number; cronExpr: string | null; enabled: boolean },
+  fromMs = Date.now(),
+): string | null {
   if (!job.enabled) return null
   if (job.cronExpr) {
     // Search forward up to 14 days minute by minute
@@ -225,19 +233,19 @@ export class AutomationStore {
     author: string
   }): Promise<CronJobRecord> {
     const name = input.name.trim()
-    if (!name || name.length > 100) throw new Error('Nazwa zadania cron musi mieć od 1 do 100 znaków.')
+    if (!name || name.length > 100) throw new Error('The cron task name must be 1 to 100 characters.')
     const cronExpr = input.cronExpr?.trim() ? validateCronExpression(input.cronExpr) : null
     const intervalMinutes = Math.max(1, Math.min(input.intervalMinutes ?? 60, 10_080))
     if (input.actionType === 'agent_run' && !input.prompt?.trim()) {
-      throw new Error('Dla zadania typu agent_run wymagany jest prompt.')
+      throw new Error('An agent_run task requires a prompt.')
     }
     if (input.actionType === 'mcp_tool' && !input.toolName?.trim()) {
-      throw new Error('Dla zadania typu mcp_tool wymagana jest nazwa narzędzia MCP.')
+      throw new Error('An mcp_tool task requires an MCP tool name.')
     }
 
     return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
-      if (data.cronJobs.length >= 50) throw new Error('Osiągnięto limit 50 zadań cyklicznych.')
+      if (data.cronJobs.length >= 50) throw new Error('The limit of 50 recurring tasks is reached.')
       const now = new Date().toISOString()
       const enabled = input.enabled ?? true
       const record: CronJobRecord = {
@@ -270,7 +278,7 @@ export class AutomationStore {
     return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
       const job = data.cronJobs.find((j) => j.id === id)
-      if (!job) throw new Error(`Nie znaleziono zadania cron "${id}".`)
+      if (!job) throw new Error(`No cron task "${id}" found.`)
       job.enabled = enabled
       job.nextRunAt = computeNextRunIso(job)
       job.updatedAt = new Date().toISOString()
@@ -284,7 +292,7 @@ export class AutomationStore {
       const data = await this.load()
       const before = data.cronJobs.length
       data.cronJobs = data.cronJobs.filter((j) => j.id !== id)
-      if (data.cronJobs.length === before) throw new Error(`Nie znaleziono zadania cron "${id}".`)
+      if (data.cronJobs.length === before) throw new Error(`No cron task "${id}" found.`)
       await this.save(data)
       return { deleted: true, id }
     })
@@ -312,7 +320,12 @@ export class AutomationStore {
 
   async recordCronFinished(
     id: string,
-    outcome: { status: 'ok' | 'error'; summary: string; runId?: string | null; durationMs: number },
+    outcome: {
+      status: 'ok' | 'error'
+      summary: string
+      runId?: string | null
+      durationMs: number
+    },
   ): Promise<AutomationExecutionRecord | null> {
     return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
@@ -367,15 +380,15 @@ export class AutomationStore {
   }): Promise<{ webhook: WebhookRecord; secret: string }> {
     const name = input.name.trim()
     const slug = input.slug.trim().toLowerCase()
-    if (!name || name.length > 100) throw new Error('Nazwa webhooka musi mieć od 1 do 100 znaków.')
+    if (!name || name.length > 100) throw new Error('The webhook name must be 1 to 100 characters.')
     if (!SLUG_RE.test(slug)) {
-      throw new Error('Slug webhooka musi mieć 2–49 znaków (małe litery, cyfry, myślniki, podkreślenia).')
+      throw new Error('The webhook slug must be 2-49 characters (lowercase letters, digits, dashes, underscores).')
     }
     if (input.actionType === 'agent_run' && !input.promptTemplate?.trim()) {
-      throw new Error('Dla webhooka typu agent_run wymagany jest szablon promptu.')
+      throw new Error('An agent_run webhook requires a prompt template.')
     }
     if (input.actionType === 'mcp_tool' && !input.toolName?.trim()) {
-      throw new Error('Dla webhooka typu mcp_tool wymagana jest nazwa narzędzia MCP.')
+      throw new Error('An mcp_tool webhook requires an MCP tool name.')
     }
 
     const secret = `whsec_${randomBytes(24).toString('hex')}`
@@ -384,9 +397,9 @@ export class AutomationStore {
     return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
       if (data.webhooks.some((w) => w.slug === slug)) {
-        throw new Error(`Webhook o slugu "${slug}" już istnieje.`)
+        throw new Error(`A webhook with slug "${slug}" already exists.`)
       }
-      if (data.webhooks.length >= 50) throw new Error('Osiągnięto limit 50 webhooków.')
+      if (data.webhooks.length >= 50) throw new Error('The limit of 50 webhooks is reached.')
       const now = new Date().toISOString()
       const record: WebhookRecord = {
         id: `wh_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`,
@@ -418,7 +431,7 @@ export class AutomationStore {
     return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
       const found = data.webhooks.find((w) => w.id === idOrSlug || w.slug === idOrSlug)
-      if (!found) throw new Error(`Nie znaleziono webhooka "${idOrSlug}".`)
+      if (!found) throw new Error(`No webhook "${idOrSlug}" found.`)
       data.webhooks = data.webhooks.filter((w) => w.id !== found.id)
       await this.save(data)
       return { deleted: true, id: found.id }
@@ -446,7 +459,12 @@ export class AutomationStore {
 
   async recordWebhookExecution(
     webhookId: string,
-    outcome: { status: 'ok' | 'error'; summary: string; runId?: string | null; durationMs: number },
+    outcome: {
+      status: 'ok' | 'error'
+      summary: string
+      runId?: string | null
+      durationMs: number
+    },
   ): Promise<AutomationExecutionRecord | null> {
     return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()

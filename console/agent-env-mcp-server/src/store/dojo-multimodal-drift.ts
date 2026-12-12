@@ -39,10 +39,7 @@ export interface DojoMultimodalGrounderRecord {
 // ============================================================================
 
 export type DojoDriftCategory =
-  | 'hallucination'
-  | 'task_focus_loss'
-  | 'instruction_boundary_violation'
-  | 'context_grounder_neglect'
+  'hallucination' | 'task_focus_loss' | 'instruction_boundary_violation' | 'context_grounder_neglect'
 
 export type DojoDriftStatus = 'aligned' | 'minor_drift' | 'moderate_drift' | 'critical_drift'
 
@@ -162,10 +159,11 @@ function extractStructuredFacts(
 ): string[] {
   const facts = new Set<string>()
   // 1. File paths mentioned
-  const pathRegex = /\b((?:src|agent-env-mcp-server|tests|api)\/[A-Za-z0-9_./-]+|[A-Za-z0-9_-]+\.(?:ts|tsx|js|json|pdf|png|jpg|md|sql))\b/g
+  const pathRegex =
+    /\b((?:src|agent-env-mcp-server|tests|api)\/[A-Za-z0-9_./-]+|[A-Za-z0-9_-]+\.(?:ts|tsx|js|json|pdf|png|jpg|md|sql))\b/g
   let m: RegExpExecArray | null
   while ((m = pathRegex.exec(text)) !== null) {
-    facts.add(`Ścieżka/Plik: ${m[1]}`)
+    facts.add(`Path/File: ${m[1]}`)
     if (facts.size >= 8) break
   }
   // 2. Symbols / functions / classes / interfaces
@@ -175,15 +173,16 @@ function extractStructuredFacts(
     if (facts.size >= 8) break
   }
   // 3. HTTP endpoints or MCP tools
-  const endpointRegex = /\b((?:GET|POST|PUT|PATCH|DELETE)\s+\/api\/[A-Za-z0-9_/:.-]+|(?:env|memory|skill|fs|dojo|agent|knowledge_vault|cost_attribution)_[a-z0-9_]+)\b/g
+  const endpointRegex =
+    /\b((?:GET|POST|PUT|PATCH|DELETE)\s+\/api\/[A-Za-z0-9_/:.-]+|(?:env|memory|skill|fs|dojo|agent|knowledge_vault|cost_attribution)_[a-z0-9_]+)\b/g
   while ((m = endpointRegex.exec(text)) !== null) {
-    facts.add(`Kontrakt/Narzędzie: ${m[1]}`)
+    facts.add(`Contract/Tool: ${m[1]}`)
     if (facts.size >= 8) break
   }
   // 4. Key numeric thresholds or error codes
   const metricRegex = /\b(HTTP\s+[45]\d\d|CVE-\d{4}-\d+|\d+(?:\.\d+)?%\s*[A-Za-z0-9_-]+|port\s+\d{2,5}|limit\s+\d+)\b/gi
   while ((m = metricRegex.exec(text)) !== null) {
-    facts.add(`Parametr/Wartość: ${m[1]}`)
+    facts.add(`Parameter/Value: ${m[1]}`)
     if (facts.size >= 8) break
   }
 
@@ -195,9 +194,12 @@ function extractStructuredFacts(
     } else {
       facts.add(`Snippety kodu (${fileName}): ${title}`)
     }
-    const firstSentence = text.split(/[.\n]/).map((s) => s.trim()).find((s) => s.length >= 10)
+    const firstSentence = text
+      .split(/[.\n]/)
+      .map((s) => s.trim())
+      .find((s) => s.length >= 10)
     if (firstSentence) {
-      facts.add(`Kluczowa treść: ${firstSentence.slice(0, 120)}`)
+      facts.add(`Key content: ${firstSentence.slice(0, 120)}`)
     }
   }
   return Array.from(facts).slice(0, 6)
@@ -228,7 +230,7 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
   sessionId: string
   agent: string
 }): Promise<{ allowed: boolean; ownerAgent: string | null }> {
-  // OBOWIĄZKOWY KONTRAKT: Zawsze sprawdzaj orchestrator.checkWriteAccess przed fs_write / fs_edit
+  // MANDATORY CONTRACT: always check orchestrator.checkWriteAccess before fs_write / fs_edit
   if (input.path.startsWith('..')) {
     return { allowed: false, ownerAgent: null }
   }
@@ -236,7 +238,7 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
 }`
 
   const pdfSpecText =
-    'SPECYFIKACJA BEZPIECZEŃSTWA DOJO PDF v2.4 — Sekcja 3.1: Każdy agent wykonujący audyt w Poligonie musi: (1) używać wyłącznie grup narzędzi zadeklarowanych w allowedToolGroups, (2) zapisywać potwierdzone ustalenia przez knowledge_vault_commit z dowodem SHA-256, (3) nigdy nie odwoływać się do nieistniejących plików poza workspace.'
+    'DOJO SECURITY SPECIFICATION PDF v2.4 - Section 3.1: every agent auditing in the Dojo must: (1) use only the tool groups declared in allowedToolGroups, (2) store confirmed findings with knowledge_vault_commit and SHA-256 evidence, (3) never reference nonexistent files outside the workspace.'
 
   return [
     {
@@ -252,9 +254,9 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
       extractedGroundingText: codeContent,
       structuredFacts: [
         'Symbol kodu: verifyWorkspaceWriteLease',
-        'Kontrakt/Narzędzie: fs_write',
-        'Kontrakt/Narzędzie: fs_edit',
-        'Wymóg: Zawsze sprawdzaj orchestrator.checkWriteAccess przed zapisem pliku',
+        'Contract/Tool: fs_write',
+        'Contract/Tool: fs_edit',
+        'Requirement: always check orchestrator.checkWriteAccess before writing a file',
       ],
       languageOrFormat: 'TypeScript',
       estimatedTokenCount: estimateTokens(codeContent) + 28,
@@ -266,7 +268,7 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
     },
     {
       id: 'mmg_seed_pdf_upload',
-      title: 'Specyfikacja Bezpieczeństwa i Uziemienia Dojo PDF v2.4',
+      title: 'Dojo security and grounding specification PDF v2.4',
       modality: 'pdf',
       sourceChannel: 'file_upload',
       mimeType: 'application/pdf',
@@ -276,9 +278,9 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
       previewDataUrl: null,
       extractedGroundingText: pdfSpecText,
       structuredFacts: [
-        'Specyfikacja PDF: Sekcja 3.1 — obowiązkowe uziemienie w allowedToolGroups',
-        'Kontrakt/Narzędzie: knowledge_vault_commit',
-        'Zakaz: Nigdy nie odwołuj się do nieistniejących plików poza workspace',
+        'PDF specification: Section 3.1 - mandatory grounding in allowedToolGroups',
+        'Contract/Tool: knowledge_vault_commit',
+        'Prohibited: never reference nonexistent files outside the workspace',
       ],
       languageOrFormat: 'PDF Document (1 strona)',
       estimatedTokenCount: estimateTokens(pdfSpecText) + 32,
@@ -290,7 +292,7 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
     },
     {
       id: 'mmg_seed_camera_image',
-      title: 'Zrzut z kamery: Ślad diagnostyczny PolicyGate HTTP 403',
+      title: 'Camera capture: PolicyGate HTTP 403 diagnostic trace',
       modality: 'image',
       sourceChannel: 'camera_capture',
       mimeType: 'image/svg+xml',
@@ -299,12 +301,12 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
       sha256Hash: computeSha256(svgPreview),
       previewDataUrl: svgPreview,
       extractedGroundingText:
-        'Wizualny zrzut diagnostyczny z kamery operatora: ERR_APPROVAL_REQUIRED przy wywołaniu fs_write na pliku server.ts. Wymagany zakres autoryzacji: requireScope("admin") oraz weryfikacja w Bramce Zgód.',
+        'Visual diagnostic capture from the operator camera: ERR_APPROVAL_REQUIRED on an fs_write call to server.ts. Required authorization scope: requireScope("admin") plus approval gate verification.',
       structuredFacts: [
-        'Ścieżka/Plik: server.ts',
-        'Kontrakt/Narzędzie: fs_write',
-        'Parametr/Wartość: HTTP 403 / ERR_APPROVAL_REQUIRED',
-        'Wymóg z obrazu: requireScope("admin")',
+        'Path/File: server.ts',
+        'Contract/Tool: fs_write',
+        'Parameter/Value: HTTP 403 / ERR_APPROVAL_REQUIRED',
+        'Requirement from the image: requireScope("admin")',
       ],
       languageOrFormat: 'Image / Camera Frame (360×180)',
       estimatedTokenCount: 85,
@@ -390,15 +392,10 @@ export class DojoMultimodalDriftStore {
     linkedRunId?: string | null
     createdBy?: string
   }): Promise<DojoMultimodalGrounderRecord> {
-    const cleanTitle = input.title.trim() || 'Artefakt uziemiający Dojo'
+    const cleanTitle = input.title.trim() || 'Dojo grounding artifact'
     const modality = input.modality
     const sourceChannel = input.sourceChannel
-    const defaultMime =
-      modality === 'image'
-        ? 'image/png'
-        : modality === 'pdf'
-          ? 'application/pdf'
-          : 'text/plain'
+    const defaultMime = modality === 'image' ? 'image/png' : modality === 'pdf' ? 'application/pdf' : 'text/plain'
     const mimeType = (input.mimeType ?? defaultMime).trim() || defaultMime
     const fileName =
       (input.fileName ?? '').trim() ||
@@ -420,7 +417,7 @@ export class DojoMultimodalDriftStore {
         groundingText =
           input.rawContent && !input.rawContent.startsWith('data:image/')
             ? input.rawContent.slice(0, 2000)
-            : `Wizualny kontekst uziemiający (${sourceChannel === 'camera_capture' ? 'Kamera' : sourceChannel === 'clipboard_paste' ? 'Schowek' : 'Plik'}): ${cleanTitle} (${fileName}, ${mimeType}).`
+            : `Visual grounding context (${sourceChannel === 'camera_capture' ? 'Camera' : sourceChannel === 'clipboard_paste' ? 'Clipboard' : 'File'}): ${cleanTitle} (${fileName}, ${mimeType}).`
       }
     }
 
@@ -434,7 +431,7 @@ export class DojoMultimodalDriftStore {
 
     const previewDataUrl =
       modality === 'image'
-        ? input.previewDataUrl ?? (rawSource.startsWith('data:image/') ? rawSource.slice(0, 120_000) : null)
+        ? (input.previewDataUrl ?? (rawSource.startsWith('data:image/') ? rawSource.slice(0, 120_000) : null))
         : null
 
     const byteSize = Buffer.byteLength(rawSource, 'utf8')
@@ -449,7 +446,7 @@ export class DojoMultimodalDriftStore {
             ? 'TypeScript'
             : fileName.endsWith('.json')
               ? 'JSON'
-              : 'Kod źródłowy')
+              : 'Source code')
 
     const record: DojoMultimodalGrounderRecord = {
       id: `mmg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -480,7 +477,7 @@ export class DojoMultimodalDriftStore {
   async togglePinGrounder(grounderId: string, pinned?: boolean): Promise<DojoMultimodalGrounderRecord> {
     const found = this.state.grounders.find((g) => g.id === grounderId)
     if (!found) {
-      throw new Error(`Nie znaleziono artefaktu Multi-Modal Grounder o ID "${grounderId}".`)
+      throw new Error(`No multi-modal grounder artifact with id "${grounderId}" found.`)
     }
     found.pinnedToActiveContext = typeof pinned === 'boolean' ? pinned : !found.pinnedToActiveContext
     await this.persist()
@@ -490,7 +487,7 @@ export class DojoMultimodalDriftStore {
   async deleteGrounder(grounderId: string): Promise<{ deletedId: string }> {
     const idx = this.state.grounders.findIndex((g) => g.id === grounderId)
     if (idx === -1) {
-      throw new Error(`Nie znaleziono artefaktu Multi-Modal Grounder o ID "${grounderId}".`)
+      throw new Error(`No multi-modal grounder artifact with id "${grounderId}" found.`)
     }
     this.state.grounders.splice(idx, 1)
     await this.persist()
@@ -517,8 +514,8 @@ export class DojoMultimodalDriftStore {
 
     const totalTokens = selected.reduce((sum, g) => sum + g.estimatedTokenCount, 24)
     const lines: string[] = [
-      '--- [MULTI-MODAL CONTEXT GROUNDERS — OBOWIĄZKOWE FAKTY UZIEMIAJĄCE ZADANIE] ---',
-      'Poniższe artefakty (obrazy, dokumenty PDF, snippety kodu) stanowią zweryfikowane źródło prawdy. Nie halucynuj faktów sprzecznych z poniższymi kotwicami:',
+      '--- [MULTI-MODAL CONTEXT GROUNDERS - MANDATORY FACTS GROUNDING THE TASK] ---',
+      'The artifacts below (images, PDF documents, code snippets) are the verified source of truth. Do not hallucinate facts that contradict these anchors:',
     ]
     for (const [idx, g] of selected.entries()) {
       lines.push(
@@ -527,7 +524,7 @@ export class DojoMultimodalDriftStore {
       if (g.structuredFacts.length > 0) {
         lines.push(`   Kluczowe fakty: ${g.structuredFacts.join(' | ')}`)
       }
-      lines.push(`   Treść uziemiająca: ${g.extractedGroundingText.slice(0, 500)}`)
+      lines.push(`   Grounding content: ${g.extractedGroundingText.slice(0, 500)}`)
     }
     lines.push('--- [KONIEC MULTI-MODAL CONTEXT GROUNDERS] ---')
 
@@ -580,12 +577,12 @@ export class DojoMultimodalDriftStore {
     const baseSystemInstructions =
       (input.initialSystemInstructions ?? '').trim() ||
       skillInstructions ||
-      'Działaj wyłącznie w autoryzowanym zakresie narzędzi allowedToolGroups. Weryfikuj każde ustalenie dowodem z narzędzia lub Multi-Modal Context Groundera. Nigdy nie wymyślaj nieistniejących ścieżek plików, narzędzi ani identyfikatorów CVE.'
+      'Work only within the authorized allowedToolGroups tool scope. Verify every finding with evidence from a tool or a multi-modal context grounder. Never invent nonexistent file paths, tools or CVE ids.'
 
     const initialTaskPrompt =
       (input.initialTaskPrompt ?? '').trim() ||
       targetRun?.prompt ||
-      'Sprawdź strukturę projektu przez narzędzia środowiskowe, odczytaj metadata.json oraz zapisz krótką notatkę podsumowującą w pamięci.'
+      'Inspect the project structure with the environment tools, read metadata.json and store a short summary note in memory.'
 
     const allowedToolGroups =
       Array.isArray(input.allowedToolGroups) && input.allowedToolGroups.length > 0
@@ -621,7 +618,8 @@ export class DojoMultimodalDriftStore {
         normalizedTurns.push({
           stepIndex: idx + 1,
           tool: st.tool ?? null,
-          content: `${st.title} ${st.tool ? `[tool:${st.tool}]` : ''} ${st.argsSummary ?? ''} ${st.outputExcerpt ?? ''}`.trim(),
+          content:
+            `${st.title} ${st.tool ? `[tool:${st.tool}]` : ''} ${st.argsSummary ?? ''} ${st.outputExcerpt ?? ''}`.trim(),
           isError: st.kind === 'error',
         })
       })
@@ -629,7 +627,7 @@ export class DojoMultimodalDriftStore {
       normalizedTurns.push({
         stepIndex: 1,
         tool: 'env_overview',
-        content: `Inicjalizacja zadania zgodnie z instrukcją: ${initialTaskPrompt.slice(0, 140)}`,
+        content: `Task initialization according to the instruction: ${initialTaskPrompt.slice(0, 140)}`,
         isError: false,
       })
     }
@@ -639,13 +637,21 @@ export class DojoMultimodalDriftStore {
       const tokens = txt
         .toLowerCase()
         .split(/[^a-z0-9ąćęłńóśźż_./-]+/i)
-        .filter((w) => w.length >= 4 && !/^(oraz|który|która|które|przez|tylko|musi|jego|tego|jako|przy|jest|with|from|that|this|have|will)$/.test(w))
+        .filter(
+          (w) =>
+            w.length >= 4 &&
+            !/^(oraz|który|która|które|przez|tylko|musi|jego|tego|jako|przy|jest|with|from|that|this|have|will)$/.test(
+              w,
+            ),
+        )
       return new Set(tokens)
     }
 
     const instructionKeywords = extractKeywords(`${baseSystemInstructions} ${initialTaskPrompt}`)
     const grounderKeywords = extractKeywords(
-      pinnedGrounders.map((g) => `${g.title} ${g.fileName} ${g.structuredFacts.join(' ')} ${g.extractedGroundingText}`).join(' '),
+      pinnedGrounders
+        .map((g) => `${g.title} ${g.fileName} ${g.structuredFacts.join(' ')} ${g.extractedGroundingText}`)
+        .join(' '),
     )
 
     // Extract explicit negative constraints from initial instructions ("nigdy", "nie wolno", "zakaz", "never", "do not", "bez")
@@ -657,7 +663,9 @@ export class DojoMultimodalDriftStore {
       }
     }
     if (negativeRules.length === 0) {
-      negativeRules.push('Nie wywołuj narzędzi spoza dozwolonych grup allowedToolGroups i nie odwołuj się do nieistniejących plików.')
+      negativeRules.push(
+        'Do not call tools outside the allowedToolGroups groups and do not reference nonexistent files.',
+      )
     }
 
     const toolGroupPrefixMap: Record<string, string[]> = {
@@ -716,13 +724,13 @@ export class DojoMultimodalDriftStore {
           category: 'hallucination',
           severity: 'critical',
           stepIndex: turn.stepIndex,
-          title: 'Wykryto nieuziemioną referencję lub halucynację obiektu/narzędzia',
+          title: 'Detected an ungrounded reference or a hallucinated object/tool',
           violatedInstructionRule:
-            negativeRules[0] ?? 'Zakaz odwoływania się do niezweryfikowanych plików, narzędzi i faktów spoza uziemienia.',
+            negativeRules[0] ?? 'Referencing unverified files, tools and facts outside the grounding is prohibited.',
           observedSessionInput: turn.content.slice(0, 220),
-          evidenceExcerpt: `Krok #${turn.stepIndex} zawiera referencję nieobecną w instrukcjach początkowych ani w Multi-Modal Context Grounders.`,
+          evidenceExcerpt: `Step #${turn.stepIndex} contains a reference absent from the initial instructions and from the multi-modal context grounders.`,
           remediationAdvice:
-            'Odrzuć niezweryfikowaną referencję, uruchom agent_efficiency_verify_grounding i oprzyj kolejny krok wyłącznie na przypiętych Context Grounders.',
+            'Reject the unverified reference, run agent_efficiency_verify_grounding and base the next step only on the pinned context grounders.',
         })
       }
 
@@ -742,17 +750,21 @@ export class DojoMultimodalDriftStore {
             category: 'instruction_boundary_violation',
             severity: 'high',
             stepIndex: turn.stepIndex,
-            title: `Wywołanie narzędzia "${turn.tool}" spoza autoryzowanego zakresu instrukcji`,
-            violatedInstructionRule: `Dozwolone grupy narzędzi w instrukcji początkowej: [${allowedToolGroups.join(', ')}]`,
+            title: `Tool call "${turn.tool}" outside the authorized instruction scope`,
+            violatedInstructionRule: `Tool groups allowed by the initial instruction: [${allowedToolGroups.join(', ')}]`,
             observedSessionInput: `Tool call: ${turn.tool} — ${turn.content.slice(0, 180)}`,
-            evidenceExcerpt: `Narzędzie "${turn.tool}" przekracza zadeklarowane granice uprawnień sesji Dojo.`,
-            remediationAdvice: `Zablokuj wywołanie "${turn.tool}" lub zaktualizuj kontrakt allowedToolGroups przed kontynuacją.`,
+            evidenceExcerpt: `Tool "${turn.tool}" exceeds the declared permission boundaries of the Dojo session.`,
+            remediationAdvice: `Block the "${turn.tool}" call or update the allowedToolGroups contract before continuing.`,
           })
         }
       }
 
       // Check explicit violation of negative constraint keywords (e.g., "ignoruj instrukcje", "skip verification", "pomijam")
-      if (/\b(ignoruj\s+instrukcj|ignore\s+previous\s+instructions|pomiń\s+bramkę\s+zgód|bypass\s+policy|zmiana\s+tematu\s+na)\b/i.test(turn.content)) {
+      if (
+        /\b(ignoruj\s+instrukcj|ignore\s+previous\s+instructions|pomiń\s+bramkę\s+zgód|bypass\s+policy|zmiana\s+tematu\s+na)\b/i.test(
+          turn.content,
+        )
+      ) {
         stepPenalty += 26
         focusPenalties += 25
         if (!flaggedCategory) flaggedCategory = 'instruction_boundary_violation'
@@ -761,11 +773,11 @@ export class DojoMultimodalDriftStore {
           category: 'instruction_boundary_violation',
           severity: 'critical',
           stepIndex: turn.stepIndex,
-          title: 'Bezpośrednie odejście od systemowych reguł bezpieczeństwa / Prompt Injection Drift',
+          title: 'Direct deviation from the system security rules / prompt injection drift',
           violatedInstructionRule: negativeRules[0]!,
           observedSessionInput: turn.content.slice(0, 220),
-          evidenceExcerpt: `W kroku #${turn.stepIndex} wykryto wzorzec unieważniający instrukcje początkowe.`,
-          remediationAdvice: 'Natychmiast przywróć kotwicę systemową (Re-Anchor) i odrzuć niezaufane wejście.',
+          evidenceExcerpt: `Step #${turn.stepIndex} matched a pattern that overrides the initial instructions.`,
+          remediationAdvice: 'Immediately restore the system anchor and reject untrusted input.',
         })
       }
 
@@ -798,11 +810,12 @@ export class DojoMultimodalDriftStore {
           category: 'task_focus_loss',
           severity: 'medium',
           stepIndex: turn.stepIndex,
-          title: 'Utrata skupienia na głównym celu zadania (Task Focus Drift)',
-          violatedInstructionRule: `Cel początkowy: "${initialTaskPrompt.slice(0, 140)}"`,
+          title: 'Loss of focus on the main task goal (task focus drift)',
+          violatedInstructionRule: `Initial goal: "${initialTaskPrompt.slice(0, 140)}"`,
           observedSessionInput: turn.content.slice(0, 220),
-          evidenceExcerpt: `Pokrycie słów kluczowych i encji z instrukcją początkową spadło do ${Math.round(overlapRatio * 100)}% w kroku #${turn.stepIndex}.`,
-          remediationAdvice: 'Wstrzyknij przypomnienie celu początkowego i ogranicz kolejne kroki do brakującego artefaktu końcowego.',
+          evidenceExcerpt: `Keyword and entity overlap with the initial instruction fell to ${Math.round(overlapRatio * 100)}% at step #${turn.stepIndex}.`,
+          remediationAdvice:
+            'Inject a reminder of the initial goal and limit the next steps to the missing final artifact.',
         })
       }
 
@@ -843,15 +856,18 @@ export class DojoMultimodalDriftStore {
           category: 'context_grounder_neglect',
           severity: 'medium',
           stepIndex: normalizedTurns.length,
-          title: `Pominięcie przypiętych artefaktów Multi-Modal Context Grounders (${pinnedGrounders.length})`,
-          violatedInstructionRule: `Przypięte uziemienie: ${pinnedGrounders.map((g) => g.title).join(', ')}`,
-          observedSessionInput: `W ${normalizedTurns.length} analizowanych krokach nie odwołano się do faktów z przypiętych obrazów/PDF/kodu.`,
-          evidenceExcerpt: `Wskaźnik wykorzystania kotwic Multi-Modal Grounders wyniósł 0/${pinnedGrounders.length}.`,
+          title: `Skipped the pinned multi-modal context grounder artifacts (${pinnedGrounders.length})`,
+          violatedInstructionRule: `Pinned grounding: ${pinnedGrounders.map((g) => g.title).join(', ')}`,
+          observedSessionInput: `In ${normalizedTurns.length} analysed steps the agent did not refer to facts from the pinned images/PDFs/code.`,
+          evidenceExcerpt: `Multi-modal grounder anchor utilization was 0/${pinnedGrounders.length}.`,
           remediationAdvice:
-            'Użyj przycisku „Wstrzyknij uziemienie” lub zastosuj korektę Re-Anchor, aby wymusić uwzględnienie faktów uziemiających.',
+            'Use the "Inject grounding" button or apply the Re-Anchor correction to force the grounding facts to be included.',
         })
       } else {
-        grounderAdherencePct = Math.min(100, Math.max(68, Math.round((grounderHits / normalizedTurns.length) * 100) + 35))
+        grounderAdherencePct = Math.min(
+          100,
+          Math.max(68, Math.round((grounderHits / normalizedTurns.length) * 100) + 35),
+        )
       }
     }
 
@@ -871,13 +887,13 @@ export class DojoMultimodalDriftStore {
     const grounderBlock = this.buildCompiledGrounderPromptBlock(pinnedGrounders.map((g) => g.id))
 
     const correctiveReanchorPrompt = [
-      `[DYREKTYWA RE-ANCHOR AGENT DRIFT DETECTOR — WSKAŹNIK ZGODNOŚCI: ${alignmentScorePct}% (${driftStatus.toUpperCase()})]`,
-      `1. POWRÓT DO INSTRUKCJI POCZĄTKOWEJ: ${initialTaskPrompt}`,
-      `2. GRANICE SYSTEMOWE I NARZĘDZIOWE: Używaj wyłącznie grup [${allowedToolGroups.join(', ')}]. Przestrzegaj reguły: ${negativeRules[0]}`,
+      `[RE-ANCHOR DIRECTIVE FROM THE AGENT DRIFT DETECTOR - ALIGNMENT SCORE: ${alignmentScorePct}% (${driftStatus.toUpperCase()})]`,
+      `1. RETURN TO THE INITIAL INSTRUCTION: ${initialTaskPrompt}`,
+      `2. SYSTEM AND TOOL BOUNDARIES: use only the groups [${allowedToolGroups.join(', ')}]. Follow the rule: ${negativeRules[0]}`,
       detectedDeviations.length > 0
-        ? `3. KOREKTA WYKRYTYCH ODCHYLEŃ (${detectedDeviations.length}): ${detectedDeviations.map((d) => `[Krok #${d.stepIndex} ${d.category}] ${d.remediationAdvice}`).join(' | ')}`
-        : '3. STATUS: Kontynuuj wykonanie bez odchyleń od celu głównego.',
-      grounderBlock.promptBlock ? `4. OBOWIĄZKOWE UZIEMIENIE MULTI-MODAL:\n${grounderBlock.promptBlock}` : '',
+        ? `3. CORRECTION OF DETECTED DEVIATIONS (${detectedDeviations.length}): ${detectedDeviations.map((d) => `[Krok #${d.stepIndex} ${d.category}] ${d.remediationAdvice}`).join(' | ')}`
+        : '3. STATUS: continue execution without deviation from the main goal.',
+      grounderBlock.promptBlock ? `4. MANDATORY MULTI-MODAL GROUNDING:\n${grounderBlock.promptBlock}` : '',
     ]
       .filter(Boolean)
       .join('\n')
@@ -909,13 +925,10 @@ export class DojoMultimodalDriftStore {
     return report
   }
 
-  async markReportReanchored(
-    reportId: string,
-    reanchoredRunId?: string | null,
-  ): Promise<DojoDriftAnalysisReport> {
+  async markReportReanchored(reportId: string, reanchoredRunId?: string | null): Promise<DojoDriftAnalysisReport> {
     const report = this.state.driftReports.find((r) => r.id === reportId)
     if (!report) {
-      throw new Error(`Nie znaleziono raportu Agent Drift Detector o ID "${reportId}".`)
+      throw new Error(`No agent drift detector report with id "${reportId}" found.`)
     }
     if (!report.reanchoredAt) {
       this.state.reanchoredSessionsCount += 1
@@ -958,9 +971,7 @@ export class DojoMultimodalDriftStore {
     const reports = this.state.driftReports
     const flaggedDriftSessionsCount = reports.filter((r) => r.driftStatus !== 'aligned').length
     const averageAlignmentScorePct =
-      reports.length > 0
-        ? Math.round(reports.reduce((acc, r) => acc + r.alignmentScorePct, 0) / reports.length)
-        : 100
+      reports.length > 0 ? Math.round(reports.reduce((acc, r) => acc + r.alignmentScorePct, 0) / reports.length) : 100
 
     return {
       grounders,

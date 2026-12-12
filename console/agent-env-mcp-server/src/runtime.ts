@@ -183,7 +183,12 @@ export interface UnifiedStores {
     skillSlug?: string | null
     maxSteps?: number
     waitForCompletion?: boolean
-  }) => Promise<{ runId: string; summary: string; finalOutput?: string; status: string }>
+  }) => Promise<{
+    runId: string
+    summary: string
+    finalOutput?: string
+    status: string
+  }>
 }
 
 export async function prepareAgentHome(cfg: Config = config): Promise<void> {
@@ -233,8 +238,12 @@ export async function createUnifiedStores(
   const pages = new CloudflarePagesService(cfg, secrets, pagesStore)
   const git = new GitService(cfg)
   const sqlite = new SqliteStore(cfg.databasesDir)
-  const bridge = new McpBridgeService(cfg, secrets, { allowLoopback: options?.allowLocalBridge })
-  const inference = new InferenceProviderStore(cfg, secrets, { allowLoopback: options?.allowLocalInference })
+  const bridge = new McpBridgeService(cfg, secrets, {
+    allowLoopback: options?.allowLocalBridge,
+  })
+  const inference = new InferenceProviderStore(cfg, secrets, {
+    allowLoopback: options?.allowLocalInference,
+  })
   const rag = new RagStore(cfg.ragIndexFile, cfg)
   const workflows = new WorkflowStore(cfg.workflowsFile)
   const prompts = new PromptStore(cfg.promptsFile)
@@ -425,11 +434,7 @@ function annotateSchemaConstraints(node: unknown): void {
   }
 }
 
-function annotatedJsonSchema(
-  schema: z.ZodTypeAny,
-  io: 'input' | 'output',
-  target?: string,
-): Record<string, unknown> {
+function annotatedJsonSchema(schema: z.ZodTypeAny, io: 'input' | 'output', target?: string): Record<string, unknown> {
   try {
     const json = z.toJSONSchema(schema, {
       unrepresentable: 'any',
@@ -447,7 +452,9 @@ function toSafeJsonSchema(schema: unknown): Record<string, unknown> | undefined 
   if (!schema || typeof schema !== 'object') return undefined
   if ('_zod' in schema || '_def' in schema) {
     try {
-      const json = z.toJSONSchema(schema as z.ZodTypeAny, { unrepresentable: 'any' }) as Record<string, unknown>
+      const json = z.toJSONSchema(schema as z.ZodTypeAny, {
+        unrepresentable: 'any',
+      }) as Record<string, unknown>
       annotateSchemaConstraints(json)
       return json
     } catch {
@@ -492,7 +499,9 @@ function lenientSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
       if (prop === 'toJSONSchema') {
         return () => {
           try {
-            const json = z.toJSONSchema(schema, { unrepresentable: 'any' }) as Record<string, unknown>
+            const json = z.toJSONSchema(schema, {
+              unrepresentable: 'any',
+            }) as Record<string, unknown>
             annotateSchemaConstraints(json)
             return json
           } catch {
@@ -512,8 +521,8 @@ function lenientSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
 function invalidArguments(name: string, issues: z.ZodIssue[]): ToolTextResult {
   const shown = issues.slice(0, 5)
   const fields = [...new Set(shown.map((issue) => issue.path.join('.') || 'args'))]
-  const required = [...
-    new Set(
+  const required = [
+    ...new Set(
       shown
         .filter((issue) => issue.code === 'invalid_type' && (issue as { received?: string }).received === 'undefined')
         .map((issue) => issue.path.join('.') || 'args'),
@@ -566,8 +575,14 @@ function installPolicyGuardAndFilter(
     : null
   const allowDispatchNativeBridge = !options.dispatchableGroups || options.dispatchableGroups.includes('mcp_bridge')
 
-  const allowExposedMacroTools = !options.allowedGroups || options.allowedGroups.includes('optimization_journal') || options.allowedGroups.includes('workflows')
-  const allowDispatchMacroTools = !options.dispatchableGroups || options.dispatchableGroups.includes('optimization_journal') || options.dispatchableGroups.includes('workflows')
+  const allowExposedMacroTools =
+    !options.allowedGroups ||
+    options.allowedGroups.includes('optimization_journal') ||
+    options.allowedGroups.includes('workflows')
+  const allowDispatchMacroTools =
+    !options.dispatchableGroups ||
+    options.dispatchableGroups.includes('optimization_journal') ||
+    options.dispatchableGroups.includes('workflows')
 
   const target = server as unknown as PatchableMcpServer
   const original = target.registerTool.bind(server)
@@ -577,7 +592,10 @@ function installPolicyGuardAndFilter(
     const realSchema = config?.inputSchema
     if (realSchema && typeof realSchema === 'object' && 'safeParse' in (realSchema as object)) {
       const schema = realSchema as z.ZodTypeAny
-      toolConfig = { ...(config as object), inputSchema: lenientSchema(schema) }
+      toolConfig = {
+        ...(config as object),
+        inputSchema: lenientSchema(schema),
+      }
       const inner = handler
       handler = async (...callArgs: unknown[]) => {
         const parsed = schema.safeParse(callArgs[0] ?? {})
@@ -616,7 +634,11 @@ function installPolicyGuardAndFilter(
         annotations?: { readOnlyHint?: boolean }
       }
       readOnlyHint = cfg.annotations?.readOnlyHint === true
-      if (cfg.inputSchema && typeof cfg.inputSchema === 'object' && ('_zod' in cfg.inputSchema || '_def' in cfg.inputSchema)) {
+      if (
+        cfg.inputSchema &&
+        typeof cfg.inputSchema === 'object' &&
+        ('_zod' in cfg.inputSchema || '_def' in cfg.inputSchema)
+      ) {
         zodSchema = cfg.inputSchema as z.ZodTypeAny
       }
       const healedDoc = stores.mcpValueBooster.getCachedHealedDocstring(name)
@@ -675,8 +697,8 @@ function installPolicyGuardAndFilter(
         })
         if (!leaseCheck.allowed) {
           return fail(
-            leaseCheck.reason ?? `Ścieżka "${rawArgs.path}" jest objęta wyłączną blokadą zapisu innego agenta.`,
-            'Poproś właściciela o przekazanie ścieżki przez orchestrator_handoff lub pracuj w swojej przydzielonej przestrzeni.',
+            leaseCheck.reason ?? `Path "${rawArgs.path}" is under the exclusive write lock of another agent.`,
+            'Ask the owner to hand over the path with orchestrator_handoff or work inside your assigned space.',
           )
         }
       }
@@ -684,10 +706,7 @@ function installPolicyGuardAndFilter(
       if (options.enforcePolicyGates) {
         const evaluation = await stores.policies.evaluateToolCall(name, rawArgs)
         if (evaluation.action === 'deny') {
-          return fail(
-            `Polityka bezpieczeństwa zablokowała wywołanie narzędzia "${name}".`,
-            evaluation.rule.description,
-          )
+          return fail(`The security policy blocked the call to tool "${name}".`, evaluation.rule.description)
         }
         if (evaluation.action === 'require_approval') {
           const check = await stores.policies.verifyAndConsumeApproval({
@@ -710,7 +729,7 @@ function installPolicyGuardAndFilter(
             }
             return fail(
               `APPROVAL_REQUIRED:${req.id} — Operacja "${name}" wymaga zatwierdzenia operatora (${evaluation.riskLevel} risk).`,
-              `Wniosek ${req.id} oczekuje na decyzję w Bramce Zgód (skrót parametrów: ${req.paramsHash.slice(0, 12)}).`,
+              `Request ${req.id} awaits a decision in the approval gate (parameter digest: ${req.paramsHash.slice(0, 12)}).`,
             )
           }
         }
@@ -768,13 +787,13 @@ function installPolicyGuardAndFilter(
           if (!parsed.success) {
             const issues = parsed.error.issues.slice(0, 5)
             const fields = [...new Set(issues.map((iss) => iss.path.join('.') || 'args'))]
-            const detail = issues
-              .map((iss) => `${iss.path.join('.') || 'args'}: ${iss.message}`)
-              .join('; ')
+            const detail = issues.map((iss) => `${iss.path.join('.') || 'args'}: ${iss.message}`).join('; ')
             const missing = [
               ...new Set(
                 issues
-                  .filter((iss) => iss.code === 'invalid_type' && (iss as { received?: string }).received === 'undefined')
+                  .filter(
+                    (iss) => iss.code === 'invalid_type' && (iss as { received?: string }).received === 'undefined',
+                  )
                   .map((iss) => iss.path.join('.') || 'args'),
               ),
             ]
@@ -814,7 +833,13 @@ export function buildMcpServerInstance(
     accessMode?: AccessMode
     irreversibleRegistry?: IrreversibleAction[]
   },
-): { server: McpServer; sessionId: string; agent: string; registeredToolsCount: number; registeredTools: string[] } {
+): {
+  server: McpServer
+  sessionId: string
+  agent: string
+  registeredToolsCount: number
+  registeredTools: string[]
+} {
   const sessionId = options?.sessionId ?? newSessionId()
   const agent = options?.agent ?? stores.config.agentLabel
   const enforcePolicyGates = options?.enforcePolicyGates ?? false
@@ -859,13 +884,24 @@ export function buildMcpServerInstance(
   const invokeGuardedTool = async (
     toolName: string,
     toolArgs: Record<string, unknown>,
-  ): Promise<{ isError: boolean; content: Array<{ type: 'text'; text: string }>; text: string }> => {
+  ): Promise<{
+    isError: boolean
+    content: Array<{ type: 'text'; text: string }>
+    text: string
+  }> => {
     const fn = handlerRegistry.get(toolName)
     if (!fn) {
-      const msg = `Narzędzie "${toolName}" nie jest dostępne w bieżącej sesji.`
-      return { isError: true, content: [{ type: 'text', text: msg }], text: msg }
+      const msg = `Tool "${toolName}" is not available in the current session.`
+      return {
+        isError: true,
+        content: [{ type: 'text', text: msg }],
+        text: msg,
+      }
     }
-    const raw = (await fn(toolArgs)) as { isError?: boolean; content?: Array<{ type: string; text?: string }> }
+    const raw = (await fn(toolArgs)) as {
+      isError?: boolean
+      content?: Array<{ type: string; text?: string }>
+    }
     const content = (raw?.content ?? [])
       .filter((c) => c.type === 'text' && typeof c.text === 'string')
       .map((c) => ({ type: 'text' as const, text: c.text! }))
@@ -956,13 +992,10 @@ export function buildMcpServerInstance(
   for (const macro of stores.patternAnalyzer.listCachedMacros()) {
     const shape: Record<string, z.ZodTypeAny> = {}
     for (const param of macro.parameters) {
-      const base =
-        param.type === 'number'
-          ? z.number()
-          : param.type === 'boolean'
-            ? z.boolean()
-            : z.string()
-      shape[param.name] = param.required ? base.describe(param.description) : base.optional().describe(param.description)
+      const base = param.type === 'number' ? z.number() : param.type === 'boolean' ? z.boolean() : z.string()
+      shape[param.name] = param.required
+        ? base.describe(param.description)
+        : base.optional().describe(param.description)
     }
     server.registerTool(
       macro.macroName,
@@ -970,11 +1003,19 @@ export function buildMcpServerInstance(
         title: `[Macro-Tool] ${macro.title}`,
         description: `${macro.description} (Skonsolidowana sekwencja: ${macro.sequence.join(' -> ')})`,
         inputSchema: z.object(shape),
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
       },
       async (rawArgs) => {
         try {
-          const safeArgs = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? (rawArgs as Record<string, unknown>) : {}
+          const safeArgs =
+            rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
+              ? (rawArgs as Record<string, unknown>)
+              : {}
           const outcome = await stores.patternAnalyzer.executeMacroTool(macro.id, safeArgs, invokeLocalTool)
           return {
             isError: outcome.status === 'error',
@@ -1039,10 +1080,23 @@ export function buildMcpServerInstance(
     promotions: promotionStore,
     goldenRuns,
   })
-  registerEvaluationTools(server, { config: stores.config, skills: stores.skills })
-  registerRoutingTools(server, { config: stores.config, goldenRuns, outcomes: outcomeStore })
-  registerBudgetTools(server, { config: stores.config, outcomes: outcomeStore })
-  registerOptimizationTools(server, { config: stores.config, outcomes: outcomeStore })
+  registerEvaluationTools(server, {
+    config: stores.config,
+    skills: stores.skills,
+  })
+  registerRoutingTools(server, {
+    config: stores.config,
+    goldenRuns,
+    outcomes: outcomeStore,
+  })
+  registerBudgetTools(server, {
+    config: stores.config,
+    outcomes: outcomeStore,
+  })
+  registerOptimizationTools(server, {
+    config: stores.config,
+    outcomes: outcomeStore,
+  })
   registerSqliteTools(server, stores.sqlite)
   registerBridgeTools(server, stores.bridge)
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined
@@ -1065,15 +1119,28 @@ export function buildMcpServerInstance(
           title: `[${srv.name}] ${bt.name}`,
           description: `[External MCP: ${srv.name} -> ${bt.name}] ${bt.description || 'Bridged external MCP tool'}. Protected by Approval Gate & SHA-256 Pinning.`,
           inputSchema: buildBridgedToolZodSchema(bt.inputSchema),
-          annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: true,
+          },
         },
         async (rawArgs) => {
           try {
-            const safeArgs = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? (rawArgs as Record<string, unknown>) : {}
+            const safeArgs =
+              rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
+                ? (rawArgs as Record<string, unknown>)
+                : {}
             const outcome = await stores.bridge.callTool(srv.id, bt.name, safeArgs)
             return {
               isError: outcome.isError,
-              content: [{ type: 'text' as const, text: outcome.text || JSON.stringify(outcome.content, null, 2) }],
+              content: [
+                {
+                  type: 'text' as const,
+                  text: outcome.text || JSON.stringify(outcome.content, null, 2),
+                },
+              ],
             }
           } catch (error) {
             return fail(error instanceof Error ? error.message : String(error))

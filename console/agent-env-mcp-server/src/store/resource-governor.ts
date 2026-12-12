@@ -208,7 +208,7 @@ export class GlobalResourceGovernor {
       const minSuccess =
         patch.minTargetSuccessRatePct !== undefined
           ? Math.max(10, Math.min(Math.round(patch.minTargetSuccessRatePct), 99))
-          : state.config.minTargetSuccessRatePct ?? 85
+          : (state.config.minTargetSuccessRatePct ?? 85)
 
       const maxErr =
         patch.maxAcceptableErrorRatePct !== undefined
@@ -222,7 +222,7 @@ export class GlobalResourceGovernor {
           ? patch.autoScaleConcurrencyEnabled
           : patch.autoThrottleEnabled !== undefined
             ? patch.autoThrottleEnabled
-            : state.config.autoScaleConcurrencyEnabled ?? state.config.autoThrottleEnabled
+            : (state.config.autoScaleConcurrencyEnabled ?? state.config.autoThrottleEnabled)
 
       state.config = {
         autoThrottleEnabled: resolvedAutoScale,
@@ -232,7 +232,10 @@ export class GlobalResourceGovernor {
         maxConcurrencyCeiling: maxCeil,
         criticalReservedSlots: reserved,
         manualOverrideLimit: manual,
-        targetP95LatencyMs: Math.max(200, Math.min(patch.targetP95LatencyMs ?? state.config.targetP95LatencyMs, 30_000)),
+        targetP95LatencyMs: Math.max(
+          200,
+          Math.min(patch.targetP95LatencyMs ?? state.config.targetP95LatencyMs, 30_000),
+        ),
         minTargetSuccessRatePct: minSuccess,
         maxAcceptableErrorRatePct: maxErr,
         cpuLoadThresholdPct: Math.max(20, Math.min(patch.cpuLoadThresholdPct ?? state.config.cpuLoadThresholdPct, 98)),
@@ -279,20 +282,12 @@ export class GlobalResourceGovernor {
     const sysMemPct = Math.round(((totalMemMb - freeMemMb) / totalMemMb) * 100)
     const procEnvelopePct = Math.min(95, Math.round((procRssMb / Math.min(totalMemMb, 4096)) * 100))
     const rawMemPct = Math.max(10, Math.min(98, Math.round(procEnvelopePct * 0.65 + sysMemPct * 0.35)))
-    const rawAvailableMemMb = Math.max(
-      32,
-      Math.max(freeMemMb, Math.round(totalMemMb * ((100 - rawMemPct) / 100))),
-    )
+    const rawAvailableMemMb = Math.max(32, Math.max(freeMemMb, Math.round(totalMemMb * ((100 - rawMemPct) / 100))))
 
     // 2. Sample historical Dojo runs and tool execution traces
-    const [recentRuns, traceAnalysis] = await Promise.all([
-      runsStore.list(40),
-      tracesStore.analyze({ limit: 400 }),
-    ])
+    const [recentRuns, traceAnalysis] = await Promise.all([runsStore.list(40), tracesStore.analyze({ limit: 400 })])
 
-    const runningOrWaitingRuns = recentRuns.filter(
-      (r) => r.status === 'running' || r.status === 'awaiting_approval',
-    )
+    const runningOrWaitingRuns = recentRuns.filter((r) => r.status === 'running' || r.status === 'awaiting_approval')
     const queuedRunsCount = recentRuns.filter((r) => r.status === 'queued').length
     const activeRunsCount = runningOrWaitingRuns.length + queuedRunsCount
 
@@ -309,8 +304,7 @@ export class GlobalResourceGovernor {
       (r) => r.status === 'failed' || r.status === 'timed_out' || r.budgetExceeded !== null,
     ).length
 
-    const runErrorRatePct =
-      finishedRuns.length > 0 ? Math.round((recentFailures / finishedRuns.length) * 100) : 0
+    const runErrorRatePct = finishedRuns.length > 0 ? Math.round((recentFailures / finishedRuns.length) * 100) : 0
     const traceErrorRatePct = Math.round((traceAnalysis.totals.errorRate ?? 0) * 100)
 
     const cpuLoadPct = simulatedLoadOverride?.cpuLoadPct ?? rawCpuPct
@@ -350,34 +344,31 @@ export class GlobalResourceGovernor {
     const reasons: string[] = []
 
     const oomPreventionActive =
-      memoryAvailableMb <= cfg.minAvailableMemoryMb ||
-      memoryUtilizationPct >= Math.max(cfg.memoryThresholdPct, 90)
+      memoryAvailableMb <= cfg.minAvailableMemoryMb || memoryUtilizationPct >= Math.max(cfg.memoryThresholdPct, 90)
 
     const tokenBudgetThrottled = activeTokenBudgetCommitted >= Math.round(cfg.maxParallelTokenBudget * 0.85)
 
     if (cpuLoadPct >= cfg.cpuLoadThresholdPct) {
       penaltySteps += cpuLoadPct >= 90 ? 2 : 1
-      reasons.push(`obciążenie CPU ${cpuLoadPct}% (próg ${cfg.cpuLoadThresholdPct}%)`)
+      reasons.push(`CPU load ${cpuLoadPct}% (threshold ${cfg.cpuLoadThresholdPct}%)`)
     }
     if (memoryUtilizationPct >= cfg.memoryThresholdPct) {
       penaltySteps += memoryUtilizationPct >= 92 ? 2 : 1
-      reasons.push(`pamięć RAM ${memoryUtilizationPct}% (próg ${cfg.memoryThresholdPct}%)`)
+      reasons.push(`RAM ${memoryUtilizationPct}% (threshold ${cfg.memoryThresholdPct}%)`)
     }
     if (memoryAvailableMb <= cfg.minAvailableMemoryMb) {
       penaltySteps += memoryAvailableMb <= Math.round(cfg.minAvailableMemoryMb * 0.65) ? 3 : 2
-      reasons.push(
-        `ochrona OOM: dostępna pamięć RAM ${memoryAvailableMb} MB (minimum ${cfg.minAvailableMemoryMb} MB)`,
-      )
+      reasons.push(`OOM protection: available RAM ${memoryAvailableMb} MB (minimum ${cfg.minAvailableMemoryMb} MB)`)
     }
     if (tokenBudgetThrottled) {
       penaltySteps += activeTokenBudgetCommitted >= cfg.maxParallelTokenBudget ? 2 : 1
       reasons.push(
-        `budżet tokenów w locie ${activeTokenBudgetCommitted.toLocaleString('pl-PL')} / ${cfg.maxParallelTokenBudget.toLocaleString('pl-PL')} tok (${tokenBudgetUtilizationPct}%)`,
+        `in-flight token budget ${activeTokenBudgetCommitted.toLocaleString('en-US')} / ${cfg.maxParallelTokenBudget.toLocaleString('en-US')} tok (${tokenBudgetUtilizationPct}%)`,
       )
     }
     if (historicalP95LatencyMs > cfg.targetP95LatencyMs) {
       penaltySteps += historicalP95LatencyMs > cfg.targetP95LatencyMs * 1.8 ? 2 : 1
-      reasons.push(`opóźnienie p95 ${historicalP95LatencyMs} ms (cel ≤ ${cfg.targetP95LatencyMs} ms)`)
+      reasons.push(`p95 latency ${historicalP95LatencyMs} ms (target <= ${cfg.targetP95LatencyMs} ms)`)
     }
     if (
       historicalErrorRatePct > cfg.maxAcceptableErrorRatePct ||
@@ -388,12 +379,12 @@ export class GlobalResourceGovernor {
         historicalSuccessRatePct < cfg.minTargetSuccessRatePct - 15
       penaltySteps += severeDrop ? 2 : 1
       reasons.push(
-        `skuteczność historyczna ${historicalSuccessRatePct}% / błędy ${historicalErrorRatePct}% (cel ≥ ${cfg.minTargetSuccessRatePct}%)`,
+        `historical success ${historicalSuccessRatePct}% / errors ${historicalErrorRatePct}% (target >= ${cfg.minTargetSuccessRatePct}%)`,
       )
     }
     if (activeRunsCount >= cfg.maxConcurrencyCeiling + 2) {
       penaltySteps += 1
-      reasons.push(`${activeRunsCount} aktywnych procesów w Dojo`)
+      reasons.push(`${activeRunsCount} active Dojo runs`)
     }
 
     const pressureLevel: ResourcePressureLevel =
@@ -480,8 +471,8 @@ export class GlobalResourceGovernor {
         status: pressureLevel === 'nominal' ? 'unthrottled' : 'prioritized',
         rationale:
           pressureLevel === 'nominal'
-            ? `Pełny przydział zasobów (×${criticalLimit}) z gwarancją ${cfg.criticalReservedSlots} zarezerwowanych slotów.`
-            : `Chroniony priorytet krytyczny (×${criticalLimit}): zadania krytyczne omijają redukcję współbieżności przy ciśnieniu ${pressureLevel}.`,
+            ? `Full resource allocation (x${criticalLimit}) with ${cfg.criticalReservedSlots} reserved slots guaranteed.`
+            : `Protected critical priority (x${criticalLimit}): critical tasks skip the concurrency reduction at pressure ${pressureLevel}.`,
       },
       {
         tier: 'high',
@@ -490,8 +481,8 @@ export class GlobalResourceGovernor {
         status: highLimit < cfg.maxConcurrencyCeiling ? 'throttled' : 'unthrottled',
         rationale:
           highLimit < cfg.maxConcurrencyCeiling
-            ? `Skalowanie proporcjonalne do ×${highLimit} w celu ochrony zadań krytycznych i stabilizacji p95.`
-            : `Pełna współbieżność (×${highLimit}) dla zadań o wysokim priorytecie.`,
+            ? `Scaling proportional to x${highLimit} to protect critical tasks and stabilize p95.`
+            : `Full concurrency (x${highLimit}) for high-priority tasks.`,
       },
       {
         tier: 'normal',
@@ -500,8 +491,8 @@ export class GlobalResourceGovernor {
         status: normalLimit < cfg.maxConcurrencyCeiling ? 'throttled' : 'unthrottled',
         rationale:
           normalLimit < cfg.maxConcurrencyCeiling
-            ? `Zredukowano do ×${normalLimit} z powodu obciążenia systemu lub spadku skuteczności poniżej ${cfg.minTargetSuccessRatePct}%.`
-            : `Standardowa przepustowość (×${normalLimit}) w warunkach nominalnych.`,
+            ? `Reduced to x${normalLimit} because of system load or efficacy below ${cfg.minTargetSuccessRatePct}%.`
+            : `Standard throughput (x${normalLimit}) under nominal conditions.`,
       },
       {
         tier: 'low',
@@ -510,19 +501,19 @@ export class GlobalResourceGovernor {
         status: lowLimit === 0 ? 'deferred' : lowLimit < cfg.maxConcurrencyCeiling ? 'throttled' : 'unthrottled',
         rationale:
           lowLimit === 0
-            ? 'Wstrzymano (×0) na czas krytycznego przeciążenia — sloty zarezerwowane dla zadań critical/high.'
-            : `Ograniczony przydział tła (×${lowLimit}), aby nie konkurować o zasoby z zadaniami priorytetowymi.`,
+            ? 'Paused (x0) during critical overload: slots are reserved for critical/high tasks.'
+            : `Limited background allocation (x${lowLimit}) so it does not compete with priority tasks.`,
       },
     ]
 
     const adaptationReason =
       cfg.manualOverrideLimit !== null
-        ? `Ręczna blokada operatora: współbieżność ustawiona na ×${cfg.manualOverrideLimit} (rekomendacja silnika: ×${recommendedConcurrency}).`
+        ? `Manual operator override: concurrency set to x${cfg.manualOverrideLimit} (engine recommendation: x${recommendedConcurrency}).`
         : !autoScaleActive
-          ? `Automatyczny throttling (Auto-Scale Concurrency) wyłączony — używany pełny pułap ×${cfg.maxConcurrencyCeiling}.`
+          ? `Automatic throttling (auto-scale concurrency) is off: using the full ceiling of x${cfg.maxConcurrencyCeiling}.`
           : reasons.length > 0
             ? `System Load Balancer / Auto-Scale Concurrency: redukcja do ×${effectiveConcurrencyLimit} (critical ×${criticalLimit}, normal ×${normalLimit}, low ×${lowLimit}) — wykryto ${reasons.join(', ')}.`
-            : `Obciążenie w normie (CPU ${cpuLoadPct}%, wolny RAM ${memoryAvailableMb} MB, budżet tokenów ${tokenBudgetUtilizationPct}%, p95 ${historicalP95LatencyMs} ms, skuteczność ${historicalSuccessRatePct}%) — pełna przepustowość ×${effectiveConcurrencyLimit}.`
+            : `Load is normal (CPU ${cpuLoadPct}%, free RAM ${memoryAvailableMb} MB, token budget ${tokenBudgetUtilizationPct}%, p95 ${historicalP95LatencyMs} ms, efficacy ${historicalSuccessRatePct}%): full throughput x${effectiveConcurrencyLimit}.`
 
     const now = new Date().toISOString()
     if (state.lastEffectiveLimit !== effectiveConcurrencyLimit) {
@@ -582,14 +573,24 @@ export class GlobalResourceGovernor {
    * Priority-aware task dispatch planner for System Load Balancer.
    * Ensures critical tasks are always dispatched first and never starved by lower-priority work.
    */
-  planWaveDispatch<T extends { key: string; priority?: TaskPriorityTier | null; wave?: number }>(
+  planWaveDispatch<
+    T extends {
+      key: string
+      priority?: TaskPriorityTier | null
+      wave?: number
+    },
+  >(
     readyTasks: T[],
     inFlightTasks: Array<{ key: string; priority?: TaskPriorityTier | null }>,
     batchConcurrency: number,
     telemetry: ResourceGovernorTelemetry,
   ): {
     selectedTasks: T[]
-    deferredByLoadBalancer: Array<{ key: string; priority: TaskPriorityTier; reason: string }>
+    deferredByLoadBalancer: Array<{
+      key: string
+      priority: TaskPriorityTier
+      reason: string
+    }>
   } {
     const sorted = [...readyTasks].sort((a, b) => {
       const prioDiff = compareTaskPriority(a.priority, b.priority)
@@ -615,7 +616,11 @@ export class GlobalResourceGovernor {
 
     let totalInFlight = inFlightTasks.length
     const selectedTasks: T[] = []
-    const deferredByLoadBalancer: Array<{ key: string; priority: TaskPriorityTier; reason: string }> = []
+    const deferredByLoadBalancer: Array<{
+      key: string
+      priority: TaskPriorityTier
+      reason: string
+    }> = []
 
     const hasPendingCritical = sorted.some((t) => normalizeTaskPriority(t.priority) === 'critical')
 
@@ -637,7 +642,7 @@ export class GlobalResourceGovernor {
         deferredByLoadBalancer.push({
           key: task.key,
           priority: tier,
-          reason: `Osiągnięto globalny pułap współbieżności (×${overallCeilingForTier}) przy ciśnieniu ${telemetry.pressureLevel}.`,
+          reason: `Reached the global concurrency ceiling (x${overallCeilingForTier}) at pressure ${telemetry.pressureLevel}.`,
         })
         continue
       }
@@ -646,17 +651,23 @@ export class GlobalResourceGovernor {
         deferredByLoadBalancer.push({
           key: task.key,
           priority: tier,
-          reason: `Zadanie o priorytecie "${tier}" wstrzymane przez System Load Balancer na czas przeciążenia (${telemetry.pressureLevel}).`,
+          reason: `Task with priority "${tier}" paused by the system load balancer during overload (${telemetry.pressureLevel}).`,
         })
         continue
       }
 
       const effectiveCap = tierCap === 0 && totalInFlight === 0 ? 1 : tierCap
-      if (inFlightByTier[tier] >= effectiveCap || (tier !== 'critical' && totalInFlight >= effectiveTierPool && inFlightByTier.critical === 0 && hasPendingCritical)) {
+      if (
+        inFlightByTier[tier] >= effectiveCap ||
+        (tier !== 'critical' &&
+          totalInFlight >= effectiveTierPool &&
+          inFlightByTier.critical === 0 &&
+          hasPendingCritical)
+      ) {
         deferredByLoadBalancer.push({
           key: task.key,
           priority: tier,
-          reason: `Limit warstwy priorytetu "${tier}" (×${tierCap}) — zasoby zarezerwowane dla zadań wyższego priorytetu.`,
+          reason: `Priority tier "${tier}" limit (x${tierCap}): resources reserved for higher priority tasks.`,
         })
         continue
       }

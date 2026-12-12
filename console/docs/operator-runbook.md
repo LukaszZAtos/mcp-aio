@@ -1192,8 +1192,31 @@ puste stany). Opisy 338 narzędzi, opisy pól i etykiety metryk też są angiels
 Teksty interfejsu konsoli (`console/src`) zostają po polsku: to osobna warstwa,
 którą przełączy późniejszy wybór języka. Zdanie z ograniczeniem (np.
 „Minimum length: 6.”) dokłada generowanie schematu z zod, więc nowe `.min()`
-nie wymaga drugiej zmiany. Zostaje proza raportów w `store/` (Dojo, rój
-agentów) — lista w `CHANGELOG.md` 0.1.24.
+nie wymaga drugiej zmiany. Proza raportów w `store/` (Dojo, rój agentów,
+koszty, koordynacja) jest po angielsku od 0.1.25, a wspólne etykiety raportów
+(tabele, nagłówki) leżą w `REPORT_TEXT` w tym samym pliku — lista zmian w
+`CHANGELOG.md` 0.1.25.
+
+Pilnuje tego sweep 76i w `console/tests/self-improvement.test.ts`: skanuje oba
+drzewa serwera (`console/agent-env-mcp-server/src` i `agent-env-mcp-server/src`)
+i zgłasza polskie znaki diakrytyczne oraz polskie słowa funkcyjne w każdym
+literale, który może trafić do odpowiedzi narzędzia. Wyjątki są dwa i wąskie:
+regex-y oraz regiony danych otwarte `// i18n-data:` i zamknięte
+`// i18n-data-end` (polskie stopwordy i rdzenie intencji dopasowywane do
+wejścia, nigdy nie wysyłane). Próbka kontrolna w teście dowodzi, że sweep nadal
+łapie polską prozę także bez znaków diakrytycznych, więc nie da się go rozluźnić
+po cichu.
+
+Sprawdzenie na żywej instancji: klient MCP z SDK (`@modelcontextprotocol/client`)
+na `/mcp?profile=full` z tokenem `aenv_...`, po zasianiu danych wywołuje
+`dojo_export_session_report`, `cost_attribution_report`,
+`autonomous_swarm_analytics_report`, `mcp_fleet_overview_report`,
+`agent_efficiency_audit_report` i `agent_executive_summary`. Każda odpowiedź
+musi być niepusta i bez polskich znaków:
+
+```sh
+npx tsx scripts/lang-audit.mts   # skrypt audytu, katalog console/
+```
 
 ### Pusty stan i brak projektu
 

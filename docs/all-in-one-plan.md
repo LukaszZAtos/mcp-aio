@@ -29,6 +29,21 @@ Dziś to zdanie jest prawdziwe w około 60%. Reszta to ten plan.
 
 Liczby są przepisane z kodu, nie z pamięci. `console/README.md` podawał „140+ narzędzi w 30 grupach", gdy rejestr miał 298 w 34; A1 poprawił ten dokument ręcznie i dopisał grupę `test`, ale ręczna poprawka to nie mechanizm. Punkt A7 (`docs_check`) i D7 (kontrakt dokumentacji) mają od tej chwili wyliczać te liczby ze źródła, bo inaczej rozjazd wróci przy następnej grupie.
 
+### 0.1 Domknięte: jeden język odpowiedzi narzędzi (0.1.25)
+
+Punkt „język komunikatów narzędzi" jest zamknięty i ma mechanizm, nie ręczną
+poprawkę. Katalog 338 narzędzi mówi po angielsku od 0.1.24; proza raportów w
+`console/agent-env-mcp-server/src/store/` (Dojo, rój, koszty, koordynacja) — od
+0.1.25. Sweep 76i w `console/tests/self-improvement.test.ts` skanuje oba drzewa
+serwera i pada na polskich znakach diakrytycznych oraz na polskich słowach
+funkcyjnych w każdym literale, który może trafić do odpowiedzi. Wyjątki są dwa i
+wąskie: regex-y i regiony `// i18n-data:` … `// i18n-data-end` (stopwordy i
+rdzenie intencji dopasowywane do wejścia). Próbka kontrolna w teście pilnuje, by
+sweep nie został rozluźniony. Dowód end-to-end: `console/scripts/lang-audit.mts`
+— prawdziwy klient MCP na żywej instancji, który po zasianiu danych dostaje
+niepuste raporty Dojo, roju, kosztów i efektywności bez polskich znaków.
+Teksty UI konsoli (`console/src`) zostają po polsku: to osobna warstwa.
+
 ---
 
 ## Część 2 — luki

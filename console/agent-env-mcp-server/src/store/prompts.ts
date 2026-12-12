@@ -70,14 +70,23 @@ function builtinPrompts(): PromptTemplateRecord[] {
   return [
     {
       slug: 'code-review',
-      title: 'Przegląd kodu i bezpieczeństwa',
-      description: 'Strukturalny przegląd zmian Git lub wskazanego modułu pod kątem błędów, wydajności i bezpieczeństwa.',
+      title: 'Code and security review',
+      description: 'Structural review of Git changes or the given module for bugs, performance and security.',
       category: 'engineering',
       template:
-        'Przeprowadź rygorystyczny przegląd kodu dla zakresu: {{target}}.\nSkup się szczególnie na: {{focus}}.\n\nWymagania:\n1. Odczytaj bieżący diff lub pliki za pomocą git_diff / fs_read.\n2. Wypisz konkretne ryzyka (krytyczne, średnie, drobne) wraz z nazwą pliku i numerem linii.\n3. Zaproponuj minimalne poprawki bez zbędnej refaktoryzacji.',
+        'Run a rigorous code review for the scope: {{target}}.\nFocus especially on: {{focus}}.\n\nRequirements:\n1. Read the current diff or files with git_diff / fs_read.\n2. List the concrete risks (critical, medium, minor) with the file name and line number.\n3. Propose minimal fixes without needless refactoring.',
       arguments: [
-        { name: 'target', description: 'Ścieżka pliku, katalogu lub brancha', required: true },
-        { name: 'focus', description: 'Główny obszar kontroli', required: false, defaultValue: 'poprawność logiki, bezpieczeństwo i obsługa błędów' },
+        {
+          name: 'target',
+          description: 'File, directory or branch path',
+          required: true,
+        },
+        {
+          name: 'focus',
+          description: 'Main control area',
+          required: false,
+          defaultValue: 'logic correctness, security and error handling',
+        },
       ],
       builtin: true,
       author: 'system',
@@ -86,14 +95,23 @@ function builtinPrompts(): PromptTemplateRecord[] {
     },
     {
       slug: 'bug-triage',
-      title: 'Diagnoza błędu i root-cause',
-      description: 'Systematyczne śledzenie przyczyny źródłowej błędu z użyciem RAG, śladów i testów.',
+      title: 'Error diagnosis and root cause',
+      description: 'Systematic root cause tracking with RAG, traces and tests.',
       category: 'debugging',
       template:
-        'Zdiagnozuj problem: {{symptom}}.\nKontekst / komponent: {{component}}.\n\nKroki:\n1. Przeszukaj bazę wiedzy (rag_search) i pliki (fs_grep) pod kątem powiązanego kodu.\n2. Sprawdź ostatnie ślady narzędzi (trace_query) lub logi procesów (process_logs).\n3. Sformułuj hipotezę przyczyny źródłowej popartą dowodami oraz plan weryfikacji testem.',
+        'Diagnose the problem: {{symptom}}.\nContext / component: {{component}}.\n\nSteps:\n1. Search the knowledge base (rag_search) and the files (fs_grep) for related code.\n2. Check the recent tool traces (trace_query) or the process logs (process_logs).\n3. Form a root cause hypothesis backed by evidence and a test verification plan.',
       arguments: [
-        { name: 'symptom', description: 'Objaw lub komunikat błędu', required: true },
-        { name: 'component', description: 'Dotknięty moduł', required: false, defaultValue: 'cała aplikacja' },
+        {
+          name: 'symptom',
+          description: 'Symptom or error message',
+          required: true,
+        },
+        {
+          name: 'component',
+          description: 'Affected module',
+          required: false,
+          defaultValue: 'whole application',
+        },
       ],
       builtin: true,
       author: 'system',
@@ -103,12 +121,17 @@ function builtinPrompts(): PromptTemplateRecord[] {
     {
       slug: 'architecture-audit',
       title: 'Audyt architektury projektu',
-      description: 'Tworzy mapę komponentów, zależności oraz długu technicznego na podstawie indeksowanego repozytorium.',
+      description: 'Maps the components, dependencies and technical debt from the indexed repository.',
       category: 'architecture',
       template:
-        'Wykonaj audyt architektury dla projektu w zakresie: {{scope}}.\nWykorzystaj env_overview, rag_search oraz fs_list.\nPrzygotuj zwięzły raport:\n- Główne moduły i przepływ danych\n- Wąskie gardła i ryzyka\n- 3 priorytetowe usprawnienia z największym zwrotem.',
+        'Audit the project architecture for the scope: {{scope}}.\nUse env_overview, rag_search and fs_list.\nPrepare a concise report:\n- Main modules and data flow\n- Bottlenecks and risks\n- 3 priority improvements with the highest return.',
       arguments: [
-        { name: 'scope', description: 'Obszar audytu (np. backend, frontend, całość)', required: false, defaultValue: 'całe repozytorium' },
+        {
+          name: 'scope',
+          description: 'Audit area (for example backend, frontend, all)',
+          required: false,
+          defaultValue: 'whole repository',
+        },
       ],
       builtin: true,
       author: 'system',
@@ -118,13 +141,23 @@ function builtinPrompts(): PromptTemplateRecord[] {
     {
       slug: 'release-notes',
       title: 'Notatki wydania (Changelog)',
-      description: 'Generuje czytelne notatki wydania z historii commitów Git.',
+      description: 'Generates readable release notes from the Git commit history.',
       category: 'release',
       template:
-        'Na podstawie ostatnich {{commits}} commitów (git_log) wygeneruj zwięzłe notatki wydania w języku {{language}} z podziałem na: Nowe funkcje, Poprawki, Zmiany techniczne.',
+        'From the last {{commits}} commits (git_log) generate concise release notes in the language {{language}}, split into: New features, Fixes, Technical changes.',
       arguments: [
-        { name: 'commits', description: 'Liczba ostatnich commitów', required: false, defaultValue: '15' },
-        { name: 'language', description: 'Język raportu', required: false, defaultValue: 'polskim' },
+        {
+          name: 'commits',
+          description: 'Number of recent commits',
+          required: false,
+          defaultValue: '15',
+        },
+        {
+          name: 'language',
+          description: 'Report language',
+          required: false,
+          defaultValue: 'polskim',
+        },
       ],
       builtin: true,
       author: 'system',
@@ -188,20 +221,23 @@ export class PromptStore {
     arguments?: PromptArgumentSpec[]
     author?: string
   }): Promise<PromptTemplateRecord> {
-    const slug = input.slug.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
+    const slug = input.slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
     if (!SLUG_RE.test(slug)) {
-      throw new Error('Slug promptu musi zawierać 2–64 znaki (małe litery, cyfry, "-" lub "_").')
+      throw new Error('The prompt slug must be 2-64 characters (lowercase letters, digits, "-" or "_").')
     }
     if (slug === 'briefing') {
-      throw new Error('Slug "briefing" jest zarezerwowany dla wbudowanego promptu sesji MCP.')
+      throw new Error('The slug "briefing" is reserved for the built-in MCP session prompt.')
     }
     const title = input.title.trim().slice(0, 120)
     const template = input.template.trim()
     if (!title || !template) {
-      throw new Error('Tytuł i treść szablonu promptu są wymagane.')
+      throw new Error('The prompt template title and body are required.')
     }
     if (template.length > 24_000) {
-      throw new Error('Szablon promptu przekracza maksymalną długość 24 000 znaków.')
+      throw new Error('The prompt template exceeds the maximum length of 24000 characters.')
     }
 
     const detectedVars = extractTemplateVariables(template)
@@ -252,7 +288,7 @@ export class PromptStore {
       const target = data.prompts.find((p) => p.slug === clean)
       if (!target) return false
       if (target.builtin) {
-        throw new Error('Wbudowanego szablonu promptu nie można usunąć — możesz go zmodyfikować.')
+        throw new Error('A built-in prompt template cannot be deleted, but you can modify it.')
       }
       data.prompts = data.prompts.filter((p) => p.slug !== clean)
       await this.writeFile(data)

@@ -39,8 +39,7 @@ export const MESSAGES = {
     'No Orchestrator project is active, so this call has nowhere to write. The projectId argument is optional only when a project exists.',
   noActiveProjectHint:
     'Create a project in the operator console (Koordynacja i Wspolne Srodowisko), or pass projectId of an existing one; orchestrator_status lists the ids.',
-  projectNotFound: (projectId: string) =>
-    `Orchestrator project "${projectId}" does not exist, so nothing was written.`,
+  projectNotFound: (projectId: string) => `Orchestrator project "${projectId}" does not exist, so nothing was written.`,
   projectNotFoundHint: 'Call orchestrator_status to list the project ids, then pass one of them as projectId.',
 } as const
 
@@ -48,4 +47,21 @@ export const MESSAGES = {
 export const MESSAGE_CODES = {
   noActiveProject: 'NO_ACTIVE_PROJECT',
   projectNotFound: 'PROJECT_NOT_FOUND',
+} as const
+
+/**
+ * Shared labels for the store reports (Dojo, swarm, cost, coordination).
+ *
+ * The store modules build their prose inline, but every label, table header and
+ * section title that more than one report repeats lives here, so one edit changes
+ * the wording everywhere. Keep this section English only and free of diacritics:
+ * tests/self-improvement.test.ts (case 76i) sweeps the server sources for Polish.
+ */
+export const REPORT_TEXT = {
+  traceTableHeader: '| Trace ID | Agent | Tool | Status | Latency (ms) | Tokens |',
+  stepTableHeader: '| # | Kind | Step title / operation | MCP tool | Time (ms) | Tokens |',
+  nodeTableHeader: '| Node ID | Type | Degree | Tags | Content excerpt |',
+  verificationGate: 'Verification: every claim carries a tool call, a file path or a trace id.',
+  emptyReport: 'Nothing was recorded yet, so this report has no rows.',
+  languageRule: 'Report language: English, so any agent reads it the same way.',
 } as const

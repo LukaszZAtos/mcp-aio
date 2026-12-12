@@ -114,9 +114,24 @@ export interface GoalResumeBrief {
   }
   unmetCriteria: GoalCriterion[]
   passedCriteria: GoalCriterion[]
-  linkedTasks: Array<{ id: string; title: string; status: string; note: string }>
-  relevantMemories: Array<{ key: string; tags: string[]; excerpt: string; linked: boolean }>
-  relevantSkills: Array<{ slug: string; name: string; description: string; linked: boolean }>
+  linkedTasks: Array<{
+    id: string
+    title: string
+    status: string
+    note: string
+  }>
+  relevantMemories: Array<{
+    key: string
+    tags: string[]
+    excerpt: string
+    linked: boolean
+  }>
+  relevantSkills: Array<{
+    slug: string
+    name: string
+    description: string
+    linked: boolean
+  }>
   recentCheckpoints: GoalCheckpoint[]
   renderedMarkdown: string
 }
@@ -167,22 +182,22 @@ function deriveNextAction(goal: GoalRecord): string | null {
   const unmet = goal.criteria.find((c) => c.status !== 'passed')
   if (!unmet) {
     return goal.status === 'achieved'
-      ? 'Cel został w pełni osiągnięty i zweryfikowany.'
-      : 'Wszystkie kryteria zaliczone — zatwierdź status celu lub dodaj kolejne kryteria.'
+      ? 'The goal is fully met and verified.'
+      : 'All criteria passed: approve the goal status or add more criteria.'
   }
   switch (unmet.kind) {
     case 'file_exists':
-      return `Utwórz lub zaktualizuj plik "${unmet.target ?? '?'}"${unmet.expectedText ? ` (wymagana treść: "${unmet.expectedText.slice(0, 60)}")` : ''} — kryterium: ${unmet.title}`
+      return `Create or update the file "${unmet.target ?? '?'}"${unmet.expectedText ? ` (required content: "${unmet.expectedText.slice(0, 60)}")` : ''}: criterion ${unmet.title}`
     case 'memory_key':
-      return `Zapisz notatkę pamięci pod kluczem "${unmet.target ?? '?'}" przez memory_set — kryterium: ${unmet.title}`
+      return `Store a memory note under key "${unmet.target ?? '?'}" with memory_set: criterion ${unmet.title}`
     case 'skill_exists':
-      return `Utwórz lub zaktualizuj skill "${unmet.target ?? '?'}" przez skill_create — kryterium: ${unmet.title}`
+      return `Create or update skill "${unmet.target ?? '?'}" with skill_create: criterion ${unmet.title}`
     case 'task_done':
-      return `Ukończ zadanie "${unmet.target ?? '?'}" (status=done) — kryterium: ${unmet.title}`
+      return `Complete task "${unmet.target ?? '?'}" (status=done): criterion ${unmet.title}`
     case 'eval_passed':
       return `Uruchom i zalicz zestaw ewaluacyjny "${unmet.target ?? '?'}" — kryterium: ${unmet.title}`
     default:
-      return `Zrealizuj kryterium ręczne: ${unmet.title}`
+      return `Complete the manual criterion: ${unmet.title}`
   }
 }
 
@@ -217,7 +232,7 @@ export class GoalStore {
     const now = new Date().toISOString()
     return {
       id: typeof raw.id === 'string' && raw.id ? raw.id : `goal_${randomBytes(5).toString('hex')}`,
-      title: String(raw.title ?? '').trim() || 'Bez tytułu',
+      title: String(raw.title ?? '').trim() || 'Untitled',
       objective: String(raw.objective ?? '').trim(),
       status,
       priority,
@@ -278,9 +293,16 @@ export class GoalStore {
     const blocked = all.filter((g) => g.status === 'blocked').length
     const paused = all.filter((g) => g.status === 'paused').length
     const archived = all.filter((g) => g.status === 'archived').length
-    const avgProgressPct =
-      all.length > 0 ? Math.round(all.reduce((sum, g) => sum + g.progressPct, 0) / all.length) : 0
-    return { total: all.length, active, achieved, blocked, paused, archived, avgProgressPct }
+    const avgProgressPct = all.length > 0 ? Math.round(all.reduce((sum, g) => sum + g.progressPct, 0) / all.length) : 0
+    return {
+      total: all.length,
+      active,
+      achieved,
+      blocked,
+      paused,
+      archived,
+      avgProgressPct,
+    }
   }
 
   async get(id: string): Promise<GoalRecord | null> {
@@ -307,13 +329,13 @@ export class GoalStore {
   }): Promise<GoalRecord> {
     const title = input.title.trim()
     const objective = input.objective.trim()
-    if (!title) throw new Error('Tytuł celu jest wymagany.')
-    if (!objective) throw new Error('Opis celu (objective) jest wymagany.')
+    if (!title) throw new Error('A goal title is required.')
+    if (!objective) throw new Error('The goal description (objective) is required.')
 
     return withLock(this.lockDir, 'goals', async () => {
       const goals = await this.load()
       if (goals.length >= 200) {
-        throw new Error('Osiągnięto limit 200 celów w magazynie.')
+        throw new Error('The limit of 200 stored goals is reached.')
       }
       const now = new Date().toISOString()
       const criteria: GoalCriterion[] = (input.criteria ?? []).slice(0, 30).map((c) => ({
@@ -342,7 +364,7 @@ export class GoalStore {
           {
             id: `chk_${randomBytes(4).toString('hex')}`,
             kind: 'progress',
-            summary: `Zdefiniowano cel (${criteria.length} kryteriów weryfikacji).`,
+            summary: `Goal defined (${criteria.length} verification criteria).`,
             nextStep: null,
             agent: input.ownerAgent?.trim() || 'agent',
             sessionId: null,
@@ -430,7 +452,7 @@ export class GoalStore {
       if (patch.updateCriterion) {
         const crit = target.criteria.find((c) => c.id === patch.updateCriterion!.criterionId)
         if (!crit) {
-          throw new Error(`Nie znaleziono kryterium "${patch.updateCriterion.criterionId}" w celu "${id}".`)
+          throw new Error(`No criterion "${patch.updateCriterion.criterionId}" in goal "${id}" found.`)
         }
         if (patch.updateCriterion.title !== undefined && patch.updateCriterion.title.trim()) {
           crit.title = patch.updateCriterion.title.trim()
@@ -483,7 +505,7 @@ export class GoalStore {
     },
   ): Promise<GoalRecord | null> {
     const summary = input.summary.trim()
-    if (!summary) throw new Error('Treść wpisu postępu (summary) jest wymagana.')
+    if (!summary) throw new Error('The progress entry body (summary) is required.')
     return withLock(this.lockDir, 'goals', async () => {
       const goals = await this.load()
       const target = goals.find((g) => g.id === id)
@@ -526,7 +548,7 @@ export class GoalStore {
 
   async verify(id: string, deps: GoalVerificationDeps, actor = 'verifier'): Promise<GoalVerificationResult> {
     const existing = await this.get(id)
-    if (!existing) throw new Error(`Nie znaleziono celu "${id}".`)
+    if (!existing) throw new Error(`No goal "${id}" found.`)
 
     const now = new Date().toISOString()
     const allTasks = await deps.tasks.list({ limit: 500 })
@@ -556,21 +578,21 @@ export class GoalStore {
           evaluatedCriteria.push({
             ...c,
             status: 'pending',
-            evidence: `Klucz pamięci "${target}" jeszcze nie istnieje.`,
+            evidence: `Memory key "${target}" does not exist yet.`,
             checkedAt: now,
           })
         } else if (c.expectedText && !mem.value.includes(c.expectedText)) {
           evaluatedCriteria.push({
             ...c,
             status: 'failed',
-            evidence: `Klucz pamięci "${target}" istnieje (${mem.value.length} zn.), ale nie zawiera wymaganego wzorca "${c.expectedText.slice(0, 60)}".`,
+            evidence: `Memory key "${target}" exists (${mem.value.length} chars) but does not contain the required pattern "${c.expectedText.slice(0, 60)}".`,
             checkedAt: now,
           })
         } else {
           evaluatedCriteria.push({
             ...c,
             status: 'passed',
-            evidence: `Klucz pamięci "${target}" zweryfikowany (${mem.value.length} zn., zaktualizowano ${mem.updatedAt}).`,
+            evidence: `Memory key "${target}" verified (${mem.value.length} chars, updated ${mem.updatedAt}).`,
             checkedAt: now,
           })
         }
@@ -585,7 +607,7 @@ export class GoalStore {
             evaluatedCriteria.push({
               ...c,
               status: 'failed',
-              evidence: `Ścieżka "${target}" nie jest zwykłym plikiem.`,
+              evidence: `Path "${target}" is not a regular file.`,
               checkedAt: now,
             })
           } else if (c.expectedText) {
@@ -637,7 +659,7 @@ export class GoalStore {
           evaluatedCriteria.push({
             ...c,
             status: 'failed',
-            evidence: `Skill "${sk.slug}" istnieje, ale instrukcje nie zawierają wzorca "${c.expectedText.slice(0, 60)}".`,
+            evidence: `Skill "${sk.slug}" exists but its instructions do not contain the pattern "${c.expectedText.slice(0, 60)}".`,
             checkedAt: now,
           })
         } else {
@@ -657,7 +679,7 @@ export class GoalStore {
           evaluatedCriteria.push({
             ...c,
             status: 'failed',
-            evidence: `Zadanie "${target}" nie zostało znalezione w TaskStore.`,
+            evidence: `Task "${target}" was not found in TaskStore.`,
             checkedAt: now,
           })
         } else if (task.status === 'done') {
@@ -679,13 +701,16 @@ export class GoalStore {
       }
 
       if (c.kind === 'eval_passed') {
-        const runs = await deps.evals.listResults({ suiteId: target, limit: 1 })
+        const runs = await deps.evals.listResults({
+          suiteId: target,
+          limit: 1,
+        })
         const latest = runs[0]
         if (!latest) {
           evaluatedCriteria.push({
             ...c,
             status: 'pending',
-            evidence: `Brak uruchomień zestawu ewaluacyjnego "${target}".`,
+            evidence: `No runs of evaluation set "${target}".`,
             checkedAt: now,
           })
         } else if (latest.passed) {
@@ -716,7 +741,7 @@ export class GoalStore {
     const updatedGoal = await withLock(this.lockDir, 'goals', async () => {
       const goals = await this.load()
       const targetGoal = goals.find((g) => g.id === id)
-      if (!targetGoal) throw new Error(`Nie znaleziono celu "${id}".`)
+      if (!targetGoal) throw new Error(`No goal "${id}" found.`)
 
       const prevProgress = targetGoal.progressPct
       targetGoal.criteria = evaluatedCriteria
@@ -740,8 +765,8 @@ export class GoalStore {
             id: `chk_${randomBytes(4).toString('hex')}`,
             kind: 'verification' as const,
             summary: newlyAchieved
-              ? `Cel OSIĄGNIĘTY: zaliczono wszystkie ${passedCount}/${totalCount} kryteriów (100%).`
-              : `Weryfikacja na żywo: ${passedCount}/${totalCount} kryteriów zaliczonych (${targetGoal.progressPct}%).`,
+              ? `GOAL MET: all ${passedCount}/${totalCount} criteria passed (100%).`
+              : `Live verification: ${passedCount}/${totalCount} criteria passed (${targetGoal.progressPct}%).`,
             nextStep: recommended,
             agent: actor,
             sessionId: null,
@@ -782,7 +807,7 @@ export class GoalStore {
       verification = await this.verify(id, deps, options?.actor ?? 'resume-brief')
     } else {
       const g = await this.get(id)
-      if (!g) throw new Error(`Nie znaleziono celu "${id}".`)
+      if (!g) throw new Error(`No goal "${id}" found.`)
       const passedCount = g.criteria.filter((c) => c.status === 'passed').length
       const failedCount = g.criteria.filter((c) => c.status === 'failed').length
       const pendingCount = g.criteria.filter((c) => c.status === 'pending').length
@@ -807,10 +832,20 @@ export class GoalStore {
     const taskSet = new Set(goal.linkedTaskIds)
     const linkedTasks = allTasks
       .filter((t) => taskSet.has(t.id))
-      .map((t) => ({ id: t.id, title: t.title, status: t.status, note: t.note.slice(0, 180) }))
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        status: t.status,
+        note: t.note.slice(0, 180),
+      }))
 
     // Gather linked memories + automatic keyword matches
-    const relevantMemories: Array<{ key: string; tags: string[]; excerpt: string; linked: boolean }> = []
+    const relevantMemories: Array<{
+      key: string
+      tags: string[]
+      excerpt: string
+      linked: boolean
+    }> = []
     const seenMemKeys = new Set<string>()
     for (const key of goal.linkedMemoryKeys.slice(0, 8)) {
       const mem = await deps.memory.get(key)
@@ -831,7 +866,11 @@ export class GoalStore {
       .filter((w) => w.length >= 3)
     const queryTerm = keywords.slice(0, 4).join(' ')
     if (queryTerm) {
-      const searchRes = await deps.memory.search({ query: queryTerm, limit: 6, offset: 0 })
+      const searchRes = await deps.memory.search({
+        query: queryTerm,
+        limit: 6,
+        offset: 0,
+      })
       for (const hit of searchRes.hits) {
         if (seenMemKeys.has(hit.key)) continue
         seenMemKeys.add(hit.key)
@@ -874,14 +913,14 @@ export class GoalStore {
       ...(unmetCriteria.length > 0
         ? unmetCriteria.map(
             (c) =>
-              `- [${c.status.toUpperCase()}] (${c.kind}${c.target ? `: ${c.target}` : ''}) **${c.title}** — ${c.evidence ?? 'oczekuje na realizację'}`,
+              `- [${c.status.toUpperCase()}] (${c.kind}${c.target ? `: ${c.target}` : ''}) **${c.title}** - ${c.evidence ?? 'pending completion'}`,
           )
-        : ['- Brak niespełnionych kryteriów — cel gotowy!']),
+        : ['- No unmet criteria: the goal is ready!']),
       '',
       '## Passed Criteria',
       ...(passedCriteria.length > 0
         ? passedCriteria.map((c) => `- [PASSED] **${c.title}** — ${c.evidence ?? 'zweryfikowano'}`)
-        : ['- Jeszcze brak zaliczonych kryteriów.']),
+        : ['- No criteria are met yet.']),
     ]
 
     if (linkedTasks.length > 0) {
@@ -911,9 +950,9 @@ export class GoalStore {
     lines.push(
       '',
       '## Goal Execution Loop',
-      '1. Realizuj pierwsze niespełnione kryterium powyżej.',
-      '2. Po każdej zmianie zapisuj decyzje i artefakty przez `goal_log_progress`.',
-      '3. Wywołaj `goal_verify`, aby deterministycznie potwierdzić postęp i osiągnięcie celu.',
+      '1. Complete the first unmet criterion above.',
+      '2. After every change record the decisions and artifacts with `goal_log_progress`.',
+      '3. Call `goal_verify` to deterministically confirm progress and goal completion.',
     )
 
     const renderedMarkdown = lines.join('\n').slice(0, maxChars)

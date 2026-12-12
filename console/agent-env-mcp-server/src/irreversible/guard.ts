@@ -35,7 +35,8 @@ export interface IrreversibleGuardInput {
   now?: number
 }
 
-export type IrreversibleRefusalReason = 'no_consent' | 'expired' | 'revoked' | 'params_mismatch' | 'second_eye_required' | 'read_only_access'
+export type IrreversibleRefusalReason =
+  'no_consent' | 'expired' | 'revoked' | 'params_mismatch' | 'second_eye_required' | 'read_only_access'
 
 export interface IrreversibleAllowance {
   allowed: true
@@ -67,25 +68,27 @@ function cliEntry(): string {
 function grantHint(action: IrreversibleAction): string {
   const ttl = Math.max(1, Math.round(action.consentTtlMs / 60_000))
   const command = `npx tsx ${cliEntry()} --consent grant --action ${action.id} --ttl ${ttl}m --by operator`
-  const second = action.fourEyes ? ' Ta akcja wymaga dwóch różnych operatorów (cztery oczy): wydaj drugą zgodę z innym --by.' : ''
-  return `Zgoda operatora: ${command}.${second} Podgląd bez wykonania: dodaj "dryRun": true.`
+  const second = action.fourEyes
+    ? ' This action requires two different operators (four eyes): issue the second approval with a different --by.'
+    : ''
+  return `Operator consent: ${command}.${second} Preview without execution: add "dryRun": true.`
 }
 
 function refusalReasonText(reason: IrreversibleRefusalReason, action: IrreversibleAction): string {
   switch (reason) {
     case 'read_only_access':
-      return `Profil albo tryb dostępu ma tylko prawo odczytu, więc akcja "${action.id}" jest niedostępna.`
+      return `The profile or access mode is read-only, so action "${action.id}" is not available.`
     case 'expired':
-      return `Zgoda na "${action.id}" wygasła przed tym wywołaniem.`
+      return `Consent for "${action.id}" expired before this call.`
     case 'revoked':
-      return `Zgoda na "${action.id}" została odwołana.`
+      return `Consent for "${action.id}" was revoked.`
     case 'params_mismatch':
-      return `Zgoda na "${action.id}" dotyczy innych parametrów (niezgodny skrót wywołania).`
+      return `Consent for "${action.id}" covers other parameters (call digest mismatch).`
     case 'second_eye_required':
-      return `Zgoda na "${action.id}" wymaga dwóch różnych operatorów (cztery oczy).`
+      return `Approval for "${action.id}" requires two different operators (four eyes).`
     case 'no_consent':
     default:
-      return `Brak zgody operatora na akcję "${action.id}".`
+      return `No operator consent for action "${action.id}".`
   }
 }
 
@@ -136,13 +139,17 @@ export async function guardIrreversibleCall(input: IrreversibleGuardInput): Prom
           requiresConsent: action.requiresConsent,
           consumesConsent: true,
         },
-        call: { tool: input.tool, target: match.target, paramsHash: match.paramsHash },
+        call: {
+          tool: input.tool,
+          target: match.target,
+          paramsHash: match.paramsHash,
+        },
         consent: {
           satisfied: decision.ok,
           reason: decision.ok ? null : (decision.reason ?? 'no_consent'),
           grantedBy: decision.grantedBy,
         },
-        message: `Podgląd akcji "${action.id}". Nic nie zostało wykonane.`,
+        message: `Preview of action "${action.id}". Nothing was executed.`,
       }),
     }
   }
@@ -160,7 +167,7 @@ export async function guardIrreversibleCall(input: IrreversibleGuardInput): Prom
       reason: 'read_only_access',
       response: fail(
         `IRREVERSIBLE_CONSENT_REQUIRED:${action.id} — ${refusalReasonText('read_only_access', action)}`,
-        `${action.description} Włącz prawo zapisu (AGENT_ENV_ACCESS=write albo profil ops/full) i wydaj zgodę: ${grantHint(action)}`,
+        `${action.description} Enable write access (AGENT_ENV_ACCESS=write or the ops/full profile) and issue the approval: ${grantHint(action)}`,
       ),
     }
   }

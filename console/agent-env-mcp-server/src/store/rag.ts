@@ -62,11 +62,40 @@ interface RagIndexFile {
 const COLLECTION_RE = /^[a-z0-9][a-z0-9_-]{0,48}$/i
 
 const ALLOWED_TEXT_EXTENSIONS = new Set([
-  '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs',
-  '.json', '.md', '.mdx', '.txt', '.yaml', '.yml', '.toml',
-  '.html', '.css', '.scss', '.sql', '.sh', '.py', '.go', '.rs',
-  '.java', '.kt', '.rb', '.php', '.c', '.h', '.cpp', '.hpp',
-  '.xml', '.csv', '.graphql', '.prisma', '.dockerfile',
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '.md',
+  '.mdx',
+  '.txt',
+  '.yaml',
+  '.yml',
+  '.toml',
+  '.html',
+  '.css',
+  '.scss',
+  '.sql',
+  '.sh',
+  '.py',
+  '.go',
+  '.rs',
+  '.java',
+  '.kt',
+  '.rb',
+  '.php',
+  '.c',
+  '.h',
+  '.cpp',
+  '.hpp',
+  '.xml',
+  '.csv',
+  '.graphql',
+  '.prisma',
+  '.dockerfile',
 ])
 
 const IGNORED_PATH_SEGMENTS = new Set([
@@ -81,10 +110,14 @@ const IGNORED_PATH_SEGMENTS = new Set([
   '__pycache__',
 ])
 
-const SENSITIVE_FILE_RE = /(?:^|\/)(?:\.env(?:\..+)?|id_rsa.*|id_ed25519.*|.*\.(?:pem|key|p12|pfx|jks|crt|sqlite|db|lock))$/i
+const SENSITIVE_FILE_RE =
+  /(?:^|\/)(?:\.env(?:\..+)?|id_rsa.*|id_ed25519.*|.*\.(?:pem|key|p12|pfx|jks|crt|sqlite|db|lock))$/i
 
 function normalizeCollection(raw?: string): string {
-  const clean = (raw ?? 'default').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
+  const clean = (raw ?? 'default')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
   if (!clean || !COLLECTION_RE.test(clean)) return 'default'
   return clean
 }
@@ -131,9 +164,19 @@ function chunkTextWithLines(
   text: string,
   maxChars = 1100,
   overlapLines = 3,
-): Array<{ text: string; startLine: number; endLine: number; tokenCount: number }> {
+): Array<{
+  text: string
+  startLine: number
+  endLine: number
+  tokenCount: number
+}> {
   const lines = text.replace(/\r\n/g, '\n').split('\n')
-  const chunks: Array<{ text: string; startLine: number; endLine: number; tokenCount: number }> = []
+  const chunks: Array<{
+    text: string
+    startLine: number
+    endLine: number
+    tokenCount: number
+  }> = []
   let i = 0
 
   while (i < lines.length) {
@@ -260,9 +303,9 @@ export class RagStore {
   }): Promise<{ document: RagDocumentRecord; replaced: boolean }> {
     const collection = normalizeCollection(input.collection)
     const title = input.title.trim().slice(0, 180)
-    if (!title) throw new Error('Wymagany jest tytuł dokumentu do zaindeksowania.')
+    if (!title) throw new Error('A document title is required for indexing.')
     const content = input.content.trim()
-    if (!content) throw new Error('Treść dokumentu nie może być pusta.')
+    if (!content) throw new Error('The document content must not be empty.')
     if (content.length > 512_000) {
       throw new Error('Dokument przekracza maksymalny limit 512 KB dla pojedynczego wpisu RAG.')
     }
@@ -270,7 +313,10 @@ export class RagStore {
     const chunkSize = Math.min(Math.max(input.chunkSize ?? 1100, 300), 3000)
     const contentHash = createHash('sha256').update(content).digest('hex').slice(0, 24)
     const sourcePath = input.sourcePath ? input.sourcePath.trim().replace(/\\/g, '/') : null
-    const tags = (input.tags ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 12)
+    const tags = (input.tags ?? [])
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 12)
 
     return withLock(this.lockDir, 'rag-index', async () => {
       const data = await this.readFile()
@@ -279,7 +325,8 @@ export class RagStore {
       const existingIdx = data.documents.findIndex(
         (d) =>
           d.collection === collection &&
-          ((sourcePath && d.sourcePath === sourcePath) || (!sourcePath && d.title.toLowerCase() === title.toLowerCase())),
+          ((sourcePath && d.sourcePath === sourcePath) ||
+            (!sourcePath && d.title.toLowerCase() === title.toLowerCase())),
       )
 
       const existing = existingIdx >= 0 ? data.documents[existingIdx]! : null
@@ -325,7 +372,9 @@ export class RagStore {
 
       // Enforce safe global cap (max 6000 chunks)
       if (data.chunks.length > 6000) {
-        throw new Error('Przekroczono limit 6000 fragmentów w indeksie RAG. Usuń niepotrzebne dokumenty przed dodaniem kolejnych.')
+        throw new Error(
+          'The RAG index exceeded the limit of 6000 chunks. Remove unneeded documents before adding more.',
+        )
       }
 
       await this.writeFile(data)
@@ -350,7 +399,7 @@ export class RagStore {
     const absTarget = resolveInside(this.config.workspaceDir, relTarget)
     const st = await stat(absTarget).catch(() => null)
     if (!st) {
-      throw new Error(`Ścieżka "${relTarget}" nie istnieje w przestrzeni roboczej.`)
+      throw new Error(`Path "${relTarget}" does not exist in the workspace.`)
     }
 
     const maxFiles = Math.min(Math.max(input.maxFiles ?? 80, 1), 200)
@@ -416,11 +465,7 @@ export class RagStore {
     }
   }
 
-  async search(input: {
-    query: string
-    collection?: string
-    limit?: number
-  }): Promise<{
+  async search(input: { query: string; collection?: string; limit?: number }): Promise<{
     query: string
     collection: string | null
     totalCandidates: number
@@ -428,7 +473,12 @@ export class RagStore {
   }> {
     const query = input.query.trim()
     if (!query) {
-      return { query: '', collection: input.collection ?? null, totalCandidates: 0, hits: [] }
+      return {
+        query: '',
+        collection: input.collection ?? null,
+        totalCandidates: 0,
+        hits: [],
+      }
     }
     const collectionFilter = input.collection?.trim() ? normalizeCollection(input.collection) : null
     const limit = Math.min(Math.max(input.limit ?? 8, 1), 30)
@@ -437,7 +487,12 @@ export class RagStore {
     const docById = new Map(data.documents.map((d) => [d.id, d]))
     const candidates = collectionFilter ? data.chunks.filter((c) => c.collection === collectionFilter) : data.chunks
     if (candidates.length === 0) {
-      return { query, collection: collectionFilter, totalCandidates: 0, hits: [] }
+      return {
+        query,
+        collection: collectionFilter,
+        totalCandidates: 0,
+        hits: [],
+      }
     }
 
     const qTokens = tokenize(query)

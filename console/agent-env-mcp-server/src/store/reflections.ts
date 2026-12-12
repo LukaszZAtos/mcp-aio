@@ -5,11 +5,7 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { redactText } from '../lib/redact.js'
 import { withLock } from '../lib/lock.js'
 
-export type FindingVerificationStatus =
-  | 'observation_only'
-  | 'hypothesis'
-  | 'verified_by_eval'
-  | 'applied_to_skill'
+export type FindingVerificationStatus = 'observation_only' | 'hypothesis' | 'verified_by_eval' | 'applied_to_skill'
 
 export type FindingSeverity = 'low' | 'medium' | 'high' | 'critical'
 export type FindingConfidence = 'low' | 'medium' | 'high'
@@ -84,7 +80,9 @@ export class ReflectionStore {
     try {
       const parsed = JSON.parse(raw) as Partial<ReflectionsFile>
       if (!Array.isArray(parsed.reports)) return []
-      return parsed.reports.filter((r): r is ReflectionReport => typeof r?.id === 'string' && typeof r?.sessionId === 'string')
+      return parsed.reports.filter(
+        (r): r is ReflectionReport => typeof r?.id === 'string' && typeof r?.sessionId === 'string',
+      )
     } catch {
       return []
     }
@@ -92,7 +90,10 @@ export class ReflectionStore {
 
   private async saveAll(reports: ReflectionReport[]): Promise<void> {
     await this.init()
-    const payload: ReflectionsFile = { version: 1, reports: reports.slice(-500) }
+    const payload: ReflectionsFile = {
+      version: 1,
+      reports: reports.slice(-500),
+    }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
@@ -140,9 +141,7 @@ export class ReflectionStore {
         confidence: input.confidence,
         // Never mark confirmed purely from AI prose; without eval proof, cap at hypothesis/observation
         verificationStatus:
-          input.evidence.length === 0
-            ? 'observation_only'
-            : (input.verificationStatus ?? 'hypothesis'),
+          input.evidence.length === 0 ? 'observation_only' : (input.verificationStatus ?? 'hypothesis'),
         observations: input.observations.map((o) => redactText(o.trim())).filter(Boolean),
         rootCauseHypothesis: redactText(input.rootCauseHypothesis.trim()),
         evidence: input.evidence.map((ev) => ({
@@ -183,7 +182,7 @@ export class ReflectionStore {
       const report = all.find((r) => r.id === reportId)
       if (!report) return null
       const proposal = report.proposals.find((p) => p.id === proposalId)
-      if (!proposal) throw new Error(`Nie znaleziono propozycji ${proposalId} w raporcie ${reportId}.`)
+      if (!proposal) throw new Error(`No proposal ${proposalId} in report ${reportId} found.`)
       proposal.status = status
       proposal.appliedAt = status === 'applied' ? new Date().toISOString() : null
       proposal.appliedVersionId = appliedVersionId ?? null

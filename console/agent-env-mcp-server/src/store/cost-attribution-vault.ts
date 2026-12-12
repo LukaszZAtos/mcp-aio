@@ -25,11 +25,7 @@ async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
 }
 
 export type KnowledgeVaultCategory =
-  | 'security_finding'
-  | 'architecture_decision'
-  | 'verified_protocol'
-  | 'domain_invariant'
-  | 'incident_postmortem'
+  'security_finding' | 'architecture_decision' | 'verified_protocol' | 'domain_invariant' | 'incident_postmortem'
 
 export interface KnowledgeVaultVersionRecord {
   version: number
@@ -99,13 +95,15 @@ function computeVaultVersionSha256(input: {
 }
 
 function slugifyVaultKey(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-_]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 100) || 'vault-chunk'
+  return (
+    raw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 100) || 'vault-chunk'
+  )
 }
 
 function buildBaselineKnowledgeVaultEntries(): KnowledgeVaultEntry[] {
@@ -134,7 +132,7 @@ function buildBaselineKnowledgeVaultEntries(): KnowledgeVaultEntry[] {
   }> = [
     {
       slug: 'mcp-gateway-progressive-discovery-invariant',
-      title: 'Protokół Bramy Progresywnej MCP (3 meta-narzędzia = 195 tokenów/turę)',
+      title: 'MCP progressive gateway protocol (3 meta-tools = 195 tokens per turn)',
       category: 'architecture_decision',
       tags: ['mcp-gateway', 'context-window', 'finops', 'cursor-limit'],
       projectId: 'proj_mcp_platform_core',
@@ -144,41 +142,43 @@ function buildBaselineKnowledgeVaultEntries(): KnowledgeVaultEntry[] {
       sourceMemoryKey: 'architecture/mcp-progressive-gateway',
       evidenceRefs: ['trc_gateway_profile_bench', 'agent-env-mcp-server/src/tools/gateway.ts'],
       committedAt: '2026-11-28T10:15:00.000Z',
-      summary: 'Eksponowanie wyłącznie tool_search, tool_dispatch i code_mode_exec redukuje narzut schematu o 98.3% względem profilu full.',
+      summary:
+        'Exposing only tool_search, tool_dispatch and code_mode_exec cuts schema overhead by 98.3% against the full profile.',
       content: [
         '# Niezmiennik Architektoniczny: Brama Progresywna MCP (`?profile=gateway`)',
         '',
-        '## Uzasadnienie i Dowód',
-        '- Pełny katalog ponad 165 narzędzi generuje ~11 500 tokenów schematu w każdej turze modelu.',
-        '- Profil `?profile=gateway` rejestruje w `tools/list` wyłącznie 3 meta-narzędzia: `tool_search`, `tool_dispatch`, `code_mode_exec` (~195 tokenów/turę).',
+        '## Rationale and evidence',
+        '- The full catalogue of more than 165 tools generates about 11500 schema tokens in every model turn.',
+        '- The `?profile=gateway` profile registers only 3 meta-tools in `tools/list`: `tool_search`, `tool_dispatch`, `code_mode_exec` (~195 tokens per turn).',
         '',
-        '## Reguła Egzekwowana Między Przebiegami',
-        '1. Agent łączący się przez `/mcp?profile=gateway` odkrywa narzędzia leniwie przez `tool_search`.',
-        '2. `tool_dispatch` egzekwuje sufit uprawnień tokenu (`dispatchCeilingGroups`), blokując obejście uprawnień.',
+        '## Rule enforced between runs',
+        '1. An agent that connects through `/mcp?profile=gateway` discovers tools lazily with `tool_search`.',
+        '2. `tool_dispatch` enforces the token permission ceiling (`dispatchCeilingGroups`), blocking permission bypass.',
       ].join('\n'),
       v2: {
         verifiedByAgent: 'security-delta',
         sourceRunId: 'run_gateway_audit_02',
         evidenceRefs: ['trc_gateway_quarantine_check', 'agent-env-mcp-server/src/runtime.ts'],
         committedAt: '2026-12-03T14:20:00.000Z',
-        summary: 'Rozszerzono gwarancję v2 o wykluczanie objętych kwarantanną mostków drift_detected oraz egzekwowanie X-MCP-Token-Policy-Clamped.',
+        summary:
+          'Extended guarantee v2 to exclude quarantined bridges with drift_detected and to enforce X-MCP-Token-Policy-Clamped.',
         content: [
           '# Niezmiennik Architektoniczny: Brama Progresywna MCP (`?profile=gateway`) — Wersja v2',
           '',
-          '## Uzasadnienie i Dowód',
-          '- Pełny katalog ponad 165 narzędzi generuje ~11 500 tokenów schematu w każdej turze modelu.',
-          '- Profil `?profile=gateway` rejestruje w `tools/list` wyłącznie 3 meta-narzędzia: `tool_search`, `tool_dispatch`, `code_mode_exec` (~195 tokenów/turę).',
+          '## Rationale and evidence',
+          '- The full catalogue of more than 165 tools generates about 11500 schema tokens in every model turn.',
+          '- The `?profile=gateway` profile registers only 3 meta-tools in `tools/list`: `tool_search`, `tool_dispatch`, `code_mode_exec` (~195 tokens per turn).',
           '',
-          '## Reguła Egzekwowana Między Przebiegami (v2)',
-          '1. Agent łączący się przez `/mcp?profile=gateway` odkrywa narzędzia leniwie przez `tool_search`.',
-          '2. `tool_dispatch` bezwzględnie egzekwuje sufit uprawnień tokenu (`dispatchCeilingGroups` + nagłówek `X-MCP-Token-Policy-Clamped`).',
-          '3. Zewnętrzne serwery Mostka MCP ze statusem `drift_detected` są automatycznie odcinane z indeksu `tool_search` do czasu zatwierdzenia Re-pin SHA-256.',
+          '## Rule enforced between runs (v2)',
+          '1. An agent that connects through `/mcp?profile=gateway` discovers tools lazily with `tool_search`.',
+          '2. `tool_dispatch` strictly enforces the token permission ceiling (`dispatchCeilingGroups` + the `X-MCP-Token-Policy-Clamped` header).',
+          '3. External MCP Bridge servers with status `drift_detected` are cut from the `tool_search` index until the SHA-256 re-pin is approved.',
         ].join('\n'),
       },
     },
     {
       slug: 'sandbox-zero-io-and-secret-scrub-contract',
-      title: 'Izolacja Sandboxa: Zero-I/O V8 VM oraz czyszczenie sekretów z process.env',
+      title: 'Sandbox isolation: zero-I/O V8 VM and secret scrubbing from process.env',
       category: 'security_finding',
       tags: ['sandbox', 'security', 'zero-io', 'secret-redaction'],
       projectId: 'proj_security_hardening',
@@ -188,19 +188,20 @@ function buildBaselineKnowledgeVaultEntries(): KnowledgeVaultEntry[] {
       sourceMemoryKey: 'security/sandbox-isolation-rules',
       evidenceRefs: ['trc_sandbox_vm_eval_01', 'agent-env-mcp-server/src/store/sandboxes.ts'],
       committedAt: '2026-12-01T09:40:00.000Z',
-      summary: 'Każde wykonanie w SandboxStore oddziela binarkę od tablicy argumentów (shell: false) i usuwa klucze API/tokeny z process.env.',
+      summary:
+        'Every SandboxStore execution separates the binary from the argument array (shell: false) and strips API keys and tokens from process.env.',
       content: [
-        '# Potwierdzony Kontrakt Bezpieczeństwa: Izolacja Wykonawcza SandboxStore',
+        '# Confirmed security contract: SandboxStore execution isolation',
         '',
         '## Weryfikacja',
-        '- Tryb `program-args` uruchamia procesy wyłącznie przez `spawn(program, args, { shell: false })` z jawną allowlistą binarek.',
-        '- Funkcja `buildScrubbedSandboxEnv` usuwa wszystkie zmienne zawierające `KEY`, `TOKEN`, `SECRET`, `PASSWORD` i ustawia `SANDBOX_ISOLATED=1`.',
-        '- Tryb `js-vm` wykorzystuje czysty kontekst `vm.createContext` bez `process`, `require`, `fs` ani dostępu sieciowego.',
+        '- The `program-args` mode starts processes only through `spawn(program, args, { shell: false })` with an explicit binary allowlist.',
+        '- The `buildScrubbedSandboxEnv` function removes every variable containing `KEY`, `TOKEN`, `SECRET` or `PASSWORD` and sets `SANDBOX_ISOLATED=1`.',
+        '- The `js-vm` mode uses a clean `vm.createContext` with no `process`, `require`, `fs` or network access.',
       ].join('\n'),
     },
     {
       slug: 'ed25519-snapshot-chain-and-approval-binding',
-      title: 'Kryptograficzna ciągłość migawek Ed25519 oraz wiązanie zgód po paramsHash SHA-256',
+      title: 'Ed25519 snapshot cryptographic continuity and approval binding by paramsHash SHA-256',
       category: 'domain_invariant',
       tags: ['ed25519', 'sha256', 'approvals', 'immutability'],
       projectId: 'proj_security_hardening',
@@ -210,14 +211,15 @@ function buildBaselineKnowledgeVaultEntries(): KnowledgeVaultEntry[] {
       sourceMemoryKey: null,
       evidenceRefs: ['trc_snapshot_verify_07', 'agent-env-mcp-server/src/store/snapshots.ts'],
       committedAt: '2026-12-04T16:05:00.000Z',
-      summary: 'Żadna zgoda operatora nie może zostać odziedziczona przy zmianie parametrów (weryfikacja kanonicznego paramsHash SHA-256 + TTL).',
+      summary:
+        'No operator approval may be inherited when parameters change (canonical paramsHash SHA-256 and TTL verification).',
       content: [
-        '# Niezmiennik Domenowy: Wiązanie Zgód i Łańcuch Migawek Ed25519',
+        '# Domain invariant: approval binding and Ed25519 snapshot chain',
         '',
         '## Gwarancje Kryptograficzne',
-        '1. Zgoda w `ApprovalStore` jest powiązana z kanonicznym skrótem `paramsHash` (SHA-256), `sessionId`, `tool`, `target` oraz czasem wygaśnięcia `expiresAt`.',
-        '2. Zmiana dowolnego argumentu wywołania generuje inny `paramsHash` i wymusza nową decyzję operatora.',
-        '3. Migawki w `SnapshotStore` przechowują `previousStateRootHash` i podpis `Ed25519`, blokując przywrócenie zmodyfikowanego pliku z dysku.',
+        '1. An approval in `ApprovalStore` is bound to the canonical `paramsHash` digest (SHA-256), `sessionId`, `tool`, `target` and the `expiresAt` expiry.',
+        '2. Changing any call argument produces a different `paramsHash` and forces a new operator decision.',
+        '3. Snapshots in `SnapshotStore` keep `previousStateRootHash` and an `Ed25519` signature, blocking restore of a file modified on disk.',
       ].join('\n'),
     },
   ]
@@ -331,7 +333,10 @@ export class KnowledgeVaultStore {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
-  async getEntry(slug: string, version?: number): Promise<{
+  async getEntry(
+    slug: string,
+    version?: number,
+  ): Promise<{
     entry: KnowledgeVaultEntry
     selectedVersion: KnowledgeVaultVersionRecord
   } | null> {
@@ -341,7 +346,7 @@ export class KnowledgeVaultStore {
     if (!entry) return null
     const selectedVersion =
       version !== undefined
-        ? entry.versions.find((v) => v.version === version) ?? entry.versions[entry.versions.length - 1]!
+        ? (entry.versions.find((v) => v.version === version) ?? entry.versions[entry.versions.length - 1]!)
         : entry.versions[entry.versions.length - 1]!
     return {
       entry,
@@ -503,10 +508,10 @@ export class KnowledgeVaultStore {
   }> {
     const mem = await memoryStore.get(input.memoryKey)
     if (!mem) {
-      throw new Error(`Nie znaleziono klucza pamięci roboczej '${input.memoryKey}' do promocji do Skarbca Wiedzy.`)
+      throw new Error(`No working memory key '${input.memoryKey}' to promote to the knowledge vault.`)
     }
     const slug = slugifyVaultKey(input.slug || input.memoryKey)
-    const title = (input.title ?? '').trim() || `Zweryfikowana wiedza z pamięci: ${mem.key}`
+    const title = (input.title ?? '').trim() || `Verified knowledge from memory: ${mem.key}`
     const category: KnowledgeVaultCategory = input.category ?? 'verified_protocol'
     const outcome = await this.commitChunk({
       slug,
@@ -635,7 +640,7 @@ export class KnowledgeVaultStore {
             status: 'broken_parent_chain',
             expectedSha256: ver.contentSha256,
             computedSha256: computed,
-            detail: `Niezgodny skrót rodzica w wersji ${ver.versionId}: oczekiwano ${prevSha ?? 'null'}, otrzymano ${ver.previousVersionSha256 ?? 'null'}.`,
+            detail: `Parent digest mismatch in version ${ver.versionId}: expected ${prevSha ?? 'null'}, got ${ver.previousVersionSha256 ?? 'null'}.`,
           })
         } else if (computed !== ver.contentSha256) {
           intact = false
@@ -645,7 +650,7 @@ export class KnowledgeVaultStore {
             status: 'hash_mismatch',
             expectedSha256: ver.contentSha256,
             computedSha256: computed,
-            detail: `Skrót SHA-256 treści wersji ${ver.versionId} nie zgadza się z zapisanym podpisem.`,
+            detail: `The SHA-256 digest of version ${ver.versionId} does not match the stored signature.`,
           })
         } else {
           findings.push({
@@ -884,9 +889,23 @@ export interface AgentCostAttributionReport {
     activeAgentsCount: number
     activeProjectsCount: number
     workflowsAnalyzedCount: number
-    topConsumingAgent: { agentId: string; costUsd: number; tokens: number } | null
-    topConsumingProject: { projectId: string; projectName: string; costUsd: number; tokens: number } | null
-    topConsumingWorkflow: { workflowId: string; workflowName: string; costUsd: number; tokens: number } | null
+    topConsumingAgent: {
+      agentId: string
+      costUsd: number
+      tokens: number
+    } | null
+    topConsumingProject: {
+      projectId: string
+      projectName: string
+      costUsd: number
+      tokens: number
+    } | null
+    topConsumingWorkflow: {
+      workflowId: string
+      workflowName: string
+      costUsd: number
+      tokens: number
+    } | null
     avgCostPerVerifiedOutcomeUsd: number
   }
   agentAttributions: AgentCostAttributionItem[]
@@ -912,11 +931,36 @@ export const MODEL_PRICING_TABLE: Array<{
   outputUsdPer1MTokens: number
   blendedUsdPer1MTokens: number
 }> = [
-  { model: 'gemini-2.5-flash', inputUsdPer1MTokens: 0.3, outputUsdPer1MTokens: 2.5, blendedUsdPer1MTokens: 0.95 },
-  { model: 'gemini-2.5-pro', inputUsdPer1MTokens: 1.25, outputUsdPer1MTokens: 10.0, blendedUsdPer1MTokens: 3.8 },
-  { model: 'gpt-4o', inputUsdPer1MTokens: 2.5, outputUsdPer1MTokens: 10.0, blendedUsdPer1MTokens: 4.75 },
-  { model: 'claude-3-7-sonnet', inputUsdPer1MTokens: 3.0, outputUsdPer1MTokens: 15.0, blendedUsdPer1MTokens: 6.6 },
-  { model: 'hermes-3-llama-3.1-70b', inputUsdPer1MTokens: 0.6, outputUsdPer1MTokens: 0.9, blendedUsdPer1MTokens: 0.7 },
+  {
+    model: 'gemini-2.5-flash',
+    inputUsdPer1MTokens: 0.3,
+    outputUsdPer1MTokens: 2.5,
+    blendedUsdPer1MTokens: 0.95,
+  },
+  {
+    model: 'gemini-2.5-pro',
+    inputUsdPer1MTokens: 1.25,
+    outputUsdPer1MTokens: 10.0,
+    blendedUsdPer1MTokens: 3.8,
+  },
+  {
+    model: 'gpt-4o',
+    inputUsdPer1MTokens: 2.5,
+    outputUsdPer1MTokens: 10.0,
+    blendedUsdPer1MTokens: 4.75,
+  },
+  {
+    model: 'claude-3-7-sonnet',
+    inputUsdPer1MTokens: 3.0,
+    outputUsdPer1MTokens: 15.0,
+    blendedUsdPer1MTokens: 6.6,
+  },
+  {
+    model: 'hermes-3-llama-3.1-70b',
+    inputUsdPer1MTokens: 0.6,
+    outputUsdPer1MTokens: 0.9,
+    blendedUsdPer1MTokens: 0.7,
+  },
 ]
 
 function resolveModelPricing(modelName: string | null | undefined): {
@@ -947,8 +991,7 @@ export function computeInferenceCostUsd(input: {
   const inputTokens = Math.max(0, input.promptTokens + input.toolResultTokens)
   const outputTokens = Math.max(0, input.completionTokens)
   const rawUsd =
-    (inputTokens / 1_000_000) * pricing.inputUsdPer1MTokens +
-    (outputTokens / 1_000_000) * pricing.outputUsdPer1MTokens
+    (inputTokens / 1_000_000) * pricing.inputUsdPer1MTokens + (outputTokens / 1_000_000) * pricing.outputUsdPer1MTokens
   return Math.round(rawUsd * 10000) / 10000
 }
 
@@ -961,14 +1004,14 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         targetType: 'agent',
         targetId: 'architect-alpha',
         allocatedBudgetUsd: 1.5,
-        justificationNote: 'Główny architekt systemowy i projektant kontraktów MCP oraz migracji wielomodułowych.',
+        justificationNote: 'Chief system architect and designer of MCP contracts and multi-module migrations.',
         updatedAt: now,
       },
       {
         targetType: 'agent',
         targetId: 'coder-beta',
         allocatedBudgetUsd: 2.0,
-        justificationNote: 'Implementacja kodu produkcyjnego, refaktoryzacja TypeScript i wykonywanie potoków narzędziowych.',
+        justificationNote: 'Production code implementation, TypeScript refactoring and tool pipeline execution.',
         updatedAt: now,
       },
       {
@@ -982,21 +1025,21 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         targetType: 'agent',
         targetId: 'security-delta',
         allocatedBudgetUsd: 1.25,
-        justificationNote: 'Audyt sandboxów Zero-I/O, skanowanie Indirect Prompt Injection i walidacja łańcucha Ed25519.',
+        justificationNote: 'Zero-I/O sandbox audit, indirect prompt injection scanning and Ed25519 chain validation.',
         updatedAt: now,
       },
       {
         targetType: 'project',
         targetId: 'proj_mcp_platform_core',
         allocatedBudgetUsd: 3.2,
-        justificationNote: 'Rozwój rdzenia MCP-AIO, Bramy Progresywnej i orkiestracji wieloagentowej.',
+        justificationNote: 'MCP-AIO core, progressive gateway and multi-agent orchestration development.',
         updatedAt: now,
       },
       {
         targetType: 'project',
         targetId: 'proj_security_hardening',
         allocatedBudgetUsd: 2.75,
-        justificationNote: 'Utwardzanie granic bezpieczeństwa, zgód SHA-256 i izolacji wykonawczej.',
+        justificationNote: 'Hardening of security boundaries, SHA-256 approvals and execution isolation.',
         updatedAt: now,
       },
     ],
@@ -1006,7 +1049,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         agentId: 'architect-alpha',
         agentName: 'Architect Alpha',
         projectId: 'proj_mcp_platform_core',
-        projectName: 'Rdzeń Platformy MCP-AIO & Brama Progresywna',
+        projectName: 'MCP-AIO platform core and progressive gateway',
         workflowId: 'wf_progressive_gateway_design',
         workflowName: 'Projekt i benchmark Bramy Progresywnej (?profile=gateway)',
         workflowKind: 'workflow_pipeline',
@@ -1022,7 +1065,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
           toolResultTokens: 32_000,
         }),
         verifiedOutcome: true,
-        note: 'Zredukowano narzut schematu MCP o 98.3% (~11.3k tokenów oszczędności na turę).',
+        note: 'Reduced MCP schema overhead by 98.3% (~11.3k tokens saved per turn).',
         recordedAt: '2026-12-03T10:15:00.000Z',
       },
       {
@@ -1030,9 +1073,9 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         agentId: 'coder-beta',
         agentName: 'Coder Beta',
         projectId: 'proj_mcp_platform_core',
-        projectName: 'Rdzeń Platformy MCP-AIO & Brama Progresywna',
+        projectName: 'MCP-AIO platform core and progressive gateway',
         workflowId: 'wf_macro_tool_consolidation',
-        workflowName: 'Refaktoryzacja sekwencji narzędzi do Macro-Tools i Auto-Scale Dojo',
+        workflowName: 'Refactor tool sequences into macro-tools and auto-scale Dojo',
         workflowKind: 'dojo_run',
         model: 'gemini-2.5-flash',
         promptTokens: 110_000,
@@ -1046,7 +1089,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
           toolResultTokens: 54_000,
         }),
         verifiedOutcome: true,
-        note: 'Wdrożono dynamiczne skalowanie współbieżności Dojo i konsolidację skilli.',
+        note: 'Rolled out dynamic Dojo concurrency scaling and skill consolidation.',
         recordedAt: '2026-12-04T13:40:00.000Z',
       },
       {
@@ -1054,7 +1097,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         agentId: 'security-delta',
         agentName: 'Security Delta',
         projectId: 'proj_security_hardening',
-        projectName: 'Utwardzanie Bezpieczeństwa, Sandbox Zero-I/O & Ed25519',
+        projectName: 'Security hardening, zero-I/O sandbox and Ed25519',
         workflowId: 'wf_lethal_trifecta_firewall',
         workflowName: 'Audyt Lethal-Trifecta, Firewall Prompt Injection i Re-pin SHA-256',
         workflowKind: 'multi_agent_collab',
@@ -1070,7 +1113,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
           toolResultTokens: 26_000,
         }),
         verifiedOutcome: true,
-        note: 'Wykryto i zablokowano wektory eksfiltracji sekretów oraz dryf schematów zewnętrznych serwerów MCP.',
+        note: 'Detected and blocked secret exfiltration vectors and schema drift of external MCP servers.',
         recordedAt: '2026-12-04T18:20:00.000Z',
       },
       {
@@ -1078,9 +1121,9 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         agentId: 'tester-gamma',
         agentName: 'Tester Gamma',
         projectId: 'proj_security_hardening',
-        projectName: 'Utwardzanie Bezpieczeństwa, Sandbox Zero-I/O & Ed25519',
+        projectName: 'Security hardening, zero-I/O sandbox and Ed25519',
         workflowId: 'wf_e2e_regression_suite',
-        workflowName: 'Pełny przebieg ewaluacji asercji Dojo i weryfikacji łańcucha Ed25519',
+        workflowName: 'Full Dojo assertion evaluation and Ed25519 chain verification',
         workflowKind: 'dojo_run',
         model: 'gemini-2.5-flash',
         promptTokens: 78_000,
@@ -1094,7 +1137,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
           toolResultTokens: 41_000,
         }),
         verifiedOutcome: true,
-        note: 'Potwierdzono 100% przechodzenie zestawów testowych i integralność migawek kryptograficznych.',
+        note: 'Confirmed 100% test suite pass rate and cryptographic snapshot integrity.',
         recordedAt: '2026-12-05T09:10:00.000Z',
       },
     ],
@@ -1127,7 +1170,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
       {
         id: 'ptask_seed_01',
         projectId: 'proj_mcp_platform_core',
-        projectName: 'Rdzeń Platformy MCP-AIO & Brama Progresywna',
+        projectName: 'MCP-AIO platform core and progressive gateway',
         agentId: 'architect-alpha',
         taskTitle: 'Cykliczny benchmark latencji Bramy Progresywnej i auto-kompresji sesji',
         skillSlug: 'mcp-progressive-gateway',
@@ -1148,9 +1191,9 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
       {
         id: 'ptask_seed_02',
         projectId: 'proj_security_hardening',
-        projectName: 'Utwardzanie Bezpieczeństwa, Sandbox Zero-I/O & Ed25519',
+        projectName: 'Security hardening, zero-I/O sandbox and Ed25519',
         agentId: 'security-delta',
-        taskTitle: 'Głęboki pentest wieloagentowy Lethal-Trifecta i audyt 165 narzędzi MCP',
+        taskTitle: 'Deep multi-agent lethal-trifecta pentest and audit of 165 MCP tools',
         skillSlug: 'zero-trust-security-audit',
         model: 'claude-3-7-sonnet',
         plannedRunsCount: 5,
@@ -1171,7 +1214,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         projectId: 'proj_dojo_autonomous_evals',
         projectName: 'Autonomiczne Ewaluacje Poligonu Dojo & Macro-Tools',
         agentId: 'tester-gamma',
-        taskTitle: 'Automatyczna weryfikacja zestawów ewaluacyjnych i konsolidacja skilli',
+        taskTitle: 'Automatic evaluation set verification and skill consolidation',
         skillSlug: 'dojo-eval-runner',
         model: 'gemini-2.5-flash',
         plannedRunsCount: 8,
@@ -1307,7 +1350,7 @@ export class AgentCostAttributionStore {
       targetType: input.targetType,
       targetId,
       allocatedBudgetUsd: Math.max(0.01, Math.round(input.allocatedBudgetUsd * 100) / 100),
-      justificationNote: (input.justificationNote ?? 'Budżet przydzielony przez operatora FinOps.').trim(),
+      justificationNote: (input.justificationNote ?? 'Budget assigned by the FinOps operator.').trim(),
       updatedAt: now,
     }
     data.budgets.push(created)
@@ -1367,9 +1410,7 @@ export class AgentCostAttributionStore {
     }
 
     data.plannedTasks = [created, ...(data.plannedTasks ?? [])].slice(0, 150)
-    data.acknowledgedAlertIds = (data.acknowledgedAlertIds ?? []).filter(
-      (id) => !id.includes(projectId),
-    )
+    data.acknowledgedAlertIds = (data.acknowledgedAlertIds ?? []).filter((id) => !id.includes(projectId))
     await this.save(data)
     return { ...created }
   }
@@ -1395,7 +1436,7 @@ export class AgentCostAttributionStore {
     const limitUsd =
       input.definedLimitUsd !== undefined
         ? Math.max(0.01, Math.round(input.definedLimitUsd * 100) / 100)
-        : existingBudget?.allocatedBudgetUsd ?? 2.5
+        : (existingBudget?.allocatedBudgetUsd ?? 2.5)
 
     if (existingBudget) {
       existingBudget.allocatedBudgetUsd = limitUsd
@@ -1408,8 +1449,7 @@ export class AgentCostAttributionStore {
         targetType: 'project',
         targetId: projectId,
         allocatedBudgetUsd: limitUsd,
-        justificationNote:
-          (input.justificationNote ?? 'Limit budżetowy zdefiniowany w Future Cost Predictor.').trim(),
+        justificationNote: (input.justificationNote ?? 'Budget limit defined in the Future Cost Predictor.').trim(),
         updatedAt: now,
       })
     }
@@ -1419,7 +1459,7 @@ export class AgentCostAttributionStore {
     const thresholdPct =
       input.alertThresholdPct !== undefined
         ? Math.max(10, Math.min(100, Math.round(input.alertThresholdPct)))
-        : existingCfg?.alertThresholdPct ?? 85
+        : (existingCfg?.alertThresholdPct ?? 85)
     const horizonDays = data.projectionHorizonDays ?? 14
 
     let savedCfg: ProjectBudgetAlertThresholdConfig
@@ -1440,9 +1480,7 @@ export class AgentCostAttributionStore {
       alertConfigs.push(savedCfg)
     }
     data.alertConfigs = alertConfigs
-    data.acknowledgedAlertIds = (data.acknowledgedAlertIds ?? []).filter(
-      (id) => !id.includes(projectId),
-    )
+    data.acknowledgedAlertIds = (data.acknowledgedAlertIds ?? []).filter((id) => !id.includes(projectId))
     await this.save(data)
     return { ...savedCfg }
   }
@@ -1466,27 +1504,58 @@ export class AgentCostAttributionStore {
     dojoScheduler?: DojoScheduleStore
   }): Promise<AgentCostAttributionReport> {
     const data = await this.load()
-    const [runsList, orchestratorProjects, traceEvents, collabSessions, workflowDefs, scheduledDojo] = await Promise.all([
-      deps.runs.list(100),
-      deps.orchestrator.listProjects(),
-      deps.traces.read({ limit: 400 }),
-      deps.collaborations ? deps.collaborations.list(50) : Promise.resolve([]),
-      deps.workflows ? deps.workflows.list() : Promise.resolve([]),
-      deps.dojoScheduler ? deps.dojoScheduler.listAll() : Promise.resolve({ tasks: [], executions: [] }),
-    ])
+    const [runsList, orchestratorProjects, traceEvents, collabSessions, workflowDefs, scheduledDojo] =
+      await Promise.all([
+        deps.runs.list(100),
+        deps.orchestrator.listProjects(),
+        deps.traces.read({ limit: 400 }),
+        deps.collaborations ? deps.collaborations.list(50) : Promise.resolve([]),
+        deps.workflows ? deps.workflows.list() : Promise.resolve([]),
+        deps.dojoScheduler ? deps.dojoScheduler.listAll() : Promise.resolve({ tasks: [], executions: [] }),
+      ])
 
     // Map known projects and workstream agents from OrchestratorStore
     const projectMap = new Map<string, { projectId: string; projectName: string; status: string }>()
     const sessionToAgentProject = new Map<
       string,
-      { agentId: string; agentName: string; role: string; projectId: string; projectName: string }
+      {
+        agentId: string
+        agentName: string
+        role: string
+        projectId: string
+        projectName: string
+      }
     >()
     const agentRoleMap = new Map<string, { agentName: string; role: string }>([
-      ['architect-alpha', { agentName: 'Architect Alpha', role: 'Architekt Systemowy & Kontrakty MCP' }],
-      ['coder-beta', { agentName: 'Coder Beta', role: 'Inżynier Wykonawczy & Refaktoryzacja' }],
+      [
+        'architect-alpha',
+        {
+          agentName: 'Architect Alpha',
+          role: 'Architekt Systemowy & Kontrakty MCP',
+        },
+      ],
+      [
+        'coder-beta',
+        {
+          agentName: 'Coder Beta',
+          role: 'Implementation and refactoring engineer',
+        },
+      ],
       ['tester-gamma', { agentName: 'Tester Gamma', role: 'Weryfikacja E2E & Asercje Dojo' }],
-      ['security-delta', { agentName: 'Security Delta', role: 'Audytor Bezpieczeństwa & Sandbox Zero-I/O' }],
-      ['dojo-runner', { agentName: 'Dojo Autonomous Runner', role: 'Autonomiczny Poligon Wykonawczy' }],
+      [
+        'security-delta',
+        {
+          agentName: 'Security Delta',
+          role: 'Security auditor and zero-I/O sandbox',
+        },
+      ],
+      [
+        'dojo-runner',
+        {
+          agentName: 'Dojo Autonomous Runner',
+          role: 'Autonomiczny Poligon Wykonawczy',
+        },
+      ],
     ])
 
     for (const proj of orchestratorProjects) {
@@ -1515,14 +1584,14 @@ export class AgentCostAttributionStore {
     if (!projectMap.has('proj_mcp_platform_core')) {
       projectMap.set('proj_mcp_platform_core', {
         projectId: 'proj_mcp_platform_core',
-        projectName: 'Rdzeń Platformy MCP-AIO & Brama Progresywna',
+        projectName: 'MCP-AIO platform core and progressive gateway',
         status: 'active',
       })
     }
     if (!projectMap.has('proj_security_hardening')) {
       projectMap.set('proj_security_hardening', {
         projectId: 'proj_security_hardening',
-        projectName: 'Utwardzanie Bezpieczeństwa, Sandbox Zero-I/O & Ed25519',
+        projectName: 'Security hardening, zero-I/O sandbox and Ed25519',
         status: 'active',
       })
     }
@@ -1563,8 +1632,8 @@ export class AgentCostAttributionStore {
           item.totalTokens > 180_000 ? 'token_heavy' : item.verifiedOutcome ? 'high_efficiency' : 'balanced',
         optimizationRecommendation:
           item.totalTokens > 180_000
-            ? 'Włącz profil ?profile=gateway oraz Cross-Agent Semantic Tool Cache, aby obniżyć narzut tokenów narzędziowych o ~35%.'
-            : 'Optymalny stosunek kosztu do zweryfikowanego rezultatu — utrzymaj obecny przydział modelu.',
+            ? 'Enable the ?profile=gateway profile and the cross-agent semantic tool cache to cut tool token overhead by about 35%.'
+            : 'Optimal cost to verified-result ratio: keep the current model allocation.',
         executedAt: item.recordedAt,
       })
     }
@@ -1577,7 +1646,7 @@ export class AgentCostAttributionStore {
       const agentId = bound?.agentId ?? (run.skillSlug?.includes('sec') ? 'security-delta' : 'dojo-runner')
       const projectId = bound?.projectId ?? 'proj_mcp_platform_core'
       const projectName =
-        bound?.projectName ?? projectMap.get(projectId)?.projectName ?? 'Rdzeń Platformy MCP-AIO & Brama Progresywna'
+        bound?.projectName ?? projectMap.get(projectId)?.projectName ?? 'MCP-AIO platform core and progressive gateway'
       const model = run.model || 'gemini-2.5-flash'
       const promptTokens = Math.round(tokens * 0.52)
       const completionTokens = Math.round(tokens * 0.24)
@@ -1590,7 +1659,7 @@ export class AgentCostAttributionStore {
       })
       workflowItems.push({
         workflowId: run.id,
-        workflowName: run.title || `Przebieg Dojo (${run.skillSlug ?? 'ogólny'})`,
+        workflowName: run.title || `Dojo run (${run.skillSlug ?? 'general'})`,
         kind: 'dojo_run',
         agentId,
         projectId,
@@ -1603,14 +1672,13 @@ export class AgentCostAttributionStore {
         costUsd,
         shareOfTotalPct: 0,
         verifiedOutcome: run.status === 'succeeded',
-        efficiencyRating:
-          tokens > 40_000 ? 'token_heavy' : run.status === 'succeeded' ? 'high_efficiency' : 'balanced',
+        efficiencyRating: tokens > 40_000 ? 'token_heavy' : run.status === 'succeeded' ? 'high_efficiency' : 'balanced',
         optimizationRecommendation:
           run.status !== 'succeeded'
-            ? 'Przebieg nieukończony sukcesem — użyj Pre-Flight Budget Guard i zawęź allowedToolGroups przed ponowieniem.'
+            ? 'The run did not succeed: use the Pre-Flight Budget Guard and narrow allowedToolGroups before retrying.'
             : tokens > 40_000
-              ? 'Skonsoliduj powtarzalne kroki narzędziowe przebiegu Dojo do pojedynczego Macro-Tool.'
-              : 'Zweryfikowany przebieg Dojo w granicach budżetu tokenów.',
+              ? 'Consolidate the repeated tool steps of the Dojo run into a single macro-tool.'
+              : 'Verified Dojo run within the token budget.',
         executedAt: run.updatedAt || run.createdAt,
       })
     }
@@ -1638,11 +1706,11 @@ export class AgentCostAttributionStore {
       })
       workflowItems.push({
         workflowId: col.id,
-        workflowName: `Współpraca Agentów: ${col.title}`,
+        workflowName: `Agent collaboration: ${col.title}`,
         kind: 'multi_agent_collab',
         agentId,
         projectId: 'proj_mcp_platform_core',
-        projectName: 'Rdzeń Platformy MCP-AIO & Brama Progresywna',
+        projectName: 'MCP-AIO platform core and progressive gateway',
         model,
         promptTokens,
         completionTokens,
@@ -1653,7 +1721,7 @@ export class AgentCostAttributionStore {
         verifiedOutcome: col.status === 'succeeded',
         efficiencyRating: 'balanced',
         optimizationRecommendation:
-          'Współdziel artefakty pośrednie w Skarbcu Wiedzy (Knowledge Vault), aby uniknąć ponownego odkrywania faktów przez Agenta Beta.',
+          'Share intermediate artifacts in the knowledge vault so agent Beta does not rediscover the same facts.',
         executedAt: col.updatedAt || col.createdAt,
       })
     }
@@ -1672,10 +1740,14 @@ export class AgentCostAttributionStore {
       if (!agentRoleMap.has(normalizedAgent)) {
         agentRoleMap.set(normalizedAgent, {
           agentName: normalizedAgent,
-          role: 'Agent Sesji Narzędziowej MCP',
+          role: 'MCP tool-session agent',
         })
       }
-      const cur = traceTokensByAgent.get(normalizedAgent) ?? { tokens: 0, calls: 0, lastTs: ev.ts }
+      const cur = traceTokensByAgent.get(normalizedAgent) ?? {
+        tokens: 0,
+        calls: 0,
+        lastTs: ev.ts,
+      }
       cur.tokens += tok
       cur.calls += 1
       if (ev.ts > cur.lastTs) cur.lastTs = ev.ts
@@ -1694,11 +1766,11 @@ export class AgentCostAttributionStore {
       })
       workflowItems.push({
         workflowId: `mcp_traces_${agentId}`,
-        workflowName: `Strumień wywołań narzędzi MCP (${stat.calls} wywołań, ${ workflowDefs.length } aktywnych definicji workflow)`,
+        workflowName: `MCP tool call stream (${stat.calls} calls, ${workflowDefs.length} active workflow definitions)`,
         kind: 'mcp_tool_session',
         agentId,
         projectId: 'proj_mcp_platform_core',
-        projectName: 'Rdzeń Platformy MCP-AIO & Brama Progresywna',
+        projectName: 'MCP-AIO platform core and progressive gateway',
         model: 'gemini-2.5-flash',
         promptTokens,
         completionTokens,
@@ -1709,7 +1781,7 @@ export class AgentCostAttributionStore {
         verifiedOutcome: true,
         efficiencyRating: 'high_efficiency',
         optimizationRecommendation:
-          'Włącz przelewanie dużych wyników do ArtifactSpillStore (>8 KB), aby chronić okno kontekstu przed przepełnieniem.',
+          'Enable spilling of large results to ArtifactSpillStore (>8 KB) to keep the context window from overflowing.',
         executedAt: stat.lastTs,
       })
     }
@@ -1718,27 +1790,23 @@ export class AgentCostAttributionStore {
     const totalPromptTokens = workflowItems.reduce((sum, w) => sum + w.promptTokens, 0)
     const totalCompletionTokens = workflowItems.reduce((sum, w) => sum + w.completionTokens, 0)
     const totalToolResultTokens = workflowItems.reduce((sum, w) => sum + w.toolResultTokens, 0)
-    const totalInferenceCostUsd =
-      Math.round(workflowItems.reduce((sum, w) => sum + w.costUsd, 0) * 10000) / 10000
+    const totalInferenceCostUsd = Math.round(workflowItems.reduce((sum, w) => sum + w.costUsd, 0) * 10000) / 10000
 
     for (const w of workflowItems) {
-      w.shareOfTotalPct =
-        totalTokensConsumed > 0 ? Math.round((w.tokensConsumed / totalTokensConsumed) * 1000) / 10 : 0
+      w.shareOfTotalPct = totalTokensConsumed > 0 ? Math.round((w.tokensConsumed / totalTokensConsumed) * 1000) / 10 : 0
     }
 
     workflowItems.sort((a, b) => b.costUsd - a.costUsd || b.tokensConsumed - a.tokensConsumed)
 
     // Build per-agent attribution items
-    const agentIds = Array.from(
-      new Set([
-        ...Array.from(agentRoleMap.keys()),
-        ...workflowItems.map((w) => w.agentId),
-      ]),
-    )
+    const agentIds = Array.from(new Set([...Array.from(agentRoleMap.keys()), ...workflowItems.map((w) => w.agentId)]))
 
     const agentAttributions: AgentCostAttributionItem[] = agentIds
       .map((agentId) => {
-        const meta = agentRoleMap.get(agentId) ?? { agentName: agentId, role: 'Agent MCP' }
+        const meta = agentRoleMap.get(agentId) ?? {
+          agentName: agentId,
+          role: 'Agent MCP',
+        }
         const items = workflowItems.filter((w) => w.agentId === agentId)
         const promptTokens = items.reduce((s, i) => s + i.promptTokens, 0)
         const completionTokens = items.reduce((s, i) => s + i.completionTokens, 0)
@@ -1774,7 +1842,7 @@ export class AgentCostAttributionStore {
 
         const allocationJustification =
           budgetEntry?.justificationNote ??
-          `Agent realizuje zadania w roli ${meta.role} ze średnim kosztem $${costPerVerifiedOutcomeUsd.toFixed(4)} za zweryfikowany rezultat.`
+          `The agent works in the ${meta.role} role at an average cost of $${costPerVerifiedOutcomeUsd.toFixed(4)} per verified outcome.`
 
         return {
           agentId,
@@ -1801,16 +1869,13 @@ export class AgentCostAttributionStore {
           allocationJustification,
         }
       })
-      .filter((a) => a.totalTokens > 0 || data.budgets.some((b) => b.targetType === 'agent' && b.targetId === a.agentId))
+      .filter(
+        (a) => a.totalTokens > 0 || data.budgets.some((b) => b.targetType === 'agent' && b.targetId === a.agentId),
+      )
       .sort((a, b) => b.inferenceCostUsd - a.inferenceCostUsd || b.totalTokens - a.totalTokens)
 
     // Build per-project attribution items
-    const projectIds = Array.from(
-      new Set([
-        ...Array.from(projectMap.keys()),
-        ...workflowItems.map((w) => w.projectId),
-      ]),
-    )
+    const projectIds = Array.from(new Set([...Array.from(projectMap.keys()), ...workflowItems.map((w) => w.projectId)]))
 
     const projectAttributions: ProjectCostAttributionItem[] = projectIds
       .map((projectId) => {
@@ -1866,7 +1931,7 @@ export class AgentCostAttributionStore {
           contributingAgents,
           justificationSummary:
             budgetEntry?.justificationNote ??
-            `Projekt obejmuje ${items.length} przepływów wykonawczych i ${contributingAgents.length} współtworzących agentów.`,
+            `The project covers ${items.length} execution flows and ${contributingAgents.length} contributing agents.`,
         }
       })
       .sort((a, b) => b.inferenceCostUsd - a.inferenceCostUsd || b.totalTokens - a.totalTokens)
@@ -1874,9 +1939,7 @@ export class AgentCostAttributionStore {
     const totalAllocatedBudgetUsd =
       Math.round(agentAttributions.reduce((s, a) => s + a.allocatedBudgetUsd, 0) * 100) / 100
     const budgetUtilizationPct =
-      totalAllocatedBudgetUsd > 0
-        ? Math.round((totalInferenceCostUsd / totalAllocatedBudgetUsd) * 1000) / 10
-        : 0
+      totalAllocatedBudgetUsd > 0 ? Math.round((totalInferenceCostUsd / totalAllocatedBudgetUsd) * 1000) / 10 : 0
 
     const totalVerified = workflowItems.filter((w) => w.verifiedOutcome).length
     const avgCostPerVerifiedOutcomeUsd =
@@ -1897,23 +1960,15 @@ export class AgentCostAttributionStore {
 
     const historicalAvgTokensPerRun =
       historicalTokenSamples.length > 0
-        ? Math.round(
-            historicalTokenSamples.reduce((s, v) => s + v, 0) / historicalTokenSamples.length,
-          )
+        ? Math.round(historicalTokenSamples.reduce((s, v) => s + v, 0) / historicalTokenSamples.length)
         : 48_000
     const p95Idx =
       historicalTokenSamples.length > 0
-        ? Math.min(
-            historicalTokenSamples.length - 1,
-            Math.max(0, Math.ceil(historicalTokenSamples.length * 0.95) - 1),
-          )
+        ? Math.min(historicalTokenSamples.length - 1, Math.max(0, Math.ceil(historicalTokenSamples.length * 0.95) - 1))
         : 0
-    const historicalP95TokensPerRun =
-      historicalTokenSamples.length > 0 ? historicalTokenSamples[p95Idx]! : 140_000
+    const historicalP95TokensPerRun = historicalTokenSamples.length > 0 ? historicalTokenSamples[p95Idx]! : 140_000
 
-    const failedRunsCount = runsList.filter(
-      (r) => r.status === 'failed' || r.status === 'timed_out',
-    ).length
+    const failedRunsCount = runsList.filter((r) => r.status === 'failed' || r.status === 'timed_out').length
     const totalRunsCount = Math.max(1, runsList.length)
     const historicalRetryMultiplier =
       Math.round((1 + Math.min(0.45, (failedRunsCount / totalRunsCount) * 0.5 + 0.08)) * 100) / 100
@@ -1921,9 +1976,7 @@ export class AgentCostAttributionStore {
     const promptTokenSharePct =
       totalTokensConsumed > 0 ? Math.round((totalPromptTokens / totalTokensConsumed) * 1000) / 10 : 52
     const completionTokenSharePct =
-      totalTokensConsumed > 0
-        ? Math.round((totalCompletionTokens / totalTokensConsumed) * 1000) / 10
-        : 24
+      totalTokensConsumed > 0 ? Math.round((totalCompletionTokens / totalTokensConsumed) * 1000) / 10 : 24
     const toolResultTokenSharePct =
       Math.round(Math.max(0, 100 - promptTokenSharePct - completionTokenSharePct) * 10) / 10
 
@@ -1931,15 +1984,12 @@ export class AgentCostAttributionStore {
     // (1) Persisted planned tasks
     // (2) Active DojoScheduleStore tasks
     // (3) Pending/active OrchestratorStore workstreams
-    const allPlannedTasks: PlannedProjectDojoTask[] = [
-      ...(data.plannedTasks ?? []).map((t) => ({ ...t })),
-    ]
+    const allPlannedTasks: PlannedProjectDojoTask[] = [...(data.plannedTasks ?? []).map((t) => ({ ...t }))]
 
     for (const sched of scheduledDojo.tasks) {
       if (!sched.enabled) continue
       const pId = sched.projectId || 'proj_mcp_platform_core'
-      const pName =
-        projectMap.get(pId)?.projectName ?? 'Rdzeń Platformy MCP-AIO & Brama Progresywna'
+      const pName = projectMap.get(pId)?.projectName ?? 'MCP-AIO platform core and progressive gateway'
       const intervalMins = Math.max(15, sched.intervalMinutes || 240)
       const rawRunsInHorizon = Math.max(1, Math.min(14, Math.round((horizonDays * 1440) / intervalMins)))
       const tokensPerRun = Math.round(
@@ -1968,7 +2018,8 @@ export class AgentCostAttributionStore {
         model,
         plannedRunsCount: rawRunsInHorizon,
         estimatedTokensPerRun: tokensPerRun,
-        complexityTier: sched.priority === 'critical' ? 'deep_audit' : sched.priority === 'high' ? 'intensive' : 'standard',
+        complexityTier:
+          sched.priority === 'critical' ? 'deep_audit' : sched.priority === 'high' ? 'intensive' : 'standard',
         projectedAdditionalTokens,
         projectedAdditionalCostUsd,
         source: 'dojo_schedule',
@@ -2015,10 +2066,7 @@ export class AgentCostAttributionStore {
     }
 
     const forecastProjectIds = Array.from(
-      new Set([
-        ...projectAttributions.map((p) => p.projectId),
-        ...allPlannedTasks.map((t) => t.projectId),
-      ]),
+      new Set([...projectAttributions.map((p) => p.projectId), ...allPlannedTasks.map((t) => t.projectId)]),
     )
 
     const ackSet = new Set(data.acknowledgedAlertIds ?? [])
@@ -2027,9 +2075,7 @@ export class AgentCostAttributionStore {
     const projectProjections: ProjectFutureCostProjection[] = forecastProjectIds
       .map((projectId) => {
         const existingProj = projectAttributions.find((p) => p.projectId === projectId)
-        const plannedForProj = allPlannedTasks
-          .filter((t) => t.projectId === projectId)
-          .map((t) => ({ ...t }))
+        const plannedForProj = allPlannedTasks.filter((t) => t.projectId === projectId).map((t) => ({ ...t }))
         const projectName =
           existingProj?.projectName ??
           plannedForProj[0]?.projectName ??
@@ -2052,31 +2098,22 @@ export class AgentCostAttributionStore {
         const projectedAdditionalCostUsd =
           Math.round(plannedForProj.reduce((s, t) => s + t.projectedAdditionalCostUsd, 0) * 10000) / 10000
 
-        const projectedTotalCostUsd =
-          Math.round((currentSpendUsd + projectedAdditionalCostUsd) * 10000) / 10000
+        const projectedTotalCostUsd = Math.round((currentSpendUsd + projectedAdditionalCostUsd) * 10000) / 10000
         const p90ProjectedTotalCostUsd =
           Math.round((currentSpendUsd + projectedAdditionalCostUsd * 1.28) * 10000) / 10000
 
-        const alertCfg = (data.alertConfigs ?? []).find(
-          (c) => c.projectId.toLowerCase() === projectId.toLowerCase(),
-        )
+        const alertCfg = (data.alertConfigs ?? []).find((c) => c.projectId.toLowerCase() === projectId.toLowerCase())
         const budgetCfg = data.budgets.find(
           (b) => b.targetType === 'project' && b.targetId.toLowerCase() === projectId.toLowerCase(),
         )
 
         const definedProjectLimitUsd =
-          alertCfg?.definedLimitUsd ??
-          budgetCfg?.allocatedBudgetUsd ??
-          existingProj?.allocatedBudgetUsd ??
-          2.5
+          alertCfg?.definedLimitUsd ?? budgetCfg?.allocatedBudgetUsd ?? existingProj?.allocatedBudgetUsd ?? 2.5
         const alertThresholdPct = alertCfg?.alertThresholdPct ?? 85
-        const alertTriggerUsd =
-          Math.round(definedProjectLimitUsd * (alertThresholdPct / 100) * 10000) / 10000
+        const alertTriggerUsd = Math.round(definedProjectLimitUsd * (alertThresholdPct / 100) * 10000) / 10000
 
         const projectedUtilizationPct =
-          definedProjectLimitUsd > 0
-            ? Math.round((projectedTotalCostUsd / definedProjectLimitUsd) * 1000) / 10
-            : 0
+          definedProjectLimitUsd > 0 ? Math.round((projectedTotalCostUsd / definedProjectLimitUsd) * 1000) / 10 : 0
 
         const exceedsProjectLimit = projectedTotalCostUsd > definedProjectLimitUsd
         const exceedsAlertThreshold = projectedTotalCostUsd >= alertTriggerUsd
@@ -2107,10 +2144,10 @@ export class AgentCostAttributionStore {
             overageUsd: projectedOverageUsd,
             triggeringTasks,
             message: exceedsProjectLimit
-              ? `ALERT BUDŻETOWY (KRYTYCZNY): Prognozowany koszt projektu "${projectName}" ($${projectedTotalCostUsd.toFixed(4)}) przekracza zdefiniowany limit $${definedProjectLimitUsd.toFixed(2)} o $${projectedOverageUsd.toFixed(4)} (${projectedUtilizationPct}% limitu).`
-              : `OSTRZEŻENIE BUDŻETOWE: Prognozowany koszt projektu "${projectName}" ($${projectedTotalCostUsd.toFixed(4)}) przekroczył próg alertu ${alertThresholdPct}% ($${alertTriggerUsd.toFixed(4)} z limitu $${definedProjectLimitUsd.toFixed(2)}).`,
+              ? `BUDGET ALERT (CRITICAL): the projected cost of project "${projectName}" ($${projectedTotalCostUsd.toFixed(4)}) exceeds the defined limit of $${definedProjectLimitUsd.toFixed(2)} by $${projectedOverageUsd.toFixed(4)} (${projectedUtilizationPct}% of the limit).`
+              : `BUDGET WARNING: the projected cost of project "${projectName}" ($${projectedTotalCostUsd.toFixed(4)}) passed the alert threshold of ${alertThresholdPct}% ($${alertTriggerUsd.toFixed(4)} of the $${definedProjectLimitUsd.toFixed(2)} limit).`,
             recommendedMitigation:
-              'Przełącz zaplanowane przebiegi Dojo o priorytecie standard na model gemini-2.5-flash z profilem ?profile=gateway oraz aktywuj Cross-Agent Semantic Tool Cache.',
+              'Switch the scheduled standard-priority Dojo runs to the gemini-2.5-flash model with the ?profile=gateway profile and enable the cross-agent semantic tool cache.',
             triggeredAt: new Date().toISOString(),
             acknowledged: ackSet.has(alertId),
           })
@@ -2146,16 +2183,12 @@ export class AgentCostAttributionStore {
     const totalCurrentSpendUsd =
       Math.round(projectProjections.reduce((s, p) => s + p.currentSpendUsd, 0) * 10000) / 10000
     const totalProjectedAdditionalCostUsd =
-      Math.round(projectProjections.reduce((s, p) => s + p.projectedAdditionalCostUsd, 0) * 10000) /
-      10000
-    const totalProjectedCostUsd =
-      Math.round((totalCurrentSpendUsd + totalProjectedAdditionalCostUsd) * 10000) / 10000
+      Math.round(projectProjections.reduce((s, p) => s + p.projectedAdditionalCostUsd, 0) * 10000) / 10000
+    const totalProjectedCostUsd = Math.round((totalCurrentSpendUsd + totalProjectedAdditionalCostUsd) * 10000) / 10000
     const totalDefinedLimitsUsd =
       Math.round(projectProjections.reduce((s, p) => s + p.definedProjectLimitUsd, 0) * 100) / 100
     const overallProjectedUtilizationPct =
-      totalDefinedLimitsUsd > 0
-        ? Math.round((totalProjectedCostUsd / totalDefinedLimitsUsd) * 1000) / 10
-        : 0
+      totalDefinedLimitsUsd > 0 ? Math.round((totalProjectedCostUsd / totalDefinedLimitsUsd) * 1000) / 10 : 0
 
     const futureCostPredictor: FutureCostPredictorReport = {
       evaluatedAt: new Date().toISOString(),
@@ -2175,12 +2208,8 @@ export class AgentCostAttributionStore {
         totalProjectedCostUsd,
         totalDefinedLimitsUsd,
         overallProjectedUtilizationPct,
-        projectsExceedingThresholdCount: projectProjections.filter(
-          (p) => p.status !== 'within_budget',
-        ).length,
-        projectsExceedingLimitCount: projectProjections.filter(
-          (p) => p.status === 'budget_alert_triggered',
-        ).length,
+        projectsExceedingThresholdCount: projectProjections.filter((p) => p.status !== 'within_budget').length,
+        projectsExceedingLimitCount: projectProjections.filter((p) => p.status === 'budget_alert_triggered').length,
         activeBudgetAlertsCount: activeAlerts.length,
       },
       projectProjections,
@@ -2203,7 +2232,11 @@ export class AgentCostAttributionStore {
         activeProjectsCount: projectAttributions.length,
         workflowsAnalyzedCount: workflowItems.length,
         topConsumingAgent: topAgent
-          ? { agentId: topAgent.agentId, costUsd: topAgent.inferenceCostUsd, tokens: topAgent.totalTokens }
+          ? {
+              agentId: topAgent.agentId,
+              costUsd: topAgent.inferenceCostUsd,
+              tokens: topAgent.totalTokens,
+            }
           : null,
         topConsumingProject: topProject
           ? {

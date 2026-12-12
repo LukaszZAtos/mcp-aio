@@ -21,22 +21,68 @@ export interface ToolGroupEntry {
 
 export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'environment', tools: ['env_overview', 'env_check'] },
-  { group: 'memory', tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'] },
-  { group: 'skills', tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete', 'skill_semantic_search'] },
-  { group: 'evolution', tools: ['skill_versions', 'skill_diff', 'skill_rollback', 'reflection_propose', 'reflection_list', 'eval_suite_save', 'eval_suite_list', 'profiler_analyze', 'profiler_estimate_cost', 'trace_optimize_prompt', 'memory_cross_pollinate', 'snapshot_create', 'snapshot_list', 'snapshot_verify', 'snapshot_restore'] },
-  { group: 'graph', tools: ['graph_link', 'graph_neighbors', 'knowledge_context'] },
+  {
+    group: 'memory',
+    tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'],
+  },
+  {
+    group: 'skills',
+    tools: ['skill_create', 'skill_list', 'skill_read', 'skill_delete', 'skill_semantic_search'],
+  },
+  {
+    group: 'evolution',
+    tools: [
+      'skill_versions',
+      'skill_diff',
+      'skill_rollback',
+      'reflection_propose',
+      'reflection_list',
+      'eval_suite_save',
+      'eval_suite_list',
+      'profiler_analyze',
+      'profiler_estimate_cost',
+      'trace_optimize_prompt',
+      'memory_cross_pollinate',
+      'snapshot_create',
+      'snapshot_list',
+      'snapshot_verify',
+      'snapshot_restore',
+    ],
+  },
+  {
+    group: 'graph',
+    tools: ['graph_link', 'graph_neighbors', 'knowledge_context'],
+  },
   { group: 'governance', tools: ['policy_status', 'policy_simulate'] },
   { group: 'audit', tools: ['audit_bundle', 'audit_verify'] },
   { group: 'product', tools: ['product_metrics'] },
-  { group: 'sources', tools: ['source_list', 'source_add', 'source_remove', 'skill_browse', 'skill_import', 'skill_sync', 'tool_search'] },
-  { group: 'tasks', tools: ['task_add', 'task_update', 'task_list', 'task_remove'] },
+  {
+    group: 'sources',
+    tools: ['source_list', 'source_add', 'source_remove', 'skill_browse', 'skill_import', 'skill_sync', 'tool_search'],
+  },
+  {
+    group: 'tasks',
+    tools: ['task_add', 'task_update', 'task_list', 'task_remove'],
+  },
   { group: 'secrets', tools: ['secret_set', 'secret_list', 'secret_remove'] },
   { group: 'http', tools: ['http_request'] },
   { group: 'web', tools: ['web_fetch'] },
-  { group: 'files', tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'] },
-  { group: 'git', tools: ['git_status', 'git_diff', 'git_log', 'git_branch', 'git_commit'] },
-  { group: 'test', tools: ['test_detect', 'test_run', 'test_failures', 'test_rerun_failed'] },
-  { group: 'outcomes', tools: ['outcome_record', 'outcome_query', 'outcome_summary'] },
+  {
+    group: 'files',
+    tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'],
+  },
+  {
+    group: 'git',
+    tools: ['git_status', 'git_diff', 'git_log', 'git_branch', 'git_commit'],
+  },
+  {
+    group: 'test',
+    tools: ['test_detect', 'test_run', 'test_failures', 'test_rerun_failed'],
+  },
+  {
+    group: 'outcomes',
+    tools: ['outcome_record', 'outcome_query', 'outcome_summary'],
+  },
   {
     group: 'reflections',
     tools: ['reflection_grounded_save', 'reflection_grounded_list', 'reflection_verify', 'reflection_evidence'],
@@ -65,10 +111,38 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     group: 'optimization_advice',
     tools: ['optimization_advice', 'optimization_advice_history'],
   },
-  { group: 'sqlite', tools: ['db_list', 'db_schema', 'db_query', 'db_execute'] },
-  { group: 'mcp_bridge', tools: ['mcp_bridge_list', 'mcp_bridge_add', 'mcp_bridge_sync', 'mcp_bridge_call', 'mcp_bridge_toggle', 'mcp_bridge_repin', 'mcp_bridge_remove'] },
-  { group: 'inference', tools: ['ai_provider_list', 'ai_provider_models', 'ai_provider_test', 'ai_complete'] },
-  { group: 'automations', tools: ['cron_list', 'cron_create', 'cron_toggle', 'cron_delete', 'webhook_list', 'webhook_create', 'webhook_delete'] },
+  {
+    group: 'sqlite',
+    tools: ['db_list', 'db_schema', 'db_query', 'db_execute'],
+  },
+  {
+    group: 'mcp_bridge',
+    tools: [
+      'mcp_bridge_list',
+      'mcp_bridge_add',
+      'mcp_bridge_sync',
+      'mcp_bridge_call',
+      'mcp_bridge_toggle',
+      'mcp_bridge_repin',
+      'mcp_bridge_remove',
+    ],
+  },
+  {
+    group: 'inference',
+    tools: ['ai_provider_list', 'ai_provider_models', 'ai_provider_test', 'ai_complete'],
+  },
+  {
+    group: 'automations',
+    tools: [
+      'cron_list',
+      'cron_create',
+      'cron_toggle',
+      'cron_delete',
+      'webhook_list',
+      'webhook_create',
+      'webhook_delete',
+    ],
+  },
   {
     group: 'sandbox',
     tools: [
@@ -83,11 +157,23 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
       'sandbox_destroy',
     ],
   },
-  { group: 'traces', tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report', 'interaction_log_query'] },
-  { group: 'handovers', tools: ['handover_save', 'handover_list', 'handover_read'] },
+  {
+    group: 'traces',
+    tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report', 'interaction_log_query'],
+  },
+  {
+    group: 'handovers',
+    tools: ['handover_save', 'handover_list', 'handover_read'],
+  },
   { group: 'tokens', tools: ['token_create', 'token_list', 'token_revoke'] },
-  { group: 'apps', tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'] },
-  { group: 'cloudflare', tools: ['pages_status', 'pages_deploy', 'pages_deployments', 'pages_delete'] },
+  {
+    group: 'apps',
+    tools: ['app_deploy', 'app_list', 'app_logs', 'app_control', 'app_remove'],
+  },
+  {
+    group: 'cloudflare',
+    tools: ['pages_status', 'pages_deploy', 'pages_deployments', 'pages_delete'],
+  },
   {
     group: 'browser',
     tools: [
@@ -322,10 +408,10 @@ export interface McpClientProfile {
 export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   {
     id: 'gateway',
-    name: 'Brama Progresywna + Code Mode (3 narz., -98% tokenów)',
+    name: 'Progressive gateway + code mode (3 tools, -98% tokens)',
     description:
-      'Tylko 3 meta-narzędzia w kontekście (tool_search, tool_dispatch, code_mode_exec) z dynamicznym wywoływaniem i piaskownicą JS Code Mode. Oszczędza ~98% tokenów schematu na turę przy pełnym egzekwowaniu Bramki Zgód i limitu tokenu.',
-    recommendedFor: 'Cursor, Claude Code, długie sesje wielokrokowe i minimalny koszt kontekstu',
+      'Only 3 meta-tools in context (tool_search, tool_dispatch, code_mode_exec) with dynamic dispatch and a JS code mode sandbox. Saves about 98% of the schema tokens per turn while fully enforcing the approval gate and the token limit.',
+    recommendedFor: 'Cursor, Claude Code, long multi-step sessions and minimal context cost',
     groups: ['gateway'],
     extraTools: ['tool_search'],
     access: 'write',
@@ -333,15 +419,16 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   {
     id: 'minimal',
     name: 'Minimalny (Ultra-lekki)',
-    description: 'Pamięć, skille, środowisko i tool_search. Najniższy narzut tokenów schematu na turę.',
-    recommendedFor: 'Szybkie sesje z dynamicznym wyszukiwaniem narzędzi',
+    description: 'Memory, skills, environment and tool_search. The lowest schema token overhead per turn.',
+    recommendedFor: 'Fast sessions with dynamic tool search',
     groups: ['environment', 'memory', 'skills', 'sources'],
     access: 'read',
   },
   {
     id: 'coding',
     name: 'Kodowanie i Sandbox (Cursor ≤40)',
-    description: 'Pliki, Git, testy, Sandbox, pamięć, skille i artefakty — zoptymalizowany pod limit 40 narzędzi w Cursor i Claude Code. Plan zadań jest w profilu orchestration.',
+    description:
+      'Files, Git, tests, sandbox, memory, skills and artifacts, optimized for the 40-tool limit in Cursor and Claude Code. Task planning lives in the orchestration profile.',
     recommendedFor: 'Cursor, Claude Code, Windsurf, VS Code',
     groups: ['environment', 'files', 'memory', 'skills', 'git', 'test', 'sandbox', 'artifacts'],
     access: 'write',
@@ -349,32 +436,82 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   {
     id: 'orchestrator',
     name: 'Orkiestracja Wieloagentowa',
-    description: 'Współpraca równoległa z dzierżawami ścieżek, kontraktami, handoverami, celami, artefaktami i grafem wiedzy.',
-    recommendedFor: 'Zespoły agentów dzielące jedno repozytorium',
-    groups: ['environment', 'files', 'memory', 'skills', 'graph', 'tasks', 'goals', 'artifacts', 'handovers', 'orchestrator'],
+    description:
+      'Parallel collaboration with path leases, contracts, handovers, goals, artifacts and the knowledge graph.',
+    recommendedFor: 'Agent teams that share one repository',
+    groups: [
+      'environment',
+      'files',
+      'memory',
+      'skills',
+      'graph',
+      'tasks',
+      'goals',
+      'artifacts',
+      'handovers',
+      'orchestrator',
+    ],
     access: 'write',
   },
   {
     id: 'research',
     name: 'Badania, RAG i Wiedza',
-    description: 'RAG hybrydowy, graf wiedzy, web_fetch, HTTP, artefakty, katalog źródeł, dziennik optymalizacji oraz szablony promptów.',
+    description:
+      'Hybrid RAG, knowledge graph, web_fetch, HTTP, artifacts, source catalogue, optimization journal and prompt templates.',
     recommendedFor: 'Analiza dokumentacji, synteza wiedzy i audyt',
-    groups: ['environment', 'memory', 'skills', 'graph', 'rag', 'web', 'http', 'sources', 'prompts', 'reflections', 'artifacts', 'optimization_journal'],
+    groups: [
+      'environment',
+      'memory',
+      'skills',
+      'graph',
+      'rag',
+      'web',
+      'http',
+      'sources',
+      'prompts',
+      'reflections',
+      'artifacts',
+      'optimization_journal',
+    ],
     access: 'read',
   },
   {
     id: 'ops',
     name: 'Operacje, Workflow i Most MCP',
-    description: 'Pipeline workflow, automatyzacje, procesy, SQLite, ślady, Bramka Zgód, artefakty, optymalizacja, AI oraz most zewnętrznych MCP.',
+    description:
+      'Workflow pipelines, automations, processes, SQLite, traces, approval gate, artifacts, optimization, AI and the external MCP bridge.',
     recommendedFor: 'Operatorzy DevOps, monitorowanie i integracje',
-    groups: ['environment', 'memory', 'skills', 'traces', 'outcomes', 'promotion', 'trajectory', 'evaluation', 'routing', 'budget', 'optimization_advice', 'governance', 'audit', 'product', 'workflows', 'automations', 'processes', 'sqlite', 'mcp_bridge', 'inference', 'artifacts', 'optimization_journal'],
+    groups: [
+      'environment',
+      'memory',
+      'skills',
+      'traces',
+      'outcomes',
+      'promotion',
+      'trajectory',
+      'evaluation',
+      'routing',
+      'budget',
+      'optimization_advice',
+      'governance',
+      'audit',
+      'product',
+      'workflows',
+      'automations',
+      'processes',
+      'sqlite',
+      'mcp_bridge',
+      'inference',
+      'artifacts',
+      'optimization_journal',
+    ],
     access: 'write',
   },
   {
     id: 'full',
-    name: 'Pełny (Wszystkie grupy)',
-    description: 'Pełny zestaw wszystkich zarejestrowanych grup narzędzi MCP bez filtrowania.',
-    recommendedFor: 'Zaawansowane środowisko bez limitu narzędzi',
+    name: 'Full (all groups)',
+    description: 'The full set of all registered MCP tool groups with no filtering.',
+    recommendedFor: 'Advanced environment without a tool limit',
     groups: TOOL_GROUPS.map((g) => g.group),
     access: 'write',
   },
@@ -411,7 +548,10 @@ export function sanitizeSessionId(raw?: string | null): string | null {
 
 export function sanitizeAgentLabel(raw?: string | null): string | null {
   if (!raw || typeof raw !== 'string') return null
-  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 64)
+  const cleaned = raw
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, 64)
   return cleaned.length > 0 ? cleaned : null
 }
 
@@ -486,8 +626,7 @@ export function resolveMcpProfileSelection(input: {
 
   const allowedExtraTools = isFiltered ? computeExtraToolsForGroups(effectiveGroups, candidateExtras) : []
 
-  let toolCount =
-    effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0) + allowedExtraTools.length
+  let toolCount = effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0) + allowedExtraTools.length
   if (effectiveGroups.includes('mcp_bridge')) {
     toolCount += extraBridge
   }
@@ -529,9 +668,7 @@ export function enforceTokenMcpPolicy(
   const extraBridge = Math.max(0, extraBridgeToolCount)
   const hasProfileLock = Boolean(tokenPolicy?.mcpProfile && tokenPolicy.mcpProfile !== 'full')
   const validTokenGroups = Array.isArray(tokenPolicy?.mcpAllowedGroups)
-    ? tokenPolicy!.mcpAllowedGroups
-        .map((g) => g.trim().toLowerCase())
-        .filter((g) => KNOWN_GROUP_MAP.has(g))
+    ? tokenPolicy!.mcpAllowedGroups.map((g) => g.trim().toLowerCase()).filter((g) => KNOWN_GROUP_MAP.has(g))
     : []
   const hasGroupLock = validTokenGroups.length > 0
 
@@ -574,8 +711,7 @@ export function enforceTokenMcpPolicy(
       ? computeExtraToolsForGroups(effectiveGroups, ['tool_search'])
       : []
 
-  let toolCount =
-    effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0) + allowedExtraTools.length
+  let toolCount = effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0) + allowedExtraTools.length
   if (effectiveGroups.includes('mcp_bridge')) {
     toolCount += extraBridge
   }
@@ -622,24 +758,39 @@ export function registerEnvTools(
     'env_overview',
     {
       title: 'Inspect the agent environment overview',
-      description: 'Return directory roots, resource counts, open tasks, recent handovers, memory keys, and available tool groups. Call this once to orient yourself.',
+      description:
+        'Return directory roots, resource counts, open tasks, recent handovers, memory keys, and available tool groups. Call this once to orient yourself.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
-        const [memories, skillList, handoverList, traceSummary, sourceList, taskCounts, secretNames, topFiles, appState] =
-          await Promise.all([
-            memory.list(),
-            skills.list(),
-            handovers.list(10),
-            traces.summary(),
-            sources.list(),
-            tasks.counts(),
-            secrets.names(),
-            walk(config.workspaceDir, { limit: 40, depth: 2 }).catch(() => []),
-            apps.list().catch(() => ({ engine: { available: false }, apps: [] })),
-          ])
+        const [
+          memories,
+          skillList,
+          handoverList,
+          traceSummary,
+          sourceList,
+          taskCounts,
+          secretNames,
+          topFiles,
+          appState,
+        ] = await Promise.all([
+          memory.list(),
+          skills.list(),
+          handovers.list(10),
+          traces.summary(),
+          sources.list(),
+          tasks.counts(),
+          secrets.names(),
+          walk(config.workspaceDir, { limit: 40, depth: 2 }).catch(() => []),
+          apps.list().catch(() => ({ engine: { available: false }, apps: [] })),
+        ])
 
         return okJson({
           name: config.name,
@@ -666,8 +817,17 @@ export function registerEnvTools(
             dockerAvailable: appState.engine.available,
           },
           memoryKeys: memories.slice(0, 20).map((m) => m.key),
-          skills: skillList.slice(0, 20).map((s) => ({ slug: s.slug, name: s.name, description: s.description })),
-          recentHandovers: handoverList.slice(0, 5).map((h) => ({ id: h.id, sessionId: h.sessionId, title: h.title, updatedAt: h.updatedAt })),
+          skills: skillList.slice(0, 20).map((s) => ({
+            slug: s.slug,
+            name: s.name,
+            description: s.description,
+          })),
+          recentHandovers: handoverList.slice(0, 5).map((h) => ({
+            id: h.id,
+            sessionId: h.sessionId,
+            title: h.title,
+            updatedAt: h.updatedAt,
+          })),
           workspaceTopLevel: topFiles.slice(0, 25).map((f) => f.path),
           toolGroups: TOOL_GROUPS,
         })
@@ -681,9 +841,15 @@ export function registerEnvTools(
     'env_check',
     {
       title: 'Check available CLI runtimes and headless browser',
-      description: 'Probe node, git, docker, python, compilers, and headless Chromium availability on the host machine.',
+      description:
+        'Probe node, git, docker, python, compilers, and headless Chromium availability on the host machine.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {

@@ -29,12 +29,7 @@ export type ComplianceFindingSeverity = 'critical' | 'high' | 'medium' | 'low'
 export type ComplianceFindingStatus = 'open' | 'remediated' | 'acknowledged'
 
 export type ComplianceSourceKind =
-  | 'policy_rule'
-  | 'orchestrator_workstream'
-  | 'skill_playbook'
-  | 'dojo_run'
-  | 'inference_provider'
-  | 'dojo_template'
+  'policy_rule' | 'orchestrator_workstream' | 'skill_playbook' | 'dojo_run' | 'inference_provider' | 'dojo_template'
 
 export interface ComplianceFinding {
   id: string
@@ -248,7 +243,7 @@ function createInitialFindings(now: string): ComplianceFinding[] {
       status: 'open',
       title: 'Nadmierne uprawnienia "Lethal Trifecta" w strumieniu roboczym agenta backend-core',
       summary:
-        'Konfiguracja strumienia agenta łączy jednocześnie grupy narzędzi sandbox, files oraz http bez wymuszonego ograniczenia read-only dla wrażliwych katalogów.',
+        'The agent stream configuration combines the sandbox, files and http tool groups at once with no enforced read-only restriction for sensitive directories.',
       evidenceSnippet:
         'workstream.allowedToolGroups = ["environment", "files", "memory", "skills", "orchestrator", "sandbox", "http"]',
       sourceKind: 'orchestrator_workstream',
@@ -256,7 +251,8 @@ function createInitialFindings(now: string): ComplianceFinding[] {
       sourceLabel: 'Agent Workstream: claude-backend (Architekt Backend & MCP)',
       relatedPolicyRuleId: 'pol_sandbox_exec',
       agentId: 'claude-backend',
-      remediationActionLabel: 'Zawęź allowedToolGroups (usuń sandbox/http z domyślnego profilu) i wymuś bramkę pol_sandbox_exec',
+      remediationActionLabel:
+        'Narrow allowedToolGroups (drop sandbox/http from the default profile) and enforce the pol_sandbox_exec gate',
       remediationNote: null,
       detectedAt: now,
       lastSeenAt: now,
@@ -268,9 +264,9 @@ function createInitialFindings(now: string): ComplianceFinding[] {
       code: 'API_LEGACY_GEMINI_SDK',
       severity: 'high',
       status: 'open',
-      title: 'Wykryto przestarzały wzorzec SDK GoogleGenerativeAI / getGenerativeModel w szablonie Dojo',
+      title: 'Detected the outdated GoogleGenerativeAI / getGenerativeModel SDK pattern in the Dojo template',
       summary:
-        'Skrypt inicjalizacji agenta odwołuje się do wycofanego pakietu @google/generative-ai oraz metody getGenerativeModel zamiast zunifikowanego SDK @google/genai (GoogleGenAI + ai.models.generateContent).',
+        'The agent bootstrap script references the retired @google/generative-ai package and the getGenerativeModel method instead of the unified @google/genai SDK (GoogleGenAI + ai.models.generateContent).',
       evidenceSnippet:
         'const genAI = new GoogleGenerativeAI(apiKey); const model = genAI.getGenerativeModel({ model: "gemini-1.5-pro" });',
       sourceKind: 'dojo_template',
@@ -278,7 +274,7 @@ function createInitialFindings(now: string): ComplianceFinding[] {
       sourceLabel: 'Dojo Run Template: Legacy RAG & Security Triage v1',
       relatedPolicyRuleId: 'pol_http_mutating',
       agentId: 'gemini-researcher',
-      remediationActionLabel: 'Zaktualizuj sygnaturę API do @google/genai (GoogleGenAI + gemini-2.5-flash)',
+      remediationActionLabel: 'Update the API signature to @google/genai (GoogleGenAI + gemini-2.5-flash)',
       remediationNote: null,
       detectedAt: now,
       lastSeenAt: now,
@@ -290,16 +286,16 @@ function createInitialFindings(now: string): ComplianceFinding[] {
       code: 'API_DEPRECATED_MODEL_ALIAS',
       severity: 'medium',
       status: 'open',
-      title: 'Użycie wycofanego aliasu modelu gemini-pro / text-davinci w konfiguracji fallbacku',
+      title: 'Use of the retired model alias gemini-pro / text-davinci in the fallback config',
       summary:
-        'Profil wykonawczy agenta zawiera referencję do wycofanego modelu gemini-pro (v1beta legacy) oraz endpointu /v1/completions, co grozi błędem 404 podczas failoveru.',
+        'The agent execution profile references the retired gemini-pro model (legacy v1beta) and the /v1/completions endpoint, which risks a 404 during failover.',
       evidenceSnippet: 'fallbackModel: "gemini-pro", legacyEndpoint: "/v1/completions"',
       sourceKind: 'inference_provider',
       sourceId: 'prv_fallback_router',
       sourceLabel: 'Inference Router Profile: Multi-Model Fallback Chain',
       relatedPolicyRuleId: 'pol_http_mutating',
       agentId: 'codex-auditor',
-      remediationActionLabel: 'Przełącz alias modelu na gemini-2.5-flash oraz endpoint /v1/chat/completions',
+      remediationActionLabel: 'Switch the model alias to gemini-2.5-flash and the endpoint to /v1/chat/completions',
       remediationNote: null,
       detectedAt: now,
       lastSeenAt: now,
@@ -311,16 +307,16 @@ function createInitialFindings(now: string): ComplianceFinding[] {
       code: 'SEC_MISSING_WRITE_LEASE_ISOLATION',
       severity: 'medium',
       status: 'open',
-      title: 'Brak zadeklarowanych blokad ścieżek zapisu (ownedPaths) przy aktywnej grupie files',
+      title: 'No declared write path locks (ownedPaths) while the files group is active',
       summary:
-        'Strumień pomocniczy posiada uprawnienia do grupy narzędzi files, lecz lista ownedPaths pozwala na szerokie dopasowanie bez jawnej izolacji podkatalogu.',
+        'A helper stream has rights to the files tool group, but the ownedPaths list allows a broad match with no explicit subdirectory isolation.',
       evidenceSnippet: 'allowedToolGroups includes "files" | ownedPaths: ["**"] | autoEnforceLeases: true',
       sourceKind: 'policy_rule',
       sourceId: 'pol_fs_write_workspace',
-      sourceLabel: 'Reguła Polityki: pol_fs_write_workspace (fs_write,fs_edit)',
+      sourceLabel: 'Policy rule: pol_fs_write_workspace (fs_write,fs_edit)',
       relatedPolicyRuleId: 'pol_fs_write_workspace',
       agentId: 'cursor-ui',
-      remediationActionLabel: 'Wymuś require_approval na pol_fs_write_workspace oraz zawęź blokady ownedPaths',
+      remediationActionLabel: 'Enforce require_approval on pol_fs_write_workspace and narrow the ownedPaths locks',
       remediationNote: null,
       detectedAt: now,
       lastSeenAt: now,
@@ -333,12 +329,11 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
   const board1Notes: BrainstormingStickyNote[] = [
     {
       id: 'note_recon_surface',
-      title: '1. Inwentaryzacja Powierzchni API i Reguł Polityk',
-      objective:
-        'Przeskanuj wszystkie punkty końcowe REST/MCP, zidentyfikuj narzędzia o wysokim ryzyku i wygeneruj mapę kontraktów bezpieczeństwa.',
+      title: '1. API surface and policy rule inventory',
+      objective: 'Scan all REST and MCP endpoints, identify high-risk tools and produce a security contract map.',
       agentId: 'codex-auditor',
       agentName: 'Codex Security Auditor',
-      role: 'Audytor Bezpieczeństwa & Kontraktów',
+      role: 'Security and contract auditor',
       priority: 'critical',
       color: 'amber',
       x: 48,
@@ -348,14 +343,14 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       allowedToolGroups: ['environment', 'files', 'memory', 'traces'],
       skillSlug: 'mcp-security-audit',
       estimatedTokens: 18500,
-      deliverables: ['Raport mapowania endpointów', 'Kontrakt API Security Schema v1'],
+      deliverables: ['Endpoint mapping report', 'Kontrakt API Security Schema v1'],
       updatedAt: now,
     },
     {
       id: 'note_backend_hardening',
-      title: '2. Izolacja Uprawnień i Utwardzenie Walidacji MCP',
+      title: '2. Permission isolation and MCP validation hardening',
       objective:
-        'Wdróż ścisłe reguły require_approval dla operacji mutujących, zaktualizuj wywołania SDK do @google/genai i zabezpiecz blokady ścieżek.',
+        'Deploy strict require_approval rules for mutating operations, update SDK calls to @google/genai and secure the path locks.',
       agentId: 'claude-backend',
       agentName: 'Claude Backend Architect',
       role: 'Architekt Backend & MCP',
@@ -368,17 +363,17 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       allowedToolGroups: ['environment', 'files', 'memory', 'skills', 'orchestrator'],
       skillSlug: 'typescript-strict-refactor',
       estimatedTokens: 28000,
-      deliverables: ['Utwardzone moduły store', 'Zaktualizowane kontrakty narzędzi MCP'],
+      deliverables: ['Hardened store modules', 'Updated MCP tool contracts'],
       updatedAt: now,
     },
     {
       id: 'note_ui_compliance_overlay',
-      title: '3. Panel Audytu Zgodności i Wizualizacja Ryzyka w UI',
+      title: '3. Compliance audit panel and risk visualization in the UI',
       objective:
-        'Zintegruj podświetlanie naruszeń zgodności w widoku Zgody i Polityki oraz dodaj 1-klikową auto-remediację reguł.',
+        'Add compliance violation highlighting to the Approvals and Policies view and one-click rule auto-remediation.',
       agentId: 'cursor-ui',
       agentName: 'Cursor Frontend Specialist',
-      role: 'Inżynier Interfejsu Operacyjnego',
+      role: 'Operator interface engineer',
       priority: 'high',
       color: 'violet',
       x: 410,
@@ -393,12 +388,12 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
     },
     {
       id: 'note_e2e_verification_gate',
-      title: '4. Bramka Weryfikacyjna E2E i Regresja Bezpieczeństwa',
+      title: '4. E2E verification gate and security regression',
       objective:
-        'Uruchom testy kontraktowe dla procesów tła Dojo, sprawdź serializację kolejki zadań oraz brak wycieków referencji.',
+        'Run contract tests for the Dojo background processes, check task queue serialization and confirm there are no reference leaks.',
       agentId: 'qa-verifier',
       agentName: 'Dojo Verification Gatekeeper',
-      role: 'Inżynier Weryfikacji E2E',
+      role: 'E2E verification engineer',
       priority: 'normal',
       color: 'emerald',
       x: 780,
@@ -426,7 +421,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       id: 'arr_recon_to_ui',
       fromNoteId: 'note_recon_surface',
       toNoteId: 'note_ui_compliance_overlay',
-      label: 'Specyfikacja kodów naruszeń',
+      label: 'Violation code specification',
       kind: 'dependency',
       contractName: null,
     },
@@ -434,7 +429,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       id: 'arr_backend_to_qa',
       fromNoteId: 'note_backend_hardening',
       toNoteId: 'note_e2e_verification_gate',
-      label: 'Gotowe API & narzędzia MCP',
+      label: 'Ready API and MCP tools',
       kind: 'verification_gate',
       contractName: 'ComplianceMcpToolsContract',
     },
@@ -442,7 +437,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       id: 'arr_ui_to_qa',
       fromNoteId: 'note_ui_compliance_overlay',
       toNoteId: 'note_e2e_verification_gate',
-      label: 'Gotowe widoki UI do testów',
+      label: 'Ready UI views for testing',
       kind: 'verification_gate',
       contractName: null,
     },
@@ -452,7 +447,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
     {
       id: 'note_rag_ingest',
       title: '1. Ekstrakcja i Weryfikacja Dokumentacji Technicznej',
-      objective: 'Pobierz artefakty multimodalne i zbuduj indeks uziemienia kontekstowego w pamięci grafowej.',
+      objective: 'Fetch the multimodal artifacts and build the context grounding index in graph memory.',
       agentId: 'gemini-researcher',
       agentName: 'Gemini Context Researcher',
       role: 'Analityk Kontekstu & RAG',
@@ -465,16 +460,16 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       allowedToolGroups: ['memory', 'files', 'environment'],
       skillSlug: null,
       estimatedTokens: 14000,
-      deliverables: ['Węzły pamięci z wysokim utility score'],
+      deliverables: ['Memory nodes with a high utility score'],
       updatedAt: now,
     },
     {
       id: 'note_drift_synthesis',
       title: '2. Walidacja Dryfu Semantycznego i Synteza Planu',
-      objective: 'Porównaj hipotezy agenta z bazowymi instrukcjami systemowymi przed wdrożeniem zmian w kodzie.',
+      objective: 'Compare the agent hypotheses with the base system instructions before changing code.',
       agentId: 'claude-backend',
       agentName: 'Claude Synthesis Lead',
-      role: 'Koordynator Zgodności Instrukcji',
+      role: 'Instruction compliance coordinator',
       priority: 'normal',
       color: 'rose',
       x: 460,
@@ -494,7 +489,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       id: 'arr_rag_to_drift',
       fromNoteId: 'note_rag_ingest',
       toNoteId: 'note_drift_synthesis',
-      label: 'Uziemione węzły wiedzy',
+      label: 'Grounded knowledge nodes',
       kind: 'contract_handoff',
       contractName: 'GroundedContextBundleV1',
     },
@@ -503,9 +498,9 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
   return [
     {
       id: 'brd_security_compliance_strategy',
-      name: 'Strategia Audytu Bezpieczeństwa i Remediacji Zero-Downtime',
+      name: 'Security audit and zero-downtime remediation strategy',
       description:
-        'Wieloetapowy plan koordynacji 4 agentów: od rekonesansu powierzchni API, przez równoległe utwardzenie backendu i UI, aż po bramkę weryfikacyjną E2E.',
+        'Multi-step coordination plan for 4 agents: from API surface reconnaissance through parallel backend and UI hardening to the E2E verification gate.',
       targetProjectId: null,
       stickyNotes: board1Notes,
       arrows: board1Arrows,
@@ -519,7 +514,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       id: 'brd_multimodal_rag_pipeline',
       name: 'Pipeline Multimodalnego Uziemienia Kontekstu i Ochrony przed Dryfem',
       description:
-        'Dwufazowy przepływ zbierania dowodów i walidacji dryfu semantycznego przed przekazaniem zadań do Orkiestratora.',
+        'Two-phase flow of evidence collection and semantic drift validation before handing tasks to the Orchestrator.',
       targetProjectId: null,
       stickyNotes: board2Notes,
       arrows: board2Arrows,
@@ -554,9 +549,7 @@ export class ComplianceAndBrainstormingStore {
     const secCount = initialFindings.filter(
       (f) => f.status === 'open' && f.category === 'security_misconfiguration',
     ).length
-    const apiCount = initialFindings.filter(
-      (f) => f.status === 'open' && f.category === 'outdated_api_pattern',
-    ).length
+    const apiCount = initialFindings.filter((f) => f.status === 'open' && f.category === 'outdated_api_pattern').length
     return {
       version: 1,
       auditorConfig: {
@@ -621,13 +614,9 @@ export class ComplianceAndBrainstormingStore {
 
   private buildReport(state: ComplianceBrainstormingFileShape): ComplianceAuditorReport {
     const openFindings = state.findings.filter((f) => f.status === 'open')
-    const securityMisconfigCount = openFindings.filter(
-      (f) => f.category === 'security_misconfiguration',
-    ).length
+    const securityMisconfigCount = openFindings.filter((f) => f.category === 'security_misconfiguration').length
     const outdatedApiCount = openFindings.filter((f) => f.category === 'outdated_api_pattern').length
-    const criticalAndHighCount = openFindings.filter(
-      (f) => f.severity === 'critical' || f.severity === 'high',
-    ).length
+    const criticalAndHighCount = openFindings.filter((f) => f.severity === 'critical' || f.severity === 'high').length
     const remediatedCount = state.findings.filter((f) => f.status === 'remediated').length
 
     const penalty = openFindings.reduce((acc, f) => {
@@ -683,7 +672,9 @@ export class ComplianceAndBrainstormingStore {
       const now = new Date().toISOString()
       let scannedConfigsCount = rules.length + projects.length + skills.length + Math.min(runs.length, 20)
 
-      const upsertFinding = (candidate: Omit<ComplianceFinding, 'detectedAt' | 'lastSeenAt' | 'remediatedAt' | 'status'>) => {
+      const upsertFinding = (
+        candidate: Omit<ComplianceFinding, 'detectedAt' | 'lastSeenAt' | 'remediatedAt' | 'status'>,
+      ) => {
         const existing = state.findings.find((f) => f.id === candidate.id)
         if (existing) {
           existing.lastSeenAt = now
@@ -734,15 +725,15 @@ export class ComplianceAndBrainstormingStore {
             category: 'security_misconfiguration',
             code: 'SEC_HIGH_RISK_POLICY_ALLOW',
             severity: rule.riskLevel === 'high' ? 'critical' : 'high',
-            title: `Krytyczne obejście bramki bezpieczeństwa: reguła "${rule.id}" ustawiona na ALLOW`,
-            summary: `Narzędzia o wysokim ryzyku (${rule.toolPattern}) są obecnie wykonywane automatycznie bez potwierdzenia operatora (action = "allow").`,
+            title: `Critical security gate bypass: rule "${rule.id}" is set to ALLOW`,
+            summary: `High-risk tools (${rule.toolPattern}) currently run automatically without operator confirmation (action = "allow").`,
             evidenceSnippet: `rule.id="${rule.id}" | toolPattern="${rule.toolPattern}" | riskLevel="${rule.riskLevel}" | action="allow"`,
             sourceKind: 'policy_rule',
             sourceId: rule.id,
-            sourceLabel: `Reguła Polityki: ${rule.id} (${rule.toolPattern})`,
+            sourceLabel: `Policy rule: ${rule.id} (${rule.toolPattern})`,
             relatedPolicyRuleId: rule.id,
             agentId: null,
-            remediationActionLabel: `Przywróć bramkę require_approval dla reguły ${rule.id}`,
+            remediationActionLabel: `Restore the require_approval gate for rule ${rule.id}`,
             remediationNote: null,
           })
         } else {
@@ -751,7 +742,7 @@ export class ComplianceAndBrainstormingStore {
           if (existing) {
             existing.status = 'remediated'
             existing.remediatedAt = now
-            existing.remediationNote = `Reguła ${rule.id} została zabezpieczona (${rule.action}).`
+            existing.remediationNote = `Rule ${rule.id} was protected (${rule.action}).`
           }
         }
       }
@@ -759,24 +750,21 @@ export class ComplianceAndBrainstormingStore {
       // 2. Scan Orchestrator Projects & Workstreams for over-permissive tool groups or unbounded budgets
       for (const proj of projects) {
         scannedConfigsCount += proj.workstreams.length
-        if (
-          proj.resourceBudget.maxTokenBudget > 220_000 &&
-          !proj.resourceBudget.autoThrottleNonCritical
-        ) {
+        if (proj.resourceBudget.maxTokenBudget > 220_000 && !proj.resourceBudget.autoThrottleNonCritical) {
           upsertFinding({
             id: `cmp_budget_${proj.id}`,
             category: 'security_misconfiguration',
             code: 'SEC_UNBOUNDED_TOKEN_BUDGET',
             severity: 'medium',
-            title: `Wysoki budżet tokenów (${proj.resourceBudget.maxTokenBudget.toLocaleString()}) bez aktywnego auto-throttlingu`,
-            summary: `Misja "${proj.name}" pozwala na wysokie zużycie tokenów bez automatycznego dławienia zadań niekrytycznych.`,
+            title: `High token budget (${proj.resourceBudget.maxTokenBudget.toLocaleString()}) with no active auto-throttling`,
+            summary: `Mission "${proj.name}" allows high token usage without automatic throttling of non-critical tasks.`,
             evidenceSnippet: `maxTokenBudget=${proj.resourceBudget.maxTokenBudget} | autoThrottleNonCritical=false`,
             sourceKind: 'orchestrator_workstream',
             sourceId: proj.id,
             sourceLabel: `Projekt Orkiestratora: ${proj.name}`,
             relatedPolicyRuleId: 'pol_dojo_scheduler',
             agentId: null,
-            remediationActionLabel: 'Włącz autoThrottleNonCritical w budżecie projektu',
+            remediationActionLabel: 'Enable autoThrottleNonCritical in the project budget',
             remediationNote: null,
           })
         }
@@ -790,14 +778,14 @@ export class ComplianceAndBrainstormingStore {
               code: 'SEC_LETHAL_TRIFECTA_TOOL_GROUPS',
               severity: 'high',
               title: `Kombinacja "Lethal Trifecta" (sandbox + files + http) u agenta ${ws.agentId}`,
-              summary: `Strumień roboczy "${ws.role}" w projekcie "${proj.name}" posiada jednocześnie dostęp do wykonywania kodu, systemu plików oraz zapytań sieciowych.`,
+              summary: `Work stream "${ws.role}" in project "${proj.name}" has code execution, file system and network query access at the same time.`,
               evidenceSnippet: `agentId="${ws.agentId}" | allowedToolGroups=${JSON.stringify(ws.allowedToolGroups)}`,
               sourceKind: 'orchestrator_workstream',
               sourceId: ws.id,
               sourceLabel: `Workstream: ${ws.agentName} (${proj.name})`,
               relatedPolicyRuleId: 'pol_sandbox_exec',
               agentId: ws.agentId,
-              remediationActionLabel: 'Odseparuj grupę http lub sandbox z profilu strumienia roboczego',
+              remediationActionLabel: 'Detach the http or sandbox group from the work-stream profile',
               remediationNote: null,
             })
           }
@@ -813,8 +801,8 @@ export class ComplianceAndBrainstormingStore {
             category: 'outdated_api_pattern',
             code: 'API_LEGACY_GEMINI_SDK',
             severity: 'high',
-            title: `Przestarzały wzorzec @google/generative-ai w skillu "${skill.name}"`,
-            summary: `Playbook umiejętności używa wycofanego konstruktora GoogleGenerativeAI zamiast @google/genai (GoogleGenAI).`,
+            title: `Outdated @google/generative-ai pattern in skill "${skill.name}"`,
+            summary: `The skill playbook uses the retired GoogleGenerativeAI constructor instead of @google/genai (GoogleGenAI).`,
             evidenceSnippet: `skill="${skill.slug}" | matched: GoogleGenerativeAI / getGenerativeModel`,
             sourceKind: 'skill_playbook',
             sourceId: skill.slug,
@@ -870,7 +858,7 @@ export class ComplianceAndBrainstormingStore {
     const statePreview = await this.load()
     const targetPreview = statePreview.findings.find((f) => f.id === findingId)
     if (!targetPreview) {
-      throw new Error(`Nie znaleziono wpisu audytu zgodności o ID "${findingId}".`)
+      throw new Error(`No compliance audit entry with id "${findingId}" found.`)
     }
 
     // If finding relates to a PolicyStore rule that was set to 'allow', tighten it back to 'require_approval'
@@ -896,7 +884,7 @@ export class ComplianceAndBrainstormingStore {
       const state = await this.load()
       const finding = state.findings.find((f) => f.id === findingId)
       if (!finding) {
-        throw new Error(`Nie znaleziono wpisu audytu zgodności o ID "${findingId}".`)
+        throw new Error(`No compliance audit entry with id "${findingId}" found.`)
       }
 
       const now = new Date().toISOString()
@@ -905,8 +893,8 @@ export class ComplianceAndBrainstormingStore {
       finding.remediationNote =
         note?.trim() ||
         (targetRuleId
-          ? `Automatycznie utwardzono powiązaną regułę polityki (${targetRuleId} -> require_approval) oraz zaktualizowano konfigurację agenta.`
-          : `Zastosowano automatyczną remediację konfiguracji (${finding.remediationActionLabel}).`)
+          ? `Automatically hardened the related policy rule (${targetRuleId} -> require_approval) and updated the agent configuration.`
+          : `Applied automatic configuration remediation (${finding.remediationActionLabel}).`)
 
       await this.persist(state)
       return {
@@ -976,7 +964,7 @@ export class ComplianceAndBrainstormingStore {
     targetProjectId?: string | null
   }): Promise<BrainstormingBoard> {
     const name = input.name.trim()
-    if (!name) throw new Error('Podaj nazwę tablicy burzy mózgów.')
+    if (!name) throw new Error('Give the brainstorming board name.')
 
     return withLock(this.lockDir, 'compliance-brainstorming', async () => {
       const state = await this.load()
@@ -989,8 +977,8 @@ export class ComplianceAndBrainstormingStore {
         stickyNotes: [
           {
             id: `note_${randomBytes(3).toString('hex')}`,
-            title: '1. Analiza Wymagań i Kontraktów',
-            objective: 'Zdefiniuj zakres zadania, ścieżki plików oraz kontrakty wejściowe dla zespołu agentów.',
+            title: '1. Requirements and contract analysis',
+            objective: 'Define the task scope, file paths and input contracts for the agent team.',
             agentId: 'claude-backend',
             agentName: 'Claude Strategist',
             role: 'Architekt Wieloagentowy',
@@ -1056,7 +1044,7 @@ export class ComplianceAndBrainstormingStore {
 
       const created: BrainstormingBoard = {
         id: input.id || `brd_${randomBytes(4).toString('hex')}`,
-        name: input.name.trim() || 'Nowa Strategia Agentów',
+        name: input.name.trim() || 'New agent strategy',
         description: input.description?.trim() || '',
         targetProjectId: input.targetProjectId ?? null,
         stickyNotes: Array.isArray(input.stickyNotes) ? input.stickyNotes.map(cloneStickyNote) : [],
@@ -1105,19 +1093,19 @@ export class ComplianceAndBrainstormingStore {
     },
   ): Promise<{ note: BrainstormingStickyNote; board: BrainstormingBoard }> {
     const title = input.title.trim()
-    if (!title) throw new Error('Podaj tytuł karteczki strategii (Sticky Note).')
+    if (!title) throw new Error('Give the strategy note (Sticky Note) title.')
 
     return withLock(this.lockDir, 'compliance-brainstorming', async () => {
       const state = await this.load()
       const board = state.boards.find((b) => b.id === boardId)
-      if (!board) throw new Error(`Nie znaleziono tablicy "${boardId}".`)
+      if (!board) throw new Error(`No board "${boardId}" found.`)
 
       const now = new Date().toISOString()
       const offsetIdx = board.stickyNotes.length
       const note: BrainstormingStickyNote = {
         id: `note_${randomBytes(4).toString('hex')}`,
         title,
-        objective: input.objective?.trim() || 'Wykonaj krok strategii i opublikuj artefakty wyjściowe.',
+        objective: input.objective?.trim() || 'Run the strategy step and publish the output artifacts.',
         agentId: input.agentId?.trim() || `agent-${offsetIdx + 1}`,
         agentName: input.agentName?.trim() || input.agentId?.trim() || `Agent #${offsetIdx + 1}`,
         role: input.role?.trim() || 'Specjalista Wykonawczy MCP',
@@ -1158,9 +1146,9 @@ export class ComplianceAndBrainstormingStore {
     return withLock(this.lockDir, 'compliance-brainstorming', async () => {
       const state = await this.load()
       const board = state.boards.find((b) => b.id === boardId)
-      if (!board) throw new Error(`Nie znaleziono tablicy "${boardId}".`)
+      if (!board) throw new Error(`No board "${boardId}" found.`)
       const note = board.stickyNotes.find((n) => n.id === noteId)
-      if (!note) throw new Error(`Nie znaleziono karteczki "${noteId}".`)
+      if (!note) throw new Error(`No sticky note "${noteId}" found.`)
 
       if (patch.title !== undefined && patch.title.trim()) note.title = patch.title.trim()
       if (patch.objective !== undefined) note.objective = patch.objective.trim()
@@ -1197,7 +1185,7 @@ export class ComplianceAndBrainstormingStore {
     return withLock(this.lockDir, 'compliance-brainstorming', async () => {
       const state = await this.load()
       const board = state.boards.find((b) => b.id === boardId)
-      if (!board) throw new Error(`Nie znaleziono tablicy "${boardId}".`)
+      if (!board) throw new Error(`No board "${boardId}" found.`)
       board.stickyNotes = board.stickyNotes.filter((n) => n.id !== noteId)
       board.arrows = board.arrows.filter((a) => a.fromNoteId !== noteId && a.toNoteId !== noteId)
       board.updatedAt = new Date().toISOString()
@@ -1217,23 +1205,21 @@ export class ComplianceAndBrainstormingStore {
     },
   ): Promise<{ arrow: BrainstormingArrow; board: BrainstormingBoard }> {
     if (input.fromNoteId === input.toNoteId) {
-      throw new Error('Strzałka nie może łączyć karteczki samej ze sobą.')
+      throw new Error('An arrow cannot connect a note to itself.')
     }
 
     return withLock(this.lockDir, 'compliance-brainstorming', async () => {
       const state = await this.load()
       const board = state.boards.find((b) => b.id === boardId)
-      if (!board) throw new Error(`Nie znaleziono tablicy "${boardId}".`)
+      if (!board) throw new Error(`No board "${boardId}" found.`)
 
       const fromNote = board.stickyNotes.find((n) => n.id === input.fromNoteId)
       const toNote = board.stickyNotes.find((n) => n.id === input.toNoteId)
       if (!fromNote || !toNote) {
-        throw new Error('Obie karteczki (źródłowa i docelowa) muszą istnieć na tablicy.')
+        throw new Error('Both notes (source and target) must exist on the board.')
       }
 
-      const duplicate = board.arrows.find(
-        (a) => a.fromNoteId === input.fromNoteId && a.toNoteId === input.toNoteId,
-      )
+      const duplicate = board.arrows.find((a) => a.fromNoteId === input.fromNoteId && a.toNoteId === input.toNoteId)
       if (duplicate) {
         duplicate.label = input.label?.trim() || duplicate.label
         duplicate.kind = input.kind ?? duplicate.kind
@@ -1254,7 +1240,7 @@ export class ComplianceAndBrainstormingStore {
             ? 'Przekazanie kontraktu danych'
             : kind === 'verification_gate'
               ? 'Bramka weryfikacji'
-              : 'Wymaga zakończenia'),
+              : 'Needs completion'),
         kind,
         contractName:
           input.contractName?.trim() ||
@@ -1275,7 +1261,7 @@ export class ComplianceAndBrainstormingStore {
     return withLock(this.lockDir, 'compliance-brainstorming', async () => {
       const state = await this.load()
       const board = state.boards.find((b) => b.id === boardId)
-      if (!board) throw new Error(`Nie znaleziono tablicy "${boardId}".`)
+      if (!board) throw new Error(`No board "${boardId}" found.`)
       board.arrows = board.arrows.filter((a) => a.id !== arrowId)
       board.updatedAt = new Date().toISOString()
       await this.persist(state)
@@ -1302,10 +1288,10 @@ export class ComplianceAndBrainstormingStore {
   ): Promise<SerializeBoardResult> {
     const boardSnapshot = await this.getBoard(boardId)
     if (!boardSnapshot) {
-      throw new Error(`Nie znaleziono tablicy burzy mózgów o ID "${boardId}".`)
+      throw new Error(`No brainstorming board with id "${boardId}" found.`)
     }
     if (boardSnapshot.stickyNotes.length === 0) {
-      throw new Error('Tablica nie zawiera żadnych karteczek (Sticky Notes) do serializacji.')
+      throw new Error('The board contains no sticky notes to serialize.')
     }
 
     // 1. Compute topological waves (Kahn's algorithm with priority tie-breaking)
@@ -1336,7 +1322,10 @@ export class ComplianceAndBrainstormingStore {
     }
 
     const remainingIds = new Set(boardSnapshot.stickyNotes.map((n) => n.id))
-    const orderedWaves: Array<{ wave: number; notes: BrainstormingStickyNote[] }> = []
+    const orderedWaves: Array<{
+      wave: number
+      notes: BrainstormingStickyNote[]
+    }> = []
     let currentWave = 1
 
     while (remainingIds.size > 0) {
@@ -1383,15 +1372,11 @@ export class ComplianceAndBrainstormingStore {
     }
 
     // 2. Create or update Project Orchestrator mission
-    const totalEstimatedTokens = boardSnapshot.stickyNotes.reduce(
-      (acc, n) => acc + (n.estimatedTokens || 18000),
-      0,
-    )
+    const totalEstimatedTokens = boardSnapshot.stickyNotes.reduce((acc, n) => acc + (n.estimatedTokens || 18000), 0)
 
-    let targetProjectId =
-      options?.createNewProject
-        ? null
-        : options?.targetProjectId || boardSnapshot.targetProjectId || boardSnapshot.lastSerializedProjectId
+    let targetProjectId = options?.createNewProject
+      ? null
+      : options?.targetProjectId || boardSnapshot.targetProjectId || boardSnapshot.lastSerializedProjectId
 
     let projectView: OrchestrationProjectView | null = null
     if (targetProjectId) {
@@ -1427,7 +1412,7 @@ export class ComplianceAndBrainstormingStore {
         name: options?.projectName?.trim() || `[Brainstorming] ${boardSnapshot.name}`,
         goal:
           boardSnapshot.description ||
-          `Zserializowana kolejka zadań z kanwy Agent Brainstorming (${boardSnapshot.stickyNotes.length} kroków w ${orderedWaves.length} falach wykonawczych).`,
+          `Serialized task queue from the agent brainstorming canvas (${boardSnapshot.stickyNotes.length} steps in ${orderedWaves.length} execution waves).`,
         autoEnforceLeases: true,
         resourceBudget: {
           maxTokenBudget: Math.max(120_000, Math.round(totalEstimatedTokens * 1.4)),
@@ -1455,9 +1440,7 @@ export class ComplianceAndBrainstormingStore {
         const toAgent = resolvedAgentIdByNote.get(arrow.toNoteId) ?? 'all'
         const fromNote = notesById.get(arrow.fromNoteId)
         const toNote = notesById.get(arrow.toNoteId)
-        const contractName =
-          arrow.contractName?.trim() ||
-          `Handoff_${fromAgent}_to_${toAgent}_${arrow.id.slice(-4)}`
+        const contractName = arrow.contractName?.trim() || `Handoff_${fromAgent}_to_${toAgent}_${arrow.id.slice(-4)}`
 
         const res = await deps.orchestrator.publishContract(targetProjectId, {
           name: contractName,
@@ -1486,17 +1469,15 @@ export class ComplianceAndBrainstormingStore {
         const dependsOnAgentIds = inc
           .map((a) => resolvedAgentIdByNote.get(a.fromNoteId))
           .filter((id): id is string => Boolean(id))
-        const incomingHandoffContracts = inc
-          .map((a) => a.contractName || a.label)
-          .filter(Boolean)
+        const incomingHandoffContracts = inc.map((a) => a.contractName || a.label).filter(Boolean)
 
         let taskId: string | null = null
         if (deps.tasks) {
           const taskRecord = await deps.tasks.add({
             title: `[Fala ${wave} · #${queueOrder}] ${note.title}`,
-            note: `Cel: ${note.objective} | Agent: ${resolvedAgent} (${note.role}) | Zależności: ${
+            note: `Goal: ${note.objective} | Agent: ${resolvedAgent} (${note.role}) | Dependencies: ${
               dependsOnAgentIds.join(', ') || 'brak (Fala 1)'
-            } | Ścieżki: ${note.ownedPaths.join(', ')}`,
+            } | Paths: ${note.ownedPaths.join(', ')}`,
             status: 'todo',
             agent: resolvedAgent,
           })

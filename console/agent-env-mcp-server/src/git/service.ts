@@ -57,7 +57,7 @@ function validateBranchName(raw: string): string {
     name.includes('@{') ||
     name.includes('//')
   ) {
-    throw new Error(`Nieprawidłowa nazwa gałęzi Git: "${raw}".`)
+    throw new Error(`Invalid Git branch name: "${raw}".`)
   }
   return name
 }
@@ -88,8 +88,13 @@ export class GitService {
       })
       return { stdout: String(stdout ?? ''), stderr: String(stderr ?? '') }
     } catch (error) {
-      const err = error as { stderr?: string; stdout?: string; message?: string; code?: string | number }
-      const detail = (err.stderr || err.stdout || err.message || 'Nieznany błąd polecenia git').trim()
+      const err = error as {
+        stderr?: string
+        stdout?: string
+        message?: string
+        code?: string | number
+      }
+      const detail = (err.stderr || err.stdout || err.message || 'Unknown git command error').trim()
       throw new Error(`Git: ${detail}`)
     }
   }
@@ -199,7 +204,14 @@ export class GitService {
     originalChars: number
   }> {
     if (!(await this.isRepo())) {
-      return { isRepo: false, staged: Boolean(options?.staged), path: options?.path ?? null, diff: '', truncated: false, originalChars: 0 }
+      return {
+        isRepo: false,
+        staged: Boolean(options?.staged),
+        path: options?.path ?? null,
+        diff: '',
+        truncated: false,
+        originalChars: 0,
+      }
     }
 
     const args = ['diff', '--no-ext-diff', '--no-color']
@@ -260,7 +272,11 @@ export class GitService {
     }
   }
 
-  async listBranches(): Promise<{ isRepo: boolean; current: string | null; branches: GitBranchEntry[] }> {
+  async listBranches(): Promise<{
+    isRepo: boolean
+    current: string | null
+    branches: GitBranchEntry[]
+  }> {
     if (!(await this.isRepo())) {
       return { isRepo: false, current: null, branches: [] }
     }
@@ -293,7 +309,9 @@ export class GitService {
     force?: boolean
   }): Promise<{ action: string; branch: string; output: string }> {
     if (!(await this.isRepo())) {
-      throw new Error('Katalog roboczy nie jest repozytorium Git. Zainicjalizuj repozytorium przed operacjami na gałęziach.')
+      throw new Error(
+        'The working directory is not a Git repository. Initialize a repository before working with branches.',
+      )
     }
     const branch = validateBranchName(input.name)
     if (input.action === 'create') {
@@ -302,15 +320,27 @@ export class GitService {
         args.push(validateBranchName(input.from))
       }
       const res = await this.runGit(args)
-      return { action: 'create', branch, output: (res.stdout || res.stderr).trim() }
+      return {
+        action: 'create',
+        branch,
+        output: (res.stdout || res.stderr).trim(),
+      }
     }
     if (input.action === 'checkout') {
       const res = await this.runGit(['checkout', branch])
-      return { action: 'checkout', branch, output: (res.stdout || res.stderr).trim() }
+      return {
+        action: 'checkout',
+        branch,
+        output: (res.stdout || res.stderr).trim(),
+      }
     }
     const flag = input.force ? '-D' : '-d'
     const res = await this.runGit(['branch', flag, branch])
-    return { action: 'delete', branch, output: (res.stdout || res.stderr).trim() }
+    return {
+      action: 'delete',
+      branch,
+      output: (res.stdout || res.stderr).trim(),
+    }
   }
 
   async commit(input: {
@@ -319,20 +349,26 @@ export class GitService {
     stageAll?: boolean
     authorName?: string
     authorEmail?: string
-  }): Promise<{ hash: string; shortHash: string; branch: string | null; message: string; output: string }> {
+  }): Promise<{
+    hash: string
+    shortHash: string
+    branch: string | null
+    message: string
+    output: string
+  }> {
     if (!(await this.isRepo())) {
-      throw new Error('Katalog roboczy nie jest repozytorium Git.')
+      throw new Error('The working directory is not a Git repository.')
     }
     const message = input.message.trim()
     if (!message || message.length > 500) {
-      throw new Error('Komunikat commita musi mieć od 1 do 500 znaków.')
+      throw new Error('The commit message must be 1 to 500 characters.')
     }
 
     if (Array.isArray(input.files) && input.files.length > 0) {
       const safeRelPaths = input.files.map((p) => {
         const abs = resolveInside(this.config.workspaceDir, p.trim())
         const rel = toPosix(relative(this.config.workspaceDir, abs))
-        if (!rel) throw new Error(`Nieprawidłowa ścieżka pliku do zatwierdzenia: "${p}".`)
+        if (!rel) throw new Error(`Invalid file path to approve: "${p}".`)
         return rel
       })
       await this.runGit(['add', '--', ...safeRelPaths])

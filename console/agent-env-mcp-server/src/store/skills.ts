@@ -2,7 +2,17 @@ import { createHash } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { ensureDir, PathError, readTextFile, removeTree, resolveInside, slugify, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
+import {
+  ensureDir,
+  PathError,
+  readTextFile,
+  removeTree,
+  resolveInside,
+  slugify,
+  toPosix,
+  walk,
+  writeFileAtomic,
+} from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 
 export interface SkillMeta {
@@ -65,11 +75,17 @@ export interface SkillDiffResult {
 }
 
 /** Frontmatter as a flat key/value map, plus the body. Shared with the importers. */
-export function splitFrontmatter(raw: string): { data: Record<string, string>; body: string } {
+export function splitFrontmatter(raw: string): {
+  data: Record<string, string>
+  body: string
+} {
   return parseFrontmatter(raw)
 }
 
-function parseFrontmatter(raw: string): { data: Record<string, string>; body: string } {
+function parseFrontmatter(raw: string): {
+  data: Record<string, string>
+  body: string
+} {
   if (!raw.startsWith('---\n') && !raw.startsWith('---\r\n')) return { data: {}, body: raw }
   const end = raw.indexOf('\n---', 3)
   if (end === -1) return { data: {}, body: raw }
@@ -110,15 +126,25 @@ function computeLineDiff(oldText: string, newText: string): { added: number; rem
   // Bounded Myers/LCS matrix for readable skill diffs (cap at 800 lines for O(N*M) safety)
   if (n * m > 640_000) {
     const lines: SkillDiffLine[] = [
-      ...a.slice(0, 200).map((text, idx) => ({ type: 'remove' as const, lineNumberOld: idx + 1, lineNumberNew: null, text })),
-      ...b.slice(0, 200).map((text, idx) => ({ type: 'add' as const, lineNumberOld: null, lineNumberNew: idx + 1, text })),
+      ...a.slice(0, 200).map((text, idx) => ({
+        type: 'remove' as const,
+        lineNumberOld: idx + 1,
+        lineNumberNew: null,
+        text,
+      })),
+      ...b.slice(0, 200).map((text, idx) => ({
+        type: 'add' as const,
+        lineNumberOld: null,
+        lineNumberNew: idx + 1,
+        text,
+      })),
     ]
     return { added: b.length, removed: a.length, lines }
   }
   const dp: Uint16Array[] = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1))
   for (let i = n - 1; i >= 0; i -= 1) {
     for (let j = m - 1; j >= 0; j -= 1) {
-      dp[i]![j] = a[i] === b[j] ? (dp[i + 1]![j + 1]! + 1) : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!)
+      dp[i]![j] = a[i] === b[j] ? dp[i + 1]![j + 1]! + 1 : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!)
     }
   }
   const lines: SkillDiffLine[] = []
@@ -128,26 +154,51 @@ function computeLineDiff(oldText: string, newText: string): { added: number; rem
   let removed = 0
   while (i < n && j < m) {
     if (a[i] === b[j]) {
-      lines.push({ type: 'context', lineNumberOld: i + 1, lineNumberNew: j + 1, text: a[i]! })
+      lines.push({
+        type: 'context',
+        lineNumberOld: i + 1,
+        lineNumberNew: j + 1,
+        text: a[i]!,
+      })
       i += 1
       j += 1
     } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) {
-      lines.push({ type: 'remove', lineNumberOld: i + 1, lineNumberNew: null, text: a[i]! })
+      lines.push({
+        type: 'remove',
+        lineNumberOld: i + 1,
+        lineNumberNew: null,
+        text: a[i]!,
+      })
       removed += 1
       i += 1
     } else {
-      lines.push({ type: 'add', lineNumberOld: null, lineNumberNew: j + 1, text: b[j]! })
+      lines.push({
+        type: 'add',
+        lineNumberOld: null,
+        lineNumberNew: j + 1,
+        text: b[j]!,
+      })
       added += 1
       j += 1
     }
   }
   while (i < n) {
-    lines.push({ type: 'remove', lineNumberOld: i + 1, lineNumberNew: null, text: a[i]! })
+    lines.push({
+      type: 'remove',
+      lineNumberOld: i + 1,
+      lineNumberNew: null,
+      text: a[i]!,
+    })
     removed += 1
     i += 1
   }
   while (j < m) {
-    lines.push({ type: 'add', lineNumberOld: null, lineNumberNew: j + 1, text: b[j]! })
+    lines.push({
+      type: 'add',
+      lineNumberOld: null,
+      lineNumberNew: j + 1,
+      text: b[j]!,
+    })
     added += 1
     j += 1
   }
@@ -189,7 +240,11 @@ export class SkillStore {
       if (!raw) continue
       try {
         const parsed = JSON.parse(raw) as Partial<SkillVersionRecord>
-        if (typeof parsed.version === 'number' && typeof parsed.versionId === 'string' && typeof parsed.instructions === 'string') {
+        if (
+          typeof parsed.version === 'number' &&
+          typeof parsed.versionId === 'string' &&
+          typeof parsed.instructions === 'string'
+        ) {
           items.push({
             version: parsed.version,
             versionId: parsed.versionId,
@@ -225,7 +280,7 @@ export class SkillStore {
       description: record.description,
       instructions: record.instructions,
       author: record.author,
-      reason: record.source ? `Zaimportowano ze źródła ${record.source}` : 'Wersja początkowa',
+      reason: record.source ? `Imported from source ${record.source}` : 'Initial version',
       reflectionId: null,
       contentHash: hashSkillContent(record.description, record.instructions),
       chars: record.instructions.length,
@@ -250,7 +305,10 @@ export class SkillStore {
       const raw = await readTextFile(join(this.dir, slug, 'SKILL.md'))
       if (raw === null) continue
       const { data } = parseFrontmatter(raw)
-      const entries = await walk(join(this.dir, slug), { limit: 200, depth: 4 })
+      const entries = await walk(join(this.dir, slug), {
+        limit: 200,
+        depth: 4,
+      })
       const author = data.author ? oneLine(data.author) : null
       const versions = await this.loadVersionFiles(slug)
       const latest = versions.at(-1)
@@ -282,7 +340,10 @@ export class SkillStore {
       const raw = await readTextFile(candidate.file)
       if (raw === null) continue
       const { data, body } = parseFrontmatter(raw)
-      const entries = await walk(join(this.dir, candidate.dirSlug), { limit: 200, depth: 4 })
+      const entries = await walk(join(this.dir, candidate.dirSlug), {
+        limit: 200,
+        depth: 4,
+      })
       const author = data.author ? oneLine(data.author) : null
       const versions = await this.loadVersionFiles(candidate.dirSlug)
       const latest = versions.at(-1)
@@ -319,7 +380,11 @@ export class SkillStore {
     reason?: string | undefined
     /** Optional reflection report id that motivated this skill update. */
     reflectionId?: string | undefined
-  }): Promise<{ created: boolean; record: SkillRecord; version: SkillVersionRecord }> {
+  }): Promise<{
+    created: boolean
+    record: SkillRecord
+    version: SkillVersionRecord
+  }> {
     await this.init()
     const slug = slugify(input.name, 'skill')
     const author = input.author?.trim() || null
@@ -427,7 +492,11 @@ export class SkillStore {
     }
   }
 
-  async rollback(name: string, targetVersionId: string, author?: string): Promise<{ record: SkillRecord; version: SkillVersionRecord }> {
+  async rollback(
+    name: string,
+    targetVersionId: string,
+    author?: string,
+  ): Promise<{ record: SkillRecord; version: SkillVersionRecord }> {
     const current = await this.read(name)
     if (!current) throw new Error(`No skill named "${name}".`)
     const target = await this.getVersion(name, targetVersionId)
@@ -438,7 +507,7 @@ export class SkillStore {
       instructions: target.instructions,
       overwrite: true,
       author: author ?? 'operator-rollback',
-      reason: `Przywrócenie wersji ${target.versionId}`,
+      reason: `Restore version ${target.versionId}`,
     })
     return { record: saved.record, version: saved.version }
   }

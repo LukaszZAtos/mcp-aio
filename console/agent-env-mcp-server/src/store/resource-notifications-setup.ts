@@ -219,12 +219,12 @@ function createSeededNotifications(nowIso: string): ResourceGovernorNotification
       fingerprint: 'seed:agent-security-auditor:token_budget',
       agentId: 'agent-security-auditor',
       agentName: 'Security & Policy Auditor',
-      role: 'Audytor Bezpieczeństwa MCP i Redakcji Sekretów',
+      role: 'MCP security and secret redaction auditor',
       taskId: 'ws_security_audit_01',
-      taskTitle: 'Głęboki audyt śladów wykonania, reguł PolicyGate i wycieków poświadczeń w potoku RAG',
+      taskTitle: 'Deep audit of execution traces, PolicyGate rules and credential leaks in the RAG pipeline',
       taskKind: 'orchestrator_workstream',
       projectId: 'proj_mcp_core_v2',
-      projectName: 'Rozwój Rdzenia MCP & Autonomiczne Dojo',
+      projectName: 'MCP core development and autonomous Dojo',
       workstreamId: 'ws_security_audit_01',
       runId: null,
       resourceType: 'token_budget',
@@ -239,9 +239,9 @@ function createSeededNotifications(nowIso: string): ResourceGovernorNotification
       severity: 'warning',
       status: 'active',
       message:
-        'Agent "Security & Policy Auditor" osiągnął 86.4% budżetu tokenów (69 120 / 80 000 tok.) w zadaniu audytu PolicyGate.',
+        'Agent "Security & Policy Auditor" reached 86.4% of the token budget (69120 / 80000 tok.) in the PolicyGate audit task.',
       recommendedAction:
-        'Wstrzymaj zadanie bezpośrednio z powiadomienia lub włącz kompresję sesji (Session Compactor), aby uniknąć twardego odcięcia budżetu.',
+        'Pause the task straight from the notification or enable session compaction to avoid a hard budget cutoff.',
       triggeredAt: nowIso,
       updatedAt: nowIso,
       pausedAt: null,
@@ -255,10 +255,10 @@ function createSeededNotifications(nowIso: string): ResourceGovernorNotification
       agentName: 'RAG & Knowledge Vault Synthesizer',
       role: 'Syntetyzer Indeksu Hybrydowego i Skarbca Wiedzy',
       taskId: 'ws_rag_vault_sync_02',
-      taskTitle: 'Indeksowanie wektorowe dokumentacji i weryfikacja łańcucha SHA-256 w Skarbcu Wiedzy',
+      taskTitle: 'Vector indexing of documentation and SHA-256 chain verification in the knowledge vault',
       taskKind: 'orchestrator_workstream',
       projectId: 'proj_mcp_core_v2',
-      projectName: 'Rozwój Rdzenia MCP & Autonomiczne Dojo',
+      projectName: 'MCP core development and autonomous Dojo',
       workstreamId: 'ws_rag_vault_sync_02',
       runId: null,
       resourceType: 'memory_budget',
@@ -273,9 +273,9 @@ function createSeededNotifications(nowIso: string): ResourceGovernorNotification
       severity: 'critical',
       status: 'active',
       message:
-        'Agent "RAG & Knowledge Vault Synthesizer" przekroczył próg 80% i osiągnął 91.5% budżetu pamięci roboczej (457.5 KB / 500 KB).',
+        'Agent "RAG & Knowledge Vault Synthesizer" passed the 80% threshold and reached 91.5% of the working memory budget (457.5 KB / 500 KB).',
       recommendedAction:
-        'Wstrzymaj zadanie jednym kliknięciem z powiadomienia lub przenieś duże zrzuty do ArtifactSpillStore.',
+        'Pause the task with one click from the notification or move large dumps to the ArtifactSpillStore.',
       triggeredAt: nowIso,
       updatedAt: nowIso,
       pausedAt: null,
@@ -447,9 +447,8 @@ export class ResourceNotificationStore {
           thresholdPct,
           severity,
           status: effectiveStatus,
-          message: `Proces Dojo "${run.title}" osiągnął ${tokenPct}% budżetu tokenów (${run.tokensUsed.toLocaleString()} / ${maxTokens.toLocaleString()} tok.).`,
-          recommendedAction:
-            'Wstrzymaj proces bezpośrednio z powiadomienia lub zwiększ budżet tokenów zadania.',
+          message: `Dojo process "${run.title}" reached ${tokenPct}% of the token budget (${run.tokensUsed.toLocaleString()} / ${maxTokens.toLocaleString()} tok.).`,
+          recommendedAction: 'Pause the process straight from the notification or raise the task token budget.',
           triggeredAt: existing?.triggeredAt ?? now,
           updatedAt: now,
           pausedAt: existing?.pausedAt ?? (effectiveStatus === 'paused' ? now : null),
@@ -462,14 +461,8 @@ export class ResourceNotificationStore {
       // 2. Evaluate Orchestrator project workstreams against 80% token or memory budget
       for (const project of projects) {
         const wsCount = Math.max(1, project.workstreams.length)
-        const perAgentTokenBudget = Math.max(
-          8_000,
-          Math.round(project.resourceBudget.maxTokenBudget / wsCount),
-        )
-        const perAgentMemoryBudget = Math.max(
-          64_000,
-          Math.round(project.resourceBudget.maxMemoryBytes / wsCount),
-        )
+        const perAgentTokenBudget = Math.max(8_000, Math.round(project.resourceBudget.maxTokenBudget / wsCount))
+        const perAgentMemoryBudget = Math.max(64_000, Math.round(project.resourceBudget.maxMemoryBytes / wsCount))
 
         for (const ws of project.workstreams) {
           const agentRuns = runs.filter(
@@ -486,10 +479,7 @@ export class ResourceNotificationStore {
               m.tags.includes(ws.agentId) ||
               m.key.includes(ws.agentId),
           )
-          const memoryBytesUsed = agentMemories.reduce(
-            (acc, m) => acc + Buffer.byteLength(m.value ?? '', 'utf8'),
-            0,
-          )
+          const memoryBytesUsed = agentMemories.reduce((acc, m) => acc + Buffer.byteLength(m.value ?? '', 'utf8'), 0)
 
           const tokenPct = clampPct((tokensUsed / perAgentTokenBudget) * 100)
           const memoryPct = clampPct((memoryBytesUsed / perAgentMemoryBudget) * 100)
@@ -540,10 +530,9 @@ export class ResourceNotificationStore {
             status: effectiveStatus,
             message:
               resourceType === 'memory_budget'
-                ? `Agent "${ws.agentName}" osiągnął ${memoryPct}% budżetu pamięci (${Math.round(memoryBytesUsed / 1024)} KB / ${Math.round(perAgentMemoryBudget / 1024)} KB) w projekcie "${project.name}".`
-                : `Agent "${ws.agentName}" osiągnął ${tokenPct}% budżetu tokenów (${tokensUsed.toLocaleString()} / ${perAgentTokenBudget.toLocaleString()} tok.) w projekcie "${project.name}".`,
-            recommendedAction:
-              'Kliknij "Wstrzymaj zadanie", aby natychmiast zapauzować workstream w Globalnym Zarządcy Zasobów.',
+                ? `Agent "${ws.agentName}" reached ${memoryPct}% of the memory budget (${Math.round(memoryBytesUsed / 1024)} KB / ${Math.round(perAgentMemoryBudget / 1024)} KB) in project "${project.name}".`
+                : `Agent "${ws.agentName}" reached ${tokenPct}% of the token budget (${tokensUsed.toLocaleString()} / ${perAgentTokenBudget.toLocaleString()} tok.) in project "${project.name}".`,
+            recommendedAction: 'Click "Pause task" to pause the workstream immediately in the Global Resource Manager.',
             triggeredAt: existing?.triggeredAt ?? now,
             updatedAt: now,
             pausedAt: existing?.pausedAt ?? (isWorkstreamPaused ? now : null),
@@ -577,8 +566,7 @@ export class ResourceNotificationStore {
             n.resourceType === 'combined'),
       )
 
-      const normalizedPressure =
-        governorReport.pressureLevel === 'nominal' ? 'normal' : governorReport.pressureLevel
+      const normalizedPressure = governorReport.pressureLevel === 'nominal' ? 'normal' : governorReport.pressureLevel
 
       return {
         evaluatedAt: now,
@@ -598,9 +586,7 @@ export class ResourceNotificationStore {
           pausedTasksCount: state.notifications.filter((n) => n.status === 'paused').length,
           dismissedCount: state.notifications.filter((n) => n.status === 'dismissed').length,
           highestUtilizationPct:
-            state.notifications.length > 0
-              ? Math.max(...state.notifications.map((n) => n.utilizationPct))
-              : 0,
+            state.notifications.length > 0 ? Math.max(...state.notifications.map((n) => n.utilizationPct)) : 0,
         },
         notifications: state.notifications.map((n) => ({ ...n })),
       }
@@ -654,7 +640,7 @@ export class ResourceNotificationStore {
         taskTitle: input.taskTitle.trim(),
         taskKind: input.taskKind ?? 'orchestrator_workstream',
         projectId: input.projectId?.trim() || 'proj_mcp_core_v2',
-        projectName: input.projectName?.trim() || 'Rozwój Rdzenia MCP & Autonomiczne Dojo',
+        projectName: input.projectName?.trim() || 'MCP core development and autonomous Dojo',
         workstreamId: input.workstreamId ?? taskId,
         runId: input.runId ?? null,
         resourceType: input.resourceType,
@@ -670,10 +656,9 @@ export class ResourceNotificationStore {
         status: 'active',
         message:
           input.resourceType === 'memory_budget'
-            ? `Agent "${input.agentName || input.agentId}" osiągnął ${memoryPct}% budżetu pamięci (${Math.round(memUsed / 1024)} KB / ${Math.round(maxMem / 1024)} KB).`
-            : `Agent "${input.agentName || input.agentId}" osiągnął ${tokenPct}% budżetu tokenów (${input.tokensUsed.toLocaleString()} / ${maxTokens.toLocaleString()} tok.).`,
-        recommendedAction:
-          'Wstrzymaj zadanie bezpośrednio z powiadomienia (Pause Task), aby zapobiec przeciążeniu OOM / przekroczeniu budżetu.',
+            ? `Agent "${input.agentName || input.agentId}" reached ${memoryPct}% of the memory budget (${Math.round(memUsed / 1024)} KB / ${Math.round(maxMem / 1024)} KB).`
+            : `Agent "${input.agentName || input.agentId}" reached ${tokenPct}% of the token budget (${input.tokensUsed.toLocaleString()} / ${maxTokens.toLocaleString()} tok.).`,
+        recommendedAction: 'Pause the task straight from the notification to prevent OOM overload or a budget overrun.',
         triggeredAt: now,
         updatedAt: now,
         pausedAt: null,
@@ -716,7 +701,7 @@ export class ResourceNotificationStore {
           workstreamPaused: false,
           runPaused: false,
           governorAction: 'paused_by_governor',
-          confirmationMessage: `Nie znaleziono powiadomienia zasobowego o ID "${notificationId}".`,
+          confirmationMessage: `No resource notification with id "${notificationId}" found.`,
         }
       }
 
@@ -735,11 +720,11 @@ export class ResourceNotificationStore {
             if (run && (run.status === 'running' || run.status === 'queued' || run.status === 'awaiting_approval')) {
               await deps.runs.appendStep(run.id, {
                 kind: 'system',
-                title: `Zadanie wstrzymane z powiadomienia Resource Notification Service (${notif.utilizationPct}% budżetu)`,
-                outputExcerpt: `Operator (${actor}) wstrzymał zadanie po przekroczeniu progu ${notif.thresholdPct}% budżetu (${notif.resourceType}).`,
+                title: `Task paused from the resource notification service (${notif.utilizationPct}% of budget)`,
+                outputExcerpt: `Operator (${actor}) paused the task after the ${notif.thresholdPct}% budget threshold was passed (${notif.resourceType}).`,
               })
               await deps.runs.transition(run.id, 'cancelled', {
-                errorReason: `Wstrzymano przez Resource Notification Service przy ${notif.utilizationPct}% budżetu.`,
+                errorReason: `Paused by the resource notification service at ${notif.utilizationPct}% of budget.`,
               })
               runPaused = true
             }
@@ -753,9 +738,7 @@ export class ResourceNotificationStore {
       try {
         const projects = await deps.orchestrator.listProjects()
         const targetProject =
-          projects.find((p) => p.id === notif.projectId) ??
-          projects.find((p) => p.status === 'active') ??
-          projects[0]
+          projects.find((p) => p.id === notif.projectId) ?? projects.find((p) => p.status === 'active') ?? projects[0]
         if (targetProject) {
           const matchingWs =
             targetProject.workstreams.find(
@@ -771,9 +754,9 @@ export class ResourceNotificationStore {
                 workstreamId: matchingWs.id,
                 nextStatus: 'paused',
                 governorAction: 'paused_by_governor',
-                governorNote: `Wstrzymano z powiadomienia toast (${notif.utilizationPct}% budżetu ≥ ${notif.thresholdPct}%) przez ${actor}.`,
+                governorNote: `Paused from the toast notification (${notif.utilizationPct}% of budget >= ${notif.thresholdPct}%) by ${actor}.`,
                 eventAction: 'paused_workstream',
-                reason: `Resource Notification Service: wstrzymano zadanie "${notif.taskTitle}" agenta "${notif.agentName}" przy ${notif.utilizationPct}% wykorzystania budżetu.`,
+                reason: `Resource notification service: paused task "${notif.taskTitle}" of agent "${notif.agentName}" at ${notif.utilizationPct}% budget usage.`,
                 tokensUsedAtEvent: notif.tokensUsed,
                 memoryBytesAtEvent: notif.memoryBytesUsed,
               },
@@ -789,8 +772,8 @@ export class ResourceNotificationStore {
               goal: notif.taskTitle,
               status: 'paused',
               governorAction: 'paused_by_governor',
-              governorNote: `Wstrzymano z powiadomienia toast (${notif.utilizationPct}% budżetu ≥ ${notif.thresholdPct}%) przez ${actor}.`,
-              progressNote: `Zadanie wstrzymane przy ${notif.utilizationPct}% budżetu (${notif.resourceType}).`,
+              governorNote: `Paused from the toast notification (${notif.utilizationPct}% of budget >= ${notif.thresholdPct}%) by ${actor}.`,
+              progressNote: `Task paused at ${notif.utilizationPct}% of the budget (${notif.resourceType}).`,
             })
             workstreamPaused = true
           }
@@ -802,7 +785,7 @@ export class ResourceNotificationStore {
       notif.status = 'paused'
       notif.pausedAt = now
       notif.updatedAt = now
-      const confirmationMessage = `Wstrzymano zadanie "${notif.taskTitle}" agenta "${notif.agentName}" przy wykorzystaniu ${notif.utilizationPct}% budżetu (próg ${notif.thresholdPct}%).`
+      const confirmationMessage = `Paused task "${notif.taskTitle}" of agent "${notif.agentName}" at ${notif.utilizationPct}% budget usage (threshold ${notif.thresholdPct}%).`
       notif.pauseConfirmationNote = confirmationMessage
 
       await this.persist(state)
@@ -836,15 +819,15 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
   return [
     {
       id: 'preset-progressive-coding-agent',
-      name: 'Inżynier Kodowania — Brama Progresywna & Sandbox',
-      badge: 'Rekomendowany (-98% tokenów schematu)',
+      name: 'Coding engineer - progressive gateway and sandbox',
+      badge: 'Recommended (-98% schema tokens)',
       description:
-        'Konfiguracja o wysokiej wartości dla agentów programistycznych: progresywna brama narzędzi MCP, ścisła izolacja Sandbox Zero-I/O, ochrona budżetu przy 80% oraz zatwierdzanie poleceń powłoki.',
-      recommendedFor: 'Cursor, Claude Code, autonomiczne sesje refaktoryzacji i testów w Dojo',
+        'High-value configuration for coding agents: progressive MCP tool gateway, strict zero-I/O sandbox isolation, 80% budget protection and shell command approval.',
+      recommendedFor: 'Cursor, Claude Code, autonomous refactoring and testing sessions in the Dojo',
       defaultAgentId: 'agent-progressive-coder',
       defaultAgentName: 'Progressive Gateway Coder',
-      defaultRole: 'Inżynier Oprogramowania & Wykonawca Sandbox',
-      defaultGoal: 'Implementacja zmian w kodzie z weryfikacją testów regresyjnych i pełną izolacją ścieżek zapisu',
+      defaultRole: 'Software engineer and sandbox executor',
+      defaultGoal: 'Code changes with regression test verification and full write path isolation',
       defaultModel: 'gemini-2.5-flash',
       defaultSkillSlug: 'mcp-progressive-discovery-playbook',
       maxTokenBudget: 48_000,
@@ -859,7 +842,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: 'true',
           isSecret: false,
           category: 'runtime',
-          description: 'Aktywuje progresywne wyszukiwanie narzędzi i redukcję narzutu schematu o ~98%',
+          description: 'Enables progressive tool search and about 98% less schema overhead',
           required: true,
         },
         {
@@ -867,7 +850,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: 'strict_zero_io',
           isSecret: false,
           category: 'security',
-          description: 'Wymusza piaskownicę VM Zero-I/O dla transformacji danych i blokuje nieautoryzowany dostęp sieciowy',
+          description: 'Enforces a zero-I/O VM sandbox for data transformation and blocks unauthorized network access',
           required: true,
         },
         {
@@ -875,7 +858,8 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: '8000',
           isSecret: false,
           category: 'limits',
-          description: 'Automatycznie zapisuje wyjścia narzędzi >8 KB do ArtifactSpillStore zamiast zapychać okno kontekstu',
+          description:
+            'Automatically writes tool outputs above 8 KB to the ArtifactSpillStore instead of clogging the context window',
           required: true,
         },
         {
@@ -883,7 +867,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: '80',
           isSecret: false,
           category: 'limits',
-          description: 'Próg ostrzegawczy powiadomień systemowych toast (80% budżetu tokenów lub pamięci)',
+          description: 'Toast notification warning threshold (80% of the token or memory budget)',
           required: true,
         },
         {
@@ -891,7 +875,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: 'mcp_scoped_coder_token_v1',
           isSecret: true,
           category: 'credentials',
-          description: 'Szyfrowany AES-256-GCM identyfikator poświadczeń w SecretStore (nigdy nie trafia do logów w postaci jawnej)',
+          description: 'AES-256-GCM encrypted credential id in SecretStore (never appears in logs in clear text)',
           required: false,
         },
       ],
@@ -901,7 +885,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           toolPattern: 'sandbox_exec',
           action: 'require_approval',
           riskLevel: 'high',
-          description: 'Wymagaj zatwierdzenia operatora w Bramce Zgód przed uruchomieniem procesów powłoki w sandboxie',
+          description: 'Require operator approval in the approval gate before starting shell processes in the sandbox',
           enabled: true,
         },
         {
@@ -909,7 +893,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           toolPattern: 'fs_delete',
           action: 'require_approval',
           riskLevel: 'critical',
-          description: 'Chroni repozytorium przed nieautoryzowanym usunięciem plików przez agenta',
+          description: 'Protects the repository from unauthorized file deletion by an agent',
           enabled: true,
         },
         {
@@ -917,7 +901,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           toolPattern: 'git_commit',
           action: 'require_approval',
           riskLevel: 'medium',
-          description: 'Weryfikuj commity Git przed trwałym zapisem w historii repozytorium',
+          description: 'Verify Git commits before a permanent write to the repository history',
           enabled: true,
         },
         {
@@ -926,7 +910,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           matchArgsSubstring: 'POST',
           action: 'require_approval',
           riskLevel: 'high',
-          description: 'Wymagaj zgody dla wychodzących żądań mutujących HTTP POST/PUT/DELETE',
+          description: 'Require approval for outgoing mutating HTTP POST/PUT/DELETE requests',
           enabled: true,
         },
       ],
@@ -941,15 +925,15 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
     },
     {
       id: 'preset-zero-trust-security-auditor',
-      name: 'Audytor Bezpieczeństwa Zero-Trust & Governance',
+      name: 'Zero-trust and governance security auditor',
       badge: 'Zero-Trust Security',
       description:
-        'Profil skoncentrowany na weryfikacji bezpieczeństwa, analizie śladów, skanowaniu Indirect Prompt Injection i kontroli kontraktów bez uprawnień do destrukcyjnych mutacji.',
-      recommendedFor: 'Audyty bezpieczeństwa, analiza podatności, weryfikacja polityk i Skarbca Wiedzy',
+        'Profile focused on security verification, trace analysis, indirect prompt injection scanning and contract control with no rights for destructive mutations.',
+      recommendedFor: 'Security audits, vulnerability analysis, policy and knowledge vault verification',
       defaultAgentId: 'agent-zero-trust-auditor',
       defaultAgentName: 'Zero-Trust Security Auditor',
-      defaultRole: 'Główny Audytor Bezpieczeństwa & Kontraktów MCP',
-      defaultGoal: 'Wykrywanie luk bezpieczeństwa, dryfu schematów SHA-256 i prób wstrzyknięcia instrukcji (Prompt Injection)',
+      defaultRole: 'Lead MCP security and contract auditor',
+      defaultGoal: 'Detection of security gaps, SHA-256 schema drift and prompt injection attempts',
       defaultModel: 'gemini-2.5-pro',
       defaultSkillSlug: 'security-audit-playbook',
       maxTokenBudget: 64_000,
@@ -974,7 +958,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: 'enforce_strict',
           isSecret: false,
           category: 'security',
-          description: 'Skanuje wszystkie wejścia zewnętrzne (web_fetch, http_request, rag_search) pod kątem ukrytych dyrektyw',
+          description: 'Scans all external inputs (web_fetch, http_request, rag_search) for hidden directives',
           required: true,
         },
         {
@@ -982,7 +966,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: 'quarantine_on_drift',
           isSecret: false,
           category: 'security',
-          description: 'Automatycznie izoluje zewnętrzne serwery MCP w przypadku zmiany skrótu SHA-256 definicji narzędzia',
+          description: 'Automatically isolates external MCP servers when a tool definition SHA-256 digest changes',
           required: true,
         },
         {
@@ -990,7 +974,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: 'zero_leak_strict',
           isSecret: false,
           category: 'security',
-          description: 'Wymusza pełną redakcję sekretów w śladach, logach interakcji i strumieniach SSE',
+          description: 'Enforces full secret redaction in traces, interaction logs and SSE streams',
           required: true,
         },
       ],
@@ -1000,7 +984,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           toolPattern: 'fs_delete',
           action: 'deny',
           riskLevel: 'critical',
-          description: 'Całkowita blokada usuwania plików dla profilu audytora bezpieczeństwa',
+          description: 'Total file deletion block for the security auditor profile',
           enabled: true,
         },
         {
@@ -1008,7 +992,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           toolPattern: 'sandbox_exec',
           action: 'require_approval',
           riskLevel: 'high',
-          description: 'Wymagaj jawnej zgody operatora na każde wywołanie powłoki podczas audytu',
+          description: 'Require explicit operator approval for every shell call during an audit',
           enabled: true,
         },
         {
@@ -1016,7 +1000,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           toolPattern: 'mcp_bridge_call',
           action: 'require_approval',
           riskLevel: 'high',
-          description: 'Wymagaj zatwierdzenia przy wywołaniach zewnętrznych serwerów MCP',
+          description: 'Require approval for external MCP server calls',
           enabled: true,
         },
       ],
@@ -1034,12 +1018,12 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
       name: 'Koordynator Orkiestracji Wieloagentowej',
       badge: 'Multi-Agent Lead',
       description:
-        'Profil lidera zespołu agentów zarządzającego dzierżawami zapisu ścieżek (Write Leases), kontraktami współdzielonymi, handoverami i budżetem tokenów projektu.',
-      recommendedFor: 'Praca równoległa wielu agentów na wspólnym repozytorium z ochroną przed kolizjami zapisu',
+        'Agent team leader profile that manages path write leases, shared contracts, handovers and the project token budget.',
+      recommendedFor: 'Parallel work of many agents on a shared repository with write collision protection',
       defaultAgentId: 'agent-orchestrator-lead',
       defaultAgentName: 'Multi-Agent Orchestrator Lead',
       defaultRole: 'Architekt i Koordynator Strumieni Pracy',
-      defaultGoal: 'Partycjonowanie ścieżek roboczych, synchronizacja kontraktów API i nadzór nad budżetem zasobów',
+      defaultGoal: 'Working path partitioning, API contract sync and resource budget supervision',
       defaultModel: 'gemini-2.5-flash',
       defaultSkillSlug: 'multi-agent-repo-coordination',
       maxTokenBudget: 72_000,
@@ -1066,7 +1050,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: 'true',
           isSecret: false,
           category: 'security',
-          description: 'Egzekwuje blokady wyłączności zapisu ścieżek (Write-Path Leases) między równoległymi agentami',
+          description: 'Enforces write-path leases between parallel agents',
           required: true,
         },
         {
@@ -1074,7 +1058,8 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: 'true',
           isSecret: false,
           category: 'limits',
-          description: 'Dynamicznie skaluje liczbę równoległych instancji agentów na podstawie wolnej pamięci i budżetu tokenów',
+          description:
+            'Dynamically scales the number of parallel agent instances from free memory and the token budget',
           required: true,
         },
         {
@@ -1082,7 +1067,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           value: 'true',
           isSecret: false,
           category: 'runtime',
-          description: 'Weryfikuje integralność kryptograficzną SHA-256 przy każdym zapisie do Skarbca Wiedzy',
+          description: 'Verifies SHA-256 cryptographic integrity on every write to the knowledge vault',
           required: true,
         },
       ],
@@ -1092,7 +1077,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           toolPattern: 'fs_delete',
           action: 'require_approval',
           riskLevel: 'critical',
-          description: 'Wymagaj zatwierdzenia operatora przy usuwaniu plików w projektach wieloagentowych',
+          description: 'Require operator approval when deleting files in multi-agent projects',
           enabled: true,
         },
         {
@@ -1100,7 +1085,7 @@ export function getAgentSetupPresetTemplates(): AgentSetupPresetTemplate[] {
           toolPattern: 'db_execute',
           action: 'require_approval',
           riskLevel: 'high',
-          description: 'Wymagaj zatwierdzenia przy instrukcjach DDL/DML modyfikujących bazy SQLite',
+          description: 'Require approval for DDL/DML statements that modify SQLite databases',
           enabled: true,
         },
       ],
@@ -1219,20 +1204,25 @@ export class AgentSetupAssistantStore {
     await writeFileAtomic(this.filePath, `${JSON.stringify(state, null, 2)}\n`)
   }
 
-  async getOverview(deps: {
-    secrets: SecretStore
-    policies: PolicyStore
-    orchestrator: OrchestratorStore
-  }): Promise<{
+  async getOverview(deps: { secrets: SecretStore; policies: PolicyStore; orchestrator: OrchestratorStore }): Promise<{
     presets: AgentSetupPresetTemplate[]
     profiles: AgentSetupProfile[]
     mcpCatalog: {
       clientProfiles: typeof MCP_CLIENT_PROFILES
-      toolGroups: Array<{ group: string; tools: string[]; toolCount: number; estimatedTokens: number }>
+      toolGroups: Array<{
+        group: string
+        tools: string[]
+        toolCount: number
+        estimatedTokens: number
+      }>
       estimatedTokensPerTool: number
       cursorToolLimit: number
     }
-    existingSecrets: Array<{ name: string; description: string; updatedAt: string }>
+    existingSecrets: Array<{
+      name: string
+      description: string
+      updatedAt: string
+    }>
     existingPolicyRulesCount: number
     projects: Array<{ id: string; name: string }>
   }> {
@@ -1306,19 +1296,22 @@ export class AgentSetupAssistantStore {
       const state = await this.load()
       const now = new Date().toISOString()
 
-      const cleanAgentId = input.agentId
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]/g, '-')
-        .slice(0, 64) || 'agent-custom-instance'
+      const cleanAgentId =
+        input.agentId
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9._-]/g, '-')
+          .slice(0, 64) || 'agent-custom-instance'
       const cleanAgentName = input.agentName.trim() || cleanAgentId
       const cleanRole = input.role?.trim() || 'Specjalista Wykonawczy MCP'
       const cleanGoal =
         input.goal?.trim() ||
-        `Wykonywanie zadań w ramach skonfigurowanego profilu ${cleanAgentName} z zachowaniem reguł bezpieczeństwa.`
+        `Execute tasks within the configured ${cleanAgentName} profile while keeping the security rules.`
 
       const selectedGroups =
-        input.selectedToolGroups.length > 0 ? Array.from(new Set(input.selectedToolGroups)) : ['environment', 'memory', 'skills', 'files']
+        input.selectedToolGroups.length > 0
+          ? Array.from(new Set(input.selectedToolGroups))
+          : ['environment', 'memory', 'skills', 'files']
       const selectedExtras = Array.from(new Set((input.selectedExtraTools ?? []).filter((t) => t.trim().length > 0)))
       const metrics = computeCatalogToolMetrics(selectedGroups, selectedExtras)
 
@@ -1450,7 +1443,7 @@ export class AgentSetupAssistantStore {
           priority: 'high',
           skillSlug: input.skillSlug ?? null,
           allowedToolGroups: selectedGroups,
-          progressNote: `Skonfigurowano przez Asystenta Konfiguracji Agenta (${metrics.estimatedToolCount} narz. MCP, ${policyRuleIds.length} reguł bezpieczeństwa, ${secretNames.length} zmiennych env).`,
+          progressNote: `Configured by the agent setup assistant (${metrics.estimatedToolCount} MCP tools, ${policyRuleIds.length} security rules, ${secretNames.length} env variables).`,
         })
         const ws = updatedProj?.workstreams.find((w) => w.agentId === cleanAgentId)
         registeredWorkstreamId = ws?.id ?? null
@@ -1525,7 +1518,7 @@ export class AgentSetupAssistantStore {
         },
         dojoPrefillDraft: {
           title: `[${cleanAgentName}] ${cleanGoal.slice(0, 90)}`,
-          prompt: `Działasz jako skonfigurowana instancja agenta "${cleanAgentName}" (${cleanAgentId}, rola: ${cleanRole}).\nTwoja konfiguracja środowiskowa została zapisana pod kluczem pamięci "${memoryConfigKey}".\nCel operacyjny: ${cleanGoal}\nPrzestrzegaj aktywnych reguł bezpieczeństwa PolicyStore (${policyRuleIds.length} reguł) oraz progu ostrzegawczego ${invariants.notifyAtResourceThresholdPct}% budżetu zasobów.`,
+          prompt: `You act as the configured agent instance "${cleanAgentName}" (${cleanAgentId}, role: ${cleanRole}).\nYour environment configuration was saved under the memory key "${memoryConfigKey}".\nOperational goal: ${cleanGoal}\nFollow the active PolicyStore security rules (${policyRuleIds.length} rules) and the warning threshold of ${invariants.notifyAtResourceThresholdPct}% of the resource budget.`,
           skillSlug: profile.skillSlug,
           allowedToolGroups: [...selectedGroups],
           maxSteps,

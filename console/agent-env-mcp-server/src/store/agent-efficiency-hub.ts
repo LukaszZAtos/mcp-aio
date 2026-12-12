@@ -358,9 +358,11 @@ export class AgentEfficiencyHubStore {
           id: 'hyp_auth_token_clamp_01',
           sessionId: 'sess_audit_security_01',
           agentId: 'security-delta',
-          title: 'Weryfikacja obejścia sufitu grup narzędzi przy przełączeniu profilu',
-          observation: 'Zewnętrzny klient MCP wysłał żądanie ?profile=full z tokenem ograniczonym do [environment, memory].',
-          hypothesisStatement: 'Brama HTTP /mcp pozwala na eskalację uprawnień przez parametr query ?profile=full.',
+          title: 'Verify the tool-group ceiling bypass when switching the profile',
+          observation:
+            'An external MCP client sent a ?profile=full request with a token limited to [environment, memory].',
+          hypothesisStatement:
+            'The /mcp HTTP gateway allows privilege escalation through the query parameter ?profile=full.',
           status: 'refuted',
           confidencePct: 98,
           supportingEvidenceRefs: [],
@@ -376,10 +378,10 @@ export class AgentEfficiencyHubStore {
           id: 'hyp_oom_parallel_dojo_02',
           sessionId: 'sess_perf_tuning_02',
           agentId: 'architect-alpha',
-          title: 'Spadek przepustowości przy >4 równoległych przebiegach Dojo bez Auto-Scale',
-          observation: 'Podczas uruchomienia wsadowego zużycie pamięci wzrosło do 84%, a p95 kroku przekroczyło 1450 ms.',
+          title: 'Throughput drop above 4 parallel Dojo runs without auto-scale',
+          observation: 'During the batch run memory usage rose to 84% and the step p95 exceeded 1450 ms.',
           hypothesisStatement:
-            'Włączenie Auto-Scale Concurrency z progiem minAvailableMemoryMb=512 MB wyeliminuje błędy OOM i ustabilizuje latencję p95.',
+            'Enabling auto-scale concurrency with minAvailableMemoryMb=512 MB will remove the OOM errors and stabilize p95 latency.',
           status: 'confirmed',
           confidencePct: 96,
           supportingEvidenceRefs: [
@@ -395,7 +397,7 @@ export class AgentEfficiencyHubStore {
       checkpointQueues: [
         {
           queueId: 'ckpt_security_scan_batch_01',
-          title: 'Audyt polityk i kontraktów w 5 głównych modułach serwera',
+          title: 'Policy and contract audit in 5 main server modules',
           agentId: 'security-delta',
           totalItems: 5,
           completedCount: 3,
@@ -410,21 +412,21 @@ export class AgentEfficiencyHubStore {
               index: 0,
               item: 'server.ts',
               status: 'completed',
-              resultSummary: 'Zweryfikowano SHA-256 tokenów i sufit X-MCP-Token-Policy-Clamped.',
+              resultSummary: 'Verified token SHA-256 and the X-MCP-Token-Policy-Clamped ceiling.',
               updatedAt: now,
             },
             {
               index: 1,
               item: 'agent-env-mcp-server/src/runtime.ts',
               status: 'completed',
-              resultSummary: 'Zweryfikowano dzierżawy zapisu OrchestratorStore i Bramkę Zgód.',
+              resultSummary: 'Verified the OrchestratorStore write leases and the approval gate.',
               updatedAt: now,
             },
             {
               index: 2,
               item: 'agent-env-mcp-server/src/store/context-guard.ts',
               status: 'completed',
-              resultSummary: 'Zweryfikowano redakcję sekretów i przelewanie artefaktów SHA-256.',
+              resultSummary: 'Verified secret redaction and SHA-256 artifact handover.',
               updatedAt: now,
             },
             {
@@ -459,7 +461,7 @@ export class AgentEfficiencyHubStore {
             ok: true,
             slug: 'security-baseline-v2',
             version: 1,
-            note: 'Zwrócono kanoniczny wynik bez duplikacji wersji w Skarbcu.',
+            note: 'Returned the canonical result with no duplicate vault version.',
           },
           createdAt: now,
           updatedAt: now,
@@ -552,10 +554,10 @@ export class AgentEfficiencyHubStore {
               leaseAllowed: true,
               fileExistsOnDisk: null,
               estimatedTokens: 440,
-              reason: 'Operacja zapisu w pamięci roboczej dozwolona bez Bramki Zgód.',
+              reason: 'Working memory write allowed without the approval gate.',
             },
           ],
-          remediationAdvice: 'Wszystkie warunki wstępne spełnione (100%). Plan gotowy do bezpiecznego wykonania.',
+          remediationAdvice: 'All preconditions are met (100%). The plan is ready for safe execution.',
           createdAt: now,
         },
       ],
@@ -572,15 +574,15 @@ export class AgentEfficiencyHubStore {
             {
               sourceType: 'knowledge_vault',
               keyOrSlug: 'dojo-autoscale-guard-policy',
-              title: 'Reguły Auto-Scale Concurrency i ochrony przed OOM',
+              title: 'Auto-scale concurrency and OOM protection rules',
               relevanceScore: 0.96,
               estimatedTokens: 310,
-              excerpt: 'Próg bezpieczeństwa minAvailableMemoryMb=512 MB oraz sufit równoległego budżetu tokenów.',
+              excerpt: 'Safety threshold minAvailableMemoryMb=512 MB and the parallel token budget ceiling.',
             },
             {
               sourceType: 'goal',
               keyOrSlug: 'goal_zero_oom_dojo',
-              title: 'Cel: Zero awarii OOM podczas równoległych przebiegów Dojo',
+              title: 'Goal: zero OOM failures during parallel Dojo runs',
               relevanceScore: 0.89,
               estimatedTokens: 220,
               excerpt: 'Kryterium akceptacji: aktywna kolejka FIFO pendingQueue w AgentRunnerManager.',
@@ -588,14 +590,14 @@ export class AgentEfficiencyHubStore {
             {
               sourceType: 'skill',
               keyOrSlug: 'workspace-audit-protocol',
-              title: 'Skill: Protokół Audytu Przestrzeni Roboczej v2',
+              title: 'Skill: Workspace Audit Protocol v2',
               relevanceScore: 0.82,
               estimatedTokens: 210,
-              excerpt: 'Zawężaj grupy narzędzi do [environment, files, memory] dla redukcji narzutu schematu.',
+              excerpt: 'Narrow the tool groups to [environment, files, memory] to cut schema overhead.',
             },
           ],
           compiledContextMarkdown:
-            '### [Pakiet Kontekstu: 740 / 1000 tok]\n1. **[Vault] dojo-autoscale-guard-policy**: Próg minAvailableMemoryMb=512 MB.\n2. **[Goal] goal_zero_oom_dojo**: Kolejka FIFO pendingQueue.\n3. **[Skill] workspace-audit-protocol**: Zawężone grupy narzędzi.',
+            '### [Context bundle: 740 / 1000 tok]\n1. **[Vault] dojo-autoscale-guard-policy**: threshold minAvailableMemoryMb=512 MB.\n2. **[Goal] goal_zero_oom_dojo**: FIFO queue pendingQueue.\n3. **[Skill] workspace-audit-protocol**: narrowed tool groups.',
           createdAt: now,
         },
       ],
@@ -631,14 +633,14 @@ export class AgentEfficiencyHubStore {
             },
           ],
           hallucinatedReferences: [],
-          summary: 'Zweryfikowano 3/3 referencji (100% uziemienia w rzeczywistości repozytorium i katalogu MCP).',
+          summary: 'Verified 3/3 references (100% grounded in the repository and MCP catalogue reality).',
           createdAt: now,
         },
       ],
       recentModelRoutes: [
         {
           id: 'mroute_seed_01',
-          taskPromptExcerpt: 'Sformatuj tabelę statusów JSON i wypisz 3 klucze pamięci.',
+          taskPromptExcerpt: 'Format the JSON status table and print 3 memory keys.',
           complexityClassification: 'trivial_formatting',
           recommendedTier: 'economy_fast',
           primaryModel: 'gemini-2.5-flash-lite',
@@ -651,7 +653,7 @@ export class AgentEfficiencyHubStore {
           baselineFrontierCostUsd: 0.0042,
           costSavingsPct: 95.7,
           rationale:
-            'Zadanie deterministycznej transformacji JSON nie wymaga modelu frontier — użyto economy_fast z oszczędnością 95.7% kosztu.',
+            'A deterministic JSON transformation task does not need a frontier model: economy_fast was used with 95.7% cost savings.',
           createdAt: now,
         },
       ],
@@ -660,11 +662,7 @@ export class AgentEfficiencyHubStore {
           id: 'jrepair_seed_01',
           wasMalformed: true,
           isValidAfterRepair: true,
-          repairsApplied: [
-            'stripped_markdown_code_fences',
-            'removed_trailing_commas',
-            'coerced_numeric_strings',
-          ],
+          repairsApplied: ['stripped_markdown_code_fences', 'removed_trailing_commas', 'coerced_numeric_strings'],
           originalRaw: '```json\n{\n  "path": "package.json",\n  "maxLines": "120",\n}\n```',
           repairedJsonString: '{\n  "path": "package.json",\n  "maxLines": 120\n}',
           parsedObject: { path: 'package.json', maxLines: 120 },
@@ -672,16 +670,56 @@ export class AgentEfficiencyHubStore {
         },
       ],
       pillarStats: {
-        fuzzy_ast_patch: { usageCount: 14, tokensSavedTotal: 34200, preventedFailuresTotal: 11 },
-        symbol_skeleton_indexer: { usageCount: 29, tokensSavedTotal: 148500, preventedFailuresTotal: 6 },
-        pre_exec_dry_run: { usageCount: 18, tokensSavedTotal: 21600, preventedFailuresTotal: 9 },
-        hypothesis_ledger: { usageCount: 22, tokensSavedTotal: 31000, preventedFailuresTotal: 14 },
-        budgeted_context_packer: { usageCount: 35, tokensSavedTotal: 89400, preventedFailuresTotal: 8 },
-        anti_hallucination_grounding: { usageCount: 19, tokensSavedTotal: 15200, preventedFailuresTotal: 12 },
-        adaptive_model_tier_router: { usageCount: 41, tokensSavedTotal: 64000, preventedFailuresTotal: 5 },
-        malformed_json_auto_repair: { usageCount: 24, tokensSavedTotal: 28800, preventedFailuresTotal: 24 },
-        resumable_checkpoint_cursor: { usageCount: 16, tokensSavedTotal: 42000, preventedFailuresTotal: 10 },
-        idempotency_side_effect_guard: { usageCount: 27, tokensSavedTotal: 19500, preventedFailuresTotal: 15 },
+        fuzzy_ast_patch: {
+          usageCount: 14,
+          tokensSavedTotal: 34200,
+          preventedFailuresTotal: 11,
+        },
+        symbol_skeleton_indexer: {
+          usageCount: 29,
+          tokensSavedTotal: 148500,
+          preventedFailuresTotal: 6,
+        },
+        pre_exec_dry_run: {
+          usageCount: 18,
+          tokensSavedTotal: 21600,
+          preventedFailuresTotal: 9,
+        },
+        hypothesis_ledger: {
+          usageCount: 22,
+          tokensSavedTotal: 31000,
+          preventedFailuresTotal: 14,
+        },
+        budgeted_context_packer: {
+          usageCount: 35,
+          tokensSavedTotal: 89400,
+          preventedFailuresTotal: 8,
+        },
+        anti_hallucination_grounding: {
+          usageCount: 19,
+          tokensSavedTotal: 15200,
+          preventedFailuresTotal: 12,
+        },
+        adaptive_model_tier_router: {
+          usageCount: 41,
+          tokensSavedTotal: 64000,
+          preventedFailuresTotal: 5,
+        },
+        malformed_json_auto_repair: {
+          usageCount: 24,
+          tokensSavedTotal: 28800,
+          preventedFailuresTotal: 24,
+        },
+        resumable_checkpoint_cursor: {
+          usageCount: 16,
+          tokensSavedTotal: 42000,
+          preventedFailuresTotal: 10,
+        },
+        idempotency_side_effect_guard: {
+          usageCount: 27,
+          tokensSavedTotal: 19500,
+          preventedFailuresTotal: 15,
+        },
       },
     }
   }
@@ -839,11 +877,11 @@ export class AgentEfficiencyHubStore {
 
     const diffPreview = matched
       ? [
-          `@@ -${matchedStartLine ?? 1},${targetLines.length} +${matchedStartLine ?? 1},${replacementLines.length} @@ (${matchStrategy}, ${matchConfidencePct}% ufności)`,
+          `@@ -${matchedStartLine ?? 1},${targetLines.length} +${matchedStartLine ?? 1},${replacementLines.length} @@ (${matchStrategy}, ${matchConfidencePct}% confidence)`,
           ...targetLines.slice(0, 6).map((l) => `- ${l}`),
           ...replacementLines.slice(0, 6).map((l) => `+ ${l}`),
         ].join('\n')
-      : 'Brak dopasowania bloku docelowego (sprawdź sygnaturę przez agent_efficiency_symbol_skeleton).'
+      : 'The target block did not match (check the signature with agent_efficiency_symbol_skeleton).'
 
     const record: FuzzyPatchResult = {
       id: `fpatch_${Date.now().toString(36)}`,
@@ -905,7 +943,14 @@ export class AgentEfficiencyHubStore {
       const constMatch = trimmed.match(/^(export\s+)?const\s+([A-Za-z0-9_]+)\s*[:=]/)
       const routeMatch = trimmed.match(/^app\.(get|post|patch|put|delete)\(\s*['"`]([^'"`]+)['"`]/)
 
-      if (interfaceMatch || typeMatch || classMatch || funcMatch || (constMatch && Boolean(constMatch[1])) || routeMatch) {
+      if (
+        interfaceMatch ||
+        typeMatch ||
+        classMatch ||
+        funcMatch ||
+        (constMatch && Boolean(constMatch[1])) ||
+        routeMatch
+      ) {
         let endLine = i + 1
         let braceBalance = (rawLine.match(/\{/g) ?? []).length - (rawLine.match(/\}/g) ?? []).length
         while (braceBalance > 0 && endLine < lines.length && endLine - i < 180) {
@@ -972,13 +1017,11 @@ export class AgentEfficiencyHubStore {
       }
     }
 
-    const skeletonLines = symbols.map(
-      (s) => `L${s.lineStart}-L${s.lineEnd} [${s.kind}] ${s.name}: ${s.signature}`,
-    )
+    const skeletonLines = symbols.map((s) => `L${s.lineStart}-L${s.lineEnd} [${s.kind}] ${s.name}: ${s.signature}`)
     const skeletonText =
       skeletonLines.length > 0
         ? skeletonLines.join('\n')
-        : `// Plik ${safeRelPath} (${lines.length} linii) — brak wyeksportowanych symboli najwyższego poziomu`
+        : `// File ${safeRelPath} (${lines.length} lines) - no top-level exported symbols`
 
     const originalChars = Math.max(1, content.length)
     const skeletonChars = skeletonText.length
@@ -986,7 +1029,10 @@ export class AgentEfficiencyHubStore {
     const skeletonEstimatedTokens = estimateTokensFromText(skeletonText)
     const compressionRatioPct =
       originalEstimatedTokens > 0
-        ? Math.max(0, Math.round(((originalEstimatedTokens - skeletonEstimatedTokens) / originalEstimatedTokens) * 1000) / 10)
+        ? Math.max(
+            0,
+            Math.round(((originalEstimatedTokens - skeletonEstimatedTokens) / originalEstimatedTokens) * 1000) / 10,
+          )
         : 0
 
     const result: SymbolSkeletonResult = {
@@ -1005,11 +1051,7 @@ export class AgentEfficiencyHubStore {
     }
 
     this.state.recentSymbolSkeletons = [result, ...this.state.recentSymbolSkeletons].slice(0, 20)
-    this.bumpPillarStat(
-      'symbol_skeleton_indexer',
-      Math.max(100, originalEstimatedTokens - skeletonEstimatedTokens),
-      1,
-    )
+    this.bumpPillarStat('symbol_skeleton_indexer', Math.max(100, originalEstimatedTokens - skeletonEstimatedTokens), 1)
     await this.persist()
     return result
   }
@@ -1075,15 +1117,15 @@ export class AgentEfficiencyHubStore {
       totalEstimatedTokens += estimatedTokens
 
       let verdict: DryRunStepEvaluation['verdict'] = 'ready'
-      let reason = 'Krok przeszedł walidację polityk, dzierżaw Orkiestratora i systemu plików.'
+      let reason = 'The step passed the policy, Orchestrator lease and file system validation.'
 
       if (polEval.action === 'deny') {
         verdict = 'denied_by_policy'
-        reason = `Polityka zablokowała wywołanie: ${polEval.rule.description}`
+        reason = `Policy blocked the call: ${polEval.rule.description}`
       } else if (!leaseAllowed) {
         verdict = 'blocked_by_lease'
         leaseConflictsCount += 1
-        reason = leaseReason || `Ścieżka "${safePath}" jest zablokowana przez wyłączny lease innego agenta.`
+        reason = leaseReason || `Path "${safePath}" is blocked by the exclusive lease of another agent.`
       } else if (requiresExistingFile && fileExistsOnDisk === false) {
         verdict = 'missing_target_file'
         missingPathsCount += 1
@@ -1091,7 +1133,7 @@ export class AgentEfficiencyHubStore {
       } else if (polEval.action === 'require_approval') {
         verdict = 'requires_approval'
         approvalGatesTriggered += 1
-        reason = `Wymagana zgoda operatora w Bramce Zgód (${polEval.riskLevel} risk): ${polEval.rule.description}`
+        reason = `Operator approval in the approval gate is required (${polEval.riskLevel} risk): ${polEval.rule.description}`
       } else {
         readyStepsCount += 1
       }
@@ -1112,15 +1154,13 @@ export class AgentEfficiencyHubStore {
     const totalSteps = Math.max(1, evaluations.length)
     const readinessScorePct = Math.round(((readyStepsCount + approvalGatesTriggered * 0.5) / totalSteps) * 100)
     const canProceedWithoutBlocker =
-      leaseConflictsCount === 0 &&
-      missingPathsCount === 0 &&
-      !evaluations.some((e) => e.verdict === 'denied_by_policy')
+      leaseConflictsCount === 0 && missingPathsCount === 0 && !evaluations.some((e) => e.verdict === 'denied_by_policy')
 
     const remediationAdvice = canProceedWithoutBlocker
       ? approvalGatesTriggered > 0
-        ? `Plan jest poprawny technicznie, ale ${approvalGatesTriggered} krok(i) wywołają Bramkę Zgód (APPROVAL_REQUIRED).`
-        : 'Wszystkie kroki przeszły symulację Dry-Run bez konfliktów dzierżaw i brakujących ścieżek.'
-      : `Wykryto blokady przed wykonaniem: ${missingPathsCount} brakujących ścieżek (użyj fs_list/env_overview), ${leaseConflictsCount} konfliktów dzierżaw (użyj orchestrator_handoff).`
+        ? `The plan is technically correct, but ${approvalGatesTriggered} step(s) will trigger the approval gate (APPROVAL_REQUIRED).`
+        : 'All steps passed the dry-run simulation with no lease conflicts or missing paths.'
+      : `Found blockers before execution: ${missingPathsCount} missing paths (use fs_list/env_overview), ${leaseConflictsCount} lease conflicts (use orchestrator_handoff).`
 
     const report: DryRunSimulationReport = {
       id: `dryrun_${Date.now().toString(36)}`,
@@ -1189,8 +1229,8 @@ export class AgentEfficiencyHubStore {
           sessionId: input.sessionId ?? 'sess_active',
           agentId: input.agentId ?? 'architect-alpha',
           title: input.title ?? 'Nowa hipoteza diagnostyczna',
-          observation: input.observation ?? 'Zaobserwowano anomalię w przebiegu narzędzia.',
-          hypothesisStatement: input.hypothesisStatement ?? 'Hipoteza robocza wymagająca dowodu.',
+          observation: input.observation ?? 'An anomaly was observed in the tool run.',
+          hypothesisStatement: input.hypothesisStatement ?? 'Working hypothesis that needs evidence.',
           status: input.status ?? 'untested',
           confidencePct: Math.max(0, Math.min(100, input.confidencePct ?? 50)),
           supportingEvidenceRefs: input.supportingEvidenceRefs ?? [],
@@ -1372,7 +1412,7 @@ export class AgentEfficiencyHubStore {
       `### [Pakiet Kontekstu dla: "${input.query}" — ${totalTokensUsed} / ${maxTokenBudget} tok (${budgetUtilizationPct}%)]`,
       ...packedChunks.map(
         (c, idx) =>
-          `${idx + 1}. **${c.title}** (\`${c.keyOrSlug}\`, trafność: ${Math.round(c.relevanceScore * 100)}%, ~${c.estimatedTokens} tok): ${c.excerpt}`,
+          `${idx + 1}. **${c.title}** (\`${c.keyOrSlug}\`, relevance: ${Math.round(c.relevanceScore * 100)}%, ~${c.estimatedTokens} tok): ${c.excerpt}`,
       ),
     ].join('\n')
 
@@ -1416,14 +1456,12 @@ export class AgentEfficiencyHubStore {
 
     const memories = await deps.memory.list()
     const vaultEntries = await deps.knowledgeVault.listEntries()
-    const knownKeys = [
-      ...memories.map((m) => m.key),
-      ...vaultEntries.map((v) => v.slug),
-    ]
+    const knownKeys = [...memories.map((m) => m.key), ...vaultEntries.map((v) => v.slug)]
     const knownKeySet = new Set(knownKeys)
 
     // Extract candidate file paths from draftText + explicitFilePaths
-    const pathRegex = /\b((?:src|agent-env-mcp-server|tests)\/[A-Za-z0-9_./-]+\.(?:ts|tsx|js|json|md)|server\.ts|package\.json|CONTEXT\.md|tsconfig\.json)\b/g
+    const pathRegex =
+      /\b((?:src|agent-env-mcp-server|tests)\/[A-Za-z0-9_./-]+\.(?:ts|tsx|js|json|md)|server\.ts|package\.json|CONTEXT\.md|tsconfig\.json)\b/g
     const extractedPaths = new Set<string>(input.explicitFilePaths ?? [])
     let m: RegExpExecArray | null
     while ((m = pathRegex.exec(input.draftText)) !== null) {
@@ -1431,7 +1469,8 @@ export class AgentEfficiencyHubStore {
     }
 
     // Extract candidate MCP tool names (snake_case identifiers matching common tool prefixes)
-    const toolRegex = /\b((?:env|memory|skill|fs|git|db|mcp_bridge|mcp_booster|sandbox|trace|handover|goal|artifact|orchestrator|dojo|workflow|prompt|rag|roi|cost_attribution|cost_predictor|knowledge_vault|resource_notification|agent_setup|agent_health_guardian|agent_efficiency|agent_executive|tool)_[a-z0-9_]+)\b/g
+    const toolRegex =
+      /\b((?:env|memory|skill|fs|git|db|mcp_bridge|mcp_booster|sandbox|trace|handover|goal|artifact|orchestrator|dojo|workflow|prompt|rag|roi|cost_attribution|cost_predictor|knowledge_vault|resource_notification|agent_setup|agent_health_guardian|agent_efficiency|agent_executive|tool)_[a-z0-9_]+)\b/g
     const extractedTools = new Set<string>(input.explicitToolNames ?? [])
     while ((m = toolRegex.exec(input.draftText)) !== null) {
       extractedTools.add(m[1])
@@ -1551,14 +1590,12 @@ export class AgentEfficiencyHubStore {
 
     const totalReferencesChecked = verifiedReferences.length + hallucinatedReferences.length
     const groundingScorePct =
-      totalReferencesChecked > 0
-        ? Math.round((verifiedReferences.length / totalReferencesChecked) * 100)
-        : 100
+      totalReferencesChecked > 0 ? Math.round((verifiedReferences.length / totalReferencesChecked) * 100) : 100
     const isSafeToPublish = hallucinatedReferences.length === 0
 
     const summary = isSafeToPublish
-      ? `Wszystkie referencje (${verifiedReferences.length}/${totalReferencesChecked}) zostały potwierdzone w przestrzeni roboczej i rejestrach MCP.`
-      : `Wykryto ${hallucinatedReferences.length} zmyślonych referencji (${hallucinatedReferences.map((h) => `"${h.rawReference}" → czy chodziło o "${h.closestValidSuggestion}"?`).join('; ')}).`
+      ? `All references (${verifiedReferences.length}/${totalReferencesChecked}) were confirmed in the workspace and the MCP registries.`
+      : `Detected ${hallucinatedReferences.length} invented references (${hallucinatedReferences.map((h) => `"${h.rawReference}" -> did you mean "${h.closestValidSuggestion}"?`).join('; ')}).`
 
     const report: GroundingVerificationReport = {
       id: `ground_${Date.now().toString(36)}`,
@@ -1574,7 +1611,11 @@ export class AgentEfficiencyHubStore {
     }
 
     this.state.recentGroundingReports = [report, ...this.state.recentGroundingReports].slice(0, 20)
-    this.bumpPillarStat('anti_hallucination_grounding', hallucinatedReferences.length * 950 + 250, hallucinatedReferences.length)
+    this.bumpPillarStat(
+      'anti_hallucination_grounding',
+      hallucinatedReferences.length * 950 + 250,
+      hallucinatedReferences.length,
+    )
     await this.persist()
     return report
   }
@@ -1590,13 +1631,16 @@ export class AgentEfficiencyHubStore {
     primaryProviderRateLimited?: boolean
   }): Promise<AdaptiveModelRouteDecision> {
     const promptLower = input.taskPrompt.toLowerCase()
-    const estimatedInputTokens = Math.max(200, input.estimatedInputTokens ?? estimateTokensFromText(input.taskPrompt) * 4)
+    const estimatedInputTokens = Math.max(
+      200,
+      input.estimatedInputTokens ?? estimateTokensFromText(input.taskPrompt) * 4,
+    )
 
     const isHighComplexity =
       Boolean(input.requiresSecurityAudit) ||
       Boolean(input.requiresMultiFileEdit) ||
       promptLower.includes('architekt') ||
-      promptLower.includes('bezpieczeństw') ||
+      promptLower.includes('security') ||
       promptLower.includes('security') ||
       promptLower.includes('refaktor') ||
       promptLower.includes('root cause')
@@ -1655,8 +1699,8 @@ export class AgentEfficiencyHubStore {
       baselineFrontierCostUsd,
       costSavingsPct,
       rationale: failoverTriggered
-        ? `Wykryto degradację / limit 429 głównego modelu (${primaryModel}) — automatycznie przełączono na zapasowy model ${failoverModel}.`
-        : `Sklasyfikowano zadanie jako "${complexityClassification}" → dobrano tier "${recommendedTier}" (${primaryModel}) z redukcją kosztu o ${costSavingsPct}%.`,
+        ? `Detected degradation or HTTP 429 on the primary model (${primaryModel}): switched automatically to the fallback model ${failoverModel}.`
+        : `Classified the task as "${complexityClassification}" -> selected tier "${recommendedTier}" (${primaryModel}) with ${costSavingsPct}% cost reduction.`,
       createdAt: new Date().toISOString(),
     }
 
@@ -1689,7 +1733,10 @@ export class AgentEfficiencyHubStore {
 
     // 1. Strip markdown fences ```json ... ```
     if (working.startsWith('```')) {
-      working = working.replace(/^```(?:json|javascript|ts)?\s*/i, '').replace(/\s*```$/i, '').trim()
+      working = working
+        .replace(/^```(?:json|javascript|ts)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim()
       repairsApplied.push('stripped_markdown_code_fences')
     }
 
@@ -1746,7 +1793,13 @@ export class AgentEfficiencyHubStore {
     }
 
     // 7. Coerce numeric/boolean strings if requested (default true)
-    if (isValidAfterRepair && parsedObject && typeof parsedObject === 'object' && !Array.isArray(parsedObject) && input.coerceScalarTypes !== false) {
+    if (
+      isValidAfterRepair &&
+      parsedObject &&
+      typeof parsedObject === 'object' &&
+      !Array.isArray(parsedObject) &&
+      input.coerceScalarTypes !== false
+    ) {
       let coerced = false
       const nextObj: Record<string, unknown> = { ...parsedObject }
       for (const [k, v] of Object.entries(nextObj)) {
@@ -1817,7 +1870,7 @@ export class AgentEfficiencyHubStore {
       )
       const q: ResumableCheckpointQueue = {
         queueId: input.queueId ?? `ckpt_${Date.now().toString(36)}`,
-        title: input.title ?? 'Wieloelementowa kolejka zadań z kursorem wznowienia',
+        title: input.title ?? 'Multi-item task queue with a resume cursor',
         agentId: input.agentId ?? 'coder-beta',
         totalItems: items.length,
         completedCount: 0,
@@ -1848,7 +1901,7 @@ export class AgentEfficiencyHubStore {
         if (pendingItem) {
           pendingItem.status = input.itemStatus ?? 'completed'
           pendingItem.resultSummary =
-            input.resultSummary ?? `Zakończono przetwarzanie elementu #${pendingItem.index + 1} (${pendingItem.item}).`
+            input.resultSummary ?? `Finished processing item #${pendingItem.index + 1} (${pendingItem.item}).`
           pendingItem.updatedAt = now
         }
         q.completedCount = q.items.filter((it) => it.status === 'completed' || it.status === 'skipped').length
@@ -1917,7 +1970,7 @@ export class AgentEfficiencyHubStore {
           executionCount: existing.executionCount,
           deduplicatedHits: existing.deduplicatedHits,
           cachedOutcome: existing.cachedOutcome,
-          message: `Zablokowano duplikat skutku ubocznego dla klucza "${existing.idempotencyKey}" (trafienie #${existing.deduplicatedHits}) — zwrócono kanoniczny wynik.`,
+          message: `Blocked a duplicate side effect for key "${existing.idempotencyKey}" (hit #${existing.deduplicatedHits}): returned the canonical result.`,
         }
       }
 
@@ -1930,7 +1983,10 @@ export class AgentEfficiencyHubStore {
         status: input.outcome ? 'committed' : 'in_flight',
         executionCount: 1,
         deduplicatedHits: 0,
-        cachedOutcome: input.outcome ?? { status: 'locked_in_flight', ts: nowIso },
+        cachedOutcome: input.outcome ?? {
+          status: 'locked_in_flight',
+          ts: nowIso,
+        },
         createdAt: nowIso,
         updatedAt: nowIso,
         expiresAt: new Date(nowMs + ttlMs).toISOString(),
@@ -1947,7 +2003,7 @@ export class AgentEfficiencyHubStore {
         executionCount: created.executionCount,
         deduplicatedHits: 0,
         cachedOutcome: created.cachedOutcome,
-        message: `Zarejestrowano nowy klucz idempotentności "${created.idempotencyKey}" — operacja może bezpiecznie wykonać się po raz pierwszy.`,
+        message: `Registered a new idempotency key "${created.idempotencyKey}": the operation can safely run for the first time.`,
       }
     }
 
@@ -1966,7 +2022,7 @@ export class AgentEfficiencyHubStore {
           executionCount: existing.executionCount,
           deduplicatedHits: existing.deduplicatedHits,
           cachedOutcome: existing.cachedOutcome,
-          message: `Utrwalono kanoniczny wynik operacji dla klucza "${existing.idempotencyKey}".`,
+          message: `Persisted the canonical operation result for the key "${existing.idempotencyKey}".`,
         }
       }
       const created: IdempotencyLedgerRecord = {
@@ -1994,7 +2050,7 @@ export class AgentEfficiencyHubStore {
         executionCount: 1,
         deduplicatedHits: 0,
         cachedOutcome: created.cachedOutcome,
-        message: `Utworzono i zatwierdzono klucz idempotentności "${created.idempotencyKey}".`,
+        message: `Created and approved idempotency key "${created.idempotencyKey}".`,
       }
     }
 
@@ -2008,26 +2064,30 @@ export class AgentEfficiencyHubStore {
       executionCount: fallback?.executionCount ?? 1,
       deduplicatedHits: fallback?.deduplicatedHits ?? 0,
       cachedOutcome: fallback?.cachedOutcome ?? {},
-      message: `Stan rejestru idempotentności (${this.state.idempotencyLedger.length} aktywnych kluczy).`,
+      message: `Idempotency ledger state (${this.state.idempotencyLedger.length} active keys).`,
     }
   }
 
   getOverviewReport(): AgentEfficiencyHubOverviewReport {
     const stat = (id: string) =>
-      this.state.pillarStats[id] ?? { usageCount: 1, tokensSavedTotal: 1000, preventedFailuresTotal: 1 }
+      this.state.pillarStats[id] ?? {
+        usageCount: 1,
+        tokensSavedTotal: 1000,
+        preventedFailuresTotal: 1,
+      }
 
     const auditPillars: AgentEfficiencyAuditPillar[] = [
       {
         pillarNumber: 1,
         id: 'fuzzy_ast_patch',
-        title: 'Rozmyte Łatanie Plików i Auto-Naprawa Dryfu Wcięć (Fuzzy AST/Line Patch Anchor)',
+        title: 'Fuzzy file patching and indentation drift auto-repair (fuzzy AST/line patch anchor)',
         mcpToolName: 'agent_efficiency_fuzzy_patch',
         apiEndpoint: 'POST /api/agent-efficiency/fuzzy-patch',
         agentPainPoint:
-          'Około 30% edycji plików przez agentów AI zawodzi przez drobny dryf białych znaków lub przesunięcie linii, zmuszając model do ponownego odczytu całego pliku.',
+          'About 30% of file edits by AI agents fail on small whitespace drift or line shift, forcing the model to re-read the whole file.',
         implementedMechanism:
-          'Kanoniczne dopasowanie okna linii odporne na różnice wcięć z automatycznym wyrównaniem indentacji do bloku docelowego i podglądem diff przed zapisem.',
-        measurableImpact: 'Eliminuje błędy exact-match w edycji kodu i oszczędza ~2 400 tokenów na każdej naprawionej łatce.',
+          'Canonical line window matching that tolerates indentation differences, with automatic alignment to the target block and a diff preview before the write.',
+        measurableImpact: 'Removes exact-match errors in code edits and saves about 2400 tokens per repaired patch.',
         ...stat('fuzzy_ast_patch'),
         status: 'active_enforced',
       },
@@ -2038,52 +2098,52 @@ export class AgentEfficiencyHubStore {
         mcpToolName: 'agent_efficiency_symbol_skeleton',
         apiEndpoint: 'POST /api/agent-efficiency/symbol-skeleton',
         agentPainPoint:
-          'Agenci czytają całe pliki po 1000+ linii przez fs_read wyłącznie po to, aby poznać nazwy eksportowanych funkcji, klas, interfejsów lub endpointów.',
+          'Agents read whole files of 1000+ lines with fs_read only to learn the names of exported functions, classes, interfaces or endpoints.',
         implementedMechanism:
-          'Ekstraktor szkieletu kodu zwracający wyłącznie eksportowane sygnatury (interface, type, class, function, route) wraz z dokładnymi zakresami linii L start–end.',
-        measurableImpact: '85–92% redukcji zużycia tokenów przy nawigacji po repozytorium.',
+          'Code skeleton extractor that returns only the exported signatures (interface, type, class, function, route) with the exact start-end line ranges.',
+        measurableImpact: '85-92% token usage reduction when navigating the repository.',
         ...stat('symbol_skeleton_indexer'),
         status: 'active_enforced',
       },
       {
         pillarNumber: 3,
         id: 'pre_exec_dry_run',
-        title: 'Symulator Dry-Run i Skutków Ubocznych przed Mutacją (Pre-Execution Dry-Run)',
+        title: 'Dry-run and side effect simulator before mutation (pre-execution dry-run)',
         mcpToolName: 'agent_efficiency_dry_run_simulate',
         apiEndpoint: 'POST /api/agent-efficiency/dry-run',
         agentPainPoint:
-          'Agenci rozpoczynają wielokrokowe mutacje i przerywają w połowie z powodu brakującej ścieżki ENOENT, blokady lease innego agenta lub nieoczekiwanej Bramki Zgód.',
+          'Agents start multi-step mutations and stop halfway because of a missing path (ENOENT), another agent lease lock or an unexpected approval gate.',
         implementedMechanism:
-          'Jednowywołaniowa symulacja planu kroków przeciwko PolicyStore, OrchestratorStore (dzierżawy zapisu) i systemowi plików bez modyfikacji stanu.',
-        measurableImpact: 'Wykrywa 100% kolizji dzierżaw i brakujących plików przed wykonaniem pierwszej mutacji.',
+          'Single-call simulation of the step plan against PolicyStore, OrchestratorStore (write leases) and the file system with no state change.',
+        measurableImpact: 'Detects 100% of lease collisions and missing files before the first mutation runs.',
         ...stat('pre_exec_dry_run'),
         status: 'active_enforced',
       },
       {
         pillarNumber: 4,
         id: 'hypothesis_ledger',
-        title: 'Strukturalny Rejestr Hipotez i Eliminacji Ślepych Uliczek (Hypothesis Ledger)',
+        title: 'Structured hypothesis and dead-end elimination ledger',
         mcpToolName: 'agent_efficiency_hypothesis_ledger',
         apiEndpoint: 'POST /api/agent-efficiency/hypotheses',
         agentPainPoint:
-          'Po kompresji kontekstu lub przekazaniu zadania agenci wielokrotnie badają tę samą obaloną hipotezę lub mylą niezweryfikowane przypuszczenie z dowodem.',
+          'After context compaction or a task handoff the agents repeatedly test the same debunked hypothesis or mistake an unverified guess for evidence.',
         implementedMechanism:
-          'Trwały rejestr hipotez (untested / testing / confirmed / refuted) powiązany z dowodami wspierającymi i obalającymi oraz następnym krokiem weryfikacji.',
-        measurableImpact: 'Blokuje powtarzanie obalonych ścieżek diagnostycznych i utrzymuje rygor dowodowy.',
+          'Durable hypothesis ledger (untested / testing / confirmed / refuted) linked to supporting and refuting evidence and to the next verification step.',
+        measurableImpact: 'Blocks repeated debunked diagnostic paths and keeps evidence rigor.',
         ...stat('hypothesis_ledger'),
         status: 'active_enforced',
       },
       {
         pillarNumber: 5,
         id: 'budgeted_context_packer',
-        title: 'Budżetowany Pakowacz Kontekstu (Token-Budgeted Smart Context Packer)',
+        title: 'Token-budgeted smart context packer',
         mcpToolName: 'agent_efficiency_context_pack',
         apiEndpoint: 'POST /api/agent-efficiency/context-pack',
         agentPainPoint:
-          'Rozpoczynając zadanie, agent wywołuje 5 osobnych narzędzi wyszukiwania (Vault, Memory, Goals, Skills), przekraczając budżet okna kontekstowego.',
+          'When starting a task the agent calls 5 separate search tools (vault, memory, goals, skills), exceeding the context window budget.',
         implementedMechanism:
-          'Jednowywołaniowy asembler kontekstu szeregujący fragmenty wg trafności i autorytetu źródła (Vault > Goal > Skill > Memory) dokładnie do zadanego limitu maxTokenBudget.',
-        measurableImpact: 'Zastępuje 4–6 osobnych wywołań jednym pakietem o gwarantowanym suficie tokenów.',
+          'Single-call context assembler that ranks chunks by relevance and source authority (vault > goal > skill > memory) up to the exact maxTokenBudget.',
+        measurableImpact: 'Replaces 4-6 separate calls with one bundle that has a guaranteed token ceiling.',
         ...stat('budgeted_context_packer'),
         status: 'active_enforced',
       },
@@ -2094,10 +2154,10 @@ export class AgentEfficiencyHubStore {
         mcpToolName: 'agent_efficiency_verify_grounding',
         apiEndpoint: 'POST /api/agent-efficiency/verify-grounding',
         agentPainPoint:
-          'Modele LLM potrafią przytoczyć w planie lub raporcie nieistniejącą ścieżkę pliku, zmyśloną nazwę narzędzia MCP albo nieistniejący klucz pamięci.',
+          'LLM models can cite a nonexistent file path, an invented MCP tool name or a nonexistent memory key in a plan or report.',
         implementedMechanism:
-          'Skaner tekstu ekstrakujący ścieżki, nazwy narzędzi i klucze pamięci, weryfikujący ich fizyczne istnienie i podpowiadający najbliższą istniejącą encję (Levenshtein).',
-        measurableImpact: 'Eliminuje halucynacje ścieżek i narzędzi przed publikacją raportu lub wykonaniem planu.',
+          'Text scanner that extracts paths, tool names and memory keys, verifies that they exist and suggests the closest existing entity (Levenshtein).',
+        measurableImpact: 'Removes path and tool hallucinations before a report is published or a plan runs.',
         ...stat('anti_hallucination_grounding'),
         status: 'active_enforced',
       },
@@ -2108,52 +2168,52 @@ export class AgentEfficiencyHubStore {
         mcpToolName: 'agent_efficiency_model_tier_route',
         apiEndpoint: 'POST /api/agent-efficiency/model-route',
         agentPainPoint:
-          'Wykonywanie prostego formatowania JSON na modelu frontier marnuje budżet, a błąd 429 Rate Limit na głównym modelu przerywa cały przebieg agenta.',
+          'Running simple JSON formatting on a frontier model wastes budget, and a 429 rate limit on the primary model aborts the whole agent run.',
         implementedMechanism:
-          'Klasyfikator złożoności zadania dobierający tier (economy_fast / balanced_workhorse / frontier_reasoning) wraz z automatycznym przełączeniem failover.',
-        measurableImpact: 'Do 95% redukcji kosztu inferencji na prostych krokach i płynny failover przy limitach 429.',
+          'Task complexity classifier that picks the tier (economy_fast / balanced_workhorse / frontier_reasoning) with automatic failover switching.',
+        measurableImpact: 'Up to 95% lower inference cost on simple steps and smooth failover on 429 limits.',
         ...stat('adaptive_model_tier_router'),
         status: 'active_enforced',
       },
       {
         pillarNumber: 8,
         id: 'malformed_json_auto_repair',
-        title: 'Deterministyczny Naprawiacz Uszkodzonych Payloadów JSON (Malformed JSON Auto-Repair)',
+        title: 'Deterministic malformed JSON payload auto-repair',
         mcpToolName: 'agent_efficiency_json_repair',
         apiEndpoint: 'POST /api/agent-efficiency/json-repair',
         agentPainPoint:
-          'Wiszące przecinki, otoczki Markdown ```json, komentarze // lub liczby przesłane jako stringi powodują odrzucenie wywołania narzędzia i stratę tury.',
+          'Trailing commas, ```json Markdown wrappers, // comments or numbers sent as strings cause the tool call to be rejected and waste a turn.',
         implementedMechanism:
-          'Sanityzator strukturalny usuwający otoczki Markdown i wiszące przecinki, domykający nawiasy oraz rzutujący bezpieczne typy skalarne.',
-        measurableImpact: 'Ratuje uszkodzone wywołania narzędzi w 0 ms bez kosztownego ponawiania tury LLM.',
+          'Structural sanitizer that strips Markdown wrappers and trailing commas, closes brackets and casts safe scalar types.',
+        measurableImpact: 'Repairs broken tool calls in 0 ms without an expensive LLM turn retry.',
         ...stat('malformed_json_auto_repair'),
         status: 'active_enforced',
       },
       {
         pillarNumber: 9,
         id: 'resumable_checkpoint_cursor',
-        title: 'Kolejka Zadań z Kursorem Wznowienia po Przerwaniu (Resumable Checkpoint Queue)',
+        title: 'Resumable checkpoint queue of interrupted tasks',
         mcpToolName: 'agent_efficiency_checkpoint_cursor',
         apiEndpoint: 'POST /api/agent-efficiency/checkpoint-cursor',
         agentPainPoint:
-          'Gdy agent przetwarza 20 plików i przekroczy maxSteps lub napotka timeout w połowie pracy, nowa sesja nie wie, gdzie poprzednia skończyła, i zaczyna od początku.',
+          'When an agent processes 20 files and hits maxSteps or a timeout halfway, the new session does not know where the previous one stopped and starts over.',
         implementedMechanism:
-          'Trwały kursor postępu wsadowego zapisujący status każdego elementu i zwracający po wznowieniu dokładnie pierwszy nieprzetworzony element (nextPendingItem).',
-        measurableImpact: '100% ciągłości długich zadań wsadowych bez duplikowania już wykonanej pracy.',
+          'Durable batch progress cursor that records the status of every item and returns exactly the first unprocessed item (nextPendingItem) after a resume.',
+        measurableImpact: '100% continuity of long batch tasks without duplicating finished work.',
         ...stat('resumable_checkpoint_cursor'),
         status: 'active_enforced',
       },
       {
         pillarNumber: 10,
         id: 'idempotency_side_effect_guard',
-        title: 'Strażnik Idempotentności i Deduplikacji Skutków Ubocznych (Idempotency Guard)',
+        title: 'Idempotency guard and side-effect deduplication',
         mcpToolName: 'agent_efficiency_idempotency_guard',
         apiEndpoint: 'POST /api/agent-efficiency/idempotency-guard',
         agentPainPoint:
-          'Po ponowieniu żądania, błędzie sieci lub przekazaniu handoffu między agentami mutacja (zapis do bazy, commit do Vaulta, utworzenie zadania) bywa wykonywana podwójnie.',
+          'After a request retry, network error or handoff between agents a mutation (database write, vault commit, task creation) can run twice.',
         implementedMechanism:
-          'Rejestr kluczy idempotentności ze skrótem SHA-256 argumentów i TTL zwracający zapisany kanoniczny wynik (deduplicatedReplay: true) przy powtórnym wywołaniu.',
-        measurableImpact: 'Gwarancja wykonaj-dokładnie-raz dla krytycznych operacji ze skutkami ubocznymi.',
+          'Idempotency key ledger with an argument SHA-256 digest and TTL that returns the stored canonical result (deduplicatedReplay: true) on a repeated call.',
+        measurableImpact: 'Execute-exactly-once guarantee for critical operations with side effects.',
         ...stat('idempotency_side_effect_guard'),
         status: 'active_enforced',
       },
@@ -2168,10 +2228,7 @@ export class AgentEfficiencyHubStore {
       totalPreventedAgentFailures += p.preventedFailuresTotal
     }
 
-    const idempotencyDeduplicatedReplays = this.state.idempotencyLedger.reduce(
-      (acc, r) => acc + r.deduplicatedHits,
-      0,
-    )
+    const idempotencyDeduplicatedReplays = this.state.idempotencyLedger.reduce((acc, r) => acc + r.deduplicatedHits, 0)
     const avgGrounding =
       this.state.recentGroundingReports.length > 0
         ? Math.round(

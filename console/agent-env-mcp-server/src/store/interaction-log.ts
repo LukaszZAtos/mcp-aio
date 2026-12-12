@@ -20,12 +20,7 @@ export type InteractionLogKind =
   | 'synthesis'
   | 'error'
 
-export type InteractionSpeakerRole =
-  | 'alpha'
-  | 'beta'
-  | 'operator'
-  | 'system'
-  | 'orchestrator_agent'
+export type InteractionSpeakerRole = 'alpha' | 'beta' | 'operator' | 'system' | 'orchestrator_agent'
 
 export interface AgentInteractionEntry {
   id: string
@@ -229,12 +224,14 @@ export class InteractionLogStore {
         kind: input.kind,
         tool: input.tool?.trim() || null,
         argsSummary: cleanArgs,
-        sharedMemoryKeys: Array.from(
-          new Set([...(input.sharedMemoryKeys ?? []), ...extracted.sharedMemoryKeys]),
-        ).slice(0, 16),
-        partitionPaths: Array.from(
-          new Set([...(input.partitionPaths ?? []), ...extracted.partitionPaths]),
-        ).slice(0, 20),
+        sharedMemoryKeys: Array.from(new Set([...(input.sharedMemoryKeys ?? []), ...extracted.sharedMemoryKeys])).slice(
+          0,
+          16,
+        ),
+        partitionPaths: Array.from(new Set([...(input.partitionPaths ?? []), ...extracted.partitionPaths])).slice(
+          0,
+          20,
+        ),
         content: cleanContent,
         tokens: Math.max(0, Math.round(input.tokens ?? 0)),
         durationMs: typeof input.durationMs === 'number' ? Math.max(0, Math.round(input.durationMs)) : null,
@@ -281,7 +278,7 @@ export class InteractionLogStore {
           argsSummary: null,
           sharedMemoryKeys: s.sharedSynthesis ? [`collab/${s.id}/synthesis`] : [],
           partitionPaths: [],
-          content: `Podział ról sesji "${s.title}": ${s.agentAlpha.name} [${s.agentAlpha.role}] ⇄ ${s.agentBeta.name} [${s.agentBeta.role}]. Budżet: ${s.maxTokenBudget} tok., rundy: ${s.maxRounds}.`,
+          content: `Session role split "${s.title}": ${s.agentAlpha.name} [${s.agentAlpha.role}] <-> ${s.agentBeta.name} [${s.agentBeta.role}]. Budget: ${s.maxTokenBudget} tok., rounds: ${s.maxRounds}.`,
           tokens: 0,
           durationMs: null,
           source: 'collab_backfill',
@@ -390,7 +387,11 @@ export class InteractionLogStore {
           speakerRole: 'orchestrator_agent',
           kind: 'contract_publish',
           tool: 'orchestrator_publish_contract',
-          argsSummary: JSON.stringify({ name: c.name, kind: c.kind, version: c.version }),
+          argsSummary: JSON.stringify({
+            name: c.name,
+            kind: c.kind,
+            version: c.version,
+          }),
           sharedMemoryKeys: c.memoryKey ? [c.memoryKey] : [],
           partitionPaths: [],
           content: `[Kontrakt ${c.kind} v${c.version} · ${c.status}] ${c.name}: ${c.summary}`,
@@ -424,9 +425,7 @@ export class InteractionLogStore {
     const backfilledCollab = this.synthesizeFromCollaborations(collabSessions, persisted)
     const backfilledOrch = this.synthesizeFromOrchestrator(orchProjects, persisted)
 
-    const merged = [...persisted, ...backfilledCollab, ...backfilledOrch].sort((a, b) =>
-      b.ts.localeCompare(a.ts),
-    )
+    const merged = [...persisted, ...backfilledCollab, ...backfilledOrch].sort((a, b) => b.ts.localeCompare(a.ts))
 
     const collabFilter = options.collaborationId?.trim() || ''
     const projectFilter = options.projectId?.trim() || ''

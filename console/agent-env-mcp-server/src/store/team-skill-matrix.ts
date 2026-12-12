@@ -47,11 +47,7 @@ export interface ProjectSkillRequirement {
   createdAt: string
 }
 
-export type KnowledgeGapSeverity =
-  | 'critical_unowned'
-  | 'under_proficiency'
-  | 'single_point_of_failure'
-  | 'covered'
+export type KnowledgeGapSeverity = 'critical_unowned' | 'under_proficiency' | 'single_point_of_failure' | 'covered'
 
 export interface SkillKnowledgeGap {
   id: string
@@ -130,7 +126,13 @@ interface TeamSkillMatrixPersistentState {
 function inferToolGroupsFromText(text: string): string[] {
   const lower = text.toLowerCase()
   const groups = new Set<string>(['environment', 'memory'])
-  if (lower.includes('fs_') || lower.includes('plik') || lower.includes('file') || lower.includes('kod') || lower.includes('audit')) {
+  if (
+    lower.includes('fs_') ||
+    lower.includes('plik') ||
+    lower.includes('file') ||
+    lower.includes('kod') ||
+    lower.includes('audit')
+  ) {
     groups.add('files')
   }
   if (lower.includes('git') || lower.includes('commit') || lower.includes('diff') || lower.includes('branch')) {
@@ -203,7 +205,7 @@ export class TeamSkillMatrixStore {
       {
         agentId: 'agent-architect',
         agentName: 'Architekt Systemowy (Alpha)',
-        role: 'Architektura MCP, kontrakty API i podział ścieżek w Orkiestratorze',
+        role: 'MCP architecture, API contracts and path split in the Orchestrator',
         primaryToolGroups: ['environment', 'files', 'memory', 'skills', 'graph', 'orchestrator', 'goals'],
         activeWorkstreamId: null,
         skillProficiencies: {
@@ -230,8 +232,8 @@ export class TeamSkillMatrixStore {
       },
       {
         agentId: 'agent-security-auditor',
-        agentName: 'Audytor Bezpieczeństwa (SecOps)',
-        role: 'Weryfikacja piaskownic V8, pinowania SHA-256 i polityk Bramki Zgód',
+        agentName: 'Security auditor (SecOps)',
+        role: 'Verify V8 sandboxes, SHA-256 pinning and approval gate policies',
         primaryToolGroups: ['environment', 'files', 'memory', 'sandbox', 'governance', 'traces', 'artifacts'],
         activeWorkstreamId: null,
         skillProficiencies: {
@@ -258,8 +260,8 @@ export class TeamSkillMatrixStore {
       },
       {
         agentId: 'agent-backend-integrator',
-        agentName: 'Inżynier Backend & SQLite (Beta)',
-        role: 'Implementacja magazynów danych, migracji SQLite i potoków Workflow/RAG',
+        agentName: 'Backend and SQLite engineer (Beta)',
+        role: 'Data store implementation, SQLite migrations and workflow/RAG pipelines',
         primaryToolGroups: ['environment', 'files', 'memory', 'sqlite', 'workflows', 'rag', 'git'],
         activeWorkstreamId: null,
         skillProficiencies: {
@@ -278,7 +280,7 @@ export class TeamSkillMatrixStore {
       {
         agentId: 'agent-qa-verifier',
         agentName: 'Weryfikator E2E & Dojo Benchmark',
-        role: 'Wykonywanie asercji ewaluacyjnych, testów regresyjnych i weryfikacji kryteriów celów',
+        role: 'Running evaluation assertions, regression tests and goal criterion verification',
         primaryToolGroups: ['environment', 'files', 'memory', 'tasks', 'goals', 'traces'],
         activeWorkstreamId: null,
         skillProficiencies: {
@@ -300,7 +302,7 @@ export class TeamSkillMatrixStore {
       {
         id: 'req_sec_sandbox_isolation',
         projectTitle: 'Audyt Izolacji Piaskownic V8 i Mostka MCP',
-        requirementTitle: 'Weryfikacja Zero-I/O V8 oraz odporności na Tool-Poisoning SHA-256',
+        requirementTitle: 'Zero-I/O V8 and SHA-256 tool-poisoning resistance verification',
         priority: 'critical',
         requiredSkillSlug: 'sandbox-zero-io-verification',
         requiredSkillName: 'Weryfikacja Izolacji Piaskownic V8 Zero-I/O',
@@ -313,10 +315,10 @@ export class TeamSkillMatrixStore {
       {
         id: 'req_sqlite_rag_migration',
         projectTitle: 'Optymalizacja Indeksu Hybrydowego RAG i Bazy SQLite',
-        requirementTitle: 'Bezpieczna migracja schematów SQLite i reindeksacja wektorowa RAG',
+        requirementTitle: 'Safe SQLite schema migration and RAG vector reindex',
         priority: 'high',
         requiredSkillSlug: 'sqlite-rag-schema-migration',
-        requiredSkillName: 'Migracja Schematów SQLite i Reindeksacja RAG',
+        requiredSkillName: 'SQLite schema migration and RAG reindex',
         requiredToolGroups: ['environment', 'files', 'sqlite', 'rag', 'workflows'],
         minProficiencyScore: 80,
         targetAgentId: 'agent-backend-integrator',
@@ -325,7 +327,7 @@ export class TeamSkillMatrixStore {
       },
       {
         id: 'req_mcp_bridge_pinning',
-        projectTitle: 'Zabezpieczenie Zewnętrznych Serwerów Mostka MCP',
+        projectTitle: 'Securing external MCP Bridge servers',
         requirementTitle: 'Kryptograficzne pinowanie SHA-256 i automatyczna kwarantanna dryfu',
         priority: 'high',
         requiredSkillSlug: 'mcp-bridge-security-pinning',
@@ -339,10 +341,10 @@ export class TeamSkillMatrixStore {
       {
         id: 'req_workspace_audit_core',
         projectTitle: 'Standardowy Audyt Architektury Repozytorium',
-        requirementTitle: 'Przekrojowy audyt plików, grafu pamięci i spójności kontraktów',
+        requirementTitle: 'Cross-cutting audit of files, memory graph and contract consistency',
         priority: 'normal',
         requiredSkillSlug: 'workspace-audit-protocol',
-        requiredSkillName: 'Protokół Audytu Przestrzeni Roboczej',
+        requiredSkillName: 'Workspace audit protocol',
         requiredToolGroups: ['environment', 'files', 'memory', 'graph', 'rag'],
         minProficiencyScore: 80,
         targetAgentId: 'agent-architect',
@@ -395,7 +397,8 @@ export class TeamSkillMatrixStore {
               agentId: ws.agentId,
               agentName: ws.agentName || ws.agentId,
               role: ws.role || ws.goal,
-              primaryToolGroups: ws.allowedToolGroups.length > 0 ? ws.allowedToolGroups : ['environment', 'files', 'memory'],
+              primaryToolGroups:
+                ws.allowedToolGroups.length > 0 ? ws.allowedToolGroups : ['environment', 'files', 'memory'],
               activeWorkstreamId: ws.id,
               skillProficiencies: {},
               updatedAt: now,
@@ -470,7 +473,7 @@ export class TeamSkillMatrixStore {
           catalogMap.set(req.requiredSkillSlug, {
             slug: req.requiredSkillSlug,
             name: req.requiredSkillName,
-            description: `Wymagana umiejętność projektowa: ${req.requirementTitle} (${req.projectTitle})`,
+            description: `Required project skill: ${req.requirementTitle} (${req.projectTitle})`,
             latestVersion: 'v1',
             requiredToolGroups: req.requiredToolGroups,
           })
@@ -510,22 +513,20 @@ export class TeamSkillMatrixStore {
         const currentScore = prof?.proficiencyScore ?? 0
         const currentLevel: SkillProficiencyLevel = prof?.proficiencyLevel ?? 'untrained'
         const scoreDeficit = Math.max(0, req.minProficiencyScore - currentScore)
-        const missingToolGroups = req.requiredToolGroups.filter(
-          (g) => !candidateAgent.primaryToolGroups.includes(g),
-        )
+        const missingToolGroups = req.requiredToolGroups.filter((g) => !candidateAgent.primaryToolGroups.includes(g))
 
         let severity: KnowledgeGapSeverity = 'covered'
-        let rationale = `Wymaganie pokryte: ${candidateAgent.agentName} posiada zweryfikowaną biegłość ${currentScore}% (wymagane min. ${req.minProficiencyScore}%).`
+        let rationale = `Requirement covered: ${candidateAgent.agentName} has verified proficiency ${currentScore}% (minimum required ${req.minProficiencyScore}%).`
 
         if (currentScore === 0 && teamCoverageCount === 0) {
           severity = 'critical_unowned'
-          rationale = `Krytyczna luka kompetencyjna: żaden agent w zespole nie posiada skilla "${req.requiredSkillSlug}". Przypisz sesję treningową dla ${candidateAgent.agentName}.`
+          rationale = `Critical competency gap: no agent in the team has the skill "${req.requiredSkillSlug}". Assign a training session for ${candidateAgent.agentName}.`
         } else if (currentScore === 0) {
           severity = 'critical_unowned'
-          rationale = `Przypisany agent ${candidateAgent.agentName} nie posiada skilla "${req.requiredSkillSlug}" (0% biegłości vs wymagane ${req.minProficiencyScore}%).`
+          rationale = `The assigned agent ${candidateAgent.agentName} lacks the skill "${req.requiredSkillSlug}" (0% proficiency vs required ${req.minProficiencyScore}%).`
         } else if (currentScore < req.minProficiencyScore) {
           severity = 'under_proficiency'
-          rationale = `Niewystarczająca biegłość: ${candidateAgent.agentName} osiąga ${currentScore}% (deficyt -${scoreDeficit} pkt poniżej progu projektowego ${req.minProficiencyScore}%).`
+          rationale = `Insufficient proficiency: ${candidateAgent.agentName} reaches ${currentScore}% (deficit of -${scoreDeficit} pts below the project threshold of ${req.minProficiencyScore}%).`
         } else if (teamCoverageCount === 1 && (req.priority === 'critical' || req.priority === 'high')) {
           // If targetAgent is covered, check if we still want resilience or mark covered
           severity = 'covered'
@@ -556,12 +557,9 @@ export class TeamSkillMatrixStore {
       })
 
       const activeGaps = knowledgeGaps.filter((g) => g.isGap)
-      const criticalGaps = activeGaps.filter(
-        (g) => g.severity === 'critical_unowned' || g.priority === 'critical',
-      )
+      const criticalGaps = activeGaps.filter((g) => g.severity === 'critical_unowned' || g.priority === 'critical')
       const coveredCount = knowledgeGaps.length - activeGaps.length
-      const teamCoveragePct =
-        knowledgeGaps.length > 0 ? Math.round((coveredCount / knowledgeGaps.length) * 100) : 100
+      const teamCoveragePct = knowledgeGaps.length > 0 ? Math.round((coveredCount / knowledgeGaps.length) * 100) : 100
 
       return {
         evaluatedAt: now,
@@ -664,7 +662,7 @@ export class TeamSkillMatrixStore {
       const state = await this.loadState()
       const agent = state.agents.find((a) => a.agentId === input.agentId)
       if (!agent) {
-        throw new Error(`Nie znaleziono agenta "${input.agentId}" w macierzy zespołu.`)
+        throw new Error(`No agent "${input.agentId}" found in the team matrix.`)
       }
 
       const matchedReq =
@@ -681,9 +679,7 @@ export class TeamSkillMatrixStore {
         const titleName = matchedReq?.requiredSkillName || input.skillSlug
         const saved = await deps.skills.save({
           name: input.skillSlug,
-          description:
-            matchedReq?.requirementTitle ||
-            `Zautomatyzowana procedura wykonawcza dla umiejętności ${titleName}.`,
+          description: matchedReq?.requirementTitle || `Automated execution procedure for skill ${titleName}.`,
           overwrite: true,
           author: input.author ?? 'team-skill-matrix-trainer',
           reason: 'Inicjalizacja procedury SKILL.md przez Auto-Assign Training',
@@ -693,15 +689,15 @@ export class TeamSkillMatrixStore {
             `## Cel operacyjny`,
             matchedReq
               ? `Realizacja wymagania projektowego: **${matchedReq.requirementTitle}** w ramach projektu *${matchedReq.projectTitle}*.`
-              : `Wykonanie autoryzowanych zadań przypisanych do kompetencji \`${input.skillSlug}\`.`,
+              : `Execute authorized tasks assigned to the \`${input.skillSlug}\` competency.`,
             ``,
-            `## Wymagane grupy narzędzi MCP`,
+            `## Required MCP tool groups`,
             ...neededToolGroups.map((g) => `- \`${g}\``),
             ``,
             `## Procedura krok po kroku`,
-            `1. Pobierz kontekst zadania i zweryfikuj aktywne kontrakty oraz kryteria akceptacji.`,
-            `2. Używaj celowanych wywołań narzędzi z grup: ${neededToolGroups.join(', ')}.`,
-            `3. Zapisz wypracowany rezultat i dowody wykonania w pamięci roboczej sesji.`,
+            `1. Fetch the task context and verify the active contracts and acceptance criteria.`,
+            `2. Use targeted tool calls from the groups: ${neededToolGroups.join(', ')}.`,
+            `3. Store the produced result and the execution evidence in the session working memory.`,
           ].join('\n'),
         })
         skillDoc = saved.record
@@ -714,11 +710,7 @@ export class TeamSkillMatrixStore {
       const previousScore = beforeProf?.proficiencyScore ?? 0
       const previousLevel: SkillProficiencyLevel = beforeProf?.proficiencyLevel ?? 'untrained'
       const targetMin = matchedReq?.minProficiencyScore ?? 85
-      const newScore = Math.max(
-        input.targetProficiencyScore ?? 92,
-        targetMin,
-        Math.min(98, previousScore + 45),
-      )
+      const newScore = Math.max(input.targetProficiencyScore ?? 92, targetMin, Math.min(98, previousScore + 45))
       const newLevel = scoreToProficiencyLevel(newScore)
 
       const beforeToolGroups = [...agent.primaryToolGroups]
@@ -765,7 +757,7 @@ export class TeamSkillMatrixStore {
           skillVersionAfter: resolvedSkillVersion,
           category: 'tool_group_prune',
           title: `Auto-Assign Training: ${agent.agentName} → ${resolvedSkillName} (${previousScore}% → ${newScore}%)`,
-          description: `Wypełniono lukę kompetencyjną dla agenta ${agent.agentName} (${agent.agentId}) w ramach wymagania "${matchedReq?.requirementTitle ?? input.skillSlug}". Rozszerzono grupy narzędzi o: ${addedToolGroups.length > 0 ? addedToolGroups.join(', ') : 'brak braków'}.`,
+          description: `Filled the competency gap for agent ${agent.agentName} (${agent.agentId}) under requirement "${matchedReq?.requirementTitle ?? input.skillSlug}". Extended the tool groups with: ${addedToolGroups.length > 0 ? addedToolGroups.join(', ') : 'no gaps'}.`,
           beforeAfterComparison: {
             latencyBeforeMs: 4800,
             latencyAfterMs: 2650,
@@ -806,7 +798,7 @@ export class TeamSkillMatrixStore {
         trainingCheckpointId: checkpointId,
         dojoRunId,
         status: 'completed',
-        summary: `Przeszkolono ${agent.agentName} w zakresie "${resolvedSkillName}" (${resolvedSkillVersion}): biegłość wzrosła z ${previousScore}% (${previousLevel}) do ${newScore}% (${newLevel}).`,
+        summary: `Trained ${agent.agentName} on "${resolvedSkillName}" (${resolvedSkillVersion}): proficiency rose from ${previousScore}% (${previousLevel}) to ${newScore}% (${newLevel}).`,
         assignedAt: now,
       }
 

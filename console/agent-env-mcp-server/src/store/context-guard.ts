@@ -86,12 +86,7 @@ export const DEFAULT_CONTEXT_GUARD_CONFIG: ContextGuardConfig = {
   readCacheTtlMs: 30_000,
 }
 
-const SPILL_EXEMPT_TOOLS = new Set([
-  'artifact_list',
-  'artifact_read',
-  'artifact_grep',
-  'artifact_delete',
-])
+const SPILL_EXEMPT_TOOLS = new Set(['artifact_list', 'artifact_read', 'artifact_grep', 'artifact_delete'])
 
 const CACHE_EXEMPT_TOOLS = new Set([
   'tool_search',
@@ -151,7 +146,8 @@ function clampConfig(input: Partial<ContextGuardConfig>, base: ContextGuardConfi
     maxInlineOutputChars: maxInline,
     previewHeadChars: head,
     previewTailChars: tail,
-    loopBreakerEnabled: typeof input.loopBreakerEnabled === 'boolean' ? input.loopBreakerEnabled : base.loopBreakerEnabled,
+    loopBreakerEnabled:
+      typeof input.loopBreakerEnabled === 'boolean' ? input.loopBreakerEnabled : base.loopBreakerEnabled,
     loopBreakerThreshold: threshold,
     readCacheEnabled: typeof input.readCacheEnabled === 'boolean' ? input.readCacheEnabled : base.readCacheEnabled,
     readCacheTtlMs: ttl,
@@ -295,7 +291,7 @@ export class ContextGuardService {
       const streak = state.failures.get(callKey)
       if (streak && streak.count >= this.config.loopBreakerThreshold) {
         this.loopBreaksTriggered += 1
-        const detail = `Zablokowano pętlę ponowień dla "${input.tool}" po ${streak.count} kolejnych identycznych błędach.`
+        const detail = `Blocked the retry loop for "${input.tool}" after ${streak.count} consecutive identical errors.`
         this.pushEvent({
           kind: 'loop_break',
           sessionId: input.sessionId,
@@ -305,8 +301,8 @@ export class ContextGuardService {
         })
         return {
           action: 'block_loop',
-          message: `LOOP_BREAKER_TRIPPED: Narzędzie "${input.tool}" zakończyło się błędem ${streak.count} razy z rzędu dla identycznych argumentów. Ostatni błąd: ${streak.lastError.slice(0, 240)}`,
-          hint: 'Zmień argumenty lub strategię: użyj memory_search, tool_search albo zapisz bloker przez goal_log_progress(kind="blocker") zamiast ponawiać identyczne nieudane wywołanie.',
+          message: `LOOP_BREAKER_TRIPPED: tool "${input.tool}" failed ${streak.count} times in a row with identical arguments. Last error: ${streak.lastError.slice(0, 240)}`,
+          hint: 'Change the arguments or strategy: use memory_search or tool_search, or log the blocker with goal_log_progress(kind="blocker") instead of repeating an identical failed call.',
         }
       }
     }
@@ -325,7 +321,7 @@ export class ContextGuardService {
             sessionId: input.sessionId,
             agent: input.agent,
             tool: input.tool,
-            detail: `Wielokrotny identyczny odczyt "${input.tool}" (${cached.hitCount + 1}x w sesji bez zapisu pośredniego) — zwrócono z cache.`,
+            detail: `Repeated identical read "${input.tool}" (${cached.hitCount + 1}x in the session with no intermediate write): served from cache.`,
           })
         } else {
           this.pushEvent({
@@ -333,16 +329,18 @@ export class ContextGuardService {
             sessionId: input.sessionId,
             agent: input.agent,
             tool: input.tool,
-            detail: `Zwrócono identyczny odczyt "${input.tool}" z pamięci podręcznej sesji.`,
+            detail: `Served the identical read "${input.tool}" from the session cache.`,
           })
         }
 
         // Deep-enough clone of text content blocks, appending a concise coaching notice on 3rd+ duplicate read
-        const clonedContent = (cached.result.content ?? []).map((block) => ({ ...block }))
+        const clonedContent = (cached.result.content ?? []).map((block) => ({
+          ...block,
+        }))
         if (isRepeatedWarn) {
           clonedContent.push({
             type: 'text',
-            text: `[ContextGuard] Ten identyczny odczyt "${input.tool}" został już wykonany ${cached.hitCount + 1} razy bez zmian w stanie — wynik pochodzi z cache sesji. Przejdź do kolejnego kroku zamiast powtarzać to samo zapytanie.`,
+            text: `[ContextGuard] This identical read "${input.tool}" already ran ${cached.hitCount + 1} times with no state change; the result comes from the session cache. Move to the next step instead of repeating the same query.`,
           })
         }
         return {
@@ -368,7 +366,11 @@ export class ContextGuardService {
     result: McpToolRawResult
     extraSecrets?: string[]
     maxInlineOverrideChars?: number | null
-  }): Promise<{ result: McpToolRawResult; spilled: boolean; artifactId: string | null }> {
+  }): Promise<{
+    result: McpToolRawResult
+    spilled: boolean
+    artifactId: string | null
+  }> {
     if (!this.config.enabled) {
       return { result: input.result, spilled: false, artifactId: null }
     }
@@ -376,9 +378,7 @@ export class ContextGuardService {
     const state = this.getSessionState(input.sessionId)
     const callKey = `${input.tool}:${hashToolArgs(input.args)}`
     const isError = Boolean(input.result?.isError)
-    const textBlocks = (input.result?.content ?? []).filter(
-      (c) => c.type === 'text' && typeof c.text === 'string',
-    )
+    const textBlocks = (input.result?.content ?? []).filter((c) => c.type === 'text' && typeof c.text === 'string')
     const combinedText = textBlocks.map((c) => c.text!).join('\n')
     const isApprovalGate = isError && combinedText.includes('APPROVAL_REQUIRED:')
 
@@ -421,7 +421,10 @@ export class ContextGuardService {
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           const obj = parsed as Record<string, unknown>
           const bodyKey = ['content', 'stdout', 'output', 'diff', 'text', 'body', 'value'].find(
-            (k) => typeof obj[k] === 'string' && (obj[k] as string).length > combinedText.length * 0.45 && (obj[k] as string).includes('\n'),
+            (k) =>
+              typeof obj[k] === 'string' &&
+              (obj[k] as string).length > combinedText.length * 0.45 &&
+              (obj[k] as string).includes('\n'),
           )
           if (bodyKey) {
             const meta: Record<string, unknown> = {}
@@ -445,8 +448,7 @@ export class ContextGuardService {
       const headLen = Math.min(this.config.previewHeadChars, Math.floor(effectiveLimit * 0.5))
       const tailLen = Math.min(this.config.previewTailChars, Math.floor(effectiveLimit * 0.25))
       const headPreview = redactedFull.slice(0, headLen)
-      const tailPreview =
-        redactedFull.length > headLen + tailLen ? redactedFull.slice(-tailLen) : ''
+      const tailPreview = redactedFull.length > headLen + tailLen ? redactedFull.slice(-tailLen) : ''
 
       // First compute spill with approximate inline envelope length, then build exact envelope
       const draftEnvelope = {
@@ -516,17 +518,12 @@ export class ContextGuardService {
         artifactId: artifact.id,
         savedChars: artifact.savedChars,
         savedEstimatedTokens: artifact.savedEstimatedTokens,
-        detail: `Przelano wynik "${input.tool}" (${artifact.totalChars.toLocaleString('pl-PL')} zn.) do artefaktu ${artifact.id} — zaoszczędzono ~${artifact.savedEstimatedTokens} tokenów.`,
+        detail: `Spilled the "${input.tool}" result (${artifact.totalChars.toLocaleString('en-US')} chars) to artifact ${artifact.id}, saving about ${artifact.savedEstimatedTokens} tokens.`,
       })
     }
 
     // Store successful read-only results in short-lived session cache
-    if (
-      this.config.readCacheEnabled &&
-      input.readOnlyHint &&
-      !isError &&
-      !CACHE_EXEMPT_TOOLS.has(input.tool)
-    ) {
+    if (this.config.readCacheEnabled && input.readOnlyHint && !isError && !CACHE_EXEMPT_TOOLS.has(input.tool)) {
       if (state.readCache.size >= 50) {
         const firstKey = state.readCache.keys().next().value
         if (firstKey) state.readCache.delete(firstKey)

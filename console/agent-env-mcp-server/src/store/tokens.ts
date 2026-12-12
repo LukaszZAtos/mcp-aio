@@ -71,10 +71,7 @@ function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex')
 }
 
-export function hasScope(
-  caller: { role: 'admin' | 'agent'; scopes: readonly string[] },
-  required: Scope,
-): boolean {
+export function hasScope(caller: { role: 'admin' | 'agent'; scopes: readonly string[] }, required: Scope): boolean {
   // A role alone does not widen a token: a token minted as admin with an
   // explicit narrow scope list stays narrow, and only the 'admin' scope gives
   // every right. Admin tokens without a list get all SCOPES at create time.
@@ -104,7 +101,8 @@ export class TokenStore {
       return tokens
         .filter((record) => Boolean(record) && typeof record.id === 'string')
         .map((record) => {
-          const hash = typeof record.tokenHash === 'string' ? record.tokenHash : typeof record.hash === 'string' ? record.hash : ''
+          const hash =
+            typeof record.tokenHash === 'string' ? record.tokenHash : typeof record.hash === 'string' ? record.hash : ''
           return { ...record, tokenHash: hash }
         })
     } catch {
@@ -115,7 +113,10 @@ export class TokenStore {
   private async persist(tokens: StoredTokenRecord[]): Promise<void> {
     // Both keys are written so the package CLI finds its own field and does not
     // drop tokens this store created.
-    const records = tokens.map((token) => ({ ...token, hash: token.tokenHash }))
+    const records = tokens.map((token) => ({
+      ...token,
+      hash: token.tokenHash,
+    }))
     // Token hashes and metadata only the owner needs: keep them owner-only.
     await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tokens: records }, null, 2), { mode: 0o600 })
   }
@@ -123,8 +124,7 @@ export class TokenStore {
   private toPublic(rec: StoredTokenRecord): TokenPublicRecord {
     const expired = Boolean(rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now())
     const active = !rec.revokedAt && !expired
-    const mcpProfile =
-      rec.mcpProfile && KNOWN_PROFILE_SET.has(rec.mcpProfile) ? (rec.mcpProfile as McpProfileId) : null
+    const mcpProfile = rec.mcpProfile && KNOWN_PROFILE_SET.has(rec.mcpProfile) ? (rec.mcpProfile as McpProfileId) : null
     const mcpAllowedGroups =
       Array.isArray(rec.mcpAllowedGroups) && rec.mcpAllowedGroups.length > 0
         ? rec.mcpAllowedGroups.filter((g) => KNOWN_TOOL_GROUP_SET.has(g))
@@ -167,12 +167,14 @@ export class TokenStore {
     const mcpProfile =
       input.mcpProfile && KNOWN_PROFILE_SET.has(input.mcpProfile) ? (input.mcpProfile as McpProfileId) : null
     const cleanedGroups = Array.isArray(input.mcpAllowedGroups)
-      ? Array.from(new Set(input.mcpAllowedGroups.map((g) => g.trim().toLowerCase()).filter((g) => KNOWN_TOOL_GROUP_SET.has(g))))
+      ? Array.from(
+          new Set(input.mcpAllowedGroups.map((g) => g.trim().toLowerCase()).filter((g) => KNOWN_TOOL_GROUP_SET.has(g))),
+        )
       : []
     const mcpAllowedGroups = cleanedGroups.length > 0 ? cleanedGroups : null
     const defaultSessionId = input.defaultSessionId ? sanitizeSessionId(input.defaultSessionId) : null
     if (input.defaultSessionId && !defaultSessionId) {
-      throw new Error('Domyślne ID sesji musi mieć 3–64 znaki (litery, cyfry, ._:- bez ..).')
+      throw new Error('The default session id must be 3-64 characters (letters, digits, ._:- without ..).')
     }
 
     const rawToken = `aenv_${randomBytes(24).toString('base64url')}`

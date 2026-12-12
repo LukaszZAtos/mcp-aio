@@ -70,7 +70,7 @@ export interface ArtifactStoreStats {
 function assertValidArtifactId(id: string): string {
   const clean = id.trim()
   if (!ARTIFACT_ID_RE.test(clean)) {
-    throw new Error(`Nieprawidłowy identyfikator artefaktu "${clean}". Oczekiwano formatu art_<16 znaków hex>.`)
+    throw new Error(`Invalid artifact id "${clean}". Expected the format art_<16 hex characters>.`)
   }
   return clean
 }
@@ -100,7 +100,7 @@ export class ArtifactSpillStore {
     const safeId = assertValidArtifactId(id)
     const target = resolve(this.dir, `${safeId}.txt`)
     if (!target.startsWith(`${this.dir}${sep}`)) {
-      throw new Error('Ścieżka artefaktu poza katalogiem docelowym.')
+      throw new Error('The artifact path is outside the target directory.')
     }
     return target
   }
@@ -117,8 +117,7 @@ export class ArtifactSpillStore {
       const parsed = JSON.parse(raw) as Partial<ArtifactIndexFile>
       if (!Array.isArray(parsed.artifacts)) return []
       return parsed.artifacts.filter(
-        (item): item is ArtifactRecord =>
-          Boolean(item) && typeof item.id === 'string' && ARTIFACT_ID_RE.test(item.id),
+        (item): item is ArtifactRecord => Boolean(item) && typeof item.id === 'string' && ARTIFACT_ID_RE.test(item.id),
       )
     } catch {
       return []
@@ -288,7 +287,7 @@ export class ArtifactSpillStore {
 
     const pattern = opts.pattern.trim()
     if (!pattern || pattern.length > 200) {
-      throw new Error('Wzorzec wyszukiwania musi mieć od 1 do 200 znaków.')
+      throw new Error('The search pattern must be 1 to 200 characters.')
     }
 
     const useRegex = Boolean(opts.regex)
@@ -299,13 +298,13 @@ export class ArtifactSpillStore {
     let findMatchIndex: (line: string) => number
     if (useRegex) {
       if (isUnsafeRegexPattern(pattern)) {
-        throw new Error('Wzorzec RegExp odrzucony ze względu na ryzyko ReDoS (zbyt złożone kwantyfikatory).')
+        throw new Error('RegExp pattern rejected due to ReDoS risk (quantifiers too complex).')
       }
       let re: RegExp
       try {
         re = new RegExp(pattern, ignoreCase ? 'i' : '')
       } catch (err) {
-        throw new Error(`Nieprawidłowe wyrażenie regularne: ${err instanceof Error ? err.message : String(err)}`)
+        throw new Error(`Invalid regular expression: ${err instanceof Error ? err.message : String(err)}`)
       }
       findMatchIndex = (line) => {
         const m = re.exec(line)

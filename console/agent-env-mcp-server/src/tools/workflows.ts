@@ -44,7 +44,12 @@ export async function executeWorkflowDefinition(params: {
     skillSlug?: string | null
     maxSteps?: number
     waitForCompletion?: boolean
-  }) => Promise<{ runId: string; summary: string; finalOutput?: string; status: string }>
+  }) => Promise<{
+    runId: string
+    summary: string
+    finalOutput?: string
+    status: string
+  }>
 }): Promise<WorkflowRunRecord> {
   const startedAt = new Date().toISOString()
   const startedMs = Date.now()
@@ -82,7 +87,7 @@ export async function executeWorkflowDefinition(params: {
         kind: step.kind,
         status: 'skipped',
         output: '',
-        error: 'Pominięto z powodu błędu poprzedniego kroku.',
+        error: 'Skipped because the previous step failed.',
         durationMs: 0,
       })
       params.onStepProgress?.({
@@ -108,9 +113,9 @@ export async function executeWorkflowDefinition(params: {
     try {
       if (step.kind === 'mcp_tool') {
         const toolName = step.toolName ?? ''
-        if (!toolName) throw new Error('Brak nazwy narzędzia MCP w definicji kroku.')
+        if (!toolName) throw new Error('The step definition has no MCP tool name.')
         if (toolName === 'workflow_run') {
-          throw new Error('Rekurencyjne wywołanie workflow_run wewnątrz workflow jest zablokowane.')
+          throw new Error('A recursive workflow_run call inside a workflow is blocked.')
         }
         const resolvedArgs = interpolateUnknown(step.toolArgs ?? {}, ctx) as Record<string, unknown>
         const res = await params.invokeTool(toolName, resolvedArgs, {
@@ -132,7 +137,9 @@ export async function executeWorkflowDefinition(params: {
         if (res.isError && !step.continueOnError) failed = true
       } else if (step.kind === 'ai_prompt') {
         const promptText = interpolateTemplate(step.prompt ?? '', ctx)
-        const systemText = step.systemPrompt ? interpolateTemplate(step.systemPrompt, ctx) : 'Jesteś asystentem kroku pipeline MCP-AIO. Odpowiadaj konkretnie i zwięźle.'
+        const systemText = step.systemPrompt
+          ? interpolateTemplate(step.systemPrompt, ctx)
+          : 'You are the assistant for an MCP-AIO pipeline step. Answer concretely and briefly.'
         const active = await params.inference.resolveActiveProvider(step.providerId ?? undefined)
         const chosenModel = step.model?.trim() || active.provider.defaultModel
         const turn = await runInferenceChatTurn({
@@ -161,7 +168,7 @@ export async function executeWorkflowDefinition(params: {
         stepContext[step.id] = { output, status: 'ok' }
       } else if (step.kind === 'agent_run') {
         if (!params.startAgentRun) {
-          throw new Error('Wykonanie kroku agent_run nie jest dostępne w tym kontekście.')
+          throw new Error('The agent_run step is not available in this context.')
         }
         const promptText = interpolateTemplate(step.prompt ?? '', ctx)
         const started = await params.startAgentRun({
@@ -280,15 +287,26 @@ export function registerWorkflowTools(
     skillSlug?: string | null
     maxSteps?: number
     waitForCompletion?: boolean
-  }) => Promise<{ runId: string; summary: string; finalOutput?: string; status: string }>,
+  }) => Promise<{
+    runId: string
+    summary: string
+    finalOutput?: string
+    status: string
+  }>,
 ): void {
   server.registerTool(
     'workflow_list',
     {
       title: 'List multi-step MCP/AI workflows',
-      description: 'Return all saved multi-step workflows (pipelines combining MCP tools, AI prompts across providers, and agent runs).',
+      description:
+        'Return all saved multi-step workflows (pipelines combining MCP tools, AI prompts across providers, and agent runs).',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -308,7 +326,12 @@ export function registerWorkflowTools(
       inputSchema: z.object({
         id: z.string().min(1).max(80),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -334,7 +357,12 @@ export function registerWorkflowTools(
         tags: z.array(z.string().max(40)).max(10).optional(),
         steps: z.array(stepSchema).min(1).max(15),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -357,12 +385,21 @@ export function registerWorkflowTools(
     'workflow_run',
     {
       title: 'Execute a saved multi-step workflow',
-      description: 'Run a saved workflow sequentially with optional input variables and record full step-by-step results.',
+      description:
+        'Run a saved workflow sequentially with optional input variables and record full step-by-step results.',
       inputSchema: z.object({
         id: z.string().min(1).max(80).describe('Workflow ID'),
-        inputs: z.record(z.string(), z.string()).optional().describe('Key-value inputs substituted into {{inputs.<key>}}'),
+        inputs: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe('Key-value inputs substituted into {{inputs.<key>}}'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
     },
     async (args) => {
       try {
@@ -394,7 +431,12 @@ export function registerWorkflowTools(
         workflow_id: z.string().max(80).optional(),
         limit: z.number().int().min(1).max(100).default(20),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -414,7 +456,12 @@ export function registerWorkflowTools(
       inputSchema: z.object({
         id: z.string().min(1).max(80),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {

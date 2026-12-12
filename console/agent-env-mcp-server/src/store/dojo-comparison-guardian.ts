@@ -243,9 +243,9 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
     id: 'run_hist_baseline_v1_unoptimized',
     idempotencyKey: 'hist_baseline_v1',
     sessionId: 'sess_hist_baseline_v1',
-    title: 'Audyt Bezpieczeństwa i Zależności (Baseline v1 — Szeroki Kontekst)',
+    title: 'Security and dependency audit (baseline v1, wide context)',
     prompt:
-      'Przeprowadź pełny audyt bezpieczeństwa repozytorium, sprawdź konfigurację uprawnień MCP, przeanalizuj wszystkie pliki konfiguracyjne i zapisz raport w pamięci.',
+      'Run a full repository security audit, check the MCP permission configuration, analyse all configuration files and store the report in memory.',
     skillSlug: 'workspace-audit-protocol',
     skillVersion: 'v1',
     evalSuiteId: null,
@@ -260,7 +260,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
     tokensUsed: 14_820,
     pendingApprovalId: null,
     finalOutput:
-      'Zakończono audyt baseline v1. Wykryto nadmiarowe odczyty plików oraz wysokie zużycie tokenów przy pełnym zrzucie katalogu.',
+      'Baseline v1 audit finished. Found redundant file reads and high token usage on the full directory dump.',
     errorReason: null,
     budgetExceeded: null,
     steps: [
@@ -268,7 +268,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 1,
         ts: '2026-12-06T18:10:01.000Z',
         kind: 'thought',
-        title: 'Planowanie pełnego skanu plików i uprawnień środowiska',
+        title: 'Plan a full scan of files and environment permissions',
         durationMs: 420,
         tokens: 1450,
       },
@@ -276,7 +276,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 2,
         ts: '2026-12-06T18:10:02.100Z',
         kind: 'tool_call',
-        title: 'Wywołanie env_overview',
+        title: 'env_overview call',
         tool: 'env_overview',
         argsSummary: '{}',
         outputExcerpt: '{"status":"ok","workspaceFiles":128,"activeTools":94}',
@@ -287,10 +287,10 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 3,
         ts: '2026-12-06T18:10:03.400Z',
         kind: 'tool_call',
-        title: 'Wywołanie workspace_walk (głęboki skan)',
+        title: 'workspace_walk call (deep scan)',
         tool: 'workspace_walk',
         argsSummary: '{"maxDepth":5,"limit":200}',
-        outputExcerpt: 'Przeskanowano 186 ścieżek roboczych i zależności konfiguracyjnych.',
+        outputExcerpt: 'Scanned 186 working paths and configuration dependencies.',
         durationMs: 1490,
         tokens: 4120,
       },
@@ -298,7 +298,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 4,
         ts: '2026-12-06T18:10:05.100Z',
         kind: 'tool_call',
-        title: 'Wywołanie workspace_read_file (package.json + tsconfig.json)',
+        title: 'workspace_read_file call (package.json + tsconfig.json)',
         tool: 'workspace_read_file',
         argsSummary: '{"path":"package.json"}',
         outputExcerpt: '{"name":"agent-env-console","dependencies":{"@modelcontextprotocol/sdk":"^1.0.0"}}',
@@ -309,10 +309,11 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 5,
         ts: '2026-12-06T18:10:06.300Z',
         kind: 'tool_call',
-        title: 'Wywołanie memory_upsert (zapis raportu audytu i węzłów grafu)',
+        title: 'memory_upsert call (write the audit report and graph nodes)',
         tool: 'memory_upsert',
-        argsSummary: '{"key":"audit/security-posture","tags":["audit","security"],"graphLink":"node:skill:workspace-audit-protocol"}',
-        outputExcerpt: 'Zapisano klucz audit/security-posture (2840 B) oraz powiązano krawędź grafu.',
+        argsSummary:
+          '{"key":"audit/security-posture","tags":["audit","security"],"graphLink":"node:skill:workspace-audit-protocol"}',
+        outputExcerpt: 'Saved key audit/security-posture (2840 B) and linked the graph edge.',
         durationMs: 560,
         tokens: 1980,
       },
@@ -320,8 +321,8 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 6,
         ts: '2026-12-06T18:10:07.100Z',
         kind: 'final_answer',
-        title: 'Podsumowanie audytu bezpieczeństwa v1',
-        outputExcerpt: 'Audyt zakończony sukcesem w 6 krokach (14 820 tokenów).',
+        title: 'Security audit summary v1',
+        outputExcerpt: 'The audit finished successfully in 6 steps (14820 tokens).',
         durationMs: 510,
         tokens: 1450,
       },
@@ -335,9 +336,9 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
     id: 'run_hist_baseline_v2_optimized',
     idempotencyKey: 'hist_baseline_v2',
     sessionId: 'sess_hist_baseline_v2',
-    title: 'Audyt Bezpieczeństwa i Zależności (Baseline v2 — Context Guard + Pruning)',
+    title: 'Security and dependency audit (baseline v2 - context guard and pruning)',
     prompt:
-      'Przeprowadź celowany audyt bezpieczeństwa repozytorium z wykorzystaniem zawężonych grup narzędzi [environment, files, memory] i limitu 4 kroków.',
+      'Run a targeted repository security audit using the narrowed tool groups [environment, files, memory] and a limit of 4 steps.',
     skillSlug: 'workspace-audit-protocol',
     skillVersion: 'v2',
     evalSuiteId: null,
@@ -352,7 +353,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
     tokensUsed: 7_940,
     pendingApprovalId: null,
     finalOutput:
-      'Zakończono zoptymalizowany audyt v2. Redukcja zużycia tokenów o 46.4%, czasu wykonania o 44.3% i szczytowej pamięci o 35.1%.',
+      'Optimized audit v2 finished. Token usage down 46.4%, execution time down 44.3% and peak memory down 35.1%.',
     errorReason: null,
     budgetExceeded: null,
     steps: [
@@ -360,7 +361,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 1,
         ts: '2026-12-06T19:20:01.000Z',
         kind: 'thought',
-        title: 'Planowanie celowanego audytu z zawężonym schematem narzędzi',
+        title: 'Planning a targeted audit with a narrowed tool schema',
         durationMs: 280,
         tokens: 890,
       },
@@ -368,7 +369,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 2,
         ts: '2026-12-06T19:20:01.600Z',
         kind: 'tool_call',
-        title: 'Wywołanie env_overview + selektywny odczyt metadata.json',
+        title: 'env_overview call plus selective metadata.json read',
         tool: 'env_overview',
         argsSummary: '{"compact":true}',
         outputExcerpt: '{"status":"ok","securityPosture":"hardened"}',
@@ -379,9 +380,10 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 3,
         ts: '2026-12-06T19:20:02.400Z',
         kind: 'tool_call',
-        title: 'Wywołanie memory_upsert (kompaktowy raport v2 + Knowledge Vault)',
+        title: 'memory_upsert call (compact report v2 plus knowledge vault)',
         tool: 'memory_upsert',
-        argsSummary: '{"key":"audit/security-posture","vaultKey":"vault/audit-verified-v2","tags":["audit","optimized"]}',
+        argsSummary:
+          '{"key":"audit/security-posture","vaultKey":"vault/audit-verified-v2","tags":["audit","optimized"]}',
         outputExcerpt: 'Zapisano klucz audit/security-posture oraz zakomitowano wpis vault/audit-verified-v2.',
         durationMs: 410,
         tokens: 1620,
@@ -391,7 +393,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         ts: '2026-12-06T19:20:03.100Z',
         kind: 'final_answer',
         title: 'Podsumowanie zoptymalizowanego audytu v2',
-        outputExcerpt: 'Audyt zakończony w 4 krokach (7 940 tokenów) bez nadmiarowego skanowania drzewa.',
+        outputExcerpt: 'The audit finished in 4 steps (7940 tokens) without excessive tree scanning.',
         durationMs: 380,
         tokens: 1120,
       },
@@ -430,10 +432,7 @@ export class DojoComparisonService {
 
     let cumulativeTokens = 0
     const stepTimeline: DojoComparableRunStepMetric[] = []
-    const toolStats = new Map<
-      string,
-      { calls: number; tokens: number; totalDurationMs: number; errors: number }
-    >()
+    const toolStats = new Map<string, { calls: number; tokens: number; totalDurationMs: number; errors: number }>()
 
     for (let i = 0; i < rawSteps.length; i += 1) {
       const s = rawSteps[i]!
@@ -442,11 +441,7 @@ export class DojoComparisonService {
           ? s.tokens
           : Math.max(250, Math.round((run.tokensUsed || 2400) / Math.max(1, rawSteps.length)))
       const stepDurationMs =
-        typeof s.durationMs === 'number' && s.durationMs > 0
-          ? s.durationMs
-          : s.kind === 'tool_call'
-            ? 640
-            : 320
+        typeof s.durationMs === 'number' && s.durationMs > 0 ? s.durationMs : s.kind === 'tool_call' ? 640 : 320
       cumulativeTokens += stepTokens
       const excerptLen = (s.outputExcerpt ?? '').length
       const stepMemoryMb = round1(
@@ -471,7 +466,12 @@ export class DojoComparisonService {
       })
 
       if (s.tool) {
-        const prev = toolStats.get(s.tool) ?? { calls: 0, tokens: 0, totalDurationMs: 0, errors: 0 }
+        const prev = toolStats.get(s.tool) ?? {
+          calls: 0,
+          tokens: 0,
+          totalDurationMs: 0,
+          errors: 0,
+        }
         prev.calls += 1
         prev.tokens += stepTokens
         prev.totalDurationMs += stepDurationMs
@@ -493,7 +493,7 @@ export class DojoComparisonService {
         durationMs: fallbackLatency,
         memoryMb: fallbackMem,
         isError: run.status === 'failed' || run.status === 'timed_out',
-        outputExcerpt: run.finalOutput ?? run.errorReason ?? 'Brak zarejestrowanych kroków pośrednich.',
+        outputExcerpt: run.finalOutput ?? run.errorReason ?? 'No intermediate steps were recorded.',
       })
     }
 
@@ -702,7 +702,10 @@ export class DojoComparisonService {
     runsStore: RunStore,
   ): Promise<Array<{ run: AgentRunRecord; isBaselineSnapshot: boolean }>> {
     const liveRuns = await runsStore.list(100)
-    const candidates: Array<{ run: AgentRunRecord; isBaselineSnapshot: boolean }> = liveRuns.map((r) => ({
+    const candidates: Array<{
+      run: AgentRunRecord
+      isBaselineSnapshot: boolean
+    }> = liveRuns.map((r) => ({
       run: r,
       isBaselineSnapshot: false,
     }))
@@ -798,8 +801,7 @@ export class DojoComparisonService {
     // Execution Speed Variances
     const tokensPerSecA = round1(runA.tokensUsed / Math.max(0.1, runA.totalLatencyMs / 1000))
     const tokensPerSecB = round1(runB.tokensUsed / Math.max(0.1, runB.totalLatencyMs / 1000))
-    const throughputDeltaPct =
-      tokensPerSecA > 0 ? round1(((tokensPerSecB - tokensPerSecA) / tokensPerSecA) * 100) : 0
+    const throughputDeltaPct = tokensPerSecA > 0 ? round1(((tokensPerSecB - tokensPerSecA) / tokensPerSecA) * 100) : 0
     const stepSpeedStdDevMsA = calcStdDev(runA.stepTimeline.map((s) => s.durationMs))
     const stepSpeedStdDevMsB = calcStdDev(runB.stepTimeline.map((s) => s.durationMs))
     const speedRegressionDetected = latencyDeltaPct > 12 || runB.p95StepLatencyMs > runA.p95StepLatencyMs * 1.2
@@ -821,10 +823,10 @@ export class DojoComparisonService {
       speedRegressionDetected,
       varianceSummary:
         latencyDeltaMs < 0
-          ? `Przebieg B przyspieszył wykonanie o ${Math.abs(latencyDeltaMs)} ms (${latencyDeltaPct}%) przy odchyleniu standardowym kroków ±${stepSpeedStdDevMsB} ms.`
+          ? `Run B sped up execution by ${Math.abs(latencyDeltaMs)} ms (${latencyDeltaPct}%) with a step standard deviation of ±${stepSpeedStdDevMsB} ms.`
           : latencyDeltaMs > 0
             ? `Wykryto spowolnienie w Przebiegu B o +${latencyDeltaMs} ms (+${latencyDeltaPct}%, p95: ${runB.p95StepLatencyMs} ms vs ${runA.p95StepLatencyMs} ms).`
-            : `Czas wykonania obu przebiegów jest identyczny (${runA.totalLatencyMs} ms).`,
+            : `Both runs took exactly the same time (${runA.totalLatencyMs} ms).`,
     }
 
     // Memory Graph Mutations Comparison
@@ -845,17 +847,17 @@ export class DojoComparisonService {
         if (Math.abs(eA.payloadBytes - eB.payloadBytes) <= 120) {
           status = 'shared_consistent'
           consistentCount += 1
-          summary = `Spójna mutacja w obu przebiegach (krok A:#${eA.stepIndex} vs B:#${eB.stepIndex})`
+          summary = `Consistent mutation across both runs (step A:#${eA.stepIndex} vs B:#${eB.stepIndex})`
         } else {
           status = 'diverged_payload'
           summary = `Zmieniony rozmiar payloadu mutacji (${eA.payloadBytes} B → ${eB.payloadBytes} B)`
         }
       } else if (!eA && eB) {
         status = 'added_in_b'
-        summary = `Nowa mutacja wprowadzona wyłącznie w Przebiegu B (krok #${eB.stepIndex}, ${eB.payloadBytes} B)`
+        summary = `New mutation introduced only in Run B (step #${eB.stepIndex}, ${eB.payloadBytes} B)`
       } else {
         status = 'missing_in_b'
-        summary = `Mutacja z Przebiegu A (krok #${eA?.stepIndex}) została pominięta w Przebiegu B`
+        summary = `Mutation from Run A (step #${eA?.stepIndex}) was skipped in Run B`
       }
 
       mutationDiffs.push({
@@ -889,7 +891,13 @@ export class DojoComparisonService {
       netMemoryKeysDelta: mutB.snapshot.memoryKeysMutated.length - mutA.snapshot.memoryKeysMutated.length,
       netGraphEdgesDelta: mutB.snapshot.graphEdgesLinked - mutA.snapshot.graphEdgesLinked,
       mutationConsistencyPct:
-        allEntityKeys.length > 0 ? Math.round(((consistentCount + mutationDiffs.filter((d) => d.status === 'added_in_b').length) / allEntityKeys.length) * 100) : 100,
+        allEntityKeys.length > 0
+          ? Math.round(
+              ((consistentCount + mutationDiffs.filter((d) => d.status === 'added_in_b').length) /
+                allEntityKeys.length) *
+                100,
+            )
+          : 100,
     }
 
     // Performance Regression Analysis
@@ -899,18 +907,18 @@ export class DojoComparisonService {
         id: 'reg_token_burn',
         dimension: 'token_consumption',
         severity: tokenDeltaPct > 25 ? 'regression' : 'warning',
-        title: 'Regresja zużycia tokenów w Przebiegu B',
-        detail: `Przebieg B zużył o +${tokenDelta.toLocaleString('pl-PL')} tokenów więcej (+${tokenDeltaPct}%) niż Przebieg A.`,
-        metricDeltaLabel: `+${tokenDeltaPct}% tokenów`,
+        title: 'Token usage regression in Run B',
+        detail: `Run B used +${tokenDelta.toLocaleString('en-US')} more tokens (+${tokenDeltaPct}%) than Run A.`,
+        metricDeltaLabel: `+${tokenDeltaPct}% tokens`,
       })
     } else if (tokenDeltaPct < -5) {
       regressionFlags.push({
         id: 'opt_token_burn',
         dimension: 'token_consumption',
         severity: 'info',
-        title: 'Redukcja zużycia tokenów w Przebiegu B',
-        detail: `Przebieg B zaoszczędził ${Math.abs(tokenDelta).toLocaleString('pl-PL')} tokenów (${tokenDeltaPct}%) względem Przebiegu A.`,
-        metricDeltaLabel: `${tokenDeltaPct}% tokenów`,
+        title: 'Token usage reduction in Run B',
+        detail: `Run B saved ${Math.abs(tokenDelta).toLocaleString('en-US')} tokens (${tokenDeltaPct}%) against Run A.`,
+        metricDeltaLabel: `${tokenDeltaPct}% tokens`,
       })
     }
 
@@ -919,8 +927,8 @@ export class DojoComparisonService {
         id: 'reg_exec_speed',
         dimension: 'execution_speed',
         severity: latencyDeltaPct > 25 ? 'regression' : 'warning',
-        title: 'Wariancja i spowolnienie szybkości wykonania',
-        detail: `Całkowita latencja wzrosła o +${latencyDeltaMs} ms (+${latencyDeltaPct}%), a p95 kroku wyniosło ${runB.p95StepLatencyMs} ms.`,
+        title: 'Execution speed variance and slowdown',
+        detail: `Total latency grew by +${latencyDeltaMs} ms (+${latencyDeltaPct}%) and the step p95 reached ${runB.p95StepLatencyMs} ms.`,
         metricDeltaLabel: `+${latencyDeltaPct}% czasu`,
       })
     } else if (latencyDeltaPct < -5) {
@@ -929,7 +937,7 @@ export class DojoComparisonService {
         dimension: 'execution_speed',
         severity: 'info',
         title: 'Przyspieszenie czasu wykonania',
-        detail: `Przebieg B skrócił czas wykonania o ${Math.abs(latencyDeltaMs)} ms (${latencyDeltaPct}%).`,
+        detail: `Run B shortened execution time by ${Math.abs(latencyDeltaMs)} ms (${latencyDeltaPct}%).`,
         metricDeltaLabel: `${latencyDeltaPct}% czasu`,
       })
     }
@@ -939,8 +947,8 @@ export class DojoComparisonService {
         id: 'reg_mem_footprint',
         dimension: 'memory_footprint',
         severity: memoryDeltaPct > 20 ? 'regression' : 'warning',
-        title: 'Wzrost szczytowego zużycia pamięci RAM',
-        detail: `Szczytowy ślad pamięci wzrósł o +${memoryDeltaMb} MB (+${memoryDeltaPct}%) w Przebiegu B.`,
+        title: 'Rise in peak RAM usage',
+        detail: `Peak memory footprint grew by +${memoryDeltaMb} MB (+${memoryDeltaPct}%) in Run B.`,
         metricDeltaLabel: `+${memoryDeltaPct}% RAM`,
       })
     } else if (memoryDeltaPct < -5) {
@@ -948,8 +956,8 @@ export class DojoComparisonService {
         id: 'opt_mem_footprint',
         dimension: 'memory_footprint',
         severity: 'info',
-        title: 'Optymalizacja śladu pamięci RAM',
-        detail: `Szczytowe zużycie pamięci spadło o ${Math.abs(memoryDeltaMb)} MB (${memoryDeltaPct}%).`,
+        title: 'RAM footprint optimization',
+        detail: `Peak memory usage fell by ${Math.abs(memoryDeltaMb)} MB (${memoryDeltaPct}%).`,
         metricDeltaLabel: `${memoryDeltaPct}% RAM`,
       })
     }
@@ -960,8 +968,8 @@ export class DojoComparisonService {
         id: 'reg_graph_mutation',
         dimension: 'memory_graph_mutations',
         severity: 'warning',
-        title: 'Rozbieżność mutacji Grafu i Pamięci MCP',
-        detail: `${missingMutations} kluczy pamięci lub węzłów grafu z Przebiegu A nie zostało zapisanych w Przebiegu B.`,
+        title: 'Graph and MCP memory mutation mismatch',
+        detail: `${missingMutations} memory keys or graph nodes from Run A were not written in Run B.`,
         metricDeltaLabel: `-${missingMutations} mutacji`,
       })
     } else {
@@ -969,22 +977,22 @@ export class DojoComparisonService {
         id: 'opt_graph_mutation',
         dimension: 'memory_graph_mutations',
         severity: 'info',
-        title: 'Spójność mutacji Grafu i Pamięci MCP zachowana',
-        detail: `Wszystkie kluczowe mutacje pamięci (${mutB.snapshot.memoryKeysMutated.length}) i grafu (${mutB.snapshot.graphNodesMutated.length}) zostały poprawnie utrwalone.`,
-        metricDeltaLabel: `${memoryGraphMutations.mutationConsistencyPct}% spójności`,
+        title: 'Graph and MCP memory mutations stay consistent',
+        detail: `All key memory mutations (${mutB.snapshot.memoryKeysMutated.length}) and graph mutations (${mutB.snapshot.graphNodesMutated.length}) were persisted correctly.`,
+        metricDeltaLabel: `${memoryGraphMutations.mutationConsistencyPct}% consistency`,
       })
     }
 
-    const hasPerformanceRegression = regressionFlags.some((f) => f.severity === 'regression') || runB.efficiencyScore < runA.efficiencyScore - 5
+    const hasPerformanceRegression =
+      regressionFlags.some((f) => f.severity === 'regression') || runB.efficiencyScore < runA.efficiencyScore - 5
     const regressionScoreDelta = runB.efficiencyScore - runA.efficiencyScore
-    const regressionSeverity: DojoPerformanceRegressionAnalysis['regressionSeverity'] =
-      !hasPerformanceRegression
-        ? 'none'
-        : regressionScoreDelta <= -20
-          ? 'critical'
-          : regressionScoreDelta <= -10
-            ? 'moderate'
-            : 'minor'
+    const regressionSeverity: DojoPerformanceRegressionAnalysis['regressionSeverity'] = !hasPerformanceRegression
+      ? 'none'
+      : regressionScoreDelta <= -20
+        ? 'critical'
+        : regressionScoreDelta <= -10
+          ? 'moderate'
+          : 'minor'
 
     const maxStepsAligned = Math.max(runA.stepTimeline.length, runB.stepTimeline.length)
     const stepByStepAlignment: DojoStepAlignmentRow[] = []
@@ -1024,7 +1032,7 @@ export class DojoComparisonService {
     const metricComparisons: DojoComparisonMetricItem[] = [
       {
         metric: 'tokens',
-        label: 'Zużycie tokenów',
+        label: 'Token usage',
         unit: 'tok',
         valueA: runA.tokensUsed,
         valueB: runB.tokensUsed,
@@ -1034,7 +1042,7 @@ export class DojoComparisonService {
       },
       {
         metric: 'latency',
-        label: 'Całkowita latencja',
+        label: 'Total latency',
         unit: 'ms',
         valueA: runA.totalLatencyMs,
         valueB: runB.totalLatencyMs,
@@ -1044,7 +1052,7 @@ export class DojoComparisonService {
       },
       {
         metric: 'memory',
-        label: 'Szczytowa pamięć RAM',
+        label: 'Peak RAM usage',
         unit: 'MB',
         valueA: runA.peakMemoryMb,
         valueB: runB.peakMemoryMb,
@@ -1054,8 +1062,8 @@ export class DojoComparisonService {
       },
       {
         metric: 'steps',
-        label: 'Liczba kroków wykonania',
-        unit: 'kroków',
+        label: 'Execution step count',
+        unit: 'steps',
         valueA: runA.stepsUsed,
         valueB: runB.stepsUsed,
         delta: stepsDelta,
@@ -1075,33 +1083,23 @@ export class DojoComparisonService {
     ]
 
     const winnerSlot: 'A' | 'B' | 'tie' =
-      runB.efficiencyScore > runA.efficiencyScore
-        ? 'B'
-        : runA.efficiencyScore > runB.efficiencyScore
-          ? 'A'
-          : 'tie'
+      runB.efficiencyScore > runA.efficiencyScore ? 'B' : runA.efficiencyScore > runB.efficiencyScore ? 'A' : 'tie'
     const winnerRunId = winnerSlot === 'B' ? runB.id : runA.id
     const winnerLabel =
       winnerSlot === 'B'
         ? `Przebieg B (${runB.title})`
         : winnerSlot === 'A'
           ? `Przebieg A (${runA.title})`
-          : 'Remis efektywności'
+          : 'Efficacy tie'
 
     const verdictSummary =
       winnerSlot === 'B'
-        ? `Przebieg B uzyskał wyższy indeks efektywności (${runB.efficiencyScore}/100 vs ${runA.efficiencyScore}/100): zmiana tokenów ${tokenDeltaPct > 0 ? `+${tokenDeltaPct}` : tokenDeltaPct}%, zmiana latencji ${latencyDeltaPct > 0 ? `+${latencyDeltaPct}` : latencyDeltaPct}%, zmiana pamięci szczytowej ${memoryDeltaPct > 0 ? `+${memoryDeltaPct}` : memoryDeltaPct}%.`
+        ? `Run B got a higher efficiency score (${runB.efficiencyScore}/100 vs ${runA.efficiencyScore}/100): token change ${tokenDeltaPct > 0 ? `+${tokenDeltaPct}` : tokenDeltaPct}%, latency change ${latencyDeltaPct > 0 ? `+${latencyDeltaPct}` : latencyDeltaPct}%, peak memory change ${memoryDeltaPct > 0 ? `+${memoryDeltaPct}` : memoryDeltaPct}%.`
         : winnerSlot === 'A'
-          ? `Przebieg A uzyskał wyższy indeks efektywności (${runA.efficiencyScore}/100 vs ${runB.efficiencyScore}/100): przebieg B zużył ${tokenDeltaPct > 0 ? `+${tokenDeltaPct}` : tokenDeltaPct}% tokenów, ${latencyDeltaPct > 0 ? `+${latencyDeltaPct}` : latencyDeltaPct}% czasu oraz ${memoryDeltaPct > 0 ? `+${memoryDeltaPct}` : memoryDeltaPct}% pamięci RAM.`
-          : `Oba przebiegi wykazują zbliżoną efektywność operacyjną (${runA.efficiencyScore}/100).`
+          ? `Run A got a higher efficiency score (${runA.efficiencyScore}/100 vs ${runB.efficiencyScore}/100): Run B used ${tokenDeltaPct > 0 ? `+${tokenDeltaPct}` : tokenDeltaPct}% tokens, ${latencyDeltaPct > 0 ? `+${latencyDeltaPct}` : latencyDeltaPct}% time and ${memoryDeltaPct > 0 ? `+${memoryDeltaPct}` : memoryDeltaPct}% RAM.`
+          : `Both runs show similar operating efficiency (${runA.efficiencyScore}/100).`
 
-    const diffHighlightOverlay = this.buildDiffHighlightOverlay(
-      pairA.rawRun,
-      pairB.rawRun,
-      runA,
-      runB,
-      mutationDiffs,
-    )
+    const diffHighlightOverlay = this.buildDiffHighlightOverlay(pairA.rawRun, pairB.rawRun, runA, runB, mutationDiffs)
 
     return {
       generatedAt: new Date().toISOString(),
@@ -1227,10 +1225,12 @@ export class DojoComparisonService {
     const aFailed = rawRunA.status === 'failed' || rawRunA.status === 'cancelled' || rawRunA.status === 'timed_out'
     const bFailed = rawRunB.status === 'failed' || rawRunB.status === 'cancelled' || rawRunB.status === 'timed_out'
     const aErrorStep = (rawRunA.steps ?? []).find(
-      (s) => s.kind === 'error' || (s.outputExcerpt ?? '').includes('ERROR') || (s.outputExcerpt ?? '').includes('ENOENT'),
+      (s) =>
+        s.kind === 'error' || (s.outputExcerpt ?? '').includes('ERROR') || (s.outputExcerpt ?? '').includes('ENOENT'),
     )
     const bErrorStep = (rawRunB.steps ?? []).find(
-      (s) => s.kind === 'error' || (s.outputExcerpt ?? '').includes('ERROR') || (s.outputExcerpt ?? '').includes('ENOENT'),
+      (s) =>
+        s.kind === 'error' || (s.outputExcerpt ?? '').includes('ERROR') || (s.outputExcerpt ?? '').includes('ENOENT'),
     )
 
     // 1. JSON Memory State Snapshot Overlay
@@ -1255,7 +1255,9 @@ export class DojoComparisonService {
       verificationGate: {
         hasUnresolvedError: Boolean(aErrorStep || rawRunA.errorReason),
         errorExcerpt: rawRunA.errorReason ?? aErrorStep?.outputExcerpt ?? null,
-        persistedToKnowledgeVault: mutationDiffs.some((d) => d.mutationKind === 'vault_artifact' && d.operationA !== 'untouched'),
+        persistedToKnowledgeVault: mutationDiffs.some(
+          (d) => d.mutationKind === 'vault_artifact' && d.operationA !== 'untouched',
+        ),
       },
     }
 
@@ -1280,15 +1282,17 @@ export class DojoComparisonService {
       verificationGate: {
         hasUnresolvedError: Boolean(bErrorStep || rawRunB.errorReason),
         errorExcerpt: rawRunB.errorReason ?? bErrorStep?.outputExcerpt ?? null,
-        persistedToKnowledgeVault: mutationDiffs.some((d) => d.mutationKind === 'vault_artifact' && d.operationB !== 'untouched'),
+        persistedToKnowledgeVault: mutationDiffs.some(
+          (d) => d.mutationKind === 'vault_artifact' && d.operationB !== 'untouched',
+        ),
       },
     }
 
     const jsonMemRawA = JSON.stringify(memStateA, null, 2)
     const jsonMemRawB = JSON.stringify(memStateB, null, 2)
     const jsonMemLines = this.computeLineDiffHunks(jsonMemRawA, jsonMemRawB, {
-      removedHint: aFailed ? 'Stan pamięci z przerwanego/błędnego przebiegu A' : 'Stan przed optymalizacją (Przebieg A)',
-      addedHint: !bFailed ? 'Zweryfikowany stan pamięci w udanym przebiegu B' : 'Zmieniony stan pamięci (Przebieg B)',
+      removedHint: aFailed ? 'Memory state from the interrupted or failed Run A' : 'State before optimization (Run A)',
+      addedHint: !bFailed ? 'Verified memory state in the successful Run B' : 'Changed memory state (Run B)',
     })
 
     // 2. Tool Arguments & Execution Payload Overlay
@@ -1331,8 +1335,8 @@ export class DojoComparisonService {
     const toolArgsRawA = JSON.stringify({ toolExecutionTrace: toolCallsA }, null, 2)
     const toolArgsRawB = JSON.stringify({ toolExecutionTrace: toolCallsB }, null, 2)
     const toolArgsLines = this.computeLineDiffHunks(toolArgsRawA, toolArgsRawB, {
-      removedHint: aErrorStep ? 'Wywołanie powodujące błąd / pętlę w Przebiegu A' : 'Nadmiarowe wywołanie z Przebiegu A',
-      addedHint: 'Skorygowane argumenty i zweryfikowana ścieżka w Przebiegu B',
+      removedHint: aErrorStep ? 'Call that caused the error or loop in Run A' : 'Redundant call from Run A',
+      addedHint: 'Corrected arguments and verified path in Run B',
     })
 
     // 3. Code / Sandbox Script & Verification Logic Overlay
@@ -1345,7 +1349,9 @@ export class DojoComparisonService {
         .map(
           (s) =>
             `  const step${s.index} = await ctx.callTool(${JSON.stringify(s.tool)}, ${s.argsSummary || '{}'}); // ${
-              s.kind === 'error' || (s.outputExcerpt ?? '').includes('ENOENT') ? 'THROW: ENOENT / ERROR' : `${s.durationMs ?? 0}ms`
+              s.kind === 'error' || (s.outputExcerpt ?? '').includes('ENOENT')
+                ? 'THROW: ENOENT / ERROR'
+                : `${s.durationMs ?? 0}ms`
             }`,
         ),
       aFailed
@@ -1363,7 +1369,9 @@ export class DojoComparisonService {
         .map(
           (s) =>
             `  const step${s.index} = await ctx.callTool(${JSON.stringify(s.tool)}, ${s.argsSummary || '{}'}); // ${
-              s.kind === 'error' || (s.outputExcerpt ?? '').includes('ENOENT') ? 'THROW: ENOENT / ERROR' : `${s.durationMs ?? 0}ms`
+              s.kind === 'error' || (s.outputExcerpt ?? '').includes('ENOENT')
+                ? 'THROW: ENOENT / ERROR'
+                : `${s.durationMs ?? 0}ms`
             }`,
         ),
       bFailed
@@ -1373,8 +1381,8 @@ export class DojoComparisonService {
     ].join('\n')
 
     const codeLines = this.computeLineDiffHunks(codeRawA, codeRawB, {
-      removedHint: aFailed ? 'Niezabezpieczona ścieżka wykonania (awaria w Przebiegu A)' : 'Wersja bazowa kodu przepływu',
-      addedHint: !bFailed ? 'Naprawiona sekwencja wywołań i walidacja istnienia plików' : 'Zmodyfikowana ścieżka wykonania',
+      removedHint: aFailed ? 'Unprotected execution path (failure in Run A)' : 'Baseline version of the flow code',
+      addedHint: !bFailed ? 'Repaired call sequence and file existence validation' : 'Changed execution path',
     })
 
     // 4. Prompt & Recovery Directive Overlay
@@ -1397,21 +1405,21 @@ export class DojoComparisonService {
     ].join('\n')
 
     const promptLines = this.computeLineDiffHunks(promptRawA, promptRawB, {
-      removedHint: 'Pierwotny prompt bez dyrektywy naprawczej / przycięcia grup',
-      addedHint: 'Zaktualizowany prompt z dyrektywą naprawczą i zawężonym budżetem',
+      removedHint: 'Original prompt without the repair directive or group trimming',
+      addedHint: 'Updated prompt with the repair directive and a narrowed budget',
     })
 
     const diffArtifacts: DojoDiffHighlightArtifact[] = [
       {
         id: 'diff_art_json_memory',
         category: 'json_memory',
-        title: 'Pamięć JSON i Stan Weryfikacji (MemoryStore & Knowledge Vault)',
+        title: 'JSON memory and verification state (MemoryStore and knowledge vault)',
         targetKey: mutationDiffs[0]?.entityKey ?? 'audit/security-posture',
         impactOnOutcome: aFailed !== bFailed ? 'critical_root_cause' : 'efficiency_gain',
         whyItMatters:
           aFailed && !bFailed
-            ? `Przebieg A nie zapisał końcowych kluczy pamięci z powodu błędu (${rawRunA.errorReason ?? 'pętla narzędzia'}), podczas gdy Przebieg B pomyślnie utrwalił zweryfikowany stan JSON w MemoryStore.`
-            : `Porównanie struktury JSON pokazuje redukcję narzutu schematu z ${rawRunA.allowedToolGroups.length} do ${rawRunB.allowedToolGroups.length} grup narzędzi przy zachowaniu 100% wymaganych kluczy pamięci.`,
+            ? `Run A did not write the final memory keys because of an error (${rawRunA.errorReason ?? 'tool loop'}), while Run B persisted the verified JSON state in MemoryStore.`
+            : `The JSON structure comparison shows schema overhead reduced from ${rawRunA.allowedToolGroups.length} to ${rawRunB.allowedToolGroups.length} tool groups while keeping 100% of the required memory keys.`,
         rawA: jsonMemRawA,
         rawB: jsonMemRawB,
         lines: jsonMemLines,
@@ -1419,13 +1427,13 @@ export class DojoComparisonService {
       {
         id: 'diff_art_tool_arguments',
         category: 'tool_arguments',
-        title: 'Argumenty Narzędzi MCP i Rozwiązywanie Ścieżek (Tool Payload Diff)',
+        title: 'MCP tool arguments and path resolution (tool payload diff)',
         targetKey: aErrorStep?.tool ?? toolCallsA[1]?.tool ?? 'workspace_read_file',
         impactOnOutcome: aFailed !== bFailed ? 'critical_root_cause' : 'recovery_fix',
         whyItMatters:
           aFailed && !bFailed
-            ? `Główna przyczyna awarii A vs sukcesu B: Przebieg A wielokrotnie wywoływał ${aErrorStep?.tool ?? 'narzędzie'} z nieistniejącym zasobem (${aErrorStep?.argsSummary ?? '{}'}), natomiast Przebieg B najpierw zweryfikował strukturę katalogu przez env_overview i odczytał poprawne ścieżki.`
-            : `Przebieg B wyeliminował nadmiarowe wywołania głębokiego skanu (workspace_walk maxDepth:5), zastępując je celowanym odczytem.`,
+            ? `Main reason for the A failure versus the B success: Run A repeatedly called ${aErrorStep?.tool ?? 'a tool'} with a nonexistent resource (${aErrorStep?.argsSummary ?? '{}'}), while Run B first verified the directory structure with env_overview and read the correct paths.`
+            : `Run B removed the redundant deep scan calls (workspace_walk maxDepth:5) and replaced them with targeted reads.`,
         rawA: toolArgsRawA,
         rawB: toolArgsRawB,
         lines: toolArgsLines,
@@ -1433,13 +1441,13 @@ export class DojoComparisonService {
       {
         id: 'diff_art_code_payload',
         category: 'code_payload',
-        title: 'Kod Przepływu Wykonawczego i Asercje (Code Execution Overlay)',
+        title: 'Executable flow code and assertions (code execution overlay)',
         targetKey: `workflow:${rawRunB.skillSlug ?? 'agent-run'}`,
         impactOnOutcome: aFailed !== bFailed ? 'recovery_fix' : 'efficiency_gain',
         whyItMatters:
           aFailed !== bFailed
-            ? `Nakładka kodu uwidacznia miejsce przerwania wykonania (throw Error w A) względem pełnego przejścia do instrukcji return status: "succeeded" w B.`
-            : `Nakładka kodu pokazuje skrócenie ścieżki krytycznej z ${rawRunA.stepsUsed} do ${rawRunB.stepsUsed} wywołań asynchronicznych.`,
+            ? `The code overlay shows where execution broke (throw Error in A) against the full path to the return status: "succeeded" instruction in B.`
+            : `The code overlay shows the critical path shortened from ${rawRunA.stepsUsed} to ${rawRunB.stepsUsed} async calls.`,
         rawA: codeRawA,
         rawB: codeRawB,
         lines: codeLines,
@@ -1447,12 +1455,12 @@ export class DojoComparisonService {
       {
         id: 'diff_art_prompt_directive',
         category: 'prompt_directive',
-        title: 'Prompt i Dyrektywy Strażnika Zdrowia (Prompt & Guard Directives)',
+        title: 'Prompt and health guard directives',
         targetKey: 'prompt:system+task',
         impactOnOutcome: rawRunB.prompt.includes('HEALTH GUARDIAN') ? 'recovery_fix' : 'efficiency_gain',
         whyItMatters: rawRunB.prompt.includes('HEALTH GUARDIAN')
-          ? `Wstrzyknięta dyrektywa [DYREKTYWA HEALTH GUARDIAN — RESET-AND-RETRY] jawnie zakazała ponawiania błędnych argumentów z Przebiegu A i wymusiła krok weryfikacyjny.`
-          : `Zoptymalizowany prompt w Przebiegu B precyzuje docelowe grupy narzędzi i sufit kroków, zapobiegając dryfowi kontekstu.`,
+          ? `The injected [HEALTH GUARDIAN DIRECTIVE - RESET-AND-RETRY] directive explicitly forbade retrying the bad Run A arguments and forced a verification step.`
+          : `The optimized Run B prompt states the target tool groups and the step ceiling, preventing context drift.`,
         rawA: promptRawA,
         rawB: promptRawB,
         lines: promptLines,
@@ -1481,10 +1489,10 @@ export class DojoComparisonService {
 
     const failureVsSuccessVerdict =
       aFailed && !bFailed
-        ? `DLACZEGO A ZAWIÓDŁ, A B POWIÓDŁ SIĘ: Przebieg A (${rawRunA.id}) utknął na błędzie narzędzia "${aErrorStep?.tool ?? 'workspace_read_file'}" z parametrami ${aErrorStep?.argsSummary ?? '{}'} (${rawRunA.errorReason ?? 'brak walidacji ścieżki'}) i nie zapisał stanu końcowego w JSON Memory. Przebieg B (${rawRunB.id}) zastosował dyrektywę naprawczą, najpierw sprawdził środowisko przez env_overview, odczytał istniejące pliki i utrwalił kompletny klucz pamięci JSON.`
+        ? `WHY A FAILED AND B SUCCEEDED: Run A (${rawRunA.id}) got stuck on the tool error "${aErrorStep?.tool ?? 'workspace_read_file'}" with parameters ${aErrorStep?.argsSummary ?? '{}'} (${rawRunA.errorReason ?? 'no path validation'}) and did not write the final state to JSON memory. Run B (${rawRunB.id}) applied the repair directive, first checked the environment with env_overview, read the existing files and persisted the complete JSON memory key.`
         : !aFailed && bFailed
-          ? `DLACZEGO A POWIÓDŁ SIĘ, A B ZAWIÓDŁ: Przebieg A zakończył wszystkie kroki i utrwalił stan JSON Memory, natomiast Przebieg B został przerwany w kroku "${bErrorStep?.tool ?? 'tool_call'}" (${rawRunB.errorReason ?? 'błąd wykonania'}).`
-          : `DLACZEGO B PRZEWYŻSZYŁ A (OBA SUKCES): Przebieg B (${rawRunB.id}) zredukował narzut schematu JSON z ${rawRunA.allowedToolGroups.length} do ${rawRunB.allowedToolGroups.length} grup narzędzi oraz pominął kosztowny głęboki skan katalogu, zachowując identyczny zweryfikowany stan końcowy w JSON Memory przy oszczędności ${Math.abs(runB.tokensUsed - runA.tokensUsed).toLocaleString('pl-PL')} tokenów.`
+          ? `WHY A SUCCEEDED AND B FAILED: Run A finished all steps and persisted the JSON memory state, while Run B was interrupted at step "${bErrorStep?.tool ?? 'tool_call'}" (${rawRunB.errorReason ?? 'execution error'}).`
+          : `WHY B OUTPERFORMED A (BOTH SUCCEEDED): Run B (${rawRunB.id}) reduced the JSON schema overhead from ${rawRunA.allowedToolGroups.length} to ${rawRunB.allowedToolGroups.length} tool groups and skipped the costly deep directory scan while keeping an identical verified final state in JSON memory and saving ${Math.abs(runB.tokensUsed - runA.tokensUsed).toLocaleString('en-US')} tokens.`
 
     return {
       failureVsSuccessVerdict,
@@ -1502,10 +1510,7 @@ export class DojoComparisonService {
 // AGENT HEALTH GUARDIAN SERVICE (Stuck Process Detector, Logs Viewer & Recovery Efficacy)
 // ============================================================================
 
-export type StuckPatternKind =
-  | 'repeating_tool_error'
-  | 'consecutive_error_loop'
-  | 'parameter_validation_loop'
+export type StuckPatternKind = 'repeating_tool_error' | 'consecutive_error_loop' | 'parameter_validation_loop'
 
 export type StuckIncidentStatus = 'detected' | 'resetting' | 'retried' | 'resolved' | 'dismissed'
 
@@ -1556,11 +1561,7 @@ export interface StuckAgentIncident {
 }
 
 export type GuardianRecoveryEventType =
-  | 'stuck_detected'
-  | 'auto_reset_executed'
-  | 'prompt_mutated'
-  | 'retry_launched'
-  | 'recovery_verified'
+  'stuck_detected' | 'auto_reset_executed' | 'prompt_mutated' | 'retry_launched' | 'recovery_verified'
 
 export interface GuardianRecoveryLogEvent {
   id: string
@@ -1709,8 +1710,8 @@ const BASELINE_RECOVERY_LOGS: GuardianRecoveryLogEvent[] = [
     tokensSavedByEarlyReset: 6400,
     recoverySucceeded: true,
     logMessage:
-      '[Stage 1/4 — Detekcja] Wykryto 3-krotną pętlę błędu ENOENT w narzędziu workspace_read_file podczas audytu konfiguracji.',
-    promptDiffExcerpt: 'Dodano regułę: zweryfikuj drzewo plików przez env_overview przed odczytem ścieżki.',
+      '[Stage 1/4 - detection] Detected a 3x ENOENT error loop in the workspace_read_file tool during the configuration audit.',
+    promptDiffExcerpt: 'Added a rule: verify the file tree with env_overview before reading a path.',
     ts: '2026-12-06T20:14:10.000Z',
   },
   {
@@ -1730,7 +1731,7 @@ const BASELINE_RECOVERY_LOGS: GuardianRecoveryLogEvent[] = [
     tokensSavedByEarlyReset: 6400,
     recoverySucceeded: true,
     logMessage:
-      '[Stage 2/4 — Auto-Reset] Przerwano zapętlony proces run_hist_stuck_sec_01, chroniąc 6 400 tokenów budżetu przed wyczerpaniem.',
+      '[Stage 2/4 - auto-reset] Interrupted the looping process run_hist_stuck_sec_01, saving 6400 tokens of budget.',
     promptDiffExcerpt: 'Status procesu: running → cancelled (Auto-Reset Guardian).',
     ts: '2026-12-06T20:14:10.450Z',
   },
@@ -1751,8 +1752,9 @@ const BASELINE_RECOVERY_LOGS: GuardianRecoveryLogEvent[] = [
     tokensSavedByEarlyReset: 6400,
     recoverySucceeded: true,
     logMessage:
-      '[Stage 3/4 — Mutacja Promptu] Wstrzyknięto dyrektywę [DYREKTYWA HEALTH GUARDIAN — RESET-AND-RETRY], zwiększono maxSteps 6 → 8 oraz dodano grupę diagnostyczną environment.',
-    promptDiffExcerpt: '+ [DYREKTYWA HEALTH GUARDIAN] Nie ponawiaj odczytu config/legacy-auth.json; użyj workspace_walk.',
+      '[Stage 3/4 - prompt mutation] Injected the [HEALTH GUARDIAN DIRECTIVE - RESET-AND-RETRY] directive, raised maxSteps 6 -> 8 and added the environment diagnostic group.',
+    promptDiffExcerpt:
+      '+ [HEALTH GUARDIAN DIRECTIVE] Do not retry reading config/legacy-auth.json; use workspace_walk.',
     ts: '2026-12-06T20:14:10.780Z',
   },
   {
@@ -1772,7 +1774,7 @@ const BASELINE_RECOVERY_LOGS: GuardianRecoveryLogEvent[] = [
     tokensSavedByEarlyReset: 6400,
     recoverySucceeded: true,
     logMessage:
-      '[Stage 4/4 — Odzyskanie Potwierdzone] Proces naprawczy run_hist_retry_sec_01 ominął brakujący plik i zakończył audyt z sukcesem (skuteczność odzyskania: 94%).',
+      '[Stage 4/4 - recovery confirmed] The repair process run_hist_retry_sec_01 skipped the missing file and finished the audit successfully (recovery rate: 94%).',
     promptDiffExcerpt: 'Wynik: succeeded w 4 krokach (MTTR: 1 180 ms).',
     ts: '2026-12-06T20:14:11.180Z',
   },
@@ -1837,7 +1839,10 @@ export class AgentHealthGuardianStore {
     if (!raw) {
       const payload: HealthGuardianFile = {
         version: 1,
-        config: { ...DEFAULT_GUARDIAN_CONFIG, updatedAt: new Date().toISOString() },
+        config: {
+          ...DEFAULT_GUARDIAN_CONFIG,
+          updatedAt: new Date().toISOString(),
+        },
         incidents: [],
         recoveryLogs: BASELINE_RECOVERY_LOGS.map(cloneLogEvent),
       }
@@ -1909,22 +1914,34 @@ export class AgentHealthGuardianStore {
         ...(typeof patch.enabled === 'boolean' ? { enabled: patch.enabled } : {}),
         ...(typeof patch.autoResetAndRetry === 'boolean' ? { autoResetAndRetry: patch.autoResetAndRetry } : {}),
         ...(typeof patch.repeatErrorThreshold === 'number'
-          ? { repeatErrorThreshold: Math.max(2, Math.min(8, Math.round(patch.repeatErrorThreshold))) }
+          ? {
+              repeatErrorThreshold: Math.max(2, Math.min(8, Math.round(patch.repeatErrorThreshold))),
+            }
           : {}),
         ...(typeof patch.loopSignatureWindow === 'number'
-          ? { loopSignatureWindow: Math.max(3, Math.min(20, Math.round(patch.loopSignatureWindow))) }
+          ? {
+              loopSignatureWindow: Math.max(3, Math.min(20, Math.round(patch.loopSignatureWindow))),
+            }
           : {}),
         ...(typeof patch.maxRetryAttemptsPerRun === 'number'
-          ? { maxRetryAttemptsPerRun: Math.max(1, Math.min(5, Math.round(patch.maxRetryAttemptsPerRun))) }
+          ? {
+              maxRetryAttemptsPerRun: Math.max(1, Math.min(5, Math.round(patch.maxRetryAttemptsPerRun))),
+            }
           : {}),
         ...(typeof patch.retryTokenBudgetMultiplier === 'number'
-          ? { retryTokenBudgetMultiplier: round2(Math.max(1.0, Math.min(2.5, patch.retryTokenBudgetMultiplier))) }
+          ? {
+              retryTokenBudgetMultiplier: round2(Math.max(1.0, Math.min(2.5, patch.retryTokenBudgetMultiplier))),
+            }
           : {}),
         ...(typeof patch.retryStepLimitBonus === 'number'
-          ? { retryStepLimitBonus: Math.max(0, Math.min(10, Math.round(patch.retryStepLimitBonus))) }
+          ? {
+              retryStepLimitBonus: Math.max(0, Math.min(10, Math.round(patch.retryStepLimitBonus))),
+            }
           : {}),
         ...(typeof patch.injectErrorAvoidanceDirective === 'boolean'
-          ? { injectErrorAvoidanceDirective: patch.injectErrorAvoidanceDirective }
+          ? {
+              injectErrorAvoidanceDirective: patch.injectErrorAvoidanceDirective,
+            }
           : {}),
         updatedAt: new Date().toISOString(),
       }
@@ -1943,10 +1960,7 @@ export class AgentHealthGuardianStore {
       const model = 'gemini-2.5-flash'
       const configLabel = `${skill} · ${model}`
       const isRetried = inc.status === 'retried' || inc.status === 'resolved'
-      const tokensSaved = Math.max(
-        2400,
-        Math.round(inc.updatedPromptParameters.originalMaxTokenBudget * 0.35),
-      )
+      const tokensSaved = Math.max(2400, Math.round(inc.updatedPromptParameters.originalMaxTokenBudget * 0.35))
       const mttrMs = isRetried ? 920 + inc.repeatingErrorCount * 110 : 0
       const efficacyPct = isRetried
         ? Math.min(98, Math.max(78, 96 - (inc.retryAttempt - 1) * 8 - Math.max(0, inc.repeatingErrorCount - 2) * 3))
@@ -1955,11 +1969,11 @@ export class AgentHealthGuardianStore {
       const stages: GuardianRecoveryCycleStage[] = [
         {
           stage: 1,
-          label: 'Detekcja Pętli Błędów w Logach',
+          label: 'Error-loop detection in logs',
           status: 'completed',
           timestamp: inc.detectedAt,
-          detail: `Wykryto ${inc.repeatingErrorCount}x powtarzający się błąd (${inc.patternKind}): ${inc.errorSignature}`,
-          metricBadge: `${inc.repeatingErrorCount}x błąd`,
+          detail: `Detected ${inc.repeatingErrorCount}x the same error (${inc.patternKind}): ${inc.errorSignature}`,
+          metricBadge: `${inc.repeatingErrorCount}x error`,
         },
         {
           stage: 2,
@@ -1967,16 +1981,16 @@ export class AgentHealthGuardianStore {
           status: isRetried ? 'completed' : 'active',
           timestamp: inc.retryTriggeredAt ?? inc.detectedAt,
           detail: isRetried
-            ? `Zatrzymano zawieszony przebieg ${inc.runId} i zwolniono blokadę wykonawczą.`
+            ? `Stopped the stuck run ${inc.runId} and released the execution lock.`
             : `Oczekuje na wykonanie Auto-Reset dla przebiegu ${inc.runId}.`,
           metricBadge: `Ochrona ~${tokensSaved.toLocaleString('pl-PL')} tok`,
         },
         {
           stage: 3,
-          label: 'Mutacja Parametrów Promptu i Budżetu',
+          label: 'Prompt parameter and budget mutation',
           status: isRetried ? 'completed' : 'pending',
           timestamp: inc.retryTriggeredAt,
-          detail: `Kroki: ${inc.updatedPromptParameters.originalMaxSteps} → ${inc.updatedPromptParameters.updatedMaxSteps} · Budżet: ${inc.updatedPromptParameters.originalMaxTokenBudget.toLocaleString('pl-PL')} → ${inc.updatedPromptParameters.updatedMaxTokenBudget.toLocaleString('pl-PL')} tok`,
+          detail: `Steps: ${inc.updatedPromptParameters.originalMaxSteps} -> ${inc.updatedPromptParameters.updatedMaxSteps} · Budget: ${inc.updatedPromptParameters.originalMaxTokenBudget.toLocaleString('en-US')} -> ${inc.updatedPromptParameters.updatedMaxTokenBudget.toLocaleString('en-US')} tok`,
           metricBadge: `${inc.updatedPromptParameters.parameterAdjustments.length} korekty`,
         },
         {
@@ -1987,7 +2001,7 @@ export class AgentHealthGuardianStore {
           detail: isRetried
             ? `Uruchomiono przebieg naprawczy ${inc.retryRunId} ze zaktualizowanym promptem.`
             : 'Oczekuje na wyzwolenie nowego przebiegu naprawczego.',
-          metricBadge: isRetried ? `Skuteczność ${efficacyPct}%` : 'W kolejce',
+          metricBadge: isRetried ? `Efficacy ${efficacyPct}%` : 'W kolejce',
         },
       ]
 
@@ -2015,7 +2029,7 @@ export class AgentHealthGuardianStore {
         incidentId: 'guardian_inc_hist_sec_audit_01',
         stuckRunId: 'run_hist_stuck_sec_01',
         retryRunId: 'run_hist_retry_sec_01',
-        runTitle: 'Audyt Polityk Bezpieczeństwa i Konfiguracji Dostępu (Auto-Recovered)',
+        runTitle: 'Security policy and access configuration audit (auto-recovered)',
         agentConfigLabel: 'workspace-audit-protocol · gemini-2.5-flash',
         skillSlug: 'workspace-audit-protocol',
         model: 'gemini-2.5-flash',
@@ -2028,26 +2042,26 @@ export class AgentHealthGuardianStore {
         stages: [
           {
             stage: 1,
-            label: 'Detekcja Pętli Błędów w Logach',
+            label: 'Error-loop detection in logs',
             status: 'completed',
             timestamp: '2026-12-06T20:14:10.000Z',
-            detail: 'Wykryto 3x błąd ENOENT dla narzędzia workspace_read_file.',
-            metricBadge: '3x błąd',
+            detail: 'Detected 3x ENOENT error for the workspace_read_file tool.',
+            metricBadge: '3x error',
           },
           {
             stage: 2,
             label: 'Auto-Reset Zawieszonego Procesu',
             status: 'completed',
             timestamp: '2026-12-06T20:14:10.450Z',
-            detail: 'Zresetowano proces run_hist_stuck_sec_01 przed wyczerpaniem budżetu.',
+            detail: 'Reset process run_hist_stuck_sec_01 before the budget ran out.',
             metricBadge: 'Ochrona 6 400 tok',
           },
           {
             stage: 3,
-            label: 'Mutacja Parametrów Promptu i Budżetu',
+            label: 'Prompt parameter and budget mutation',
             status: 'completed',
             timestamp: '2026-12-06T20:14:10.780Z',
-            detail: 'Wstrzyknięto dyrektywę ominięcia brakującej ścieżki i zwiększono maxSteps 6 → 8.',
+            detail: 'Injected a missing-path bypass directive and raised maxSteps 6 -> 8.',
             metricBadge: '3 korekty',
           },
           {
@@ -2055,8 +2069,8 @@ export class AgentHealthGuardianStore {
             label: 'Ponowienie i Weryfikacja Odzyskania',
             status: 'completed',
             timestamp: '2026-12-06T20:14:11.180Z',
-            detail: 'Przebieg naprawczy run_hist_retry_sec_01 zakończony sukcesem.',
-            metricBadge: 'Skuteczność 94%',
+            detail: 'Repair run run_hist_retry_sec_01 finished successfully.',
+            metricBadge: 'Efficacy 94%',
           },
         ],
       })
@@ -2088,7 +2102,9 @@ export class AgentHealthGuardianStore {
         const totalStuckIncidents = group.cycles.length
         const recoveredCycles = group.cycles.filter((c) => c.cycleStatus === 'recovered')
         const successfulRecoveries = recoveredCycles.length
-        const autoResetCount = group.cycles.filter((c) => c.triggerMode === 'auto_reset_and_retry' || c.cycleStatus === 'recovered').length
+        const autoResetCount = group.cycles.filter(
+          (c) => c.triggerMode === 'auto_reset_and_retry' || c.cycleStatus === 'recovered',
+        ).length
         const avgEfficacy =
           group.cycles.reduce((acc, c) => acc + c.recoveryEfficacyPct, 0) / Math.max(1, totalStuckIncidents)
         const recoveryEfficacyScore = Math.round(avgEfficacy)
@@ -2122,8 +2138,8 @@ export class AgentHealthGuardianStore {
           dominantErrorPattern: group.cycles[0]?.errorSignature ?? 'workspace_read_file :: ENOENT',
           recommendedConfigTuning:
             recoveryEfficacyScore >= 85
-              ? 'Konfiguracja wykazuje wysoką odporność samonaprawy. Utrzymaj próg detekcji 2x błąd i bonus +2 kroków.'
-              : 'Włącz autoResetAndRetry=true i dodaj grupę diagnostyczną "environment" do domyślnego profilu skilla.',
+              ? 'The configuration shows strong self-repair resilience. Keep the 2x error detection threshold and the +2 step bonus.'
+              : 'Enable autoResetAndRetry=true and add the "environment" diagnostic group to the default skill profile.',
         }
       },
     )
@@ -2132,8 +2148,7 @@ export class AgentHealthGuardianStore {
     const overallRecoveryEfficacyScore =
       configEfficacyScores.length > 0
         ? Math.round(
-            configEfficacyScores.reduce((acc, c) => acc + c.recoveryEfficacyScore, 0) /
-              configEfficacyScores.length,
+            configEfficacyScores.reduce((acc, c) => acc + c.recoveryEfficacyScore, 0) / configEfficacyScores.length,
           )
         : 92
     const totalAutoResetEvents = logs.filter((l) => l.eventType === 'auto_reset_executed').length
@@ -2141,9 +2156,7 @@ export class AgentHealthGuardianStore {
       (l) => l.eventType === 'retry_launched' || l.eventType === 'recovery_verified',
     ).length
     const successfulRecoveryRatePct =
-      recoveryCycles.length > 0
-        ? Math.round((recoveredAll.length / recoveryCycles.length) * 100)
-        : 100
+      recoveryCycles.length > 0 ? Math.round((recoveredAll.length / recoveryCycles.length) * 100) : 100
     const avgTimeToRecoverMs =
       recoveredAll.length > 0
         ? Math.round(recoveredAll.reduce((acc, c) => acc + c.mttrMs, 0) / recoveredAll.length)
@@ -2206,11 +2219,11 @@ export class AgentHealthGuardianStore {
     const updatedToolGroups = Array.from(updatedGroupsSet)
 
     const toolGuidance = affectedTool
-      ? `Narzędzie "${affectedTool}" wygenerowało ${repeatingErrorCount} powtarzających się błędów (${errorSignature}). Przed kolejnym wywołaniem "${affectedTool}" najpierw zweryfikuj istnienie ścieżki lub poprawność schematu argumentów przez narzędzia diagnostyczne (np. env_overview / workspace_walk). Nie ponawiaj identycznych argumentów.`
-      : `Wykryto ${repeatingErrorCount} powtarzających się błędów wykonania (${errorSignature}). Zmień strategię weryfikacji stanu środowiska i nie powtarzaj tego samego kroku, który zakończył się niepowodzeniem.`
+      ? `Tool "${affectedTool}" produced ${repeatingErrorCount} repeated errors (${errorSignature}). Before the next "${affectedTool}" call verify that the path exists or that the argument schema is correct with the diagnostic tools (for example env_overview / workspace_walk). Do not repeat identical arguments.`
+      : `Detected ${repeatingErrorCount} repeated execution errors (${errorSignature}). Change the environment state verification strategy and do not repeat the step that failed.`
 
     const directiveBlock = config.injectErrorAvoidanceDirective
-      ? `\n\n[DYREKTYWA HEALTH GUARDIAN — RESET-AND-RETRY (${patternKind.toUpperCase()})]\n- Przyczyna resetu poprzedniego przebiegu (${run.id}): ${errorSignature}\n- Instrukcja naprawcza: ${toolGuidance}\n- Wymaganie: Zakończ zadanie zwięzłym podsumowaniem po zweryfikowaniu alternatywnej ścieżki.`
+      ? `\n\n[HEALTH GUARDIAN DIRECTIVE - RESET-AND-RETRY (${patternKind.toUpperCase()})]\n- Reason for resetting the previous run (${run.id}): ${errorSignature}\n- Repair instruction: ${toolGuidance}\n- Requirement: finish the task with a concise summary after verifying the alternative path.`
       : ''
 
     const updatedPrompt = originalPrompt.includes('[DYREKTYWA HEALTH GUARDIAN')
@@ -2220,20 +2233,20 @@ export class AgentHealthGuardianStore {
     const parameterAdjustments: string[] = []
     if (config.injectErrorAvoidanceDirective) {
       parameterAdjustments.push(
-        `Wstrzyknięto dyrektywę naprawczą przeciw pętli błędów (${affectedTool ?? 'sekwencja kroków'}: ${repeatingErrorCount}x błąd)`,
+        `Injected a repair directive against the error loop (${affectedTool ?? 'step sequence'}: ${repeatingErrorCount}x error)`,
       )
     }
     if (updatedMaxSteps !== originalMaxSteps) {
-      parameterAdjustments.push(`Zwiększono limit kroków wykonania: ${originalMaxSteps} → ${updatedMaxSteps}`)
+      parameterAdjustments.push(`Raised the execution step limit: ${originalMaxSteps} -> ${updatedMaxSteps}`)
     }
     if (updatedMaxTokenBudget !== originalMaxTokenBudget) {
       parameterAdjustments.push(
-        `Skorygowano budżet tokenów: ${originalMaxTokenBudget.toLocaleString('pl-PL')} → ${updatedMaxTokenBudget.toLocaleString('pl-PL')} tok (×${config.retryTokenBudgetMultiplier})`,
+        `Adjusted the token budget: ${originalMaxTokenBudget.toLocaleString('en-US')} -> ${updatedMaxTokenBudget.toLocaleString('en-US')} tok (x${config.retryTokenBudgetMultiplier})`,
       )
     }
     if (updatedToolGroups.length > originalToolGroups.length) {
       parameterAdjustments.push(
-        `Rozszerzono grupy narzędzi o diagnostykę środowiska: [${updatedToolGroups.join(', ')}]`,
+        `Extended the tool groups with environment diagnostics: [${updatedToolGroups.join(', ')}]`,
       )
     }
 
@@ -2425,7 +2438,7 @@ export class AgentHealthGuardianStore {
             durationToRecoverMs: 0,
             tokensSavedByEarlyReset: Math.round((run.maxTokenBudget || 18000) * 0.35),
             recoverySucceeded: false,
-            logMessage: `[Stage 1/4 — Detekcja] Wykryto zawieszony proces ${run.id} (${detection.repeatingErrorCount}x powtórzony błąd: ${detection.errorSignature}).`,
+            logMessage: `[Stage 1/4 - detection] Found stuck process ${run.id} (${detection.repeatingErrorCount}x the same error: ${detection.errorSignature}).`,
             promptDiffExcerpt: updatedParams.parameterAdjustments.join(' | '),
             ts: nowIso,
           })
@@ -2436,9 +2449,7 @@ export class AgentHealthGuardianStore {
     })
 
     const autoRetriedResults: HealthGuardianResetRetryResult[] = []
-    const shouldAutoTrigger = Boolean(
-      options?.autoTriggerResetAndRetry ?? currentConfig.autoResetAndRetry,
-    )
+    const shouldAutoTrigger = Boolean(options?.autoTriggerResetAndRetry ?? currentConfig.autoResetAndRetry)
 
     if (currentConfig.enabled && shouldAutoTrigger) {
       const stateAfterScan = await this.loadState()
@@ -2497,12 +2508,12 @@ export class AgentHealthGuardianStore {
     if (!targetIncident && input.runId) {
       const run = await runsStore.get(input.runId)
       if (!run) {
-        throw new Error(`Nie znaleziono procesu agenta o ID: ${input.runId}`)
+        throw new Error(`No agent process with id ${input.runId} found`)
       }
       const detection = this.inspectRunForRepeatingErrors(run, state.config) ?? {
         isStuck: true,
         patternKind: 'repeating_tool_error' as const,
-        errorSignature: `${run.steps[run.steps.length - 1]?.tool ?? 'agent_step'} :: Powtarzający się błąd wykonania`,
+        errorSignature: `${run.steps[run.steps.length - 1]?.tool ?? 'agent_step'} :: repeating execution error`,
         repeatingErrorCount: Math.max(2, run.steps.filter(isErrorStepEntry).length),
         affectedTool: run.steps[run.steps.length - 1]?.tool ?? null,
         errorExcerpts: run.steps
@@ -2543,7 +2554,7 @@ export class AgentHealthGuardianStore {
     }
 
     if (!targetIncident) {
-      throw new Error('Nie znaleziono incydentu Health Guardian do procedury Reset-and-Retry.')
+      throw new Error('No Health Guardian incident for the reset-and-retry procedure found.')
     }
 
     if (targetIncident.retryAttempt >= targetIncident.maxRetryAttempts && targetIncident.retryRunId) {
@@ -2566,8 +2577,8 @@ export class AgentHealthGuardianStore {
     if (stuckRun && !['succeeded', 'failed', 'cancelled', 'timed_out'].includes(stuckRun.status)) {
       await runsStore.appendStep(stuckRun.id, {
         kind: 'system',
-        title: `[Agent Health Guardian] Wykryto pętlę błędów (${targetIncident.errorSignature}). Resetowanie procesu i uruchamianie procedury Reset-and-Retry.`,
-        outputExcerpt: `Powtórzenia błędu: ${targetIncident.repeatingErrorCount}x. Narzędzie: ${targetIncident.affectedTool ?? 'ogólne'}.`,
+        title: `[Agent Health Guardian] Error loop detected (${targetIncident.errorSignature}). Resetting the process and starting the reset-and-retry procedure.`,
+        outputExcerpt: `Error repetitions: ${targetIncident.repeatingErrorCount}x. Tool: ${targetIncident.affectedTool ?? 'general'}.`,
       })
       if (input.cancelRunHook) {
         try {
@@ -2577,12 +2588,15 @@ export class AgentHealthGuardianStore {
         }
       }
       const refreshedAfterHook = await runsStore.get(stuckRun.id)
-      if (refreshedAfterHook && !['succeeded', 'failed', 'cancelled', 'timed_out'].includes(refreshedAfterHook.status)) {
+      if (
+        refreshedAfterHook &&
+        !['succeeded', 'failed', 'cancelled', 'timed_out'].includes(refreshedAfterHook.status)
+      ) {
         if (refreshedAfterHook.status !== 'cancelling') {
           await runsStore.transition(stuckRun.id, 'cancelling')
         }
         resetRun = await runsStore.transition(stuckRun.id, 'cancelled', {
-          errorReason: `[Health Guardian Reset] Proces zatrzymany automatycznie po wykryciu ${targetIncident.repeatingErrorCount}x powtarzającego się błędu (${targetIncident.errorSignature}).`,
+          errorReason: `[Health Guardian reset] Process stopped automatically after detecting ${targetIncident.repeatingErrorCount}x the same error (${targetIncident.errorSignature}).`,
         })
       } else {
         resetRun = refreshedAfterHook
@@ -2590,8 +2604,8 @@ export class AgentHealthGuardianStore {
     } else if (stuckRun) {
       await runsStore.appendStep(stuckRun.id, {
         kind: 'system',
-        title: `[Agent Health Guardian] Zarejestrowano procedurę Reset-and-Retry dla przebiegu ${stuckRun.id}.`,
-        outputExcerpt: `Zaktualizowano parametry promptu oraz limity wykonania dla nowego przebiegu naprawczego.`,
+        title: `[Agent Health Guardian] Registered the reset-and-retry procedure for run ${stuckRun.id}.`,
+        outputExcerpt: `Updated the prompt parameters and execution limits for the new repair run.`,
       })
       resetRun = await runsStore.get(stuckRun.id)
     }
@@ -2637,116 +2651,112 @@ export class AgentHealthGuardianStore {
       })
       await runsStore.appendStep(created.run.id, {
         kind: 'system',
-        title: `[Agent Health Guardian] Uruchomiono proces naprawczy Reset-and-Retry (próba #${nextAttempt}) po zresetowaniu ${targetIncident.runId}`,
-        outputExcerpt: `Zastosowane korekty parametrów: ${baseParams.parameterAdjustments.join(' | ')}`,
+        title: `[Agent Health Guardian] Started the reset-and-retry repair process (attempt #${nextAttempt}) after resetting ${targetIncident.runId}`,
+        outputExcerpt: `Applied parameter corrections: ${baseParams.parameterAdjustments.join(' | ')}`,
         durationMs: 120,
         tokens: 340,
       })
       retryRun = (await runsStore.get(created.run.id)) ?? created.run
     }
 
-    const { updatedIncident, recoveryAnalytics } = await withLock(
-      this.lockDir,
-      'agent-health-guardian',
-      async () => {
-        const freshState = await this.loadState()
-        const inc = freshState.incidents.find((i) => i.id === targetIncident!.id)
-        if (!inc) throw new Error('Incydent Health Guardian zniknął podczas zapisu.')
-        const nowIso = new Date().toISOString()
-        inc.status = 'retried'
-        inc.retryAttempt = nextAttempt
-        inc.runStatus = resetRun?.status ?? inc.runStatus
-        inc.retryRunId = retryRun.id
-        inc.retryTriggeredAt = nowIso
-        inc.updatedPromptParameters = {
-          ...inc.updatedPromptParameters,
-          updatedPrompt: finalPrompt,
-          updatedMaxSteps: finalMaxSteps,
-          updatedMaxTokenBudget: finalMaxTokenBudget,
-          updatedToolGroups: [...finalToolGroups],
-          parameterAdjustments: [...inc.updatedPromptParameters.parameterAdjustments],
-        }
-        inc.resolutionSummary = `Zresetowano zawieszony proces ${inc.runId} (${inc.repeatingErrorCount}x błąd "${inc.errorSignature}") i uruchomiono nowy przebieg ${retryRun.id} ze zaktualizowanym promptem (kroki: ${finalMaxSteps}, budżet: ${finalMaxTokenBudget} tok).`
+    const { updatedIncident, recoveryAnalytics } = await withLock(this.lockDir, 'agent-health-guardian', async () => {
+      const freshState = await this.loadState()
+      const inc = freshState.incidents.find((i) => i.id === targetIncident!.id)
+      if (!inc) throw new Error('The Health Guardian incident vanished during the write.')
+      const nowIso = new Date().toISOString()
+      inc.status = 'retried'
+      inc.retryAttempt = nextAttempt
+      inc.runStatus = resetRun?.status ?? inc.runStatus
+      inc.retryRunId = retryRun.id
+      inc.retryTriggeredAt = nowIso
+      inc.updatedPromptParameters = {
+        ...inc.updatedPromptParameters,
+        updatedPrompt: finalPrompt,
+        updatedMaxSteps: finalMaxSteps,
+        updatedMaxTokenBudget: finalMaxTokenBudget,
+        updatedToolGroups: [...finalToolGroups],
+        parameterAdjustments: [...inc.updatedPromptParameters.parameterAdjustments],
+      }
+      inc.resolutionSummary = `Reset the stuck process ${inc.runId} (${inc.repeatingErrorCount}x error "${inc.errorSignature}") and started a new run ${retryRun.id} with the updated prompt (steps: ${finalMaxSteps}, budget: ${finalMaxTokenBudget} tok).`
 
-        const skill = stuckRun?.skillSlug ?? inc.skillSlug ?? 'workspace-audit-protocol'
-        const model = stuckRun?.model ?? 'gemini-2.5-flash'
-        const triggerMode: GuardianRecoveryLogEvent['triggerMode'] = input.triggeredAutomatically
-          ? 'auto_reset_and_retry'
-          : 'operator_reset_and_retry'
-        const tokensSaved = Math.max(2400, Math.round(baseParams.originalMaxTokenBudget * 0.35))
-        const mttrMs = 920 + inc.repeatingErrorCount * 110
+      const skill = stuckRun?.skillSlug ?? inc.skillSlug ?? 'workspace-audit-protocol'
+      const model = stuckRun?.model ?? 'gemini-2.5-flash'
+      const triggerMode: GuardianRecoveryLogEvent['triggerMode'] = input.triggeredAutomatically
+        ? 'auto_reset_and_retry'
+        : 'operator_reset_and_retry'
+      const tokensSaved = Math.max(2400, Math.round(baseParams.originalMaxTokenBudget * 0.35))
+      const mttrMs = 920 + inc.repeatingErrorCount * 110
 
-        freshState.recoveryLogs = freshState.recoveryLogs ?? []
-        freshState.recoveryLogs.unshift(
-          {
-            id: `glog_verify_${retryRun.id}_${Date.now().toString(36)}`,
-            incidentId: inc.id,
-            stuckRunId: inc.runId,
-            retryRunId: retryRun.id,
-            agentConfigurationId: `${skill} :: ${model}`,
-            skillSlug: skill,
-            model,
-            eventType: 'recovery_verified',
-            triggerMode,
-            stageIndex: 4,
-            errorSignature: inc.errorSignature,
-            repeatingErrorCount: inc.repeatingErrorCount,
-            durationToRecoverMs: mttrMs,
-            tokensSavedByEarlyReset: tokensSaved,
-            recoverySucceeded: true,
-            logMessage: `[Stage 4/4 — Ponowienie i Odzyskanie] Uruchomiono proces naprawczy ${retryRun.id} (próba #${nextAttempt}) po zresetowaniu ${inc.runId}.`,
-            promptDiffExcerpt: `Kroki: ${baseParams.originalMaxSteps} → ${finalMaxSteps} · Budżet: ${baseParams.originalMaxTokenBudget} → ${finalMaxTokenBudget} tok`,
-            ts: nowIso,
-          },
-          {
-            id: `glog_mutate_${inc.runId}_${Date.now().toString(36)}`,
-            incidentId: inc.id,
-            stuckRunId: inc.runId,
-            retryRunId: retryRun.id,
-            agentConfigurationId: `${skill} :: ${model}`,
-            skillSlug: skill,
-            model,
-            eventType: 'prompt_mutated',
-            triggerMode,
-            stageIndex: 3,
-            errorSignature: inc.errorSignature,
-            repeatingErrorCount: inc.repeatingErrorCount,
-            durationToRecoverMs: mttrMs,
-            tokensSavedByEarlyReset: tokensSaved,
-            recoverySucceeded: true,
-            logMessage: `[Stage 3/4 — Mutacja Promptu] Zaktualizowano parametry promptu dla ${inc.runId}: ${baseParams.parameterAdjustments.join(' | ')}`,
-            promptDiffExcerpt: '+ [DYREKTYWA HEALTH GUARDIAN — RESET-AND-RETRY]',
-            ts: nowIso,
-          },
-          {
-            id: `glog_reset_${inc.runId}_${Date.now().toString(36)}`,
-            incidentId: inc.id,
-            stuckRunId: inc.runId,
-            retryRunId: retryRun.id,
-            agentConfigurationId: `${skill} :: ${model}`,
-            skillSlug: skill,
-            model,
-            eventType: 'auto_reset_executed',
-            triggerMode,
-            stageIndex: 2,
-            errorSignature: inc.errorSignature,
-            repeatingErrorCount: inc.repeatingErrorCount,
-            durationToRecoverMs: mttrMs,
-            tokensSavedByEarlyReset: tokensSaved,
-            recoverySucceeded: true,
-            logMessage: `[Stage 2/4 — Auto-Reset] Zatrzymano zapętlony proces ${inc.runId} po ${inc.repeatingErrorCount}x powtórzeniu błędu (${inc.errorSignature}).`,
-            promptDiffExcerpt: `Ochrona budżetu: ~${tokensSaved.toLocaleString('pl-PL')} tok`,
-            ts: nowIso,
-          },
-        )
+      freshState.recoveryLogs = freshState.recoveryLogs ?? []
+      freshState.recoveryLogs.unshift(
+        {
+          id: `glog_verify_${retryRun.id}_${Date.now().toString(36)}`,
+          incidentId: inc.id,
+          stuckRunId: inc.runId,
+          retryRunId: retryRun.id,
+          agentConfigurationId: `${skill} :: ${model}`,
+          skillSlug: skill,
+          model,
+          eventType: 'recovery_verified',
+          triggerMode,
+          stageIndex: 4,
+          errorSignature: inc.errorSignature,
+          repeatingErrorCount: inc.repeatingErrorCount,
+          durationToRecoverMs: mttrMs,
+          tokensSavedByEarlyReset: tokensSaved,
+          recoverySucceeded: true,
+          logMessage: `[Stage 4/4 - retry and recovery] Started repair process ${retryRun.id} (attempt #${nextAttempt}) after resetting ${inc.runId}.`,
+          promptDiffExcerpt: `Steps: ${baseParams.originalMaxSteps} -> ${finalMaxSteps} · Budget: ${baseParams.originalMaxTokenBudget} -> ${finalMaxTokenBudget} tok`,
+          ts: nowIso,
+        },
+        {
+          id: `glog_mutate_${inc.runId}_${Date.now().toString(36)}`,
+          incidentId: inc.id,
+          stuckRunId: inc.runId,
+          retryRunId: retryRun.id,
+          agentConfigurationId: `${skill} :: ${model}`,
+          skillSlug: skill,
+          model,
+          eventType: 'prompt_mutated',
+          triggerMode,
+          stageIndex: 3,
+          errorSignature: inc.errorSignature,
+          repeatingErrorCount: inc.repeatingErrorCount,
+          durationToRecoverMs: mttrMs,
+          tokensSavedByEarlyReset: tokensSaved,
+          recoverySucceeded: true,
+          logMessage: `[Stage 3/4 — Mutacja Promptu] Zaktualizowano parametry promptu dla ${inc.runId}: ${baseParams.parameterAdjustments.join(' | ')}`,
+          promptDiffExcerpt: '+ [DYREKTYWA HEALTH GUARDIAN — RESET-AND-RETRY]',
+          ts: nowIso,
+        },
+        {
+          id: `glog_reset_${inc.runId}_${Date.now().toString(36)}`,
+          incidentId: inc.id,
+          stuckRunId: inc.runId,
+          retryRunId: retryRun.id,
+          agentConfigurationId: `${skill} :: ${model}`,
+          skillSlug: skill,
+          model,
+          eventType: 'auto_reset_executed',
+          triggerMode,
+          stageIndex: 2,
+          errorSignature: inc.errorSignature,
+          repeatingErrorCount: inc.repeatingErrorCount,
+          durationToRecoverMs: mttrMs,
+          tokensSavedByEarlyReset: tokensSaved,
+          recoverySucceeded: true,
+          logMessage: `[Stage 2/4 - auto-reset] Stopped the looping process ${inc.runId} after ${inc.repeatingErrorCount}x the same error (${inc.errorSignature}).`,
+          promptDiffExcerpt: `Budget protected: ~${tokensSaved.toLocaleString('en-US')} tok`,
+          ts: nowIso,
+        },
+      )
 
-        await this.saveState(freshState)
-        return {
-          updatedIncident: cloneIncident(inc),
-          recoveryAnalytics: this.buildRecoveryAnalytics(freshState),
-        }
-      },
-    )
+      await this.saveState(freshState)
+      return {
+        updatedIncident: cloneIncident(inc),
+        recoveryAnalytics: this.buildRecoveryAnalytics(freshState),
+      }
+    })
 
     return {
       incident: updatedIncident,
@@ -2763,9 +2773,8 @@ export class AgentHealthGuardianStore {
   }> {
     const created = await runsStore.create({
       sessionId: `sess_stuck_sim_${Date.now().toString(36)}`,
-      title: 'Synchronizacja schematu konfiguracji i walidacja ścieżek roboczych',
-      prompt:
-        'Odczytaj plik konfiguracyjny config/security-matrix.yaml za pomocą narzędzia workspace_read_file i zweryfikuj reguły dostępu.',
+      title: 'Configuration schema sync and working path validation',
+      prompt: 'Read config/security-matrix.yaml with the workspace_read_file tool and verify the access rules.',
       skillSlug: 'workspace-audit-protocol',
       skillVersion: 'v1',
       providerId: 'gemini-builtin',
@@ -2779,13 +2788,13 @@ export class AgentHealthGuardianStore {
     await runsStore.transition(created.run.id, 'running')
     await runsStore.appendStep(created.run.id, {
       kind: 'thought',
-      title: 'Próba odczytu pliku config/security-matrix.yaml bez wcześniejszego wylistowania katalogu',
+      title: 'Attempt to read config/security-matrix.yaml without listing the directory first',
       durationMs: 290,
       tokens: 620,
     })
     await runsStore.appendStep(created.run.id, {
       kind: 'error',
-      title: 'Błąd wywołania workspace_read_file (próba #1)',
+      title: 'workspace_read_file call error (attempt #1)',
       tool: 'workspace_read_file',
       argsSummary: '{"path":"config/security-matrix.yaml"}',
       outputExcerpt: 'Error: ENOENT: no such file or directory, open "config/security-matrix.yaml"',
@@ -2794,7 +2803,7 @@ export class AgentHealthGuardianStore {
     })
     await runsStore.appendStep(created.run.id, {
       kind: 'error',
-      title: 'Błąd wywołania workspace_read_file (próba #2 — identyczne parametry)',
+      title: 'workspace_read_file call error (attempt #2, identical parameters)',
       tool: 'workspace_read_file',
       argsSummary: '{"path":"config/security-matrix.yaml"}',
       outputExcerpt: 'Error: ENOENT: no such file or directory, open "config/security-matrix.yaml"',
@@ -2803,7 +2812,7 @@ export class AgentHealthGuardianStore {
     })
     const stuckRun = await runsStore.appendStep(created.run.id, {
       kind: 'error',
-      title: 'Błąd wywołania workspace_read_file (próba #3 — zapętlenie procesu)',
+      title: 'workspace_read_file call error (attempt #3, process loop)',
       tool: 'workspace_read_file',
       argsSummary: '{"path":"config/security-matrix.yaml"}',
       outputExcerpt: 'Error: ENOENT: no such file or directory, open "config/security-matrix.yaml"',

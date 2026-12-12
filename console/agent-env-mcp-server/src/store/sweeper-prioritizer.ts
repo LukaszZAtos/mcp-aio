@@ -15,10 +15,7 @@ import type { TraceStore } from './traces.js'
 // 1. EPHEMERAL MEMORY SWEEPER (IDLE-PERIOD LOW-UTILITY GRAPH NODE ARCHIVER)
 // ============================================================================
 
-export type NodeUtilityClassification =
-  | 'high_utility_anchor'
-  | 'moderate_utility'
-  | 'low_utility_ephemeral'
+export type NodeUtilityClassification = 'high_utility_anchor' | 'moderate_utility' | 'low_utility_ephemeral'
 
 export interface GraphMemoryUtilityEvaluation {
   nodeRef: string
@@ -112,10 +109,7 @@ export interface EphemeralMemorySweeperOverview {
 // ============================================================================
 
 export type RlPriorityTag =
-  | 'rl:high-priority-bottleneck-resolver'
-  | 'rl:critical-path-unblocker'
-  | 'rl:fast-path-verified'
-  | 'rl:standard-queue'
+  'rl:high-priority-bottleneck-resolver' | 'rl:critical-path-unblocker' | 'rl:fast-path-verified' | 'rl:standard-queue'
 
 export interface RlArchetypeQEntry {
   archetypeId: string
@@ -246,7 +240,7 @@ function buildInitialQTable(): RlArchetypeQEntry[] {
     },
     {
       archetypeId: 'arch_write_lease_deadlock_resolver',
-      label: 'Rozwiązywanie kolizji blokad zapisu Write-Path Lease & Handoff',
+      label: 'Write-path lease and handoff lock collision resolution',
       skillSlug: 'multi-agent-orchestration',
       pathPatternSignature: 'agent-env-mcp-server/src/store/orchestrator.ts, src/views/**',
       qValueScore: 89.6,
@@ -278,7 +272,7 @@ function buildInitialQTable(): RlArchetypeQEntry[] {
     },
     {
       archetypeId: 'arch_ui_telemetry_polish',
-      label: 'Rozbudowa widoków analitycznych React & D3.js po zamrożeniu kontraktów',
+      label: 'Extending the React and D3.js analytics views after the contracts are frozen',
       skillSlug: 'frontend-telemetry-design',
       pathPatternSignature: 'src/views/**, src/components/**, src/types.ts',
       qValueScore: 76.4,
@@ -299,9 +293,9 @@ function buildSeededArchivedNodes(): ArchivedKnowledgeNodeRecord[] {
   const t1 = new Date(Date.now() - 55 * 60_000).toISOString()
   const t2 = new Date(Date.now() - 32 * 60_000).toISOString()
   const raw1 =
-    'Tymczasowy zrzut surowych logów diagnostycznych z sesji debugowania HTTP 502 (nieużywany przez żaden aktywny cel ani kontrakt, stopień w grafie = 0).'
+    'Temporary raw diagnostic log dump from an HTTP 502 debugging session (unused by any active goal or contract, graph degree = 0).'
   const raw2 =
-    'Brudnopis pośrednich prób parsowania AST z eksperymentu roboczego sprzed 18 godzin — zastąpiony przez zweryfikowany wpis w Knowledge Vault.'
+    'Draft of intermediate AST parsing attempts from a scratch experiment 18 hours ago, replaced by a verified knowledge vault entry.'
   return [
     {
       archiveId: 'arch_node_seed_01',
@@ -316,7 +310,8 @@ function buildSeededArchivedNodes(): ArchivedKnowledgeNodeRecord[] {
       reclaimedTokens: 165,
       sha256Hash: sha256Hex(raw1),
       sweepTriggerMode: 'idle_auto_sweep',
-      archiveReason: 'Niska użyteczność (14/100): brak krawędzi w GraphStore (degree=0), klucz tymczasowy ephemeral/*, brak odwołań w aktywnych przebiegach Dojo.',
+      archiveReason:
+        'Low utility (14/100): no GraphStore edges (degree=0), temporary ephemeral/* key, no references in active Dojo runs.',
       archivedAt: t1,
       restoredAt: null,
     },
@@ -333,7 +328,8 @@ function buildSeededArchivedNodes(): ArchivedKnowledgeNodeRecord[] {
       reclaimedTokens: 140,
       sha256Hash: sha256Hex(raw2),
       sweepTriggerMode: 'idle_auto_sweep',
-      archiveReason: 'Niska użyteczność (19/100): wygasły brudnopis scratch/* zastąpiony przez Knowledge Vault, 0 aktywnych referencji w zadaniach.',
+      archiveReason:
+        'Low utility (19/100): expired scratch/* draft replaced by the knowledge vault, 0 active references in tasks.',
       archivedAt: t2,
       restoredAt: null,
     },
@@ -419,7 +415,7 @@ export class SweeperAndPrioritizerStore {
         reclaimedTokensInCycle: 305,
         activeContextReductionPct: 24,
         summary:
-          'Automatyczny przebieg Ephemeral Memory Sweeper w okresie bezczynności (142s idle): zarchiwizowano 2 osierocone węzły brudnopisu i odzyskano 305 tokenów aktywnego okna kontekstowego.',
+          'Automatic ephemeral memory sweeper run during idle time (142s idle): archived 2 orphaned draft nodes and recovered 305 tokens of the active context window.',
       },
     ]
     this.state.recentEpisodes = [
@@ -480,7 +476,7 @@ export class SweeperAndPrioritizerStore {
     if (!hasEphemeralCandidate && !alreadyArchivedKeys.has('ephemeral/stale-trace-cache-buffer')) {
       await memory.set(
         'ephemeral/stale-trace-cache-buffer',
-        'Tymczasowy bufor pośrednich wyników sondy latencji z nieaktywnej sesji — brak powiązań w grafie wiedzy, kwalifikuje się do archiwizacji podczas bezczynności.',
+        'Temporary buffer of latency probe results from an inactive session: no knowledge graph links, eligible for idle archiving.',
         ['ephemeral', 'scratch', 'low-utility'],
         'overwrite',
         { author: 'dojo-runner' },
@@ -533,7 +529,12 @@ export class SweeperAndPrioritizerStore {
 
     // 3. Build execution reference text corpus from runs + goals + traces
     const corpusText = [
-      ...runs.slice(0, 15).map((r) => `${r.prompt} ${r.finalOutput ?? ''} ${r.steps.map((s) => `${s.argsSummary ?? ''} ${s.outputExcerpt ?? ''}`).join(' ')}`),
+      ...runs
+        .slice(0, 15)
+        .map(
+          (r) =>
+            `${r.prompt} ${r.finalOutput ?? ''} ${r.steps.map((s) => `${s.argsSummary ?? ''} ${s.outputExcerpt ?? ''}`).join(' ')}`,
+        ),
       ...goals.map((g) => `${g.title} ${g.objective} ${g.criteria.map((c) => c.target).join(' ')}`),
     ]
       .join(' ')
@@ -595,10 +596,10 @@ export class SweeperAndPrioritizerStore {
 
       const archiveRecommendationReason =
         classification === 'low_utility_ephemeral'
-          ? `Niska użyteczność (${utilityScore}/100 < próg ${threshold}): stopień w grafie=${degree}, przestrzeń tymczasowa=${isEphemeralNamespace ? 'TAK' : 'NIE'}, koszt=${estimatedTokens} tok.`
+          ? `Low utility (${utilityScore}/100 < threshold ${threshold}): graph degree=${degree}, ephemeral namespace=${isEphemeralNamespace ? 'YES' : 'NO'}, cost=${estimatedTokens} tok.`
           : pinnedExempt
-            ? 'Węzeł chroniony (przypięta kotwica lub kontrakt współdzielony).'
-            : `Aktywny węzeł wiedzy (${utilityScore}/100, krawędzie w grafie: ${degree}).`
+            ? 'Protected node (pinned anchor or shared contract).'
+            : `Active knowledge node (${utilityScore}/100, graph edges: ${degree}).`
 
       return {
         nodeRef: `memory:${mem.key}`,
@@ -661,7 +662,7 @@ export class SweeperAndPrioritizerStore {
 
     if (mode === 'idle_auto_sweep' && !systemIdleStatus.isIdle && !options?.forceWhenBusy) {
       throw new Error(
-        `System nie znajduje się w stanie bezczynności (aktywne przebiegi Dojo: ${systemIdleStatus.activeDojoRunsCount}). Poczekaj na okres idle lub wymuś ręczny przebieg.`,
+        `The system is not idle (active Dojo runs: ${systemIdleStatus.activeDojoRunsCount}). Wait for an idle period or force a manual run.`,
       )
     }
 
@@ -742,8 +743,8 @@ export class SweeperAndPrioritizerStore {
       activeContextReductionPct,
       summary:
         mode === 'dry_run_scan'
-          ? `Skan Dry-Run: przeanalizowano ${evaluations.length} węzłów, wykryto ${candidates.length} węzłów niskiej użyteczności.`
-          : `Zarchiwizowano ${archivedInCycle.length} węzłów niskiej użyteczności podczas okresu idle (${systemIdleStatus.secondsSinceLastActivity}s), odzyskując ${reclaimedTokensInCycle} tokenów okna kontekstowego.`,
+          ? `Dry-run scan: analysed ${evaluations.length} nodes, found ${candidates.length} low-utility nodes.`
+          : `Archived ${archivedInCycle.length} low-utility nodes during the idle period (${systemIdleStatus.secondsSinceLastActivity}s), recovering ${reclaimedTokensInCycle} context window tokens.`,
     }
 
     this.state.sweepHistory = [cycleLog, ...this.state.sweepHistory].slice(0, 30)
@@ -766,7 +767,7 @@ export class SweeperAndPrioritizerStore {
   ): Promise<ArchivedKnowledgeNodeRecord> {
     const found = this.state.archivedNodes.find((a) => a.archiveId === archiveId)
     if (!found) {
-      throw new Error(`Nie znaleziono zarchiwizowanego węzła o ID "${archiveId}".`)
+      throw new Error(`No archived node with id "${archiveId}" found.`)
     }
 
     await deps.memory.set(
@@ -843,7 +844,13 @@ export class SweeperAndPrioritizerStore {
     const totalHistoricalFootprint = totalActiveMemoryTokens + this.state.cumulativeTokensReclaimed
     const contextLeanEfficiencyPct =
       totalHistoricalFootprint > 0
-        ? Math.min(99, Math.max(65, Math.round(((highUtilityCount + moderateUtilityCount) / Math.max(1, evaluations.length)) * 85 + 14)))
+        ? Math.min(
+            99,
+            Math.max(
+              65,
+              Math.round(((highUtilityCount + moderateUtilityCount) / Math.max(1, evaluations.length)) * 85 + 14),
+            ),
+          )
         : 100
 
     return {
@@ -880,7 +887,8 @@ export class SweeperAndPrioritizerStore {
     skillSlug: string | null
     ownedPaths: string[]
   }): RlArchetypeQEntry {
-    const combined = `${input.title} ${input.goalOrPrompt} ${input.skillSlug ?? ''} ${input.ownedPaths.join(' ')}`.toLowerCase()
+    const combined =
+      `${input.title} ${input.goalOrPrompt} ${input.skillSlug ?? ''} ${input.ownedPaths.join(' ')}`.toLowerCase()
     if (/api|schema|server\.ts|store|backend|kontrakt/.test(combined)) {
       return this.state.qTable[0]!
     }
@@ -911,9 +919,7 @@ export class SweeperAndPrioritizerStore {
       deps.tasks.list(),
     ])
 
-    const targetProjects = options?.projectId
-      ? projects.filter((p) => p.id === options.projectId)
-      : projects
+    const targetProjects = options?.projectId ? projects.filter((p) => p.id === options.projectId) : projects
 
     const prioritizedQueue: PrioritizedDojoTaskItem[] = []
     const shouldApply = options?.applyToStores ?? this.state.rlConfig.autoAssignHighPriorityTags
@@ -930,11 +936,7 @@ export class SweeperAndPrioritizerStore {
 
         // Count unresolved blocker/request_access messages targeting this agent or its ownedPaths
         const unresolvedBlockerMessagesCount = proj.messages.filter(
-          (m) =>
-            !m.resolved &&
-            (m.toAgent === ws.agentId ||
-              m.kind === 'blocker' ||
-              m.kind === 'request_access'),
+          (m) => !m.resolved && (m.toAgent === ws.agentId || m.kind === 'blocker' || m.kind === 'request_access'),
         ).length
 
         const matchedArchetype = this.matchArchetypeForTask({
@@ -968,11 +970,7 @@ export class SweeperAndPrioritizerStore {
         }
 
         const recommendedPriority: WorkstreamPriority =
-          rlPriorityScore >= 86
-            ? 'critical'
-            : rlPriorityScore >= 72
-              ? 'high'
-              : ws.priority
+          rlPriorityScore >= 86 ? 'critical' : rlPriorityScore >= 72 ? 'high' : ws.priority
 
         const prevPriority = ws.priority
         const priorityElevated =
@@ -1015,7 +1013,7 @@ export class SweeperAndPrioritizerStore {
           downstreamDependentsCount,
           unresolvedBlockerMessagesCount,
           assignedHighPriorityTags: tags,
-          rationale: `RL Q-Value ${matchedArchetype.qValueScore} (${matchedArchetype.label}, skuteczność ${matchedArchetype.historicalSuccessRatePct}%) + odblokowuje ${downstreamDependentsCount} zależnych strumieni i ${unresolvedBlockerMessagesCount} handoffów.`,
+          rationale: `RL Q-value ${matchedArchetype.qValueScore} (${matchedArchetype.label}, efficacy ${matchedArchetype.historicalSuccessRatePct}%) plus it unblocks ${downstreamDependentsCount} dependent streams and ${unresolvedBlockerMessagesCount} handoffs.`,
           appliedAt: this.state.appliedTaskTags[ws.id]?.appliedAt ?? null,
         })
       }
@@ -1041,9 +1039,7 @@ export class SweeperAndPrioritizerStore {
       const priorityElevated = recommendedPriority !== sched.priority
 
       if (shouldApply && priorityElevated) {
-        await deps.dojoScheduler
-          .updateTask(sched.id, { priority: recommendedPriority })
-          .catch(() => undefined)
+        await deps.dojoScheduler.updateTask(sched.id, { priority: recommendedPriority }).catch(() => undefined)
       }
 
       prioritizedQueue.push({
@@ -1063,7 +1059,7 @@ export class SweeperAndPrioritizerStore {
         downstreamDependentsCount: sched.projectId ? 1 : 0,
         unresolvedBlockerMessagesCount: 0,
         assignedHighPriorityTags: tags,
-        rationale: `Zadanie cykliczne Dojo powiązane z archetypem RL „${matchedArchetype.label}” (Q=${matchedArchetype.qValueScore}).`,
+        rationale: `Recurring Dojo task linked to the RL archetype "${matchedArchetype.label}" (Q=${matchedArchetype.qValueScore}).`,
         appliedAt: new Date().toISOString(),
       })
     }
@@ -1102,7 +1098,7 @@ export class SweeperAndPrioritizerStore {
         downstreamDependentsCount: 1,
         unresolvedBlockerMessagesCount: 0,
         assignedHighPriorityTags: tags,
-        rationale: `Dopasowanie RL do wzorca rozwiązania wąskiego gardła (${matchedArchetype.historicalSuccessRatePct}% skuteczności).`,
+        rationale: `RL match to the bottleneck resolution pattern (${matchedArchetype.historicalSuccessRatePct}% efficacy).`,
         appliedAt: new Date().toISOString(),
       })
     }
@@ -1112,9 +1108,10 @@ export class SweeperAndPrioritizerStore {
 
     await this.persist()
 
-    const highPriorityTaggedTasksCount = prioritizedQueue.filter((item) =>
-      item.assignedHighPriorityTags.includes('rl:high-priority-bottleneck-resolver') ||
-      item.assignedHighPriorityTags.includes('rl:critical-path-unblocker'),
+    const highPriorityTaggedTasksCount = prioritizedQueue.filter(
+      (item) =>
+        item.assignedHighPriorityTags.includes('rl:high-priority-bottleneck-resolver') ||
+        item.assignedHighPriorityTags.includes('rl:critical-path-unblocker'),
     ).length
     const elevatedWorkstreamsCount = prioritizedQueue.filter((item) => item.priorityElevated).length
     const totalBottlenecksResolvedHistorically = this.state.qTable.reduce(
@@ -1123,9 +1120,7 @@ export class SweeperAndPrioritizerStore {
     )
     const topItems = prioritizedQueue.slice(0, 4)
     const averageTopQueueQValue =
-      topItems.length > 0
-        ? Math.round(topItems.reduce((acc, i) => acc + i.rlPriorityScore, 0) / topItems.length)
-        : 88
+      topItems.length > 0 ? Math.round(topItems.reduce((acc, i) => acc + i.rlPriorityScore, 0) / topItems.length) : 88
 
     return {
       rlHyperparameters: this.state.rlConfig,
@@ -1208,9 +1203,7 @@ export class SweeperAndPrioritizerStore {
     }
     targetArchetype.lastRewardDelta = Number((newQValue - previousQValue).toFixed(1))
     targetArchetype.qValueScore = newQValue
-    targetArchetype.avgRewardSignal = Number(
-      ((targetArchetype.avgRewardSignal * 0.8 + computedReward * 0.2)).toFixed(2),
-    )
+    targetArchetype.avgRewardSignal = Number((targetArchetype.avgRewardSignal * 0.8 + computedReward * 0.2).toFixed(2))
     targetArchetype.assignedHighPriorityTag =
       newQValue >= 85
         ? 'rl:high-priority-bottleneck-resolver'

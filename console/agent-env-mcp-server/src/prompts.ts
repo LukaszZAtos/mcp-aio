@@ -47,11 +47,16 @@ export function registerPrompts(
     async (args) => {
       const memories = await memory.list()
       const allSkills = await skills.list()
-      const workspace = await walk(config.workspaceDir, { limit: 40, depth: 1 })
+      const workspace = await walk(config.workspaceDir, {
+        limit: 40,
+        depth: 1,
+      })
       const recentHandovers = await handovers.list(3)
       const taskCounts = await tasks.counts()
       const secretNames = await secrets.names()
-      const openTasks = (await tasks.list({ limit: 100 })).filter((task) => task.status === 'todo' || task.status === 'doing').slice(0, 12)
+      const openTasks = (await tasks.list({ limit: 100 }))
+        .filter((task) => task.status === 'todo' || task.status === 'doing')
+        .slice(0, 12)
       const traceSummary = await traces.summary()
       const keyword = (args.focus ?? args.goal ?? '').trim()
       const relevant = keyword ? await memory.search({ query: keyword, limit: 8, offset: 0 }) : { hits: [], total: 0 }
@@ -85,13 +90,19 @@ export function registerPrompts(
         '',
         '## Workspace top level',
         workspace.length > 0
-          ? workspace.slice(0, 30).map((entry) => `- ${entry.type === 'directory' ? `${entry.path}/` : entry.path}`).join('\n')
+          ? workspace
+              .slice(0, 30)
+              .map((entry) => `- ${entry.type === 'directory' ? `${entry.path}/` : entry.path}`)
+              .join('\n')
           : '- empty',
         '',
         '## Handovers',
         recentHandovers.length > 0
           ? recentHandovers
-              .map((handover) => `- **${handover.title}** (${handover.sessionId}, ${handover.updatedAt}): ${handover.next[0] ?? handover.summary.replace(/\s+/g, ' ').slice(0, 100)}`)
+              .map(
+                (handover) =>
+                  `- **${handover.title}** (${handover.sessionId}, ${handover.updatedAt}): ${handover.next[0] ?? handover.summary.replace(/\s+/g, ' ').slice(0, 100)}`,
+              )
               .join('\n')
           : '- none yet; write one with handover_save before this session ends',
         '',
@@ -100,11 +111,14 @@ export function registerPrompts(
 
       if (relevant.hits.length > 0) {
         lines.push(`Most relevant to "${keyword}":`)
-        for (const hit of relevant.hits) lines.push(`- **${hit.key}** (${hit.tags.join(', ') || 'untagged'}): ${hit.excerpt}`)
+        for (const hit of relevant.hits)
+          lines.push(`- **${hit.key}** (${hit.tags.join(', ') || 'untagged'}): ${hit.excerpt}`)
       } else if (memories.length > 0) {
         lines.push(`Most recent:`)
         for (const record of memories.slice(0, 10)) {
-          lines.push(`- **${record.key}** (${record.tags.join(', ') || 'untagged'}): ${record.value.replace(/\s+/g, ' ').slice(0, 120)}`)
+          lines.push(
+            `- **${record.key}** (${record.tags.join(', ') || 'untagged'}): ${record.value.replace(/\s+/g, ' ').slice(0, 120)}`,
+          )
         }
       } else {
         lines.push('- nothing saved yet')
@@ -176,8 +190,16 @@ export function registerPrompts(
         description:
           'Generate an authoritative coordination briefing with exclusive ownedPaths leases, read-only boundaries, active shared contracts, and handoff rules for a multi-agent project.',
         argsSchema: z.object({
-          projectId: z.string().max(80).optional().describe('Target orchestrator project ID (defaults to latest active project)'),
-          agentId: z.string().max(80).optional().describe('Your workstream agentId to highlight owned paths and dependencies'),
+          projectId: z
+            .string()
+            .max(80)
+            .optional()
+            .describe('Target orchestrator project ID (defaults to latest active project)'),
+          agentId: z
+            .string()
+            .max(80)
+            .optional()
+            .describe('Your workstream agentId to highlight owned paths and dependencies'),
         }),
       },
       async (args) => {
@@ -194,7 +216,7 @@ export function registerPrompts(
                 role: 'user',
                 content: {
                   type: 'text',
-                  text: '# Orchestrator Briefing\n\nBrak aktywnych projektów orkiestracji. Utwórz projekt w panelu Orkiestrator Projektów lub sprawdź zasób `agentenv://orchestrator/projects`.',
+                  text: '# Orchestrator briefing\n\nNo active orchestration projects. Create a project in the Project Orchestrator panel or check the `agentenv://orchestrator/projects` resource.',
                 },
               },
             ],
@@ -219,12 +241,12 @@ export function registerPrompts(
                 (c) =>
                   `- **${c.name}** (memory: \`${c.memoryKey ?? 'n/a'}\`, owner: ${c.ownerAgentId}, v${c.version}): ${c.summary}`,
               )
-            : ['- Brak opublikowanych kontraktów. Użyj `orchestrator_publish_contract` przed zmianą współdzielonych interfejsów.']),
+            : ['- No published contracts. Use `orchestrator_publish_contract` before changing shared interfaces.']),
           '',
           '## Coordination Rules',
-          '1. Wywołaj `orchestrator_sync` przed rozpoczęciem edycji, aby powiązać bieżącą sesję ze strumieniem prac.',
-          '2. Zapisuj wyłącznie w swoich ścieżkach `ownedPaths` — zapis w cudzej ścieżce zostanie odrzucony przez strażnika runtime.',
-          '3. Publikuj kontrakty API/typów przez `orchestrator_publish_contract` i przekazuj gotowe moduły przez `orchestrator_handoff`.',
+          '1. Call `orchestrator_sync` before editing to bind the current session to the work stream.',
+          '2. Write only inside your `ownedPaths`: a write to another path is rejected by the runtime guard.',
+          '3. Publish API and type contracts with `orchestrator_publish_contract` and hand over finished modules with `orchestrator_handoff`.',
           '4. Zapisuj kamienie milowe przez `orchestrator_checkpoint_workstream`.',
         ]
         return {
@@ -251,10 +273,7 @@ export function registerPrompts(
         handovers.list(50),
         extra?.reflections ? extra.reflections.list(sessionId) : Promise.resolve([]),
       ])
-      const analysis = await traces.analyze(
-        { sessionId, limit: 500 },
-        new Set(handoverList.map((h) => h.sessionId)),
-      )
+      const analysis = await traces.analyze({ sessionId, limit: 500 }, new Set(handoverList.map((h) => h.sessionId)))
       const errorEvents = events.filter((ev) => ev.status === 'error').slice(-10)
       const lines = [
         `# Session Post-Mortem${sessionId ? ` (${sessionId})` : ' (Global)'}`,
@@ -269,19 +288,22 @@ export function registerPrompts(
               (ev) =>
                 `- [${ev.ts}] session=\`${ev.sessionId}\` tool=\`${ev.tool ?? ev.kind}\` (${ev.durationMs}ms): ${(ev.error ?? 'unknown error').slice(0, 180)}`,
             )
-          : ['- Brak zarejestrowanych błędów w analizowanym zakresie.']),
+          : ['- No errors were recorded in the analysed scope.']),
         '',
         '## Recent Reflections',
         ...(recentReflections.length > 0
           ? recentReflections
               .slice(0, 5)
-              .map((r) => `- **${r.title}** (${r.severity} / ${r.verificationStatus}): ${r.rootCauseHypothesis.slice(0, 160)}`)
-          : ['- Brak wcześniejszych refleksji.']),
+              .map(
+                (r) =>
+                  `- **${r.title}** (${r.severity} / ${r.verificationStatus}): ${r.rootCauseHypothesis.slice(0, 160)}`,
+              )
+          : ['- No earlier reflections.']),
         '',
         '## Post-Mortem Checklist',
-        '1. Zidentyfikuj główną przyczynę (root cause) powtarzających się błędów lub pętli ponowień z podaniem konkretnych ID śladów.',
-        '2. Zapisz raport refleksji narzędziem `reflection_propose` z dowodami ze śladów.',
-        '3. Jeśli problem dotyczy procedury, zaktualizuj odpowiedni `SKILL.md` narzędziem `skill_create` (nowa wersja) i utrwal wniosek w `memory_set`.',
+        '1. Identify the root cause of the recurring errors or retry loops and give the exact trace IDs.',
+        '2. Save the reflection report with `reflection_propose` and evidence from the traces.',
+        '3. If the problem is in the procedure, update the matching `SKILL.md` with `skill_create` (new version) and record the finding in `memory_set`.',
       ]
       return {
         messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],
@@ -314,7 +336,7 @@ export function registerPrompts(
                   role: 'user',
                   content: {
                     type: 'text',
-                    text: '# Goal Execution Brief\n\nBrak zdefiniowanych celów. Użyj narzędzia `goal_create` lub zakładki **Cele i Weryfikacja**, aby zdefiniować cel z weryfikowalnymi kryteriami.',
+                    text: '# Goal execution brief\n\nNo goals defined. Use the `goal_create` tool or the **Goals and Verification** tab to define a goal with verifiable criteria.',
                   },
                 },
               ],
@@ -328,7 +350,12 @@ export function registerPrompts(
           { verifyFirst: true, actor: 'mcp-prompt' },
         )
         return {
-          messages: [{ role: 'user', content: { type: 'text', text: brief.renderedMarkdown } }],
+          messages: [
+            {
+              role: 'user',
+              content: { type: 'text', text: brief.renderedMarkdown },
+            },
+          ],
         }
       },
     )

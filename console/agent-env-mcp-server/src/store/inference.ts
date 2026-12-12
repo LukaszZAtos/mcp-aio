@@ -65,8 +65,8 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     suggestedModels: ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-4-neon', 'gemini-4-carbon'],
     defaultEnvVar: 'GEMINI_API_KEY',
     defaultSecretName: '',
-    description: 'Natywny klient @google/genai zarządzany przez klucz serwera GEMINI_API_KEY.',
-    docsHint: 'Klucz dostarczany automatycznie przez środowisko serwera (Settings > Secrets).',
+    description: 'Native @google/genai client managed by the GEMINI_API_KEY server key.',
+    docsHint: 'The key is supplied automatically by the server environment (Settings > Secrets).',
   },
   {
     presetId: 'openrouter',
@@ -84,7 +84,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     ],
     defaultEnvVar: 'OPENROUTER_API_KEY',
     defaultSecretName: 'openrouter-api-key',
-    description: 'Jeden punkt dostępowy do setek modeli (Claude, GPT, Hermes, Mistral, DeepSeek, Llama).',
+    description: 'One access point to hundreds of models (Claude, GPT, Hermes, Mistral, DeepSeek, Llama).',
     docsHint: 'https://openrouter.ai/keys',
   },
   {
@@ -96,7 +96,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     suggestedModels: ['Hermes-4-70B', 'Hermes-4-405B', 'Hermes-3-Llama-3.1-70B', 'DeepHermes-3-Mistral-24B-Preview'],
     defaultEnvVar: 'NOUS_API_KEY',
     defaultSecretName: 'nous-api-key',
-    description: 'Inference API od Nous Research dla rodziny modeli Hermes i DeepHermes z obsługą tool calling.',
+    description: 'Nous Research inference API for the Hermes and DeepHermes model family with tool calling support.',
     docsHint: 'https://portal.nousresearch.com',
   },
   {
@@ -108,7 +108,8 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     suggestedModels: ['gpt-4.1', 'claude-sonnet-4', 'deepseek-chat', 'mistral-large-latest'],
     defaultEnvVar: 'UNOROUTER_API_KEY',
     defaultSecretName: 'unorouter-api-key',
-    description: 'Router multi-model zgodny z OpenAI API (możesz dostosować Base URL do własnego endpointu UnoRouter).',
+    description:
+      'Multi-model router compatible with the OpenAI API (you can point the base URL at your own UnoRouter endpoint).',
     docsHint: 'Zgodny z /v1/chat/completions oraz /v1/models.',
   },
   {
@@ -117,7 +118,13 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     apiFormat: 'openai-compatible',
     baseUrl: 'https://api.mistral.ai/v1',
     defaultModel: 'mistral-large-latest',
-    suggestedModels: ['mistral-large-latest', 'mistral-medium-latest', 'mistral-small-latest', 'codestral-latest', 'devstral-medium-latest'],
+    suggestedModels: [
+      'mistral-large-latest',
+      'mistral-medium-latest',
+      'mistral-small-latest',
+      'codestral-latest',
+      'devstral-medium-latest',
+    ],
     defaultEnvVar: 'MISTRAL_API_KEY',
     defaultSecretName: 'mistral-api-key',
     description: 'Oficjalne API Mistral AI (Mistral Large, Codestral, Devstral) z natywnym function calling.',
@@ -132,7 +139,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     suggestedModels: ['gpt-4.1', 'gpt-4.1-mini', 'o4-mini', 'gpt-4o'],
     defaultEnvVar: 'OPENAI_API_KEY',
     defaultSecretName: 'openai-api-key',
-    description: 'Bezpośrednie API OpenAI Chat Completions.',
+    description: 'Direct OpenAI Chat Completions API.',
     docsHint: 'https://platform.openai.com/api-keys',
   },
   {
@@ -141,10 +148,15 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     apiFormat: 'anthropic',
     baseUrl: 'https://api.anthropic.com',
     defaultModel: 'claude-sonnet-4-20250514',
-    suggestedModels: ['claude-sonnet-4-20250514', 'claude-opus-4-20250514', 'claude-3-7-sonnet-latest', 'claude-3-5-haiku-latest'],
+    suggestedModels: [
+      'claude-sonnet-4-20250514',
+      'claude-opus-4-20250514',
+      'claude-3-7-sonnet-latest',
+      'claude-3-5-haiku-latest',
+    ],
     defaultEnvVar: 'ANTHROPIC_API_KEY',
     defaultSecretName: 'anthropic-api-key',
-    description: 'Natywne API Anthropic Messages (/v1/messages) z obsługą narzędzi tool_use.',
+    description: 'Native Anthropic Messages API (/v1/messages) with tool_use support.',
     docsHint: 'https://console.anthropic.com/settings/keys',
   },
   {
@@ -153,7 +165,12 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     apiFormat: 'openai-compatible',
     baseUrl: 'https://api.groq.com/openai/v1',
     defaultModel: 'llama-3.3-70b-versatile',
-    suggestedModels: ['llama-3.3-70b-versatile', 'qwen-qwq-32b', 'deepseek-r1-distill-llama-70b', 'llama-3.1-8b-instant'],
+    suggestedModels: [
+      'llama-3.3-70b-versatile',
+      'qwen-qwq-32b',
+      'deepseek-r1-distill-llama-70b',
+      'llama-3.1-8b-instant',
+    ],
     defaultEnvVar: 'GROQ_API_KEY',
     defaultSecretName: 'groq-api-key',
     description: 'Ultra-szybka inferencja LPU zgodna z OpenAI API.',
@@ -201,7 +218,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
   },
   {
     presetId: 'custom',
-    name: 'Własny endpoint OpenAI-compatible',
+    name: 'Custom OpenAI-compatible endpoint',
     apiFormat: 'openai-compatible',
     baseUrl: 'https://api.example.com/v1',
     defaultModel: 'custom-model',
@@ -209,19 +226,39 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     defaultEnvVar: '',
     defaultSecretName: 'custom-ai-api-key',
     description: 'Dowolne API zgodne z OpenAI Chat Completions (Fireworks, Cerebras, DeepInfra, LiteLLM, vLLM).',
-    docsHint: 'Podaj bazowy adres URL kończący się np. na /v1.',
+    docsHint: 'Give the base URL, for example ending in /v1.',
   },
 ]
 
 const ALLOWED_ENV_VAR_RE = /^[A-Z][A-Z0-9_]{1,63}$/
-const DISALLOWED_ENV_PREFIXES = ['AGENT_ENV_', 'CLOUDFLARE_', 'DATABASE_', 'POSTGRES_', 'FIREBASE_', 'GOOGLE_APPLICATION_']
+const DISALLOWED_ENV_PREFIXES = [
+  'AGENT_ENV_',
+  'CLOUDFLARE_',
+  'DATABASE_',
+  'POSTGRES_',
+  'FIREBASE_',
+  'GOOGLE_APPLICATION_',
+]
 const ALLOWED_ENV_SUFFIX_RE = /(?:_API_KEY|_TOKEN|_KEY)$/
 
-const FORBIDDEN_HEADER_NAMES = new Set(['host', 'content-length', 'transfer-encoding', 'connection', 'authorization', 'x-api-key'])
+const FORBIDDEN_HEADER_NAMES = new Set([
+  'host',
+  'content-length',
+  'transfer-encoding',
+  'connection',
+  'authorization',
+  'x-api-key',
+])
 
 function isPrivateOrMetadataIp(ip: string): boolean {
   const lower = ip.toLowerCase()
-  if (lower === '::1' || lower === '::' || lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd')) {
+  if (
+    lower === '::1' ||
+    lower === '::' ||
+    lower.startsWith('fe80:') ||
+    lower.startsWith('fc') ||
+    lower.startsWith('fd')
+  ) {
     return true
   }
   const v4 = lower.startsWith('::ffff:') ? lower.slice(7) : lower
@@ -251,29 +288,32 @@ export async function validateInferenceBaseUrl(rawUrl: string, allowLoopback = f
   try {
     parsed = new URL(trimmed)
   } catch {
-    throw new Error('Nieprawidłowy adres Base URL dostawcy AI.')
+    throw new Error('Invalid AI provider base URL.')
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('Dozwolone są wyłącznie protokoły https:// lub http://.')
+    throw new Error('Only https:// or http:// protocols are allowed.')
   }
   if (parsed.username || parsed.password) {
-    throw new Error('Adres URL nie może zawierać poświadczeń (user:pass@).')
+    throw new Error('The URL must not contain credentials (user:pass@).')
   }
   const host = parsed.hostname.toLowerCase()
   const isLocalHostName = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '::1'
   if (parsed.protocol === 'http:' && !(allowLoopback && isLocalHostName)) {
-    throw new Error('Dla zdalnych API inferencji wymagany jest szyfrowany protokół HTTPS.')
+    throw new Error('Remote inference APIs require the encrypted HTTPS protocol.')
   }
   if (host === '169.254.169.254' || host === 'metadata.google.internal' || host === 'metadata') {
-    throw new Error('Połączenie z adresem metadanych chmury jest zablokowane.')
+    throw new Error('Connecting to the cloud metadata address is blocked.')
   }
-  if (!allowLoopback && (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local'))) {
-    throw new Error('Połączenia z hostami lokalnymi są zablokowane ze względów bezpieczeństwa.')
+  if (
+    !allowLoopback &&
+    (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local'))
+  ) {
+    throw new Error('Connections to local hosts are blocked for security reasons.')
   }
 
   if (isIP(host)) {
     if (isPrivateOrMetadataIp(host) && !(allowLoopback && isLoopbackIp(host))) {
-      throw new Error(`Adres IP "${host}" należy do sieci prywatnej lub metadanych i jest zablokowany.`)
+      throw new Error(`IP address "${host}" belongs to a private or metadata network and is blocked.`)
     }
     return trimmed
   }
@@ -299,13 +339,15 @@ export function validateSafeEnvVarName(raw: string | null | undefined): string |
   const clean = raw?.trim() ?? ''
   if (!clean) return null
   if (!ALLOWED_ENV_VAR_RE.test(clean)) {
-    throw new Error('Nazwa zmiennej środowiskowej musi składać się z wielkich liter, cyfr i podkreśleń (np. OPENROUTER_API_KEY).')
+    throw new Error(
+      'The environment variable name must use uppercase letters, digits and underscores (for example OPENROUTER_API_KEY).',
+    )
   }
   if (DISALLOWED_ENV_PREFIXES.some((p) => clean.startsWith(p))) {
-    throw new Error(`Zmienna "${clean}" jest zarezerwowana przez platformę i nie może być użyta jako klucz dostawcy AI.`)
+    throw new Error(`The variable "${clean}" is reserved by the platform and cannot be used as an AI provider key.`)
   }
   if (!ALLOWED_ENV_SUFFIX_RE.test(clean)) {
-    throw new Error('Zmienna środowiskowa dla dostawcy AI musi kończyć się na _API_KEY, _KEY lub _TOKEN.')
+    throw new Error('The AI provider environment variable must end in _API_KEY, _KEY or _TOKEN.')
   }
   return clean
 }
@@ -410,14 +452,24 @@ export class InferenceProviderStore {
     const raw = await readTextFile(this.filePath)
     const now = new Date().toISOString()
     if (!raw) {
-      return { version: 1, defaultProviderId: 'gemini', providers: [defaultGeminiRecord(now)] }
+      return {
+        version: 1,
+        defaultProviderId: 'gemini',
+        providers: [defaultGeminiRecord(now)],
+      }
     }
     try {
       const parsed = JSON.parse(raw) as Partial<InferenceProvidersFile> | null
       if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.providers)) {
-        return { version: 1, defaultProviderId: 'gemini', providers: [defaultGeminiRecord(now)] }
+        return {
+          version: 1,
+          defaultProviderId: 'gemini',
+          providers: [defaultGeminiRecord(now)],
+        }
       }
-      const providers = parsed.providers.filter((p): p is InferenceProviderRecord => Boolean(p && typeof p.id === 'string'))
+      const providers = parsed.providers.filter((p): p is InferenceProviderRecord =>
+        Boolean(p && typeof p.id === 'string'),
+      )
       if (!providers.some((p) => p.id === 'gemini')) {
         providers.unshift(defaultGeminiRecord(now))
       }
@@ -427,7 +479,11 @@ export class InferenceProviderStore {
           : 'gemini'
       return { version: 1, defaultProviderId, providers }
     } catch {
-      return { version: 1, defaultProviderId: 'gemini', providers: [defaultGeminiRecord(now)] }
+      return {
+        version: 1,
+        defaultProviderId: 'gemini',
+        providers: [defaultGeminiRecord(now)],
+      }
     }
   }
 
@@ -436,9 +492,10 @@ export class InferenceProviderStore {
     await writeFileAtomic(this.filePath, `${JSON.stringify(data, null, 2)}\n`)
   }
 
-  async resolveCredentials(
-    provider: InferenceProviderRecord,
-  ): Promise<{ apiKey: string | null; source: 'env' | 'secret_store' | 'missing' }> {
+  async resolveCredentials(provider: InferenceProviderRecord): Promise<{
+    apiKey: string | null
+    source: 'env' | 'secret_store' | 'missing'
+  }> {
     if (provider.apiFormat === 'gemini' && provider.builtin) {
       const key = process.env.GEMINI_API_KEY?.trim() ?? ''
       if (key && key !== 'MY_GEMINI_API_KEY') {
@@ -519,20 +576,20 @@ export class InferenceProviderStore {
     const targetId = requestedId?.trim() || data.defaultProviderId
     const provider = data.providers.find((p) => p.id === targetId)
     if (!provider) {
-      throw new Error(`Nie znaleziono dostawcy AI "${targetId}".`)
+      throw new Error(`No AI provider "${targetId}" found.`)
     }
     if (!provider.enabled) {
-      throw new Error(`Dostawca AI "${provider.name}" jest obecnie wyłączony.`)
+      throw new Error(`AI provider "${provider.name}" is currently disabled.`)
     }
     const creds = await this.resolveCredentials(provider)
     if (!creds.apiKey || creds.source === 'missing') {
       if (provider.apiFormat === 'gemini' && provider.builtin) {
         throw new Error(
-          'Brak skonfigurowanego klucza GEMINI_API_KEY po stronie serwera. Ustaw klucz w Settings > Secrets lub wybierz innego skonfigurowanego dostawcę AI (np. OpenRouter, Nous, UnoRouter, Mistral).',
+          'No GEMINI_API_KEY configured on the server. Set the key in Settings > Secrets or pick another configured AI provider (for example OpenRouter, Nous, UnoRouter, Mistral).',
         )
       }
       throw new Error(
-        `Dostawca AI "${provider.name}" nie ma skonfigurowanego klucza API. Zapisz klucz w Skarbcu pod nazwą "${provider.secretName || 'api-key'}" lub ustaw zmienną środowiskową "${provider.envVarName || 'API_KEY'}".`,
+        `AI provider "${provider.name}" has no API key configured. Save the key in the vault as "${provider.secretName || 'api-key'}" or set the environment variable "${provider.envVarName || 'API_KEY'}".`,
       )
     }
     return { provider, apiKey: creds.apiKey, source: creds.source }
@@ -553,14 +610,14 @@ export class InferenceProviderStore {
   }): Promise<InferenceProviderPublicView> {
     const name = input.name.trim()
     if (!name || name.length > 80) {
-      throw new Error('Nazwa dostawcy AI musi mieć od 1 do 80 znaków.')
+      throw new Error('The AI provider name must be 1 to 80 characters.')
     }
     if (input.apiFormat === 'gemini') {
-      throw new Error('Wbudowany dostawca Google Gemini jest już zarejestrowany (id: "gemini").')
+      throw new Error('The built-in Google Gemini provider is already registered (id: "gemini").')
     }
     const defaultModel = input.defaultModel.trim()
     if (!defaultModel || defaultModel.length > 160) {
-      throw new Error('Podaj nazwę domyślnego modelu (1–160 znaków).')
+      throw new Error('Give the default model name (1-160 characters).')
     }
     const validatedUrl = await validateInferenceBaseUrl(input.baseUrl, this.allowLoopback)
     const envVarName = validateSafeEnvVarName(input.envVarName)
@@ -573,7 +630,7 @@ export class InferenceProviderStore {
     return withLock(this.lockDir, 'inference-providers', async () => {
       const data = await this.load()
       if (data.providers.length >= 40) {
-        throw new Error('Osiągnięto limit 40 dostawców AI.')
+        throw new Error('The limit of 40 AI providers is reached.')
       }
       const now = new Date().toISOString()
       const slugBase = name
@@ -627,12 +684,12 @@ export class InferenceProviderStore {
       const data = await this.load()
       const target = data.providers.find((p) => p.id === id)
       if (!target) {
-        throw new Error(`Nie znaleziono dostawcy AI "${id}".`)
+        throw new Error(`No AI provider "${id}" found.`)
       }
 
       if (patch.name !== undefined && !target.builtin) {
         const clean = patch.name.trim()
-        if (!clean || clean.length > 80) throw new Error('Nazwa dostawcy AI musi mieć 1–80 znaków.')
+        if (!clean || clean.length > 80) throw new Error('The AI provider name must be 1-80 characters.')
         target.name = clean
       }
       if (patch.baseUrl !== undefined && !target.builtin) {
@@ -640,7 +697,7 @@ export class InferenceProviderStore {
       }
       if (patch.defaultModel !== undefined) {
         const cleanModel = patch.defaultModel.trim()
-        if (!cleanModel || cleanModel.length > 160) throw new Error('Podaj poprawną nazwę modelu.')
+        if (!cleanModel || cleanModel.length > 160) throw new Error('Give a valid model name.')
         target.defaultModel = cleanModel
         if (!target.models.includes(cleanModel)) {
           target.models = [cleanModel, ...target.models].slice(0, 80)
@@ -674,10 +731,10 @@ export class InferenceProviderStore {
       const data = await this.load()
       const target = data.providers.find((p) => p.id === id)
       if (!target) {
-        throw new Error(`Nie znaleziono dostawcy AI "${id}".`)
+        throw new Error(`No AI provider "${id}" found.`)
       }
       if (!target.enabled) {
-        throw new Error('Nie można ustawić wyłączonego dostawcy jako domyślnego.')
+        throw new Error('A disabled provider cannot be the default.')
       }
       data.defaultProviderId = target.id
       await this.save(data)
@@ -710,8 +767,8 @@ export class InferenceProviderStore {
     return withLock(this.lockDir, 'inference-providers', async () => {
       const data = await this.load()
       const target = data.providers.find((p) => p.id === id)
-      if (!target) throw new Error(`Nie znaleziono dostawcy AI "${id}".`)
-      if (target.builtin) throw new Error('Wbudowanego dostawcy Google Gemini nie można usunąć.')
+      if (!target) throw new Error(`No AI provider "${id}" found.`)
+      if (target.builtin) throw new Error('The built-in Google Gemini provider cannot be removed.')
       data.providers = data.providers.filter((p) => p.id !== id)
       if (data.defaultProviderId === id) {
         data.defaultProviderId = 'gemini'

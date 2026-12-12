@@ -6,11 +6,7 @@ import { withLock } from '../lib/lock.js'
 import type { TraceStore } from './traces.js'
 
 export type SkillOptimizationCategory =
-  | 'verb_reduction'
-  | 'step_reorder'
-  | 'tool_group_prune'
-  | 'memory_preinject'
-  | 'cache_pattern'
+  'verb_reduction' | 'step_reorder' | 'tool_group_prune' | 'memory_preinject' | 'cache_pattern'
 
 export interface SkillOptimizationRecord {
   id: string
@@ -158,17 +154,21 @@ export class OptimizationJournalStore {
       if (t.calls >= 3 && (t.averageTokens > 1200 || t.p95Ms > 1500 || t.errors > 0)) {
         findings.push({
           id: `fnd_${randomBytes(4).toString('hex')}`,
-          skillSlug: t.tool.startsWith('fs_') ? 'file-operations' : t.tool.startsWith('memory_') ? 'memory-management' : 'core-agent-workflow',
+          skillSlug: t.tool.startsWith('fs_')
+            ? 'file-operations'
+            : t.tool.startsWith('memory_')
+              ? 'memory-management'
+              : 'core-agent-workflow',
           tracePattern: `High token/latency footprint in tool "${t.tool}" (${t.calls} calls, ~${Math.round(t.averageTokens)} tokens)`,
           category: t.averageTokens > 2000 ? 'verb_reduction' : 'step_reorder',
-          title: `Refaktoruj instrukcje dla narzędzia "${t.tool}" w celu redukcji zbędnych tokenów`,
-          observation: `Narzędzie "${t.tool}" wywołano ${t.calls} razy z średnim zużyciem ~${Math.round(t.averageTokens)} tokenów i opóźnieniem p95 ${Math.round(t.p95Ms)} ms. Analiza trejsem wskazuje na powtarzalne pełne zrzuty bez filtrowania.`,
-          recommendedRefactoring: `Ogranicz zakres zwracanych danych w instrukcjach skilla i dodaj parametry paginacji lub filtrowania przed wywołaniem "${t.tool}".`,
+          title: `Refactor the instructions for tool "${t.tool}" to cut redundant tokens`,
+          observation: `Tool "${t.tool}" was called ${t.calls} times with an average of about ${Math.round(t.averageTokens)} tokens and p95 latency of ${Math.round(t.p95Ms)} ms. Trace analysis shows repeated full dumps without filtering.`,
+          recommendedRefactoring: `Narrow the data returned by the skill instructions and add pagination or filter parameters before calling "${t.tool}".`,
           estimatedTokenSavingsPerRun: Math.round(t.averageTokens * 0.35),
           estimatedLatencySavingsMs: Math.round(t.p95Ms * 0.3),
           confidenceScore: t.errors > 0 ? 92 : 84,
           evidenceTraceCount: t.calls,
-          suggestedDiffMarkdown: `--- a/SKILL.md\n+++ b/SKILL.md\n@@ -12,4 +12,4 @@\n-- Zwracaj pełny zrzut wyników z narzędzia ${t.tool}.\n++ Zwracaj wyłącznie zfiltrowane podsumowanie z narzędzia ${t.tool} (max 50 linii).`,
+          suggestedDiffMarkdown: `--- a/SKILL.md\n+++ b/SKILL.md\n@@ -12,4 +12,4 @@\n-- Return the full result dump of tool ${t.tool}.\n++ Return only a filtered summary from tool ${t.tool} (max 50 lines).`,
           createdAt: now,
           status: 'pending_review',
         })
@@ -182,14 +182,15 @@ export class OptimizationJournalStore {
         skillSlug: 'core-agent-workflow',
         tracePattern: `Detected ${dupCount} duplicate tool call sequences in recent execution traces`,
         category: 'step_reorder',
-        title: 'Zmień kolejność kroków tak, aby unikać powtarzania tych samych odczytów',
-        observation: `Wykryto ${dupCount} przypadków powielania identycznych zapytań narzędziowych w tej samej sesji bez zmiany stanu.`,
-        recommendedRefactoring: 'Wprowadź kotwiczenie stanu w pamięci roboczej (`memory_set`) przed rozpoczęciem wieloetapowych analiz.',
+        title: 'Reorder the steps so the same reads are not repeated',
+        observation: `Detected ${dupCount} cases of duplicated identical tool queries in the same session with no state change.`,
+        recommendedRefactoring:
+          'Anchor the state in working memory (`memory_set`) before starting multi-step analyses.',
         estimatedTokenSavingsPerRun: 850,
         estimatedLatencySavingsMs: 420,
         confidenceScore: 89,
         evidenceTraceCount: dupCount,
-        suggestedDiffMarkdown: `--- a/SKILL.md\n+++ b/SKILL.md\n@@ -5,3 +5,3 @@\n- Zawsze sprawdzaj stan bezpośrednio przez narzędzia odczytu.\n+ Sprawdzaj cache w pamięci roboczej przed ponownym odpytywaniem systemów zewnętrznych.`,
+        suggestedDiffMarkdown: `--- a/SKILL.md\n+++ b/SKILL.md\n@@ -5,3 +5,3 @@\n- Always check the state directly with the read tools.\n+ Check the working memory cache before querying external systems again.`,
         createdAt: now,
         status: 'pending_review',
       })

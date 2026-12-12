@@ -125,10 +125,16 @@ export function shellQuote(value: string): string {
   return `'${value.split("'").join(`'\\''`)}'`
 }
 
-export async function containerAvailable(binary: string, timeoutMs = 8_000): Promise<{ available: boolean; error?: string }> {
+export async function containerAvailable(
+  binary: string,
+  timeoutMs = 8_000,
+): Promise<{ available: boolean; error?: string }> {
   const info = await engineInfo(binary, timeoutMs)
   if (info.available) return { available: true }
-  return { available: false, error: info.error ?? 'Docker daemon is not available.' }
+  return {
+    available: false,
+    error: info.error ?? 'Docker daemon is not available.',
+  }
 }
 
 interface ProcessOutcome {
@@ -311,7 +317,7 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
       stderr: '',
       truncated: false,
       errorCode: 'SANDBOX_BACKEND_UNAVAILABLE',
-      errorMessage: `Kontener nie może wystartować: ${availability.error ?? 'brak demona Docker.'} Nic nie zostało uruchomione.`,
+      errorMessage: `The container cannot start: ${availability.error ?? 'no Docker daemon.'} Nothing was run.`,
       limitHit: null,
       secretNames: input.secretNames,
     }
@@ -322,12 +328,7 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
   const name = `mcp-aio-sbx-${randomBytes(6).toString('hex')}`
   const envDir = await mkdtemp(join(tmpdir(), 'mcp-aio-sbx-env-'))
   const envFile = join(envDir, 'run.env')
-  const envLines: string[] = [
-    'HOME=/work',
-    'TMPDIR=/tmp',
-    `SANDBOX_EGRESS=${input.egress.mode}`,
-    'LANG=C.UTF-8',
-  ]
+  const envLines: string[] = ['HOME=/work', 'TMPDIR=/tmp', `SANDBOX_EGRESS=${input.egress.mode}`, 'LANG=C.UTF-8']
   for (const [key, value] of Object.entries(input.secrets)) {
     envLines.push(`${key}=${value}`)
   }
@@ -337,7 +338,10 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
     }
     envLines.push('no_proxy=localhost,127.0.0.1')
   }
-  await writeFile(envFile, `${envLines.join('\n')}\n`, { encoding: 'utf8', mode: 0o600 })
+  await writeFile(envFile, `${envLines.join('\n')}\n`, {
+    encoding: 'utf8',
+    mode: 0o600,
+  })
   await chmod(envDir, 0o700).catch(() => undefined)
   await chmod(envFile, 0o600).catch(() => undefined)
 
@@ -400,7 +404,9 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
       timeoutMs: input.limits.timeoutMs,
       maxOutputBytes: input.limits.maxOutputBytes,
       onTimeout: async () => {
-        await runDocker(input.dockerBinary, ['rm', '-f', name], { timeoutMs: 15_000 }).catch(() => undefined)
+        await runDocker(input.dockerBinary, ['rm', '-f', name], {
+          timeoutMs: 15_000,
+        }).catch(() => undefined)
       },
     })
   } finally {
@@ -417,7 +423,7 @@ export async function runInContainer(input: SandboxRunInput): Promise<SandboxRun
   const result = buildResult('container', outcome, input, limit, started)
   if (outcome.exitCode === 125 && !result.errorCode) {
     result.errorCode = 'SANDBOX_DOCKER_ERROR'
-    result.errorMessage = 'Docker odrzucił uruchomienie kontenera (kod 125). Zobacz stderr.'
+    result.errorMessage = 'Docker rejected the container start (code 125). See stderr.'
     result.ok = false
   }
   return result
@@ -437,23 +443,23 @@ function buildResult(
   if (proc.timedOut) {
     errorCode = 'SANDBOX_TIMEOUT'
     limitHit = 'time'
-    errorMessage = `Zadanie przekroczyło limit czasu ${input.limits.timeoutMs} ms i zostało zatrzymane.`
+    errorMessage = `The task exceeded the ${input.limits.timeoutMs} ms time limit and was stopped.`
   } else if (proc.killedForOutput) {
     errorCode = 'SANDBOX_OUTPUT_LIMIT'
     limitHit = 'output'
-    errorMessage = `Wyjście przekroczyło limit ${input.limits.maxOutputBytes} bajtów; proces został zatrzymany.`
+    errorMessage = `The output exceeded the ${input.limits.maxOutputBytes} byte limit; the process was stopped.`
   } else if (limit === 'memory') {
     errorCode = 'SANDBOX_MEMORY_LIMIT'
     limitHit = 'memory'
-    errorMessage = `Zadanie przekroczyło limit pamięci ${input.limits.maxMemoryMb} MB.`
+    errorMessage = `The task exceeded the ${input.limits.maxMemoryMb} MB memory limit.`
   } else if (limit === 'cpu') {
     errorCode = 'SANDBOX_CPU_LIMIT'
     limitHit = 'cpu'
-    errorMessage = `Zadanie przekroczyło limit czasu CPU ${input.limits.maxCpuSeconds} s.`
+    errorMessage = `The task exceeded the ${input.limits.maxCpuSeconds} s CPU time limit.`
   } else if (proc.truncated) {
     errorCode = 'SANDBOX_OUTPUT_LIMIT'
     limitHit = 'output'
-    errorMessage = `Wyjście przekroczyło limit ${input.limits.maxOutputBytes} bajtów i zostało ucięte.`
+    errorMessage = `The output exceeded the ${input.limits.maxOutputBytes} byte limit and was truncated.`
   }
 
   const ok = proc.exitCode === 0 && !proc.timedOut && !limit && !proc.truncated && !proc.killedForOutput
@@ -497,4 +503,3 @@ export async function resolveTaskSecrets(
   }
   return { values, missing }
 }
-

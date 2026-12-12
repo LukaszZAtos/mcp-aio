@@ -86,7 +86,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'sandbox_exec',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Wykonywanie poleceń powłoki w piaskownicy lub przestrzeni roboczej wymaga zatwierdzenia parametrów.',
+      description: 'Running shell commands in the sandbox or workspace requires parameter approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -95,7 +95,8 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'fs_delete,skill_delete,memory_delete,sandbox_reset,app_remove,secret_remove,snapshot_restore',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Nieodwracalne usuwanie lub nadpisywanie plików, skilli, pamięci, sekretów i snapshotów wymaga zgody operatora.',
+      description:
+        'Irreversible deletion or overwriting of files, skills, memory, secrets and snapshots requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -104,7 +105,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'http_request',
       riskLevel: 'medium',
       action: 'require_approval',
-      description: 'Zewnętrzne żądania HTTP modyfikujące stan (POST, PUT, PATCH, DELETE) wymagają zatwierdzenia celu.',
+      description: 'External state-changing HTTP requests (POST, PUT, PATCH, DELETE) require target approval.',
       matchCondition: 'http_mutating',
       updatedAt: now,
     },
@@ -113,7 +114,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'app_deploy',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Budowanie i publikowanie kontenerów aplikacji wymaga zatwierdzenia operatora.',
+      description: 'Building and publishing application containers requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -122,7 +123,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'pages_deploy,pages_delete',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Publikacja i usuwanie projektów lub wdrożeń na Cloudflare Pages wymaga zatwierdzenia operatora.',
+      description: 'Publishing and deleting projects or deployments on Cloudflare Pages requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -131,7 +132,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'git_commit,git_branch',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Zatwierdzanie zmian w Git (commit) oraz tworzenie, przełączanie i usuwanie gałęzi wymaga zgody operatora.',
+      description: 'Committing Git changes and creating, switching or deleting branches requires operator approval.',
       matchCondition: 'git_mutating',
       updatedAt: now,
     },
@@ -140,7 +141,8 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'db_execute',
       riskLevel: 'medium',
       action: 'require_approval',
-      description: 'Operacje zapisu i modyfikacji schematu SQLite (INSERT, UPDATE, DELETE, CREATE, ALTER) wymagają zgody operatora.',
+      description:
+        'SQLite write and schema change operations (INSERT, UPDATE, DELETE, CREATE, ALTER) require operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -149,7 +151,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'cron_create,cron_delete,cron_toggle,webhook_create,webhook_delete',
       riskLevel: 'medium',
       action: 'require_approval',
-      description: 'Tworzenie, przełączanie i usuwanie harmonogramów cron oraz webhooków wymaga zgody operatora.',
+      description: 'Creating, switching and deleting cron schedules and webhooks requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -158,7 +160,8 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'dojo_schedule_create,dojo_schedule_toggle,dojo_schedule_run_now,dojo_schedule_delete',
       riskLevel: 'medium',
       action: 'require_approval',
-      description: 'Rejestrowanie, przełączanie, ręczne wyzwalanie i usuwanie cyklicznych zadań tła Dojo wymaga zgody operatora.',
+      description:
+        'Registering, switching, manually triggering and deleting recurring Dojo background tasks requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -167,7 +170,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'mcp_bridge_add,mcp_bridge_remove,mcp_bridge_call',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Rejestrowanie, usuwanie i wywoływanie narzędzi na zewnętrznych serwerach MCP wymaga zgody operatora.',
+      description: 'Registering, removing and calling tools on external MCP servers requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -176,7 +179,8 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'mcp_bridge_toggle,bridge_*',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Przełączanie mostka MCP oraz bezpośrednie wywołania natywnie zamontowanych narzędzi bridge_* wymagają zgody operatora.',
+      description:
+        'Switching the MCP bridge and direct calls to natively mounted bridge_* tools require operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -185,7 +189,8 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'mcp_bridge_repin',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Zatwierdzanie nowych hashy SHA-256 i zdejmowanie kwarantanny ze zmienionego serwera MCP (Re-pin) wymaga zgody operatora.',
+      description:
+        'Zatwierdzanie nowych hashy SHA-256 i zdejmowanie kwarantanny ze zmienionego serwera MCP (Re-pin) wymaga zgody operatora.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -194,7 +199,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'workflow_save,workflow_run,workflow_delete',
       riskLevel: 'medium',
       action: 'require_approval',
-      description: 'Zapisywanie, uruchamianie i usuwanie wieloetapowych pipeline-ów workflow wymaga zgody operatora.',
+      description: 'Saving, running and deleting multi-step workflow pipelines requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -203,7 +208,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'process_start,process_stop',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Uruchamianie i zatrzymywanie długotrwałych procesów w tle wymaga zgody operatora.',
+      description: 'Starting and stopping long-running background processes requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -212,7 +217,8 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: 'goal_delete',
       riskLevel: 'high',
       action: 'require_approval',
-      description: 'Usuwanie zdefiniowanych celów wraz z ich kryteriami weryfikacji i dziennikiem postępów wymaga zgody operatora.',
+      description:
+        'Deleting defined goals with their verification criteria and progress log requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -221,7 +227,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       toolPattern: '*',
       riskLevel: 'low',
       action: 'allow',
-      description: 'Domyślna reguła dla bezpiecznych operacji odczytu, pamięci, zadań i analizy śladów.',
+      description: 'Default rule for safe read, memory, task and trace analysis operations.',
       matchCondition: 'always',
       updatedAt: now,
     },
@@ -230,7 +236,10 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
 
 function matchesPattern(pattern: string, toolName: string): boolean {
   if (pattern.trim() === '*') return true
-  const parts = pattern.split(',').map((p) => p.trim()).filter(Boolean)
+  const parts = pattern
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
   for (const part of parts) {
     if (part === toolName) return true
     if (part.endsWith('*') && toolName.startsWith(part.slice(0, -1))) return true
@@ -368,7 +377,10 @@ export class PolicyStore {
     }
   }
 
-  async evaluateToolCall(tool: string, args: Record<string, unknown>): Promise<{
+  async evaluateToolCall(
+    tool: string,
+    args: Record<string, unknown>,
+  ): Promise<{
     action: PolicyAction
     riskLevel: RiskLevel
     rule: ToolPolicyRule
@@ -381,8 +393,18 @@ export class PolicyStore {
 
   async simulateWhatIf(input: {
     draftRules?: Array<Omit<ToolPolicyRule, 'updatedAt'> & { updatedAt?: string }>
-    scenarios: Array<{ label?: string; tool: string; args?: Record<string, unknown> }>
-    historicalTraces?: Array<{ id: string; ts: string; sessionId: string; tool?: string; args?: string }>
+    scenarios: Array<{
+      label?: string
+      tool: string
+      args?: Record<string, unknown>
+    }>
+    historicalTraces?: Array<{
+      id: string
+      ts: string
+      sessionId: string
+      tool?: string
+      args?: string
+    }>
   }): Promise<{
     simulatedAt: string
     hypotheticalRulesCount: number
@@ -392,8 +414,18 @@ export class PolicyStore {
       tool: string
       target: string
       paramsHash: string
-      live: { action: PolicyAction; riskLevel: RiskLevel; ruleId: string; ruleDescription: string }
-      hypothetical: { action: PolicyAction; riskLevel: RiskLevel; ruleId: string; ruleDescription: string }
+      live: {
+        action: PolicyAction
+        riskLevel: RiskLevel
+        ruleId: string
+        ruleDescription: string
+      }
+      hypothetical: {
+        action: PolicyAction
+        riskLevel: RiskLevel
+        ruleId: string
+        ruleDescription: string
+      }
       changed: boolean
     }>
     historicalBacktest: {
@@ -557,11 +589,18 @@ export class PolicyStore {
   }
 
   private async saveApprovals(approvals: ApprovalRequestRecord[]): Promise<void> {
-    const payload: ApprovalsFile = { version: 1, approvals: approvals.slice(-1000) }
+    const payload: ApprovalsFile = {
+      version: 1,
+      approvals: approvals.slice(-1000),
+    }
     await writeFileAtomic(this.approvalsFile, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
-  async listApprovals(filter?: { status?: ApprovalStatus; sessionId?: string; runId?: string }): Promise<ApprovalRequestRecord[]> {
+  async listApprovals(filter?: {
+    status?: ApprovalStatus
+    sessionId?: string
+    runId?: string
+  }): Promise<ApprovalRequestRecord[]> {
     await this.init()
     const all = await this.loadApprovals()
     return all
@@ -642,7 +681,11 @@ export class PolicyStore {
     sessionId: string
     tool: string
     args: Record<string, unknown>
-  }): Promise<{ ok: boolean; record: ApprovalRequestRecord | null; reason?: string }> {
+  }): Promise<{
+    ok: boolean
+    record: ApprovalRequestRecord | null
+    reason?: string
+  }> {
     return withLock(this.lockDir, 'approvals', async () => {
       const approvals = await this.loadApprovals()
       const target = extractToolTarget(input.tool, input.args)
@@ -651,7 +694,13 @@ export class PolicyStore {
 
       const candidate = approvals.find((a) => {
         if (input.approvalId && a.id !== input.approvalId) return false
-        return a.sessionId === input.sessionId && a.tool === input.tool && a.paramsHash === paramsHash && a.status === 'approved' && a.consumedAt === null
+        return (
+          a.sessionId === input.sessionId &&
+          a.tool === input.tool &&
+          a.paramsHash === paramsHash &&
+          a.status === 'approved' &&
+          a.consumedAt === null
+        )
       })
 
       if (!candidate) {
@@ -662,22 +711,34 @@ export class PolicyStore {
             return {
               ok: false,
               record: byId,
-              reason: 'Parametry wywołania uległy zmianie po udzieleniu zgody (niezgodny skrót parametrów). Wymagana nowa zgoda.',
+              reason: 'The call parameters changed after approval (parameter digest mismatch). New approval required.',
             }
           }
           if (byId && Date.parse(byId.expiresAt) <= now) {
             byId.status = 'expired'
             await this.saveApprovals(approvals)
-            return { ok: false, record: byId, reason: 'Zgoda wygasła przed wykonaniem operacji.' }
+            return {
+              ok: false,
+              record: byId,
+              reason: 'Consent expired before the operation ran.',
+            }
           }
         }
-        return { ok: false, record: null, reason: 'Brak ważnej zgody dla tej operacji i zestawu parametrów.' }
+        return {
+          ok: false,
+          record: null,
+          reason: 'No valid consent for this operation and parameter set.',
+        }
       }
 
       if (Date.parse(candidate.expiresAt) <= now) {
         candidate.status = 'expired'
         await this.saveApprovals(approvals)
-        return { ok: false, record: candidate, reason: 'Zgoda wygasła przed wykonaniem operacji.' }
+        return {
+          ok: false,
+          record: candidate,
+          reason: 'Consent expired before the operation ran.',
+        }
       }
 
       candidate.consumedAt = new Date(now).toISOString()
@@ -697,12 +758,12 @@ export class PolicyStore {
       const target = approvals.find((a) => a.id === id)
       if (!target) return null
       if (target.status !== 'pending') {
-        throw new Error(`Wniosek ${id} nie jest już oczekujący (obecny stan: ${target.status}).`)
+        throw new Error(`Request ${id} is no longer pending (current state: ${target.status}).`)
       }
       if (Date.parse(target.expiresAt) <= Date.now()) {
         target.status = 'expired'
         await this.saveApprovals(approvals)
-        throw new Error(`Wniosek ${id} wygasł i nie może zostać zatwierdzony.`)
+        throw new Error(`Request ${id} expired and cannot be approved.`)
       }
       target.status = decision
       target.decidedAt = new Date().toISOString()

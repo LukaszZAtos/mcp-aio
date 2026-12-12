@@ -7,19 +7,9 @@ import { redactText } from '../lib/redact.js'
 import { computeNextRunIso, validateCronExpression } from './automations.js'
 import type { WorkstreamPriority } from './orchestrator.js'
 
-export type DojoScheduleLastStatus =
-  | 'idle'
-  | 'running'
-  | 'succeeded'
-  | 'failed'
-  | 'skipped_paused'
-  | 'skipped_budget'
+export type DojoScheduleLastStatus = 'idle' | 'running' | 'succeeded' | 'failed' | 'skipped_paused' | 'skipped_budget'
 
-export type DojoScheduleTriggerSource =
-  | 'cron_tick'
-  | 'orchestrator_offline'
-  | 'manual_ui'
-  | 'mcp_tool'
+export type DojoScheduleTriggerSource = 'cron_tick' | 'orchestrator_offline' | 'manual_ui' | 'mcp_tool'
 
 export interface DojoScheduledTaskRecord {
   id: string
@@ -96,8 +86,12 @@ export class DojoScheduleStore {
       }
       return {
         version: 1,
-        tasks: Array.isArray(parsed.tasks) ? parsed.tasks.filter((t): t is DojoScheduledTaskRecord => typeof t?.id === 'string') : [],
-        executions: Array.isArray(parsed.executions) ? parsed.executions.filter((e): e is DojoScheduleExecutionRecord => typeof e?.id === 'string') : [],
+        tasks: Array.isArray(parsed.tasks)
+          ? parsed.tasks.filter((t): t is DojoScheduledTaskRecord => typeof t?.id === 'string')
+          : [],
+        executions: Array.isArray(parsed.executions)
+          ? parsed.executions.filter((e): e is DojoScheduleExecutionRecord => typeof e?.id === 'string')
+          : [],
       }
     } catch {
       return { version: 1, tasks: [], executions: [] }
@@ -227,7 +221,7 @@ export class DojoScheduleStore {
     return withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()
       const task = data.tasks.find((t) => t.id === id)
-      if (!task) throw new Error(`Nie znaleziono zadania harmonogramu Dojo "${id}".`)
+      if (!task) throw new Error(`No Dojo schedule task "${id}" found.`)
 
       const nowMs = Date.now()
       if (patch.enabled !== undefined) task.enabled = patch.enabled
@@ -246,7 +240,14 @@ export class DojoScheduleStore {
         task.nextRunAt = patch.nextRunAt
       } else {
         task.nextRunAt = task.enabled
-          ? computeNextRunIso({ intervalMinutes: task.intervalMinutes, cronExpr: task.cronExpr, enabled: true }, nowMs)
+          ? computeNextRunIso(
+              {
+                intervalMinutes: task.intervalMinutes,
+                cronExpr: task.cronExpr,
+                enabled: true,
+              },
+              nowMs,
+            )
           : null
       }
 
@@ -260,7 +261,7 @@ export class DojoScheduleStore {
     return withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()
       const idx = data.tasks.findIndex((t) => t.id === id)
-      if (idx < 0) throw new Error(`Nie znaleziono zadania harmonogramu Dojo "${id}".`)
+      if (idx < 0) throw new Error(`No Dojo schedule task "${id}" found.`)
       data.tasks.splice(idx, 1)
       await this.save(data)
       return { id, deleted: true }
@@ -287,7 +288,14 @@ export class DojoScheduleStore {
       task.lastStatus = 'running'
       task.lastRunAt = iso
       task.nextRunAt = task.enabled
-        ? computeNextRunIso({ intervalMinutes: task.intervalMinutes, cronExpr: task.cronExpr, enabled: true }, nowMs)
+        ? computeNextRunIso(
+            {
+              intervalMinutes: task.intervalMinutes,
+              cronExpr: task.cronExpr,
+              enabled: true,
+            },
+            nowMs,
+          )
         : null
       task.updatedAt = iso
       await this.save(data)
@@ -303,7 +311,10 @@ export class DojoScheduleStore {
     status: DojoScheduleExecutionRecord['status']
     summary: string
     durationMs?: number
-  }): Promise<{ task: DojoScheduledTaskRecord | null; execution: DojoScheduleExecutionRecord }> {
+  }): Promise<{
+    task: DojoScheduledTaskRecord | null
+    execution: DojoScheduleExecutionRecord
+  }> {
     return withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()
       const task = data.tasks.find((t) => t.id === input.taskId) ?? null
@@ -347,7 +358,11 @@ export class DojoScheduleStore {
 
   async finalizeExecutionByRunId(
     runId: string,
-    outcome: { status: 'succeeded' | 'failed'; summary: string; durationMs: number },
+    outcome: {
+      status: 'succeeded' | 'failed'
+      summary: string
+      durationMs: number
+    },
   ): Promise<void> {
     await withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()

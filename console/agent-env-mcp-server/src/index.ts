@@ -38,7 +38,10 @@ async function runConsentCommand(args: string[]): Promise<number> {
   if (sub === 'list') {
     const action = readFlagValue(args, '--action')
     const registry = action ? IRREVERSIBLE_ACTIONS.filter((item) => item.id === action) : IRREVERSIBLE_ACTIONS
-    const listed = await store.list({ action, includeInactive: args.includes('--all') })
+    const listed = await store.list({
+      action,
+      includeInactive: args.includes('--all'),
+    })
     process.stdout.write(
       `${JSON.stringify(
         {
@@ -78,7 +81,10 @@ async function runConsentCommand(args: string[]): Promise<number> {
       paramsHash: readFlagValue(args, '--params') ?? null,
       note: readFlagValue(args, '--note') ?? null,
     })
-    const decision = await store.check({ action: actionId, fourEyes: definition.fourEyes })
+    const decision = await store.check({
+      action: actionId,
+      fourEyes: definition.fourEyes,
+    })
     process.stdout.write(
       `${JSON.stringify(
         {
@@ -88,7 +94,7 @@ async function runConsentCommand(args: string[]): Promise<number> {
           fourEyes: definition.fourEyes,
           fourEyesHint:
             !decision.ok && decision.reason === 'second_eye_required'
-              ? 'Ta akcja wymaga drugiej zgody od innego operatora: powtórz grant z innym --by.'
+              ? 'This action needs a second approval from another operator: repeat the grant with a different --by.'
               : null,
         },
         null,

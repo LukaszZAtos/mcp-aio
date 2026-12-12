@@ -78,7 +78,13 @@ export function computeToolSchemaHash(tool: {
   inputSchema?: Record<string, unknown>
 }): string {
   return createHash('sha256')
-    .update(canonicalJson({ name: tool.name, description: tool.description ?? '', inputSchema: tool.inputSchema ?? null }))
+    .update(
+      canonicalJson({
+        name: tool.name,
+        description: tool.description ?? '',
+        inputSchema: tool.inputSchema ?? null,
+      }),
+    )
     .digest('hex')
 }
 
@@ -104,7 +110,8 @@ export function bridgedNativeToolName(serverName: string, serverId: string, remo
 function jsonPropToZod(prop: unknown): z.ZodTypeAny {
   if (!prop || typeof prop !== 'object') return z.unknown()
   const schema = prop as Record<string, unknown>
-  const desc = typeof schema.description === 'string' && schema.description.trim() ? schema.description.trim().slice(0, 240) : null
+  const desc =
+    typeof schema.description === 'string' && schema.description.trim() ? schema.description.trim().slice(0, 240) : null
   let inner: z.ZodTypeAny
   if (Array.isArray(schema.enum) && schema.enum.length > 0 && schema.enum.every((v) => typeof v === 'string')) {
     const vals = schema.enum as [string, ...string[]]
@@ -137,9 +144,14 @@ function jsonPropToZod(prop: unknown): z.ZodTypeAny {
   return desc ? inner.describe(desc) : inner
 }
 
-export function buildBridgedToolZodSchema(inputSchema?: Record<string, unknown>): z.ZodObject<Record<string, z.ZodTypeAny>> {
+export function buildBridgedToolZodSchema(
+  inputSchema?: Record<string, unknown>,
+): z.ZodObject<Record<string, z.ZodTypeAny>> {
   const props =
-    inputSchema && typeof inputSchema.properties === 'object' && inputSchema.properties && !Array.isArray(inputSchema.properties)
+    inputSchema &&
+    typeof inputSchema.properties === 'object' &&
+    inputSchema.properties &&
+    !Array.isArray(inputSchema.properties)
       ? (inputSchema.properties as Record<string, unknown>)
       : {}
   const required = new Set(
@@ -157,7 +169,13 @@ const ALLOWED_STDIO_BINARIES = new Set(['node', 'npx', 'uvx', 'python', 'python3
 
 function isPrivateOrMetadataIp(ip: string): boolean {
   const lower = ip.toLowerCase()
-  if (lower === '::1' || lower === '::' || lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd')) {
+  if (
+    lower === '::1' ||
+    lower === '::' ||
+    lower.startsWith('fe80:') ||
+    lower.startsWith('fc') ||
+    lower.startsWith('fd')
+  ) {
     return true
   }
   const v4 = lower.startsWith('::ffff:') ? lower.slice(7) : lower
@@ -179,30 +197,30 @@ export async function validateBridgeUrl(raw: string, allowLoopback = false): Pro
   try {
     parsed = new URL(raw.trim())
   } catch {
-    throw new Error(`Nieprawidłowy adres URL serwera MCP: "${raw}".`)
+    throw new Error(`Invalid MCP server URL: "${raw}".`)
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error(`Mostek MCP akceptuje wyłącznie adresy http:// lub https:// (otrzymano ${parsed.protocol}).`)
+    throw new Error(`The MCP Bridge accepts only http:// or https:// addresses (got ${parsed.protocol}).`)
   }
   const host = parsed.hostname.toLowerCase()
   if (host === 'metadata.google.internal' || host === '169.254.169.254') {
-    throw new Error('Dostęp do adresów metadanych chmurowych jest zablokowany.')
+    throw new Error('Access to cloud metadata addresses is blocked.')
   }
   const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '::1'
   if (isLocalHost) {
     if (!allowLoopback) {
-      throw new Error('Połączenia do adresów lokalnych (localhost/127.0.0.1) są domyślnie zablokowane ze względów bezpieczeństwa.')
+      throw new Error('Connections to local addresses (localhost/127.0.0.1) are blocked by default for security.')
     }
     return parsed.toString()
   }
   if (isIP(host) && isPrivateOrMetadataIp(host)) {
-    throw new Error(`Połączenie z prywatnym adresem IP (${host}) jest zablokowane.`)
+    throw new Error(`Connecting to a private IP address (${host}) is blocked.`)
   }
   try {
     const resolved = await lookup(host, { all: true })
     for (const addr of resolved) {
       if (isPrivateOrMetadataIp(addr.address)) {
-        throw new Error(`Host "${host}" wskazuje na prywatny lub zastrzeżony adres sieciowy.`)
+        throw new Error(`Host "${host}" resolves to a private or reserved network address.`)
       }
     }
   } catch (err) {
@@ -215,7 +233,7 @@ export async function validateBridgeUrl(raw: string, allowLoopback = false): Pro
 function validateStdioCommand(command: string): string {
   const clean = command.trim()
   if (!clean || /[\s;&|`$<>]/.test(clean)) {
-    throw new Error(`Polecenie stdio "${command}" musi być pojedynczą nazwą programu bez operatorów powłoki.`)
+    throw new Error(`The stdio command "${command}" must be a single program name with no shell operators.`)
   }
   const base = clean.split('/').pop() ?? clean
   if (!ALLOWED_STDIO_BINARIES.has(base)) {
@@ -337,7 +355,7 @@ export class McpBridgeService {
   }): Promise<BridgedServerRecord> {
     const name = input.name.trim()
     if (!name || name.length > 80) {
-      throw new Error('Nazwa serwera MCP musi mieć od 1 do 80 znaków.')
+      throw new Error('The MCP server name must be 1 to 80 characters.')
     }
 
     let validatedUrl: string | null = null
@@ -346,12 +364,12 @@ export class McpBridgeService {
 
     if (input.transport === 'stdio') {
       if (!input.command?.trim()) {
-        throw new Error('Dla transportu stdio wymagana jest komenda uruchomieniowa (np. npx, node, uvx).')
+        throw new Error('The stdio transport requires a start command (for example npx, node, uvx).')
       }
       validatedCommand = validateStdioCommand(input.command)
     } else {
       if (!input.url?.trim()) {
-        throw new Error(`Dla transportu ${input.transport} wymagany jest adres URL.`)
+        throw new Error(`The ${input.transport} transport requires a URL.`)
       }
       validatedUrl = await validateBridgeUrl(input.url, this.allowLoopback)
     }
@@ -359,13 +377,13 @@ export class McpBridgeService {
     const secretName = input.secretName?.trim() || null
     const envVarName = input.envVarName?.trim() || null
     if (envVarName && !/^[A-Z_][A-Z0-9_]{1,63}$/.test(envVarName)) {
-      throw new Error('Nazwa zmiennej środowiskowej dla sekretu musi składać się z wielkich liter, cyfr i podkreśleń.')
+      throw new Error('The secret environment variable name must use uppercase letters, digits and underscores.')
     }
 
     return withLock(this.lockDir, 'mcp-bridge', async () => {
       const servers = await this.load()
       if (servers.length >= 30) {
-        throw new Error('Osiągnięto limit 30 zarejestrowanych zewnętrznych serwerów MCP.')
+        throw new Error('Reached the limit of 30 registered external MCP servers.')
       }
       const now = new Date().toISOString()
       const record: BridgedServerRecord = {
@@ -405,7 +423,7 @@ export class McpBridgeService {
     return withLock(this.lockDir, 'mcp-bridge', async () => {
       const servers = await this.load()
       const target = servers.find((s) => s.id === id)
-      if (!target) throw new Error(`Nie znaleziono zewnętrznego serwera MCP "${id}".`)
+      if (!target) throw new Error(`No external MCP server "${id}" found.`)
       if (patch.enabled !== undefined) target.enabled = patch.enabled
       if (patch.exposeNativeTools !== undefined) target.exposeNativeTools = patch.exposeNativeTools
       target.updatedAt = new Date().toISOString()
@@ -423,26 +441,28 @@ export class McpBridgeService {
       const servers = await this.load()
       const next = servers.filter((s) => s.id !== id)
       if (next.length === servers.length) {
-        throw new Error(`Nie znaleziono zewnętrznego serwera MCP "${id}".`)
+        throw new Error(`No external MCP server "${id}" found.`)
       }
       await this.save(next)
       return { removed: true, id }
     })
   }
 
-  private async withConnectedClient<T>(
-    record: BridgedServerRecord,
-    fn: (client: Client) => Promise<T>,
-  ): Promise<T> {
+  private async withConnectedClient<T>(record: BridgedServerRecord, fn: (client: Client) => Promise<T>): Promise<T> {
     let secretValue: string | null = null
     if (record.secretName) {
       secretValue = await this.secrets.get(record.secretName)
       if (!secretValue) {
-        throw new Error(`Sekret "${record.secretName}" skonfigurowany dla serwera "${record.name}" nie istnieje w Skarbcu.`)
+        throw new Error(
+          `Secret "${record.secretName}" configured for server "${record.name}" does not exist in the vault.`,
+        )
       }
     }
 
-    const client = new Client({ name: 'mcp-aio-bridge', version: this.config.version })
+    const client = new Client({
+      name: 'mcp-aio-bridge',
+      version: this.config.version,
+    })
     let transport: StreamableHTTPClientTransport | SSEClientTransport | StdioClientTransport
 
     if (record.transport === 'stdio') {
@@ -474,7 +494,9 @@ export class McpBridgeService {
       transport =
         record.transport === 'sse'
           ? new SSEClientTransport(new URL(validated), { requestInit })
-          : new StreamableHTTPClientTransport(new URL(validated), { requestInit })
+          : new StreamableHTTPClientTransport(new URL(validated), {
+              requestInit,
+            })
     }
 
     try {
@@ -488,7 +510,7 @@ export class McpBridgeService {
 
   async sync(id: string): Promise<BridgedServerRecord> {
     const existing = await this.get(id)
-    if (!existing) throw new Error(`Nie znaleziono zewnętrznego serwera MCP "${id}".`)
+    if (!existing) throw new Error(`No external MCP server "${id}" found.`)
 
     let tools: BridgedToolMeta[] = []
     let syncError: string | null = null
@@ -513,7 +535,7 @@ export class McpBridgeService {
     const updated = await withLock(this.lockDir, 'mcp-bridge', async () => {
       const servers = await this.load()
       const target = servers.find((s) => s.id === id)
-      if (!target) throw new Error(`Nie znaleziono zewnętrznego serwera MCP "${id}".`)
+      if (!target) throw new Error(`No external MCP server "${id}" found.`)
       const now = new Date().toISOString()
 
       if (!syncError) {
@@ -590,7 +612,7 @@ export class McpBridgeService {
     })
 
     if (syncError) {
-      throw new Error(`Błąd synchronizacji serwera MCP "${existing.name}": ${syncError}`)
+      throw new Error(`MCP server "${existing.name}" sync error: ${syncError}`)
     }
     return updated
   }
@@ -599,7 +621,7 @@ export class McpBridgeService {
     return withLock(this.lockDir, 'mcp-bridge', async () => {
       const servers = await this.load()
       const target = servers.find((s) => s.id === id)
-      if (!target) throw new Error(`Nie znaleziono zewnętrznego serwera MCP "${id}".`)
+      if (!target) throw new Error(`No external MCP server "${id}" found.`)
       const now = new Date().toISOString()
       const nextHashes: Record<string, string> = {}
       for (const t of target.tools) {
@@ -631,9 +653,9 @@ export class McpBridgeService {
     text: string
   }> {
     const existing = await this.get(id)
-    if (!existing) throw new Error(`Nie znaleziono zewnętrznego serwera MCP "${id}".`)
+    if (!existing) throw new Error(`No external MCP server "${id}" found.`)
     if (!existing.enabled) {
-      throw new Error(`Zewnętrzny serwer MCP "${existing.name}" jest wyłączony.`)
+      throw new Error(`External MCP server "${existing.name}" is disabled.`)
     }
     if (existing.pinStatus === 'drift_detected') {
       const summary = existing.driftEvents
@@ -641,7 +663,7 @@ export class McpBridgeService {
         .map((d) => `${d.toolName} (${d.kind})`)
         .join(', ')
       throw new Error(
-        `TOOL_POISONING_QUARANTINE: Serwer MCP "${existing.name}" jest objęty kwarantanną z powodu nieautoryzowanej zmiany definicji narzędzi (${summary || 'zmiana hasha SHA-256'}). Operator musi zweryfikować zmiany i zatwierdzić nowe hashe (Re-pin).`,
+        `TOOL_POISONING_QUARANTINE: MCP server "${existing.name}" is quarantined because of an unauthorized tool definition change (${summary || 'SHA-256 hash change'}). The operator must review the changes and approve the new hashes (re-pin).`,
       )
     }
 
@@ -655,7 +677,9 @@ export class McpBridgeService {
     }
     const textParts = Array.isArray(safeResult.content)
       ? safeResult.content
-          .map((item) => (item && item.type === 'text' && typeof item.text === 'string' ? item.text : JSON.stringify(item)))
+          .map((item) =>
+            item && item.type === 'text' && typeof item.text === 'string' ? item.text : JSON.stringify(item),
+          )
           .join('\n')
       : JSON.stringify(safeResult)
 

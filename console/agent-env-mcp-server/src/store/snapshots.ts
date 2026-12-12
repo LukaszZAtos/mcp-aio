@@ -293,11 +293,7 @@ export class SnapshotStore {
         try {
           const parsed = JSON.parse(raw) as EncryptedSigningKeyFile
           const aesKey = scryptSync(kekSeed, Buffer.from(parsed.saltHex, 'hex'), 32)
-          const decipher = createDecipheriv(
-            'aes-256-gcm',
-            aesKey,
-            Buffer.from(parsed.ivHex, 'hex'),
-          )
+          const decipher = createDecipheriv('aes-256-gcm', aesKey, Buffer.from(parsed.ivHex, 'hex'))
           decipher.setAuthTag(Buffer.from(parsed.tagHex, 'hex'))
           const dec = Buffer.concat([
             decipher.update(Buffer.from(parsed.encryptedPrivateKeyHex, 'hex')),
@@ -352,7 +348,11 @@ export class SnapshotStore {
     })
   }
 
-  async getPublicKeyInfo(): Promise<{ keyId: string; publicKeyFingerprint: string; publicKeyPem: string }> {
+  async getPublicKeyInfo(): Promise<{
+    keyId: string
+    publicKeyFingerprint: string
+    publicKeyPem: string
+  }> {
     const key = await this.ensureSigningKeyPair()
     return {
       keyId: key.keyId,
@@ -435,9 +435,7 @@ export class SnapshotStore {
             ? Math.max(5, Math.min(200, Math.round(patch.maxRetained)))
             : current.maxRetained,
         dedupeIdenticalState:
-          typeof patch.dedupeIdenticalState === 'boolean'
-            ? patch.dedupeIdenticalState
-            : current.dedupeIdenticalState,
+          typeof patch.dedupeIdenticalState === 'boolean' ? patch.dedupeIdenticalState : current.dedupeIdenticalState,
         updatedAt: new Date().toISOString(),
       }
       await writeFileAtomic(this.configFile, `${JSON.stringify(next, null, 2)}\n`)
@@ -545,7 +543,11 @@ export class SnapshotStore {
       skillSlug?: string | null
       force?: boolean
     },
-  ): Promise<{ created: boolean; snapshot: WorkspaceSnapshotSummary; skippedReason?: string }> {
+  ): Promise<{
+    created: boolean
+    snapshot: WorkspaceSnapshotSummary
+    skippedReason?: string
+  }> {
     await this.init()
     return withLock(this.lockDir, 'snapshot-write', async () => {
       const cfg = await this.getConfig()
@@ -554,7 +556,11 @@ export class SnapshotStore {
         if (!cfg.enabled) {
           const existing = (await this.list(1))[0]
           if (existing) {
-            return { created: false, snapshot: existing, skippedReason: 'Auto-Snapshot jest wyłączony w konfiguracji.' }
+            return {
+              created: false,
+              snapshot: existing,
+              skippedReason: 'Auto-snapshot is disabled in the configuration.',
+            }
           }
         }
         if (!cfg.triggers.includes(input.milestone)) {
@@ -563,7 +569,7 @@ export class SnapshotStore {
             return {
               created: false,
               snapshot: existing,
-              skippedReason: `Wyzwalacz ${input.milestone} jest wyłączony.`,
+              skippedReason: `Trigger ${input.milestone} is disabled.`,
             }
           }
         }
@@ -594,7 +600,7 @@ export class SnapshotStore {
         return {
           created: false,
           snapshot: latest,
-          skippedReason: 'Stan pamięci, grafu i skilli nie uległ zmianie od ostatniego podpisanego punktu kontrolnego.',
+          skippedReason: 'Memory, graph and skill state is unchanged since the last signed checkpoint.',
         }
       }
 
@@ -718,8 +724,8 @@ export class SnapshotStore {
       },
       tamperedComponents: tampered,
       reason: valid
-        ? 'Podpis kryptograficzny Ed25519 oraz wszystkie skróty SHA-256 (pamięć, graf wiedzy, skille) są spójne.'
-        : `Wykryto naruszenie integralności w komponentach: ${tampered.join(', ')}.`,
+        ? 'The Ed25519 cryptographic signature and all SHA-256 digests (memory, knowledge graph, skills) are consistent.'
+        : `Integrity violation detected in the components: ${tampered.join(', ')}.`,
     }
   }
 
@@ -811,19 +817,19 @@ export class SnapshotStore {
   }> {
     const verification = await this.verifySnapshot(id)
     if (!verification) {
-      throw new Error(`Nie znaleziono punktu kontrolnego "${id}".`)
+      throw new Error(`No checkpoint "${id}" found.`)
     }
     if (!verification.valid) {
       throw new Error(
-        `Odmowa przywrócenia punktu kontrolnego "${id}" — weryfikacja podpisu Ed25519 nie powiodła się (${verification.reason}).`,
+        `Refused to restore checkpoint "${id}": Ed25519 signature verification failed (${verification.reason}).`,
       )
     }
     const record = await this.get(id)
-    if (!record) throw new Error(`Nie znaleziono danych punktu kontrolnego "${id}".`)
+    if (!record) throw new Error(`No checkpoint data "${id}" found.`)
 
     // 1. Create a signed safety backup before mutating live stores
     const backup = await this.createCheckpoint(deps, {
-      label: `Kopia bezpieczeństwa przed przywróceniem ${record.id}`,
+      label: `Backup copy before restoring ${record.id}`,
       milestone: 'pre_restore_safety',
       triggeredBy: actor,
       force: true,
@@ -850,7 +856,7 @@ export class SnapshotStore {
         author: actor,
         source: snapSkill.source ?? undefined,
         sourceUrl: snapSkill.sourceUrl ?? undefined,
-        reason: `Przywrócono z podpisanego snapshotu ${record.id}`,
+        reason: `Restored from signed snapshot ${record.id}`,
       })
     }
 

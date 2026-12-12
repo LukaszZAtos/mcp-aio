@@ -26,7 +26,11 @@ export interface RoutingDeps {
   outcomes: OutcomeStore
 }
 
-function routingPaths(config: Config): { prices: PriceStore; routes: RouteStore; receipts: ReceiptStore } {
+function routingPaths(config: Config): {
+  prices: PriceStore
+  routes: RouteStore
+  receipts: ReceiptStore
+} {
   const seedFile = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'routing', 'prices.json')
   return {
     prices: new PriceStore(config.pricesFile, seedFile),
@@ -45,7 +49,12 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
       description:
         'Read `$AGENT_ENV_HOME/routing/prices.json` (the shipped three sample tiers are copied there on first read). Each model has an input and an output price per one million tokens, an optional tier and a note; the catalog names the baseline model the saving is measured against. Also shows what 1,000 input and 500 output tokens cost on each model.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -54,10 +63,7 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         return okJson({
           ...catalog,
           costFor1000In500Out: Object.fromEntries(
-            Object.entries(catalog.models).map(([model, price]) => [
-              model,
-              PriceStore.cost(price, 1_000, 500),
-            ]),
+            Object.entries(catalog.models).map(([model, price]) => [model, PriceStore.cost(price, 1_000, 500)]),
           ),
           file: prices.filePath,
         })
@@ -81,7 +87,12 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         note: z.string().max(300).optional(),
         baseline: z.boolean().default(false),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -110,7 +121,12 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         budgetTaskId: z.string().max(120).optional(),
         budgetAgent: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -129,7 +145,12 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         // cheapest priced model is chosen, so no second mechanism is needed.
         let preferCheapest = false
         let budgetNote: string | undefined
-        const budgetStatuses: Array<{ id: string; state: string; usedPct: number | null; limitUsd: number }> = []
+        const budgetStatuses: Array<{
+          id: string
+          state: string
+          usedPct: number | null
+          limitUsd: number
+        }> = []
         if (args.budgetTaskId || args.budgetAgent) {
           const budgets = new BudgetStore(config.budgetsFile, config.budgetsJournalFile)
           const catalog = await budgets.read()
@@ -138,21 +159,14 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
             return args.budgetTaskId ? envelope.ref === args.budgetTaskId : false
           })
           const classReceipts = storedReceipts.filter((receipt) => receipt.taskClass === args.taskClass)
-          const nextCost =
-            classReceipts.length > 0 ? classReceipts[classReceipts.length - 1]!.costUsd : 0
+          const nextCost = classReceipts.length > 0 ? classReceipts[classReceipts.length - 1]!.costUsd : 0
           const nextTokens =
             classReceipts.length > 0
               ? classReceipts[classReceipts.length - 1]!.tokensIn + classReceipts[classReceipts.length - 1]!.tokensOut
               : 0
           for (const envelope of matching) {
             const status = statusOf(envelope, storedReceipts)
-            const state = projectedState(
-              envelope,
-              status.spendUsd,
-              status.spendTokens,
-              nextCost,
-              nextTokens,
-            )
+            const state = projectedState(envelope, status.spendUsd, status.spendTokens, nextCost, nextTokens)
             budgetStatuses.push({
               id: envelope.id,
               state,
@@ -191,10 +205,7 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
           decision.reason = `routing_disabled: short_task — ${tokens} tokens is below the ${config.minRoutingTokens} token threshold, so the baseline model ${decision.model} is used and the routing overhead is skipped`
           for (const alternative of decision.alternatives) {
             alternative.chosen = alternative.model === decision.model
-            alternative.note =
-              alternative.model === decision.model
-                ? `chosen: ${decision.reason}`
-                : alternative.note
+            alternative.note = alternative.model === decision.model ? `chosen: ${decision.reason}` : alternative.note
           }
         }
 
@@ -246,7 +257,12 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         outcome: z.enum(['success', 'failed', 'unknown']).default('success'),
         runId: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -256,7 +272,7 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         if (!price) {
           return fail(
             `unknown_model: ${args.model} has no price in ${prices.filePath}; add it with model_price_save before costing a call`,
-            `Dodaj cenę: model_price_save { "model": "${args.model}", "inputPerMTok": 3, "outputPerMTok": 15, "tier": "standard" }. Cennik: ${prices.filePath}. Lista modeli z ceną: model_price_list.`,
+            `Add a price: model_price_save { "model": "${args.model}", "inputPerMTok": 3, "outputPerMTok": 15, "tier": "standard" }. Price file: ${prices.filePath}. Models with prices: model_price_list.`,
           )
         }
         const baselinePrice = catalog.models[catalog.baselineModel] ?? null
@@ -269,8 +285,7 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         )
         const chosen = measurements.find((entry) => entry.model === args.model)?.passRate ?? null
         const baselineModel = catalog.baselineModel
-        const baselinePassRate =
-          measurements.find((entry) => entry.model === baselineModel)?.passRate ?? null
+        const baselinePassRate = measurements.find((entry) => entry.model === baselineModel)?.passRate ?? null
         const costUsd = PriceStore.cost(price, args.tokensIn, args.tokensOut)
         const baselineCostUsd = baselinePrice ? PriceStore.cost(baselinePrice, args.tokensIn, args.tokensOut) : costUsd
         const cheaper = baselineCostUsd > 0 && costUsd < baselineCostUsd
@@ -345,7 +360,12 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         taskClass: z.string().max(80).optional(),
         limit: z.number().int().min(1).max(50).default(10),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -363,9 +383,8 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
         )
         // Compact views only: a full decision carries its alternatives and the
         // report would grow past the inline budget after a few dozen calls.
-        const recentReceipts = (args.taskClass
-          ? allReceipts.filter((receipt) => receipt.taskClass === args.taskClass)
-          : allReceipts
+        const recentReceipts = (
+          args.taskClass ? allReceipts.filter((receipt) => receipt.taskClass === args.taskClass) : allReceipts
         )
           .slice(-args.limit)
           .reverse()
@@ -404,8 +423,15 @@ export function registerRoutingTools(server: McpServer, deps: RoutingDeps): void
           targetPct: SAVING_TARGET_PCT,
           decisions: { total: routeList.total, recent: recentDecisions },
           recentReceipts,
-          skippedLines: { receipts: receiptMeta.skippedLines, routes: routeList.skippedLines },
-          files: { receipts: receipts.filePath, routes: routes.filePath, prices: prices.filePath },
+          skippedLines: {
+            receipts: receiptMeta.skippedLines,
+            routes: routeList.skippedLines,
+          },
+          files: {
+            receipts: receipts.filePath,
+            routes: routes.filePath,
+            prices: prices.filePath,
+          },
         })
       } catch (error) {
         return fail(describeError(error))

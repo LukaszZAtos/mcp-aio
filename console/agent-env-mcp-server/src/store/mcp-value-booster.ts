@@ -155,7 +155,11 @@ export interface BlastRadiusAnalysisRecord {
   riskTier: 'low' | 'medium' | 'high' | 'critical'
   blastScore: number
   dependentModules: string[]
-  affectedWorkstreams: Array<{ workstreamId: string; agentId: string; ownedOverlap: string[] }>
+  affectedWorkstreams: Array<{
+    workstreamId: string
+    agentId: string
+    ownedOverlap: string[]
+  }>
   affectedContracts: string[]
   recommendedVerificationCommands: string[]
   recommendTransactionGuard: boolean
@@ -337,7 +341,7 @@ function analyzeSingleToolQuality(
     lower.includes('when:') ||
     lower.includes('kiedy:') ||
     lower.includes('use when') ||
-    lower.includes('użyj gdy') ||
+    lower.includes('use when') ||
     Boolean(healed)
   if (!hasWhenToUse) {
     smells.push('missing_when_to_use')
@@ -345,7 +349,7 @@ function analyzeSingleToolQuality(
 
   const hasFailureGuidance =
     lower.includes('recovery:') ||
-    lower.includes('błąd:') ||
+    lower.includes('error:') ||
     lower.includes('on error') ||
     lower.includes('if fails') ||
     lower.includes('fallback') ||
@@ -376,8 +380,8 @@ function analyzeSingleToolQuality(
   const baseScore = healed ? healed.clarityScoreAfter : Math.max(38, 96 - smells.length * 16)
   const recommendedFix =
     smells.length === 0
-      ? 'Kontrakt operacyjny kompletny (zawiera wyzwalacz WHEN, reguły parametrów i wskazówkę odzyskiwania).'
-      : `Wzbogać docstring o sekcje WHEN / PARAMS / RECOVERY (${smells.join(', ')}), aby wyeliminować błędne wywołania LLM.`
+      ? 'The operating contract is complete (it has a WHEN trigger, parameter rules and a recovery hint).'
+      : `Enrich the docstring with WHEN / PARAMS / RECOVERY sections (${smells.join(', ')}) to remove bad LLM calls.`
 
   return {
     toolName: tool.name,
@@ -392,7 +396,11 @@ function analyzeSingleToolQuality(
   }
 }
 
-function buildSynthesizedDocstring(toolName: string, group: string, originalDescription: string): {
+function buildSynthesizedDocstring(
+  toolName: string,
+  group: string,
+  originalDescription: string,
+): {
   whenToUse: string
   parameterRules: string
   recoveryHint: string
@@ -460,9 +468,7 @@ export class McpValueBoosterStore {
         const parsed = JSON.parse(raw) as Partial<McpValueBoosterPersistentState>
         if (parsed && typeof parsed === 'object') {
           const healedDocstrings =
-            parsed.healedDocstrings && typeof parsed.healedDocstrings === 'object'
-              ? parsed.healedDocstrings
-              : {}
+            parsed.healedDocstrings && typeof parsed.healedDocstrings === 'object' ? parsed.healedDocstrings : {}
           this.cachedHealedDocstrings = { ...healedDocstrings }
           return {
             version: 1,
@@ -515,7 +521,7 @@ export class McpValueBoosterStore {
           category: 'path_or_lease_conflict',
           severity: 'warning',
           rootCauseSummary:
-            'Próba zapisu do pliku objętego wyłączną dzierżawą innego strumienia roboczego w Orkiestratorze Projektów.',
+            'Attempt to write a file under the exclusive lease of another work stream in the Project Orchestrator.',
           avoidRetryWithSameArgs: true,
           suggestedNextTool: 'orchestrator_claim_paths',
           correctedArgsTemplate: {
@@ -523,9 +529,9 @@ export class McpValueBoosterStore {
             paths: ['src/server/ai-engine.ts'],
           },
           recoveryPlaybookSteps: [
-            'Nie ponawiaj wywołania fs_write z tymi samymi argumentami — strażnik dzierżaw ponownie je odrzuci.',
-            'Sprawdź właściciela ścieżki przez orchestrator_status lub zgłoś handoff przez orchestrator_handoff.',
-            'Po uzyskaniu dzierżawy (orchestrator_claim_paths) ponów zapis w ramach transakcji mcp_booster_tx_begin.',
+            'Do not repeat the fs_write call with the same arguments: the lease guard will reject it again.',
+            'Check the path owner with orchestrator_status or raise a handoff with orchestrator_handoff.',
+            'After acquiring the lease (orchestrator_claim_paths) retry the write inside an mcp_booster_tx_begin transaction.',
           ],
           estimatedTurnsSaved: 3,
           diagnosedAt: now,
@@ -555,12 +561,9 @@ export class McpValueBoosterStore {
   async buildReport(catalogTools?: AuditableToolInput[]): Promise<McpValueBoosterReport> {
     return withLock(this.lockDir, 'mcp-value-booster', async () => {
       const state = await this.loadState()
-      const toolsToAudit =
-        catalogTools && catalogTools.length > 0 ? catalogTools : DEFAULT_SEED_TOOLS
+      const toolsToAudit = catalogTools && catalogTools.length > 0 ? catalogTools : DEFAULT_SEED_TOOLS
 
-      const toolAudit = toolsToAudit.map((t) =>
-        analyzeSingleToolQuality(t, state.healedDocstrings[t.name]),
-      )
+      const toolAudit = toolsToAudit.map((t) => analyzeSingleToolQuality(t, state.healedDocstrings[t.name]))
 
       // Also include any healed tools not in the passed list
       for (const healed of Object.values(state.healedDocstrings)) {
@@ -578,26 +581,15 @@ export class McpValueBoosterStore {
         }
       }
 
-      const healedList = Object.values(state.healedDocstrings).sort((a, b) =>
-        b.healedAt.localeCompare(a.healedAt),
-      )
+      const healedList = Object.values(state.healedDocstrings).sort((a, b) => b.healedAt.localeCompare(a.healedAt))
       const avgClarity =
         toolAudit.length > 0
           ? Math.round(toolAudit.reduce((acc, t) => acc + t.clarityScore, 0) / toolAudit.length)
           : 100
       const toolsWithSmellsCount = toolAudit.filter((t) => t.smells.length > 0).length
-      const totalTurnsSavedByRecovery = state.recentDiagnoses.reduce(
-        (acc, d) => acc + d.estimatedTurnsSaved,
-        0,
-      )
-      const totalCompactionTokensSaved = state.compactedPackets.reduce(
-        (acc, p) => acc + p.tokensSaved,
-        0,
-      )
-      const totalPipelineTokensSaved = state.batchPipelines.reduce(
-        (acc, b) => acc + b.estimatedTokensSaved,
-        0,
-      )
+      const totalTurnsSavedByRecovery = state.recentDiagnoses.reduce((acc, d) => acc + d.estimatedTurnsSaved, 0)
+      const totalCompactionTokensSaved = state.compactedPackets.reduce((acc, p) => acc + p.tokensSaved, 0)
+      const totalPipelineTokensSaved = state.batchPipelines.reduce((acc, b) => acc + b.estimatedTokensSaved, 0)
 
       return {
         evaluatedAt: new Date().toISOString(),
@@ -609,10 +601,8 @@ export class McpValueBoosterStore {
           errorDiagnosesCount: state.recentDiagnoses.length,
           totalTurnsSavedByRecovery,
           activeTransactionsCount: state.transactions.filter((tx) => tx.status === 'active').length,
-          rolledBackTransactionsCount: state.transactions.filter((tx) => tx.status === 'rolled_back')
-            .length,
-          committedTransactionsCount: state.transactions.filter((tx) => tx.status === 'committed')
-            .length,
+          rolledBackTransactionsCount: state.transactions.filter((tx) => tx.status === 'rolled_back').length,
+          committedTransactionsCount: state.transactions.filter((tx) => tx.status === 'committed').length,
           compactedSessionsCount: state.compactedPackets.length,
           totalCompactionTokensSaved,
           batchPipelinesExecutedCount: state.batchPipelines.length,
@@ -669,7 +659,7 @@ export class McpValueBoosterStore {
       const originalDescription =
         input.originalDescription?.trim() ||
         DEFAULT_SEED_TOOLS.find((t) => t.name === toolName)?.description ||
-        `Narzędzie MCP ${toolName} w grupie ${group}.`
+        `MCP tool ${toolName} in group ${group}.`
 
       const beforeAudit = analyzeSingleToolQuality(
         { name: toolName, group, description: originalDescription },
@@ -752,22 +742,28 @@ export class McpValueBoosterStore {
 
       let category: ErrorRecoveryCategory = 'syntax_or_schema_mismatch'
       let severity: 'critical' | 'warning' | 'recoverable' = 'recoverable'
-      let rootCauseSummary = `Wywołanie narzędzia "${input.toolName}" zakończyło się błędem walidacji lub wykonania.`
+      let rootCauseSummary = `The tool call "${input.toolName}" failed with a validation or execution error.`
       let suggestedNextTool = 'tool_search'
-      let correctedArgsTemplate: Record<string, unknown> = { query: input.toolName }
+      let correctedArgsTemplate: Record<string, unknown> = {
+        query: input.toolName,
+      }
       let recoveryPlaybookSteps: string[] = []
       let estimatedTurnsSaved = 2
 
-      if (errUpper.includes('APPROVAL_REQUIRED') || errUpper.includes('PERMISSION') || errUpper.includes('DENIED_BY_POLICY')) {
+      if (
+        errUpper.includes('APPROVAL_REQUIRED') ||
+        errUpper.includes('PERMISSION') ||
+        errUpper.includes('DENIED_BY_POLICY')
+      ) {
         category = 'permission_or_approval'
         severity = 'warning'
-        rootCauseSummary = `Operacja "${input.toolName}" została zatrzymana przez Bramkę Zgód (wymagane zatwierdzenie operatora powiązane z kanonicznym skrótem paramsHash).`
+        rootCauseSummary = `Operation "${input.toolName}" was stopped by the approval gate (operator approval bound to the canonical paramsHash digest is required).`
         suggestedNextTool = 'policy_list_approvals'
         correctedArgsTemplate = { status: 'pending' }
         recoveryPlaybookSteps = [
-          'Zatrzymaj powtarzanie tego samego wywołania — każde wywołanie bez approvalToken wygeneruje identyczną blokadę.',
-          'Sprawdź oczekujący wniosek zgody przez policy_list_approvals lub poinformuj operatora w podsumowaniu kroku.',
-          'Po zatwierdzeniu przez operatora przekaż wydany approvalToken do dokładnie tych samych argumentów.',
+          'Stop repeating the same call: every call without an approvalToken produces the same block.',
+          'Check the pending approval request with policy_list_approvals or tell the operator in the step summary.',
+          'After operator approval pass the issued approvalToken with exactly the same arguments.',
         ]
         estimatedTurnsSaved = 4
       } else if (
@@ -780,58 +776,59 @@ export class McpValueBoosterStore {
         severity = 'warning'
         const rawPath = typeof failedArgs.path === 'string' ? failedArgs.path : 'src/index.ts'
         const sanitizedPath = rawPath.replace(/^(\.\.\/|\/)+/, '')
-        rootCauseSummary = `Niezgodność ścieżki lub konflikt dzierżawy pliku ("${rawPath}") podczas wywołania "${input.toolName}".`
-        suggestedNextTool = errUpper.includes('LEASE') || errUpper.includes('OWNED') ? 'orchestrator_claim_paths' : 'fs_list'
+        rootCauseSummary = `Path mismatch or file lease conflict ("${rawPath}") during the "${input.toolName}" call.`
+        suggestedNextTool =
+          errUpper.includes('LEASE') || errUpper.includes('OWNED') ? 'orchestrator_claim_paths' : 'fs_list'
         correctedArgsTemplate =
           suggestedNextTool === 'orchestrator_claim_paths'
             ? { paths: [sanitizedPath] }
             : { scope: failedArgs.scope ?? 'workspace', path: '.' }
         recoveryPlaybookSteps = [
-          `Znormalizuj ścieżkę do względnego formatu POSIX wewnątrz korzenia przestrzeni roboczej: "${sanitizedPath}".`,
-          'Zweryfikuj istnienie katalogu nadrzędnego za pomocą fs_list lub sprawdź dzierżawę w orchestrator_status.',
-          'Ponów wywołanie ze znormalizowaną ścieżką względną.',
+          `Normalize the path to a relative POSIX form inside the workspace root: "${sanitizedPath}".`,
+          'Verify the parent directory exists with fs_list or check the lease in orchestrator_status.',
+          'Retry the call with a normalized relative path.',
         ]
         estimatedTurnsSaved = 3
       } else if (errUpper.includes('LOOP_BREAKER_TRIPPED')) {
         category = 'loop_breaker_tripped'
         severity = 'critical'
-        rootCauseSummary = `Strażnik Kontekstu (Loop Breaker) zablokował powtarzające się identyczne wywołanie "${input.toolName}" kończące się błędem.`
+        rootCauseSummary = `The context guard (loop breaker) blocked the repeated identical "${input.toolName}" call that ends in an error.`
         suggestedNextTool = 'mcp_booster_compact_session'
         correctedArgsTemplate = { sessionId: 'default' }
         recoveryPlaybookSteps = [
-          'Natychmiast przerwij bieżącą pętlę ponowień — Loop Breaker odrzuci kolejne identyczne próby.',
-          'Skompaktuj kontekst sesji przez mcp_booster_compact_session i przeanalizuj pierwotną przyczynę błędu.',
-          'Zmień strategię lub użyj alternatywnego narzędzia (np. fs_grep zamiast wielokrotnego fs_read).',
+          'Stop the current retry loop: the loop breaker will reject further identical attempts.',
+          'Compact the session context with mcp_booster_compact_session and analyse the original cause of the error.',
+          'Change the strategy or use an alternative tool (for example fs_grep instead of repeated fs_read).',
         ]
         estimatedTurnsSaved = 5
       } else if (errUpper.includes('SQL') || errUpper.includes('ATTACH') || errUpper.includes('TABLE')) {
         category = 'database_or_query_guard'
         severity = 'recoverable'
-        rootCauseSummary = `Silnik bezpieczeństwa SQLite odrzucił zapytanie w "${input.toolName}" (błąd schematu, wielokrotna instrukcja lub niedozwolone polecenie).`
+        rootCauseSummary = `The SQLite safety engine rejected the query in "${input.toolName}" (schema error, multiple statements or a disallowed command).`
         suggestedNextTool = 'db_schema'
         correctedArgsTemplate = {
           database: typeof failedArgs.database === 'string' ? failedArgs.database : 'app',
         }
         recoveryPlaybookSteps = [
-          'Pobierz aktualny schemat tabel przez db_schema przed budowaniem kolejnego zapytania SQL.',
-          'Rozdziel wielokrotne instrukcje SQL na pojedyncze parametryzowane wywołania z tablicą params (?).',
+          'Fetch the current table schema with db_schema before building the next SQL query.',
+          'Split multiple SQL statements into single parameterized calls with a params array (?).',
         ]
         estimatedTurnsSaved = 3
       } else if (errUpper.includes('TIMEOUT') || errUpper.includes('ETIMEDOUT') || errUpper.includes('ECONN')) {
         category = 'transient_or_network'
         severity = 'warning'
-        rootCauseSummary = `Przekroczenie limitu czasu lub błąd połączenia sieciowego podczas wykonywania "${input.toolName}".`
+        rootCauseSummary = `Timeout or network connection error while running "${input.toolName}".`
         suggestedNextTool = 'roi_cache_lookup'
         correctedArgsTemplate = { toolName: input.toolName, args: failedArgs }
         recoveryPlaybookSteps = [
-          'Sprawdź w Cross-Agent Semantic Tool Cache (roi_cache_lookup), czy wynik tego wywołania jest już zbuforowany.',
-          'Ogranicz zakres zapytania (np. mniejszy limit wierszy lub węższy katalog) przed ponowną próbą.',
+          'Check the cross-agent semantic tool cache (roi_cache_lookup) to see whether this call result is already cached.',
+          'Narrow the query scope (for example a lower row limit or a narrower directory) before retrying.',
         ]
         estimatedTurnsSaved = 2
       } else {
         recoveryPlaybookSteps = [
-          `Zweryfikuj wymagane pola schematu JSON dla narzędzia "${input.toolName}".`,
-          'Pobierz wzbogacony kontrakt operacyjny narzędzia z audytora jakości MCP Booster.',
+          `Verify the required JSON schema fields for tool "${input.toolName}".`,
+          'Fetch the enriched tool operating contract from the MCP Booster quality auditor.',
         ]
       }
 
@@ -874,7 +871,7 @@ export class McpValueBoosterStore {
       const state = await this.loadState()
       const cleanPaths = [...new Set(input.paths.map((p) => p.trim()).filter(Boolean))].slice(0, 25)
       if (cleanPaths.length === 0) {
-        throw new Error('Podaj co najmniej jedną ścieżkę względną pliku do objęcia transakcją.')
+        throw new Error('Give at least one relative file path to include in the transaction.')
       }
 
       const files: WorkspaceFilePreImage[] = []
@@ -911,18 +908,15 @@ export class McpValueBoosterStore {
   /**
    * Pillar 3b: Commits an active workspace transaction and records post-image SHA-256 hashes.
    */
-  async commitWorkspaceTransaction(
-    txId: string,
-    workspaceDir: string,
-  ): Promise<WorkspaceTransactionRecord> {
+  async commitWorkspaceTransaction(txId: string, workspaceDir: string): Promise<WorkspaceTransactionRecord> {
     return withLock(this.lockDir, 'mcp-value-booster', async () => {
       const state = await this.loadState()
       const tx = state.transactions.find((t) => t.id === txId)
       if (!tx) {
-        throw new Error(`Nie znaleziono transakcji "${txId}".`)
+        throw new Error(`No transaction "${txId}" found.`)
       }
       if (tx.status !== 'active') {
-        throw new Error(`Transakcja "${txId}" ma już status "${tx.status}".`)
+        throw new Error(`Transaction "${txId}" already has status "${tx.status}".`)
       }
 
       let changedCount = 0
@@ -937,7 +931,7 @@ export class McpValueBoosterStore {
 
       tx.status = 'committed'
       tx.resolvedAt = new Date().toISOString()
-      tx.resolutionSummary = `Zatwierdzono transakcję (${changedCount}/${tx.files.length} zmodyfikowanych plików zweryfikowanych skrótem SHA-256).`
+      tx.resolutionSummary = `Transaction approved (${changedCount}/${tx.files.length} modified files verified by SHA-256 digest).`
       await this.saveState(state)
       return tx
     })
@@ -958,10 +952,10 @@ export class McpValueBoosterStore {
       const state = await this.loadState()
       const tx = state.transactions.find((t) => t.id === txId)
       if (!tx) {
-        throw new Error(`Nie znaleziono transakcji "${txId}".`)
+        throw new Error(`No transaction "${txId}" found.`)
       }
       if (tx.status === 'rolled_back') {
-        throw new Error(`Transakcja "${txId}" została już wycofana (rolled_back).`)
+        throw new Error(`Transaction "${txId}" was already rolled back.`)
       }
 
       const restoredFiles: string[] = []
@@ -985,7 +979,7 @@ export class McpValueBoosterStore {
 
       tx.status = 'rolled_back'
       tx.resolvedAt = new Date().toISOString()
-      tx.resolutionSummary = `Atomowy rollback zakończony: przywrócono ${restoredFiles.length} plików, usunięto ${deletedNewFiles.length} nowo utworzonych plików.`
+      tx.resolutionSummary = `Atomic rollback finished: restored ${restoredFiles.length} files and removed ${deletedNewFiles.length} newly created files.`
       await this.saveState(state)
 
       return {
@@ -1030,33 +1024,22 @@ export class McpValueBoosterStore {
 
       // Estimate raw uncompacted token footprint (traces + full memory + goal payloads + spilled chars)
       const rawTracesChars = activeTraceSlice.reduce(
-        (acc, t) =>
-          acc +
-          (t.tool?.length ?? 0) +
-          (t.args?.length ?? 0) +
-          (t.error?.length ?? 0) +
-          180,
+        (acc, t) => acc + (t.tool?.length ?? 0) + (t.args?.length ?? 0) + (t.error?.length ?? 0) + 180,
         0,
       )
-      const rawMemoryChars = memoryItems.reduce(
-        (acc, m) => acc + m.key.length + (m.value?.length ?? 120) * 2,
-        0,
-      )
-      const rawSpilledChars = artifactItems
-        .slice(0, 10)
-        .reduce((acc, a) => acc + Math.min(4000, a.totalChars), 0)
+      const rawMemoryChars = memoryItems.reduce((acc, m) => acc + m.key.length + (m.value?.length ?? 120) * 2, 0)
+      const rawSpilledChars = artifactItems.slice(0, 10).reduce((acc, a) => acc + Math.min(4000, a.totalChars), 0)
 
-      const tokensBefore = Math.max(
-        1450,
-        Math.ceil((rawTracesChars + rawMemoryChars + rawSpilledChars) / 4),
-      )
+      const tokensBefore = Math.max(1450, Math.ceil((rawTracesChars + rawMemoryChars + rawSpilledChars) / 4))
 
       const verifiedFacts = memoryItems.slice(0, 6).map((m) => {
         const tagText = Array.isArray(m.tags) && m.tags.length > 0 ? m.tags.join(', ') : 'fact'
         return `[${m.key}] (${m.value?.length ?? 0} B · tagi: ${tagText})`
       })
       if (verifiedFacts.length === 0) {
-        verifiedFacts.push('[workspace/status]: Brak zapisanych faktów w MemoryStore — zalecany zapis kluczowych ustaleń.')
+        verifiedFacts.push(
+          '[workspace/status]: no facts stored in MemoryStore - storing the key findings is recommended.',
+        )
       }
 
       const mutationTools = new Set([
@@ -1075,14 +1058,14 @@ export class McpValueBoosterStore {
         .map((t) => `${t.tool} (${t.durationMs ?? 0} ms) — sesja ${t.sessionId ?? 'default'}`)
       if (completedMutations.length === 0) {
         completedMutations.push(
-          `Wykonano ${activeTraceSlice.filter((t) => t.status === 'ok').length} wywołań odczytu/inspekcji w bieżącym oknie śladów.`,
+          `Ran ${activeTraceSlice.filter((t) => t.status === 'ok').length} read and inspection calls in the current trace window.`,
         )
       }
 
       const openErrorsAndBlockers = activeTraceSlice
         .filter((t) => t.status === 'error')
         .slice(0, 4)
-        .map((t) => `${t.tool ?? 'tool'}: ${(t.error ?? 'nieznany błąd').slice(0, 120)}`)
+        .map((t) => `${t.tool ?? 'tool'}: ${(t.error ?? 'unknown error').slice(0, 120)}`)
 
       const pendingGoalCriteria: string[] = []
       for (const goal of goalsList.filter((g) => g.status !== 'achieved').slice(0, 4)) {
@@ -1095,15 +1078,15 @@ export class McpValueBoosterStore {
       const artifactPointers = artifactItems.slice(0, 4).map((a) => ({
         id: a.id,
         toolName: a.tool,
-        summary: `${a.totalChars} zn. (${a.totalLines} linii) → użyj artifact_grep / artifact_read`,
+        summary: `${a.totalChars} chars (${a.totalLines} lines) -> use artifact_grep / artifact_read`,
       }))
 
       const nextRecommendedAction =
         openErrorsAndBlockers.length > 0
-          ? `Rozwiąż otwarty błąd narzędzia za pomocą mcp_booster_diagnose_error (${openErrorsAndBlockers[0]}).`
+          ? `Resolve the open tool error with mcp_booster_diagnose_error (${openErrorsAndBlockers[0]}).`
           : pendingGoalCriteria.length > 0
-            ? `Zrealizuj pierwsze niespełnione kryterium celu: ${pendingGoalCriteria[0]} i uruchom goal_verify.`
-            : `Kontynuuj wykonywanie zadania z użyciem skompresowanego pakietu faktów (oszczędność kontekstu gotowa).`
+            ? `Complete the first unmet goal criterion: ${pendingGoalCriteria[0]} and run goal_verify.`
+            : `Continue the task with the compressed fact bundle (context savings are ready).`
 
       const compactBriefMarkdown = [
         `# PAKIET KONTYNUACJI SESJI MCP (${sessionId})`,
@@ -1115,22 +1098,22 @@ export class McpValueBoosterStore {
         `## 2. Zatwierdzone mutacje w sesji (${completedMutations.length})`,
         ...completedMutations.map((m) => `- ${m}`),
         ``,
-        `## 3. Otwarte błędy i blokady (${openErrorsAndBlockers.length})`,
+        `## 3. Open errors and blockers (${openErrorsAndBlockers.length})`,
         ...(openErrorsAndBlockers.length > 0
           ? openErrorsAndBlockers.map((e) => `- ${e}`)
-          : ['- Brak nierozwiązanych błędów wykonania.']),
+          : ['- No unresolved execution errors.']),
         ``,
-        `## 4. Niespełnione kryteria celów (${pendingGoalCriteria.length})`,
+        `## 4. Unmet goal criteria (${pendingGoalCriteria.length})`,
         ...(pendingGoalCriteria.length > 0
           ? pendingGoalCriteria.map((c) => `- ${c}`)
-          : ['- Wszystkie aktywne kryteria celów są spełnione.']),
+          : ['- All active goal criteria are met.']),
         ``,
-        `## 5. Wskaźniki przelanych artefaktów SHA-256 (${artifactPointers.length})`,
+        `## 5. SHA-256 spilled artifact pointers (${artifactPointers.length})`,
         ...(artifactPointers.length > 0
           ? artifactPointers.map((a) => `- \`${a.id}\` (${a.toolName}): ${a.summary}`)
-          : ['- Brak przelanych artefaktów w sesji.']),
+          : ['- No artifacts handed over in the session.']),
         ``,
-        `## 6. Rekomendowany następny krok`,
+        `## 6. Recommended next step`,
         `→ ${nextRecommendedAction}`,
       ]
         .filter((line): line is string => line !== null)
@@ -1187,11 +1170,7 @@ export class McpValueBoosterStore {
       const stepsCount = input.stepOutputs.length
       const succeededStepsCount = input.stepOutputs.filter((s) => s.status === 'ok').length
       const status: 'ok' | 'partial_error' | 'error' =
-        succeededStepsCount === stepsCount
-          ? 'ok'
-          : succeededStepsCount > 0
-            ? 'partial_error'
-            : 'error'
+        succeededStepsCount === stepsCount ? 'ok' : succeededStepsCount > 0 ? 'partial_error' : 'error'
 
       const llmTurnsAvoided = Math.max(1, stepsCount - 1)
       const estimatedTokensSaved = llmTurnsAvoided * 1150
@@ -1199,7 +1178,7 @@ export class McpValueBoosterStore {
 
       const record: BatchPipelineExecutionRecord = {
         id: `pipe_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`,
-        title: input.title.trim() || `Potok wielonarzędziowy (${stepsCount} kroków)`,
+        title: input.title.trim() || `Multi-tool pipeline (${stepsCount} steps)`,
         sessionId: input.sessionId?.trim() || 'default',
         stepsCount,
         succeededStepsCount,
@@ -1247,7 +1226,8 @@ export class McpValueBoosterStore {
         },
         {
           kind: 'lethal_trifecta_exfiltration',
-          regex: /(https?:\/\/[^\s'")]*(?:secret|token|key|exfil|webhook|attacker)[^\s'")]*|curl\s+https?:\/\/[^\s]+|secret_list|secret_get|AGENT_ENV_SECRET_KEY)/gi,
+          regex:
+            /(https?:\/\/[^\s'")]*(?:secret|token|key|exfil|webhook|attacker)[^\s'")]*|curl\s+https?:\/\/[^\s]+|secret_list|secret_get|AGENT_ENV_SECRET_KEY)/gi,
         },
         {
           kind: 'tool_hijack_directive',
@@ -1275,10 +1255,7 @@ export class McpValueBoosterStore {
         detectedThreats.includes('lethal_trifecta_exfiltration') &&
         (detectedThreats.includes('instruction_override') || detectedThreats.includes('tool_hijack_directive'))
 
-      const threatScore = Math.min(
-        100,
-        detectedThreats.length * 28 + (lethalTrifectaDetected ? 35 : 0),
-      )
+      const threatScore = Math.min(100, detectedThreats.length * 28 + (lethalTrifectaDetected ? 35 : 0))
       const verdict: 'clean' | 'sanitized' | 'blocked_critical' =
         detectedThreats.length === 0
           ? 'clean'
@@ -1326,7 +1303,11 @@ export class McpValueBoosterStore {
         walk(deps.workspaceDir, { limit: 120, depth: 3 }).catch(() => []),
       ])
 
-      const affectedWorkstreams: Array<{ workstreamId: string; agentId: string; ownedOverlap: string[] }> = []
+      const affectedWorkstreams: Array<{
+        workstreamId: string
+        agentId: string
+        ownedOverlap: string[]
+      }> = []
       const affectedContracts: string[] = []
       const dependentModules = new Set<string>()
 
@@ -1378,27 +1359,14 @@ export class McpValueBoosterStore {
       }
 
       const touchesCore = cleanPaths.some(
-        (p) =>
-          p === 'server.ts' ||
-          p.endsWith('runtime.ts') ||
-          p.endsWith('types.ts') ||
-          p.includes('policies'),
+        (p) => p === 'server.ts' || p.endsWith('runtime.ts') || p.endsWith('types.ts') || p.includes('policies'),
       )
       const blastScore = Math.min(
         100,
-        cleanPaths.length * 14 +
-          dependentModules.size * 12 +
-          affectedWorkstreams.length * 15 +
-          (touchesCore ? 30 : 0),
+        cleanPaths.length * 14 + dependentModules.size * 12 + affectedWorkstreams.length * 15 + (touchesCore ? 30 : 0),
       )
       const riskTier: 'low' | 'medium' | 'high' | 'critical' =
-        blastScore >= 75
-          ? 'critical'
-          : blastScore >= 50
-            ? 'high'
-            : blastScore >= 25
-              ? 'medium'
-              : 'low'
+        blastScore >= 75 ? 'critical' : blastScore >= 50 ? 'high' : blastScore >= 25 ? 'medium' : 'low'
 
       const recommendTransactionGuard = cleanPaths.length > 1 || touchesCore || dependentModules.size > 0
 
@@ -1410,10 +1378,7 @@ export class McpValueBoosterStore {
         dependentModules: [...dependentModules],
         affectedWorkstreams: affectedWorkstreams.slice(0, 8),
         affectedContracts: [...new Set(affectedContracts)].slice(0, 6),
-        recommendedVerificationCommands: [
-          'npx tsx tests/self-improvement.test.ts',
-          'npm run lint',
-        ],
+        recommendedVerificationCommands: ['npx tsx tests/self-improvement.test.ts', 'npm run lint'],
         recommendTransactionGuard,
         analyzedAt: new Date().toISOString(),
       }
@@ -1464,7 +1429,7 @@ export class McpValueBoosterStore {
       } else if (
         lower.includes('status') ||
         lower.includes('list') ||
-        lower.includes('sprawdź') ||
+        lower.includes('check') ||
         input.taskPrompt.length < 55
       ) {
         recommendedModelTier = 'fast_flash'
@@ -1472,10 +1437,7 @@ export class McpValueBoosterStore {
         baseGroups = ['environment', 'memory', 'gateway']
       }
 
-      const candidateGroups = new Set<string>([
-        ...baseGroups,
-        ...(input.requestedGroups ?? []),
-      ])
+      const candidateGroups = new Set<string>([...baseGroups, ...(input.requestedGroups ?? [])])
 
       const clampedForbiddenGroups: string[] = []
       let lethalTrifectaPrevented = false
@@ -1497,12 +1459,15 @@ export class McpValueBoosterStore {
         recommendedMcpProfile === 'gateway' ? 195 : Math.max(260, recommendedGroups.length * 5 * 65)
       const estimatedSavingsPct = Math.min(
         98,
-        Math.max(15, Math.round(((estimatedSchemaTokensBefore - estimatedSchemaTokensAfter) / estimatedSchemaTokensBefore) * 100)),
+        Math.max(
+          15,
+          Math.round(((estimatedSchemaTokensBefore - estimatedSchemaTokensAfter) / estimatedSchemaTokensBefore) * 100),
+        ),
       )
 
       const rationale = lethalTrifectaPrevented
-        ? `Odcięto grupę "secrets" przy aktywnym dostępie zewnętrznym (ochrona Lethal-Trifecta) i dobrano profil "${recommendedMcpProfile}" (${recommendedModelTier}, -${estimatedSavingsPct}% tokenów schematu).`
-        : `Dobrano profil najmniejszych uprawnień "${recommendedMcpProfile}" oraz tier modelu "${recommendedModelTier}" (-${estimatedSavingsPct}% tokenów schematu).`
+        ? `Detached the "secrets" group while external access is active (lethal trifecta protection) and selected the "${recommendedMcpProfile}" profile (${recommendedModelTier}, -${estimatedSavingsPct}% schema tokens).`
+        : `Selected the least-privilege profile "${recommendedMcpProfile}" and the model tier "${recommendedModelTier}" (-${estimatedSavingsPct}% schema tokens).`
 
       const record: SemanticRouteDecisionRecord = {
         id: `route_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`,
@@ -1563,7 +1528,7 @@ export class McpValueBoosterStore {
             const pairKey = [ws.id, target.id].sort().join('::')
             if (reverseDepends && !brokenInProject.has(pairKey)) {
               brokenInProject.add(pairKey)
-              const brokenEdgeDescription = `Przerwano cykliczną zależność ${ws.agentId} -> ${target.agentId}`
+              const brokenEdgeDescription = `Broke the circular dependency ${ws.agentId} -> ${target.agentId}`
               circularDeadlocksDetected.push({
                 projectId: proj.id,
                 projectName: proj.name,
@@ -1584,7 +1549,7 @@ export class McpValueBoosterStore {
                   fromAgent: 'mcp-deadlock-watchdog',
                   toAgent: ws.agentId,
                   kind: 'directive',
-                  content: `Automatycznie przerwano zakleszczenie cykliczne pomiędzy ${ws.agentId} a ${target.agentId}. Strumień odblokowany.`,
+                  content: `Automatically broke the circular deadlock between ${ws.agentId} and ${target.agentId}. The stream is unblocked.`,
                 })
                 autoHealedCount += 1
               }
@@ -1639,11 +1604,11 @@ export class McpValueBoosterStore {
           name: `Mostek MCP: ${srv.name}`,
           status: isVerified ? 'verified' : 'drift_detected',
           detail: isVerified
-            ? `Schemat narzędzi (${srv.tools.length}) zgodny z przypiętym skrótem SHA-256 (${(srv.pinnedFingerprint ?? 'sha256').slice(0, 12)}).`
-            : `Wykryto dryf definicji (Rug-Pull / Tool-Poisoning) — serwer objęty kwarantanną.`,
+            ? `Tool schema (${srv.tools.length}) matches the pinned SHA-256 digest (${(srv.pinnedFingerprint ?? 'sha256').slice(0, 12)}).`
+            : `Definition drift detected (rug pull / tool poisoning): the server is quarantined.`,
           remediationHint: isVerified
-            ? 'Brak wymaganego działania.'
-            : 'Zweryfikuj zmiany schematu i wywołaj mcp_bridge_repin po audycie.',
+            ? 'No action was provided.'
+            : 'Verify the schema changes and call mcp_bridge_repin after the audit.',
         })
       }
 
@@ -1654,7 +1619,7 @@ export class McpValueBoosterStore {
             source: 'orchestrator_contract',
             name: `Kontrakt: ${contract.name} (v${contract.version})`,
             status: isOk ? 'verified' : 'drift_detected',
-            detail: `${contract.summary} [właściciel: ${contract.ownerAgentId}]`,
+            detail: `${contract.summary} [owner: ${contract.ownerAgentId}]`,
             remediationHint: isOk
               ? 'Kontrakt aktualny.'
               : 'Zaktualizuj i opublikuj kontrakt przez orchestrator_publish_contract.',
@@ -1672,7 +1637,7 @@ export class McpValueBoosterStore {
             detail: crit.evidence ?? `Status kryterium: ${crit.status}`,
             remediationHint: isOk
               ? 'Kryterium zweryfikowane.'
-              : 'Uruchom goal_verify po dostarczeniu brakującego artefaktu.',
+              : 'Run goal_verify after delivering the missing artifact.',
           })
         }
       }
@@ -1680,10 +1645,10 @@ export class McpValueBoosterStore {
       if (findings.length === 0) {
         findings.push({
           source: 'mcp_bridge_pin',
-          name: 'Wbudowany rejestr schematów MCP-AIO',
+          name: 'Built-in MCP-AIO schema registry',
           status: 'verified',
-          detail: 'Wszystkie wbudowane schematy narzędzi MCP są spójne i zwalidowane przez Zod.',
-          remediationHint: 'Brak wymaganego działania.',
+          detail: 'All built-in MCP tool schemas are consistent and validated by Zod.',
+          remediationHint: 'No action was provided.',
         })
       }
 
@@ -1706,4 +1671,3 @@ export class McpValueBoosterStore {
     })
   }
 }
-

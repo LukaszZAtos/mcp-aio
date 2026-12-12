@@ -181,7 +181,8 @@ export class SkillPruningEngine {
           if (b.lineSet.has(l)) sharedLines += 1
         }
 
-        const hasToolOverlap = sharedTools.length >= 2 || (sharedTools.length === 1 && (conceptSim >= 0.25 || sharedLines >= 1))
+        const hasToolOverlap =
+          sharedTools.length >= 2 || (sharedTools.length === 1 && (conceptSim >= 0.25 || sharedLines >= 1))
         const hasProceduralOverlap = sharedLines >= 2 || conceptSim >= 0.38
 
         if (!hasToolOverlap && !hasProceduralOverlap) continue
@@ -189,7 +190,11 @@ export class SkillPruningEngine {
         const signatureKey =
           sharedTools.length > 0
             ? `tools:${sharedTools.slice(0, 4).join('+')}`
-            : `concepts:${[...a.concepts].filter((c) => b.concepts.has(c)).slice(0, 4).sort().join('+')}`
+            : `concepts:${[...a.concepts]
+                .filter((c) => b.concepts.has(c))
+                .slice(0, 4)
+                .sort()
+                .join('+')}`
 
         const pairId = `${a.skill.slug}::${b.skill.slug}`
         if (visitedPairs.has(pairId)) continue
@@ -239,9 +244,7 @@ export class SkillPruningEngine {
         }
       }
 
-      const commonLines = [...lineFreq.values()]
-        .filter((entry) => entry.count >= 2)
-        .map((entry) => entry.raw)
+      const commonLines = [...lineFreq.values()].filter((entry) => entry.count >= 2).map((entry) => entry.raw)
 
       const memberNamespaces = Array.from(new Set(members.map((m) => m.namespace)))
 
@@ -259,7 +262,12 @@ export class SkillPruningEngine {
       const similarityScorePct = Math.min(98, Math.max(35, Math.round((pairSimSum / Math.max(1, pairCount)) * 100)))
 
       const clusterHash = createHash('sha256')
-        .update(`${sigKey}:${members.map((m) => m.skill.slug).sort().join(',')}`)
+        .update(
+          `${sigKey}:${members
+            .map((m) => m.skill.slug)
+            .sort()
+            .join(',')}`,
+        )
         .digest('hex')
         .slice(0, 8)
 
@@ -277,9 +285,7 @@ export class SkillPruningEngine {
       const memberViews: SkillPruningMember[] = members.map((m) => {
         const matched = m.tools.filter((t) => sharedTools.includes(t))
         const overlapPct =
-          sharedTools.length > 0
-            ? Math.round((matched.length / sharedTools.length) * 100)
-            : similarityScorePct
+          sharedTools.length > 0 ? Math.round((matched.length / sharedTools.length) * 100) : similarityScorePct
         const chars = m.skill.instructions.length
         return {
           slug: m.skill.slug,
@@ -305,33 +311,33 @@ export class SkillPruningEngine {
           ? commonLines.slice(0, 8).map((l, idx) => `${idx + 1}. ${l}`)
           : sharedTools.map(
               (t, idx) =>
-                `${idx + 1}. Wywołaj \`${t}\` z walidacją parametrów wejściowych i zapisz wynik pośredni w kontekście sesji.`,
+                `${idx + 1}. Call \`${t}\` with input parameter validation and store the intermediate result in the session context.`,
             )
 
       const suggestedInstructions = [
-        `# Współdzielony komponent biblioteki MCP: ${suggestedConsolidatedName}`,
+        `# Shared MCP library component: ${suggestedConsolidatedName}`,
         '',
-        `Skonsolidowana procedura wyodrębniona z przestrzeni nazw (${memberNamespaces.join(', ')}) dla skilli: ${members.map((m) => `\`${m.skill.slug}\``).join(', ')}.`,
+        `Consolidated procedure extracted from the namespaces (${memberNamespaces.join(', ')}) for the skills: ${members.map((m) => `\`${m.skill.slug}\``).join(', ')}.`,
         '',
-        '## Współdzielony łańcuch narzędzi MCP',
+        '## Shared MCP tool chain',
         ...(sharedTools.length > 0
           ? sharedTools.map((t) => `- \`${t}\` (grupa: \`${ALL_KNOWN_TOOLS.get(t) ?? primaryToolGroup}\`)`)
-          : ['- Standardowy przepływ inspekcji i weryfikacji stanu']),
+          : ['- Standard state inspection and verification flow']),
         '',
         '## Zoptymalizowana procedura wykonawcza',
         ...synthesizedSteps,
         '',
-        '## Reguły deduplikacji i budżetu kontekstu',
-        '- Unikaj powtarzania odczytów tych samych zasobów w obrębie jednej sesji.',
-        '- Zapisuj artefakty pośrednie w pamięci roboczej lub przekazuj wyłącznie zwalidowany skrót.',
+        '## Deduplication and context budget rules',
+        '- Avoid repeating reads of the same resources within one session.',
+        '- Store intermediate artifacts in working memory or hand over only a validated digest.',
       ].join('\n')
 
       clusters.push({
         id: `prn_${clusterHash}`,
         title:
           sharedTools.length > 0
-            ? `Wspólna logika narzędzi ${sharedTools.slice(0, 3).join(', ')} (${members.length} skille)`
-            : `Zduplikowany przepływ proceduralny w grupie ${primaryToolGroup} (${members.length} skille)`,
+            ? `Shared tool logic ${sharedTools.slice(0, 3).join(', ')} (${members.length} skills)`
+            : `Duplicated procedural flow in group ${primaryToolGroup} (${members.length} skills)`,
         sharedTools,
         primaryToolGroup,
         agentNamespaces: memberNamespaces,
@@ -341,12 +347,14 @@ export class SkillPruningEngine {
         estimatedTokenSavings,
         suggestedConsolidatedSlug,
         suggestedConsolidatedName,
-        suggestedDescription: `Współdzielony komponent biblioteki MCP konsolidujący logikę narzędzi (${sharedTools.slice(0, 3).join(', ') || primaryToolGroup}) dla przestrzeni: ${memberNamespaces.join(', ')}.`,
+        suggestedDescription: `Shared MCP library component consolidating the tool logic (${sharedTools.slice(0, 3).join(', ') || primaryToolGroup}) for the namespaces: ${memberNamespaces.join(', ')}.`,
         suggestedInstructions,
       })
     }
 
-    clusters.sort((a, b) => b.estimatedTokenSavings - a.estimatedTokenSavings || b.similarityScorePct - a.similarityScorePct)
+    clusters.sort(
+      (a, b) => b.estimatedTokenSavings - a.estimatedTokenSavings || b.similarityScorePct - a.similarityScorePct,
+    )
 
     return {
       analyzedAt: new Date().toISOString(),
@@ -378,7 +386,7 @@ export class SkillPruningEngine {
       instructions: input.targetInstructions.trim(),
       overwrite: true,
       author,
-      reason: `Konsolidacja wspólnej logiki z ${input.memberSlugs.length} skilli (${input.memberSlugs.join(', ')})`,
+      reason: `Consolidation of shared logic from ${input.memberSlugs.length} skills (${input.memberSlugs.join(', ')})`,
     })
 
     const refactoredMembers: SkillPruningConsolidationResult['refactoredMembers'] = []
@@ -393,34 +401,41 @@ export class SkillPruningEngine {
         const charsBefore = existing.instructions.length
 
         // Prune duplicate lines that now live in the shared skill and add a clean delegation header
-        const sharedLinesSet = new Set(
-          extractNormalizedLines(input.targetInstructions).map((l) => l.toLowerCase()),
-        )
+        const sharedLinesSet = new Set(extractNormalizedLines(input.targetInstructions).map((l) => l.toLowerCase()))
         const originalLines = existing.instructions.split(/\r?\n/)
         const retainedLines = originalLines.filter((line) => {
-          const clean = line.replace(/^[-*0-9.#>\s]+/, '').trim().toLowerCase()
+          const clean = line
+            .replace(/^[-*0-9.#>\s]+/, '')
+            .trim()
+            .toLowerCase()
           if (clean.length < 16) return true
           return !sharedLinesSet.has(clean)
         })
 
         const delegationHeader = [
-          `> Wspólna baza narzędziowa MCP wyodrębniona do komponentu: \`${sharedSaved.record.slug}\` (${sharedSaved.version.versionId}).`,
+          `> Shared MCP tool base extracted into component: \`${sharedSaved.record.slug}\` (${sharedSaved.version.versionId}).`,
           '',
         ].join('\n')
 
-        const compactBody = retainedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+        const compactBody = retainedLines
+          .join('\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim()
         const nextInstructions = `${delegationHeader}\n${compactBody}`.trim()
         const charsAfter = nextInstructions.length
         const savedTokens = Math.max(15, Math.round(Math.max(0, charsBefore - charsAfter) / 4) + 35)
         totalSavedTokens += savedTokens
 
-        const updatedMember: { record: SkillRecord; version: SkillVersionRecord } = await skillsStore.save({
+        const updatedMember: {
+          record: SkillRecord
+          version: SkillVersionRecord
+        } = await skillsStore.save({
           name: existing.name,
           description: existing.description,
           instructions: nextInstructions,
           overwrite: true,
           author,
-          reason: `Skill Pruning: delegacja wspólnej logiki do ${sharedSaved.record.slug} (${sharedSaved.version.versionId})`,
+          reason: `Skill pruning: delegate shared logic to ${sharedSaved.record.slug} (${sharedSaved.version.versionId})`,
         })
 
         refactoredMembers.push({
@@ -441,8 +456,8 @@ export class SkillPruningEngine {
             skillVersionBefore: previousVersion,
             skillVersionAfter: updatedMember.version.versionId,
             category: 'tool_group_prune',
-            title: `Konsolidacja duplikatów narzędziowych do komponentu "${sharedSaved.record.slug}"`,
-            description: `Wyeliminowano powieloną logikę wywołań narzędzi między przestrzeniami nazw i zastąpiono ją referencją do współdzielonego komponentu biblioteki MCP.`,
+            title: `Consolidated duplicate tools into component "${sharedSaved.record.slug}"`,
+            description: `Removed duplicated tool call logic across namespaces and replaced it with a reference to the shared MCP library component.`,
             beforeAfterComparison: {
               latencyBeforeMs: 1200,
               latencyAfterMs: 940,
@@ -454,7 +469,7 @@ export class SkillPruningEngine {
               successRateAfterPct: 96,
               successRateDeltaPct: 4.3,
             },
-            diffMarkdown: `--- a/${existing.slug}/SKILL.md (${previousVersion})\n+++ b/${existing.slug}/SKILL.md (${updatedMember.version.versionId})\n@@ -1,2 +1,3 @@\n+> Wspólna baza narzędziowa MCP wyodrębniona do komponentu: \`${sharedSaved.record.slug}\` (${sharedSaved.version.versionId}).`,
+            diffMarkdown: `--- a/${existing.slug}/SKILL.md (${previousVersion})\n+++ b/${existing.slug}/SKILL.md (${updatedMember.version.versionId})\n@@ -1,2 +1,3 @@\n+> Shared MCP tool base extracted into component: \`${sharedSaved.record.slug}\` (${sharedSaved.version.versionId}).`,
             evidenceTraceIds: [],
             author,
           })

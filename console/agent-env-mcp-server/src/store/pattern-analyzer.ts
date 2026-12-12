@@ -114,80 +114,121 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
 > = {
   'fs_list->fs_grep->fs_read': {
     macroName: 'macro_workspace_grep_inspect',
-    title: 'Szybka inspekcja i przeszukanie plików roboczych (List + Grep + Read)',
+    title: 'Fast inspection and search of working files (list, grep, read)',
     description:
-      'Łączy listowanie katalogu, wyszukiwanie wzorca grep oraz odczyt dopasowanego pliku w jedno wywołanie bez pośrednich tur LLM.',
+      'Combines directory listing, grep pattern search and reading the matched file into one call with no intermediate LLM turns.',
     inefficiencyReason:
-      'Sekwencyjne wywoływanie fs_list, fs_grep i fs_read w osobnych turach generuje 3 pełne przebiegi wnioskowania modelu (narzut ~850 ms na turę).',
+      'Sequential fs_list, fs_grep and fs_read calls in separate turns generate 3 full model inference runs (~850 ms overhead per turn).',
     parameters: [
-      { name: 'path', type: 'string', required: false, description: 'Ścieżka katalogu lub pliku', defaultValue: '.' },
-      { name: 'pattern', type: 'string', required: false, description: 'Wzorzec wyszukiwania grep', defaultValue: 'export' },
+      {
+        name: 'path',
+        type: 'string',
+        required: false,
+        description: 'Directory or file path',
+        defaultValue: '.',
+      },
+      {
+        name: 'pattern',
+        type: 'string',
+        required: false,
+        description: 'Wzorzec wyszukiwania grep',
+        defaultValue: 'export',
+      },
     ],
     buildSteps: () => [
       {
         stepIndex: 1,
         toolName: 'fs_list',
         argsTemplate: { path: '{{path}}' },
-        description: 'Pobranie struktury plików w badanym katalogu',
+        description: 'Fetch the file tree of the target directory',
       },
       {
         stepIndex: 2,
         toolName: 'fs_grep',
         argsTemplate: { pattern: '{{pattern}}', path: '{{path}}' },
-        description: 'Wyszukanie wzorca w plikach bez oczekiwania na kolejną turę LLM',
+        description: 'Search files for a pattern without waiting for the next LLM turn',
       },
       {
         stepIndex: 3,
         toolName: 'fs_read',
         argsTemplate: { path: 'package.json' },
-        description: 'Odczyt głównego pliku manifestu / kontekstu dopasowania',
+        description: 'Read the main manifest file / match context',
       },
     ],
   },
   'fs_grep->fs_read': {
     macroName: 'macro_grep_and_read_context',
     title: 'Wyszukanie wzorca i natychmiastowy odczyt kontekstu (Grep + Read)',
-    description:
-      'Wykonuje wyszukiwanie wzorca w kodzie oraz odczyt docelowego pliku w jednym kroku wykonawczym MCP.',
+    description: 'Wykonuje wyszukiwanie wzorca w kodzie oraz odczyt docelowego pliku w jednym kroku wykonawczym MCP.',
     inefficiencyReason:
-      'Model najpierw wywołuje fs_grep, czeka na odpowiedź, a następnie w kolejnej turze wywołuje fs_read.',
+      'The model first calls fs_grep, waits for the response and then calls fs_read in the next turn.',
     parameters: [
-      { name: 'pattern', type: 'string', required: false, description: 'Szukana fraza w kodzie', defaultValue: 'MCP' },
-      { name: 'path', type: 'string', required: false, description: 'Plik do odczytu kontekstu', defaultValue: 'CONTEXT.md' },
+      {
+        name: 'pattern',
+        type: 'string',
+        required: false,
+        description: 'Szukana fraza w kodzie',
+        defaultValue: 'MCP',
+      },
+      {
+        name: 'path',
+        type: 'string',
+        required: false,
+        description: 'Plik do odczytu kontekstu',
+        defaultValue: 'CONTEXT.md',
+      },
     ],
     buildSteps: () => [
       {
         stepIndex: 1,
         toolName: 'fs_grep',
         argsTemplate: { pattern: '{{pattern}}' },
-        description: 'Skanowanie repozytorium pod kątem wzorca',
+        description: 'Scan the repository for a pattern',
       },
       {
         stepIndex: 2,
         toolName: 'fs_read',
         argsTemplate: { path: '{{path}}' },
-        description: 'Odczyt pliku docelowego w tym samym wywołaniu',
+        description: 'Read the target file in the same call',
       },
     ],
   },
   'memory_search->memory_get->memory_set': {
     macroName: 'macro_memory_context_upsert',
-    title: 'Pobranie i aktualizacja kontekstu pamięci (Search + Get + Set)',
+    title: 'Fetch and update memory context (search, get, set)',
     description:
-      'Przeszukuje pamięć długotrwałą, pobiera istniejący wpis i zapisuje zaktualizowaną syntezę w jednej operacji atomowej.',
+      'Searches durable memory, fetches the existing entry and writes the updated synthesis in one atomic operation.',
     inefficiencyReason:
-      'Trzystopniowa sekwencja odczytu i zapisu pamięci rozbita na osobne wywołania narzędziowe zwiększa opóźnienie sesji o >900 ms.',
+      'A three-step memory read and write sequence split into separate tool calls adds more than 900 ms of session latency.',
     parameters: [
-      { name: 'query', type: 'string', required: false, description: 'Fraza wyszukiwania w pamięci', defaultValue: 'architecture' },
-      { name: 'key', type: 'string', required: false, description: 'Klucz docelowy notatki', defaultValue: 'macro/last-sync' },
-      { name: 'value', type: 'string', required: false, description: 'Treść zapisywanej syntezy', defaultValue: 'Zsynchronizowano przez Macro-Tool.' },
+      {
+        name: 'query',
+        type: 'string',
+        required: false,
+        description: 'Memory search phrase',
+        defaultValue: 'architecture',
+      },
+      {
+        name: 'key',
+        type: 'string',
+        required: false,
+        description: 'Klucz docelowy notatki',
+        defaultValue: 'macro/last-sync',
+      },
+      {
+        name: 'value',
+        type: 'string',
+        required: false,
+        description: 'Synthesis content to store',
+        defaultValue: 'Zsynchronizowano przez Macro-Tool.',
+      },
     ],
     buildSteps: () => [
       {
         stepIndex: 1,
         toolName: 'memory_search',
         argsTemplate: { query: '{{query}}', limit: 5 },
-        description: 'Wyszukanie powiązanych faktów w pamięci',
+        description: 'Search memory for related facts',
       },
       {
         stepIndex: 2,
@@ -199,67 +240,69 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
         stepIndex: 3,
         toolName: 'memory_set',
         argsTemplate: { key: '{{key}}', value: '{{value}}', mode: 'overwrite' },
-        description: 'Zapis skonsolidowanego stanu pamięci',
+        description: 'Write the consolidated memory state',
       },
     ],
   },
   'git_status->git_diff->git_log': {
     macroName: 'macro_git_audit_snapshot',
     title: 'Kompletny zrzut audytowy repozytorium Git (Status + Diff + Log)',
-    description:
-      'Zbiera stan drzewa roboczego, bieżący diff oraz ostatnie commity w pojedynczym pakiecie diagnostycznym.',
-    inefficiencyReason:
-      'Agenci audytujący kod wywołują git_status, git_diff i git_log sekwencyjnie w 3 osobnych krokach.',
+    description: 'Collects the working tree state, current diff and recent commits in a single diagnostic bundle.',
+    inefficiencyReason: 'Code auditing agents call git_status, git_diff and git_log in sequence over 3 separate steps.',
     parameters: [
-      { name: 'limit', type: 'number', required: false, description: 'Liczba ostatnich commitów', defaultValue: 5 },
+      {
+        name: 'limit',
+        type: 'number',
+        required: false,
+        description: 'Number of recent commits',
+        defaultValue: 5,
+      },
     ],
     buildSteps: () => [
       {
         stepIndex: 1,
         toolName: 'git_status',
         argsTemplate: {},
-        description: 'Sprawdzenie zmodyfikowanych i nieśledzonych plików',
+        description: 'Check modified and untracked files',
       },
       {
         stepIndex: 2,
         toolName: 'git_diff',
         argsTemplate: { staged: false },
-        description: 'Pobranie różnic w drzewie roboczym',
+        description: 'Fetch working-tree diffs',
       },
       {
         stepIndex: 3,
         toolName: 'git_log',
         argsTemplate: { limit: 5 },
-        description: 'Pobranie historii ostatnich commitów',
+        description: 'Fetch the recent commit history',
       },
     ],
   },
   'env_overview->task_list->goal_list': {
     macroName: 'macro_session_orientation_brief',
-    title: 'Jednowywołaniowy brief orientacyjny sesji (Overview + Tasks + Goals)',
-    description:
-      'Pobiera przegląd środowiska, otwarte zadania oraz aktywne cele weryfikowalne w jednym wywołaniu startowym.',
-    inefficiencyReason:
-      'Rozruch każdej sesji Dojo zaczyna się od 3 osobnych odczytów stanu (env_overview, task_list, goal_list).',
+    title: 'Single-call session orientation brief (overview, tasks, goals)',
+    description: 'Fetches the environment overview, open tasks and active verifiable goals in one startup call.',
+    inefficiencyReason: 'Every Dojo session starts with 3 separate state reads (env_overview, task_list, goal_list).',
     parameters: [],
     buildSteps: () => [
       {
         stepIndex: 1,
         toolName: 'env_overview',
         argsTemplate: {},
-        description: 'Pobranie topologii i liczników środowiska MCP',
+        description: 'Fetch the MCP environment topology and counters',
       },
       {
         stepIndex: 2,
         toolName: 'task_list',
         argsTemplate: { limit: 20 },
-        description: 'Pobranie listy otwartych zadań',
+        description: 'Fetch the open task list',
       },
       {
         stepIndex: 3,
         toolName: 'goal_list',
         argsTemplate: {},
-        description: 'Pobranie aktywnych celów i kryteriów akceptacji',
+        description: 'Fetch active goals and acceptance criteria',
       },
     ],
   },
@@ -286,7 +329,12 @@ function synthesizeBlueprintForSequence(sequence: string[]): {
     }
   }
 
-  const slugParts = sequence.map((t) => t.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '').slice(0, 14))
+  const slugParts = sequence.map((t) =>
+    t
+      .replace(/[^a-z0-9]+/gi, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 14),
+  )
   const shortHash = createHash('sha256').update(sig).digest('hex').slice(0, 4)
   const macroName = `macro_${slugParts.slice(0, 2).join('_')}_${shortHash}`.toLowerCase()
 
@@ -305,7 +353,7 @@ function synthesizeBlueprintForSequence(sequence: string[]): {
       stepIndex: idx + 1,
       toolName,
       argsTemplate: defaultArgs,
-      description: `Krok ${idx + 1}: automatyczne wykonanie narzędzia ${toolName} w potoku Macro-Tool`,
+      description: `Step ${idx + 1}: automatic run of tool ${toolName} in the macro-tool pipeline`,
     }
   })
 
@@ -315,7 +363,7 @@ function synthesizeBlueprintForSequence(sequence: string[]): {
       name: 'path',
       type: 'string',
       required: false,
-      description: 'Ścieżka docelowa w przestrzeni roboczej',
+      description: 'Target path in the workspace',
       defaultValue: 'CONTEXT.md',
     })
   }
@@ -334,21 +382,21 @@ function synthesizeBlueprintForSequence(sequence: string[]): {
         name: 'query',
         type: 'string',
         required: false,
-        description: 'Fraza wyszukiwania w pamięci',
+        description: 'Memory search phrase',
         defaultValue: 'mcp',
       },
       {
         name: 'key',
         type: 'string',
         required: false,
-        description: 'Klucz notatki pamięci',
+        description: 'Memory note key',
         defaultValue: 'macro/state',
       },
       {
         name: 'value',
         type: 'string',
         required: false,
-        description: 'Wartość notatki pamięci',
+        description: 'Memory note value',
         defaultValue: 'Zaktualizowano przez Macro-Tool',
       },
     )
@@ -357,8 +405,8 @@ function synthesizeBlueprintForSequence(sequence: string[]): {
   return {
     macroName,
     title: `Skonsolidowany Macro-Tool: ${sequence.join(' → ')}`,
-    description: `Automatycznie wygenerowane makro łączące sekwencję ${sequence.length} wywołań (${sequence.join(', ')}) w jeden krok wykonawczy MCP.`,
-    inefficiencyReason: `Wykryto powtarzającą się sekwencję ${sequence.join(' → ')} wykonywaną w osobnych turach agenta, co powoduje wielokrotny narzut komunikacyjny i powielanie kontekstu.`,
+    description: `Automatically generated macro that merges the sequence of ${sequence.length} calls (${sequence.join(', ')}) into one MCP execution step.`,
+    inefficiencyReason: `Detected the repeated sequence ${sequence.join(' -> ')} run in separate agent turns, which causes repeated communication overhead and context duplication.`,
     parameters,
     steps,
   }
@@ -558,8 +606,7 @@ export class AgentPatternAnalyzerStore {
             }
             entry3.count += 1
             entry3.sessions.add(sessionId)
-            entry3.totalToolDurationMs +=
-              (t1.durationMs ?? 90) + (t2.durationMs ?? 90) + (t3.durationMs ?? 90)
+            entry3.totalToolDurationMs += (t1.durationMs ?? 90) + (t2.durationMs ?? 90) + (t3.durationMs ?? 90)
             seqMap.set(sig3, entry3)
           }
         }
@@ -573,10 +620,22 @@ export class AgentPatternAnalyzerStore {
       .slice(0, 20)
 
     // Ensure baseline high-value Dojo sequences are surfaced when trace history has < 3 patterns
-    const baselineSignatures: Array<{ seq: string[]; count: number; toolMs: number }> = [
+    const baselineSignatures: Array<{
+      seq: string[]
+      count: number
+      toolMs: number
+    }> = [
       { seq: ['fs_list', 'fs_grep', 'fs_read'], count: 4, toolMs: 310 },
-      { seq: ['memory_search', 'memory_get', 'memory_set'], count: 3, toolMs: 260 },
-      { seq: ['env_overview', 'task_list', 'goal_list'], count: 5, toolMs: 290 },
+      {
+        seq: ['memory_search', 'memory_get', 'memory_set'],
+        count: 3,
+        toolMs: 260,
+      },
+      {
+        seq: ['env_overview', 'task_list', 'goal_list'],
+        count: 5,
+        toolMs: 290,
+      },
       { seq: ['git_status', 'git_diff', 'git_log'], count: 3, toolMs: 340 },
     ]
 
@@ -641,10 +700,7 @@ export class AgentPatternAnalyzerStore {
       }
     })
 
-    const totalEstimatedLatencySavingsMs = patterns.reduce(
-      (sum, p) => sum + p.latencyReductionMs * p.occurrences,
-      0,
-    )
+    const totalEstimatedLatencySavingsMs = patterns.reduce((sum, p) => sum + p.latencyReductionMs * p.occurrences, 0)
 
     return {
       analyzedAt: new Date().toISOString(),
@@ -693,9 +749,7 @@ export class AgentPatternAnalyzerStore {
       const now = new Date().toISOString()
       const latencyBeforeMs = Math.max(150, input.latencyBeforeMs ?? 980)
       const latencyAfterMs = Math.max(45, input.latencyAfterMs ?? 240)
-      const latencyReductionPct = Math.round(
-        ((latencyBeforeMs - latencyAfterMs) / Math.max(1, latencyBeforeMs)) * 100,
-      )
+      const latencyReductionPct = Math.round(((latencyBeforeMs - latencyAfterMs) / Math.max(1, latencyBeforeMs)) * 100)
       const tokenSavingsPerCall = Math.max(80, input.tokenSavingsPerCall ?? (input.steps.length - 1) * 310)
       const author = input.author?.trim() || 'agent-pattern-analyzer'
 
@@ -709,7 +763,7 @@ export class AgentPatternAnalyzerStore {
           author,
           steps: input.steps.map((s) => ({
             id: `step_${s.stepIndex}_${s.toolName.replace(/[^a-z0-9_]/gi, '')}`,
-            title: s.description || `Wywołaj ${s.toolName}`,
+            title: s.description || `Call ${s.toolName}`,
             kind: 'mcp_tool' as const,
             toolName: s.toolName,
             toolArgs: s.argsTemplate,
@@ -781,7 +835,7 @@ export class AgentPatternAnalyzerStore {
           skillVersionAfter: 'macro:v1',
           category: 'cache_pattern',
           title: `Utworzono Macro-Tool "${normalizedName}" dla sekwencji ${input.sequence.join(' → ')}`,
-          description: `Agent Pattern Analyzer zastąpił powtarzającą się sekwencję ${input.sequence.length} wywołań narzędziowych pojedynczym Macro-Toolem, redukując opóźnienie o ${latencyReductionPct}%.`,
+          description: `The agent pattern analyzer replaced the repeated sequence of ${input.sequence.length} tool calls with a single macro-tool, cutting latency by ${latencyReductionPct}%.`,
           beforeAfterComparison: {
             latencyBeforeMs,
             latencyAfterMs,
@@ -798,7 +852,7 @@ export class AgentPatternAnalyzerStore {
             `+++ b/macro-tool (${normalizedName})`,
             '@@ -1,3 +1,1 @@',
             ...input.sequence.map((t, idx) => `- Turn ${idx + 1}: call ${t}(...)`),
-            `+ Single Turn: call ${normalizedName}({ ${ record.parameters.map((p) => p.name).join(', ') } })`,
+            `+ Single Turn: call ${normalizedName}({ ${record.parameters.map((p) => p.name).join(', ')} })`,
           ].join('\n'),
           evidenceTraceIds: [],
           author,
@@ -815,11 +869,14 @@ export class AgentPatternAnalyzerStore {
   async executeMacroTool(
     idOrName: string,
     args: Record<string, unknown>,
-    invokeLocalTool: (toolName: string, toolArgs: Record<string, unknown>) => Promise<{ isError: boolean; output: string }>,
+    invokeLocalTool: (
+      toolName: string,
+      toolArgs: Record<string, unknown>,
+    ) => Promise<{ isError: boolean; output: string }>,
   ): Promise<MacroToolExecutionOutcome> {
     const macro = await this.getMacro(idOrName)
     if (!macro) {
-      throw new Error(`Nie znaleziono zarejestrowanego Macro-Toola "${idOrName}".`)
+      throw new Error(`No registered macro-tool "${idOrName}" found.`)
     }
 
     const startedMs = Date.now()

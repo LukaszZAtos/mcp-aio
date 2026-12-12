@@ -61,7 +61,11 @@ function instructionsFor(pattern: MinedPattern, name: string, when: string): str
   ].join('\n')
 }
 
-function buildCandidate(pattern: MinedPattern, name: string, description: string): Omit<SkillCandidate, 'id' | 'at' | 'status' | 'acceptance' | 'rejection'> {
+function buildCandidate(
+  pattern: MinedPattern,
+  name: string,
+  description: string,
+): Omit<SkillCandidate, 'id' | 'at' | 'status' | 'acceptance' | 'rejection'> {
   const when = `Reuse when the work needs these tools in this order: ${pattern.tools.join(' → ')}.`
   return {
     version: 1,
@@ -111,11 +115,19 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
             'timeline walks the whole log in time order, which is the only stream where a path repeats when each API call gets its own session id; session keeps a path inside one session',
           ),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
-        const events = await traces.read({ limit: 5000, ...(args.sessionId ? { sessionId: args.sessionId } : {}) })
+        const events = await traces.read({
+          limit: 5000,
+          ...(args.sessionId ? { sessionId: args.sessionId } : {}),
+        })
         const result = mineToolSequences(events, {
           minLength: args.minLength,
           maxLength: args.maxLength,
@@ -131,7 +143,7 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
           skippedErrors: result.skippedErrors,
           ...(result.patterns.length === 0
             ? {
-                next: 'Brak powtarzalnych ścieżek: uruchom narzędzia w tej samej kolejności co najmniej dwa razy (minSupport), potem wywołaj trace_mine ponownie.',
+                next: 'No repeatable paths: run the tools in the same order at least twice (minSupport), then call trace_mine again.',
               }
             : {}),
         })
@@ -153,7 +165,12 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
         description: z.string().min(5).max(500).optional(),
         minSupport: z.number().int().min(2).max(50).default(2),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -208,7 +225,12 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
         slug: z.string().max(200).optional(),
         limit: z.number().int().min(1).max(200).default(20),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -234,7 +256,12 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
         minRuns: z.number().int().min(MIN_RUNS).max(50).default(MIN_RUNS),
         author: z.string().max(80).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -253,7 +280,7 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
           instructions: candidate.instructions,
           overwrite: true,
           author: args.author ?? 'skill_candidate_accept',
-          reason: `Kandydat ${candidate.id} z ${candidate.evidence.traceIds.length} śladów`,
+          reason: `Candidate ${candidate.id} from ${candidate.evidence.traceIds.length} traces`,
         })
         const versions = await skills.listVersions(candidate.name)
         const versionId = versions[0]?.versionId
@@ -262,7 +289,13 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
         }
 
         const gate = await promotionGate(
-          { skills, evals, outcomes, promotions, ...(deps.goldenRuns ? { goldenRuns: deps.goldenRuns } : {}) },
+          {
+            skills,
+            evals,
+            outcomes,
+            promotions,
+            ...(deps.goldenRuns ? { goldenRuns: deps.goldenRuns } : {}),
+          },
           {
             skillName: candidate.name,
             versionId,
@@ -289,14 +322,25 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
                 window: gate.payload.window,
               }
             : null,
-          rejection: gate.accepted
-            ? candidate.rejection
-            : { at: new Date().toISOString(), reasons },
+          rejection: gate.accepted ? candidate.rejection : { at: new Date().toISOString(), reasons },
         })
 
         return gate.accepted
-          ? okJson({ ok: true, candidate: updated.candidate, gate: gate.payload, gateStored: updated.stored })
-          : { ...okJson({ ok: false, candidate: updated.candidate, gate: gate.payload, gateStored: updated.stored }), isError: true }
+          ? okJson({
+              ok: true,
+              candidate: updated.candidate,
+              gate: gate.payload,
+              gateStored: updated.stored,
+            })
+          : {
+              ...okJson({
+                ok: false,
+                candidate: updated.candidate,
+                gate: gate.payload,
+                gateStored: updated.stored,
+              }),
+              isError: true,
+            }
       } catch (error) {
         return fail(describeError(error))
       }
@@ -315,7 +359,12 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
         since: z.string().max(40).optional(),
         limit: z.number().int().min(1).max(200).default(20),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -355,7 +404,10 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
             recordId: record.id,
           }))
 
-        const candidateSummary = await candidates.list({ limit: 1, ...(slug ? { slug } : {}) })
+        const candidateSummary = await candidates.list({
+          limit: 1,
+          ...(slug ? { slug } : {}),
+        })
         return okJson({
           slug,
           calls: relevant.length,

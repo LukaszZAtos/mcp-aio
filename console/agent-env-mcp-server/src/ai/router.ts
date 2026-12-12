@@ -54,7 +54,12 @@ export interface InferenceTestResult {
 
 function mapJsonSchemaToGeminiSchema(rawSchema: unknown): Record<string, unknown> {
   if (!rawSchema || typeof rawSchema !== 'object') {
-    return { type: Type.OBJECT, properties: { _noop: { type: Type.STRING, description: 'Optional note' } } }
+    return {
+      type: Type.OBJECT,
+      properties: {
+        _noop: { type: Type.STRING, description: 'Optional note' },
+      },
+    }
   }
   const s = rawSchema as Record<string, unknown>
   const rawType = typeof s.type === 'string' ? s.type : 'object'
@@ -94,7 +99,10 @@ function mapJsonSchemaToGeminiSchema(rawSchema: unknown): Record<string, unknown
     properties[key] = mapJsonSchemaToGeminiSchema(propVal)
   }
   if (Object.keys(properties).length === 0) {
-    properties._context = { type: Type.STRING, description: 'Optional call note (leave omitted if unused).' }
+    properties._context = {
+      type: Type.STRING,
+      description: 'Optional call note (leave omitted if unused).',
+    }
   }
   const required = Array.isArray(s.required)
     ? s.required.filter((k): k is string => typeof k === 'string' && k in properties)
@@ -283,9 +291,7 @@ async function runOpenAiCompatibleTurn(input: {
   const baseUrl = await validateInferenceBaseUrl(input.provider.baseUrl, input.allowLoopback)
   const endpoint = `${baseUrl}/chat/completions`
 
-  const openAiMessages: Array<Record<string, unknown>> = [
-    { role: 'system', content: input.systemInstruction },
-  ]
+  const openAiMessages: Array<Record<string, unknown>> = [{ role: 'system', content: input.systemInstruction }]
 
   for (const msg of input.messages) {
     if (msg.role === 'user') {
@@ -355,9 +361,7 @@ async function runOpenAiCompatibleTurn(input: {
 
   const rawText = await res.text()
   if (!res.ok) {
-    throw new Error(
-      `Błąd API ${input.provider.name} (HTTP ${res.status}): ${redactText(rawText).slice(0, 400)}`,
-    )
+    throw new Error(`${input.provider.name} API error (HTTP ${res.status}): ${redactText(rawText).slice(0, 400)}`)
   }
 
   let parsed: {
@@ -375,7 +379,7 @@ async function runOpenAiCompatibleTurn(input: {
   try {
     parsed = JSON.parse(rawText) as typeof parsed
   } catch {
-    throw new Error(`Nieprawidłowa odpowiedź JSON z ${input.provider.name}: ${redactText(rawText).slice(0, 240)}`)
+    throw new Error(`Invalid JSON response from ${input.provider.name}: ${redactText(rawText).slice(0, 240)}`)
   }
 
   const message = parsed.choices?.[0]?.message
@@ -413,9 +417,17 @@ async function runAnthropicTurn(input: {
       const blocks: Array<Record<string, unknown>> = []
       if (msg.text) blocks.push({ type: 'text', text: msg.text })
       for (const tc of msg.toolCalls ?? []) {
-        blocks.push({ type: 'tool_use', id: tc.id, name: tc.name, input: tc.args })
+        blocks.push({
+          type: 'tool_use',
+          id: tc.id,
+          name: tc.name,
+          input: tc.args,
+        })
       }
-      anthropicMessages.push({ role: 'assistant', content: blocks.length > 0 ? blocks : [{ type: 'text', text: '' }] })
+      anthropicMessages.push({
+        role: 'assistant',
+        content: blocks.length > 0 ? blocks : [{ type: 'text', text: '' }],
+      })
     } else if (msg.role === 'tool_results' && msg.toolResults?.length) {
       anthropicMessages.push({
         role: 'user',
@@ -458,13 +470,17 @@ async function runAnthropicTurn(input: {
 
   const rawText = await res.text()
   if (!res.ok) {
-    throw new Error(
-      `Błąd API ${input.provider.name} (HTTP ${res.status}): ${redactText(rawText).slice(0, 400)}`,
-    )
+    throw new Error(`${input.provider.name} API error (HTTP ${res.status}): ${redactText(rawText).slice(0, 400)}`)
   }
 
   const parsed = JSON.parse(rawText) as {
-    content?: Array<{ type?: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }>
+    content?: Array<{
+      type?: string
+      text?: string
+      id?: string
+      name?: string
+      input?: Record<string, unknown>
+    }>
     usage?: { input_tokens?: number; output_tokens?: number }
   }
   const blocks = Array.isArray(parsed.content) ? parsed.content : []
@@ -568,7 +584,7 @@ export async function generateStructuredJsonWithProvider<T>(input: {
     provider: input.provider,
     apiKey: input.apiKey,
     model,
-    systemInstruction: `${input.systemInstruction}\nZwróć wyłącznie poprawny, pojedynczy obiekt JSON bez żadnego tekstu ani znaczników wokół niego.`,
+    systemInstruction: `${input.systemInstruction}\nReturn only a single valid JSON object with no text or markup around it.`,
     messages: [{ role: 'user', text: input.prompt }],
     allowLoopback: input.allowLoopback,
     timeoutMs: input.timeoutMs,
@@ -582,17 +598,22 @@ export async function fetchProviderModels(
   store: InferenceProviderStore,
   providerId: string,
   timeoutMs = 20_000,
-): Promise<{ providerId: string; models: string[]; liveFetched: boolean; note: string | null }> {
+): Promise<{
+  providerId: string
+  models: string[]
+  liveFetched: boolean
+  note: string | null
+}> {
   const provider = await store.get(providerId)
   if (!provider) {
-    throw new Error(`Nie znaleziono dostawcy AI "${providerId}".`)
+    throw new Error(`No AI provider "${providerId}" found.`)
   }
   if (provider.apiFormat === 'gemini' || provider.apiFormat === 'anthropic') {
     return {
       providerId: provider.id,
       models: provider.models,
       liveFetched: false,
-      note: 'Zwrócono wbudowaną listę rekomendowanych modeli dla tego protokołu.',
+      note: 'Returned the built-in list of recommended models for this protocol.',
     }
   }
 
@@ -602,7 +623,7 @@ export async function fetchProviderModels(
       providerId: provider.id,
       models: provider.models,
       liveFetched: false,
-      note: 'Brak klucza API — zwrócono zapisaną listę modeli.',
+      note: 'No API key - the stored model list was returned.',
     }
   }
 
@@ -614,7 +635,9 @@ export async function fetchProviderModels(
   })
   if (!res.ok) {
     const raw = await res.text().catch(() => '')
-    throw new Error(`Nie udało się pobrać listy modeli z ${provider.name} (HTTP ${res.status}): ${redactText(raw).slice(0, 240)}`)
+    throw new Error(
+      `Could not fetch the model list from ${provider.name} (HTTP ${res.status}): ${redactText(raw).slice(0, 240)}`,
+    )
   }
   const parsed = (await res.json()) as { data?: Array<{ id?: string }> }
   const discovered = (Array.isArray(parsed.data) ? parsed.data : [])
@@ -642,7 +665,7 @@ export async function testInferenceProvider(
   const started = Date.now()
   const provider = await store.get(providerId)
   if (!provider) {
-    throw new Error(`Nie znaleziono dostawcy AI "${providerId}".`)
+    throw new Error(`No AI provider "${providerId}" found.`)
   }
 
   try {
@@ -665,7 +688,7 @@ export async function testInferenceProvider(
       apiKey,
       model: provider.defaultModel,
       systemInstruction: 'Reply concisely with OK.',
-      messages: [{ role: 'user', text: 'Ping. Odpowiedz krótko słowem OK.' }],
+      messages: [{ role: 'user', text: 'Ping. Answer with the single word OK.' }],
       allowLoopback: store.allowLoopback,
       timeoutMs,
     })

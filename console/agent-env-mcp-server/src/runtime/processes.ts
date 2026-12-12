@@ -121,17 +121,19 @@ export class ProcessManager {
   }): Promise<ManagedProcessSummary> {
     const command = input.command.trim()
     if (!command || command.length > 4000) {
-      throw new Error('Polecenie procesu musi mieć od 1 do 4000 znaków.')
+      throw new Error('The process command must be 1 to 4000 characters.')
     }
 
     const blocked = this.config.allowUnsafeCommands ? null : checkCommand(command)
     if (blocked) {
-      throw new Error(`Odrzucono uruchomienie procesu: polecenie wygląda na próbę (${blocked}).`)
+      throw new Error(`Process start rejected: the command looks like an attempt (${blocked}).`)
     }
 
     const runningCount = [...this.processes.values()].filter((p) => p.status === 'running').length
     if (runningCount >= MAX_CONCURRENT_RUNNING) {
-      throw new Error(`Osiągnięto limit ${MAX_CONCURRENT_RUNNING} równolegle uruchomionych procesów w tle. Zatrzymaj jeden z nich.`)
+      throw new Error(
+        `Reached the limit of ${MAX_CONCURRENT_RUNNING} concurrent background processes. Stop one of them.`,
+      )
     }
 
     const workdir = input.workdir === 'workspace' ? 'workspace' : 'sandbox'
@@ -199,7 +201,7 @@ export class ProcessManager {
 
   logs(id: string, tail = 100): { process: ManagedProcessSummary; lines: string[] } {
     const entry = this.processes.get(id)
-    if (!entry) throw new Error(`Nie znaleziono procesu "${id}".`)
+    if (!entry) throw new Error(`No process "${id}" found.`)
     const count = Math.min(Math.max(tail, 1), MAX_LOG_LINES)
     return {
       process: this.toSummary(entry),
@@ -209,7 +211,7 @@ export class ProcessManager {
 
   async stop(id: string): Promise<ManagedProcessSummary> {
     const entry = this.processes.get(id)
-    if (!entry) throw new Error(`Nie znaleziono procesu "${id}".`)
+    if (!entry) throw new Error(`No process "${id}" found.`)
     if (entry.status !== 'running' || !entry.child) {
       return this.toSummary(entry)
     }

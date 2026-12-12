@@ -24,12 +24,21 @@ export function registerArtifactTools(
         tool: z.string().max(120).optional().describe('Optional filter by source tool name'),
         limit: z.number().int().min(1).max(100).optional().default(30),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         const [items, stats, guardStatus] = await Promise.all([
-          deps.artifacts.list({ sessionId: args.sessionId, tool: args.tool, limit: args.limit }),
+          deps.artifacts.list({
+            sessionId: args.sessionId,
+            tool: args.tool,
+            limit: args.limit,
+          }),
           deps.artifacts.stats(),
           deps.contextGuard.getStatus(),
         ])
@@ -67,7 +76,12 @@ export function registerArtifactTools(
         limitLines: z.number().int().min(1).max(500).optional().default(120).describe('Max lines to return'),
         maxChars: z.number().int().min(500).max(48_000).optional().default(12_000),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -76,7 +90,7 @@ export function registerArtifactTools(
           limitLines: args.limitLines,
           maxChars: args.maxChars,
         })
-        if (!res) return fail(`Nie znaleziono artefaktu "${args.artifactId}".`)
+        if (!res) return fail(`No artifact "${args.artifactId}" found.`)
         return okJson({
           artifactId: res.artifact.id,
           tool: res.artifact.tool,
@@ -102,12 +116,21 @@ export function registerArtifactTools(
       inputSchema: z.object({
         artifactId: z.string().min(6).max(60).describe('Artifact ID (e.g., art_a1b2c3d4e5f60718)'),
         pattern: z.string().min(1).max(200).describe('Search string or safe regex pattern'),
-        regex: z.boolean().optional().default(false).describe('Interpret pattern as RegExp (default: false, literal substring)'),
+        regex: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe('Interpret pattern as RegExp (default: false, literal substring)'),
         ignoreCase: z.boolean().optional().default(true),
         contextLines: z.number().int().min(0).max(5).optional().default(1),
         maxMatches: z.number().int().min(1).max(100).optional().default(30),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -118,7 +141,7 @@ export function registerArtifactTools(
           contextLines: args.contextLines,
           maxMatches: args.maxMatches,
         })
-        if (!res) return fail(`Nie znaleziono artefaktu "${args.artifactId}".`)
+        if (!res) return fail(`No artifact "${args.artifactId}" found.`)
         return okJson({
           artifactId: res.artifact.id,
           tool: res.artifact.tool,
@@ -142,13 +165,22 @@ export function registerArtifactTools(
       inputSchema: z.object({
         artifactId: z.string().min(6).max(60),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         const removed = await deps.artifacts.remove(args.artifactId)
-        if (!removed) return fail(`Nie znaleziono artefaktu "${args.artifactId}".`)
-        return okJson({ removed: true, artifactId: args.artifactId, actor: context.agent })
+        if (!removed) return fail(`No artifact "${args.artifactId}" found.`)
+        return okJson({
+          removed: true,
+          artifactId: args.artifactId,
+          actor: context.agent,
+        })
       } catch (error) {
         return fail(describeError(error))
       }

@@ -52,12 +52,14 @@ const NOTIFY_HOSTS = [
 ]
 
 /** A connector tool name that changes something on the other side. */
-const CONNECTOR_WRITE = /(create|update|delete|remove|send|post|write|merge|close|comment|archive|move|assign|upload|publish)/i
+const CONNECTOR_WRITE =
+  /(create|update|delete|remove|send|post|write|merge|close|comment|archive|move|assign|upload|publish)/i
 
 export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   {
     id: 'publish',
-    description: 'Publikacja paczki do rejestru (npm, cargo, twine) albo wydania na GitHubie — numeru wersji nie da się cofnąć.',
+    description:
+      'Publishing a package to a registry (npm, cargo, twine) or a GitHub release: a version number cannot be taken back.',
     weight: 'critical',
     requiresConsent: true,
     consentTtlMs: 30 * MINUTE,
@@ -73,7 +75,7 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'secret_write',
-    description: 'Zapis lub usunięcie sekretu — po usunięciu klucza nie da się odszyfrować starej wartości.',
+    description: 'Secret write or delete: once the key is gone the old value cannot be decrypted.',
     weight: 'critical',
     requiresConsent: true,
     consentTtlMs: 10 * MINUTE,
@@ -83,7 +85,7 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'git_push',
-    description: 'Wypchnięcie commitów do zdalnego repozytorium (git push, git send-email).',
+    description: 'Pushing commits to a remote repository (git push, git send-email).',
     weight: 'high',
     requiresConsent: true,
     consentTtlMs: 15 * MINUTE,
@@ -95,7 +97,8 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'deploy_run',
-    description: 'Wdrożenie, podmiana albo usunięcie działającej aplikacji (app_deploy, pages_deploy, wrangler, docker push).',
+    description:
+      'Deploying, replacing or deleting a running application (app_deploy, pages_deploy, wrangler, docker push).',
     weight: 'high',
     requiresConsent: true,
     consentTtlMs: 30 * MINUTE,
@@ -109,7 +112,8 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'home_delete',
-    description: 'Usunięcie danych w domu agenta: notatki pamięci, skilla, artefaktu, dokumentu RAG, promptu, celu albo cofnięcie snapshotu.',
+    description:
+      'Deleting data in the agent home: a memory note, skill, artifact, RAG document, prompt, goal or a snapshot rollback.',
     weight: 'high',
     requiresConsent: true,
     consentTtlMs: 15 * MINUTE,
@@ -128,7 +132,7 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'sandbox_exec',
-    description: 'Wykonanie dowolnej komendy powłoki w piaskownicy albo w przestrzeni roboczej.',
+    description: 'Run any shell command in the sandbox or in the workspace.',
     weight: 'high',
     requiresConsent: true,
     consentTtlMs: 15 * MINUTE,
@@ -138,7 +142,8 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'connector_write',
-    description: 'Zmiana stanu po drugiej stronie connectora: zgłoszenie, wpis, komentarz, wiadomość przez mostek MCP.',
+    description:
+      'Changing state on the other side of the connector: an issue, entry, comment or message through the MCP bridge.',
     weight: 'high',
     requiresConsent: true,
     consentTtlMs: 15 * MINUTE,
@@ -154,7 +159,7 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'db_execute',
-    description: 'Zapis w bazie danych przez db_execute: INSERT, UPDATE, DELETE, DROP — wiersza nie da się odzyskać.',
+    description: 'Writing to the database with db_execute: INSERT, UPDATE, DELETE, DROP - the row cannot be recovered.',
     weight: 'high',
     requiresConsent: true,
     consentTtlMs: 15 * MINUTE,
@@ -164,7 +169,7 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'trace_wipe',
-    description: 'Kasowanie śladów i logów: reset piaskownicy i czyszczenie pamięci efemerycznej.',
+    description: 'Trace and log erasure: sandbox reset and ephemeral memory wipe.',
     weight: 'high',
     requiresConsent: true,
     consentTtlMs: 15 * MINUTE,
@@ -175,7 +180,7 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   {
     id: 'memory_write',
     description:
-      'Zapis notatki w pamięci współdzielonej. Odwracalny: usuwa się go przez memory_delete, które ma zgodę, więc zapis nie wymaga zgody — inaczej pierwsza obietnica produktu nie działa na świeżym home.',
+      'Writing a note to shared memory. Reversible: it is removed by memory_delete, which has approval, so the write needs no approval - otherwise the first product promise fails on a fresh home.',
     weight: 'low',
     requiresConsent: false,
     consentTtlMs: 0,
@@ -185,7 +190,7 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'notify_send',
-    description: 'Wysłanie wiadomości do ludzi: Slack, Discord, Telegram, poczta, webhook.',
+    description: 'Sending a message to people: Slack, Discord, Telegram, email, webhook.',
     weight: 'medium',
     requiresConsent: true,
     consentTtlMs: 60 * MINUTE,
@@ -202,7 +207,7 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
   {
     id: 'secret_read',
-    description: 'Odczyt metadanych sekretów. Wartość nigdy nie opuszcza magazynu, więc zgoda nie jest wymagana.',
+    description: 'Secret metadata read. The value never leaves the store, so approval is not required.',
     weight: 'low',
     requiresConsent: false,
     consentTtlMs: 0,
@@ -212,7 +217,12 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
   },
 ]
 
-const WEIGHT_ORDER: Record<IrreversibleWeight, number> = { critical: 4, high: 3, medium: 2, low: 1 }
+const WEIGHT_ORDER: Record<IrreversibleWeight, number> = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+}
 
 export function findIrreversibleAction(
   id: string,

@@ -14,7 +14,10 @@ const FORBIDDEN_CODE_PATTERNS: Array<{ re: RegExp; label: string }> = [
   { re: /\brequire\s*\(/, label: 'require()' },
   { re: /\bchild_process\b/, label: 'child_process' },
   { re: /\b__proto__\b/, label: '__proto__' },
-  { re: /\bconstructor\s*\.\s*constructor\b/, label: 'constructor.constructor' },
+  {
+    re: /\bconstructor\s*\.\s*constructor\b/,
+    label: 'constructor.constructor',
+  },
   { re: /\bimport\s*\(/, label: 'dynamic import()' },
   { re: /\bglobalThis\b/, label: 'globalThis' },
 ]
@@ -77,19 +80,28 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         'Progressive Disclosure gateway dispatcher. Use tool_search first to discover tool names and parameters, then call tool_dispatch({ tool, args }). Enforces full Policy Gate / Approval Gate, Orchestrator write leases, secret redaction, tracing, and Token Policy Ceiling.',
       inputSchema: z.object({
         tool: z.string().min(1).max(120).describe('Exact MCP tool name (built-in or native bridge_*)'),
-        args: z.record(z.string(), z.unknown()).optional().default({}).describe('Arguments object matching the target tool schema'),
+        args: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .default({})
+          .describe('Arguments object matching the target tool schema'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
     },
     async (args) => {
       const targetName = args.tool.trim()
       if (RECURSIVE_GATEWAY_TOOLS.has(targetName)) {
-        return fail(`Rekurencyjne wywołanie meta-narzędzia bramy "${targetName}" jest zabronione.`)
+        return fail(`Recursive call of gateway meta-tool "${targetName}" is prohibited.`)
       }
       if (!deps.isToolDispatchable(targetName)) {
         return fail(
-          `Narzędzie "${targetName}" jest niedostępne lub zablokowane przez profil/politykę tokenu (Token Policy Ceiling).`,
-          'Użyj tool_search aby sprawdzić narzędzia dozwolone dla bieżącej sesji i tokenu.',
+          `Tool "${targetName}" is unavailable or blocked by the profile or the Token Policy Ceiling.`,
+          'Use tool_search to list the tools allowed for the current session and token.',
         )
       }
       try {
@@ -125,7 +137,12 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         timeoutMs: z.number().int().min(100).max(15_000).optional().default(8_000),
         maxCalls: z.number().int().min(1).max(20).optional().default(12),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
     },
     async (args) => {
       const startedAt = Date.now()
@@ -134,7 +151,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         if (rule.re.test(code)) {
           return fail(
             `CODE_MODE_POLICY_BLOCKED: Niedozwolony identyfikator "${rule.label}" w skrypcie Code Mode.`,
-            'Piaskownica Code Mode jest ściśle Zero-I/O i udostępnia wyłącznie mcp.call(), mcp.search() oraz standardowe API ECMAScript.',
+            'The code mode sandbox is strictly zero-I/O and exposes only mcp.call(), mcp.search() and the standard ECMAScript API.',
           )
         }
       }
@@ -145,7 +162,12 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
       const extraSecrets = deps.secrets ? await deps.secrets.rawValues().catch(() => []) : []
 
       const logs: string[] = []
-      const calls: Array<{ index: number; tool: string; durationMs: number; isError: boolean }> = []
+      const calls: Array<{
+        index: number
+        tool: string
+        durationMs: number
+        isError: boolean
+      }> = []
       let aborted = false
 
       const pushLog = (level: string, items: unknown[]) => {
@@ -161,18 +183,20 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             throw new Error(`CODE_MODE_TIMEOUT: Przekroczono limit czasu wykonania (${timeoutMs} ms).`)
           }
           if (typeof toolName !== 'string' || !toolName.trim()) {
-            throw new Error('mcp.call wymaga niepustej nazwy narzędzia (string).')
+            throw new Error('mcp.call requires a non-empty tool name (string).')
           }
           const cleanName = toolName.trim()
           if (RECURSIVE_GATEWAY_TOOLS.has(cleanName)) {
-            throw new Error(`Rekurencyjne wywołanie "${cleanName}" z poziomu Code Mode jest zabronione.`)
+            throw new Error(`Recursive call of "${cleanName}" from code mode is prohibited.`)
           }
           if (calls.length >= maxCalls) {
-            throw new Error(`CODE_MODE_MAX_CALLS: Osiągnięto limit ${maxCalls} wywołań mcp.call w jednej sesji Code Mode.`)
+            throw new Error(
+              `CODE_MODE_MAX_CALLS: reached the limit of ${maxCalls} mcp.call calls in one Code Mode session.`,
+            )
           }
           if (!deps.isToolDispatchable(cleanName)) {
             throw new Error(
-              `TOKEN_POLICY_DENIED: Narzędzie "${cleanName}" jest zablokowane przez profil lub politykę tokenu (Token Policy Ceiling).`,
+              `TOKEN_POLICY_DENIED: tool "${cleanName}" is blocked by the profile or the Token Policy Ceiling.`,
             )
           }
           const safeArgs =
@@ -238,7 +262,9 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
       let timer: NodeJS.Timeout | undefined
 
       try {
-        const script = new vm.Script(wrappedSource, { filename: 'code-mode.mjs' })
+        const script = new vm.Script(wrappedSource, {
+          filename: 'code-mode.mjs',
+        })
         const execPromise = Promise.resolve(
           script.runInContext(context, {
             timeout: timeoutMs,
@@ -275,7 +301,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         aborted = true
         const msg = redactText(describeError(error), extraSecrets)
         return fail(
-          `Błąd wykonania Code Mode: ${msg}`,
+          `Code Mode execution error: ${msg}`,
           JSON.stringify({
             ok: false,
             error: msg,

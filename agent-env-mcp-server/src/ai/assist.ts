@@ -12,10 +12,12 @@
 // Function words in English and Polish: a term that appears in every sentence
 // says nothing about which sentence is worth keeping.
 const STOPWORDS = new Set(
+  // i18n-data: Polish stopwords matched against input text and never sent to the agent.
   `a an and are as at be been being but by can could did do does for from had has have he her here him his how i if in into is it its just like may me more most much must my no not of on one only or other our out over same she should so some than that the their them then there these they this those to too under up very was we were what when where which while who why will with would you your
   oraz ale jak jest nie się że dla tego tym przez od do na w z za po pod nad bez już tylko także lub albo czy gdy gdzie który która które które ten ta to te tych tym sam sama samo być miał miała mieć można trzeba`
     .split(/\s+/)
     .filter(Boolean),
+  // i18n-data-end
 )
 
 export interface SummaryStats {

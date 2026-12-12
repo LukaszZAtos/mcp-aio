@@ -3,6 +3,33 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.25 - 2026-12-12
+
+### Every tool answer is English, and a sweep keeps it that way
+
+- **The report prose speaks English.** The store reports an agent reads back
+  (Dojo session audit, swarm analytics, cost attribution, coordination and the
+  rest of `store/`) were Polish. All of that prose is now English: titles,
+  table headers, labels, hints and the `Nie znaleziono ...` refusals that tools
+  return as errors. The console UI keeps its Polish catalogue in `console/src`.
+- **One text layer.** `agent-env-mcp-server/src/lib/messages.ts` now also holds
+  `REPORT_TEXT`: the shared report labels and table headers, so one edit changes
+  the wording in every report that repeats it. The per-store sentences stay next
+  to the code that builds them, with the same English-only rule.
+- **A sweep that cannot be relaxed.** Case 76i in
+  `console/tests/self-improvement.test.ts` scans both server trees for Polish
+  diacritics in any string that could reach a tool answer, and also for Polish
+  function words, so a translation that only removed the diacritics still fails.
+  Regex literals, comments and the two data regions opened by `// i18n-data:`
+  (Polish stopwords and intent stems matched against input, never sent) are
+  removed before the check; a control sample proves it still flags Polish.
+- **Checked with a real MCP client.** On a live instance, `lang-check` seeded
+  cost records, a trace, a memory note and a test run over MCP, then called
+  `dojo_export_session_report`, `cost_attribution_report`,
+  `autonomous_swarm_analytics_report`, `mcp_fleet_overview_report`,
+  `agent_efficiency_audit_report` and `agent_executive_summary`: non-empty
+  answers, no Polish diacritics, no Polish words.
+
 ## 0.1.24 - 2026-12-12
 
 ### One talk from the tools: English, honest empty states, limits in the schema

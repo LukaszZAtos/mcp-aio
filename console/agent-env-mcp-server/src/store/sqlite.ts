@@ -5,9 +5,11 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { ensureDir, resolveInside } from '../lib/fsx.js'
 
 const DB_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,48}$/
-const FORBIDDEN_SQL_RE = /\b(attach\s+database|attach\b|detach\b|load_extension|sqlite_master\s*=|writable_schema|trusted_schema)\b/i
+const FORBIDDEN_SQL_RE =
+  /\b(attach\s+database|attach\b|detach\b|load_extension|sqlite_master\s*=|writable_schema|trusted_schema)\b/i
 const READONLY_PREFIX_RE = /^\s*(select|with|explain|values)\b/i
-const ALLOWED_WRITE_PREFIX_RE = /^\s*(insert|update|delete|replace|create\s+(?:table|unique\s+index|index|view|trigger)|alter\s+table|drop\s+(?:table|index|view|trigger))\b/i
+const ALLOWED_WRITE_PREFIX_RE =
+  /^\s*(insert|update|delete|replace|create\s+(?:table|unique\s+index|index|view|trigger)|alter\s+table|drop\s+(?:table|index|view|trigger))\b/i
 
 export interface SqliteDatabaseSummary {
   name: string
@@ -57,10 +59,13 @@ export interface SqliteExecuteResult {
 }
 
 export function normalizeDatabaseName(raw: string): string {
-  const clean = raw.trim().toLowerCase().replace(/\.sqlite3?$/i, '')
+  const clean = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\.sqlite3?$/i, '')
   if (!DB_NAME_RE.test(clean)) {
     throw new Error(
-      `Nieprawidłowa nazwa bazy SQLite: "${raw}". Użyj małych liter, cyfr, myślników lub podkreśleń (1–49 znaków).`,
+      `Invalid SQLite database name: "${raw}". Use lowercase letters, digits, dashes or underscores (1-49 characters).`,
     )
   }
   return clean
@@ -77,18 +82,18 @@ function stripSqlCommentsAndStrings(sql: string): string {
 function assertSingleSafeStatement(sql: string): string {
   const trimmed = sql.trim()
   if (!trimmed) {
-    throw new Error('Zapytanie SQL nie może być puste.')
+    throw new Error('The SQL query must not be empty.')
   }
   if (trimmed.length > 20_000) {
-    throw new Error('Zapytanie SQL przekracza limit 20 000 znaków.')
+    throw new Error('The SQL query exceeds the 20000 character limit.')
   }
   const stripped = stripSqlCommentsAndStrings(trimmed).trim()
   const withoutTrailingSemi = stripped.replace(/;+\s*$/, '')
   if (withoutTrailingSemi.includes(';')) {
-    throw new Error('Dozwolone jest tylko jedno polecenie SQL na wywołanie (wykryto średnik w treści zapytania).')
+    throw new Error('Only one SQL statement per call is allowed (a semicolon was found in the query).')
   }
   if (FORBIDDEN_SQL_RE.test(withoutTrailingSemi)) {
-    throw new Error('Polecenie zawiera zablokowaną klauzulę bezpieczeństwa (ATTACH/DETACH/LOAD_EXTENSION/PRAGMA).')
+    throw new Error('The command contains a blocked security clause (ATTACH/DETACH/LOAD_EXTENSION/PRAGMA).')
   }
   return withoutTrailingSemi
 }
@@ -120,7 +125,10 @@ export class SqliteStore {
     await ensureDir(this.databasesDir)
   }
 
-  private resolveDbPath(name: string): { normalized: string; fullPath: string } {
+  private resolveDbPath(name: string): {
+    normalized: string
+    fullPath: string
+  } {
     const normalized = normalizeDatabaseName(name)
     const fullPath = resolveInside(this.databasesDir, `${normalized}.sqlite`)
     return { normalized, fullPath }
@@ -134,7 +142,9 @@ export class SqliteStore {
 
   async listDatabases(): Promise<SqliteDatabaseSummary[]> {
     await this.init()
-    const entries = await readdir(this.databasesDir, { withFileTypes: true }).catch(() => [])
+    const entries = await readdir(this.databasesDir, {
+      withFileTypes: true,
+    }).catch(() => [])
     const results: SqliteDatabaseSummary[] = []
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.sqlite')) continue
@@ -148,7 +158,9 @@ export class SqliteStore {
         const db = this.openDb(fullPath)
         try {
           const row = db
-            .prepare("SELECT COUNT(*) as cnt FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'")
+            .prepare(
+              "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'",
+            )
             .get() as { cnt?: number } | undefined
           tablesCount = Number(row?.cnt ?? 0)
         } finally {
@@ -204,15 +216,26 @@ export class SqliteStore {
     const db = this.openDb(fullPath)
     try {
       const objects = db
-        .prepare("SELECT name, type, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name")
-        .all() as Array<{ name: string; type: string; tbl_name: string; sql: string | null }>
+        .prepare(
+          "SELECT name, type, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name",
+        )
+        .all() as Array<{
+        name: string
+        type: string
+        tbl_name: string
+        sql: string | null
+      }>
 
       const tables: SqliteTableSchema[] = []
       const indexes: Array<{ name: string; tableName: string; sql: string }> = []
 
       for (const obj of objects) {
         if (obj.type === 'index') {
-          indexes.push({ name: obj.name, tableName: obj.tbl_name, sql: obj.sql ?? '' })
+          indexes.push({
+            name: obj.name,
+            tableName: obj.tbl_name,
+            sql: obj.sql ?? '',
+          })
           continue
         }
         if (obj.type !== 'table' && obj.type !== 'view') continue
@@ -266,7 +289,9 @@ export class SqliteStore {
     const { normalized, fullPath } = this.resolveDbPath(name)
     const stripped = assertSingleSafeStatement(sql)
     if (!READONLY_PREFIX_RE.test(stripped)) {
-      throw new Error('Narzędzie db_query akceptuje wyłącznie zapytania odczytu (SELECT / WITH / EXPLAIN / VALUES). Do zapisu użyj db_execute.')
+      throw new Error(
+        'The db_query tool accepts read queries only (SELECT / WITH / EXPLAIN / VALUES). Use db_execute for writes.',
+      )
     }
     const maxRows = Math.max(1, Math.min(limit, 1000))
     const bound = coerceSqlParams(params)
@@ -304,7 +329,7 @@ export class SqliteStore {
     const stripped = assertSingleSafeStatement(sql)
     if (!ALLOWED_WRITE_PREFIX_RE.test(stripped)) {
       throw new Error(
-        'Narzędzie db_execute akceptuje pojedyncze instrukcje INSERT, UPDATE, DELETE, REPLACE, CREATE, ALTER lub DROP.',
+        'The db_execute tool accepts single INSERT, UPDATE, DELETE, REPLACE, CREATE, ALTER or DROP statements.',
       )
     }
     const bound = coerceSqlParams(params)

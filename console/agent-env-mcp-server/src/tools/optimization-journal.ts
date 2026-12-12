@@ -21,19 +21,13 @@ import type { OrchestratorStore } from '../store/orchestrator.js'
 import type { AgentPatternAnalyzerStore } from '../store/pattern-analyzer.js'
 import type { PolicyStore } from '../store/policies.js'
 import type { GlobalResourceGovernor } from '../store/resource-governor.js'
-import type {
-  AgentSetupAssistantStore,
-  ResourceNotificationStore,
-} from '../store/resource-notifications-setup.js'
+import type { AgentSetupAssistantStore, ResourceNotificationStore } from '../store/resource-notifications-setup.js'
 import {
   buildAgentExecutiveSummary,
   type DojoTemplateCategory,
   type DojoTemplateLibraryStore,
 } from '../store/dojo-templates-executive.js'
-import type {
-  AgentHealthGuardianStore,
-  DojoComparisonService,
-} from '../store/dojo-comparison-guardian.js'
+import type { AgentHealthGuardianStore, DojoComparisonService } from '../store/dojo-comparison-guardian.js'
 import type { AgentEfficiencyHubStore } from '../store/agent-efficiency-hub.js'
 import type { DojoMultimodalDriftStore } from '../store/dojo-multimodal-drift.js'
 import type { SweeperAndPrioritizerStore } from '../store/sweeper-prioritizer.js'
@@ -90,7 +84,10 @@ export function registerOptimizationJournalTools(
     tasks?: TaskStore
     secrets?: SecretStore
     policies?: PolicyStore
-    invokeLocalTool: (toolName: string, toolArgs: Record<string, unknown>) => Promise<{ isError: boolean; output: string }>
+    invokeLocalTool: (
+      toolName: string,
+      toolArgs: Record<string, unknown>,
+    ) => Promise<{ isError: boolean; output: string }>
   },
   context: { sessionId: string; agent: string },
 ): void {
@@ -98,16 +95,25 @@ export function registerOptimizationJournalTools(
     'optimization_journal_list',
     {
       title: 'List recorded skill optimizations with before-after impact metrics',
-      description: 'Return all AI-suggested skill refactorings and their measured impact on token cost, execution latency, and success rate.',
+      description:
+        'Return all AI-suggested skill refactorings and their measured impact on token cost, execution latency, and success rate.',
       inputSchema: z.object({
         skillSlug: z.string().max(100).optional().describe('Optional filter by skill slug'),
         limit: z.number().int().min(1).max(100).optional().default(30),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
-        const records = await deps.journal.list({ skillSlug: args.skillSlug, limit: args.limit })
+        const records = await deps.journal.list({
+          skillSlug: args.skillSlug,
+          limit: args.limit,
+        })
         return okJson({ optimizations: records })
       } catch (error) {
         return fail(describeError(error))
@@ -119,7 +125,8 @@ export function registerOptimizationJournalTools(
     'optimization_journal_record',
     {
       title: 'Record a skill optimization refactoring with metrics impact',
-      description: 'Log an AI-suggested skill optimization comparing latency, cost tokens, and success rate before and after refactoring.',
+      description:
+        'Log an AI-suggested skill optimization comparing latency, cost tokens, and success rate before and after refactoring.',
       inputSchema: z.object({
         skillSlug: z.string().min(1).max(100),
         skillVersionBefore: z.string().max(40).optional().default('v1.0'),
@@ -142,19 +149,23 @@ export function registerOptimizationJournalTools(
         diffMarkdown: z.string().min(1).max(15_000),
         evidenceTraceIds: z.array(z.string().min(1).max(80)).max(20).optional().default([]),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
-        const latencyDeltaPct = Math.round(
-          ((args.latencyAfterMs - args.latencyBeforeMs) / args.latencyBeforeMs) * 1000,
-        ) / 10
-        const costDeltaPct = Math.round(
-          ((args.costAfterTokens - args.costBeforeTokens) / args.costBeforeTokens) * 1000,
-        ) / 10
-        const successRateDeltaPct = Math.round(
-          ((args.successRateAfterPct - args.successRateBeforePct) / Math.max(1, args.successRateBeforePct)) * 1000,
-        ) / 10
+        const latencyDeltaPct =
+          Math.round(((args.latencyAfterMs - args.latencyBeforeMs) / args.latencyBeforeMs) * 1000) / 10
+        const costDeltaPct =
+          Math.round(((args.costAfterTokens - args.costBeforeTokens) / args.costBeforeTokens) * 1000) / 10
+        const successRateDeltaPct =
+          Math.round(
+            ((args.successRateAfterPct - args.successRateBeforePct) / Math.max(1, args.successRateBeforePct)) * 1000,
+          ) / 10
 
         const record = await deps.journal.record({
           skillSlug: args.skillSlug,
@@ -189,9 +200,15 @@ export function registerOptimizationJournalTools(
     'agent_insight_engine_analyze',
     {
       title: 'Run Agent Insight Engine background analysis on execution traces',
-      description: 'Analyze Dojo and MCP execution traces to identify prompt verbosity patterns, redundant tool calls, and step reordering opportunities that lower token consumption without harming success rates.',
+      description:
+        'Analyze Dojo and MCP execution traces to identify prompt verbosity patterns, redundant tool calls, and step reordering opportunities that lower token consumption without harming success rates.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (_args) => {
       try {
@@ -211,9 +228,15 @@ export function registerOptimizationJournalTools(
     'skill_prune_analyze',
     {
       title: 'Analyze skills for duplicate tool logic across agent namespaces',
-      description: 'Detect duplicate tool logic and procedural overlap across different agent namespaces and suggest consolidating them into shared MCP library skills.',
+      description:
+        'Detect duplicate tool logic and procedural overlap across different agent namespaces and suggest consolidating them into shared MCP library skills.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -229,7 +252,8 @@ export function registerOptimizationJournalTools(
     'skill_prune_consolidate',
     {
       title: 'Consolidate duplicate tool logic into a shared MCP library skill',
-      description: 'Create a shared, optimized MCP library skill and optionally prune redundant tool steps from member skills.',
+      description:
+        'Create a shared, optimized MCP library skill and optionally prune redundant tool steps from member skills.',
       inputSchema: z.object({
         clusterId: z.string().max(80).optional(),
         targetName: z.string().min(2).max(120),
@@ -238,7 +262,12 @@ export function registerOptimizationJournalTools(
         memberSlugs: z.array(z.string().min(1).max(120)).min(1).max(20),
         pruneMemberInstructions: z.boolean().optional().default(true),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -257,9 +286,15 @@ export function registerOptimizationJournalTools(
     'resource_governor_status',
     {
       title: 'Inspect Global Resource Governor and System Load Balancer telemetry',
-      description: 'Return real-time Dojo concurrency limit, priority-tier allocation (critical/high/normal/low), pressure level, CPU/memory utilization, and historical success rate metrics.',
+      description:
+        'Return real-time Dojo concurrency limit, priority-tier allocation (critical/high/normal/low), pressure level, CPU/memory utilization, and historical success rate metrics.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -275,9 +310,15 @@ export function registerOptimizationJournalTools(
     'pattern_analyzer_scan',
     {
       title: 'Scan historical Dojo execution logs for inefficient tool-calling sequences',
-      description: 'Detect recurring multi-step tool sequences in Dojo execution traces and propose optimized macro-tools that eliminate intermediate LLM round-trips.',
+      description:
+        'Detect recurring multi-step tool sequences in Dojo execution traces and propose optimized macro-tools that eliminate intermediate LLM round-trips.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -293,7 +334,8 @@ export function registerOptimizationJournalTools(
     'pattern_analyzer_promote_macro',
     {
       title: 'Promote a detected tool-calling pattern into an active MCP Macro-Tool',
-      description: 'Register a consolidated macro-tool from a recurring tool sequence to reduce latency and log before/after metrics in the Optimization Journal.',
+      description:
+        'Register a consolidated macro-tool from a recurring tool sequence to reduce latency and log before/after metrics in the Optimization Journal.',
       inputSchema: z.object({
         patternId: z.string().max(80).optional(),
         macroName: z.string().min(3).max(80),
@@ -314,7 +356,12 @@ export function registerOptimizationJournalTools(
         latencyBeforeMs: z.number().int().min(50).max(120_000).optional(),
         latencyAfterMs: z.number().int().min(10).max(120_000).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -339,12 +386,18 @@ export function registerOptimizationJournalTools(
     'macro_tool_execute',
     {
       title: 'Execute a registered MCP Macro-Tool in a single low-latency batch',
-      description: 'Run all underlying tool steps of a promoted Macro-Tool back-to-back without intermediate LLM round-trips.',
+      description:
+        'Run all underlying tool steps of a promoted Macro-Tool back-to-back without intermediate LLM round-trips.',
       inputSchema: z.object({
         macroIdOrName: z.string().min(1).max(100),
         args: z.record(z.string(), z.unknown()).optional().default({}),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -364,14 +417,20 @@ export function registerOptimizationJournalTools(
     'roi_cache_lookup',
     {
       title: 'Look up a cached tool result in Cross-Agent Semantic Tool Cache',
-      description: 'Check if another agent or earlier turn already executed this tool with identical SHA-256 arguments or matching semantic intent, saving 100% of execution latency and intermediate LLM tokens.',
+      description:
+        'Check if another agent or earlier turn already executed this tool with identical SHA-256 arguments or matching semantic intent, saving 100% of execution latency and intermediate LLM tokens.',
       inputSchema: z.object({
         toolName: z.string().min(1).max(80),
         args: z.record(z.string(), z.unknown()).optional().default({}),
         intentQuery: z.string().max(300).optional(),
         allowSemanticMatch: z.boolean().optional().default(true),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -393,7 +452,8 @@ export function registerOptimizationJournalTools(
     'roi_cache_store',
     {
       title: 'Store a high-value tool output in Cross-Agent Semantic Tool Cache',
-      description: 'Persist an expensive tool result (grep, file analysis, RAG query, SQL query) with SHA-256 argument fingerprinting so sibling agents can reuse it with zero tokens.',
+      description:
+        'Persist an expensive tool result (grep, file analysis, RAG query, SQL query) with SHA-256 argument fingerprinting so sibling agents can reuse it with zero tokens.',
       inputSchema: z.object({
         toolName: z.string().min(1).max(80),
         args: z.record(z.string(), z.unknown()).optional().default({}),
@@ -402,7 +462,12 @@ export function registerOptimizationJournalTools(
         ttlSeconds: z.number().int().min(30).max(86_400).optional(),
         tags: z.array(z.string().max(40)).max(8).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -433,7 +498,12 @@ export function registerOptimizationJournalTools(
         toolName: z.string().max(80).optional(),
         tag: z.string().max(40).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -449,7 +519,8 @@ export function registerOptimizationJournalTools(
     'roi_budget_guard',
     {
       title: 'Pre-flight agent task cost estimator and optimization advisor',
-      description: 'Evaluate planned tool calls before execution to check USD token budget, discover existing Cross-Agent Cache hits, and recommend 1-turn Macro-Tools or lighter MCP profiles.',
+      description:
+        'Evaluate planned tool calls before execution to check USD token budget, discover existing Cross-Agent Cache hits, and recommend 1-turn Macro-Tools or lighter MCP profiles.',
       inputSchema: z.object({
         taskDescription: z.string().min(3).max(1000),
         plannedTools: z.array(z.string().max(80)).max(20).optional(),
@@ -457,7 +528,12 @@ export function registerOptimizationJournalTools(
         maxBudgetUsd: z.number().min(0.001).max(50).optional(),
         currentProfile: z.string().max(40).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -473,9 +549,15 @@ export function registerOptimizationJournalTools(
     'roi_business_case_report',
     {
       title: 'Generate Executive FinOps ROI & Purchase Justification Report',
-      description: 'Compile an auditable financial and engineering ROI business case quantifying token savings, developer hours saved, payback period, and net ROI multiplier across MCP-AIO.',
+      description:
+        'Compile an auditable financial and engineering ROI business case quantifying token savings, developer hours saved, payback period, and net ROI multiplier across MCP-AIO.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -498,9 +580,15 @@ export function registerOptimizationJournalTools(
     'skill_matrix_evaluate',
     {
       title: 'Evaluate Team Skill Matrix and detect agent knowledge gaps',
-      description: 'Map which team agents currently possess which skills and identify knowledge gaps based on incoming project requirements.',
+      description:
+        'Map which team agents currently possess which skills and identify knowledge gaps based on incoming project requirements.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -521,7 +609,8 @@ export function registerOptimizationJournalTools(
     'skill_matrix_add_requirement',
     {
       title: 'Add an incoming project skill requirement to the Team Skill Matrix',
-      description: 'Register a new incoming project requirement with required skill slug, tool groups, and minimum proficiency threshold to evaluate team knowledge gaps.',
+      description:
+        'Register a new incoming project requirement with required skill slug, tool groups, and minimum proficiency threshold to evaluate team knowledge gaps.',
       inputSchema: z.object({
         projectTitle: z.string().min(2).max(160),
         requirementTitle: z.string().min(2).max(240),
@@ -532,7 +621,12 @@ export function registerOptimizationJournalTools(
         minProficiencyScore: z.number().int().min(50).max(100).optional().default(85),
         targetAgentId: z.string().max(80).nullable().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -554,14 +648,20 @@ export function registerOptimizationJournalTools(
     'skill_matrix_auto_assign_training',
     {
       title: 'Auto-assign and execute a training session for an agent lacking a required skill',
-      description: 'Trigger an automated training session for a specific agent and skill, upgrading their proficiency score, expanding their allowed MCP tool groups, and logging the capability lift.',
+      description:
+        'Trigger an automated training session for a specific agent and skill, upgrading their proficiency score, expanding their allowed MCP tool groups, and logging the capability lift.',
       inputSchema: z.object({
         agentId: z.string().min(2).max(80),
         skillSlug: z.string().min(2).max(120),
         requirementId: z.string().max(80).nullable().optional(),
         targetProficiencyScore: z.number().int().min(70).max(100).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -587,9 +687,15 @@ export function registerOptimizationJournalTools(
     'mcp_booster_report',
     {
       title: 'Inspect all 10 MCP Agent Value Pillars',
-      description: 'Return the complete MCP Value Booster telemetry report covering tool docstring smell audits, self-healing error playbooks, atomic workspace transactions, session compaction packets, batch pipelines, injection firewall, blast radius, semantic routing, deadlock watchdog, and live contract drift.',
+      description:
+        'Return the complete MCP Value Booster telemetry report covering tool docstring smell audits, self-healing error playbooks, atomic workspace transactions, session compaction packets, batch pipelines, injection firewall, blast radius, semantic routing, deadlock watchdog, and live contract drift.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -605,7 +711,8 @@ export function registerOptimizationJournalTools(
     'mcp_booster_heal_docstring',
     {
       title: 'Auto-heal an MCP tool docstring to remove LLM invocation smells',
-      description: 'Synthesize and persist explicit WHEN / PARAMS / RECOVERY operational clauses for an MCP tool to prevent incorrect argument passing and wasted retry loops.',
+      description:
+        'Synthesize and persist explicit WHEN / PARAMS / RECOVERY operational clauses for an MCP tool to prevent incorrect argument passing and wasted retry loops.',
       inputSchema: z.object({
         toolName: z.string().min(1).max(80),
         group: z.string().max(40).optional(),
@@ -614,7 +721,12 @@ export function registerOptimizationJournalTools(
         parameterRules: z.string().max(400).optional(),
         recoveryHint: z.string().max(400).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -638,13 +750,19 @@ export function registerOptimizationJournalTools(
     'mcp_booster_diagnose_error',
     {
       title: 'Generate a deterministic self-healing recovery playbook for a failed MCP tool call',
-      description: 'Classify a failed tool invocation (APPROVAL_REQUIRED, PATH_OUTSIDE_ROOT, LEASE_DENIED, LOOP_BREAKER_TRIPPED, SQL error, timeout) and return the exact next tool and corrected argument template.',
+      description:
+        'Classify a failed tool invocation (APPROVAL_REQUIRED, PATH_OUTSIDE_ROOT, LEASE_DENIED, LOOP_BREAKER_TRIPPED, SQL error, timeout) and return the exact next tool and corrected argument template.',
       inputSchema: z.object({
         toolName: z.string().min(1).max(80),
         errorMessage: z.string().min(2).max(2000),
         failedArgs: z.record(z.string(), z.unknown()).optional().default({}),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -660,12 +778,18 @@ export function registerOptimizationJournalTools(
     'mcp_booster_tx_begin',
     {
       title: 'Begin an atomic workspace file transaction with pre-image SHA-256 snapshots',
-      description: 'Snapshot the current contents and SHA-256 hashes of target workspace files before multi-file edits so the agent can atomically roll back if tests or linters fail.',
+      description:
+        'Snapshot the current contents and SHA-256 hashes of target workspace files before multi-file edits so the agent can atomically roll back if tests or linters fail.',
       inputSchema: z.object({
         label: z.string().min(2).max(160),
         paths: z.array(z.string().min(1).max(240)).min(1).max(25),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -693,14 +817,16 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         transactionId: z.string().min(3).max(80),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
-        const tx = await deps.mcpValueBooster.commitWorkspaceTransaction(
-          args.transactionId,
-          deps.config.workspaceDir,
-        )
+        const tx = await deps.mcpValueBooster.commitWorkspaceTransaction(args.transactionId, deps.config.workspaceDir)
         return okJson({ transaction: tx })
       } catch (error) {
         return fail(describeError(error))
@@ -712,11 +838,17 @@ export function registerOptimizationJournalTools(
     'mcp_booster_tx_rollback',
     {
       title: 'Atomically roll back all workspace files in a transaction to their pre-transaction state',
-      description: 'Restore pre-transaction file contents on disk and delete newly created transaction files if a multi-step agent refactor fails.',
+      description:
+        'Restore pre-transaction file contents on disk and delete newly created transaction files if a multi-step agent refactor fails.',
       inputSchema: z.object({
         transactionId: z.string().min(3).max(80),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -735,12 +867,18 @@ export function registerOptimizationJournalTools(
     'mcp_booster_compact_session',
     {
       title: 'Compact noisy session history into a structured high-signal continuation packet',
-      description: 'Distill execution traces, workspace memory facts, unmet goal criteria, and spilled SHA-256 artifact pointers into a <600-token structured briefing to prevent context-window degradation.',
+      description:
+        'Distill execution traces, workspace memory facts, unmet goal criteria, and spilled SHA-256 artifact pointers into a <600-token structured briefing to prevent context-window degradation.',
       inputSchema: z.object({
         sessionId: z.string().max(80).optional(),
         focusTopic: z.string().max(160).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -767,12 +905,18 @@ export function registerOptimizationJournalTools(
     'mcp_booster_scan_injection',
     {
       title: 'Scan untrusted external tool payloads for Indirect Prompt Injection and Lethal-Trifecta exfiltration',
-      description: 'Inspect outputs from web_fetch, http_request, rag_search, or external MCP bridge calls for instruction overrides, zero-width steganography, tool-hijack directives, and secret exfiltration beacons, returning a sanitized payload.',
+      description:
+        'Inspect outputs from web_fetch, http_request, rag_search, or external MCP bridge calls for instruction overrides, zero-width steganography, tool-hijack directives, and secret exfiltration beacons, returning a sanitized payload.',
       inputSchema: z.object({
         sourceTool: z.string().min(1).max(80),
         payload: z.string().min(1).max(30_000),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -788,11 +932,17 @@ export function registerOptimizationJournalTools(
     'mcp_booster_blast_radius',
     {
       title: 'Analyze pre-mutation blast radius, reverse import dependencies, and workstream lease collisions',
-      description: 'Evaluate target file paths before refactoring to discover dependent TypeScript/JavaScript modules, active multi-agent workstream lease collisions, impacted shared contracts, and required verification test commands.',
+      description:
+        'Evaluate target file paths before refactoring to discover dependent TypeScript/JavaScript modules, active multi-agent workstream lease collisions, impacted shared contracts, and required verification test commands.',
       inputSchema: z.object({
         targetPaths: z.array(z.string().min(1).max(240)).min(1).max(25),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -811,13 +961,19 @@ export function registerOptimizationJournalTools(
     'mcp_booster_semantic_route',
     {
       title: 'Route a task semantically to the optimal model tier and least-privilege MCP profile',
-      description: 'Classify task complexity (fast_flash, balanced_pro, deep_reasoning), select the narrowest MCP profile, and automatically enforce Lethal-Trifecta privilege clamping so secrets and external network egress are never co-mounted.',
+      description:
+        'Classify task complexity (fast_flash, balanced_pro, deep_reasoning), select the narrowest MCP profile, and automatically enforce Lethal-Trifecta privilege clamping so secrets and external network egress are never co-mounted.',
       inputSchema: z.object({
         taskPrompt: z.string().min(3).max(2000),
         requestedGroups: z.array(z.string().max(40)).max(20).optional(),
         hasUntrustedInput: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -833,11 +989,17 @@ export function registerOptimizationJournalTools(
     'mcp_booster_watchdog_scan',
     {
       title: 'Scan multi-agent orchestrator projects for circular wait-for deadlocks and stalled leases',
-      description: 'Detect circular workstream dependencies and stalled file leases across active orchestrator projects, and optionally auto-heal cycles by breaking circular edges and posting handoff directives.',
+      description:
+        'Detect circular workstream dependencies and stalled file leases across active orchestrator projects, and optionally auto-heal cycles by breaking circular edges and posting handoff directives.',
       inputSchema: z.object({
         autoHeal: z.boolean().optional().default(true),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -855,10 +1017,17 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'mcp_booster_verify_contracts',
     {
-      title: 'Verify live SHA-256 external MCP tool pins, orchestrator contracts, and goal criteria against workspace files',
-      description: 'Run a continuous integrity check across external MCP Bridge SHA-256 tool pins, multi-agent shared contracts, and persistent Goal specs to detect silent schema drift or missing artifacts.',
+      title:
+        'Verify live SHA-256 external MCP tool pins, orchestrator contracts, and goal criteria against workspace files',
+      description:
+        'Run a continuous integrity check across external MCP Bridge SHA-256 tool pins, multi-agent shared contracts, and persistent Goal specs to detect silent schema drift or missing artifacts.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -879,9 +1048,15 @@ export function registerOptimizationJournalTools(
     'cost_attribution_report',
     {
       title: 'Generate Agent Cost Attribution report mapping inference costs to agents, projects, and workflows',
-      description: 'Map token consumption and USD inference costs across individual agents, orchestrator projects, and Dojo/workflow runs to identify high-token workflows and justify resource allocation.',
+      description:
+        'Map token consumption and USD inference costs across individual agents, orchestrator projects, and Dojo/workflow runs to identify high-token workflows and justify resource allocation.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -905,7 +1080,8 @@ export function registerOptimizationJournalTools(
     'cost_attribution_record',
     {
       title: 'Record an agent inference cost attribution entry for a project and workflow',
-      description: 'Log specific prompt, completion, and tool-result token consumption attributed to an agent, project, and workflow with automatic USD cost calculation.',
+      description:
+        'Log specific prompt, completion, and tool-result token consumption attributed to an agent, project, and workflow with automatic USD cost calculation.',
       inputSchema: z.object({
         agentId: z.string().min(2).max(80),
         agentName: z.string().min(2).max(120).optional(),
@@ -924,7 +1100,12 @@ export function registerOptimizationJournalTools(
         verifiedOutcome: z.boolean().optional().default(true),
         note: z.string().max(600).nullable().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -941,14 +1122,20 @@ export function registerOptimizationJournalTools(
     'cost_attribution_set_budget',
     {
       title: 'Update USD resource budget allocation and justification for an agent or project',
-      description: 'Configure the allocated USD inference budget and justification rationale for a specific agent or project in the Agent Cost Attribution ledger.',
+      description:
+        'Configure the allocated USD inference budget and justification rationale for a specific agent or project in the Agent Cost Attribution ledger.',
       inputSchema: z.object({
         targetType: z.enum(['agent', 'project']),
         targetId: z.string().min(2).max(80),
         allocatedBudgetUsd: z.number().min(0.01).max(10_000),
         justificationNote: z.string().max(500).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -965,11 +1152,17 @@ export function registerOptimizationJournalTools(
     'cost_predictor_forecast',
     {
       title: 'Run Future Cost Predictor using historical execution patterns and planned Dojo tasks',
-      description: 'Project potential inference costs for upcoming and active projects using historical token/retry patterns and planned Dojo tasks, and evaluate project Budget Alert thresholds.',
+      description:
+        'Project potential inference costs for upcoming and active projects using historical token/retry patterns and planned Dojo tasks, and evaluate project Budget Alert thresholds.',
       inputSchema: z.object({
         projectId: z.string().max(80).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1007,7 +1200,8 @@ export function registerOptimizationJournalTools(
     'cost_predictor_configure_alert',
     {
       title: 'Configure Future Cost Predictor budget alert threshold or register a planned Dojo task',
-      description: 'Set a defined project USD limit and Budget Alert threshold percentage (50–100%), and optionally register an upcoming planned Dojo task to evaluate whether projected costs trigger a system budget alert notification.',
+      description:
+        'Set a defined project USD limit and Budget Alert threshold percentage (50–100%), and optionally register an upcoming planned Dojo task to evaluate whether projected costs trigger a system budget alert notification.',
       inputSchema: z.object({
         projectId: z.string().min(2).max(80),
         projectName: z.string().min(2).max(160).optional(),
@@ -1026,7 +1220,12 @@ export function registerOptimizationJournalTools(
           })
           .optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1072,7 +1271,8 @@ export function registerOptimizationJournalTools(
     'knowledge_vault_commit',
     {
       title: 'Commit a verified knowledge chunk to the immutable, versioned Knowledge Vault',
-      description: 'Append a verified finding, architecture decision, protocol, or domain invariant to the immutable SHA-256 versioned Knowledge Vault so critical findings persist across agent runs.',
+      description:
+        'Append a verified finding, architecture decision, protocol, or domain invariant to the immutable SHA-256 versioned Knowledge Vault so critical findings persist across agent runs.',
       inputSchema: z.object({
         slug: z.string().min(2).max(100).optional(),
         title: z.string().min(2).max(200),
@@ -1096,7 +1296,12 @@ export function registerOptimizationJournalTools(
         sourceMemoryKey: z.string().max(200).nullable().optional(),
         evidenceRefs: z.array(z.string().min(1).max(200)).max(25).optional().default([]),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1118,7 +1323,8 @@ export function registerOptimizationJournalTools(
     'knowledge_vault_list',
     {
       title: 'List immutable versioned entries in the Knowledge Vault',
-      description: 'Return all verified knowledge chunks stored in the immutable Knowledge Vault, optionally filtered by category, tag, projectId, or verifying agent.',
+      description:
+        'Return all verified knowledge chunks stored in the immutable Knowledge Vault, optionally filtered by category, tag, projectId, or verifying agent.',
       inputSchema: z.object({
         category: z
           .enum([
@@ -1133,7 +1339,12 @@ export function registerOptimizationJournalTools(
         projectId: z.string().max(80).optional(),
         agent: z.string().max(80).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1155,18 +1366,24 @@ export function registerOptimizationJournalTools(
     'knowledge_vault_get',
     {
       title: 'Retrieve a specific Knowledge Vault entry and its immutable SHA-256 version history',
-      description: 'Fetch a Knowledge Vault entry by slug along with a specific version (v1, v2, ...) or the latest version and its cryptographic parent hash chain.',
+      description:
+        'Fetch a Knowledge Vault entry by slug along with a specific version (v1, v2, ...) or the latest version and its cryptographic parent hash chain.',
       inputSchema: z.object({
         slug: z.string().min(1).max(100),
         version: z.number().int().min(1).max(10_000).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         if (!deps.knowledgeVault) return fail('KnowledgeVaultStore is not initialized.')
         const result = await deps.knowledgeVault.getEntry(args.slug, args.version)
-        if (!result) return fail(`Nie znaleziono wpisu '${args.slug}' w Skarbcu Wiedzy.`)
+        if (!result) return fail(`No entry '${args.slug}' in the knowledge vault found.`)
         return okJson(result)
       } catch (error) {
         return fail(describeError(error))
@@ -1178,7 +1395,8 @@ export function registerOptimizationJournalTools(
     'knowledge_vault_search',
     {
       title: 'Search the immutable Knowledge Vault across agent runs',
-      description: 'Full-text ranked search over verified Knowledge Vault chunks by query terms, category, or project ID.',
+      description:
+        'Full-text ranked search over verified Knowledge Vault chunks by query terms, category, or project ID.',
       inputSchema: z.object({
         query: z.string().max(240).optional().default(''),
         category: z
@@ -1193,7 +1411,12 @@ export function registerOptimizationJournalTools(
         projectId: z.string().max(80).optional(),
         limit: z.number().int().min(1).max(50).optional().default(20),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1215,9 +1438,15 @@ export function registerOptimizationJournalTools(
     'knowledge_vault_verify',
     {
       title: 'Verify cryptographic SHA-256 hashes and version chains across all Knowledge Vault entries',
-      description: 'Recompute SHA-256 content hashes and verify parent-child version hash chains across the entire Knowledge Vault to guarantee zero tampering.',
+      description:
+        'Recompute SHA-256 content hashes and verify parent-child version hash chains across the entire Knowledge Vault to guarantee zero tampering.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -1239,13 +1468,20 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         thresholdPct: z.number().min(50).max(99).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         if (!deps.resourceNotifications) return fail('ResourceNotificationStore is not initialized.')
         if (args.thresholdPct !== undefined) {
-          await deps.resourceNotifications.configureService({ thresholdPct: args.thresholdPct })
+          await deps.resourceNotifications.configureService({
+            thresholdPct: args.thresholdPct,
+          })
         }
         const report = await deps.resourceNotifications.pollGovernorNotifications({
           runs: deps.runs,
@@ -1271,7 +1507,12 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         notificationId: z.string().min(2).max(100),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1298,7 +1539,12 @@ export function registerOptimizationJournalTools(
       description:
         'Return high-value agent setup templates, saved agent setup profiles, MCP catalog tool groups, and safety rule summaries.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -1365,7 +1611,12 @@ export function registerOptimizationJournalTools(
           .optional()
           .default([]),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1423,7 +1674,12 @@ export function registerOptimizationJournalTools(
           .optional(),
         query: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1492,7 +1748,12 @@ export function registerOptimizationJournalTools(
           .max(20)
           .optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1524,7 +1785,12 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         templateIdOrSlug: z.string().min(2).max(100),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1540,11 +1806,17 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_executive_summary',
     {
-      title: 'Generate the Agent Executive Summary aggregating top 3 efficiency wins and 3 immediate skill opportunities',
+      title:
+        'Generate the Agent Executive Summary aggregating top 3 efficiency wins and 3 immediate skill opportunities',
       description:
         'Aggregate key insights from the Optimization Journal, execution traces, and Team Skill Matrix to highlight the top 3 efficiency wins and 3 immediate skill improvement opportunities for the current team.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -1572,7 +1844,12 @@ export function registerOptimizationJournalTools(
         runAId: z.string().max(120).optional(),
         runBId: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1645,7 +1922,12 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         autoTriggerResetAndRetry: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1673,13 +1955,18 @@ export function registerOptimizationJournalTools(
         customMaxSteps: z.number().int().min(1).max(25).optional(),
         customMaxTokenBudget: z.number().int().min(1000).max(200_000).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         if (!deps.healthGuardian) return fail('AgentHealthGuardianStore is not initialized.')
         if (!args.runId && !args.incidentId) {
-          return fail('Wymagany jest identyfikator runId lub incidentId do procedury Reset-and-Retry.')
+          return fail('The reset-and-retry procedure requires a runId or incidentId.')
         }
         const result = await deps.healthGuardian.triggerResetAndRetry(deps.runs, {
           runId: args.runId,
@@ -1698,22 +1985,22 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_health_guardian_logs',
     {
-      title: 'Retrieve Agent Health Guardian aggregated auto-reset/retry logs, recovery cycles, and recovery efficacy scores',
+      title:
+        'Retrieve Agent Health Guardian aggregated auto-reset/retry logs, recovery cycles, and recovery efficacy scores',
       description:
         'Aggregate auto-reset and retry events across agent runs, visualize the 4-stage recovery cycle of stuck processes, and compute per-agent-configuration recovery efficacy scores (0-100%).',
       inputSchema: z.object({
         eventType: z
-          .enum([
-            'stuck_detected',
-            'auto_reset_executed',
-            'prompt_mutated',
-            'retry_launched',
-            'recovery_verified',
-          ])
+          .enum(['stuck_detected', 'auto_reset_executed', 'prompt_mutated', 'retry_launched', 'recovery_verified'])
           .optional(),
         skillSlug: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1740,7 +2027,12 @@ export function registerOptimizationJournalTools(
       description:
         'Return the full audit of what AI agents need to work effectively alongside live telemetry for all 10 active efficiency engines (Fuzzy Patch, Symbol Skeleton, Dry-Run Simulator, Hypothesis Ledger, Context Packer, Grounding Verifier, Model Tier Router, JSON Auto-Repair, Checkpoint Cursor, Idempotency Guard).',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -1785,7 +2077,12 @@ export function registerOptimizationJournalTools(
         inlineSourceContent: z.string().max(100_000).optional(),
         applyToDisk: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1808,7 +2105,12 @@ export function registerOptimizationJournalTools(
         path: z.string().min(1).max(300),
         inlineSourceContent: z.string().max(120_000).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1840,11 +2142,17 @@ export function registerOptimizationJournalTools(
           .min(1)
           .max(25),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
-        if (!deps.efficiencyHub || !deps.policies) return fail('AgentEfficiencyHubStore or PolicyStore is not initialized.')
+        if (!deps.efficiencyHub || !deps.policies)
+          return fail('AgentEfficiencyHubStore or PolicyStore is not initialized.')
         const res = await deps.efficiencyHub.simulateDryRunPlan(
           {
             cfg: deps.config,
@@ -1880,7 +2188,12 @@ export function registerOptimizationJournalTools(
         contradictingEvidenceRefs: z.array(z.string().max(240)).optional(),
         nextVerificationTool: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1903,7 +2216,12 @@ export function registerOptimizationJournalTools(
         query: z.string().min(1).max(500),
         maxTokenBudget: z.number().int().min(150).max(16_000).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1938,7 +2256,12 @@ export function registerOptimizationJournalTools(
         explicitToolNames: z.array(z.string().max(140)).optional(),
         explicitMemoryKeys: z.array(z.string().max(200)).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1973,7 +2296,12 @@ export function registerOptimizationJournalTools(
         requiresSecurityAudit: z.boolean().optional(),
         primaryProviderRateLimited: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -1996,7 +2324,12 @@ export function registerOptimizationJournalTools(
         rawInput: z.string().min(1).max(30_000),
         coerceScalarTypes: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2024,7 +2357,12 @@ export function registerOptimizationJournalTools(
         itemStatus: z.enum(['completed', 'failed', 'skipped']).optional(),
         resultSummary: z.string().max(500).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2052,9 +2390,14 @@ export function registerOptimizationJournalTools(
         outcome: z.record(z.string(), z.unknown()).optional(),
         ttlSeconds: z.number().int().min(60).max(604_800).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
-      async (args) => {
+    async (args) => {
       try {
         if (!deps.efficiencyHub) return fail('AgentEfficiencyHubStore is not initialized.')
         const res = await deps.efficiencyHub.checkOrCommitIdempotencyGuard(args)
@@ -2072,7 +2415,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'dojo_intake_grounder_commit',
     {
-      title: 'Commit a Multi-Modal Context Grounder (image, PDF, or code snippet) from upload, camera, or clipboard into the Dojo',
+      title:
+        'Commit a Multi-Modal Context Grounder (image, PDF, or code snippet) from upload, camera, or clipboard into the Dojo',
       description:
         'Register a multimodal grounding artifact (image, PDF, or code snippet) read from a file, camera, or clipboard, with its SHA-256 digest and the grounding facts extracted for the current Dojo task.',
       inputSchema: z.object({
@@ -2088,7 +2432,12 @@ export function registerOptimizationJournalTools(
         pinnedToActiveContext: z.boolean().optional(),
         linkedRunId: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2115,7 +2464,12 @@ export function registerOptimizationJournalTools(
         sourceChannel: z.enum(['file_upload', 'camera_capture', 'clipboard_paste']).optional(),
         pinnedOnly: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2155,7 +2509,12 @@ export function registerOptimizationJournalTools(
         basePrompt: z.string().min(1).max(12_000),
         grounderIds: z.array(z.string().max(120)).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2179,7 +2538,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'dojo_drift_detector_analyze',
     {
-      title: 'Analyze real-time Dojo session inputs against initial system instructions to detect hallucination or task focus drift',
+      title:
+        'Analyze real-time Dojo session inputs against initial system instructions to detect hallucination or task focus drift',
       description:
         'Analyze Dojo session input in real time against the starting system instructions, the task goal, allowed tool groups and pinned Multi-Modal Context Grounders, and flag hallucinations and focus loss.',
       inputSchema: z.object({
@@ -2199,7 +2559,12 @@ export function registerOptimizationJournalTools(
           .optional(),
         pinnedGrounderIds: z.array(z.string().max(120)).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2222,7 +2587,12 @@ export function registerOptimizationJournalTools(
       description:
         'Return a Dojo agent drift summary: instruction-compliance indicators, detected hallucinations, focus loss and the Re-Anchor session history.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -2258,7 +2628,12 @@ export function registerOptimizationJournalTools(
         reportId: z.string().min(2).max(120),
         reanchoredRunId: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2287,7 +2662,12 @@ export function registerOptimizationJournalTools(
       description:
         'Analyze memory and knowledge-graph nodes (GraphStore + MemoryStore): compute a usefulness score (0-100), the system idle status and the token reduction possible in the active context window.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -2332,7 +2712,12 @@ export function registerOptimizationJournalTools(
         targetMemoryKeys: z.array(z.string().max(180)).optional(),
         forceWhenBusy: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2369,7 +2754,12 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         archiveId: z.string().min(2).max(120),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2390,14 +2780,20 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'dojo_task_prioritizer_evaluate',
     {
-      title: 'Evaluate and rank Project Orchestrator workstreams and Dojo tasks using RL bottleneck-resolution feedback',
+      title:
+        'Evaluate and rank Project Orchestrator workstreams and Dojo tasks using RL bottleneck-resolution feedback',
       description:
         'Score Orchestrator task and workstream priorities with a Q-learning table built from past Dojo runs, and tag the tasks that clear bottlenecks as high priority.',
       inputSchema: z.object({
         projectId: z.string().max(120).optional(),
         applyToStores: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2441,7 +2837,12 @@ export function registerOptimizationJournalTools(
         downstreamUnblockedCount: z.number().int().min(0).max(20).optional(),
         tokensUsed: z.number().int().min(10).max(200_000).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2477,7 +2878,12 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         projectId: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2514,7 +2920,12 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         trigger: z.enum(['manual_scan', 'background_daemon', 'policy_change']).optional().default('manual_scan'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2548,7 +2959,12 @@ export function registerOptimizationJournalTools(
         findingId: z.string().min(2).max(120),
         note: z.string().max(500).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2586,7 +3002,12 @@ export function registerOptimizationJournalTools(
       description:
         'Return the current Auto-Compliance Auditor report with the Dojo background process configuration, the detected security mistakes and outdated API patterns, and the ids of the rules highlighted in the Approvals and Policies view.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -2608,7 +3029,12 @@ export function registerOptimizationJournalTools(
       description:
         'List Agent Brainstorming boards with their strategy notes (Sticky Notes), dependency and contract arrows, and the last serialized task queue for the Project Orchestrator.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -2635,7 +3061,12 @@ export function registerOptimizationJournalTools(
         description: z.string().max(600).optional(),
         targetProjectId: z.string().max(120).nullable().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2653,7 +3084,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_brainstorming_serialize_to_orchestrator',
     {
-      title: 'Serialize an Agent Brainstorming sticky-note & arrow canvas into a task queue for the Project Orchestrator',
+      title:
+        'Serialize an Agent Brainstorming sticky-note & arrow canvas into a task queue for the Project Orchestrator',
       description:
         'Sort the Sticky Notes and connection arrows of an Agent Brainstorming canvas topologically into execution waves, create or update the Project Orchestrator project and workstreams, publish handoff contracts and record the ordered task queue.',
       inputSchema: z.object({
@@ -2662,7 +3094,12 @@ export function registerOptimizationJournalTools(
         projectName: z.string().max(180).optional(),
         createNewProject: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2699,11 +3136,17 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_shared_env_bootstrap',
     {
-      title: 'Bootstrap unified shared MCP environment manifest, readiness checks, active Blackboard facts, and Role Bundles',
+      title:
+        'Bootstrap unified shared MCP environment manifest, readiness checks, active Blackboard facts, and Role Bundles',
       description:
         'Return the complete shared agent environment manifest (SharedEnvironmentBootstrapManifest with its SHA-256 digest), the Streamable HTTP /mcp endpoints, store readiness, the Blackboard board summary, active semantic locks, and the ready tool and skill bundles (Role Bundles).',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -2743,7 +3186,12 @@ export function registerOptimizationJournalTools(
         confidencePct: z.number().min(0).max(100).optional(),
         evidenceRefs: z.array(z.string().max(240)).max(25).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2762,14 +3210,18 @@ export function registerOptimizationJournalTools(
     'agent_blackboard_query',
     {
       title: 'Query shared facts, verified contracts, and active hypotheses from the Multi-Agent Blackboard',
-      description:
-        'Search the Blackboard coordination board by namespace, verification status or text phrase.',
+      description: 'Search the Blackboard coordination board by namespace, verification status or text phrase.',
       inputSchema: z.object({
         namespace: z.string().max(80).optional(),
         status: z.enum(['hypothesis', 'in_progress', 'verified', 'blocked']).optional(),
         query: z.string().max(200).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2801,7 +3253,12 @@ export function registerOptimizationJournalTools(
         relatedPaths: z.array(z.string().max(240)).max(20).optional(),
         ttlMinutes: z.number().int().min(1).max(180).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2826,7 +3283,12 @@ export function registerOptimizationJournalTools(
         lockIdOrKey: z.string().min(2).max(180),
         agentId: z.string().max(80).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2868,7 +3330,12 @@ export function registerOptimizationJournalTools(
           .max(6)
           .optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2899,7 +3366,12 @@ export function registerOptimizationJournalTools(
         rationale: z.string().min(2).max(600),
         evidenceRef: z.string().max(240).nullable().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2921,7 +3393,12 @@ export function registerOptimizationJournalTools(
       description:
         'List the ready MCP tool and skill bundles (Role Bundles) with their estimated schema token cost and a readiness checklist.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -2956,7 +3433,12 @@ export function registerOptimizationJournalTools(
           .optional(),
         readinessChecklist: z.array(z.string().max(240)).max(15).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -2980,17 +3462,19 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         taskObjective: z.string().min(3).max(1000),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         if (!deps.coordinationHub) {
           return fail('AgentCoordinationAndEnvHubStore is not initialized.')
         }
-        const match = await deps.coordinationHub.matchBundleForTask(
-          { skills: deps.skills },
-          args.taskObjective,
-        )
+        const match = await deps.coordinationHub.matchBundleForTask({ skills: deps.skills }, args.taskObjective)
         return okJson(match)
       } catch (error) {
         return fail(describeError(error))
@@ -3001,7 +3485,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_presence_heartbeat',
     {
-      title: 'Register or update live agent presence, mounted tools/skills, and context window load in the shared environment',
+      title:
+        'Register or update live agent presence, mounted tools/skills, and context window load in the shared environment',
       description:
         'Record or update an agent presence heartbeat in the shared MCP environment: status (idle | busy | awaiting_handoff | offline), active role bundle, mounted tool groups and skills, and context-window usage in percent.',
       inputSchema: z.object({
@@ -3015,7 +3500,12 @@ export function registerOptimizationJournalTools(
         contextWindowUtilizationPct: z.number().min(0).max(100).optional(),
         currentTaskSummary: z.string().max(400).nullable().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3042,7 +3532,12 @@ export function registerOptimizationJournalTools(
         requiredToolGroups: z.array(z.string().max(80)).max(25).optional(),
         requiredSkillSlugs: z.array(z.string().max(120)).max(20).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3067,7 +3562,12 @@ export function registerOptimizationJournalTools(
       description:
         'List the shared tool-and-skill pipelines (Playbooks) that define proven sequences of MCP tool calls, skills and Blackboard writes.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -3091,9 +3591,7 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         slug: z.string().max(100).optional(),
         name: z.string().min(2).max(180),
-        category: z
-          .enum(['coordination', 'security_audit', 'fullstack_delivery', 'knowledge_synthesis'])
-          .optional(),
+        category: z.enum(['coordination', 'security_audit', 'fullstack_delivery', 'knowledge_synthesis']).optional(),
         description: z.string().min(2).max(1000),
         targetRole: z.string().min(2).max(140),
         requiredToolGroups: z.array(z.string().max(80)).min(1).max(25),
@@ -3111,7 +3609,12 @@ export function registerOptimizationJournalTools(
           .min(1)
           .max(15),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3147,7 +3650,12 @@ export function registerOptimizationJournalTools(
         pinnedSkillSlugs: z.array(z.string().max(120)).max(20).optional(),
         nextStepChecklist: z.array(z.string().max(240)).max(20).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3165,13 +3673,19 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_env_dependency_doctor',
     {
-      title: 'Audit shared environment Role Bundles and Playbooks for missing skills/dependencies and optionally auto-provision them',
+      title:
+        'Audit shared environment Role Bundles and Playbooks for missing skills/dependencies and optionally auto-provision them',
       description:
         'Scan every role bundle, Playbook and agent presence in the shared environment for skills missing from SkillStore, unknown tool groups and context-window overload; with autoProvisionMissing=true it generates and installs the missing SKILL.md skills automatically.',
       inputSchema: z.object({
         autoProvisionMissing: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3192,7 +3706,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'mcp_universal_registry_register',
     {
-      title: 'Register or update a global skill or tool definition in the MCP Universal Registry with automatic versioning and DAG dependency tracking',
+      title:
+        'Register or update a global skill or tool definition in the MCP Universal Registry with automatic versioning and DAG dependency tracking',
       description:
         'Register or update a skill or tool definition in the global MCP Universal Registry with automatic semantic versioning (semver + v1/v2), dependency tracking (requiresSkills, requiresTools) and a sync into SkillStore.',
       inputSchema: z.object({
@@ -3214,7 +3729,12 @@ export function registerOptimizationJournalTools(
         tags: z.array(z.string().max(60)).max(20).optional(),
         syncToSkillStore: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3248,7 +3768,12 @@ export function registerOptimizationJournalTools(
           .optional(),
         requiredToolGroup: z.string().max(80).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3266,24 +3791,27 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'mcp_universal_registry_resolve_deps',
     {
-      title: 'Resolve the transitive DAG dependency tree of a skill in the MCP Universal Registry and optionally auto-install all required skills',
+      title:
+        'Resolve the transitive DAG dependency tree of a skill in the MCP Universal Registry and optionally auto-install all required skills',
       description:
         'Compute the full dependency tree (requiresSkills) in topological order (installOrder), detect cycles, and with autoInstallToSkillStore=true install every required skill into SkillStore automatically.',
       inputSchema: z.object({
         slug: z.string().min(2).max(100),
         autoInstallToSkillStore: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         if (!deps.coordinationHub) {
           return fail('AgentCoordinationAndEnvHubStore is not initialized.')
         }
-        const resolution = await deps.coordinationHub.resolveUniversalSkillDependencies(
-          { skills: deps.skills },
-          args,
-        )
+        const resolution = await deps.coordinationHub.resolveUniversalSkillDependencies({ skills: deps.skills }, args)
         return okJson(resolution)
       } catch (error) {
         return fail(describeError(error))
@@ -3294,7 +3822,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'mcp_universal_registry_record_usage',
     {
-      title: 'Record skill execution telemetry in the MCP Universal Registry to update usage-based effectiveness ranking',
+      title:
+        'Record skill execution telemetry in the MCP Universal Registry to update usage-based effectiveness ranking',
       description:
         'Record one skill usage result (succeeded, latencyMs, tokensSaved) and recompute the reliability score and the effectiveness ranking (effectivenessRankScore) for the whole agent swarm.',
       inputSchema: z.object({
@@ -3304,7 +3833,12 @@ export function registerOptimizationJournalTools(
         tokensSaved: z.number().min(0).max(200_000).optional(),
         agentId: z.string().max(80).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3325,7 +3859,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'mcp_universal_registry_pull',
     {
-      title: 'Pull a verified skill or tool definition and its transitive DAG dependencies from the MCP Universal Registry into a team agent profile',
+      title:
+        'Pull a verified skill or tool definition and its transitive DAG dependencies from the MCP Universal Registry into a team agent profile',
       description:
         'Pull a verified skill or tool definition from the MCP Universal Registry with its full dependency tree (requiresSkills + requiredToolGroups), install it into SkillStore, mount it directly on the named agent presence profile (mountedSkillSlugs / mountedToolGroups) and issue a SHA-256 receipt (AgentSkillPullReceipt).',
       inputSchema: z.object({
@@ -3334,7 +3869,12 @@ export function registerOptimizationJournalTools(
         targetAgentRole: z.string().max(120).optional(),
         includeTransitiveDeps: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3369,7 +3909,12 @@ export function registerOptimizationJournalTools(
         status: z.enum(['peer_verified', 'gold_standard']).optional(),
         verificationNote: z.string().max(500).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3392,7 +3937,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_shared_env_pack_assemble',
     {
-      title: 'Assemble a Shared Team Environment Pack bundling verified Universal Registry skills, transitive DAG dependencies, MCP tool groups, and Blackboard keys for a multi-agent team',
+      title:
+        'Assemble a Shared Team Environment Pack bundling verified Universal Registry skills, transitive DAG dependencies, MCP tool groups, and Blackboard keys for a multi-agent team',
       description:
         'Create a complete shared team environment pack (SharedTeamEnvironmentPack): resolve every transitive skill DAG dependency, collect the MCP tool groups, generate a ready MCP connection profile (Cursor/Claude Code) and mount the skills on the named team agents automatically.',
       inputSchema: z.object({
@@ -3407,7 +3953,12 @@ export function registerOptimizationJournalTools(
         targetAgentIds: z.array(z.string().max(80)).max(20).optional(),
         createdByAgent: z.string().max(80).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3435,7 +3986,12 @@ export function registerOptimizationJournalTools(
       description:
         'List the ready shared team environment packs (SharedTeamEnvironmentPack) with the resolved skill DAG, the MCP tool groups and the connection settings.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -3469,7 +4025,12 @@ export function registerOptimizationJournalTools(
         requiredSkills: z.array(z.string().max(100)).max(20).optional(),
         requiredToolGroups: z.array(z.string().max(80)).max(20).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3490,7 +4051,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_swarm_help_resolve',
     {
-      title: 'Resolve a Cross-Agent Swarm Help Request and publish the verified unblock artifact to the Shared Blackboard',
+      title:
+        'Resolve a Cross-Agent Swarm Help Request and publish the verified unblock artifact to the Shared Blackboard',
       description:
         'Close a swarm help request and publish the verified solution on the shared Blackboard (shared/swarm-unblocks/<id>) automatically.',
       inputSchema: z.object({
@@ -3498,7 +4060,12 @@ export function registerOptimizationJournalTools(
         resolvedByAgentId: z.string().min(2).max(80).optional(),
         resolutionSummary: z.string().min(4).max(2000),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3533,7 +4100,12 @@ export function registerOptimizationJournalTools(
         extraSkillSlugs: z.array(z.string().max(100)).max(25).optional(),
         extraToolGroups: z.array(z.string().max(80)).max(25).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3560,7 +4132,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'dojo_skill_suggestion_analyze',
     {
-      title: 'Analyze Dojo task description and suggest relevant unutilized MCP tools and skills from Universal Registry',
+      title:
+        'Analyze Dojo task description and suggest relevant unutilized MCP tools and skills from Universal Registry',
       description:
         'Analyze the current Dojo task description for intent and domains, compare it with the tools the agent already used (RunStore/TraceStore) and suggest the most fitting unused MCP tools and Universal Registry skills, with the predicted success lift (estimatedSuccessRateLiftPct) and a ready Dojo configuration patch.',
       inputSchema: z.object({
@@ -3572,7 +4145,12 @@ export function registerOptimizationJournalTools(
         alreadyUtilizedTools: z.array(z.string().max(120)).max(60).optional(),
         limit: z.number().int().min(1).max(15).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3600,7 +4178,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'dojo_skill_suggestion_apply',
     {
-      title: 'Adopt and pull suggested Universal Registry skills and unutilized MCP tools into the Dojo task and agent profile',
+      title:
+        'Adopt and pull suggested Universal Registry skills and unutilized MCP tools into the Dojo task and agent profile',
       description:
         'Pull the suggested skill (with its DAG dependencies) from the Universal Registry into SkillStore and onto the agent presence profile, fill in the missing MCP tool groups, inject an execution directive with the unused tools into the Dojo task prompt and return a SHA-256 receipt.',
       inputSchema: z.object({
@@ -3611,7 +4190,12 @@ export function registerOptimizationJournalTools(
         currentAllowedToolGroups: z.array(z.string().max(80)).max(30).optional(),
         injectDirectiveIntoPrompt: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3640,14 +4224,20 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_state_sync_status',
     {
-      title: 'Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector',
+      title:
+        'Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector',
       description:
         'Return the current Agent State Sync status for shared MCP memory, policies and skills across browser tabs (BroadcastChannel mcp_aio_agent_state_sync_v1) and active agent sessions: monotonicRevision, the stateVectorSha256 digest, session subscriptions and the event delta since a given revision.',
       inputSchema: z.object({
         sinceRevision: z.number().int().min(0).optional(),
         limit: z.number().int().min(1).max(80).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3672,18 +4262,12 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_state_sync_broadcast',
     {
-      title: 'Broadcast a policy, skill, or shared MCP memory mutation across all active agent sessions and browser tabs via Agent State Sync',
+      title:
+        'Broadcast a policy, skill, or shared MCP memory mutation across all active agent sessions and browser tabs via Agent State Sync',
       description:
         'Record and broadcast a state change at once (policy | skill | shared_memory | blackboard | universal_registry | agent_session) to every active agent session and open browser tab (BroadcastChannel + SSE), raise the monotonic revision and update policy and skill snapshots in all sessions.',
       inputSchema: z.object({
-        domain: z.enum([
-          'policy',
-          'skill',
-          'shared_memory',
-          'blackboard',
-          'universal_registry',
-          'agent_session',
-        ]),
+        domain: z.enum(['policy', 'skill', 'shared_memory', 'blackboard', 'universal_registry', 'agent_session']),
         action: z.string().min(2).max(120),
         entityKey: z.string().min(1).max(180),
         summary: z.string().max(600).optional(),
@@ -3691,7 +4275,12 @@ export function registerOptimizationJournalTools(
         originActor: z.string().max(100).optional(),
         payload: z.record(z.string(), z.unknown()).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3720,7 +4309,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_state_sync_session_reconcile',
     {
-      title: 'Reconcile an active agent session or browser tab instance with the latest shared MCP policies, skills, and memory state vector',
+      title:
+        'Reconcile an active agent session or browser tab instance with the latest shared MCP policies, skills, and memory state vector',
       description:
         'Sync one agent session or browser tab instance (tabInstanceId) with the newest MCP state revision, return the delta of missed events (deltaEvents) and the updated session subscription with the current policies and skills.',
       inputSchema: z.object({
@@ -3730,7 +4320,12 @@ export function registerOptimizationJournalTools(
         tabInstanceId: z.string().min(2).max(120),
         sinceRevision: z.number().int().min(0).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3762,7 +4357,12 @@ export function registerOptimizationJournalTools(
       description:
         'List the behavioural archetypes defined in the YAML templates (for example Conservative Debugger, Creative Prototyper), the active default persona injected into Dojo sessions automatically, and the injection history.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -3778,7 +4378,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'persona_modeler_upsert_yaml',
     {
-      title: 'Define or update an Agent Persona behavioral archetype from a YAML template and compile its Dojo system-prompt modifier',
+      title:
+        'Define or update an Agent Persona behavioral archetype from a YAML template and compile its Dojo system-prompt modifier',
       description:
         'Parse and validate a behavioural archetype YAML template (archetype_name, role_directive, risk_tolerance, verification_policy, core_directives, forbidden_behaviors), compile the SHA-256 system-prompt modifier and optionally make it the default auto-inject for new Dojo sessions.',
       inputSchema: z.object({
@@ -3786,7 +4387,12 @@ export function registerOptimizationJournalTools(
         slug: z.string().max(120).optional(),
         autoInjectInDojo: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3806,7 +4412,12 @@ export function registerOptimizationJournalTools(
       description:
         'Return the catalog of TypeScript MCP Plugin Scaffolder templates (stdio-tool-server, streamable-http-microservice, workspace-security-scanner, stateful-sqlite-memory-plugin, external-rest-api-wrapper) with their default tools and MCP Bridge configuration.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -3842,7 +4453,12 @@ export function registerOptimizationJournalTools(
         includePromptTemplates: z.boolean().optional(),
         includePolicyGateComments: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3858,7 +4474,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'dojo_export_session_report',
     {
-      title: 'Compile and export a Dojo session audit report (execution logs, memory graphs, and skill evolution checkpoints) as Markdown and PDF',
+      title:
+        'Compile and export a Dojo session audit report (execution logs, memory graphs, and skill evolution checkpoints) as Markdown and PDF',
       description:
         'Compile a complete Dojo session audit report - execution logs and MCP protocol traces, memory graph topology (nodes and edges) and skill evolution checkpoints - into a clean Markdown document (.md) and a binary PDF 1.4 document (.pdf with a SHA-256 stamp).',
       inputSchema: z.object({
@@ -3869,7 +4486,12 @@ export function registerOptimizationJournalTools(
         includeMemoryGraph: z.boolean().optional(),
         includeSkillCheckpoints: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3927,11 +4549,17 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'mcp_fleet_overview_report',
     {
-      title: 'Get MCP Fleet Overview aggregating active server connections, tool call success rates, and average latency per tool across all registered MCP servers',
+      title:
+        'Get MCP Fleet Overview aggregating active server connections, tool call success rates, and average latency per tool across all registered MCP servers',
       description:
         'Aggregate the state of the whole MCP server fleet (the main Stdio server, the Streamable HTTP /mcp gateway and every connected MCP Bridge server), active agent session connections, per-tool success rates (Success Rate %) and mean and p95 latency (latency ms).',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -3957,7 +4585,12 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         targetServerId: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -3980,11 +4613,17 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'mcp_fleet_heartbeat_poll',
     {
-      title: 'Execute a real-time heartbeat latency poll across all registered MCP servers and evaluate disconnect alerts',
+      title:
+        'Execute a real-time heartbeat latency poll across all registered MCP servers and evaluate disconnect alerts',
       description:
         'Poll a heartbeat RTT for every MCP server in the fleet, store latency samples (lastRttMs, min/avg/max, jitterMs, uptimePct) and raise disconnect alerts (server_disconnected) automatically when any MCP server is unreachable.',
       inputSchema: z.object({}),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       try {
@@ -4030,7 +4669,12 @@ export function registerOptimizationJournalTools(
         reason: z.string().max(400).optional(),
         simulatedRttMs: z.number().min(50).max(10000).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4114,7 +4758,12 @@ export function registerOptimizationJournalTools(
         dojoRunId: z.string().max(120).optional(),
         targetHopIndex: z.number().int().min(0).max(50).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4191,7 +4840,12 @@ export function registerOptimizationJournalTools(
         runNegativeSecurityProbe: z.boolean().optional(),
         commitVerifiedSkill: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4280,7 +4934,12 @@ export function registerOptimizationJournalTools(
         autoResolvePathLeases: z.boolean().optional(),
         autoPeerReviewQuorum: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4348,7 +5007,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'brainstorming_routing_animate',
     {
-      title: 'Inspect or trigger real-time message routing paths and node connection animations on an Agent Brainstorming board',
+      title:
+        'Inspect or trigger real-time message routing paths and node connection animations on an Agent Brainstorming board',
       description:
         'Return A2A packet streaming telemetry along the arrow connections of the Agent Brainstorming canvas, or trigger the next routing pulse / create a new drag-and-drop connection with an immediate message-passing animation.',
       inputSchema: z.object({
@@ -4362,7 +5022,12 @@ export function registerOptimizationJournalTools(
         label: z.string().max(200).optional(),
         payloadSummary: z.string().max(400).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4428,13 +5093,19 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'autonomous_swarm_analytics_report',
     {
-      title: 'Aggregate Autonomous Swarm Analytics negotiation success rates and parallel throughput metrics across active tasks',
+      title:
+        'Aggregate Autonomous Swarm Analytics negotiation success rates and parallel throughput metrics across active tasks',
       description:
         'Aggregate multi-agent negotiation success rates, Peer Review quorum speed, swarm throughput (tasks/min, tokens/s, parallel speedup) and the agent auction win matrix across all active tasks.',
       inputSchema: z.object({
         projectId: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4469,15 +5140,17 @@ export function registerOptimizationJournalTools(
       description:
         'Run the automated benchmark suite (Automated Benchmarking Suite) on standard AI evaluation sets against registered agents to measure accuracy (Accuracy %) and token efficiency (Token Efficiency %).',
       inputSchema: z.object({
-        operation: z
-          .enum(['overview', 'run_dataset'])
-          .optional()
-          .default('overview'),
+        operation: z.enum(['overview', 'run_dataset']).optional().default('overview'),
         datasetId: z.string().max(120).optional(),
         agentIds: z.array(z.string().max(80)).max(20).optional(),
         skillSlugOverride: z.string().max(120).nullable().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4544,7 +5217,12 @@ export function registerOptimizationJournalTools(
         argumentsPayload: z.record(z.string(), z.unknown()).optional(),
         simulateError: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4610,7 +5288,12 @@ export function registerOptimizationJournalTools(
       inputSchema: z.object({
         serverId: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4642,7 +5325,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'mcp_fleet_export_audit_report',
     {
-      title: 'Compile raw JSON-RPC 2.0 traces and MCP server health metrics into a downloadable PDF and Markdown audit report',
+      title:
+        'Compile raw JSON-RPC 2.0 traces and MCP server health metrics into a downloadable PDF and Markdown audit report',
       description:
         'Compile raw JSON-RPC 2.0 trace frames (tools/call request/response), MCP server health and heartbeat RTT metrics, and call-frequency and error analytics into a cryptographically signed (SHA-256) PDF 1.4 and Markdown audit report.',
       inputSchema: z.object({
@@ -4651,7 +5335,12 @@ export function registerOptimizationJournalTools(
         includeRawJsonRpcTraces: z.boolean().optional().default(true),
         maxJsonRpcFrames: z.number().int().min(4).max(40).optional().default(12),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4695,7 +5384,8 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'agent_behavior_audit_module',
     {
-      title: 'Automated Agent Behavior Audit module for static compliance checks on active agent prompts and tool permissions',
+      title:
+        'Automated Agent Behavior Audit module for static compliance checks on active agent prompts and tool permissions',
       description:
         'Periodic static agent behaviour audit (Agent Behavior Audit): read active agent prompts (persona archetypes and Dojo runs) for unlimited-autonomy directives, indirect prompt-injection exposure and hardcoded credentials, plus tool permissions (Lethal Trifecta, redundant tool-group bundles, wildcard allow on high risk), and allow automatic remediation.',
       inputSchema: z.object({
@@ -4709,7 +5399,12 @@ export function registerOptimizationJournalTools(
         autoClampOverprivilegedBundles: z.boolean().optional(),
         enforceUntrustedDataFencing: z.boolean().optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -4721,10 +5416,7 @@ export function registerOptimizationJournalTools(
           runs: deps.runs,
         }
         if (args.operation === 'scan') {
-          const report = await deps.coordinationHub.runAgentBehaviorAuditScan(
-            auditDeps,
-            args.trigger ?? 'manual_scan',
-          )
+          const report = await deps.coordinationHub.runAgentBehaviorAuditScan(auditDeps, args.trigger ?? 'manual_scan')
           return okJson({
             operation: 'scan',
             latestScanReceipt: report.recentScansHistory[0] ?? null,
@@ -4737,10 +5429,7 @@ export function registerOptimizationJournalTools(
           if (!args.findingId) {
             return fail('findingId is required when operation="remediate".')
           }
-          const res = await deps.coordinationHub.remediateAgentBehaviorAuditFinding(
-            auditDeps,
-            args.findingId,
-          )
+          const res = await deps.coordinationHub.remediateAgentBehaviorAuditFinding(auditDeps, args.findingId)
           return okJson({
             operation: 'remediate',
             remediatedFinding: res.remediatedFinding,
@@ -4778,13 +5467,3 @@ export function registerOptimizationJournalTools(
     },
   )
 }
-
-
-
-
-
-
-
-
-
-

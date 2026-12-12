@@ -6,14 +6,7 @@ import { redactText } from '../lib/redact.js'
 import { withLock } from '../lib/lock.js'
 
 export type AgentRunStatus =
-  | 'queued'
-  | 'running'
-  | 'awaiting_approval'
-  | 'cancelling'
-  | 'succeeded'
-  | 'failed'
-  | 'cancelled'
-  | 'timed_out'
+  'queued' | 'running' | 'awaiting_approval' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out'
 
 export const TERMINAL_RUN_STATUSES: ReadonlySet<AgentRunStatus> = new Set([
   'succeeded',
@@ -217,9 +210,9 @@ export class RunStore {
     return withLock(this.lockDir, 'runs', async () => {
       const all = await this.loadAll()
       const run = all.find((r) => r.id === id)
-      if (!run) throw new Error(`Nie znaleziono procesu wykonania ${id}.`)
+      if (!run) throw new Error(`No execution process ${id} found.`)
       if (!isValidRunTransition(run.status, nextStatus)) {
-        throw new Error(`Niedozwolone przejście stanu procesu ${id}: ${run.status} -> ${nextStatus}.`)
+        throw new Error(`Disallowed process state transition for ${id}: ${run.status} -> ${nextStatus}.`)
       }
       const now = new Date().toISOString()
       run.status = nextStatus
@@ -233,7 +226,8 @@ export class RunStore {
       if (patch?.model !== undefined) run.model = patch.model
       if (patch?.finalOutput !== undefined) {
         const clean = patch.finalOutput ? redactText(patch.finalOutput) : null
-        run.finalOutput = clean && clean.length > 16_000 ? `${clean.slice(0, 16_000)}\n…[ucięto długi wynik]` : clean
+        run.finalOutput =
+          clean && clean.length > 16_000 ? `${clean.slice(0, 16_000)}\n...[long output truncated]` : clean
       }
       if (patch?.errorReason !== undefined) run.errorReason = patch.errorReason ? redactText(patch.errorReason) : null
       if (patch?.budgetExceeded !== undefined) run.budgetExceeded = patch.budgetExceeded
@@ -243,14 +237,11 @@ export class RunStore {
     })
   }
 
-  async appendStep(
-    id: string,
-    step: Omit<AgentRunStep, 'index' | 'ts'>,
-  ): Promise<AgentRunRecord> {
+  async appendStep(id: string, step: Omit<AgentRunStep, 'index' | 'ts'>): Promise<AgentRunRecord> {
     return withLock(this.lockDir, 'runs', async () => {
       const all = await this.loadAll()
       const run = all.find((r) => r.id === id)
-      if (!run) throw new Error(`Nie znaleziono procesu wykonania ${id}.`)
+      if (!run) throw new Error(`No execution process ${id} found.`)
       const now = new Date().toISOString()
       const rawOut = step.outputExcerpt ? redactText(step.outputExcerpt) : undefined
       const isTruncated = Boolean(step.truncated || (rawOut && rawOut.length > MAX_EXCERPT_CHARS))

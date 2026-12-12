@@ -49,16 +49,23 @@ export function registerEvolutionTools(
     'skill_versions',
     {
       title: 'List immutable versions of a skill',
-      description: 'Return version snapshots (v1, v2, ...) recorded whenever a skill was created or updated, with author, reason, character count, and content hash.',
+      description:
+        'Return version snapshots (v1, v2, ...) recorded whenever a skill was created or updated, with author, reason, character count, and content hash.',
       inputSchema: z.object({
         name: z.string().min(1).max(120).describe('Skill name or slug'),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         const versions = await skills.listVersions(args.name)
-        if (versions.length === 0) return fail(`No skill named "${args.name}".`, 'Run skill_list to inspect existing skills.')
+        if (versions.length === 0)
+          return fail(`No skill named "${args.name}".`, 'Run skill_list to inspect existing skills.')
         return okJson({ name: args.name, count: versions.length, versions })
       } catch (error) {
         return fail(describeError(error))
@@ -70,18 +77,28 @@ export function registerEvolutionTools(
     'skill_diff',
     {
       title: 'Compare two versions of a skill',
-      description: 'Compute a line-by-line diff between two skill versions (e.g. "v1" and "v2") to inspect added and removed instructions.',
+      description:
+        'Compute a line-by-line diff between two skill versions (e.g. "v1" and "v2") to inspect added and removed instructions.',
       inputSchema: z.object({
         name: z.string().min(1).max(120),
         fromVersion: z.string().min(1).max(20).describe('Older version id, e.g. "v1"'),
         toVersion: z.string().min(1).max(20).describe('Newer version id, e.g. "v2"'),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         const diff = await skills.diffVersions(args.name, args.fromVersion, args.toVersion)
-        if (!diff) return fail(`Could not compare ${args.fromVersion} and ${args.toVersion} for "${args.name}".`, 'Call skill_versions first.')
+        if (!diff)
+          return fail(
+            `Could not compare ${args.fromVersion} and ${args.toVersion} for "${args.name}".`,
+            'Call skill_versions first.',
+          )
         return okJson(diff)
       } catch (error) {
         return fail(describeError(error))
@@ -93,12 +110,18 @@ export function registerEvolutionTools(
     'skill_rollback',
     {
       title: 'Restore a previous version of a skill',
-      description: 'Roll a skill back to a known-good snapshot (creates a new version entry recording the rollback for auditability).',
+      description:
+        'Roll a skill back to a known-good snapshot (creates a new version entry recording the rollback for auditability).',
       inputSchema: z.object({
         name: z.string().min(1).max(120),
         targetVersion: z.string().min(1).max(20).describe('Target version id, e.g. "v1"'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -124,7 +147,8 @@ export function registerEvolutionTools(
     'graph_link',
     {
       title: 'Create a provenance or knowledge edge between entities',
-      description: 'Connect two entities (memory, skill, task, trace, session, handover, reflection, eval, run) with a typed causal or semantic relationship.',
+      description:
+        'Connect two entities (memory, skill, task, trace, session, handover, reflection, eval, run) with a typed causal or semantic relationship.',
       inputSchema: z.object({
         fromKind: z.enum(ENTITY_KINDS),
         fromId: z.string().min(1).max(200),
@@ -134,7 +158,12 @@ export function registerEvolutionTools(
         note: z.string().max(400).optional(),
         weight: z.number().min(0.1).max(10).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -159,13 +188,19 @@ export function registerEvolutionTools(
     'graph_neighbors',
     {
       title: 'Traverse connected knowledge and provenance nodes',
-      description: 'Walk up to N hops around an entity in the knowledge graph to inspect linked traces, skills, memories, tasks, and reflections.',
+      description:
+        'Walk up to N hops around an entity in the knowledge graph to inspect linked traces, skills, memories, tasks, and reflections.',
       inputSchema: z.object({
         kind: z.enum(ENTITY_KINDS),
         id: z.string().min(1).max(200),
         depth: z.number().int().min(1).max(4).default(2),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -182,7 +217,8 @@ export function registerEvolutionTools(
     'reflection_propose',
     {
       title: 'Record a structured post-session reflection with trace evidence',
-      description: 'Create a reflection report separating raw trace evidence, factual observations, and root-cause hypotheses, with candidate skill patches or memory rules awaiting operator approval.',
+      description:
+        'Create a reflection report separating raw trace evidence, factual observations, and root-cause hypotheses, with candidate skill patches or memory rules awaiting operator approval.',
       inputSchema: z.object({
         sessionId: z.string().min(1).max(120).optional().describe('Defaults to current session'),
         title: z.string().min(3).max(200),
@@ -206,12 +242,20 @@ export function registerEvolutionTools(
           .max(5)
           .default([]),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         const targetSession = args.sessionId ?? context.sessionId
-        const sessionTraces = await traces.read({ sessionId: targetSession, limit: 300 })
+        const sessionTraces = await traces.read({
+          sessionId: targetSession,
+          limit: 300,
+        })
         const matchedTraces =
           args.traceIds.length > 0
             ? sessionTraces.filter((t) => args.traceIds.includes(t.id))
@@ -266,11 +310,17 @@ export function registerEvolutionTools(
     'reflection_list',
     {
       title: 'List reflection reports and candidate lessons learned',
-      description: 'Read structured post-session reflection reports, their verification status, trace evidence count, and pending rule proposals.',
+      description:
+        'Read structured post-session reflection reports, their verification status, trace evidence count, and pending rule proposals.',
       inputSchema: z.object({
         sessionId: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -287,7 +337,8 @@ export function registerEvolutionTools(
     'eval_suite_save',
     {
       title: 'Create or update an agent skill benchmark suite',
-      description: 'Define a repeatable evaluation prompt, allowed tool groups, budget, and deterministic verification assertions for testing skill versions.',
+      description:
+        'Define a repeatable evaluation prompt, allowed tool groups, budget, and deterministic verification assertions for testing skill versions.',
       inputSchema: z.object({
         id: z.string().max(80).optional(),
         name: z.string().min(2).max(120),
@@ -300,7 +351,14 @@ export function registerEvolutionTools(
         assertions: z
           .array(
             z.object({
-              kind: z.enum(['tool_called', 'no_tool_errors', 'output_contains', 'output_not_contains', 'file_exists', 'max_tokens']),
+              kind: z.enum([
+                'tool_called',
+                'no_tool_errors',
+                'output_contains',
+                'output_not_contains',
+                'file_exists',
+                'max_tokens',
+              ]),
               target: z.string().max(300),
               description: z.string().min(2).max(300),
             }),
@@ -308,7 +366,12 @@ export function registerEvolutionTools(
           .min(1)
           .max(15),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -338,7 +401,12 @@ export function registerEvolutionTools(
       inputSchema: z.object({
         skillSlug: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -346,7 +414,11 @@ export function registerEvolutionTools(
           evals.listSuites(args.skillSlug),
           evals.listResults({ skillSlug: args.skillSlug, limit: 40 }),
         ])
-        return okJson({ suiteCount: suites.length, suites, recentResults: results })
+        return okJson({
+          suiteCount: suites.length,
+          suites,
+          recentResults: results,
+        })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -362,7 +434,12 @@ export function registerEvolutionTools(
       inputSchema: z.object({
         status: z.enum(['pending', 'approved', 'rejected', 'expired']).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -370,7 +447,11 @@ export function registerEvolutionTools(
           policies.listRules(),
           policies.listApprovals({ status: args.status }),
         ])
-        return okJson({ rules, approvalsCount: approvals.length, approvals: approvals.slice(0, 50) })
+        return okJson({
+          rules,
+          approvalsCount: approvals.length,
+          approvals: approvals.slice(0, 50),
+        })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -382,12 +463,18 @@ export function registerEvolutionTools(
     'knowledge_context',
     {
       title: 'Retrieve cross-store context for a topic (memories, skills, reflections, graph)',
-      description: 'Search memories, matching skills, verified reflections, and connected graph edges in a single low-token call before starting complex work.',
+      description:
+        'Search memories, matching skills, verified reflections, and connected graph edges in a single low-token call before starting complex work.',
       inputSchema: z.object({
         query: z.string().min(1).max(300),
         limit: z.number().int().min(1).max(20).default(6),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -410,13 +497,23 @@ export function registerEvolutionTools(
           )
           .slice(0, args.limit)
         const relatedEdges = edges
-          .filter((e) => e.fromId.toLowerCase().includes(needle) || e.toId.toLowerCase().includes(needle) || (e.note ?? '').toLowerCase().includes(needle))
+          .filter(
+            (e) =>
+              e.fromId.toLowerCase().includes(needle) ||
+              e.toId.toLowerCase().includes(needle) ||
+              (e.note ?? '').toLowerCase().includes(needle),
+          )
           .slice(0, args.limit * 2)
 
         return okJson({
           query: args.query,
           memories: memHits.hits,
-          skills: matchedSkills.map((s) => ({ name: s.name, slug: s.slug, latestVersion: s.latestVersion, description: s.description })),
+          skills: matchedSkills.map((s) => ({
+            name: s.name,
+            slug: s.slug,
+            latestVersion: s.latestVersion,
+            description: s.description,
+          })),
           reflections: matchedReflections.map((r) => ({
             id: r.id,
             title: r.title,
@@ -437,12 +534,18 @@ export function registerEvolutionTools(
     'skill_semantic_search',
     {
       title: 'Discover reusable skills by intent using vector cosine similarity',
-      description: 'Find skills whose purpose matches a natural-language task intent even without exact keyword matches, ranked by vector cosine similarity.',
+      description:
+        'Find skills whose purpose matches a natural-language task intent even without exact keyword matches, ranked by vector cosine similarity.',
       inputSchema: z.object({
         query: z.string().min(2).max(500).describe('Natural language intent or task description'),
         limit: z.number().int().min(1).max(20).default(6),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -479,13 +582,19 @@ export function registerEvolutionTools(
     'profiler_analyze',
     {
       title: 'Profile agent execution patterns and propose optimizations or skill refactorings',
-      description: 'Inspect recent Dojo runs and execution traces to detect duplicate tool calls, repeated multi-step tool chains, error retry loops, and latency bottlenecks, generating concrete skill extraction or deduplication proposals.',
+      description:
+        'Inspect recent Dojo runs and execution traces to detect duplicate tool calls, repeated multi-step tool chains, error retry loops, and latency bottlenecks, generating concrete skill extraction or deduplication proposals.',
       inputSchema: z.object({
         runId: z.string().max(120).optional().describe('Optional Dojo run id to scope profiling'),
         sessionId: z.string().max(120).optional().describe('Optional session id to scope profiling'),
         limitRuns: z.number().int().min(5).max(150).default(60),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -509,7 +618,8 @@ export function registerEvolutionTools(
     'profiler_estimate_cost',
     {
       title: 'Estimate AI inference tokens and API USD cost for a proposed task before execution',
-      description: 'Analyze a proposed task prompt, pinned skill, tool groups, and max steps against historical execution telemetry to estimate expected, p90, and worst-case token usage and USD cost across models.',
+      description:
+        'Analyze a proposed task prompt, pinned skill, tool groups, and max steps against historical execution telemetry to estimate expected, p90, and worst-case token usage and USD cost across models.',
       inputSchema: z.object({
         prompt: z.string().min(4).max(12_000),
         skillSlug: z.string().max(120).optional(),
@@ -518,7 +628,12 @@ export function registerEvolutionTools(
         maxTokenBudget: z.number().int().min(1000).max(250_000).optional(),
         model: z.string().max(120).optional(),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -545,7 +660,8 @@ export function registerEvolutionTools(
     'policy_simulate',
     {
       title: 'Simulate what-if safety policy rules against test tool calls and historical traces',
-      description: 'Test hypothetical safety policy rule changes against candidate tool invocations and historical agent trace history without mutating live agent rules.',
+      description:
+        'Test hypothetical safety policy rule changes against candidate tool invocations and historical agent trace history without mutating live agent rules.',
       inputSchema: z.object({
         draftRules: z
           .array(
@@ -571,7 +687,12 @@ export function registerEvolutionTools(
           .min(1)
           .max(25),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -593,11 +714,17 @@ export function registerEvolutionTools(
       'snapshot_create',
       {
         title: 'Create a cryptographically signed Ed25519 checkpoint of memory, graph, and skills',
-        description: 'Capture and sign the current workspace memory graph and skill state with Ed25519 + SHA-256 digests so state can be verified or restored later.',
+        description:
+          'Capture and sign the current workspace memory graph and skill state with Ed25519 + SHA-256 digests so state can be verified or restored later.',
         inputSchema: z.object({
           label: z.string().min(3).max(200).describe('Descriptive checkpoint label'),
         }),
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
       },
       async (args) => {
         try {
@@ -622,11 +749,17 @@ export function registerEvolutionTools(
       'snapshot_list',
       {
         title: 'List cryptographically signed Auto-Snapshot checkpoints',
-        description: 'Return recent signed checkpoints of workspace memory, knowledge graph, and skills along with their Ed25519 public key fingerprint and SHA-256 state root hashes.',
+        description:
+          'Return recent signed checkpoints of workspace memory, knowledge graph, and skills along with their Ed25519 public key fingerprint and SHA-256 state root hashes.',
         inputSchema: z.object({
           limit: z.number().int().min(1).max(100).default(25),
         }),
-        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
       },
       async (args) => {
         try {
@@ -635,7 +768,12 @@ export function registerEvolutionTools(
             snapshots.getConfig(),
             snapshots.getPublicKeyInfo(),
           ])
-          return okJson({ config: cfg, keyInfo, count: items.length, snapshots: items })
+          return okJson({
+            config: cfg,
+            keyInfo,
+            count: items.length,
+            snapshots: items,
+          })
         } catch (error) {
           return fail(describeError(error))
         }
@@ -646,17 +784,27 @@ export function registerEvolutionTools(
       'snapshot_verify',
       {
         title: 'Verify Ed25519 digital signature and SHA-256 state digests of a checkpoint',
-        description: 'Recompute memory, graph, and skill SHA-256 digests and verify the Ed25519 cryptographic signature and hash chain for a snapshot ID.',
+        description:
+          'Recompute memory, graph, and skill SHA-256 digests and verify the Ed25519 cryptographic signature and hash chain for a snapshot ID.',
         inputSchema: z.object({
           snapshotId: z.string().min(4).max(100),
         }),
-        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
       },
       async (args) => {
         try {
           const verification = await snapshots.verifySnapshot(args.snapshotId)
           if (!verification) return fail(`Snapshot "${args.snapshotId}" not found.`)
-          const diff = await snapshots.diffWithWorkspace(args.snapshotId, { memory, graph, skills })
+          const diff = await snapshots.diffWithWorkspace(args.snapshotId, {
+            memory,
+            graph,
+            skills,
+          })
           return okJson({ verification, diff })
         } catch (error) {
           return fail(describeError(error))
@@ -668,19 +816,21 @@ export function registerEvolutionTools(
       'snapshot_restore',
       {
         title: 'Restore workspace memory graph and skills from a verified signed snapshot',
-        description: 'Verify Ed25519 signature integrity, save a pre-restore safety backup, and atomically restore memory, knowledge graph edges, and skills to the checkpoint state.',
+        description:
+          'Verify Ed25519 signature integrity, save a pre-restore safety backup, and atomically restore memory, knowledge graph edges, and skills to the checkpoint state.',
         inputSchema: z.object({
           snapshotId: z.string().min(4).max(100),
         }),
-        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
       },
       async (args) => {
         try {
-          const restored = await snapshots.restoreSnapshot(
-            args.snapshotId,
-            { memory, graph, skills },
-            context.agent,
-          )
+          const restored = await snapshots.restoreSnapshot(args.snapshotId, { memory, graph, skills }, context.agent)
           return okJson(restored)
         } catch (error) {
           return fail(describeError(error))
@@ -694,13 +844,19 @@ export function registerEvolutionTools(
     'trace_optimize_prompt',
     {
       title: 'Analyze collected traces and optimize a future task prompt to reduce token usage and latency',
-      description: 'Inspect historical execution traces, duplicate calls, error loops, and workspace memories to rewrite a proposed prompt with pre-injected memory anchors, pruned tool groups, and optimal step budgets.',
+      description:
+        'Inspect historical execution traces, duplicate calls, error loops, and workspace memories to rewrite a proposed prompt with pre-injected memory anchors, pruned tool groups, and optimal step budgets.',
       inputSchema: z.object({
         prompt: z.string().min(4).max(12_000).describe('Task prompt to optimize'),
         skillSlug: z.string().max(120).optional().describe('Optional pinned skill slug'),
         maxSteps: z.number().int().min(1).max(20).optional().default(5),
       }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -724,20 +880,20 @@ export function registerEvolutionTools(
           (s): s is SkillRecord => s !== null,
         )
         const bestSkill = args.skillSlug
-          ? loadedSkills.find((s) => s.slug === args.skillSlug) ?? null
-          : searchSkillsLocalVector(loadedSkills, args.prompt, 1, 0.04)[0]?.skill ?? null
+          ? (loadedSkills.find((s) => s.slug === args.skillSlug) ?? null)
+          : (searchSkillsLocalVector(loadedSkills, args.prompt, 1, 0.04)[0]?.skill ?? null)
 
         const recommendedSteps = Math.min(args.maxSteps ?? 5, 5)
         const optimizedPrompt = [
           `[CEL ZADANIA]:\n${args.prompt.trim()}`,
           matchedMems.length > 0
-            ? `\n[PRE-INIEKCJA PAMIĘCI MCP]:\n${matchedMems.map((m) => `* ${m.key}: ${m.value.slice(0, 160)}`).join('\n')}`
+            ? `\n[MCP MEMORY PRE-INJECTION]:\n${matchedMems.map((m) => `* ${m.key}: ${m.value.slice(0, 160)}`).join('\n')}`
             : '',
           bestSkill ? `\n[ZALECANY SKILL]: ${bestSkill.slug} (${bestSkill.latestVersion ?? 'v1'})` : '',
-          `\n[DYREKTYWY ZE ŚLADÓW (${traceAnalysis.totals.events} zdarzeń)]:`,
-          `- Rozpocznij od knowledge_context zamiast wielokrotnych wywołań memory_list/skill_list.`,
-          `- Nie duplikuj wywołań idempotentnych (wykryto ${profilerReport.summary.redundantCalls} duplikatów w historii).`,
-          `- Zweryfikuj wynik w sandbox_vm_eval i zamknij zadanie w <= ${recommendedSteps} krokach.`,
+          `\n[DIRECTIVES FROM TRACES (${traceAnalysis.totals.events} events)]:`,
+          `- Start with knowledge_context instead of repeated memory_list/skill_list calls.`,
+          `- Do not duplicate idempotent calls (${profilerReport.summary.redundantCalls} duplicates detected in the history).`,
+          `- Verify the result in sandbox_vm_eval and close the task in <= ${recommendedSteps} steps.`,
         ]
           .filter(Boolean)
           .join('\n')
@@ -767,19 +923,32 @@ export function registerEvolutionTools(
     'memory_cross_pollinate',
     {
       title: 'Cross-pollinate a memory node from one agent namespace into another agent namespace',
-      description: 'Clone or synthesize a memory entry across agent memory namespaces (e.g. from security-auditor to dojo-runner or shared-core) and link them with a provenance edge in the knowledge graph.',
+      description:
+        'Clone or synthesize a memory entry across agent memory namespaces (e.g. from security-auditor to dojo-runner or shared-core) and link them with a provenance edge in the knowledge graph.',
       inputSchema: z.object({
         sourceKey: z.string().min(2).max(200).describe('Existing memory key to cross-pollinate'),
-        targetNamespace: z.string().min(2).max(80).describe('Target agent namespace, e.g. shared-core, dojo-runner, architect, security-auditor'),
+        targetNamespace: z
+          .string()
+          .min(2)
+          .max(80)
+          .describe('Target agent namespace, e.g. shared-core, dojo-runner, architect, security-auditor'),
         note: z.string().max(400).optional().describe('Optional adaptation note for the target agent namespace'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
         const src = await memory.get(args.sourceKey)
         if (!src) return fail(`Source memory "${args.sourceKey}" not found.`)
-        const cleanNs = args.targetNamespace.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
+        const cleanNs = args.targetNamespace
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]+/g, '-')
         const topic = args.sourceKey.split('/').slice(1).join('-') || args.sourceKey.replace(/[^a-z0-9_-]+/gi, '-')
         const targetKey = `${cleanNs}/cross-pollinated/${topic}`
         const safeSrcTags = Array.isArray(src.tags) ? src.tags : []
@@ -817,6 +986,3 @@ export function registerEvolutionTools(
     },
   )
 }
-
-
-

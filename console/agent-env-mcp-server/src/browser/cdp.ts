@@ -66,7 +66,7 @@ class CdpConnection {
             clearTimeout(req.timer)
             this.pending.delete(msg.id)
             if (msg.error) {
-              req.reject(new Error(msg.error.message || 'Błąd protokołu CDP'))
+              req.reject(new Error(msg.error.message || 'CDP protocol error'))
             } else {
               req.resolve(msg.result ?? {})
             }
@@ -80,7 +80,7 @@ class CdpConnection {
       this.closed = true
       for (const req of this.pending.values()) {
         clearTimeout(req.timer)
-        req.reject(new Error('Połączenie z sesją przeglądarki zostało zamknięte.'))
+        req.reject(new Error('The browser session connection was closed.'))
       }
       this.pending.clear()
     })
@@ -91,7 +91,7 @@ class CdpConnection {
       const ws = new WebSocket(wsUrl)
       const timer = setTimeout(() => {
         ws.close()
-        reject(new Error('Przekroczono czas nawiązywania połączenia z Chrome DevTools Protocol.'))
+        reject(new Error('Timed out while connecting to the Chrome DevTools Protocol.'))
       }, timeoutMs)
 
       ws.addEventListener('open', () => {
@@ -100,20 +100,20 @@ class CdpConnection {
       })
       ws.addEventListener('error', () => {
         clearTimeout(timer)
-        reject(new Error('Nie udało się połączyć z gniazdem WebSocket przeglądarki.'))
+        reject(new Error('Could not connect to the browser WebSocket.'))
       })
     })
   }
 
   send(method: string, params: Record<string, unknown> = {}, timeoutMs = 15_000): Promise<Record<string, unknown>> {
     if (this.closed) {
-      return Promise.reject(new Error('Sesja przeglądarki jest już zamknięta.'))
+      return Promise.reject(new Error('The browser session is already closed.'))
     }
     const id = this.nextId++
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id)
-        reject(new Error(`Polecenie CDP ${method} przekroczyło limit czasu (${timeoutMs} ms).`))
+        reject(new Error(`CDP command ${method} timed out (${timeoutMs} ms).`))
       }, timeoutMs)
       this.pending.set(id, { resolve, reject, timer })
       this.ws.send(JSON.stringify({ id, method, params }))
@@ -128,7 +128,7 @@ class CdpConnection {
     })
     const ex = res.exceptionDetails as { text?: string; exception?: { description?: string } } | undefined
     if (ex) {
-      throw new Error(ex.exception?.description || ex.text || 'Błąd wykonania skryptu w stronie.')
+      throw new Error(ex.exception?.description || ex.text || 'Page script execution error.')
     }
     const inner = res.result as { value?: T } | undefined
     return inner?.value as T
@@ -162,7 +162,7 @@ function assertSafeInteractiveUrl(raw: string): string {
   const parsed = new URL(normalized)
   const host = parsed.hostname.toLowerCase()
   if (host === '169.254.169.254' || host === 'metadata.google.internal' || host.startsWith('169.254.')) {
-    throw new BrowserError('Dostęp przeglądarki do adresów metadanych chmurowych jest zablokowany.')
+    throw new BrowserError('Browser access to cloud metadata addresses is blocked.')
   }
   return normalized
 }
@@ -174,7 +174,7 @@ async function waitForDevToolsWsUrl(proc: ChildProcess, timeoutMs: number): Prom
     const timer = setTimeout(() => {
       if (!settled) {
         settled = true
-        reject(new BrowserError(`Przeglądarka nie uruchomiła protokołu DevTools w ciągu ${timeoutMs} ms.`))
+        reject(new BrowserError(`The browser did not start the DevTools protocol within ${timeoutMs} ms.`))
       }
     }, timeoutMs)
 
@@ -193,14 +193,14 @@ async function waitForDevToolsWsUrl(proc: ChildProcess, timeoutMs: number): Prom
       if (!settled) {
         settled = true
         clearTimeout(timer)
-        reject(new BrowserError(`Przeglądarka zakończyła działanie przed otwarciem sesji (kod ${code ?? 'null'}).`))
+        reject(new BrowserError(`The browser exited before the session opened (code ${code ?? 'null'}).`))
       }
     })
     proc.once('error', (err) => {
       if (!settled) {
         settled = true
         clearTimeout(timer)
-        reject(new BrowserError(`Nie można uruchomić procesu przeglądarki: ${err.message}`))
+        reject(new BrowserError(`Cannot start the browser process: ${err.message}`))
       }
     })
   })
@@ -211,9 +211,14 @@ async function findPageTargetWs(browserWsUrl: string): Promise<string> {
   const httpBase = `http://${parsed.host}`
   for (let i = 0; i < 15; i++) {
     try {
-      const res = await fetch(`${httpBase}/json/list`, { signal: AbortSignal.timeout(3000) })
+      const res = await fetch(`${httpBase}/json/list`, {
+        signal: AbortSignal.timeout(3000),
+      })
       if (res.ok) {
-        const targets = (await res.json()) as Array<{ type?: string; webSocketDebuggerUrl?: string }>
+        const targets = (await res.json()) as Array<{
+          type?: string
+          webSocketDebuggerUrl?: string
+        }>
         const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)
         if (page?.webSocketDebuggerUrl) return page.webSocketDebuggerUrl
       }
@@ -222,7 +227,7 @@ async function findPageTargetWs(browserWsUrl: string): Promise<string> {
     }
     await new Promise((r) => setTimeout(r, 150))
   }
-  throw new BrowserError('Nie udało się odnaleźć karty strony w uruchomionym procesie Chromium.')
+  throw new BrowserError('Could not find the page tab in the running Chromium process.')
 }
 
 export class InteractiveBrowserManager {
@@ -257,18 +262,23 @@ export class InteractiveBrowserManager {
     }))
   }
 
-  async startSession(input: { url: string; width?: number; height?: number; waitMs?: number }): Promise<BrowserInspectResult> {
+  async startSession(input: {
+    url: string
+    width?: number
+    height?: number
+    waitMs?: number
+  }): Promise<BrowserInspectResult> {
     await this.pruneExpired()
     if (this.sessions.size >= this.config.maxBrowserSessions) {
       throw new BrowserError(
-        `Osiągnięto limit ${this.config.maxBrowserSessions} jednoczesnych sesji przeglądarki. Zamknij jedną z otwartych sesji.`,
+        `Reached the limit of ${this.config.maxBrowserSessions} concurrent browser sessions. Close one of the open sessions.`,
       )
     }
 
     const safeUrl = assertSafeInteractiveUrl(input.url)
     const info = await browserInfo(this.config.browserBin, this.config.browserTimeoutMs)
     if (!info.available) {
-      throw new BrowserError(info.error ?? 'Brak dostępnej przeglądarki Chromium na hoście.', info.hint ?? undefined)
+      throw new BrowserError(info.error ?? 'No Chromium browser is available on the host.', info.hint ?? undefined)
     }
 
     const width = Math.max(320, Math.min(input.width ?? 1280, 1920))
@@ -276,7 +286,7 @@ export class InteractiveBrowserManager {
     const profileDir = await mkdtemp(join(tmpdir(), 'mcp-aio-cdp-'))
 
     const [bin, ...prefixArgs] = parseCommandLine(info.command)
-    if (!bin) throw new BrowserError('Nieprawidłowa komenda przeglądarki.')
+    if (!bin) throw new BrowserError('Invalid browser command.')
 
     const launchArgs = [
       ...prefixArgs,
@@ -329,7 +339,10 @@ export class InteractiveBrowserManager {
         lastActivityAt: Date.now(),
       }
       this.sessions.set(id, session)
-      return await this.navigate(id, { url: safeUrl, waitMs: input.waitMs ?? 1200 })
+      return await this.navigate(id, {
+        url: safeUrl,
+        waitMs: input.waitMs ?? 1200,
+      })
     } catch (error) {
       proc.kill('SIGKILL')
       await rm(profileDir, { recursive: true, force: true }).catch(() => undefined)
@@ -340,7 +353,7 @@ export class InteractiveBrowserManager {
   private getLiveSession(sessionId: string): LiveBrowserSession {
     const s = this.sessions.get(sessionId)
     if (!s) {
-      throw new BrowserError(`Sesja przeglądarki "${sessionId}" nie istnieje lub wygasła.`)
+      throw new BrowserError(`Browser session "${sessionId}" does not exist or expired.`)
     }
     s.lastActivityAt = Date.now()
     return s
@@ -355,7 +368,10 @@ export class InteractiveBrowserManager {
     return this.inspect(sessionId)
   }
 
-  async click(sessionId: string, input: { selector: string; waitMs?: number }): Promise<BrowserInspectResult & { clicked: boolean }> {
+  async click(
+    sessionId: string,
+    input: { selector: string; waitMs?: number },
+  ): Promise<BrowserInspectResult & { clicked: boolean }> {
     const session = this.getLiveSession(sessionId)
     const selJson = JSON.stringify(input.selector)
     const clicked = await session.cdp.evalJson<boolean>(`(() => {
@@ -367,7 +383,7 @@ export class InteractiveBrowserManager {
       return true;
     })()`)
     if (!clicked) {
-      throw new BrowserError(`Nie znaleziono elementu pasującego do selektora: ${input.selector}`)
+      throw new BrowserError(`No element matched the selector: ${input.selector}`)
     }
     const settleMs = Math.max(100, Math.min(input.waitMs ?? 600, 10_000))
     await new Promise((r) => setTimeout(r, settleMs))
@@ -377,7 +393,13 @@ export class InteractiveBrowserManager {
 
   async type(
     sessionId: string,
-    input: { selector: string; text: string; clear?: boolean; submit?: boolean; waitMs?: number },
+    input: {
+      selector: string
+      text: string
+      clear?: boolean
+      submit?: boolean
+      waitMs?: number
+    },
   ): Promise<BrowserInspectResult & { typed: boolean }> {
     const session = this.getLiveSession(sessionId)
     const selJson = JSON.stringify(input.selector)
@@ -406,7 +428,7 @@ export class InteractiveBrowserManager {
       return true;
     })()`)
     if (!typed) {
-      throw new BrowserError(`Nie znaleziono pola formularza dla selektora: ${input.selector}`)
+      throw new BrowserError(`No form field found for the selector: ${input.selector}`)
     }
     const settleMs = Math.max(100, Math.min(input.waitMs ?? 400, 10_000))
     await new Promise((r) => setTimeout(r, settleMs))
@@ -461,13 +483,15 @@ export class InteractiveBrowserManager {
 
   async captureSessionScreenshot(sessionId: string, pathArg?: string): Promise<{ path: string; bytes: number }> {
     const session = this.getLiveSession(sessionId)
-    const shot = await session.cdp.send('Page.captureScreenshot', { format: 'png' })
+    const shot = await session.cdp.send('Page.captureScreenshot', {
+      format: 'png',
+    })
     const b64 = typeof shot.data === 'string' ? shot.data : ''
-    if (!b64) throw new BrowserError('Przeglądarka nie zwróciła danych zrzutu ekranu PNG.')
+    if (!b64) throw new BrowserError('The browser did not return PNG screenshot data.')
 
     let target: string
     if (pathArg) {
-      if (!/\.png$/i.test(pathArg)) throw new BrowserError('Ścieżka zrzutu ekranu musi kończyć się na .png.')
+      if (!/\.png$/i.test(pathArg)) throw new BrowserError('The screenshot path must end in .png.')
       target = resolveInside(this.config.workspaceDir, pathArg)
     } else {
       const host = new URL(session.url).hostname || 'session'
