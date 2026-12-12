@@ -361,6 +361,29 @@ export class SnapshotStore {
     }
   }
 
+  /**
+   * Sign one canonical payload with the checkpoint key. The audit bundle uses
+   * the same Ed25519 key as the checkpoints, so whoever can verify a snapshot
+   * can verify a bundle with the key the bundle carries.
+   */
+  async signCanonicalPayload(payload: string): Promise<{
+    keyId: string
+    publicKeyFingerprint: string
+    publicKeyPem: string
+    signature: string
+    signedAt: string
+  }> {
+    const key = await this.ensureSigningKeyPair()
+    const sigBuf = cryptoSign(null, Buffer.from(payload, 'utf8'), createPrivateKey(key.privateKeyPem))
+    return {
+      keyId: key.keyId,
+      publicKeyFingerprint: key.publicKeyFingerprint,
+      publicKeyPem: key.publicKeyPem,
+      signature: sigBuf.toString('base64url'),
+      signedAt: new Date().toISOString(),
+    }
+  }
+
   async getConfig(): Promise<SnapshotAutoConfig> {
     await this.init()
     const raw = await readTextFile(this.configFile)

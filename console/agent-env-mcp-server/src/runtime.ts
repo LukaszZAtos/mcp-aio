@@ -66,6 +66,7 @@ import { TokenStore } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { WorkflowStore } from './store/workflows.js'
 import { registerAppTools } from './tools/apps.js'
+import { registerAuditTools } from './tools/audit.js'
 import { registerArtifactTools } from './tools/artifacts.js'
 import { registerAutomationTools } from './tools/automations.js'
 import { registerBridgeTools } from './tools/bridge.js'
@@ -929,6 +930,16 @@ export function buildMcpServerInstance(
     secrets: stores.secrets,
   })
   registerTraceTools(server, stores.traces, context, stores.handovers)
+  // D5: one signed file that carries the trace, the consents, the results and
+  // the costs out of this machine, plus the offline verifier for it.
+  registerAuditTools(server, {
+    config: stores.config,
+    traces: stores.traces,
+    outcomes: outcomeStore,
+    consents: stores.consents,
+    snapshots: stores.snapshots,
+    context,
+  })
   registerHandoverTools(server, stores.handovers, stores.traces, context)
   registerTokenTools(server, stores.tokens, stores.config)
   registerAppTools(server, stores.apps)

@@ -947,3 +947,81 @@ Prawdziwy dowód izolacji pochodzi z joba CI, nie z tej maszyny: na HEAD
 Katalog roboczy kontenera to katalog w montażu (`/work` oraz podkatalogi), więc
 `cwd: "."` oznacza `/work`. Plik zapisany przez zadanie leży w katalogu sandboxa
 na hoście, a nie w katalogu utworzonym przez demona.
+
+## 18. Podpisany pakiet audytu
+
+Audyt w konsoli kończy się na ekranie. `audit_bundle` wynosi go z maszyny jako
+jeden plik, a `audit_verify` sprawdza ten plik bez żadnego store'u, bez home i bez
+klucza podpisu — czyta tylko to, co jest w środku.
+
+### Co jest w pakiecie
+
+| Sekcja | Skąd |
+| --- | --- |
+| `traces` | ślad sesji (`$AGENT_ENV_HOME/traces/events.jsonl`), C1 |
+| `outcomes` | ledger wyników (`$AGENT_ENV_HOME/outcomes/outcomes.jsonl`), C1 |
+| `consents` | zgody akcji nieodwracalnych (`consents/consents.jsonl`), D3 |
+| `receipts` | paragony kosztów (`routing/receipts.jsonl`), C6 |
+| `costs` | suma USD, tokeny i podział po modelach, liczone z tych paragonów |
+| `files` | ścieżka, rozmiar i SHA-256 każdego pliku stanu (ślady, ledger, zgody, paragony, budżety, polityki, graf, `.schema.json`) |
+
+Zakres wybiera operator: `since`, `until` i `limit` (najnowsze N na sekcję,
+domyślnie 1000, maksimum 5000). Ledger wyników czyta się porcjami po 500, więc
+pakiet bierze najnowsze 500 wyników; odpowiedź podaje tę granicę w `caps`.
+
+### Podpis i integralność
+
+Podpisuje ten sam klucz Ed25519, co snapshoty (`SnapshotStore.signCanonicalPayload`),
+więc kto weryfikuje snapshot, zweryfikuje i pakiet. Każdy rekord ma własny
+SHA-256 (`integrity.eventDigests`), z tych skrótów powstaje `eventRoot`, a
+`contentDigest` liczy się z całej treści. Podpis obejmuje domenę
+`mcp-aio.audit-bundle.v1`, metadane, oba skróty i `counts`.
+
+Plik jest zapisany jako kanoniczny JSON (posortowane klucze, bez białych znaków
+dodanych przez człowieka), więc weryfikacja porównuje bajty pliku z tą formą.
+Dzięki temu zmiana jednego bajtu zawsze psuje weryfikację:
+
+| Kod | Kiedy | Co mówi wynik |
+| --- | --- | --- |
+| `AUDIT_CONTENT_CHANGED` | rekord, `contentDigest` albo `eventRoot` się nie zgadza | `changedEvents` podaje sekcję, indeks i id zmienionego rekordu |
+| `AUDIT_SIGNATURE_INVALID` | podpis nie przechodzi z kluczem publicznym z pakietu | `contentValid: true` — treść się zgadza, podpis nie |
+| `AUDIT_BYTES_CHANGED` | plik nie jest kanonicznym tekstem, który podpisano (np. dodana spacja) | `contentValid: true`, `bytesValid: false` |
+| `AUDIT_BUNDLE_UNREADABLE` | to nie JSON albo nie obiekt | brak werdyktu o treści |
+| `AUDIT_BUNDLE_FORMAT_UNSUPPORTED` | inny format albo nowsza wersja (np. 2) | komunikat podaje obie wersje |
+| `AUDIT_BUNDLE_NOT_FOUND` | wskazanej ścieżki nie ma | odmowa: nic nie przeczytano, `workPerformed: false` |
+| `AUDIT_BUNDLE_TOO_LARGE` | pakiet przekroczyłby 5 MB (albo plik do weryfikacji jest dwa razy większy) | odmowa: nic nie zapisano ani nie przeczytano |
+
+### Użycie
+
+```
+# w sesji MCP
+{"tool": "audit_bundle", "args": {"since": "2026-12-01", "limit": 1000}}
+{"tool": "audit_verify", "args": {"file": "audit/bundles/aud_....json"}}
+
+# pakiet poza tą maszyną: wyślij plik, odbiorca nie potrzebuje niczego więcej
+```
+
+Plik trafia do `$AGENT_ENV_HOME/audit/bundles/<id>.json`. Ścieżki w pakiecie są
+względne wobec home, więc plik nie zdradza ścieżki hosta. `audit_verify` przyjmuje
+ścieżkę bezwzględną, ścieżkę względem home lub workspace, albo sam pakiet w polu
+`bundle` (tekst lub obiekt).
+
+### Ledger i rozmiar
+
+Każdy pakiet i każda weryfikacja idą do ledgera C1: `source: "audit"`,
+`kind: "audit_bundle"` (`workPerformed: true`, `bytes`, `counts`, `contentDigest`,
+`verified`) oraz `kind: "audit_verify"` (`workPerformed: false`, `valid`,
+`code`, `changedEvents` do 20 pozycji). Odmowa to `kind: "audit_refused"` z
+`workPerformed: false` i kodem, więc „nie ma pliku" nie wygląda jak „weryfikacja
+się nie udała".
+
+Budżet rozmiaru z planu: 1 000 zdarzeń mieści się daleko pod 5 MB (suita 73d
+tworzy 1 000 zdarzeń i sprawdza rozmiar pliku, a nie deklarację), a pakiet ponad
+5 MB jest odrzucany kodem `AUDIT_BUNDLE_TOO_LARGE` zamiast obcinania rekordów.
+
+Suita 73 pokrywa całość: pakiet ze 107 zdarzeniami weryfikuje się offline,
+zmiana bajtu wskazuje `trace[0]`, zmiana podpisu, formatowanie pliku, nowsza
+wersja formatu i plik nie-JSON mają swoje kody, ledger rozdziela odmowę od
+nieudanej weryfikacji, 1 000 zdarzeń mieści się w limicie, a żywa konsola na
+własnym porcie i własnym home po restarcie nadal weryfikuje pakiet sprzed
+restartu i liczy ucięte wiersze dzienników.

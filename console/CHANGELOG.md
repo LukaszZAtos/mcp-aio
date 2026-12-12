@@ -3,6 +3,38 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.16 - 2026-12-12
+
+### Podpisany pakiet audytu (plan D5)
+
+- **`audit_bundle`** zbiera ślad sesji, ledger wyników, zgody D3 i paragony
+  kosztów C6 do jednego pliku JSON razem ze skrótami SHA-256 plików stanu
+  (ślady, ledger, zgody, paragony, budżety, polityki, graf, `.schema.json`).
+  Podpisuje go ten sam klucz Ed25519, co snapshoty, plik trafia do
+  `$AGENT_ENV_HOME/audit/bundles/<id>.json`, a ścieżki w środku są względne
+  wobec home. Zakres: `since`, `until`, `limit` (maksimum 5000 na sekcję).
+- **`audit_verify`** sprawdza pakiet offline — bez store'u, home i klucza:
+  liczy SHA-256 każdego rekordu, `eventRoot`, `contentDigest`, weryfikuje podpis
+  kluczem z pakietu i porównuje bajty pliku z formą kanoniczną.
+- **Kody.** `AUDIT_CONTENT_CHANGED` (z sekcją, indeksem i id zmienionego
+  rekordu), `AUDIT_SIGNATURE_INVALID`, `AUDIT_BYTES_CHANGED`,
+  `AUDIT_BUNDLE_UNREADABLE`, `AUDIT_BUNDLE_FORMAT_UNSUPPORTED`,
+  `AUDIT_BUNDLE_NOT_FOUND`, `AUDIT_BUNDLE_TOO_LARGE`. Zmiana jednego bajtu psuje
+  weryfikację, a pakiet ponad 5 MB jest odrzucany, nie obcinany.
+- **Ledger C1.** `source: "audit"`, `kind: "audit_bundle"` z
+  `workPerformed: true`, `kind: "audit_verify"` z `workPerformed: false` i
+  `kind: "audit_refused"` z kodem, więc odmowa nie wygląda jak nieudana
+  weryfikacja.
+- **Narzędzia.** Grupa `audit` (`audit_bundle`, `audit_verify`) w profilu `ops`
+  i w `full`: 337 narzędzi w 44 grupach.
+- **Suita 73.** 107 zdarzeń weryfikuje się offline; zmiana bajtu, podpisu,
+  formatowania, wersji formatu i plik nie-JSON mają swoje kody; ledger
+  rozdziela odmowę od porażki; 1 000 zdarzeń mieści się w limicie rozmiaru;
+  żywa konsola na własnym porcie i home po restarcie nadal weryfikuje pakiet
+  sprzed restartu i liczy ucięte wiersze dzienników.
+- **Runbook, sekcja 18.** Co jest w pakiecie, co podpis obejmuje, tabela kodów,
+  użycie i miejsce w ledgerze.
+
 ## 0.1.15 - 2026-12-12
 
 ### Dowód, że backend kontenerowy naprawdę izoluje

@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (335 Tools Across 43 Groups)](#3-mcp-tool-catalog-335-tools-across-43-groups)
+3. [MCP Tool Catalog (337 Tools Across 44 Groups)](#3-mcp-tool-catalog-337-tools-across-44-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -98,7 +98,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (335 Tools Across 43 Groups)
+## 3. MCP Tool Catalog (337 Tools Across 44 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -108,6 +108,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `environment` | `env_overview`, `env_check` | Directory roots, resource counts, open tasks, and host toolchain diagnostics |
 | `evolution` | `skill_versions`, `skill_diff`, `skill_rollback`, `reflection_propose`, `eval_suite_save`, `profiler_analyze`, `profiler_estimate_cost`, `trace_optimize_prompt`, `memory_cross_pollinate`, `snapshot_create`, `snapshot_verify`, `snapshot_restore` | Skill versioning, reflections, evals, profiling, prompt optimization, Memory Fusion, and Ed25519 snapshots |
 | `governance` | `policy_status`, `policy_simulate` | Active policy rules inspection and What-If rule simulation |
+| `audit` | `audit_bundle`, `audit_verify` | Signed audit bundle: one JSON file with the trace, the outcome ledger, the consents, the cost receipts (C6) and the SHA-256 of every state file, sealed with the Ed25519 key the checkpoints use and written under `$AGENT_ENV_HOME/audit/bundles/`. `audit_verify` checks it with nothing but the file: it recomputes every record digest, the content digest and the event root, verifies the signature with the embedded public key and compares the bytes to the canonical form, so a changed byte comes back as `AUDIT_CONTENT_CHANGED` with the section, index and id of the record that moved. Stable codes: `AUDIT_BUNDLE_NOT_FOUND`, `AUDIT_BUNDLE_UNREADABLE`, `AUDIT_BUNDLE_FORMAT_UNSUPPORTED`, `AUDIT_SIGNATURE_INVALID`, `AUDIT_BYTES_CHANGED`, `AUDIT_BUNDLE_TOO_LARGE` (a bundle over 5 MB is refused, not trimmed) |
 | `memory` | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable key-value memory with tags, authorship, and search |
 | `graph` | `graph_link`, `graph_neighbors`, `knowledge_context` | Relational graph linking memories, skills, traces, tasks, and evals |
 | `skills` | `skill_create`, `skill_list`, `skill_read`, `skill_delete`, `skill_semantic_search` | Versioned `SKILL.md` procedures and semantic vector search |
@@ -360,7 +361,7 @@ npm run lint
 npm run build
 ```
 
-All 72 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 73 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 

@@ -11567,8 +11567,9 @@ async function runTests(): Promise<void> {
     await runStoreMigrationSuite(tempRoot)
     await runIrreversibleRegistrySuite(tempRoot)
     await runHardenedSandboxSuite(tempRoot)
+    await runAuditBundleSuite(tempRoot)
 
-    process.stdout.write('ALL 72 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 73 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -17398,6 +17399,384 @@ async function runHardenedSandboxSuite(tempRoot: string): Promise<void> {
       assert.match(push.text, /IRREVERSIBLE_CONSENT_REQUIRED:git_push/)
     } finally {
       await srv.close()
+    }
+  }
+}
+
+async function runAuditBundleSuite(tempRoot: string): Promise<void> {
+  // 73. The signed audit bundle: the trace, the consents, the results and the
+  // costs leave the machine as one file, verify with nothing but that file, and
+  // name the record a changed byte touched.
+  const { buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const { ConsentStore } = await import('../agent-env-mcp-server/src/store/consents.js')
+  const { verifyAuditBundle, AUDIT_BUNDLE_MAX_BYTES } = await import(
+    '../agent-env-mcp-server/src/store/audit-bundle.js'
+  )
+
+  interface AuditServer {
+    call: (tool: string, args: Record<string, unknown>) => Promise<{ isError: boolean; text: string; json: Record<string, any> }>
+    close: () => Promise<void>
+  }
+
+  const open = async (home: string, overrides: Partial<Config> = {}): Promise<AuditServer> => {
+    const cfg = { ...testConfig(home), ...overrides }
+    const stores = await createUnifiedStores(cfg)
+    const { server } = buildMcpServerInstance(stores, {
+      sessionId: 'd5-suite',
+      agent: 'd5-tester',
+      enforcePolicyGates: false,
+      irreversibleGuard: false,
+    })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'd5-suite-client', version: '0.1.16' })
+    await client.connect(clientTransport)
+    return {
+      call: async (tool, args) => {
+        const result = await client.callTool({ name: tool, arguments: args })
+        const text = Array.isArray(result.content)
+          ? result.content.map((item) => (typeof item === 'object' && item && 'text' in item ? String(item.text) : '')).join('\n')
+          : ''
+        let json: Record<string, any> = {}
+        try {
+          json = JSON.parse(text) as Record<string, any>
+        } catch {
+          json = {}
+        }
+        return { isError: Boolean(result.isError), text, json }
+      },
+      close: async () => {
+        await client.close().catch(() => undefined)
+        await server.close().catch(() => undefined)
+      },
+    }
+  }
+
+  // One home with a trace, an outcome ledger, a consent and a cost receipt.
+  const seed = async (home: string, traceCount: number): Promise<void> => {
+    const cfg = { ...testConfig(home) }
+    const stores = await createUnifiedStores(cfg)
+    for (let i = 0; i < traceCount; i += 1) {
+      stores.traces.record({
+        sessionId: 'd5-suite',
+        agent: 'd5-agent',
+        kind: 'tool',
+        tool: `tool_${i % 7}`,
+        status: i % 9 === 0 ? 'error' : 'ok',
+        durationMs: i,
+        tokens: 10 + i,
+        args: JSON.stringify({ step: i }),
+      })
+    }
+    await stores.traces.waitForPending()
+
+    const outcomes = new OutcomeStore(cfg.outcomesFile)
+    for (let i = 0; i < 5; i += 1) {
+      await outcomes.record({
+        source: 'test',
+        kind: 'test_run',
+        outcome: i === 0 ? 'failed' : 'success',
+        evidence: { runId: `run_${i}`, project: 'd5', durationMs: 100 + i },
+      })
+    }
+
+    const consents = new ConsentStore(cfg.consentsFile)
+    await consents.init()
+    await consents.grant({ action: 'git_push', grantedBy: 'operator-a', ttlMs: 60_000 })
+
+    const price = { inputPerMTok: 3, outputPerMTok: 15 }
+    await new ReceiptStore(cfg.receiptsFile).append({
+      routeId: null,
+      taskClass: 'd5',
+      model: 'model-a',
+      taskId: 'task_1',
+      agent: 'd5-agent',
+      tokensIn: 1_000,
+      tokensOut: 500,
+      price,
+      baselineModel: 'model-a',
+      baselinePrice: price,
+      durationMs: 10,
+      outcome: 'success',
+      regression: null,
+      ledgerId: null,
+    })
+  }
+
+  // 73a. A bundle of more than 100 events verifies offline: the verifier reads
+  // the text, not a store, and the file carries no host path.
+  let bundleText = ''
+  let bundleFile = ''
+  let bundleHome = ''
+  {
+    bundleHome = join(tempRoot, 'd5-bundle')
+    const srv = await open(bundleHome)
+    try {
+      await seed(bundleHome, 100)
+      const built = await srv.call('audit_bundle', {})
+      assert.equal(built.isError, false, built.text)
+      assert.equal(built.json.ok, true)
+      assert.ok(built.json.counts.traces >= 100, String(built.json.counts.traces))
+      assert.equal(built.json.counts.outcomes, 5)
+      assert.equal(built.json.counts.consents, 1)
+      assert.equal(built.json.counts.receipts, 1)
+      assert.equal(
+        built.json.counts.events,
+        built.json.counts.traces + built.json.counts.outcomes + built.json.counts.consents + built.json.counts.receipts,
+      )
+      assert.equal(built.json.verification.valid, true, built.text)
+      assert.equal(built.json.integrity.signature.algorithm, 'Ed25519')
+      assert.match(String(built.json.integrity.signature.publicKeyFingerprint), /^ed25519:/)
+      assert.ok(Number(built.json.costs.totalUsd) > 0)
+      assert.equal(built.json.costs.receipts, 1)
+      assert.ok(
+        (built.json.files as Array<{ path: string; missing: boolean }>).some((file) => file.missing === false),
+        'the bundle must hash at least one state file',
+      )
+      assert.ok(built.json.bytes <= AUDIT_BUNDLE_MAX_BYTES)
+
+      bundleFile = String(built.json.file)
+      assert.equal(existsSync(bundleFile), true)
+      bundleText = await readFile(bundleFile, 'utf8')
+      assert.equal(bundleText.includes(bundleHome), false, 'the bundle must not carry an absolute host path')
+
+      // Offline: the verifier has the text and nothing else.
+      const offline = verifyAuditBundle(bundleText)
+      assert.equal(offline.valid, true, offline.reason)
+      assert.equal(offline.code, null)
+      assert.equal(offline.events, built.json.counts.events)
+      assert.equal(offline.counts?.events, built.json.counts.events)
+      assert.equal(offline.signatureValid, true)
+      assert.equal(offline.contentValid, true)
+      assert.equal(offline.bytesValid, true)
+
+      const verified = await srv.call('audit_verify', { file: bundleFile })
+      assert.equal(verified.isError, false, verified.text)
+      assert.equal(verified.json.valid, true)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 73b. One changed byte names the record it changed; a changed signature, a
+  // re-serialized file, a newer format and a non-JSON file each get their code.
+  {
+    const tampered = bundleText.replace('"tool":"tool_3"', '"tool":"tool_9"')
+    assert.notEqual(tampered, bundleText, 'the seed must contain a value to change')
+    const changed = verifyAuditBundle(tampered)
+    assert.equal(changed.valid, false)
+    assert.equal(changed.code, 'AUDIT_CONTENT_CHANGED')
+    assert.equal(changed.contentValid, false)
+    assert.equal(changed.changedEvents.length >= 1, true)
+    assert.equal(changed.changedEvents[0]!.section, 'trace')
+    assert.equal(changed.changedEvents[0]!.problem, 'digest_mismatch')
+    assert.match(changed.reason, /trace\[\d+\]/)
+    assert.equal(changed.signatureValid, true, 'the signature still verifies; the content moved under it')
+
+    const signatureAt = bundleText.indexOf('"signature":"') + '"signature":"'.length
+    const firstChar = bundleText[signatureAt]!
+    const brokenSignature = `${bundleText.slice(0, signatureAt)}${firstChar === 'A' ? 'B' : 'A'}${bundleText.slice(signatureAt + 1)}`
+    const signature = verifyAuditBundle(brokenSignature)
+    assert.equal(signature.valid, false)
+    assert.equal(signature.code, 'AUDIT_SIGNATURE_INVALID')
+    assert.equal(signature.contentValid, true)
+
+    const spaced = `${bundleText.replace('{', '{ ')}`
+    const layout = verifyAuditBundle(spaced)
+    assert.equal(layout.valid, false)
+    assert.equal(layout.code, 'AUDIT_BYTES_CHANGED')
+    assert.equal(layout.contentValid, true)
+
+    const future = verifyAuditBundle(bundleText.replace('"formatVersion":1', '"formatVersion":2'))
+    assert.equal(future.code, 'AUDIT_BUNDLE_FORMAT_UNSUPPORTED')
+    assert.match(future.reason, /version 2/)
+    assert.match(future.reason, /version 1/)
+
+    const notBundle = verifyAuditBundle('{"hello":true}')
+    assert.equal(notBundle.code, 'AUDIT_BUNDLE_FORMAT_UNSUPPORTED')
+    const broken = verifyAuditBundle('{not json')
+    assert.equal(broken.code, 'AUDIT_BUNDLE_UNREADABLE')
+    assert.equal(broken.valid, false)
+  }
+
+  // 73c. The ledger keeps a refusal apart from a failed verification, and a
+  // bundle that is not there is a refusal with no verdict.
+  {
+    const srv = await open(bundleHome)
+    try {
+      const tamperedFile = join(bundleHome, 'audit', 'bundles', 'aud_tampered.json')
+      await writeFile(tamperedFile, bundleText.replace('"status":"ok"', '"status":"no"'), 'utf8')
+      const bad = await srv.call('audit_verify', { file: tamperedFile })
+      assert.equal(bad.isError, true, bad.text)
+      assert.equal(bad.json.code, 'AUDIT_CONTENT_CHANGED')
+      assert.ok(Array.isArray(bad.json.changedEvents) && bad.json.changedEvents.length >= 1)
+
+      const missing = await srv.call('audit_verify', { file: 'audit/bundles/aud_does_not_exist.json' })
+      assert.equal(missing.isError, true, missing.text)
+      assert.match(missing.text, /AUDIT_BUNDLE_NOT_FOUND/)
+
+      const ledger = new OutcomeStore(join(bundleHome, 'outcomes', 'outcomes.jsonl'))
+      const auditRecords = await ledger.query({ source: 'audit', limit: 50 })
+      const bundles = auditRecords.records.filter((record) => record.kind === 'audit_bundle')
+      assert.equal(bundles.length, 1)
+      assert.equal(bundles[0]!.outcome, 'success')
+      assert.equal(bundles[0]!.evidence.workPerformed, true)
+      assert.equal(bundles[0]!.evidence.verified, true)
+      assert.equal(typeof bundles[0]!.evidence.contentDigest, 'string')
+
+      const refusals = auditRecords.records.filter((record) => record.kind === 'audit_refused')
+      assert.equal(refusals.length, 1)
+      assert.equal(refusals[0]!.evidence.code, 'AUDIT_BUNDLE_NOT_FOUND')
+      assert.equal(refusals[0]!.evidence.workPerformed, false)
+      assert.equal(refusals[0]!.outcome, 'failed')
+
+      const verifications = auditRecords.records.filter((record) => record.kind === 'audit_verify')
+      assert.equal(verifications.length >= 2, true)
+      const failedVerification = verifications.find((record) => record.outcome === 'failed')!
+      assert.equal(failedVerification.evidence.code, 'AUDIT_CONTENT_CHANGED')
+      assert.equal(failedVerification.evidence.workPerformed, false)
+      assert.equal(failedVerification.evidence.bundleId, verifyAuditBundle(bundleText).bundleId)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 73d. 1 000 events stay under the 5 MB acceptance size.
+  {
+    const home = join(tempRoot, 'd5-size')
+    const srv = await open(home)
+    try {
+      await seed(home, 1_000)
+      const built = await srv.call('audit_bundle', { limit: 1_000 })
+      assert.equal(built.isError, false, built.text)
+      assert.ok(built.json.counts.traces >= 1_000, String(built.json.counts.traces))
+      assert.ok(built.json.counts.events >= 1_000, String(built.json.counts.events))
+      assert.ok(built.json.bytes < AUDIT_BUNDLE_MAX_BYTES, `bundle is ${built.json.bytes} bytes`)
+      assert.ok(
+        built.json.bytes < 2_000_000,
+        `a 1 000-event bundle should be far under 2 MB, got ${built.json.bytes}`,
+      )
+      const text = await readFile(String(built.json.file), 'utf8')
+      const verified = verifyAuditBundle(text)
+      assert.equal(verified.valid, true, verified.reason)
+      assert.equal(verified.events, built.json.counts.events)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 73e. Live: one console on its own port and home builds a bundle, a restart
+  // keeps it verifiable, and a torn ledger line does not hide the history.
+  {
+    const home = join(tempRoot, 'd5-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const first = await start()
+    let relativeFile = ''
+    let firstBundleId = ''
+    try {
+      const claim = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'audit-bundle-pass-1' }),
+      })
+      assert.equal(claim.status, 201)
+      const { sessionToken } = (await claim.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+      const invoke = async (tool: string, args: Record<string, unknown>): Promise<{ isError: boolean; json: Record<string, any> }> => {
+        const res = await fetch(`${first.base}/api/tools/invoke`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ tool, args }),
+        })
+        assert.equal(res.status, 200)
+        const body = (await res.json()) as { isError: boolean; output: string }
+        return { isError: body.isError, json: JSON.parse(body.output) as Record<string, any> }
+      }
+
+      for (let i = 0; i < 5; i += 1) {
+        const recorded = await invoke('trace_record', { tool: 'd5_live', args: `live-${i}`, status: 'ok' })
+        assert.equal(recorded.isError, false)
+      }
+      const built = await invoke('audit_bundle', { limit: 500 })
+      assert.equal(built.isError, false, JSON.stringify(built.json))
+      assert.equal(built.json.verification.valid, true)
+      relativeFile = String(built.json.relativeFile)
+      firstBundleId = String(built.json.bundleId)
+      assert.match(relativeFile, /^audit\/bundles\/aud_.+\.json$/)
+      const verified = await invoke('audit_verify', { file: relativeFile })
+      assert.equal(verified.isError, false, JSON.stringify(verified.json))
+      assert.equal(verified.json.valid, true)
+    } finally {
+      await first.close()
+    }
+
+    // A torn line in each journal, then a restart on the same home.
+    await appendFile(join(home, 'outcomes', 'outcomes.jsonl'), '{"version":1,"id":"out_torn\n', 'utf8')
+    await appendFile(join(home, 'traces', 'events.jsonl'), '{"id":"trc_torn","ts"\n', 'utf8')
+
+    const second = await start()
+    try {
+      // The operator was claimed before the restart, so this instance logs in.
+      const claim = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'audit-bundle-pass-1' }),
+      })
+      assert.equal(claim.status, 200)
+      const { sessionToken } = (await claim.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+      const invoke = async (tool: string, args: Record<string, unknown>): Promise<{ isError: boolean; json: Record<string, any> }> => {
+        const res = await fetch(`${second.base}/api/tools/invoke`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ tool, args }),
+        })
+        assert.equal(res.status, 200)
+        const body = (await res.json()) as { isError: boolean; output: string }
+        return { isError: body.isError, json: JSON.parse(body.output) as Record<string, any> }
+      }
+
+      // The bundle written before the restart still verifies, byte for byte.
+      const afterRestart = await invoke('audit_verify', { file: relativeFile })
+      assert.equal(afterRestart.isError, false, JSON.stringify(afterRestart.json))
+      assert.equal(afterRestart.json.valid, true)
+      assert.equal(afterRestart.json.bundleId, firstBundleId)
+
+      // The torn lines are counted, not fatal, and a new bundle still verifies.
+      const ledger = await invoke('outcome_query', { source: 'audit', limit: 50 })
+      assert.equal(ledger.isError, false)
+      assert.ok(Number(ledger.json.skippedLines) >= 1, `skippedLines=${String(ledger.json.skippedLines)}`)
+      const rebuilt = await invoke('audit_bundle', { limit: 500, label: 'after restart' })
+      assert.equal(rebuilt.isError, false, JSON.stringify(rebuilt.json))
+      assert.equal(rebuilt.json.verification.valid, true)
+      assert.ok(Number(rebuilt.json.counts.traces) >= 5)
+
+      const onDisk = await walk(join(home, 'audit', 'bundles'))
+      assert.equal(onDisk.filter((entry) => entry.type === 'file').length, 2, 'both bundles survive the restart')
+    } finally {
+      await second.close()
     }
   }
 }
