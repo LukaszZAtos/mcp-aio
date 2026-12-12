@@ -3,6 +3,43 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.17 - 2026-12-12
+
+### Metryki produktu z jednym źródłem (plan D6)
+
+- **Jeden moduł, dwa wejścia.** `agent-env-mcp-server/src/product/metrics.ts`
+  liczy pięć metryk z plików, które już są: śladu, ledgera C1, paragonów C6,
+  Bramki Zgód i store'ów uczenia (C2, C3). Wołają go narzędzie `product_metrics`
+  (grupa `product`, w `ops` i `full`) i trasa `GET /api/product/metrics`, więc
+  widok i narzędzie nie mogą pokazać różnych liczb. Każde okno liczy się z tych
+  samych rekordów, a ucięte wiersze są liczone, nie ukrywane.
+- **Metryki.** `ttfs` (pierwszy zapis w home → pierwszy `outcome: success`,
+  niezależny od okna), `autonomy` (sukcesy bez żądania zgody w sesji;
+  `unlinked` bez `sessionId` osobno), `costPerTask` (mediana kosztu zadania
+  z sukcesem, oszczędność wobec ceny bazowej paragonu), `approvalTime` (mediana
+  od żądania do decyzji), `learningQuality` (promocje z dowodem; odsetek
+  odrzuconych refleksji w `sources`). Stan `no_data` i `no_slo` znaczą „brak
+  danych” i „pomiar bez progu”, nigdy sukces.
+- **SLO i alerty.** Progi w `PRODUCT_SLO` (15/5 min dla TTFS, 0,5/0,8
+  autonomii, 5 min zatwierdzenia, 100% promocji z dowodem; koszt bez progu).
+  `warning` przy przekroczeniu celu, `critical` przy przekroczeniu o połowę
+  odległości; kody `SLO_<METRYKA>_<WARNING|CRITICAL>`.
+- **Widok.** `ProductMetricsView` w konsoli w motywie fosforowym: przełącznik
+  7/30 dni, lista alertów, pięć kart z celem, próbami i źródłami oraz tabela
+  „Skąd liczby pochodzą” z uciętymi wierszami. Od jednej do trzech kolumn, tabele
+  przewijane w poziomie.
+- **Odmowa.** Nieudany odczyt to `PRODUCT_METRICS_UNAVAILABLE` z wpisem
+  `source: "product"`, `kind: "product_metrics_refused"`, `workPerformed: false`.
+- **Dokumentacja pod kontrolą.** Tabela progów w runbooku (sekcja 19) jest
+  porównywana przez `verify:docs` z `PRODUCT_SLO`, więc próg nie rozjedzie się
+  z dokumentem. Metryki bez danych (`escapeRate`, `retention`, `rollbackRate`)
+  są wymienione w `deferred`, nie zastąpione liczbą.
+- **Suita 74.** Pusty home → `no_data` bez alertów; prawdziwe rekordy zmieniają
+  wszystkie metryki i podnoszą `SLO_TTFS_CRITICAL` i `SLO_AUTONOMY_CRITICAL`;
+  okno 7 vs 30 dni odpowiada inaczej; moduł i narzędzie zwracają te same liczby;
+  żywa konsola po restarcie z uciętymi wierszami dzienników pokazuje te same
+  wartości i liczy `skippedLines`.
+
 ## 0.1.16 - 2026-12-12
 
 ### Podpisany pakiet audytu (plan D5)

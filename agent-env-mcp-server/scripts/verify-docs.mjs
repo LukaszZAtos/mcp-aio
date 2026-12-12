@@ -432,6 +432,42 @@ function consoleRegistry() {
   return { groups: entries.map((entry) => entry.group), tools: entries.flatMap((entry) => entry.tools), entries }
 }
 
+/**
+ * The product metrics quote thresholds that live in code. The runbook repeats
+ * them in one table row per metric and this check compares the two, so a target
+ * that moves in `PRODUCT_SLO` without the page (or the other way round) fails.
+ */
+function productSlo() {
+  const where = 'console/agent-env-mcp-server/src/product/metrics.ts'
+  const path = resolve(repoRoot, where)
+  if (!exists(path)) {
+    fail(where, 'the product metrics module is missing, so its thresholds cannot be checked')
+    return null
+  }
+  const source = readFileSync(path, 'utf8')
+  const start = source.indexOf('export const PRODUCT_SLO = {')
+  const end = start === -1 ? -1 : source.indexOf('\n}', start)
+  if (start === -1 || end === -1) {
+    fail(where, 'no PRODUCT_SLO table, so the documented thresholds cannot be checked')
+    return null
+  }
+  const block = source.slice(start, end)
+  const entries = [...block.matchAll(
+    /(\w+):\s*\{\s*target:\s*(null|-?[\d.]+),\s*stretch:\s*(null|-?[\d.]+),\s*direction:\s*'([a-z_]+)',[^}]*scope:\s*'([\d.]+|none)'/g,
+  )].map((match) => ({
+    id: match[1],
+    target: match[2],
+    stretch: match[3],
+    direction: match[4],
+    scope: match[5],
+  }))
+  if (entries.length < 5) {
+    fail(where, `only ${entries.length} metrics parsed from PRODUCT_SLO; the parser is out of date`)
+    return null
+  }
+  return { entries, where }
+}
+
 /** The suite prints its own name; every file that quotes a count has to match it. */
 function consoleSuiteCount() {
   const where = 'console/tests/self-improvement.test.ts'
@@ -516,6 +552,19 @@ function checkConsoleDocs(registry, suiteTotal) {
     const reflections = registry.entries.find((entry) => entry.group === 'reflections')?.tools ?? []
     for (const tool of reflections) {
       if (!runbook.includes(`\`${tool}\``)) fail(runbookWhere, `does not document \`${tool}\``)
+    }
+  }
+
+  const slo = productSlo()
+  if (slo) {
+    const runbook = exists(runbookPath) ? readFileSync(runbookPath, 'utf8') : ''
+    for (const entry of slo.entries) {
+      counts.claims += 1
+      const cell = (value) => (value === 'null' ? '-' : value)
+      const row = `| \`${entry.id}\` | \`${entry.direction}\` | \`${cell(entry.target)}\` | \`${cell(entry.stretch)}\` | \`${entry.scope}\` |`
+      if (!runbook.includes(row)) {
+        fail(runbookWhere, `no SLO row for ${entry.id}; the code says ${row}`)
+      }
     }
   }
 

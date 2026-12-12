@@ -1025,3 +1025,90 @@ wersja formatu i plik nie-JSON mają swoje kody, ledger rozdziela odmowę od
 nieudanej weryfikacji, 1 000 zdarzeń mieści się w limicie, a żywa konsola na
 własnym porcie i własnym home po restarcie nadal weryfikuje pakiet sprzed
 restartu i liczy ucięte wiersze dzienników.
+
+## 19. Metryki produktu z jednym źródłem
+
+Pięć metryk z tabeli 3.8 planu, liczonych z plików, które już są: śladu,
+ledgera C1, paragonów C6, Bramki Zgód i store'ów uczenia (C2, C3). Konsola i
+narzędzie `product_metrics` wołają ten sam moduł
+(`agent-env-mcp-server/src/product/metrics.ts`), więc widok nie może pokazać
+liczby, której nie ma w plikach. Nie ma drugiego licznika i nie ma nowego pliku
+stanu, więc nie ma czego migrować w D2.
+
+### Co liczy każda metryka
+
+| ID | Definicja | Źródło |
+| --- | --- | --- |
+| `ttfs` | Minuty od pierwszego zapisu w home do pierwszego zadania z `outcome: success`. Nie zależy od okna. | ślad + ledger C1 |
+| `autonomy` | Odsetek sukcesów w oknie, których sesja nie ma żadnego żądania zgody. Sukces bez `sessionId` jest liczony osobno jako `unlinked` i nie wchodzi do mianownika. | ledger C1 + zgody |
+| `costPerTask` | Mediana sumy kosztów paragonów zadania z `outcome: success` (klucz `taskId`). Paragony bez zadania są policzone w `unlinkedReceipts`. Oszczędność liczona wobec ceny bazowej z paragonu. | paragony C6 |
+| `approvalTime` | Mediana minut od żądania zgody do decyzji. Prośby bez decyzji nie wchodzą do mediany. | Bramka Zgód |
+| `learningQuality` | Odsetek przyjętych promocji, które podają dowód (`evidence.runIds`). Odsetek odrzuconych refleksji jest w `sources.rejectedShare`, bez progu. | refleksje C2 + promocje C3 |
+
+Każda karta w widoku pokazuje `value`, `state`, `target`, `stretch`,
+`samples` i `sources`, a tabela „Skąd liczby pochodzą” pokazuje liczbę rekordów
+i uciętych wierszy każdego pliku. Stan `no_data` znaczy „nie ma z czego
+policzyć”, a `no_slo` — „pomiar bez progu”. Żaden z nich nie jest sukcesem.
+
+### SLO i progi alertów
+
+Tabela progów jest w kodzie (`PRODUCT_SLO`) i tylko tam. Ten wiersz powtarza ją
+w formie, którą `verify:docs` porównuje z kodem, więc zmiana progu bez zmiany
+tej tabeli (albo odwrotnie) czerwieni CI.
+
+| Metryka | Kierunek | Cel | Cel 1.0 | Zakres |
+| --- | --- | --- | --- | --- |
+| `ttfs` | `lower_is_better` | `15` | `5` | `0.7` |
+| `autonomy` | `higher_is_better` | `0.5` | `0.8` | `0.7` |
+| `costPerTask` | `measure` | `-` | `-` | `none` |
+| `approvalTime` | `lower_is_better` | `5` | `5` | `1.0` |
+| `learningQuality` | `higher_is_better` | `1` | `1` | `1.0` |
+
+Progi pochodzą z tabeli 3.8: `15` i `5` minut dla TTFS, `50%` i `80%` dla
+autonomii, `5` minut dla czasu zatwierdzenia, `100%` promocji z dowodem.
+`costPerTask` nie ma progu, bo plan podaje „−20% vs 0.6”, a to wymaga linii
+bazowej benchmarku 0.6; widok pokazuje zmierzoną oszczędność wobec ceny
+bazowej paragonu i mówi wprost, że progu nie ma.
+
+Reguła alertu jest jedna: przekroczenie celu to `warning`, a przekroczenie o
+połowę odległości to `critical` — dla `lower_is_better` powyżej `1,5 × cel`,
+dla `higher_is_better` poniżej `0,5 × cel`. Kod alertu jest stabilny:
+`SLO_<METRYKA>_<WARNING|CRITICAL>`, np. `SLO_TTFS_CRITICAL`,
+`SLO_AUTONOMY_WARNING`, `SLO_APPROVAL_TIME_CRITICAL`,
+`SLO_LEARNING_QUALITY_CRITICAL`. Alert nie zmienia żadnego pliku — to odczyt.
+
+### Okna 7 i 30 dni
+
+Jedno wywołanie liczy oba okna. `ttfs` jest jedyną metryką niezależną od okna
+(liczy się od instalacji, nie od okresu) i odpowiedź mówi to w
+`windowIndependent`. Reszta filtruje rekordy po własnym znaczniku czasu, więc
+ten sam home odpowiada inaczej dla 7 i 30 dni.
+
+### Widok i API
+
+- Widok `Metryki produktu` w konsoli (`ProductMetricsView`) ma przełącznik
+  `7 dni` / `30 dni`, listę alertów, pięć kart metryk i tabelę źródeł. Działa
+  na wszystkich szerokościach: karty idą od jednej kolumny do trzech, a tabele
+  przewijają się w poziomie.
+- `GET /api/product/metrics` (zakres `traces:read`) zwraca ten sam raport.
+- Narzędzie `product_metrics` (grupa `product`, w profilu `ops` i `full`) ma
+  parametr `window: 7 | 30 | "both"`.
+
+Jeśli store'u nie da się przeczytać, narzędzie odmawia kodem
+`PRODUCT_METRICS_UNAVAILABLE`, a ledger dostaje wpis `source: "product"`,
+`kind: "product_metrics_refused"`, `workPerformed: false`. Nieudany odczyt nie
+wygląda jak zmierzona liczba.
+
+### Czego ten moduł nie liczy
+
+Trzy metryki z tabeli 3.8 potrzebują danych, których to środowisko nie ma, i
+odpowiedź wymienia je w `deferred`: `escapeRate` (benchmark 3.9),
+`retention` (`home_id` w śladach) i `rollbackRate` (historia deployów A6).
+Żadna z nich nie jest zastąpiona liczbą zastępczą.
+
+Suita 74 pokrywa całość: pusty home daje `no_data` bez alertów, prawdziwe
+rekordy zmieniają wszystkie metryki i podnoszą `SLO_TTFS_CRITICAL` oraz
+`SLO_AUTONOMY_CRITICAL`, okno 7 i 30 dni odpowiada inaczej (0 vs 0,3333
+autonomii), narzędzie i moduł zwracają te same liczby, a żywa konsola po
+restarcie z uciętymi wierszami dzienników pokazuje te same wartości i liczy
+`skippedLines`.

@@ -210,6 +210,11 @@ export class PromotionStore {
     return { decisions, skippedLines }
   }
 
+  /** Every decision in file order, with the unreadable lines counted. */
+  async all(): Promise<{ decisions: PromotionDecision[]; skippedLines: number }> {
+    return this.parseAll()
+  }
+
   async get(id: string): Promise<PromotionDecision | null> {
     const { decisions } = await this.parseAll()
     return decisions.find((decision) => decision.id === id) ?? null

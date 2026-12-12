@@ -98,6 +98,7 @@ import { registerHttpTools } from './tools/http.js'
 import { registerInferenceTools } from './tools/inference.js'
 import { registerMemoryTools } from './tools/memory.js'
 import { registerOrchestratorTools } from './tools/orchestrator.js'
+import { registerProductTools } from './tools/product.js'
 import { registerProcessTools } from './tools/processes.js'
 import { registerPromptTools } from './tools/prompts.js'
 import { registerRagTools } from './tools/rag.js'
@@ -857,6 +858,19 @@ export function buildMcpServerInstance(
     outcomes: outcomeStore,
     promotions: promotionStore,
     goldenRuns,
+  })
+  // D6: the five product metrics read the stores above; nothing counts them twice.
+  registerProductTools(server, {
+    config: stores.config,
+    context,
+    outcomes: outcomeStore,
+    sources: {
+      traces: stores.traces,
+      outcomes: outcomeStore,
+      policies: stores.policies,
+      reflections: groundedReflections,
+      promotions: promotionStore,
+    },
   })
   const candidateStore = new CandidateStore(stores.config.candidatesFile)
   registerTrajectoryTools(server, {

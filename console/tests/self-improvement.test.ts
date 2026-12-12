@@ -11568,8 +11568,9 @@ async function runTests(): Promise<void> {
     await runIrreversibleRegistrySuite(tempRoot)
     await runHardenedSandboxSuite(tempRoot)
     await runAuditBundleSuite(tempRoot)
+    await runProductMetricsSuite(tempRoot)
 
-    process.stdout.write('ALL 73 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 74 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -17775,6 +17776,405 @@ async function runAuditBundleSuite(tempRoot: string): Promise<void> {
 
       const onDisk = await walk(join(home, 'audit', 'bundles'))
       assert.equal(onDisk.filter((entry) => entry.type === 'file').length, 2, 'both bundles survive the restart')
+    } finally {
+      await second.close()
+    }
+  }
+}
+
+async function runProductMetricsSuite(tempRoot: string): Promise<void> {
+  // 74. Product metrics with one source: the five numbers come from the trace,
+  // the outcome ledger, the C6 receipts, the approval gate and the learning
+  // stores, and the window, the SLO and the alerts are computed, not typed.
+  const { buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const { collectProductReport, PRODUCT_SLO } = await import('../agent-env-mcp-server/src/product/metrics.js')
+  const { GroundedReflectionStore } = await import('../agent-env-mcp-server/src/store/grounded-reflections.js')
+  const { PromotionStore } = await import('../agent-env-mcp-server/src/store/promotions.js')
+
+  interface ProductServer {
+    call: (tool: string, args: Record<string, unknown>) => Promise<{ isError: boolean; text: string; json: Record<string, any> }>
+    close: () => Promise<void>
+  }
+
+  const open = async (home: string): Promise<ProductServer> => {
+    const cfg = { ...testConfig(home) }
+    const stores = await createUnifiedStores(cfg)
+    const { server } = buildMcpServerInstance(stores, {
+      sessionId: 'd6-suite',
+      agent: 'd6-tester',
+      enforcePolicyGates: false,
+      irreversibleGuard: false,
+    })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'd6-suite-client', version: '0.1.17' })
+    await client.connect(clientTransport)
+    return {
+      call: async (tool, args) => {
+        const result = await client.callTool({ name: tool, arguments: args })
+        const text = Array.isArray(result.content)
+          ? result.content.map((item) => (typeof item === 'object' && item && 'text' in item ? String(item.text) : '')).join('\n')
+          : ''
+        let json: Record<string, any> = {}
+        try {
+          json = JSON.parse(text) as Record<string, any>
+        } catch {
+          json = {}
+        }
+        return { isError: Boolean(result.isError), text, json }
+      },
+      close: async () => {
+        await client.close().catch(() => undefined)
+        await server.close().catch(() => undefined)
+      },
+    }
+  }
+
+  const minutesAgo = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
+  const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString()
+
+  const metricOf = (window: Record<string, any>, id: string): Record<string, any> =>
+    (window.metrics as Array<Record<string, any>>).find((metric) => metric.id === id)!
+
+  const price = { inputPerMTok: 3, outputPerMTok: 15 }
+  const expensive = { inputPerMTok: 6, outputPerMTok: 30 }
+
+  // 74a. An empty home answers with no_data and no alert: nothing is reported
+  // as a success, and both windows exist.
+  {
+    const home = join(tempRoot, 'd6-empty')
+    const srv = await open(home)
+    try {
+      const result = await srv.call('product_metrics', {})
+      assert.equal(result.isError, false, result.text)
+      assert.equal(result.json.ok, true)
+      assert.equal(result.json.windows.length, 2)
+      assert.deepEqual(result.json.windows.map((window: Record<string, any>) => window.days), [7, 30])
+      for (const window of result.json.windows as Array<Record<string, any>>) {
+        assert.equal(window.metrics.length, 5)
+        for (const metric of window.metrics as Array<Record<string, any>>) {
+          assert.equal(metric.value, null, metric.id)
+          assert.equal(metric.state, 'no_data', metric.id)
+        }
+        assert.deepEqual(window.alerts, [])
+      }
+      assert.equal(result.json.slo.ttfs.target, 15)
+      assert.equal(result.json.slo.ttfs.stretch, 5)
+      assert.equal(result.json.slo.autonomy.target, 0.5)
+      assert.equal(result.json.slo.approvalTime.target, 5)
+      assert.equal(result.json.slo.learningQuality.target, 1)
+      assert.equal(result.json.slo.costPerTask.target, null)
+      assert.equal(result.json.windowIndependent.includes('ttfs'), true)
+      assert.equal(result.json.deferred.length, 3)
+
+      const only7 = await srv.call('product_metrics', { window: 7 })
+      assert.equal(only7.json.windows.length, 1)
+      assert.equal(only7.json.windows[0].days, 7)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 74b. Real records move every metric, and a breached target becomes an alert
+  // with a stable code.
+  {
+    const home = join(tempRoot, 'd6-seeded')
+    const srv = await open(home)
+    try {
+      const cfg = { ...testConfig(home) }
+      const stores = await createUnifiedStores(cfg)
+
+      stores.traces.record({ ts: minutesAgo(180), sessionId: 'ses-a', agent: 'a', kind: 'session-start', status: 'ok' })
+      await stores.traces.waitForPending()
+
+      const outcomes = new OutcomeStore(cfg.outcomesFile)
+      await outcomes.record({ source: 'test', kind: 'test_run', outcome: 'success', sessionId: 'ses-a', at: minutesAgo(60), evidence: { project: 'p' } })
+      await outcomes.record({ source: 'test', kind: 'test_run', outcome: 'success', sessionId: 'ses-b', at: minutesAgo(50), evidence: { project: 'p' } })
+      await outcomes.record({ source: 'test', kind: 'test_run', outcome: 'success', at: minutesAgo(40), evidence: { project: 'p' } })
+      await outcomes.record({ source: 'test', kind: 'test_run', outcome: 'failed', sessionId: 'ses-c', at: minutesAgo(30), evidence: { project: 'p' } })
+
+      const policies = new PolicyStore(cfg.policiesFile, cfg.approvalsFile)
+      await policies.init()
+      for (const sessionId of ['ses-a', 'ses-b']) {
+        const request = await policies.createApprovalRequest({
+          runId: null,
+          sessionId,
+          agent: 'a',
+          tool: 'git_push',
+          args: { branch: 'main' },
+          riskLevel: 'high',
+          reason: 'test seed',
+        })
+        await policies.decideApproval(request.id, 'approved', 'operator')
+      }
+
+      const receipts = new ReceiptStore(cfg.receiptsFile)
+      for (const taskId of ['task-a', 'task-a', 'task-b']) {
+        await receipts.append({
+          routeId: null,
+          taskClass: 'coding',
+          model: 'cheap',
+          taskId,
+          agent: 'a',
+          tokensIn: 1_000,
+          tokensOut: 500,
+          price,
+          baselineModel: 'expensive',
+          baselinePrice: expensive,
+          durationMs: 10,
+          outcome: 'success',
+          regression: null,
+          ledgerId: null,
+        })
+      }
+
+      const promotions = new PromotionStore(cfg.promotionsFile)
+      await promotions.append({
+        action: 'promote',
+        status: 'accepted',
+        skill: 'Deploy',
+        slug: 'deploy',
+        fromVersionId: 'v1',
+        toVersionId: 'v2',
+        candidate: { runs: 5, wins: 5, losses: 0, unknown: 0, lowerBound: 0.566 },
+        baseline: { runs: 5, wins: 3, losses: 2, unknown: 0, lowerBound: 0.231 },
+        minRuns: 5,
+        checks: [],
+        reasons: [],
+        evidence: {
+          runIds: ['out_seed'],
+          baselineRunIds: [],
+          missingRunIds: [],
+          unknownRunIds: [],
+          evalRunId: null,
+          evalSuiteId: null,
+          evalSource: null,
+        },
+      })
+      const reflections = new GroundedReflectionStore(cfg.groundedReflectionsFile, outcomes, stores.traces)
+      await reflections.save({
+        kind: 'lesson',
+        claim: 'Zawsze uruchamiaj testy przed commitem',
+        rationale: 'Bez tego main się psuje i cały zespół traci czas na cudzy błąd',
+        evidence: [{ kind: 'outcome', id: 'out_missing_0000' }],
+      })
+
+      const result = await srv.call('product_metrics', {})
+      assert.equal(result.isError, false, result.text)
+      const week = (result.json.windows as Array<Record<string, any>>).find((window) => window.days === 7)!
+
+      const ttfs = metricOf(week, 'ttfs')
+      assert.ok(ttfs.value > 100 && ttfs.value < 140, `ttfs=${ttfs.value}`)
+      assert.equal(ttfs.state, 'critical')
+      assert.ok(week.alerts.some((alert: Record<string, any>) => alert.code === 'SLO_TTFS_CRITICAL'))
+
+      const autonomy = metricOf(week, 'autonomy')
+      assert.equal(autonomy.value, 0)
+      assert.equal(autonomy.state, 'critical')
+      assert.equal(autonomy.sources.unlinked, 1)
+      assert.equal(autonomy.samples, 2)
+      assert.ok(week.alerts.some((alert: Record<string, any>) => alert.code === 'SLO_AUTONOMY_CRITICAL'))
+
+      const cost = metricOf(week, 'costPerTask')
+      assert.ok(cost.value !== null && cost.value > 0)
+      assert.equal(cost.state, 'no_slo')
+      assert.equal(cost.sources.tasks, 2)
+      assert.equal(cost.sources.medianBaselineUsd > cost.value, true)
+
+      const approvalTime = metricOf(week, 'approvalTime')
+      assert.equal(approvalTime.samples, 2)
+      assert.equal(approvalTime.state, 'ok')
+
+      const learning = metricOf(week, 'learningQuality')
+      assert.equal(learning.value, 1)
+      assert.equal(learning.state, 'ok')
+      assert.equal(learning.sources.withEvidence, 1)
+      assert.equal(learning.sources.rejectedShare, 1)
+
+      // One source: the module and the tool agree on the same numbers.
+      const direct = await collectProductReport({
+        traces: stores.traces,
+        outcomes,
+        receipts: new ReceiptStore(cfg.receiptsFile),
+        policies,
+        reflections,
+        promotions,
+      })
+      const directWeek = direct.windows.find((window) => window.days === 7)!
+      assert.deepEqual(
+        directWeek.metrics.map((metric) => ({ id: metric.id, value: metric.value, state: metric.state })),
+        (week.metrics as Array<Record<string, any>>).map((metric) => ({ id: metric.id, value: metric.value, state: metric.state })),
+      )
+      assert.equal(direct.slo.ttfs.target, PRODUCT_SLO.ttfs.target)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 74c. The window is real: the same home answers differently for 7 and 30
+  // days, because the older success has no approval behind it.
+  {
+    const home = join(tempRoot, 'd6-windows')
+    const srv = await open(home)
+    try {
+      const cfg = { ...testConfig(home) }
+      const stores = await createUnifiedStores(cfg)
+      stores.traces.record({ ts: daysAgo(21), sessionId: 'old', agent: 'a', kind: 'session-start', status: 'ok' })
+      await stores.traces.waitForPending()
+
+      const outcomes = new OutcomeStore(cfg.outcomesFile)
+      await outcomes.record({ source: 'test', kind: 'test_run', outcome: 'success', sessionId: 'ses-old', at: daysAgo(20), evidence: {} })
+      await outcomes.record({ source: 'test', kind: 'test_run', outcome: 'success', sessionId: 'ses-new-1', at: minutesAgo(90), evidence: {} })
+      await outcomes.record({ source: 'test', kind: 'test_run', outcome: 'success', sessionId: 'ses-new-2', at: minutesAgo(80), evidence: {} })
+
+      const policies = new PolicyStore(cfg.policiesFile, cfg.approvalsFile)
+      await policies.init()
+      for (const sessionId of ['ses-new-1', 'ses-new-2']) {
+        const request = await policies.createApprovalRequest({
+          runId: null,
+          sessionId,
+          agent: 'a',
+          tool: 'git_push',
+          args: { branch: 'main' },
+          riskLevel: 'high',
+          reason: 'window test',
+        })
+        await policies.decideApproval(request.id, 'approved', 'operator')
+      }
+
+      const result = await srv.call('product_metrics', {})
+      assert.equal(result.isError, false, result.text)
+      const seven = (result.json.windows as Array<Record<string, any>>).find((window) => window.days === 7)!
+      const thirty = (result.json.windows as Array<Record<string, any>>).find((window) => window.days === 30)!
+
+      assert.equal(metricOf(seven, 'autonomy').value, 0)
+      assert.equal(metricOf(seven, 'autonomy').state, 'critical')
+      assert.equal(metricOf(thirty, 'autonomy').samples, 3)
+      assert.equal(Number(metricOf(thirty, 'autonomy').value.toFixed(4)), 0.3333)
+      assert.equal(metricOf(thirty, 'autonomy').state, 'warning')
+      assert.ok(thirty.alerts.some((alert: Record<string, any>) => alert.code === 'SLO_AUTONOMY_WARNING'))
+      assert.equal(seven.alerts.some((alert: Record<string, any>) => alert.code === 'SLO_AUTONOMY_WARNING'), false)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 74d. Live: the console route and the MCP tool answer with the same numbers,
+  // and a restart with torn journal lines changes neither the numbers nor the
+  // count of what could not be read.
+  {
+    const home = join(tempRoot, 'd6-live')
+    const { createMcpAioApp } = await import('../server.js')
+
+    const cfg = { ...testConfig(home) }
+    const stores = await createUnifiedStores(cfg)
+    stores.traces.record({ ts: minutesAgo(120), sessionId: 'ses-live', agent: 'a', kind: 'session-start', status: 'ok' })
+    await stores.traces.waitForPending()
+    const seeded = new OutcomeStore(cfg.outcomesFile)
+    await seeded.record({ source: 'test', kind: 'test_run', outcome: 'success', sessionId: 'ses-live', at: minutesAgo(30), evidence: { project: 'live' } })
+    const receipts = new ReceiptStore(cfg.receiptsFile)
+    await receipts.append({
+      routeId: null,
+      taskClass: 'coding',
+      model: 'cheap',
+      taskId: 'live-task',
+      agent: 'a',
+      tokensIn: 500,
+      tokensOut: 100,
+      price,
+      baselineModel: 'expensive',
+      baselinePrice: expensive,
+      durationMs: 5,
+      outcome: 'success',
+      regression: null,
+      ledgerId: null,
+    })
+
+    const start = async (): Promise<{ base: string; close: () => Promise<void> }> => {
+      const { app, stopBackground } = await createMcpAioApp(testConfig(home), { disableScheduler: true })
+      const srv = app.listen(0, '127.0.0.1')
+      await new Promise<void>((resolveListening, rejectListening) => {
+        srv.once('listening', resolveListening)
+        srv.once('error', rejectListening)
+      })
+      const addr = srv.address()
+      assert.ok(addr && typeof addr === 'object')
+      return {
+        base: `http://127.0.0.1:${addr.port}`,
+        close: async () => {
+          await stopBackground()
+          srv.closeAllConnections?.()
+          await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+        },
+      }
+    }
+
+    const shape = (report: Record<string, any>): Array<Record<string, any>> =>
+      (report.windows as Array<Record<string, any>>).flatMap((window) =>
+        (window.metrics as Array<Record<string, any>>).map((metric) => ({
+          days: window.days,
+          id: metric.id,
+          value: metric.value,
+          state: metric.state,
+          samples: metric.samples,
+        })),
+      )
+
+    const first = await start()
+    let before: Array<Record<string, any>> = []
+    try {
+      const claim = await fetch(`${first.base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'product-metrics-pass-1' }),
+      })
+      assert.equal(claim.status, 201)
+      const { sessionToken } = (await claim.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const route = await fetch(`${first.base}/api/product/metrics`, { headers })
+      assert.equal(route.status, 200)
+      const report = (await route.json()) as Record<string, any>
+      before = shape(report)
+      assert.equal(before.length, 10)
+      assert.equal(before.find((metric) => metric.id === 'ttfs')!.value !== null, true)
+
+      const invoked = await fetch(`${first.base}/api/tools/invoke`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tool: 'product_metrics', args: { window: 'both' } }),
+      })
+      assert.equal(invoked.status, 200)
+      const body = (await invoked.json()) as { isError: boolean; output: string }
+      assert.equal(body.isError, false, body.output)
+      assert.deepEqual(shape(JSON.parse(body.output) as Record<string, any>), before)
+    } finally {
+      await first.close()
+    }
+
+    await appendFile(join(home, 'outcomes', 'outcomes.jsonl'), '{"version":1,"id":"out_torn\n', 'utf8')
+    await appendFile(join(home, 'routing', 'receipts.jsonl'), '{"id":"rcp_torn\n', 'utf8')
+
+    const second = await start()
+    try {
+      const claim = await fetch(`${second.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: 'product-metrics-pass-1' }),
+      })
+      assert.equal(claim.status, 200)
+      const { sessionToken } = (await claim.json()) as { sessionToken: string }
+      const headers = { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' }
+
+      const route = await fetch(`${second.base}/api/product/metrics`, { headers })
+      assert.equal(route.status, 200)
+      const report = (await route.json()) as Record<string, any>
+      assert.deepEqual(shape(report), before, 'a restart must not move a number')
+      assert.equal(report.sources.outcomes.skipped, 1)
+      assert.equal(report.sources.receipts.skipped, 1)
+      assert.equal(report.sources.outcomes.records, 1)
     } finally {
       await second.close()
     }

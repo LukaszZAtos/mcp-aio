@@ -12,6 +12,7 @@ import {
   Flame,
   FolderGit2,
   FolderLock,
+  Gauge,
   GitBranch,
   GitMerge,
   Globe,
@@ -64,6 +65,7 @@ import { McpCatalogBridgeView } from './views/McpCatalogBridgeView'
 import { MemoryFusionView } from './views/MemoryFusionView'
 import { OverviewView } from './views/OverviewView'
 import { PerformanceHeatmapView } from './views/PerformanceHeatmapView'
+import { ProductMetricsView } from './views/ProductMetricsView'
 import { ProjectOrchestratorView } from './views/ProjectOrchestratorView'
 import { PromptsProcessesView } from './views/PromptsProcessesView'
 import { ReflectionsTracesView } from './views/ReflectionsTracesView'
@@ -94,6 +96,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'overview', label: 'Przegląd', icon: LayoutDashboard, primaryActionLabel: 'Audyt 10 Filarów Efektywności', primaryActionTarget: 'agent-efficiency' },
+  { id: 'product', label: 'Metryki produktu', icon: Gauge, primaryActionLabel: 'Audyt 10 Filarów Efektywności', primaryActionTarget: 'agent-efficiency' },
   { id: 'agent-efficiency', label: 'Audyt i 10 Filarów Efektywności AI', icon: Sparkles, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'agent-setup', label: 'Asystent Konfiguracji Agenta', icon: Wrench, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'inference', label: 'Dostawcy AI', icon: Cpu, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
@@ -518,6 +521,7 @@ export default function App() {
               onNavigate={handleNavigate}
             />
           )}
+          {section === 'product' && <ProductMetricsView refreshSignal={refreshSignal} />}
           {section === 'inference' && (
             <InferenceProvidersView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}

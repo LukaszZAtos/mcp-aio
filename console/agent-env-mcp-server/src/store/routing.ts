@@ -369,4 +369,9 @@ export class ReceiptStore {
   async all(): Promise<Receipt[]> {
     return (await this.parseAll()).receipts
   }
+
+  /** Every receipt with the torn lines counted, which the product metrics show. */
+  async allWithSkipped(): Promise<{ receipts: Receipt[]; skippedLines: number }> {
+    return this.parseAll()
+  }
 }

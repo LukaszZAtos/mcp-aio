@@ -20,7 +20,12 @@ import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomi
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
 import { redactMessage, redactText } from './agent-env-mcp-server/src/lib/redact.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
+import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { buildMcpServerInstance, createUnifiedStores, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
+import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
+import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
+import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
+import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
 import { entryFor, importSkillEntry } from './agent-env-mcp-server/src/sources/import.js'
 import {
@@ -1649,6 +1654,25 @@ export async function createMcpAioApp(
   })
 
   // --- Optimization Journal & Agent Insight Engine ---
+  // D6: the product view and the product_metrics tool answer from the same module,
+  // so the screen cannot show a number the files do not hold.
+  app.get('/api/product/metrics', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const outcomes = new OutcomeStore(stores.config.outcomesFile)
+      const report = await collectProductReport({
+        traces: stores.traces,
+        outcomes,
+        receipts: new ReceiptStore(stores.config.receiptsFile),
+        policies: stores.policies,
+        reflections: new GroundedReflectionStore(stores.config.groundedReflectionsFile, outcomes, stores.traces),
+        promotions: new PromotionStore(stores.config.promotionsFile),
+      })
+      sendRedactedJson(res, 200, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error), code: 'PRODUCT_METRICS_UNAVAILABLE' })
+    }
+  })
+
   app.get('/api/optimization-journal', requireScope('traces:read'), async (req, res) => {
     try {
       const skillSlug = typeof req.query.skillSlug === 'string' && req.query.skillSlug.trim() ? req.query.skillSlug.trim() : undefined

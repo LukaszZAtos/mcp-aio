@@ -35,6 +35,7 @@ export type NavSection =
   | 'brainstorming'
   | 'coordination-hub'
   | 'mcp-fleet'
+  | 'product'
 
 export interface AuthStatusResponse {
   configured: boolean

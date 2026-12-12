@@ -27,6 +27,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'graph', tools: ['graph_link', 'graph_neighbors', 'knowledge_context'] },
   { group: 'governance', tools: ['policy_status', 'policy_simulate'] },
   { group: 'audit', tools: ['audit_bundle', 'audit_verify'] },
+  { group: 'product', tools: ['product_metrics'] },
   { group: 'sources', tools: ['source_list', 'source_add', 'source_remove', 'skill_browse', 'skill_import', 'skill_sync', 'tool_search'] },
   { group: 'tasks', tools: ['task_add', 'task_update', 'task_list', 'task_remove'] },
   { group: 'secrets', tools: ['secret_set', 'secret_list', 'secret_remove'] },
@@ -366,7 +367,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     name: 'Operacje, Workflow i Most MCP',
     description: 'Pipeline workflow, automatyzacje, procesy, SQLite, ślady, Bramka Zgód, artefakty, optymalizacja, AI oraz most zewnętrznych MCP.',
     recommendedFor: 'Operatorzy DevOps, monitorowanie i integracje',
-    groups: ['environment', 'memory', 'skills', 'traces', 'outcomes', 'promotion', 'trajectory', 'evaluation', 'routing', 'budget', 'optimization_advice', 'governance', 'audit', 'workflows', 'automations', 'processes', 'sqlite', 'mcp_bridge', 'inference', 'artifacts', 'optimization_journal'],
+    groups: ['environment', 'memory', 'skills', 'traces', 'outcomes', 'promotion', 'trajectory', 'evaluation', 'routing', 'budget', 'optimization_advice', 'governance', 'audit', 'product', 'workflows', 'automations', 'processes', 'sqlite', 'mcp_bridge', 'inference', 'artifacts', 'optimization_journal'],
     access: 'write',
   },
   {

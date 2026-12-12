@@ -227,6 +227,14 @@ export class OutcomeStore {
     return { records, skippedLines }
   }
 
+  /**
+   * Every record, in file order, with the lines that could not be parsed. The
+   * product metrics need the whole ledger, not a page of it.
+   */
+  async all(): Promise<{ records: OutcomeRecord[]; skippedLines: number }> {
+    return this.parseAll()
+  }
+
   /** One record by its own id, used when a reflection cites it. */
   async get(id: string): Promise<OutcomeRecord | null> {
     const { records } = await this.parseAll()
