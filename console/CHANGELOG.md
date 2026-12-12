@@ -21,7 +21,11 @@ Notable changes to the operator console in `console/`. The format follows
   montaż dla tego użytkownika), bo montaż tylko do czytania dla `nobody` nie
   pozwalał zadaniu nic zapisać. W kontenerze nie ma też `ulimit -v`: liczy
   zarezerwowany adres wirtualny, więc Node odmawiał startu mimo 512 MB cgroup;
-  pamięć ogranicza `--memory`, a `ulimit -t` i limit wyjścia zostają.
+  pamięć ogranicza `--memory`, a `ulimit -t` i limit wyjścia zostają. Trzecia:
+  katalog roboczy kontenera to teraz katalog w montażu (`/work`), a nie ścieżka
+  hosta sklejona z `/work`, więc zadanie zapisuje pliki tam, gdzie je widzi
+  operator. Proxy egressu nie przekazuje już nagłówka `Proxy-Authorization`
+  do celu.
 - **Kody wyjścia.** 0 = wszystkie kontrole przeszły, 1 = kontrola nie przeszła,
   2 = brak demona albo obrazu (nic nie uruchomiono).
 - **CI.** Krok `Sandbox container backend against the daemon` w jobie

@@ -940,4 +940,10 @@ Ten VM nie ma demona Docker, a bez zakresu `subuid`/`subgid` w `/etc/subuid`
 warstwy obrazu nie da się rozpakować (`failed to Lchown "/etc/shadow" for UID 0,
 GID 42`), więc `sandbox_exec` w trybie `container` zwraca tu
 `SANDBOX_BACKEND_UNAVAILABLE` — zgodnie z projektem, bez udawania sukcesu.
-Prawdziwy dowód izolacji pochodzi z joba CI, nie z tej maszyny.
+Prawdziwy dowód izolacji pochodzi z joba CI, nie z tej maszyny: na HEAD
+`6cf31a8` job **Real Docker** pokazał `engine - docker 29.4.2` i
+`24/24 container checks passed against a real engine`.
+
+Katalog roboczy kontenera to katalog w montażu (`/work` oraz podkatalogi), więc
+`cwd: "."` oznacza `/work`. Plik zapisany przez zadanie leży w katalogu sandboxa
+na hoście, a nie w katalogu utworzonym przez demona.
