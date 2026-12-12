@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import { ButtonLink, IconButton } from '../components/Button'
 import { Logo } from '../components/Logo'
 import { NAV, NAV_ACTIONS } from '../content'
+import type { NavItem } from '../content'
 import { cx } from '../lib/cx'
 import { Link, useLocation } from '../lib/router'
+import { WHATS_NEW_LINK } from '../whats-new'
 
-const SECTION_IDS = NAV.map((n) => n.href.split('#')[1]).filter((id): id is string => !!id)
+const NAV_ITEMS: NavItem[] = [...NAV, WHATS_NEW_LINK]
+const SECTION_IDS = NAV_ITEMS.map((n) => n.href.split('#')[1]).filter((id): id is string => !!id)
 
 /** Site header: anchors to the page sections, plus the repository and the docs. */
 export function Nav() {
@@ -66,7 +69,7 @@ export function Nav() {
       <div className="mx-auto flex h-[76px] max-w-[1440px] items-center gap-8 px-4 sm:px-6 lg:px-10">
         <Logo />
         <nav aria-label="Main" className="hidden items-center gap-5 lg:flex xl:gap-7">
-          {NAV.map((n) => {
+          {NAV_ITEMS.map((n) => {
             const on = active === n.href.split('#')[1]
             return (
               <Link key={n.href} href={n.href} className={cx(link, on && 'text-white')} aria-current={on ? 'location' : undefined}>
@@ -100,7 +103,7 @@ export function Nav() {
       {open && (
         <nav id="mobile-nav" aria-label="Sections" className="border-t border-white/7 px-4 pb-4 lg:hidden">
           <ul className="grid">
-            {NAV.map((n) => (
+            {NAV_ITEMS.map((n) => (
               <li key={n.href}>
                 <Link
                   href={n.href}

@@ -73,8 +73,8 @@ export function Hero() {
         {overview && (
           <Shot
             file={overview.file}
-            alt={overview.alt}
-            caption={`The console from the repository. ${overview.caption}`}
+            alt="The console overview screen: the session list on the left, recent traces with their status, and the efficiency audit summary."
+            caption="The console from the repository: an overview with recent traces and the efficiency audit."
             eager
             className="mt-14"
           />
