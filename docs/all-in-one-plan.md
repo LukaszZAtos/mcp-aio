@@ -327,11 +327,12 @@ Cel wersji: **koszt na zadanie −20% przy niepogorszonej jakości**; **0 niepop
 
 Cel wersji: produkt można dać agentowi, zespołowi i audytorowi.
 
-#### D1. Spisany przegląd bezpieczeństwa
+#### D1. Spisany przegląd bezpieczeństwa ✅ (0.1.11)
 
 - **Co budujemy.** Threat model po punktach wejścia: argument narzędzia, sandbox, guard komend, token dashboardu, CSP, sekret i jego klucz, containment ścieżek, importowane skille, socket Dockera, przeglądarka, `web_fetch`, **connectory i mostki**. Każdy wiersz: asset, atakujący, kontrola, ryzyko szczątkowe. Znaleziska z id, wagą, statusem i testem regresyjnym.
 - **Akceptacja.** Każde znalezisko `fixed` ma test w suite; żadne nie jest „miękkie" w prozie; strona `agent-env-mcp-server/docs/security.md` ma datę i tabelę. Zero znalezisk bez statusu.
 - **Rozmiar.** L. **Zależności.** B1, B6.
+- **Stan (0.1.11).** Zrobione: przegląd z 2026-12-12 z tabelą S1–S6 w `agent-env-mcp-server/docs/security.md` (każde znalezisko ma wagę, status i krok testu). Naprawione: **S1 (krytyczne)** — `hasScope` dawało roli `admin` wszystkie prawa, więc token z `role: "admin"` i `scopes: ["traces:read"]` uruchamiał dowolne narzędzie przez `/api/tools/invoke`; teraz pełne prawa daje tylko zakres `admin`; **S2** — limit prób logowania (`AGENT_ENV_AUTH_MAX_FAILURES`, `AGENT_ENV_AUTH_LOCK_MS`, `429` + `Retry-After`); **S3** — nagłówki bezpieczeństwa (CSP z `script-src 'self'`, `frame-ancestors 'none'`, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS za HTTPS), z bootstrapem motywu w `/theme-boot.js`; **S4** — `tokens.json` i `operator-auth.json` z trybem 0600 (`writeFileAtomic` przyjmuje tryb); **S5** — błędy handlerów wracają jako JSON (413/400/500) bez stosu i bez strony HTML; **S6** — test skanujący `console/src` na `dangerouslySetInnerHTML` i `innerHTML`. Sprawdzone bez dziury: containment ścieżek, schematy wejścia, integralność JSONL, limit ciała (413), sekrety w odpowiedziach, listy tokenów i sesji, odwołanie tokenu; `npm audit --omit=dev` = 0 w obu paczkach. Testy: suita 69 (11 kroków) na żywej instancji, z restartem i zachowanym stanem. **Otwarte:** token bez `expiresInDays` nie wygasa; token wydany przez konsolę jest redagowany (`[REDACTED:aenv_token]`), więc wydaje się go przez stdio MCP; `/mcp` ufa `X-Forwarded-Proto` przy budowie URL; limit logowania nie ufa `X-Forwarded-For`, więc za proxy działa globalnie.
 
 #### D2. Wersje store'ów i migracje
 

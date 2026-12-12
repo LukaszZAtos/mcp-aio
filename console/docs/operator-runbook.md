@@ -669,7 +669,31 @@ Uwaga: narzut routingu to udokumentowane założenie (jeden koszt na decyzję),
 a nie zmierzony rachunek dostawcy; wariancja i oszczędność liczą się z paragonów
 C6, więc bez historii decyzja brzmi `no_data`.
 
-## 13. Znane ograniczenie audytu
+## 13. Przegląd bezpieczeństwa
+
+Pełna tabela znalezisk jest w `agent-env-mcp-server/docs/security.md` (data 2026-12-12).
+Co operator ma zrobić z wynikiem:
+
+1. **Hasło operatora ma limit prób.** Po 10 nieudanych logowaniach z jednego adresu
+   `/api/auth/login` odpowiada `429` z `Retry-After` przez 5 minut
+   (`AGENT_ENV_AUTH_MAX_FAILURES`, `AGENT_ENV_AUTH_LOCK_MS`). Za proxy, gdzie
+   wszyscy klienci mają ten sam adres, podnieś limit albo zakończ logowanie na proxy.
+2. **Token z listą zakresów jest wąski.** `role: admin` z `scopes: ["traces:read"]`
+   daje tylko odczyt — nie uruchomi narzędzi (`/api/tools/invoke` → 403) ani
+   nie wejdzie na `/mcp` (403). Pełne prawa daje wyłącznie zakres `admin`.
+3. **Pliki stanu są tylko dla właściciela.** `operator-auth.json`, `tokens.json`,
+   `secrets.json` i `.secret-key` mają tryb 0600. Sprawdź: `stat -c '%a %n'
+   $AGENT_ENV_HOME/{operator-auth.json,tokens.json,secrets.json}`.
+4. **Tokenu nie da się odebrać przez konsolę.** `aenv_...` w każdej odpowiedzi
+   API jest zamieniany na `[REDACTED:aenv_token]`, więc `token_create` przez
+   `/api/tools/invoke` zwraca zredagowaną wartość. Token wydawaj przez transport
+   stdio MCP (typowa ścieżka hosta), a w konsoli tylko nim zarządzaj.
+5. **Każda odpowiedź ma nagłówki bezpieczeństwa.** Sprawdź je na `/api/health`:
+   `Content-Security-Policy` (bez `unsafe-inline` dla skryptów), `X-Frame-Options`,
+   `X-Content-Type-Options`, `Referrer-Policy`. W trybie deweloperskim Vite
+   używa własnego serwera, więc nagłówki zobaczysz na produkcyjnym buildzie.
+
+## 14. Znane ograniczenie audytu
 
 Audyt z 11 grudnia 2026 przeszedł wszystkie 36 pozycji menu i sprawdził żądania
 sieciowe, błędy konsoli i log serwera. Przyciski klikano wybiórczo: akcje

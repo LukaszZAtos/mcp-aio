@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer as createHttpServer } from 'node:http'
-import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -45,8 +46,10 @@ import { BudgetStore, statusOf } from '../agent-env-mcp-server/src/store/budgets
 import { forecastTask, guardCall } from '../agent-env-mcp-server/src/budget/guard.js'
 import { advise, variationPct } from '../agent-env-mcp-server/src/optimization/advice.js'
 import { AdviceStore } from '../agent-env-mcp-server/src/store/advice.js'
+import { TokenStore } from '../agent-env-mcp-server/src/store/tokens.js'
 import { CandidateStore } from '../agent-env-mcp-server/src/store/candidates.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
+import { walk } from '../agent-env-mcp-server/src/lib/fsx.js'
 
 function testConfig(homeDir: string): Config {
   return {
@@ -110,6 +113,8 @@ function testConfig(homeDir: string): Config {
     cloudflareAccountId: '',
     cloudflareTimeoutMs: 30_000,
     uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
   }
 }
 
@@ -11552,8 +11557,9 @@ async function runTests(): Promise<void> {
     await runRoutingSuite(tempRoot)
     await runBudgetSuite(tempRoot)
     await runOptimizationAdviceSuite(tempRoot)
+    await runSecurityReviewSuite(tempRoot)
 
-    process.stdout.write('ALL 68 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 69 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -14118,6 +14124,214 @@ async function runBudgetSuite(tempRoot: string): Promise<void> {
     } finally {
       await second.close()
     }
+  }
+}
+
+async function runSecurityReviewSuite(tempRoot: string): Promise<void> {
+  const home = join(tempRoot, 'security-live')
+  const { createMcpAioApp } = await import('../server.js')
+
+  const start = async (overrides: Partial<Config> = {}): Promise<{ base: string; close: () => Promise<void> }> => {
+    const { app, stopBackground } = await createMcpAioApp(
+      { ...testConfig(home), ...overrides },
+      { disableScheduler: true },
+    )
+    const srv = app.listen(0, '127.0.0.1')
+    await new Promise<void>((resolveListening, rejectListening) => {
+      srv.once('listening', resolveListening)
+      srv.once('error', rejectListening)
+    })
+    const addr = srv.address()
+    assert.ok(addr && typeof addr === 'object')
+    return {
+      base: `http://127.0.0.1:${addr.port}`,
+      close: async () => {
+        await stopBackground()
+        srv.closeAllConnections?.()
+        await new Promise<void>((resolveClose: () => void) => srv.close(() => resolveClose()))
+      },
+    }
+  }
+
+  const app = await start({ authMaxFailures: 3, authLockMs: 500 })
+  try {
+    const request = async (
+      method: string,
+      path: string,
+      opts: { token?: string; body?: unknown } = {},
+    ): Promise<{ status: number; headers: Headers; json: Record<string, any> | null; text: string }> => {
+      const res = await fetch(`${app.base}${path}`, {
+        method,
+        headers: {
+          ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}),
+        },
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      })
+      const text = await res.text()
+      let json: Record<string, any> | null = null
+      try {
+        json = JSON.parse(text) as Record<string, any>
+      } catch {
+        json = null
+      }
+      return { status: res.status, headers: res.headers, json, text }
+    }
+    const invoke = async (
+      tool: string,
+      args: Record<string, unknown>,
+      token: string,
+    ): Promise<{ isError: boolean; json: Record<string, any> }> => {
+      const res = await request('POST', '/api/tools/invoke', { token, body: { tool, args } })
+      assert.equal(res.status, 200, res.text)
+      let parsed: Record<string, any>
+      try {
+        parsed = JSON.parse(String(res.json?.output)) as Record<string, any>
+      } catch {
+        parsed = { raw: res.json?.output }
+      }
+      return { isError: Boolean(res.json?.isError), json: parsed }
+    }
+
+    // 1. Every response carries the security headers, and the CSP forbids
+    // inline script, framing and eval.
+    const health = await request('GET', '/api/health')
+    assert.equal(health.status, 200)
+    const csp = health.headers.get('content-security-policy') ?? ''
+    assert.match(csp, /default-src 'self'/)
+    assert.match(csp, /frame-ancestors 'none'/)
+    assert.match(csp, /object-src 'none'/)
+    assert.equal(csp.includes('unsafe-eval'), false)
+    assert.equal(/script-src[^;]*'unsafe-inline'/.test(csp), false)
+    assert.equal(health.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(health.headers.get('x-frame-options'), 'DENY')
+    assert.equal(health.headers.get('referrer-policy'), 'no-referrer')
+
+    // 2. A guessed passcode cannot be tried forever: the login answers 429 and
+    // recovers when the window ends.
+    const claim = await request('POST', '/api/auth/claim', { body: { passcode: 'security-pass-1' } })
+    assert.equal(claim.status, 201)
+    const adminToken = String(claim.json?.sessionToken)
+    assert.ok(adminToken.startsWith('sess_'))
+    const authMode = (await stat(join(home, 'operator-auth.json'))).mode & 0o777
+    assert.equal(authMode, 0o600, 'operator-auth.json must be owner-only')
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const wrong = await request('POST', '/api/auth/login', { body: { credential: `guess-${attempt}` } })
+      assert.equal(wrong.status, 401)
+    }
+    const blocked = await request('POST', '/api/auth/login', { body: { credential: 'security-pass-1' } })
+    assert.equal(blocked.status, 429)
+    assert.ok(Number(blocked.headers.get('retry-after')) >= 1)
+    assert.match(String(blocked.json?.error), /Zbyt wiele/)
+    await new Promise((resolveWait) => setTimeout(resolveWait, 600))
+    const afterWindow = await request('POST', '/api/auth/login', { body: { credential: 'security-pass-1' } })
+    assert.equal(afterWindow.status, 200)
+    const operatorToken = String(afterWindow.json?.sessionToken)
+
+    // 3. A narrow scope list is not widened by the admin role.
+    // The console redacts aenv_ strings in every API answer, so a token is
+    // minted through the store the server reads, as an MCP host would.
+    const tokenStore = new TokenStore(join(home, 'tokens.json'))
+    const created = await tokenStore.create({ label: 'read-only-admin', role: 'admin', scopes: ['traces:read'] })
+    const readOnlyToken = created.token
+    assert.ok(readOnlyToken.startsWith('aenv_'))
+    assert.equal(created.record.scopes.length, 1)
+    const overview = await request('GET', '/api/overview', { token: readOnlyToken })
+    assert.equal(overview.status, 200)
+    const deniedInvoke = await request('POST', '/api/tools/invoke', { token: readOnlyToken, body: { tool: 'env_overview', args: {} } })
+    assert.equal(deniedInvoke.status, 403)
+    const deniedRun = await request('POST', '/api/runs', { token: readOnlyToken, body: { title: 'x', prompt: 'y' } })
+    assert.equal(deniedRun.status, 403)
+    const deniedMcp = await request('POST', '/mcp', { token: readOnlyToken, body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } })
+    assert.equal(deniedMcp.status, 403)
+
+    const tokenFileMode = (await stat(join(home, 'tokens.json'))).mode & 0o777
+    assert.equal(tokenFileMode, 0o600, 'tokens.json must be owner-only')
+
+    // 4. The token list and the session list never return a usable secret.
+    const tokenList = await invoke('token_list', {}, operatorToken)
+    assert.equal(tokenList.isError, false)
+    assert.equal(tokenList.json.tokens.some((t: { token?: string }) => typeof t.token === 'string'), false)
+    const sessionsApi = await request('GET', '/api/mcp/sessions', { token: operatorToken })
+    assert.equal(sessionsApi.status, 200)
+    assert.equal(sessionsApi.text.includes('aenv_'), false)
+    assert.equal(sessionsApi.text.includes('sess_'), false)
+
+    // 5. A file tool cannot leave its root, by relative path or by a null byte.
+    const traversalRead = await invoke('fs_read', { path: '../../../../etc/passwd' }, operatorToken)
+    assert.equal(traversalRead.isError, true)
+    assert.match(String(traversalRead.json.error ?? traversalRead.json.raw ?? ''), /escapes/i)
+    const traversalWrite = await invoke('fs_write', { path: '../escaped.txt', content: 'pwned' }, operatorToken)
+    assert.equal(traversalWrite.isError, true)
+    assert.equal(existsSync(join(tempRoot, 'escaped.txt')), false)
+    const nullByte = await invoke('fs_read', { path: 'a\u0000b' }, operatorToken)
+    assert.equal(nullByte.isError, true)
+
+    // 6. A bad argument hits schema validation and does not take the server down.
+    const badType = await invoke('fs_read', { path: 42 }, operatorToken)
+    assert.equal(badType.isError, true)
+    assert.equal((await request('GET', '/api/health')).status, 200)
+
+    // 7. Text with a newline cannot forge a second JSONL record.
+    const injected = await invoke(
+      'outcome_record',
+      {
+        outcome: 'success',
+        source: 'security',
+        kind: 'injection_probe',
+        note: 'first line\n{"outcome":"failed","kind":"forged"}',
+      },
+      operatorToken,
+    )
+    assert.equal(injected.isError, false, JSON.stringify(injected.json))
+    const ledgerRaw = await readFile(join(home, 'outcomes', 'outcomes.jsonl'), 'utf8')
+    const ledgerLines = ledgerRaw.split('\n').filter((line) => line.trim().length > 0)
+    assert.equal(ledgerLines.length, 1)
+    const ledgerRecord = JSON.parse(ledgerLines[0]!) as { kind: string; evidence: { note: string } }
+    assert.equal(ledgerRecord.kind, 'injection_probe')
+    assert.equal(ledgerRecord.evidence.note.includes('\n'), true)
+
+    // 8. Secret values stay out of the answer and the file is owner-only.
+    const secret = await invoke('secret_set', { name: 'security-api-key', value: 'sk-live-should-not-leak-123' }, operatorToken)
+    assert.equal(secret.isError, false, JSON.stringify(secret.json))
+    assert.equal(JSON.stringify(secret.json).includes('sk-live-should-not-leak-123'), false)
+    const secretList = await invoke('secret_list', {}, operatorToken)
+    assert.equal(JSON.stringify(secretList.json).includes('sk-live-should-not-leak-123'), false)
+    const secretsMode = (await stat(join(home, 'secrets.json'))).mode & 0o777
+    assert.equal(secretsMode, 0o600, 'secrets.json must be owner-only')
+    const keyMode = (await stat(join(home, '.secret-key'))).mode & 0o777
+    assert.equal(keyMode, 0o600, '.secret-key must be owner-only')
+
+    // 9. A revoked token stops working at once.
+    const revoke = await invoke('token_revoke', { id: created.record.id }, operatorToken)
+    assert.equal(revoke.isError, false)
+    assert.ok((revoke.json.token as { revokedAt: string }).revokedAt)
+    const afterRevoke = await request('GET', '/api/overview', { token: readOnlyToken })
+    assert.equal(afterRevoke.status, 401)
+
+    // 10. Body over the limit is refused, not buffered and parsed, and the
+    // answer is JSON without a stack trace.
+    const huge = await request('POST', '/api/auth/login', { body: { credential: 'x'.repeat(1_300_000) } })
+    assert.equal(huge.status, 413)
+    assert.match(huge.headers.get('content-type') ?? '', /application\/json/)
+    assert.equal(huge.text.includes('node_modules'), false)
+    assert.equal(huge.text.includes('PayloadTooLargeError'), false)
+    assert.match(String(huge.json?.error), /za duże/)
+
+    // 11. No view bypasses React escaping: the console never writes raw HTML.
+    const sourceDir = join(process.cwd(), 'src')
+    const viewFiles = (await walk(sourceDir, { depth: 6, limit: 500, includeHidden: false }))
+      .filter((entry) => entry.type === 'file' && /\.(tsx?|jsx?)$/.test(entry.path))
+      .map((entry) => entry.path)
+    assert.ok(viewFiles.length > 20)
+    for (const relative of viewFiles) {
+      const source = await readFile(join(sourceDir, relative), 'utf8')
+      assert.equal(source.includes('dangerouslySetInnerHTML'), false, `${relative} renders raw HTML`)
+      assert.equal(/\.innerHTML\s*=/.test(source), false, `${relative} assigns innerHTML`)
+    }
+  } finally {
+    await app.close()
   }
 }
 

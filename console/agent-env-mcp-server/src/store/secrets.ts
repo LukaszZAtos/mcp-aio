@@ -84,7 +84,7 @@ export class SecretStore {
   }
 
   private async persist(data: SecretsFileShape): Promise<void> {
-    await writeFileAtomic(this.filePath, JSON.stringify(data, null, 2))
+    await writeFileAtomic(this.filePath, JSON.stringify(data, null, 2), { mode: 0o600 })
     await chmod(this.filePath, 0o600).catch(() => {})
   }
 

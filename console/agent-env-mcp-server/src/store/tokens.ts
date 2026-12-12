@@ -75,7 +75,10 @@ export function hasScope(
   caller: { role: 'admin' | 'agent'; scopes: readonly string[] },
   required: Scope,
 ): boolean {
-  if (caller.role === 'admin' || caller.scopes.includes('admin')) {
+  // A role alone does not widen a token: a token minted as admin with an
+  // explicit narrow scope list stays narrow, and only the 'admin' scope gives
+  // every right. Admin tokens without a list get all SCOPES at create time.
+  if (caller.scopes.includes('admin')) {
     return true
   }
   return caller.scopes.includes(required)
@@ -113,7 +116,8 @@ export class TokenStore {
     // Both keys are written so the package CLI finds its own field and does not
     // drop tokens this store created.
     const records = tokens.map((token) => ({ ...token, hash: token.tokenHash }))
-    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tokens: records }, null, 2))
+    // Token hashes and metadata only the owner needs: keep them owner-only.
+    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tokens: records }, null, 2), { mode: 0o600 })
   }
 
   private toPublic(rec: StoredTokenRecord): TokenPublicRecord {

@@ -152,6 +152,7 @@ Provider API keys live exclusively on the server (inside AES-256-GCM encrypted `
 3. **AES-256-GCM Vault & Global Response Redaction** — secrets in `secrets.json` are encrypted with AES-256-GCM, and every API response passes through `sendRedactedJson` + `redactText`.
 4. **Scoped Auth & Memory-Only UI Sessions** — operator passcodes use `scrypt`, agent tokens (`aenv_*`) store only SHA-256 hashes with explicit scopes (`memory:read`, `traces:read`, `mcp:invoke`, `admin`), and UI bearer tokens reside solely in browser JS memory.
 5. **System & Network Boundary Guards** — file operations enforce `resolveInside` against symlink escapes, Git/process tools avoid shell interpolation (`shell: false` / `execFile`), SQLite blocks multi-statement/ATTACH attacks, and bridges/AI providers guard against cloud metadata SSRF.
+6. **Hardened Console Perimeter** — a narrow scope list is never widened by the `admin` role, `/api/auth/login` answers `429` after 10 failed guesses per client, every response carries a CSP (`script-src 'self'`), `nosniff`, frame and referrer headers, and `operator-auth.json`, `tokens.json`, `secrets.json` and `.secret-key` are mode 0600. The review of 2026-12-12, with every finding, its weight and its regression test, is in [`agent-env-mcp-server/docs/security.md`](../agent-env-mcp-server/docs/security.md).
 
 ---
 
@@ -359,7 +360,7 @@ npm run lint
 npm run build
 ```
 
-All 68 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 69 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 

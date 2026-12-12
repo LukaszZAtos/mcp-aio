@@ -3,6 +3,45 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.11 - 2026-12-12
+
+### Bezpieczeństwo
+
+- **Krytyczne: rola `admin` nie poszerza już wąskich zakresów tokenu.** Token
+  utworzony z `role: "admin"` i `scopes: ["traces:read"]` dostawał wszystkie
+  prawa, bo `hasScope` ufało samej roli — przez `/api/tools/invoke` mógł
+  uruchomić dowolne narzędzie, także `secret_*`. Teraz pełne prawa daje tylko
+  zakres `admin`; wąska lista zostaje wąska (`/api/tools/invoke` → 403,
+  `/mcp` → 403). Test: suita 69, krok 3.
+- **Limit prób logowania.** `/api/auth/login` przyjmował nieograniczoną liczbę
+  prób hasła. Po `AGENT_ENV_AUTH_MAX_FAILURES` (domyślnie 10) nieudanych próbach
+  z jednego adresu i ścieżki odpowiada `429` z `Retry-After` przez
+  `AGENT_ENV_AUTH_LOCK_MS` (domyślnie 5 minut); udane logowanie zeruje licznik.
+  Test: suita 69, krok 2.
+- **Nagłówki bezpieczeństwa na każdej odpowiedzi.** `Content-Security-Policy`
+  z `script-src 'self'` (bootstrap motywu przeniesiony do `/theme-boot.js`),
+  `frame-ancestors 'none'`, `object-src 'none'`, `X-Content-Type-Options`,
+  `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` i HSTS za HTTPS.
+  Test: suita 69, krok 1.
+- **Błąd handlera nie wycieka stosem.** Za duże ciało żądania dostawało od
+  Express stronę HTML ze stosem (i ten sam stos szedł na stderr). Jeden handler
+  błędów odpowiada teraz JSON-em `413`/`400`/`500` z krótkim komunikatem, bez
+  stosu i bez nazw plików. Test: suita 69, krok 10.
+- **Pliki stanu tylko dla właściciela.** `tokens.json` i `operator-auth.json`
+  powstają z trybem 0600, jak `secrets.json` i `.secret-key`; `writeFileAtomic`
+  przyjmuje opcjonalny tryb. Test: suita 69, kroki 2, 3 i 8.
+- **Test XSS w widokach.** Suita 69 skanuje każdy plik `console/src` i pada na
+  `dangerouslySetInnerHTML` albo przypisaniu `innerHTML`; dziś nie ma żadnego.
+
+### Sprawdzone, bez dziury
+
+Ścieżki (`../`, ścieżka absolutna, bajt null), schematy wejścia narzędzi,
+integralność JSONL (nota z nową linią i fałszywym rekordem zostaje jedną
+ucieczkowaną linią), limit ciała żądania (413 powyżej 1 MB), wartości sekretów
+w odpowiedziach, listy tokenów i sesji (brak `aenv_` i `sess_`) oraz odwołanie
+tokenu (401 od razu). `npm audit --omit=dev`: 0 podatności w obu paczkach.
+Raport z datą i tabelą: `agent-env-mcp-server/docs/security.md`.
+
 ## 0.1.10 - 2026-12-11
 
 ### Dodane

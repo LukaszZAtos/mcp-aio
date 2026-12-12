@@ -223,6 +223,37 @@ export async function createMcpAioApp(
   const authLockDir = join(stores.config.home, '.locks')
   const memorySessions = new Map<string, ActiveSessionGrant>()
   const sseTickets = new Map<string, SseStreamTicket>()
+  const authFailures = new Map<string, { failures: number; resetAt: number }>()
+
+  // A guessed passcode is a guessed login: after N failures from one client the
+  // login endpoint answers 429 until the window ends, so a word list cannot run.
+  function authThrottleGate(req: Request): { blocked: boolean; retryAfterSec: number } {
+    const key = `${req.ip ?? 'unknown'}:${req.path}`
+    const found = authFailures.get(key)
+    if (!found) return { blocked: false, retryAfterSec: 0 }
+    const now = Date.now()
+    if (found.resetAt <= now) {
+      authFailures.delete(key)
+      return { blocked: false, retryAfterSec: 0 }
+    }
+    if (found.failures < stores.config.authMaxFailures) return { blocked: false, retryAfterSec: 0 }
+    return { blocked: true, retryAfterSec: Math.max(1, Math.ceil((found.resetAt - now) / 1000)) }
+  }
+
+  function noteAuthFailure(req: Request): void {
+    const key = `${req.ip ?? 'unknown'}:${req.path}`
+    const now = Date.now()
+    const found = authFailures.get(key)
+    if (!found || found.resetAt <= now) {
+      authFailures.set(key, { failures: 1, resetAt: now + stores.config.authLockMs })
+      return
+    }
+    found.failures += 1
+  }
+
+  function clearAuthFailures(req: Request): void {
+    authFailures.delete(`${req.ip ?? 'unknown'}:${req.path}`)
+  }
   const externalMcpSessions = new Map<string, ExternalMcpSessionSummary>()
 
   async function readClaimedAuth(): Promise<OperatorAuthRecord | null> {
@@ -332,6 +363,24 @@ export async function createMcpAioApp(
   }
 
   const app = express()
+
+  // Security headers for every response: no MIME sniffing, no framing, no
+  // referrer leak, and a CSP that allows only this origin's own code.
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('X-Frame-Options', 'DENY')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    )
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains')
+    }
+    next()
+  })
+
   app.use(express.json({ limit: '1mb' }))
 
   // --- Public Health & Auth Bootstrap Endpoints ---
@@ -386,7 +435,7 @@ export async function createMcpAioApp(
           hash,
           claimedAt: new Date().toISOString(),
         }
-        await writeFileAtomic(operatorAuthFile, `${JSON.stringify(record, null, 2)}\n`)
+        await writeFileAtomic(operatorAuthFile, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 })
         return mintMemorySession('admin', 'operator', ['admin'])
       })
       sendRedactedJson(res, 201, {
@@ -414,9 +463,19 @@ export async function createMcpAioApp(
     }
     const input = parsed.data.credential.trim()
 
+    const gate = authThrottleGate(req)
+    if (gate.blocked) {
+      res.setHeader('Retry-After', String(gate.retryAfterSec))
+      sendRedactedJson(res, 429, {
+        error: `Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za ${gate.retryAfterSec} s.`,
+      })
+      return
+    }
+
     // 1. Check if credential is a valid TokenStore token (aenv_...) or AGENT_ENV_UI_TOKEN
     const directCaller = await authenticateTokenString(input)
     if (directCaller) {
+      clearAuthFailures(req)
       const session = mintMemorySession(directCaller.role, directCaller.label, directCaller.scopes)
       sendRedactedJson(res, 200, {
         sessionToken: session.token,
@@ -433,6 +492,7 @@ export async function createMcpAioApp(
       if (claimed) {
         const candidateHash = hashPasscode(input, claimed.salt)
         if (constantTimeMatch(candidateHash, claimed.hash)) {
+          clearAuthFailures(req)
           const session = mintMemorySession('admin', 'operator', ['admin'])
           sendRedactedJson(res, 200, {
             sessionToken: session.token,
@@ -445,6 +505,7 @@ export async function createMcpAioApp(
       }
     }
 
+    noteAuthFailure(req)
     sendRedactedJson(res, 401, { error: 'Nieprawidłowe hasło operatora lub nieaktywny token dostępowy.' })
   })
 
@@ -11063,6 +11124,32 @@ export async function createMcpAioApp(
     ])
     await stores.traces.waitForPending()
   }
+
+  // Every failure leaves as JSON. Express would otherwise answer an oversized or
+  // malformed body with an HTML page that carries the stack trace.
+  app.use((error: unknown, req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      next(error)
+      return
+    }
+    const readStatus = (value: unknown): number | null => {
+      if (!value || typeof value !== 'object') return null
+      const candidates = ['status', 'statusCode'] as const
+      for (const key of candidates) {
+        const raw = (value as Record<string, unknown>)[key]
+        if (typeof raw === 'number' && raw >= 400 && raw <= 599) return raw
+      }
+      return null
+    }
+    const status = readStatus(error) ?? 500
+    const message =
+      status === 413
+        ? 'Ciało żądania jest za duże (limit 1 MB).'
+        : status === 400
+          ? 'Nieprawidłowy JSON w żądaniu.'
+          : 'Wewnętrzny błąd serwera.'
+    sendRedactedJson(res, status, { error: message })
+  })
 
   return {
     app,

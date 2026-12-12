@@ -373,7 +373,7 @@ jobs:
         run: npm run lint
       - name: Build the client bundle
         run: npm run build
-      # The 68 suites boot the server against a temporary AGENT_ENV_HOME and
+      # The 69 suites boot the server against a temporary AGENT_ENV_HOME and
       # answer provider and Cloudflare calls with local stand-ins, so they need
       # no key, no Docker and no browser.
       - name: Run the end-to-end suite

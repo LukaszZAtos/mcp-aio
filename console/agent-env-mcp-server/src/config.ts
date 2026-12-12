@@ -113,6 +113,8 @@ export interface Config {
   uiHost: string
   uiPort: number
   uiToken: string
+  authMaxFailures: number
+  authLockMs: number
 }
 
 const workspaceDir = resolve(process.env.AGENT_ENV_WORKSPACE_DIR?.trim() || process.cwd())
@@ -218,4 +220,6 @@ export const config: Config = {
   uiHost: process.env.AGENT_ENV_UI_HOST?.trim() || '127.0.0.1',
   uiPort: intEnv('AGENT_ENV_UI_PORT', 4319),
   uiToken: process.env.AGENT_ENV_UI_TOKEN?.trim() || '',
+  authMaxFailures: intEnv('AGENT_ENV_AUTH_MAX_FAILURES', 10),
+  authLockMs: intEnv('AGENT_ENV_AUTH_LOCK_MS', 5 * 60_000),
 }

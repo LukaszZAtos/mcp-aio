@@ -15,15 +15,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <script>
-      // Apply the saved phosphor before first paint so the tube never flashes orange.
-      try {
-        var c = JSON.parse(localStorage.getItem('phosphor.color') || '"orange"')
-        var f = JSON.parse(localStorage.getItem('phosphor.fx') || 'true')
-        document.documentElement.dataset.phosphor = c
-        document.documentElement.dataset.fx = f ? 'on' : 'off'
-      } catch (e) {}
-    </script>
+    <script src="/theme-boot.js"></script>
   </head>
   <body>
     <div id="root"></div>

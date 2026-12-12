@@ -2,6 +2,28 @@
 
 Read this before pointing the sandbox at anything you care about.
 
+## Review of 2026-12-12
+
+A review of the whole surface — auth, tool permissions, inputs, the console, secrets and dependencies — found five holes and closed them. Each one has a regression test in suite 69 of `console/tests/self-improvement.test.ts`, and each test fails on the code before the fix. The live proof ran the attacks against a real instance on its own port and home; every one was refused, and a restart kept the state.
+
+| ID | Area | Finding | Weight | Status | Test |
+| --- | --- | --- | --- | --- | --- |
+| S1 | AuthZ | A token minted with `role: admin` and a narrow scope list received every scope, because the role alone was enough; `/api/tools/invoke` then ran any tool, including `secret_*`. | critical | fixed | suite 69 step 3 |
+| S2 | Auth | `/api/auth/login` accepted unlimited guesses against the passcode hash, so a word list could run offline-free. It now answers `429` with `Retry-After` after `AGENT_ENV_AUTH_MAX_FAILURES` (10) failures per client and path inside `AGENT_ENV_AUTH_LOCK_MS` (5 min); a correct login clears the count. | medium | fixed | suite 69 step 2 |
+| S3 | Console | No security headers: no CSP, no `nosniff`, no frame or referrer policy. The console now sends a CSP with `script-src 'self'` (the theme bootstrap moved to `/theme-boot.js`), `frame-ancestors 'none'`, `object-src 'none'`, plus `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS behind HTTPS. | medium | fixed | suite 69 step 1 |
+| S4 | Secrets at rest | `tokens.json` and `operator-auth.json` were written with the default mode (0644), so another local user could read token hashes and the passcode hash. Both are now 0600, like `secrets.json` and its key. | medium | fixed | suite 69 steps 2, 3, 8 |
+| S5 | Console | A handler error left Express in charge: an oversized body produced an HTML page with the stack trace (and the same stack went to stderr). One JSON error handler now answers 413/400/500 with a short message and nothing else. | low | fixed | suite 69 step 10 |
+| S6 | Console | A view could render raw HTML without a test noticing. The suite now scans every file in `console/src` and fails on `dangerouslySetInnerHTML` or an `innerHTML` assignment; today there is none. | low | fixed | suite 69 step 11 |
+
+Checked and found sound, each with a test in the same suite: path containment (`../`, absolute paths, a null byte are refused by `fs_read`/`fs_write`), tool input schemas (a wrong type is an error, the server stays up), JSONL integrity (a note with a newline and a forged JSON object stays one escaped line), body size (1 MB limit answers 413), secret values in answers (never returned; the store and key are 0600), token and session listings (no `aenv_` or `sess_` value), and revocation (a revoked token answers 401 at once). `npm audit --omit=dev` reports 0 vulnerabilities for both packages.
+
+Still open, by choice:
+
+- **A token without `expiresInDays` never expires.** Minting is unchanged for compatibility; give automation a date and revoke it when retired.
+- **A minted token is redacted in every console API answer.** `aenv_...` matches the global redaction rule, so `token_create` over `/api/tools/invoke` returns `[REDACTED:aenv_token]`. Mint tokens over the stdio MCP transport (the normal host path), where the value reaches the client.
+- **The `/mcp` transport URL trusts `X-Forwarded-Proto`.** It only builds the request URL handed to the transport, and the setting matters when a proxy already rewrites it.
+- **Forwarded client IPs are not trusted for the login limit.** Behind a proxy every client shares the proxy address, so `AGENT_ENV_AUTH_MAX_FAILURES` becomes a global limit; raise it or terminate auth at the proxy.
+
 ## What the server guarantees
 
 **Path containment.** Every path argument from a tool is relative and resolved inside its root. Absolute paths and `../` escapes are rejected with an explicit error before touching the filesystem:
@@ -26,7 +48,7 @@ Error: "../../etc/passwd" escapes /home/you/project. Every path must stay inside
 
 **Traces redact arguments.** Every tool call is logged with a summarised argument object in which any key matching `token`, `secret`, `password`, `passphrase`, `apikey`, `api_key` or `authorization` becomes `[redacted]`, and long strings are truncated. Tool output is never logged. That keeps a useful timeline without turning the log into a second copy of your secrets — but a secret pasted into a normal argument (a `note`, a file path, a command line) is still written down. Keep secrets out of prompts.
 
-**The dashboard is token-gated and loopback-only by default.** It binds to `127.0.0.1`, every `/api/*` call except `/api/health` needs a bearer token, tokens carry scopes and are stored as SHA-256 hashes, and destructive actions need `admin`. Agent tokens cannot mint tokens at all. The page is a static document with a CSP that permits only its own inline script and style — no CDN, no third-party request.
+**The dashboard is token-gated and loopback-only by default.** It binds to `127.0.0.1`, every `/api/*` call except `/api/health` needs a bearer token, tokens carry scopes and are stored as SHA-256 hashes, and destructive actions need `admin`. Agent tokens cannot mint tokens at all. The page is a static document with a CSP that permits scripts only from the console origin and styles from it plus the two Google Fonts hosts — no inline script, no other third-party request.
 
 ## The command guard
 

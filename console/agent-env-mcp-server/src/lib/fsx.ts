@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { access, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { access, chmod, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 export class PathError extends Error {
@@ -61,13 +61,26 @@ export async function readTextFile(filePath: string): Promise<string | null> {
   }
 }
 
-export async function writeFileAtomic(filePath: string, content: string | Buffer): Promise<void> {
+export async function writeFileAtomic(
+  filePath: string,
+  content: string | Buffer,
+  options?: { mode?: number },
+): Promise<void> {
   const dir = dirname(filePath)
   await ensureDir(dir)
   const tmpPath = join(dir, `.tmp-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}`)
   try {
-    await writeFile(tmpPath, content, typeof content === 'string' ? 'utf8' : undefined)
+    if (options?.mode !== undefined) {
+      await writeFile(tmpPath, content, { encoding: typeof content === 'string' ? 'utf8' : undefined, mode: options.mode })
+    } else {
+      await writeFile(tmpPath, content, typeof content === 'string' ? 'utf8' : undefined)
+    }
     await rename(tmpPath, filePath)
+    if (options?.mode !== undefined) {
+      // rename keeps the temp mode, but an existing file keeps its old one on
+      // some platforms; set it again so a token file is never more open.
+      await chmod(filePath, options.mode).catch(() => {})
+    }
   } catch (error) {
     await unlink(tmpPath).catch(() => {})
     throw error
