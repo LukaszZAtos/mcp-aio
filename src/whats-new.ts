@@ -8,6 +8,9 @@ import { FACTS } from './facts'
 
 export type Release = { version: string; title: string; body: string }
 
+/* The one link to this section, shared by the header and the footer. */
+export const WHATS_NEW_LINK = { label: "What's new", href: '/#whats-new' }
+
 export const WHATS_NEW = {
   eyebrow: `Releases · v${FACTS.version}`,
   title: 'What changed, version by version',

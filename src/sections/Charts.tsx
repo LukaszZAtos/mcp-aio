@@ -6,7 +6,6 @@ import { SectionHeading } from '../components/SectionHeading'
 import { GROUP_COUNTS } from '../chart-data'
 import { CHARTS } from '../content'
 import { FACTS, MEASURED } from '../facts'
-import { cx } from '../lib/cx'
 import { useInView } from '../lib/useInView'
 
 /*
@@ -210,12 +209,11 @@ const CIRC = 2 * Math.PI * R
 
 function SuiteRing() {
   const { ref, seen } = useInView<HTMLDivElement>()
-  const ok = MEASURED.ci.status === 'success'
-  const label = `${FACTS.suites} test suites in the repository. The last CI run on main, commit ${MEASURED.ref} on ${MEASURED.date}, ${ok ? 'succeeded' : 'did not succeed'}.`
+  const label = `${FACTS.suites} test suites in the repository. CI runs the same suites on every push to main.`
 
   return (
     <div ref={ref} className="depth lift min-w-0 rounded-card bg-surface p-5 sm:p-6">
-      <h3 className="text-[18px] font-medium">Suites, and the run that proves them</h3>
+      <h3 className="text-[18px] font-medium">Suites, and what runs them</h3>
       <div role="img" aria-label={label} className="mt-4 flex items-center gap-5">
         <div className="relative shrink-0">
           <svg viewBox="0 0 108 108" className="size-[108px] -rotate-90" aria-hidden fill="none">
@@ -241,12 +239,12 @@ function SuiteRing() {
         </div>
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-[14px] text-fg">
-            <span aria-hidden className={cx('size-2 shrink-0 rounded-full', ok ? 'bg-[#2ec4b6]' : 'bg-[#ff8f7a]')} />
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-[#2ec4b6]" />
             CI on main
-            <span className={cx('font-mono text-[12px]', ok ? 'text-[#2ec4b6]' : 'text-[#ff8f7a]')}>{MEASURED.ci.status}</span>
+            <span className="font-mono text-[12px] text-[#2ec4b6]">every push</span>
           </p>
-          <p className="mt-1.5 font-mono text-[11.5px] text-faint">{MEASURED.ref} · {MEASURED.date}</p>
-          <p className="mt-3 text-[13px] leading-relaxed text-muted">Orange ring: suites counted in the repository. Teal dot: the last run on main passed.</p>
+          <p className="mt-1.5 font-mono text-[11.5px] text-faint">GitHub Actions · .github/workflows/ci.yml</p>
+          <p className="mt-3 text-[13px] leading-relaxed text-muted">Orange ring: suites counted in the repository. Teal dot: CI runs them on every push.</p>
         </div>
       </div>
     </div>

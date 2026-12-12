@@ -1,6 +1,12 @@
 import { Logo } from '../components/Logo'
 import { FOOTER, REPO } from '../content'
 import { Link } from '../lib/router'
+import { WHATS_NEW_LINK } from '../whats-new'
+
+/* The header and the footer both point at the release notes. */
+const COLUMNS = FOOTER.columns.map((col) =>
+  col.title === 'Product' ? { ...col, links: [...col.links, WHATS_NEW_LINK] } : col,
+)
 
 export function Footer() {
   return (
@@ -15,7 +21,7 @@ export function Footer() {
           </a>
         </div>
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
-          {FOOTER.columns.map((col) => (
+          {COLUMNS.map((col) => (
             <div key={col.title}>
               <h2 className="text-[14px] font-medium text-fg">{col.title}</h2>
               <ul className="mt-3 grid gap-1">

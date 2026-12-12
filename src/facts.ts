@@ -20,8 +20,8 @@ export const REPO_REF = 'main'
   c33169c with the MCP client over stdio (`tools/list`, 4 chars per token, the
   estimate the trace log uses), once with every group and once with the coding
   and gateway profiles. `resultCap` and `embedding` are defaults read from
-  console/agent-env-mcp-server/src/config.ts; `ci` is the last workflow run on
-  main at that commit.
+  console/agent-env-mcp-server/src/config.ts. CI is not pinned here: the page
+  says only that the suites run on every push to main.
 */
 export const MEASURED = {
   ref: 'c33169c',
@@ -33,5 +33,4 @@ export const MEASURED = {
   },
   resultCap: { chars: 24000, tokens: 6000 },
   window: 200000,
-  ci: { status: 'success', at: '2026-12-12T17:36:36Z' },
 } as const
