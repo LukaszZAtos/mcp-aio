@@ -195,7 +195,7 @@ NODE_ENV=production npm start          # serves dist/ on the same port
 - Health check: `http://localhost:3000/api/health`
 - Streamable HTTP MCP Endpoint: `http://localhost:3000/mcp`
 
-Every unknown path falls back to `dist/index.html`, so a refresh on a deep link is not a 404. `public/favicon.svg` and `public/favicon.ico` are copied into `dist/` by the build.
+Browser requests for extensionless console routes fall back to `dist/index.html` so deep links can be refreshed. Missing assets and unknown API or MCP endpoints return HTTP 404. `public/favicon.svg` and `public/favicon.ico` are copied into `dist/` by the build.
 
 ### Interface
 

@@ -14549,13 +14549,18 @@ async function runStoreMigrationSuite(tempRoot: string): Promise<void> {
 
 async function runSecurityReviewSuite(tempRoot: string): Promise<void> {
   const home = join(tempRoot, 'security-live')
-  const { createMcpAioApp } = await import('../server.js')
+  const { createMcpAioApp, serveConsoleClient } = await import('../server.js')
+  const dist = join(tempRoot, 'client-dist')
+  await mkdir(join(dist, 'assets'), { recursive: true })
+  await writeFile(join(dist, 'index.html'), '<title>Console</title>')
+  await writeFile(join(dist, 'assets', 'main.js'), 'void 0')
 
   const start = async (overrides: Partial<Config> = {}): Promise<{ base: string; close: () => Promise<void> }> => {
     const { app, stopBackground } = await createMcpAioApp(
       { ...testConfig(home), ...overrides },
       { disableScheduler: true },
     )
+    serveConsoleClient(app, dist)
     const srv = app.listen(0, '127.0.0.1')
     await new Promise<void>((resolveListening, rejectListening) => {
       srv.once('listening', resolveListening)
@@ -14617,6 +14622,18 @@ async function runSecurityReviewSuite(tempRoot: string): Promise<void> {
     // inline script, framing and eval.
     const health = await request('GET', '/api/health')
     assert.equal(health.status, 200)
+    for (const path of ['/api', '/api/missing']) {
+      const missing = await request('GET', path)
+      assert.equal(missing.status, 404)
+      assert.ok(missing.json?.error)
+    }
+    for (const path of ['/mcp/missing', '/assets/missing', '/missing.js', '/missing%2Ecss']) {
+      assert.equal((await request('GET', path)).status, 404, path)
+    }
+    assert.equal((await request('GET', '/assets/main.js')).text, 'void 0')
+    assert.equal((await request('GET', '/dashboard/tasks')).text, '<title>Console</title>')
+    const jsonOnly = await fetch(app.base + '/dashboard/tasks', { headers: { Accept: 'application/json' } })
+    assert.equal(jsonOnly.status, 404)
     const csp = health.headers.get('content-security-policy') ?? ''
     assert.match(csp, /default-src 'self'/)
     assert.match(csp, /frame-ancestors 'none'/)

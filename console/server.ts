@@ -2,7 +2,7 @@ import 'dotenv/config'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
@@ -11137,7 +11137,11 @@ export async function createMcpAioApp(
     }
   })
 
-  app.all('/api/*', (_req, res) => {
+  app.all('/mcp/*', (_req, res) => {
+    res.sendStatus(404)
+  })
+
+  app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Nieznany endpoint API.' })
   })
 
@@ -11199,6 +11203,19 @@ export async function createMcpAioApp(
   }
 }
 
+export function serveConsoleClient(app: express.Express, distPath: string): void {
+  app.use(express.static(distPath))
+  app.use('/assets', (_req, res) => res.sendStatus(404))
+  app.get<{ 0: string }>('*', (req, res) => {
+    res.vary('Accept')
+    if (extname(req.params[0]) || !req.accepts('html')) {
+      res.sendStatus(404)
+      return
+    }
+    res.sendFile(join(distPath, 'index.html'))
+  })
+}
+
 async function startServer() {
   const { app } = await createMcpAioApp()
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
@@ -11218,10 +11235,7 @@ async function startServer() {
   } else {
     const distPath = resolve(__dirname, 'dist')
     if (existsSync(distPath)) {
-      app.use(express.static(distPath))
-      app.get('*', (_req, res) => {
-        res.sendFile(join(distPath, 'index.html'))
-      })
+      serveConsoleClient(app, distPath)
     }
   }
 
