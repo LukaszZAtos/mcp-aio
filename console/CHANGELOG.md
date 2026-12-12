@@ -3,6 +3,28 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.15 - 2026-12-12
+
+### Dowód, że backend kontenerowy naprawdę izoluje
+
+- **`npm run verify:sandbox-container`** (`scripts/verify-sandbox-container.ts`)
+  idzie przez produkt (serwer MCP i `sandbox_exec`) i sprawdza na prawdziwym
+  demonie Docker: `HOME=/work`, `cwd` w montażu, użytkownik 65534, hostname
+  kontenera inny niż hosta, brak katalogów użytkowników hosta, `/root`
+  nieczytelny, plik znacznikowy hosta niewidoczny, główny system plików tylko do
+  czytania, `CapEff` 0 i `NoNewPrivs` 1, brak montowania, limity pamięci i PID
+  widoczne w cgroupach i zatrzymujące zadanie, sekret w jednym biegu bez wycieku
+  do odpowiedzi, ledgera i plików tymczasowych, sieć zamknięta bez połączenia
+  oraz allowlista, która przepuszcza nazwany host i odmawia innym.
+- **Kody wyjścia.** 0 = wszystkie kontrole przeszły, 1 = kontrola nie przeszła,
+  2 = brak demona albo obrazu (nic nie uruchomiono).
+- **CI.** Krok `Sandbox container backend against the daemon` w jobie
+  **Real Docker**: obraz `node:22-alpine` jest pobierany, a wynik 2 jest tam
+  błędem, więc job nie może przejść, nie uruchamiając niczego.
+- **Runbook.** Sekcja 17 mówi, jak uruchomić sprawdzenie, co robi każda
+  kontrola i dlaczego ten VM bez `subuid` nie udźwignie obrazu (odmowa
+  `SANDBOX_BACKEND_UNAVAILABLE`).
+
 ## 0.1.14 - 2026-12-12
 
 ### Twardszy sandbox (plan D4)

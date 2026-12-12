@@ -197,6 +197,27 @@ jobs:
             exit 1
           fi
           exit "$status"
+      # The console sandbox has two backends. `npm test` proves the command the
+      # container backend builds with a stand-in CLI; this step proves what a real
+      # engine does with it: HOME is /work, the host paths are invisible, the
+      # memory, PID and capability limits hold, a secret lives for one run and a
+      # closed network reaches nothing. It runs the product path (the MCP server
+      # and its sandbox_exec tool), not the runner alone.
+      - name: Pull the image the container backend runs
+        run: docker pull node:22-alpine
+      - name: Sandbox container backend against the daemon
+        shell: bash
+        run: |
+          set +e
+          cd console
+          npm ci --no-audit --no-fund
+          npm run verify:sandbox-container
+          status=$?
+          if [ "$status" -eq 2 ]; then
+            echo "::error::The container backend skipped: no daemon or no image on this runner."
+            exit 1
+          fi
+          exit "$status"
 
   browser:
     name: Real Chromium

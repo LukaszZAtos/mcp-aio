@@ -909,3 +909,35 @@ zacząć” od „zaczęło się i padło”.
 `sandbox_exec` zostaje akcją nieodwracalną z punktu D3: bez zgody operatora
 strażnik odmawia, zanim cokolwiek ruszy, a `dryRun: true` pokazuje akcję bez
 wykonania.
+
+### Sprawdzenie na prawdziwym silniku
+
+`npm test` sprawdza polecenie `docker run`, którego używa backend `container`,
+na podstawionej CLI. Co robi z nim prawdziwy silnik, sprawdza osobny skrypt:
+
+```sh
+cd console
+AGENT_ENV_SANDBOX_IMAGE=node:22-alpine npm run verify:sandbox-container
+# exit 0 = wszystkie kontrole przeszły, 1 = kontrola nie przeszła, 2 = brak demona lub obrazu
+```
+
+Skrypt idzie przez produkt (serwer MCP i narzędzie `sandbox_exec`), nie przez sam
+runner, i sprawdza po kolei: `HOME=/work`, `cwd` w montażu, użytkownik 65534,
+hostname kontenera inny niż hosta, brak katalogów użytkowników hosta, `/root`
+nieczytelny, plik znacznikowy hosta niewidoczny w kontenerze, główny system
+plików tylko do czytania, brak uprawnień (`CapEff` 0, `NoNewPrivs` 1), brak
+możliwości montowania, limity pamięci i PID widoczne w cgroupach i faktycznie
+zatrzymujące zadanie, sekret w jednym biegu (zapisany w pliku zadania, nieobecny
+w odpowiedzi, w ledgerze i w plikach tymczasowych; następny bieg go nie widzi),
+sieć zamknięta bez połączenia oraz allowlista, która przepuszcza nazwany host
+i odmawia innym.
+
+W CI ten skrypt jest krokiem w jobie **Real Docker** (`Sandbox container backend
+against the daemon`), a wynik 2 jest tam traktowany jako błąd, bo runner ma
+demona: pominięcie nie przejdzie.
+
+Ten VM nie ma demona Docker, a bez zakresu `subuid`/`subgid` w `/etc/subuid`
+warstwy obrazu nie da się rozpakować (`failed to Lchown "/etc/shadow" for UID 0,
+GID 42`), więc `sandbox_exec` w trybie `container` zwraca tu
+`SANDBOX_BACKEND_UNAVAILABLE` — zgodnie z projektem, bez udawania sukcesu.
+Prawdziwy dowód izolacji pochodzi z joba CI, nie z tej maszyny.
