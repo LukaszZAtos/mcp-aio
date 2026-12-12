@@ -2067,6 +2067,8 @@ export interface InferenceLatencyMonitorResponse {
   }
   endpoints: EndpointLatencySeriesSummary[]
   recentSamples: InferenceLatencySample[]
+  /** Set when the payload carries sample rows from the demo flag. */
+  demo?: boolean
 }
 
 export type ParameterTweakKey =
@@ -2171,6 +2173,8 @@ export interface TrainingSessionsOverviewResponse {
   }
   sessions: TrainingSessionSummary[]
   checkpoints: SkillEvolutionCheckpoint[]
+  /** Set when the payload carries sample rows from the demo flag. */
+  demo?: boolean
 }
 
 export interface DojoReplaySimulatedStep {
@@ -2325,6 +2329,8 @@ export interface MemoryFusionOverviewResponse {
   nodes: MemoryFusionNode[]
   edges: MemoryFusionEdge[]
   fusionHistory: MemoryFusionEventRecord[]
+  /** Set when the payload carries sample rows from the demo flag. */
+  demo?: boolean
 }
 
 export type OptimizationDirectiveCategory =

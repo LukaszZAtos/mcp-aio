@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import { runInferenceChatTurn } from '../../agent-env-mcp-server/src/ai/router.js'
+import { demoMode } from '../../agent-env-mcp-server/src/lib/demo.js'
 import { ensureDir, readTextFile, writeFileAtomic } from '../../agent-env-mcp-server/src/lib/fsx.js'
 import { withLock } from '../../agent-env-mcp-server/src/lib/lock.js'
 import { describeError } from '../../agent-env-mcp-server/src/lib/result.js'
@@ -62,6 +63,8 @@ export interface InferenceLatencyMonitorResponse {
   }
   endpoints: EndpointLatencySeriesSummary[]
   recentSamples: InferenceLatencySample[]
+  /** Set when the payload carries sample rows from the demo flag. */
+  demo?: boolean
 }
 
 interface LatencyPersistenceFile {
@@ -119,6 +122,9 @@ export class InferenceLatencyMonitorStore {
     return withLock(this.lockDir, 'inference-latency', async () => {
       const existing = await this.loadRaw()
       if (existing.length > 0) return existing
+      // The baseline series is sample data: without the demo flag a fresh home
+      // shows no latency history until a real probe records a sample.
+      if (!demoMode()) return []
 
       const { providers } = await this.stores.inference.list()
       const now = Date.now()
@@ -430,6 +436,7 @@ export class InferenceLatencyMonitorStore {
       },
       endpoints,
       recentSamples: [...allSamples].sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 40),
+      ...(allSamples.some((sample) => sample.id.includes('_seed_')) ? { demo: true } : {}),
     }
   }
 }

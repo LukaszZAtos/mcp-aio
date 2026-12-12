@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { demoMode } from '../../agent-env-mcp-server/src/lib/demo.js'
 import { readTextFile, writeFileAtomic } from '../../agent-env-mcp-server/src/lib/fsx.js'
 import { redactText } from '../../agent-env-mcp-server/src/lib/redact.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
@@ -77,6 +78,8 @@ export interface MemoryFusionOverviewResponse {
   nodes: MemoryFusionNode[]
   edges: MemoryFusionEdge[]
   fusionHistory: MemoryFusionEventRecord[]
+  /** Set when the payload carries sample rows from the demo flag. */
+  demo?: boolean
 }
 
 export interface CrossPollinateInput {
@@ -236,7 +239,9 @@ export class MemoryFusionStore {
       this.initialized = true
     }
 
-    if (stores && !this.state.seededMultiAgentNamespaces) {
+    // Sample namespaces are demo data: a fresh home starts with an empty fusion
+    // graph instead of a fabricated cross-pollination history.
+    if (stores && demoMode() && !this.state.seededMultiAgentNamespaces) {
       await this.seedBaselineNamespacesIfNeeded(stores)
     }
   }
@@ -536,6 +541,7 @@ export class MemoryFusionStore {
       nodes,
       edges,
       fusionHistory: this.state.events.slice(0, 40),
+      ...(this.state.events.some((event) => event.id.includes('_seed_')) ? { demo: true } : {}),
     }
   }
 

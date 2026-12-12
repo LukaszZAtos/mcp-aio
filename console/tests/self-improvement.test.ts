@@ -3226,25 +3226,13 @@ async function runTests(): Promise<void> {
               }>
             }>
           }
-          assert.ok(trainBody.totals.totalSessions >= 2)
-          assert.ok(trainBody.totals.totalCheckpoints >= 3)
-          assert.ok(trainBody.totals.avgSuccessRateLiftPct > 0)
-          assert.ok(trainBody.totals.avgTokenReductionPct > 0)
-
-          const firstSession = trainBody.sessions[0]!
-          assert.ok(firstSession.checkpoints.length >= 1)
-          const firstCkptId = firstSession.checkpoints[0]!.id
-
-          // B. Verify GET /api/training/checkpoints/:id/diff returns checkpoint + SKILL.md diff
-          const diffRes = await fetch(`${base}/api/training/checkpoints/${encodeURIComponent(firstCkptId)}/diff`, {
-            headers: authHeaders,
-          })
-          assert.equal(diffRes.status, 200)
-          const diffBody = (await diffRes.json()) as {
-            checkpoint: { id: string }
-            skillDiff: { addedLines: number; lines: unknown[] } | null
-          }
-          assert.equal(diffBody.checkpoint.id, firstCkptId)
+          // A fresh home has no sample checkpoints. This test creates its own
+          // and checks the diff against the created one, so the view is proven
+          // on real rows instead of demo rows.
+          assert.equal(trainBody.totals.totalSessions, 0)
+          assert.equal(trainBody.totals.totalCheckpoints, 0)
+          assert.equal((trainBody as { demo?: boolean }).demo, undefined)
+          assert.equal(trainBody.sessions.length, 0)
 
           // C. Record a new custom skill-evolution-checkpoint via POST /api/training/checkpoints
           const createCkptRes = await fetch(`${base}/api/training/checkpoints`, {
@@ -3307,6 +3295,23 @@ async function runTests(): Promise<void> {
           assert.ok(createdCkpt.parameterTweaks.some((t) => t.param === 'maxSteps'))
           assert.ok(createdCkpt.parameterTweaks.some((t) => t.param === 'maxTokenBudget'))
 
+          // B. After the real checkpoint exists, the overview shows it and the
+          // diff endpoint answers for its id.
+          const afterCkptBody = (await (
+            await fetch(`${base}/api/training/sessions`, { headers: authHeaders })
+          ).json()) as { totals: { totalCheckpoints: number }; sessions: Array<{ checkpoints: Array<{ id: string }> }> }
+          assert.ok(afterCkptBody.totals.totalCheckpoints >= 1)
+          assert.ok(afterCkptBody.sessions.some((sess) => sess.checkpoints.some((c) => c.id === createdCkpt.id)))
+          const diffRes = await fetch(`${base}/api/training/checkpoints/${encodeURIComponent(createdCkpt.id)}/diff`, {
+            headers: authHeaders,
+          })
+          assert.equal(diffRes.status, 200)
+          const diffBody = (await diffRes.json()) as {
+            checkpoint: { id: string }
+            skillDiff: { addedLines: number; lines: unknown[] } | null
+          }
+          assert.equal(diffBody.checkpoint.id, createdCkpt.id)
+
           // D. Verify GET /api/inference/latency-monitor & POST /api/inference/latency-monitor/probe
           const latRes = await fetch(`${base}/api/inference/latency-monitor`, { headers: authHeaders })
           assert.equal(latRes.status, 200)
@@ -3314,9 +3319,11 @@ async function runTests(): Promise<void> {
             totals: { endpointsCount: number; totalSamples: number; overallAvgTokensPerSec: number }
             endpoints: Array<{ endpointKey: string; samples: Array<{ tokensPerSec: number; latencyMs: number }> }>
           }
-          assert.ok(latBody.totals.endpointsCount >= 2)
-          assert.ok(latBody.totals.totalSamples >= 20)
-          assert.ok(latBody.totals.overallAvgTokensPerSec > 0)
+          // No sample series on a fresh home: the chart starts empty and only a
+          // real probe adds a point.
+          assert.equal(latBody.totals.totalSamples, 0)
+          assert.equal(latBody.totals.endpointsCount, 0)
+          assert.equal((latBody as { demo?: boolean }).demo, undefined)
 
           const probeRes = await fetch(`${base}/api/inference/latency-monitor/probe`, {
             method: 'POST',
@@ -3467,10 +3474,21 @@ async function runTests(): Promise<void> {
             nodes: Array<{ id: string; key: string; namespace: string; tags: string[] }>
             fusionHistory: Array<{ id: string }>
           }
-          assert.ok(mfGraphBody.totals.namespacesCount >= 4)
-          assert.ok(mfGraphBody.totals.totalMemoryNodes >= 4)
+          // A fresh home has no sample namespaces and no fusion history: the
+          // graph shows only real rows, and the first cross-pollination below
+          // writes the first event.
+          assert.equal(mfGraphBody.fusionHistory.length, 0)
+          assert.ok(mfGraphBody.totals.namespacesCount >= 1)
+          assert.ok(mfGraphBody.totals.totalMemoryNodes >= 1)
           assert.ok(mfGraphBody.nodes.every((n) => Array.isArray(n.tags)))
-          assert.ok(mfGraphBody.fusionHistory.length >= 1)
+
+          await stores.memory.set(
+            'architect/contracts/unified-stores-boundary',
+            'Granica UnifiedStores: każdy zapis przechodzi przez PolicyStore i zostawia wpis w ledgerze C1.',
+            ['contracts', 'architecture'],
+            'overwrite',
+            { author: 'architect' },
+          )
 
           const crossRes = await fetch(`${base}/api/memory-fusion/cross-pollinate`, {
             method: 'POST',
@@ -3492,7 +3510,7 @@ async function runTests(): Promise<void> {
           assert.equal(crossBody.event.sourceNamespace, 'architect')
           assert.equal(crossBody.event.targetNamespace, 'dojo-runner')
           assert.equal(crossBody.targetMemoryKey, 'dojo-runner/cross-pollinated/contracts-unified-stores-boundary')
-          assert.ok(crossBody.overview.totals.totalCrossPollinationsCount >= 2)
+          assert.ok(crossBody.overview.totals.totalCrossPollinationsCount >= 1)
 
           const pollinatedMem = await stores.memory.get(crossBody.targetMemoryKey)
           assert.ok(pollinatedMem && pollinatedMem.tags.includes('cross-pollinated'))
@@ -3586,6 +3604,14 @@ async function runTests(): Promise<void> {
           assert.equal(parsedMcpOpt.status, 'optimized')
           assert.ok(parsedMcpOpt.tracesAnalyzed >= 1)
           assert.ok(parsedMcpOpt.optimizedPrompt.includes('knowledge_context'))
+
+          // The source key is real data for this test, not a seeded row.
+          await invokeMcp('memory_set', {
+            key: 'dojo-runner/benchmarks/token-budget-convergence',
+            value: 'Benchmark Dojo: zbieżność budżetu tokenów po obniżeniu maxSteps do 5.',
+            tags: ['benchmarks', 'token-budget'],
+            author: 'dojo-runner',
+          })
 
           const mcpFuseOut = await invokeMcp('memory_cross_pollinate', {
             sourceKey: 'dojo-runner/benchmarks/token-budget-convergence',
@@ -18484,6 +18510,102 @@ async function runBlockerSuite(tempRoot: string): Promise<void> {
       assert.equal(invalid.json.code, 'INVALID_ARGUMENTS')
       assert.match(String(invalid.json.message), /key/)
       assert.match(String(invalid.json.hint), /Popraw pola: key/)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 76e. The console routes that show the same stores do not ship sample rows
+  // either: the memory-fusion graph, the latency series and the training
+  // checkpoints start empty on a fresh home, and say `demo: true` when the flag
+  // brings the samples back.
+  {
+    const { MemoryFusionStore } = await import('../src/server/memory-fusion.js')
+    const { InferenceLatencyMonitorStore } = await import('../src/server/latency-monitor.js')
+    const { TrainingSessionStore } = await import('../src/server/training-sessions.js')
+
+    const inspect = async (home: string) => {
+      const stores = await createUnifiedStores({ ...testConfig(home) })
+      const fusion = new MemoryFusionStore(home)
+      await fusion.init(stores)
+      const fusionOverview = await fusion.buildOverview(stores)
+      const latency = new InferenceLatencyMonitorStore(stores)
+      const latencyReport = await latency.getMonitorReport(10)
+      const training = new TrainingSessionStore(stores)
+      const trainingOverview = await training.buildOverview()
+      return { fusionOverview, latencyReport, trainingOverview }
+    }
+
+    const previousDemoFlag = process.env.AGENT_ENV_DEMO
+    delete process.env.AGENT_ENV_DEMO
+    try {
+      const plain = await inspect(join(tempRoot, 'b76-console-routes'))
+      assert.ok(
+        !JSON.stringify(plain.fusionOverview).includes('_seed_'),
+        'a fresh home must not show sample fusion events',
+      )
+      assert.equal(plain.fusionOverview.demo, undefined)
+      assert.equal(plain.latencyReport.totals.totalSamples, 0, 'a fresh home must not show sample latency')
+      assert.equal(plain.latencyReport.demo, undefined)
+      assert.ok(
+        !JSON.stringify(plain.trainingOverview).includes('seed'),
+        'a fresh home must not show sample training checkpoints',
+      )
+      assert.equal(plain.trainingOverview.demo, undefined)
+    } finally {
+      process.env.AGENT_ENV_DEMO = '1'
+    }
+    try {
+      const demo = await inspect(join(tempRoot, 'b76-console-routes-demo'))
+      assert.ok(JSON.stringify(demo.fusionOverview).includes('_seed_'))
+      assert.equal(demo.fusionOverview.demo, true)
+      assert.ok(demo.latencyReport.totals.totalSamples > 0)
+      assert.equal(demo.latencyReport.demo, true)
+      assert.ok(JSON.stringify(demo.trainingOverview).includes('seed'))
+      assert.equal(demo.trainingOverview.demo, true)
+    } finally {
+      if (previousDemoFlag === undefined) delete process.env.AGENT_ENV_DEMO
+      else process.env.AGENT_ENV_DEMO = previousDemoFlag
+    }
+  }
+
+  // 76f. The console reads that one error shape instead of printing raw JSON:
+  // code, message and hint in a card, and an empty state with a next step in
+  // the sync panel instead of a blank area.
+  {
+    const { parseToolError } = await import('../src/lib/tool-result.js')
+    const srv = await open(join(tempRoot, 'b76-console-error-card'))
+    try {
+      const refused = await srv.call('secret_set', { name: 'API_KEY', value: 'x' })
+      const card = parseToolError(refused.text)
+      assert.ok(card, 'an error body must parse into the card')
+      assert.equal(card.code, 'IRREVERSIBLE_CONSENT_REQUIRED')
+      assert.match(card.message, /secret_write/)
+      assert.doesNotMatch(card.message, /^IRREVERSIBLE_CONSENT_REQUIRED:/, 'the code lives in its own badge')
+      assert.match(String(card.hint), /--consent grant/)
+      assert.doesNotMatch(`${card.message} ${card.hint}`, /Input validation error/)
+      assert.doesNotMatch(card.message, /^Error: /)
+
+      const invalid = await srv.call('memory_set', { key: 123 })
+      const invalidCard = parseToolError(invalid.text)
+      assert.ok(invalidCard)
+      assert.equal(invalidCard.code, 'INVALID_ARGUMENTS')
+      assert.match(String(invalidCard.hint), /Popraw pola: key/)
+      assert.doesNotMatch(String(invalidCard.message), /Input validation error/)
+
+      assert.equal(parseToolError('{"ok":true,"total":0}'), null)
+      assert.equal(parseToolError('plain text'), null)
+
+      // The panel and the sync strip render these fields, not the raw blob.
+      const bridge = await readFile(join(process.cwd(), 'src', 'views', 'McpCatalogBridgeView.tsx'), 'utf8')
+      assert.match(bridge, /parseToolError/)
+      assert.match(bridge, /data-testid="tool-error-card"/)
+      assert.match(bridge, /runError\.hint/)
+      const syncBar = await readFile(join(process.cwd(), 'src', 'components', 'AgentStateSyncBar.tsx'), 'utf8')
+      assert.match(syncBar, /data-testid="state-sync-empty"/)
+      // The sessions table is wider than 375 px, so it must scroll inside its
+      // own box: without `overflow-x-auto` the whole page widened by 21 px.
+      assert.match(syncBar, /rounded-lg overflow-x-auto overflow-y-hidden[^>]*>\s*<table className="w-full min-w-\[520px\]/)
     } finally {
       await srv.close()
     }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
+import { demoMode } from '../../agent-env-mcp-server/src/lib/demo.js'
 import { ensureDir, readTextFile, writeFileAtomic } from '../../agent-env-mcp-server/src/lib/fsx.js'
 import { withLock } from '../../agent-env-mcp-server/src/lib/lock.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
@@ -108,6 +109,8 @@ export interface TrainingSessionsOverviewResponse {
   }
   sessions: TrainingSessionSummary[]
   checkpoints: SkillEvolutionCheckpoint[]
+  /** Set when the payload carries sample rows from the demo flag. */
+  demo?: boolean
 }
 
 interface TrainingCheckpointsFile {
@@ -273,6 +276,8 @@ export class TrainingSessionStore {
     return withLock(this.lockDir, 'training-checkpoints', async () => {
       const existing = await this.loadRaw()
       if (existing.length > 0) return existing
+      // Sample checkpoints are demo data: they describe runs that never happened.
+      if (!demoMode()) return []
 
       const [reflections, snapshots] = await Promise.all([
         this.stores.reflections.list(),
@@ -738,6 +743,7 @@ export class TrainingSessionStore {
       },
       sessions,
       checkpoints: allCheckpoints,
+      ...(JSON.stringify(allCheckpoints).includes('seed') ? { demo: true } : {}),
     }
   }
 

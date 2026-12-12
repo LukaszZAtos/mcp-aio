@@ -1199,6 +1199,23 @@ który coś doda: `goal_set`, pierwsze zadanie testowe, `trace_record` albo
 `orchestrator_project_create`. Pusta lista nie jest awarią i nie potrzebuje
 zgody.
 
+### Co pokazuje konsola
+
+Panel „Uruchom narzędzie" (`McpCatalogBridgeView`) czyta ten sam kształt przez
+`src/lib/tool-result.ts`: badge z `code`, zdanie `message` i `hint` pod „Co
+dalej". Surowy JSON stoi schowany w `<details>`, więc operator nie dostaje
+`Input validation error: …` ani `Error: …` jako jedynej odpowiedzi.
+
+Panel synchronizacji (`AgentStateSyncBar`) na pustym home nie rysuje pustej
+przestrzeni: pokazuje „Brak zdarzeń synchronizacji", wyjaśnienie i krok
+`memory_set`.
+
+Trasy, które wcześniej siały próbki i pokazywały je jako historię, też są
+za flagą demo: `/api/memory-fusion/graph`, `/api/inference/latency-monitor`
+i `/api/training/sessions`. Bez flagi graf fuzji ma zero zdarzeń, wykres
+latencji zero próbek, a trening zero punktów kontrolnych; z flagą odpowiedź ma
+`demo: true`. Zrzuty czterech szerokości są w `console/docs/proof-console/`.
+
 Suita 76 pilnuje czterech rzeczy naraz: zapis notatki na świeżym home działa,
 `secret_set` nadal jest odmawiany, `_seed_` i `demo` nie wychodzą bez flagi,
 paragon dla `claude-sonnet-5-5` i `claude-haiku-5-5` liczy koszt, a odmowa,

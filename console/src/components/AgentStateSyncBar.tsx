@@ -547,8 +547,8 @@ export function AgentStateSyncBar({
                   </span>
                 </div>
 
-                <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                  <table className="w-full text-left border-collapse">
+                <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto overflow-y-hidden">
+                  <table className="w-full min-w-[520px] text-left border-collapse">
                     <thead>
                       <tr className="bg-slate-100/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
                         <th className="py-2 px-3 font-medium">Sesja / Agent</th>
@@ -680,6 +680,22 @@ export function AgentStateSyncBar({
                 </div>
 
                 <div className="space-y-2">
+                  {(statusReport?.recentEvents ?? []).length === 0 && (
+                    <div
+                      data-testid="state-sync-empty"
+                      className="p-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-400 space-y-1"
+                    >
+                      <p className="font-semibold text-slate-700 dark:text-slate-200">Brak zdarzeń synchronizacji</p>
+                      <p>
+                        Świeży home nie ma historii. Pierwsze zdarzenie pojawi się, gdy agent zapisze notatkę,
+                        zaktualizuje skill albo zmieni politykę.
+                      </p>
+                      <p>
+                        Krok dalej: wykonaj <code className="font-mono">memory_set</code> i wróć tutaj — lista pokaże
+                        wtedy prawdziwe zdarzenie z jego numerem rewizji.
+                      </p>
+                    </div>
+                  )}
                   {(statusReport?.recentEvents ?? []).map((ev) => {
                     const badge = DOMAIN_BADGE_MAP[ev.domain] ?? DOMAIN_BADGE_MAP.shared_memory
                     return (

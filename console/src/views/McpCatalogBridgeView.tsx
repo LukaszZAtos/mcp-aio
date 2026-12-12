@@ -27,6 +27,7 @@ import {
   type TechnicalEvidenceSubject,
 } from '../components/TechnicalEvidenceModal'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
+import { parseToolError } from '../lib/tool-result'
 import type {
   AgentCoordinationHubOverview,
   AgentPresenceNode,
@@ -401,6 +402,10 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       setHealBusy(false)
     }
   }
+
+  // The one error shape every tool returns: code, message, hint. The card below
+  // reads it, so the panel never prints raw JSON as the only answer.
+  const runError = useMemo(() => parseToolError(runResult?.output), [runResult])
 
   async function handleRunTool() {
     if (!selectedTool) return
@@ -1177,9 +1182,40 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           </button>
                         </div>
                       </div>
-                      <pre className="p-3 rounded-md bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-all">
-                        {runResult.output}
-                      </pre>
+                      {runError && (
+                        <div
+                          data-testid="tool-error-card"
+                          className="p-3 rounded-md border border-red-500/40 bg-red-50 dark:bg-red-950/20 space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-mono font-semibold uppercase tracking-wide">
+                              {runError.code}
+                            </span>
+                            <span className="text-xs font-semibold text-red-700 dark:text-red-300">Narzędzie odmówiło wykonania</span>
+                          </div>
+                          <p className="text-xs text-slate-700 dark:text-slate-200 break-words">{runError.message}</p>
+                          {runError.hint && (
+                            <p className="text-xs text-slate-600 dark:text-slate-300 break-words">
+                              <span className="font-semibold">Co dalej: </span>
+                              {runError.hint}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {runError ? (
+                        <details className="rounded-md bg-slate-900 text-slate-100">
+                          <summary className="px-3 py-2 text-[11px] font-mono cursor-pointer select-none">
+                            Surowa odpowiedź (JSON)
+                          </summary>
+                          <pre className="px-3 pb-3 text-[11px] font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-all">
+                            {runResult.output}
+                          </pre>
+                        </details>
+                      ) : (
+                        <pre className="p-3 rounded-md bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-all">
+                          {runResult.output}
+                        </pre>
+                      )}
 
                       {inlineDiagnosis && (
                         <div className="p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-2 text-xs">

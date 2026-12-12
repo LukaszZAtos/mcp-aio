@@ -3,6 +3,40 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.22 - 2026-12-12
+
+### Konsola pokazuje nowy kontrakt odpowiedzi
+
+Klient MCP zgłosił cztery blokery; 0.1.21 naprawiło serwer. Ta wersja domyka
+dowód w konsoli i usuwa to, co ekran nadal pokazywał ze starych danych.
+
+- **Błąd ma kartę, nie surowy JSON.** Nowy `src/lib/tool-result.ts`
+  (`parseToolError`) czyta `{ ok: false, code, message, hint }`. Panel
+  „Uruchom narzędzie" w `McpCatalogBridgeView` pokazuje badge z `code`,
+  zdanie `message` i `hint` jako „Co dalej", a surowy JSON jest schowany
+  w `<details>`. Nie ma już `Input validation error: …` ani `Error: …`
+  jako jedynej odpowiedzi.
+- **Pusty stan synchronizacji ma krok dalej.** Panel `AgentStateSyncBar`
+  rysował pustą przestrzeń, gdy `recentEvents` było puste. Teraz pokazuje
+  „Brak zdarzeń synchronizacji" z wyjaśnieniem i krokiem `memory_set`.
+- **Tabela sesji nie poszerza strony na 375 px.** Tabela „Hot-Synced Sessions"
+  miała 497 px szerokości i rozpychała całą stronę o 21 px. Teraz przewija się
+  we własnym boksie (`overflow-x-auto`, `min-w-[520px]`); `scrollWidth` równa
+  się `clientWidth` na 375, 768, 1440 i 2560 px. Suita 76f pilnuje obu linii.
+- **Trasy konsoli nie wysyłają wierszy demo.** `/api/memory-fusion/graph`,
+  `/api/inference/latency-monitor` i `/api/training/sessions` siały próbki
+  (`mfuse_seed_01`, `lat_seed_*`, `run_seed_*`) na świeżym home i pokazywały je
+  jako historię. Teraz seeding działa tylko z `AGENT_ENV_DEMO=1`, a odpowiedź
+  z próbkami ma `demo: true`. Świeży home: graf fuzji bez zdarzeń, wykres
+  latencji bez serii, punkty kontrolne treningu bez sesji.
+- **Suita 76e i 76f.** 76e sprawdza trzy trasy (bez flagi zero wierszy demo,
+  z flagą `demo: true`), 76f czyta prawdziwe odpowiedzi `secret_set` i błędnej
+  walidacji przez `parseToolError` i pilnuje, żeby panel oraz pasek
+  synchronizacji renderowały te pola, a nie surowy blob. Starsze bloki
+  (11l-6, fuzja pamięci) tworzą teraz własne wiersze zamiast czytać seed.
+- **Dowód na żywo.** Konsola na świeżym `AGENT_ENV_HOME` (port 4400), zrzuty
+  375/768/1440/2560 px w `console/docs/proof-console/`.
+
 ## 0.1.21 - 2026-12-12
 
 ### Cztery blokery z oceny klienta MCP (commit 8d28324)
