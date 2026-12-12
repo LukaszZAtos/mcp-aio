@@ -15,6 +15,7 @@ import { MANUAL_SUMMARY } from './manual.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { ProcessManager } from './runtime/processes.js'
+import { AgentControlStore } from './store/agent-control.js'
 import { AppStore } from './store/apps.js'
 import { ArtifactSpillStore } from './store/artifacts.js'
 import { AutomationStore } from './store/automations.js'
@@ -66,6 +67,7 @@ import { TaskStore } from './store/tasks.js'
 import { TokenStore } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { WorkflowStore } from './store/workflows.js'
+import { registerAgentControlTools } from './tools/agents.js'
 import { registerAppTools } from './tools/apps.js'
 import { registerAuditTools } from './tools/audit.js'
 import { registerArtifactTools } from './tools/artifacts.js'
@@ -124,6 +126,7 @@ export interface UnifiedStores {
   tokens: TokenStore
   appStore: AppStore
   apps: AppsManager
+  agentControl: AgentControlStore
   pagesStore: CloudflarePagesStore
   pages: CloudflarePagesService
   git: GitService
@@ -223,6 +226,7 @@ export async function createUnifiedStores(
   const tokens = new TokenStore(cfg.tokensFile)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
+  const agentControl = new AgentControlStore(join(cfg.home, 'agents.json'))
   const sources = new SourceStore(cfg.sourcesFile, cfg.sourcesCacheDir, defaultSources(cfg))
   const tasks = new TaskStore(cfg.tasksFile)
   const secrets = new SecretStore(cfg.secretsFile, cfg.secretKey)
@@ -284,6 +288,7 @@ export async function createUnifiedStores(
     traces.init(),
     tokens.init(),
     appStore.init(),
+    agentControl.init(),
     pagesStore.init(),
     sqlite.init(),
     bridge.init(),
@@ -336,6 +341,7 @@ export async function createUnifiedStores(
     tokens,
     appStore,
     apps,
+    agentControl,
     pagesStore,
     pages,
     git,
@@ -859,6 +865,12 @@ export function buildMcpServerInstance(
   // One ledger for the process: the guard writes its refusals here, the test
   // tools append their runs, and the outcome tools read the same file.
   const outcomeStore = new OutcomeStore(stores.config.outcomesFile)
+  const agentSources = {
+    traces: stores.traces,
+    runs: stores.runs,
+    outcomes: outcomeStore,
+    costLedger: () => stores.costAttribution.listLedger({ limit: 300 }),
+  }
 
   installToolTracing(server, stores.traces, sessionId, agent, stores.secrets)
   installPolicyGuardAndFilter(server, stores, {
@@ -1180,6 +1192,11 @@ export function buildMcpServerInstance(
   })
   registerHandoverTools(server, stores.handovers, stores.traces, context)
   registerTokenTools(server, stores.tokens, stores.config)
+  registerAgentControlTools(server, {
+    agents: stores.agentControl,
+    tokens: stores.tokens,
+    sources: agentSources,
+  }, context)
   registerAppTools(server, stores.apps)
   registerCloudflareTools(server, stores.pages, stores.traces, stores.graph, context)
   registerBrowserTools(server, stores.config, stores.browserSessions)

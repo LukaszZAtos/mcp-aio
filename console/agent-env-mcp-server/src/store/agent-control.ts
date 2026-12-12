@@ -1,0 +1,1123 @@
+/**
+ * Agent Control Center store.
+ *
+ * One file holds the three things an operator controls: the agent registry, the
+ * command inbox and the swarms. It is the single source of truth for all three,
+ * so the MCP tools, the REST API and the console view never keep a second copy.
+ *
+ * The file is versioned. A document without a version, or from an older
+ * release, is adopted in memory and written back once; a document from a newer
+ * release is refused before any byte changes.
+ *
+ * Activity is not counted here. The store reads traces, runs, outcomes and the
+ * cost ledger that already exist, so a call is counted the same way the rest of
+ * the product counts it.
+ */
+import { randomBytes } from 'node:crypto'
+import { dirname } from 'node:path'
+
+import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { withLock } from '../lib/lock.js'
+import type { OutcomeRecord } from './outcomes.js'
+import type { AgentRunRecord } from './runs.js'
+import type { TraceEvent } from './traces.js'
+
+export const AGENT_STORE_VERSION = 1
+export const AGENT_STORE_SCHEMA_VERSION = 1
+
+export const AGENT_STATUSES = ['enabled', 'disabled'] as const
+export type AgentStatus = (typeof AGENT_STATUSES)[number]
+
+export const AGENT_ACTIVITY_STATES = ['idle', 'working', 'waiting', 'blocked', 'error'] as const
+export type AgentActivityState = (typeof AGENT_ACTIVITY_STATES)[number]
+
+export const COMMAND_STATUSES = ['queued', 'sent', 'ack', 'done', 'failed'] as const
+export type CommandStatus = (typeof COMMAND_STATUSES)[number]
+
+export const SWARM_MODES = ['parallel', 'sequential', 'lead_decides'] as const
+export type SwarmMode = (typeof SWARM_MODES)[number]
+
+export const SWARM_STATUSES = ['draft', 'running', 'completed', 'partial', 'failed'] as const
+export type SwarmStatus = (typeof SWARM_STATUSES)[number]
+
+export interface AgentHistoryChange {
+  field: string
+  before: string | null
+  after: string | null
+}
+
+export interface AgentHistoryEntry {
+  id: string
+  at: string
+  actor: string
+  action: string
+  note: string
+  changes: AgentHistoryChange[]
+}
+
+export interface AgentLimits {
+  maxCostUsd: number | null
+  maxTasksPerDay: number | null
+}
+
+export interface AgentRecord {
+  id: string
+  name: string
+  role: string
+  description: string
+  model: string
+  mcpProfile: string | null
+  allowedGroups: string[]
+  limits: AgentLimits
+  status: AgentStatus
+  /** Session id pinned on the agent token, so its runs and traces are attributable. */
+  sessionId: string
+  tokenId: string | null
+  tokenPrefix: string | null
+  tokenIssuedAt: string | null
+  createdAt: string
+  updatedAt: string
+  disabledAt: string | null
+  history: AgentHistoryEntry[]
+}
+
+export interface AgentCommandRecord {
+  id: string
+  agentId: string
+  swarmId: string | null
+  text: string
+  priority: 'low' | 'normal' | 'high'
+  status: CommandStatus
+  createdBy: string
+  requiresApproval: boolean
+  createdAt: string
+  sentAt: string | null
+  ackAt: string | null
+  finishedAt: string | null
+  resultSummary: string | null
+  error: string | null
+}
+
+export interface SwarmMemberRun {
+  agentId: string
+  agentName: string
+  status: 'queued' | 'running' | 'done' | 'failed'
+  commandId: string | null
+  runId: string | null
+  outputSummary: string | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+export interface SwarmRecord {
+  id: string
+  name: string
+  mode: SwarmMode
+  task: string
+  leadAgentId: string
+  memberIds: string[]
+  status: SwarmStatus
+  createdBy: string
+  createdAt: string
+  startedAt: string | null
+  finishedAt: string | null
+  memberRuns: SwarmMemberRun[]
+}
+
+export interface AgentStoreFile {
+  version: number
+  schemaVersion: number
+  agents: AgentRecord[]
+  commands: AgentCommandRecord[]
+  swarms: SwarmRecord[]
+}
+
+export interface AgentActivityCall {
+  ts: string
+  tool: string
+  status: 'ok' | 'error'
+  durationMs: number | null
+  tokens: number | null
+}
+
+export interface AgentActivityReport {
+  agentId: string
+  agentName: string
+  state: AgentActivityState
+  lastActiveAt: string | null
+  secondsSinceActivity: number | null
+  calls: number
+  errors: number
+  tokens: number
+  costUsd: number
+  successRatePct: number | null
+  medianLatencyMs: number | null
+  topTools: Array<{ tool: string; calls: number }>
+  lastTask: string | null
+  recentCalls: AgentActivityCall[]
+  timeline: Array<{ date: string; calls: number; errors: number }>
+  runs: number
+  failedRuns: number
+  openCommands: number
+}
+
+export interface AgentActivitySources {
+  traces: { read(filter?: { limit?: number }): Promise<TraceEvent[]> }
+  runs: { list(limit?: number): Promise<AgentRunRecord[]> }
+  outcomes: { all(): Promise<{ records: OutcomeRecord[] }> }
+  costLedger: () => Promise<Array<{ agentId: string; agentName: string; costUsd: number; totalTokens: number; recordedAt: string }>>
+}
+
+const AGENT_ID_PATTERN = /^agt_[0-9a-f]{10}$/
+const SWARM_ID_PATTERN = /^swm_[0-9a-f]{10}$/
+const COMMAND_ID_PATTERN = /^cmd_[0-9a-f]{10}$/
+
+function newId(prefix: string): string {
+  return `${prefix}_${randomBytes(5).toString('hex')}`
+}
+
+function nowIso(): string {
+  return new Date().toISOString()
+}
+
+function cap(value: string, limit: number): string {
+  const trimmed = value.trim()
+  return trimmed.length > limit ? `${trimmed.slice(0, limit)}...` : trimmed
+}
+
+function asString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
+}
+
+function asNumberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function asStatus(value: unknown): AgentStatus {
+  return AGENT_STATUSES.includes(value as AgentStatus) ? (value as AgentStatus) : 'enabled'
+}
+
+function asCommandStatus(value: unknown): CommandStatus {
+  return COMMAND_STATUSES.includes(value as CommandStatus) ? (value as CommandStatus) : 'queued'
+}
+
+function asSwarmMode(value: unknown): SwarmMode {
+  return SWARM_MODES.includes(value as SwarmMode) ? (value as SwarmMode) : 'parallel'
+}
+
+function asSwarmStatus(value: unknown): SwarmStatus {
+  return SWARM_STATUSES.includes(value as SwarmStatus) ? (value as SwarmStatus) : 'draft'
+}
+
+function normalizeHistory(value: unknown): AgentHistoryEntry[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+    .map((entry) => ({
+      id: asString(entry.id) || newId('hst'),
+      at: asString(entry.at) || nowIso(),
+      actor: asString(entry.actor, 'operator'),
+      action: asString(entry.action, 'update'),
+      note: asString(entry.note),
+      changes: Array.isArray(entry.changes)
+        ? (entry.changes as unknown[])
+            .filter((change): change is Record<string, unknown> => Boolean(change) && typeof change === 'object')
+            .map((change) => ({
+              field: asString(change.field),
+              before: typeof change.before === 'string' ? change.before : null,
+              after: typeof change.after === 'string' ? change.after : null,
+            }))
+        : [],
+    }))
+}
+
+function normalizeAgent(raw: Record<string, unknown>): AgentRecord | null {
+  const id = asString(raw.id)
+  const name = asString(raw.name).trim()
+  if (!id || !name) return null
+  const limitsRaw = raw.limits && typeof raw.limits === 'object' ? (raw.limits as Record<string, unknown>) : {}
+  return {
+    id,
+    name,
+    role: asString(raw.role, 'agent'),
+    description: asString(raw.description),
+    model: asString(raw.model, 'auto'),
+    mcpProfile: typeof raw.mcpProfile === 'string' ? raw.mcpProfile : null,
+    allowedGroups: asStringArray(raw.allowedGroups),
+    limits: {
+      maxCostUsd: asNumberOrNull(limitsRaw.maxCostUsd),
+      maxTasksPerDay: asNumberOrNull(limitsRaw.maxTasksPerDay),
+    },
+    status: asStatus(raw.status),
+    sessionId: asString(raw.sessionId) || id,
+    tokenId: typeof raw.tokenId === 'string' ? raw.tokenId : null,
+    tokenPrefix: typeof raw.tokenPrefix === 'string' ? raw.tokenPrefix : null,
+    tokenIssuedAt: typeof raw.tokenIssuedAt === 'string' ? raw.tokenIssuedAt : null,
+    createdAt: asString(raw.createdAt) || nowIso(),
+    updatedAt: asString(raw.updatedAt) || nowIso(),
+    disabledAt: typeof raw.disabledAt === 'string' ? raw.disabledAt : null,
+    history: normalizeHistory(raw.history),
+  }
+}
+
+function normalizeCommand(raw: Record<string, unknown>): AgentCommandRecord | null {
+  const id = asString(raw.id)
+  const agentId = asString(raw.agentId)
+  if (!id || !agentId) return null
+  return {
+    id,
+    agentId,
+    swarmId: typeof raw.swarmId === 'string' ? raw.swarmId : null,
+    text: asString(raw.text),
+    priority: raw.priority === 'low' || raw.priority === 'high' ? raw.priority : 'normal',
+    status: asCommandStatus(raw.status),
+    createdBy: asString(raw.createdBy, 'operator'),
+    requiresApproval: raw.requiresApproval === true,
+    createdAt: asString(raw.createdAt) || nowIso(),
+    sentAt: typeof raw.sentAt === 'string' ? raw.sentAt : null,
+    ackAt: typeof raw.ackAt === 'string' ? raw.ackAt : null,
+    finishedAt: typeof raw.finishedAt === 'string' ? raw.finishedAt : null,
+    resultSummary: typeof raw.resultSummary === 'string' ? raw.resultSummary : null,
+    error: typeof raw.error === 'string' ? raw.error : null,
+  }
+}
+
+function normalizeSwarm(raw: Record<string, unknown>): SwarmRecord | null {
+  const id = asString(raw.id)
+  const name = asString(raw.name).trim()
+  if (!id || !name) return null
+  const memberRuns = Array.isArray(raw.memberRuns)
+    ? (raw.memberRuns as unknown[])
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+        .map((entry) => ({
+          agentId: asString(entry.agentId),
+          agentName: asString(entry.agentName),
+          status:
+            entry.status === 'running' || entry.status === 'done' || entry.status === 'failed'
+              ? (entry.status as SwarmMemberRun['status'])
+              : ('queued' as const),
+          commandId: typeof entry.commandId === 'string' ? entry.commandId : null,
+          runId: typeof entry.runId === 'string' ? entry.runId : null,
+          outputSummary: typeof entry.outputSummary === 'string' ? entry.outputSummary : null,
+          startedAt: typeof entry.startedAt === 'string' ? entry.startedAt : null,
+          finishedAt: typeof entry.finishedAt === 'string' ? entry.finishedAt : null,
+        }))
+    : []
+  return {
+    id,
+    name,
+    mode: asSwarmMode(raw.mode),
+    task: asString(raw.task),
+    leadAgentId: asString(raw.leadAgentId),
+    memberIds: asStringArray(raw.memberIds),
+    status: asSwarmStatus(raw.status),
+    createdBy: asString(raw.createdBy, 'operator'),
+    createdAt: asString(raw.createdAt) || nowIso(),
+    startedAt: typeof raw.startedAt === 'string' ? raw.startedAt : null,
+    finishedAt: typeof raw.finishedAt === 'string' ? raw.finishedAt : null,
+    memberRuns,
+  }
+}
+
+/**
+ * Moves any stored document to the current format. It never drops a record and
+ * it refuses a document written by a newer release.
+ */
+export function migrateAgentStoreDocument(input: unknown): AgentStoreFile {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { version: AGENT_STORE_VERSION, schemaVersion: AGENT_STORE_SCHEMA_VERSION, agents: [], commands: [], swarms: [] }
+  }
+  const document = input as Record<string, unknown>
+  const foundVersion = typeof document.version === 'number' ? document.version : 0
+  if (foundVersion > AGENT_STORE_VERSION) {
+    throw new Error(
+      `The agent store version ${foundVersion} is newer than this release supports (${AGENT_STORE_VERSION}). No file was changed.`,
+    )
+  }
+  const agents = Array.isArray(document.agents)
+    ? (document.agents as unknown[])
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+        .map(normalizeAgent)
+        .filter((entry): entry is AgentRecord => entry !== null)
+    : []
+  const commands = Array.isArray(document.commands)
+    ? (document.commands as unknown[])
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+        .map(normalizeCommand)
+        .filter((entry): entry is AgentCommandRecord => entry !== null)
+    : []
+  const swarms = Array.isArray(document.swarms)
+    ? (document.swarms as unknown[])
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+        .map(normalizeSwarm)
+        .filter((entry): entry is SwarmRecord => entry !== null)
+    : []
+  return { version: AGENT_STORE_VERSION, schemaVersion: AGENT_STORE_SCHEMA_VERSION, agents, commands, swarms }
+}
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 0
+    ? Math.round((sorted[middle - 1]! + sorted[middle]!) / 2)
+    : sorted[middle]!
+}
+
+/**
+ * Reads the existing sources and turns them into one report for one agent.
+ * A trace counts for an agent when its `agent` field, session id or token label
+ * names the agent, so no second telemetry path is created.
+ */
+export async function collectAgentActivity(
+  agent: AgentRecord,
+  sources: AgentActivitySources,
+  options: { limit?: number; now?: number } = {},
+): Promise<AgentActivityReport> {
+  const limit = options.limit ?? 25
+  const now = options.now ?? Date.now()
+  const [traces, runs, outcomes, ledger] = await Promise.all([
+    sources.traces.read({ limit: 500 }).catch(() => [] as TraceEvent[]),
+    sources.runs.list(100).catch(() => [] as AgentRunRecord[]),
+    sources.outcomes.all().catch(() => ({ records: [] as OutcomeRecord[] })),
+    sources.costLedger().catch(() => []),
+  ])
+
+  const name = agent.name.toLowerCase()
+  const aliases = new Set([agent.id.toLowerCase(), name, `agent:${name}`, `agent: ${name}`])
+  const belongs = (value: string | undefined | null): boolean => {
+    if (!value) return false
+    const lower = value.trim().toLowerCase()
+    return aliases.has(lower) || lower.includes(name)
+  }
+
+  const agentTraces = traces.filter((event) => belongs(event.agent) || event.sessionId === agent.sessionId)
+  const calls = agentTraces.filter((event) => typeof event.tool === 'string')
+  const errors = calls.filter((event) => event.status === 'error')
+  const latencies = calls.map((event) => event.durationMs).filter((value): value is number => typeof value === 'number')
+  const tokensFromTraces = calls.reduce((sum, event) => sum + (typeof event.tokens === 'number' ? event.tokens : 0), 0)
+
+  const toolCounts = new Map<string, number>()
+  for (const event of calls) {
+    if (!event.tool) continue
+    toolCounts.set(event.tool, (toolCounts.get(event.tool) ?? 0) + 1)
+  }
+  const topTools = [...toolCounts.entries()]
+    .map(([tool, count]) => ({ tool, calls: count }))
+    .sort((a, b) => b.calls - a.calls || a.tool.localeCompare(b.tool))
+    .slice(0, 5)
+
+  const agentRuns = runs.filter((run) => run.sessionId === agent.sessionId || belongs(run.personaName))
+  const agentOutcomes = outcomes.records.filter((record) => belongs(record.agent))
+  const costRecords = ledger.filter((record) => belongs(record.agentId) || belongs(record.agentName))
+  const costUsd = Math.round(costRecords.reduce((sum, record) => sum + record.costUsd, 0) * 10000) / 10000
+  const tokens = tokensFromTraces + costRecords.reduce((sum, record) => sum + record.totalTokens, 0)
+
+  const lastTrace = [...agentTraces].sort((a, b) => b.ts.localeCompare(a.ts))[0] ?? null
+  const lastRun = [...agentRuns]
+    .sort((a, b) => (a.updatedAt ?? '').localeCompare(b.updatedAt ?? ''))
+    .at(-1) ?? null
+  const lastOutcome = [...agentOutcomes].sort((a, b) => b.at.localeCompare(a.at))[0] ?? null
+  const lastActiveCandidates = [lastTrace?.ts, lastRun?.updatedAt, lastOutcome?.at].filter(
+    (value): value is string => typeof value === 'string' && value.length > 0,
+  )
+  const lastActiveAt = lastActiveCandidates.sort().at(-1) ?? null
+  const secondsSinceActivity = lastActiveAt ? Math.max(0, Math.round((now - Date.parse(lastActiveAt)) / 1000)) : null
+
+  const timelineMap = new Map<string, { calls: number; errors: number }>()
+  for (const event of calls) {
+    const date = event.ts.slice(0, 10)
+    const bucket = timelineMap.get(date) ?? { calls: 0, errors: 0 }
+    bucket.calls += 1
+    if (event.status === 'error') bucket.errors += 1
+    timelineMap.set(date, bucket)
+  }
+  const timeline = [...timelineMap.entries()]
+    .map(([date, bucket]) => ({ date, ...bucket }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-14)
+
+  const openCommands = 0
+  let state: AgentActivityState = 'idle'
+  if (agent.status === 'disabled') state = 'idle'
+  else if (lastOutcome && lastOutcome.outcome === 'failed' && lastTrace?.status === 'error') state = 'error'
+  else if (calls.some((event) => event.status === 'error') && secondsSinceActivity !== null && secondsSinceActivity < 300) state = 'error'
+  else if (agentRuns.some((run) => run.status === 'running')) state = 'working'
+  else if (secondsSinceActivity !== null && secondsSinceActivity < 120) state = 'working'
+  else if (lastTrace && lastTrace.status === 'ok' && secondsSinceActivity !== null && secondsSinceActivity < 600) state = 'waiting'
+
+  const recordedSuccesses = agentOutcomes.filter((record) => record.outcome === 'success').length
+  const successRatePct =
+    agentOutcomes.length > 0
+      ? Math.round((recordedSuccesses / agentOutcomes.length) * 100)
+      : calls.length > 0
+        ? Math.round(((calls.length - errors.length) / calls.length) * 100)
+        : null
+
+  return {
+    agentId: agent.id,
+    agentName: agent.name,
+    state,
+    lastActiveAt,
+    secondsSinceActivity,
+    calls: calls.length,
+    errors: errors.length,
+    tokens,
+    costUsd,
+    successRatePct,
+    medianLatencyMs: median(latencies),
+    topTools,
+    lastTask: lastRun?.title ?? lastOutcome?.kind ?? null,
+    recentCalls: [...calls]
+      .sort((a, b) => b.ts.localeCompare(a.ts))
+      .slice(0, limit)
+      .map((event) => ({
+        ts: event.ts,
+        tool: event.tool ?? 'unknown',
+        status: event.status,
+        durationMs: typeof event.durationMs === 'number' ? event.durationMs : null,
+        tokens: typeof event.tokens === 'number' ? event.tokens : null,
+      })),
+    timeline,
+    runs: agentRuns.length,
+    failedRuns: agentRuns.filter((run) => run.status === 'failed').length,
+    openCommands,
+  }
+}
+
+export class AgentControlStore {
+  private readonly lockDir: string
+
+  constructor(private readonly filePath: string) {
+    this.lockDir = dirname(filePath)
+  }
+
+  async init(): Promise<void> {
+    await ensureDir(dirname(this.filePath))
+    await this.load()
+  }
+
+  private async load(): Promise<AgentStoreFile> {
+    const raw = await readTextFile(this.filePath)
+    if (!raw) return migrateAgentStoreDocument(null)
+    try {
+      return migrateAgentStoreDocument(JSON.parse(raw))
+    } catch (error) {
+      if (error instanceof SyntaxError) return migrateAgentStoreDocument(null)
+      throw error
+    }
+  }
+
+  private async save(document: AgentStoreFile): Promise<void> {
+    await writeFileAtomic(this.filePath, `${JSON.stringify(document, null, 2)}\n`, { mode: 0o600 })
+  }
+
+  async listAgents(): Promise<AgentRecord[]> {
+    const document = await this.load()
+    return [...document.agents].sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  async getAgent(idOrName: string): Promise<AgentRecord | null> {
+    const document = await this.load()
+    const needle = idOrName.trim().toLowerCase()
+    return (
+      document.agents.find((agent) => agent.id === idOrName) ??
+      document.agents.find((agent) => agent.name.toLowerCase() === needle) ??
+      null
+    )
+  }
+
+  async createAgent(
+    input: {
+      name: string
+      role: string
+      description?: string
+      model?: string
+      mcpProfile?: string | null
+      allowedGroups?: string[]
+      maxCostUsd?: number | null
+      maxTasksPerDay?: number | null
+    },
+    actor: string,
+  ): Promise<AgentRecord> {
+    const name = input.name.trim()
+    if (name.length < 2) throw new Error('An agent name needs at least 2 characters.')
+    const document = await this.load()
+    if (document.agents.some((agent) => agent.name.toLowerCase() === name.toLowerCase())) {
+      throw new Error(`An agent named "${name}" already exists. Names must be unique.`)
+    }
+    const id = newId('agt')
+    const now = nowIso()
+    const agent: AgentRecord = {
+      id,
+      name,
+      role: input.role.trim() || 'agent',
+      description: input.description?.trim() ?? '',
+      model: input.model?.trim() || 'auto',
+      mcpProfile: input.mcpProfile ?? null,
+      allowedGroups: Array.from(new Set((input.allowedGroups ?? []).map((group) => group.trim()).filter(Boolean))).sort(),
+      limits: {
+        maxCostUsd: input.maxCostUsd ?? null,
+        maxTasksPerDay: input.maxTasksPerDay ?? null,
+      },
+      status: 'enabled',
+      sessionId: id,
+      tokenId: null,
+      tokenPrefix: null,
+      tokenIssuedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      disabledAt: null,
+      history: [
+        {
+          id: newId('hst'),
+          at: now,
+          actor,
+          action: 'created',
+          note: `Agent "${name}" registered with role "${input.role.trim() || 'agent'}".`,
+          changes: [],
+        },
+      ],
+    }
+    document.agents.push(agent)
+    await this.save(document)
+    return agent
+  }
+
+  async updateAgent(
+    idOrName: string,
+    patch: {
+      name?: string
+      role?: string
+      description?: string
+      model?: string
+      mcpProfile?: string | null
+      allowedGroups?: string[]
+      maxCostUsd?: number | null
+      maxTasksPerDay?: number | null
+    },
+    actor: string,
+  ): Promise<AgentRecord> {
+    const document = await this.load()
+    const agent = this.findInDocument(document, idOrName)
+    if (!agent) throw new Error(`Agent "${idOrName}" was not found.`)
+    const changes: AgentHistoryChange[] = []
+    const apply = (field: string, next: string | null, previous: string | null, set: () => void) => {
+      if (next === previous) return
+      set()
+      changes.push({ field, before: previous, after: next })
+    }
+    if (patch.name !== undefined) {
+      const nextName = patch.name.trim()
+      if (nextName.length < 2) throw new Error('An agent name needs at least 2 characters.')
+      if (
+        document.agents.some(
+          (candidate) => candidate.id !== agent.id && candidate.name.toLowerCase() === nextName.toLowerCase(),
+        )
+      ) {
+        throw new Error(`An agent named "${nextName}" already exists. Names must be unique.`)
+      }
+      apply('name', nextName, agent.name, () => {
+        agent.name = nextName
+      })
+    }
+    if (patch.role !== undefined) {
+      apply('role', patch.role.trim() || 'agent', agent.role, () => {
+        agent.role = patch.role!.trim() || 'agent'
+      })
+    }
+    if (patch.description !== undefined) {
+      apply('description', patch.description.trim(), agent.description, () => {
+        agent.description = patch.description!.trim()
+      })
+    }
+    if (patch.model !== undefined) {
+      apply('model', patch.model.trim() || 'auto', agent.model, () => {
+        agent.model = patch.model!.trim() || 'auto'
+      })
+    }
+    if (patch.mcpProfile !== undefined) {
+      apply('mcpProfile', patch.mcpProfile ?? null, agent.mcpProfile, () => {
+        agent.mcpProfile = patch.mcpProfile ?? null
+      })
+    }
+    if (patch.allowedGroups !== undefined) {
+      const groups = Array.from(new Set(patch.allowedGroups.map((group) => group.trim()).filter(Boolean))).sort()
+      apply('allowedGroups', groups.join(','), agent.allowedGroups.join(','), () => {
+        agent.allowedGroups = groups
+      })
+    }
+    if (patch.maxCostUsd !== undefined) {
+      apply(
+        'limits.maxCostUsd',
+        patch.maxCostUsd === null ? null : String(patch.maxCostUsd),
+        agent.limits.maxCostUsd === null ? null : String(agent.limits.maxCostUsd),
+        () => {
+          agent.limits.maxCostUsd = patch.maxCostUsd ?? null
+        },
+      )
+    }
+    if (patch.maxTasksPerDay !== undefined) {
+      apply(
+        'limits.maxTasksPerDay',
+        patch.maxTasksPerDay === null ? null : String(patch.maxTasksPerDay),
+        agent.limits.maxTasksPerDay === null ? null : String(agent.limits.maxTasksPerDay),
+        () => {
+          agent.limits.maxTasksPerDay = patch.maxTasksPerDay ?? null
+        },
+      )
+    }
+    if (changes.length > 0) {
+      agent.updatedAt = nowIso()
+      agent.history.push({
+        id: newId('hst'),
+        at: agent.updatedAt,
+        actor,
+        action: 'updated',
+        note: `${changes.length} field(s) changed.`,
+        changes,
+      })
+      await this.save(document)
+    }
+    return agent
+  }
+
+  async setEnabled(idOrName: string, enabled: boolean, actor: string, note = ''): Promise<AgentRecord> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const agent = this.findInDocument(document, idOrName)
+      if (!agent) throw new Error(`Agent "${idOrName}" was not found.`)
+      const next: AgentStatus = enabled ? 'enabled' : 'disabled'
+      if (agent.status !== next) {
+        agent.status = next
+        agent.disabledAt = enabled ? null : nowIso()
+        agent.updatedAt = nowIso()
+        agent.history.push({
+          id: newId('hst'),
+          at: agent.updatedAt,
+          actor,
+          action: enabled ? 'enabled' : 'disabled',
+          note: note.trim() || (enabled ? 'Agent enabled.' : 'Agent disabled.'),
+          changes: [{ field: 'status', before: enabled ? 'disabled' : 'enabled', after: next }],
+        })
+        await this.save(document)
+      }
+      return agent
+    })
+  }
+
+  async attachToken(
+    idOrName: string,
+    token: { tokenId: string; prefix: string },
+    actor: string,
+    note: string,
+  ): Promise<AgentRecord> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const agent = this.findInDocument(document, idOrName)
+      if (!agent) throw new Error(`Agent "${idOrName}" was not found.`)
+      const before = agent.tokenPrefix
+      agent.tokenId = token.tokenId
+      agent.tokenPrefix = token.prefix
+      agent.tokenIssuedAt = nowIso()
+      agent.updatedAt = agent.tokenIssuedAt
+      agent.history.push({
+        id: newId('hst'),
+        at: agent.updatedAt,
+        actor,
+        action: 'token_issued',
+        note,
+        changes: [{ field: 'tokenPrefix', before, after: token.prefix }],
+      })
+      await this.save(document)
+      return agent
+    })
+  }
+
+  async clearToken(idOrName: string, actor: string, note: string): Promise<AgentRecord> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const agent = this.findInDocument(document, idOrName)
+      if (!agent) throw new Error(`Agent "${idOrName}" was not found.`)
+      const before = agent.tokenPrefix
+      agent.tokenId = null
+      agent.tokenPrefix = null
+      agent.tokenIssuedAt = null
+      agent.updatedAt = nowIso()
+      agent.history.push({
+        id: newId('hst'),
+        at: agent.updatedAt,
+        actor,
+        action: 'token_revoked',
+        note,
+        changes: [{ field: 'tokenPrefix', before, after: null }],
+      })
+      await this.save(document)
+      return agent
+    })
+  }
+
+  async createCommand(input: {
+    agentId: string
+    text: string
+    priority?: 'low' | 'normal' | 'high'
+    createdBy: string
+    swarmId?: string | null
+    requiresApproval?: boolean
+  }): Promise<AgentCommandRecord> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const agent = this.findInDocument(document, input.agentId)
+      if (!agent) throw new Error(`Agent "${input.agentId}" was not found.`)
+      if (agent.status === 'disabled') throw new Error(`Agent "${agent.name}" is disabled and cannot receive commands.`)
+      const text = input.text.trim()
+      if (text.length < 3) throw new Error('A command needs at least 3 characters.')
+      const command: AgentCommandRecord = {
+        id: newId('cmd'),
+        agentId: agent.id,
+        swarmId: input.swarmId ?? null,
+        text: cap(text, 4000),
+        priority: input.priority ?? 'normal',
+        status: 'queued',
+        createdBy: input.createdBy,
+        requiresApproval: input.requiresApproval === true,
+        createdAt: nowIso(),
+        sentAt: null,
+        ackAt: null,
+        finishedAt: null,
+        resultSummary: null,
+        error: null,
+      }
+      document.commands.unshift(command)
+      if (document.commands.length > 2000) document.commands.length = 2000
+      await this.save(document)
+      return command
+    })
+  }
+
+  async listCommands(filter: { agentId?: string; status?: CommandStatus; limit?: number } = {}): Promise<AgentCommandRecord[]> {
+    const document = await this.load()
+    const needle = filter.agentId?.trim().toLowerCase()
+    return document.commands
+      .filter((command) => {
+        if (filter.status && command.status !== filter.status) return false
+        if (!needle) return true
+        if (command.agentId.toLowerCase() === needle) return true
+        const agent = document.agents.find((candidate) => candidate.id === command.agentId)
+        return Boolean(agent && agent.name.toLowerCase() === needle)
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, filter.limit ?? 50)
+  }
+
+  async getCommand(id: string): Promise<AgentCommandRecord | null> {
+    const document = await this.load()
+    return document.commands.find((command) => command.id === id) ?? null
+  }
+
+  /**
+   * The inbox: queued commands move to `sent` as the agent receives them. A
+   * disabled agent gets an empty inbox and an explicit reason.
+   */
+  async takeInbox(
+    idOrName: string,
+    limit = 20,
+  ): Promise<{ agent: AgentRecord | null; commands: AgentCommandRecord[]; note: string }> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const agent = this.findInDocument(document, idOrName)
+      if (!agent) return { agent: null, commands: [], note: `Agent "${idOrName}" was not found.` }
+      if (agent.status === 'disabled') {
+        return { agent, commands: [], note: `Agent "${agent.name}" is disabled, so it has no inbox.` }
+      }
+      const queued = document.commands
+        .filter((command) => command.agentId === agent.id && (command.status === 'queued' || command.status === 'sent'))
+        .sort((a, b) => {
+          const weight = { high: 3, normal: 2, low: 1 }
+          return weight[b.priority] - weight[a.priority] || a.createdAt.localeCompare(b.createdAt)
+        })
+        .slice(0, Math.max(1, Math.min(limit, 50)))
+      const now = nowIso()
+      for (const command of queued) {
+        if (command.status === 'queued') {
+          command.status = 'sent'
+          command.sentAt = now
+        }
+      }
+      if (queued.length > 0) await this.save(document)
+      return { agent, commands: queued, note: queued.length > 0 ? '' : `No command is waiting for "${agent.name}".` }
+    })
+  }
+
+  async acknowledgeCommand(id: string, actor: string): Promise<AgentCommandRecord> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const command = document.commands.find((candidate) => candidate.id === id)
+      if (!command) throw new Error(`Command "${id}" was not found.`)
+      if (command.status !== 'queued' && command.status !== 'sent') {
+        throw new Error(`Command "${id}" is "${command.status}" and cannot be acknowledged.`)
+      }
+      command.status = 'ack'
+      command.ackAt = nowIso()
+      if (!command.sentAt) command.sentAt = command.ackAt
+      await this.save(document)
+      void actor
+      return command
+    })
+  }
+
+  async finishCommand(
+    id: string,
+    input: { outcome: 'done' | 'failed'; resultSummary?: string; error?: string },
+  ): Promise<AgentCommandRecord> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const command = document.commands.find((candidate) => candidate.id === id)
+      if (!command) throw new Error(`Command "${id}" was not found.`)
+      if (command.status === 'done' || command.status === 'failed') {
+        return command
+      }
+      command.status = input.outcome
+      command.finishedAt = nowIso()
+      command.resultSummary = input.resultSummary ? cap(input.resultSummary, 2000) : null
+      command.error = input.error ? cap(input.error, 1000) : null
+      if (command.swarmId) {
+        const swarm = document.swarms.find((candidate) => candidate.id === command.swarmId)
+        const member = swarm?.memberRuns.find((run) => run.commandId === command.id)
+        if (swarm && member) {
+          member.status = input.outcome === 'done' ? 'done' : 'failed'
+          member.outputSummary = command.resultSummary ?? command.error
+          member.finishedAt = command.finishedAt
+          const pending = swarm.memberRuns.filter((run) => run.status === 'queued' || run.status === 'running')
+          const failed = swarm.memberRuns.filter((run) => run.status === 'failed')
+          if (pending.length === 0) {
+            swarm.status = failed.length === 0 ? 'completed' : failed.length === swarm.memberRuns.length ? 'failed' : 'partial'
+            swarm.finishedAt = command.finishedAt
+          }
+        }
+      }
+      await this.save(document)
+      return command
+    })
+  }
+
+  async createSwarm(
+    input: {
+      name: string
+      task: string
+      leadAgentId: string
+      memberIds: string[]
+      mode: SwarmMode
+    },
+    actor: string,
+  ): Promise<SwarmRecord> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const name = input.name.trim()
+      if (name.length < 2) throw new Error('A swarm name needs at least 2 characters.')
+      const lead = this.findInDocument(document, input.leadAgentId)
+      if (!lead) throw new Error(`Lead agent "${input.leadAgentId}" was not found.`)
+      const ids = Array.from(new Set([lead.id, ...input.memberIds.map((member) => member.trim()).filter(Boolean)]))
+      for (const id of ids) {
+        const agent = this.findInDocument(document, id)
+        if (!agent) throw new Error(`Swarm member "${id}" was not found.`)
+        if (agent.status === 'disabled') throw new Error(`Swarm member "${agent.name}" is disabled.`)
+      }
+      const swarm: SwarmRecord = {
+        id: newId('swm'),
+        name,
+        mode: input.mode,
+        task: input.task.trim(),
+        leadAgentId: lead.id,
+        memberIds: ids,
+        status: 'draft',
+        createdBy: actor,
+        createdAt: nowIso(),
+        startedAt: null,
+        finishedAt: null,
+        memberRuns: [],
+      }
+      document.swarms.unshift(swarm)
+      await this.save(document)
+      return swarm
+    })
+  }
+
+  async listSwarms(): Promise<SwarmRecord[]> {
+    const document = await this.load()
+    return [...document.swarms].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async getSwarm(id: string): Promise<SwarmRecord | null> {
+    const document = await this.load()
+    return document.swarms.find((swarm) => swarm.id === id) ?? null
+  }
+
+  async startSwarm(
+    id: string,
+    buildCommand: (member: AgentRecord, mode: SwarmMode) => { text: string; priority?: 'low' | 'normal' | 'high'; requiresApproval?: boolean },
+  ): Promise<SwarmRecord> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const swarm = document.swarms.find((candidate) => candidate.id === id)
+      if (!swarm) throw new Error(`Swarm "${id}" was not found.`)
+      if (swarm.status === 'running') throw new Error(`Swarm "${swarm.name}" is already running.`)
+      const lead = this.findInDocument(document, swarm.leadAgentId)
+      if (!lead) throw new Error(`Lead agent of swarm "${swarm.name}" was not found.`)
+      const ordered = [
+        lead,
+        ...swarm.memberIds
+          .filter((memberId) => memberId !== lead.id)
+          .map((memberId) => this.findInDocument(document, memberId))
+          .filter((member): member is AgentRecord => member !== null),
+      ]
+      const members =
+        swarm.mode === 'sequential'
+          ? [lead]
+          : swarm.mode === 'lead_decides'
+            ? [lead]
+            : ordered
+      const now = nowIso()
+      swarm.status = 'running'
+      swarm.startedAt = now
+      swarm.finishedAt = null
+      swarm.memberRuns = members.map((member) => ({
+        agentId: member.id,
+        agentName: member.name,
+        status: 'queued',
+        commandId: null,
+        runId: null,
+        outputSummary: null,
+        startedAt: now,
+        finishedAt: null,
+      }))
+      for (const member of members) {
+        const built = buildCommand(member, swarm.mode)
+        const command: AgentCommandRecord = {
+          id: newId('cmd'),
+          agentId: member.id,
+          swarmId: swarm.id,
+          text: cap(built.text, 4000),
+          priority: built.priority ?? 'normal',
+          status: 'queued',
+          createdBy: swarm.createdBy,
+          requiresApproval: built.requiresApproval === true,
+          createdAt: now,
+          sentAt: null,
+          ackAt: null,
+          finishedAt: null,
+          resultSummary: null,
+          error: null,
+        }
+        document.commands.unshift(command)
+        const memberRun = swarm.memberRuns.find((run) => run.agentId === member.id && run.commandId === null)
+        if (memberRun) {
+          memberRun.commandId = command.id
+          memberRun.status = 'queued'
+        }
+      }
+      await this.save(document)
+      return swarm
+    })
+  }
+
+  async updateSwarmMember(
+    swarmId: string,
+    agentId: string,
+    patch: Partial<Pick<SwarmMemberRun, 'status' | 'runId' | 'outputSummary'>>,
+  ): Promise<SwarmRecord | null> {
+    return withLock(this.lockDir, 'agent-control', async () => {
+      const document = await this.load()
+      const swarm = document.swarms.find((candidate) => candidate.id === swarmId)
+      if (!swarm) return null
+      const member = swarm.memberRuns.find((run) => run.agentId === agentId)
+      if (!member) return swarm
+      Object.assign(member, patch)
+      if (patch.status === 'done' || patch.status === 'failed') member.finishedAt = nowIso()
+      const pending = swarm.memberRuns.filter((run) => run.status === 'queued' || run.status === 'running')
+      if (pending.length === 0) {
+        const failed = swarm.memberRuns.filter((run) => run.status === 'failed')
+        swarm.status =
+          failed.length === 0 ? 'completed' : failed.length === swarm.memberRuns.length ? 'failed' : 'partial'
+        swarm.finishedAt = nowIso()
+      }
+      await this.save(document)
+      return swarm
+    })
+  }
+
+  async appendHistory(idOrName: string, entry: Omit<AgentHistoryEntry, 'id' | 'at'>): Promise<AgentRecord | null> {
+    const document = await this.load()
+    const agent = this.findInDocument(document, idOrName)
+    if (!agent) return null
+    agent.updatedAt = nowIso()
+    agent.history.push({ id: newId('hst'), at: agent.updatedAt, ...entry })
+    await this.save(document)
+    return agent
+  }
+
+  private findInDocument(document: AgentStoreFile, idOrName: string): AgentRecord | null {
+    const needle = idOrName.trim().toLowerCase()
+    // A token label is `agent:<name>`, which is how an agent session names itself.
+    const bare = needle.replace(/^agent:\s*/, '')
+    return (
+      document.agents.find((agent) => agent.id === idOrName) ??
+      document.agents.find((agent) => agent.name.toLowerCase() === needle) ??
+      document.agents.find((agent) => agent.name.toLowerCase() === bare) ??
+      null
+    )
+  }
+}
+
+/**
+ * One fleet report for the console tiles, the charts and the MCP stats tool.
+ * Every number comes from the per-agent report above, so a tile and a row agree.
+ */
+export async function collectFleetReport(
+  agents: AgentRecord[],
+  sources: AgentActivitySources,
+  commands: AgentCommandRecord[] = [],
+): Promise<{
+  agents: AgentActivityReport[]
+  totals: { agents: number; enabled: number; disabled: number; calls: number; errors: number; tokens: number; costUsd: number; openCommands: number }
+  stateCounts: Record<AgentActivityState, number>
+}> {
+  const reports = await Promise.all(agents.map((agent) => collectAgentActivity(agent, sources)))
+  const enriched = reports.map((report) => {
+    const open = commands.filter(
+      (command) =>
+        command.agentId === report.agentId && (command.status === 'queued' || command.status === 'sent' || command.status === 'ack'),
+    )
+    const withCommands = { ...report, openCommands: open.length }
+    if (open.length > 0 && withCommands.state === 'idle') withCommands.state = 'waiting' as AgentActivityState
+    return withCommands
+  })
+  const stateCounts: Record<AgentActivityState, number> = { idle: 0, working: 0, waiting: 0, blocked: 0, error: 0 }
+  for (const report of enriched) stateCounts[report.state] += 1
+  return {
+    agents: enriched,
+    totals: {
+      agents: agents.length,
+      enabled: agents.filter((agent) => agent.status === 'enabled').length,
+      disabled: agents.filter((agent) => agent.status === 'disabled').length,
+      calls: enriched.reduce((sum, report) => sum + report.calls, 0),
+      errors: enriched.reduce((sum, report) => sum + report.errors, 0),
+      tokens: enriched.reduce((sum, report) => sum + report.tokens, 0),
+      costUsd: Math.round(enriched.reduce((sum, report) => sum + report.costUsd, 0) * 10000) / 10000,
+      openCommands: enriched.reduce((sum, report) => sum + report.openCommands, 0),
+    },
+    stateCounts,
+  }
+}
+
+/** Id helpers are exported so a test can check the stable shape of an id. */
+export const AGENT_ID_PATTERNS = {
+  agent: AGENT_ID_PATTERN,
+  swarm: SWARM_ID_PATTERN,
+  command: COMMAND_ID_PATTERN,
+} as const

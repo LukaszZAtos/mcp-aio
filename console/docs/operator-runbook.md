@@ -1274,3 +1274,100 @@ Suita 76 pilnuje czterech rzeczy naraz: zapis notatki na świeżym home działa,
 paragon dla `claude-sonnet-5-5` i `claude-haiku-5-5` liczy koszt, a odmowa,
 pusty stan i błąd walidacji mają trzy opisane wyżej kształty. Każdy blok 76
 pada bez swojej poprawki.
+
+## 21. Agent Control Center (0.1.26)
+
+Jedno miejsce, w którym właściciel widzi i kontroluje wszystkie agenty
+korzystające z tego serwera MCP. Widok w konsoli: **Agent Control Center**
+(pierwsza pozycja po „Asystencie Konfiguracji Agenta").
+
+### Jeden magazyn, trzy rzeczy
+
+`$AGENT_ENV_HOME/agents.json` trzyma rejestr agentów, skrzynkę poleceń i roje.
+To jedno źródło prawdy: narzędzia MCP, REST i widok czytają ten sam plik, więc
+nie ma drugiego licznika. Plik ma numer wersji. Dokument bez wersji albo ze
+starszej wersji jest adoptowany i zapisany raz; dokument z nowszej wersji jest
+odrzucany bez zmiany bajtu (`migrateAgentStoreDocument`).
+
+Agent ma stałe `id` (`agt_…`) i pełną historię zmian: kto, kiedy, jakie pole,
+wartość przed i po. Nazwa jest unikalna bez względu na wielkość liter.
+
+### Token per agent
+
+`agent_create` od razu wydaje token przez istniejącą ścieżkę `token_create`:
+rola `agent`, zakresy (w tym `agents:read` i `agents:command`), profil MCP,
+dozwolone grupy i `defaultSessionId` równe `id` agenta. Dzięki temu ślady i runy
+agenta trafiają do jego sesji. Sekret jest pokazany raz; w pliku leży tylko
+SHA-256, a lista tokenów niesie `agentId`, więc widok „Dostęp i Sekrety” linkuje
+do agenta. Rotacja unieważnia stary token i wydaje nowy w jednym kroku.
+
+### Co agent robi
+
+`agent_activity` i `agent_stats` nie liczą nic od zera. Czytają istniejące
+źródła: `traces`, `runs`, `outcomes` i ledger kosztów. Zwracają wywołania,
+błędy, tokeny, koszt, odsetek sukcesu, medianę czasu odpowiedzi, top 5 narzędzi,
+oś czasu z 14 dni, ostatnie zadanie i stan: `idle`, `working`, `waiting`,
+`blocked`, `error`. Kafelki floty sumują te same raporty.
+
+### Skrzynka poleceń
+
+1. Operator: `agent_command_send` (albo formularz w widoku) — status `queued`.
+2. Agent w swojej sesji MCP: `agent_inbox` — polecenie przechodzi w `sent`.
+3. Agent: `agent_command_ack` — status `ack`.
+4. Agent: `agent_command_result` — `done` albo `failed` z krótkim wynikiem.
+
+Wyłączony agent nie odbiera poleceń; skrzynka mówi to wprost. Polecenie z
+`requiresApproval: true` to akcja `agent_privileged_command` w rejestrze akcji
+nieodwracalnych.
+
+### Roje
+
+`swarm_create` (nazwa, lead, członkowie, tryb `parallel` / `sequential` /
+`lead_decides`, wspólne zadanie), `swarm_run` (rozdziela zadanie na skrzynki
+członków), `swarm_status` (tablica „kto co zrobił”). Wynik członka wraca przez
+`agent_command_result` i aktualizuje tablicę roju w tym samym zapisie. Tryb
+`sequential` daje na start polecenie tylko leadowi; `lead_decides` również, z
+instrukcją rozdzielenia pracy.
+
+### Zgody i zakresy
+
+Nowe zakresy: `agents:read`, `agents:write`, `agents:command`.
+
+| Akcja | Wpis w rejestrze | Bramka |
+| --- | --- | --- |
+| Wyłączenie agenta | `agent_disable` | tak, TTL 15 min |
+| Unieważnienie lub rotacja tokenu | `agent_token_revoke` | tak, TTL 15 min |
+| Polecenie uprzywilejowane | `agent_privileged_command` | tak, TTL 15 min |
+
+MCP odmawia tekstem `IRREVERSIBLE_CONSENT_REQUIRED:<akcja>` z instrukcją nadania
+zgody. REST odpowiada `428` z `action`, `paramsHash`, `reason` i `hint`; widok
+pokazuje wtedy panel zgody i przycisk do Bramki Zgód. Zgodę nadaje się jak dla
+każdej innej akcji nieodwracalnej (Bramka Zgód albo `--consent grant`).
+
+### REST
+
+| Metoda i ścieżka | Zakres |
+| --- | --- |
+| `GET /api/agents`, `GET /api/agents/stats`, `GET /api/agents/:id`, `GET /api/agents/:id/commands`, `GET /api/swarms`, `GET /api/swarms/:id` | `agents:read` |
+| `POST /api/agents`, `PATCH /api/agents/:id`, `POST /api/agents/:id/disable`, `POST /api/agents/:id/enable`, `POST /api/agents/:id/token/rotate`, `POST /api/agents/:id/token/revoke`, `POST /api/swarms`, `POST /api/swarms/:id/run` | `agents:write` |
+| `POST /api/agents/:id/commands`, `POST /api/agent-commands/:id/ack`, `POST /api/agent-commands/:id/result` | `agents:command` |
+
+Token bez `agents:read` dostaje `403`. Token agenta widzi swoją skrzynkę i
+swoje statystyki; cudze wpisy w rejestrze wymagają szerszego zakresu.
+
+### Sprawdzenie
+
+1. `npm test` — suity 77-80: magazyn i migracja, narzędzia MCP z bramką zgód,
+   REST, widok (układ, aria, angielskie teksty, wersja, dokumentacja).
+2. Na żywej instancji: `agent_create`, `agent_stats`, `agent_command_send`,
+   `agent_inbox`, `agent_command_result`, `swarm_create`, `swarm_run`,
+   `swarm_status`. Wszystkie odpowiedzi po angielsku, liczby z prawdziwych źródeł.
+3. W konsoli: cztery szerokości (375 / 768 / 1440 / 2560 px), brak poziomego
+   przewijania strony, tabele przewijają się w swoich ramkach.
+
+Dowód z 0.1.26 leży w `console/docs/proof-agent-control/`:
+`agent-control-375.png`, `agent-control-768.png`, `agent-control-1440.png`,
+`agent-control-2560.png` oraz `mcp-proof.json` (odpowiedzi prawdziwego klienta
+MCP: dwa agenty, dwa tokeny, skrzynka, rój i `agent_stats`). Na wszystkich
+czterech szerokościach `document.documentElement.scrollWidth` równa się
+`clientWidth`; obie tabele są w `overflow-x-auto`.

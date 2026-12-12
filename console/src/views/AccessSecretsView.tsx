@@ -451,6 +451,15 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                     <p className="text-xs font-mono text-slate-500 truncate">
                       zakresy: {tok.scopes.join(', ')}
                     </p>
+                    {tok.agentId && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate?.('agents', tok.agentId ?? undefined)}
+                        className="text-xs font-mono text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        Agent w rejestrze: {tok.agentId} →
+                      </button>
+                    )}
                     {(tok.mcpProfile || tok.mcpAllowedGroups || tok.defaultSessionId) && (
                       <p className="text-xs font-mono text-blue-700 dark:text-blue-400">
                         {tok.mcpProfile ? `limit profilu MCP: ${tok.mcpProfile}` : ''}

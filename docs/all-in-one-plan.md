@@ -15,7 +15,7 @@ Dziś to zdanie jest prawdziwe w około 60%. Reszta to ten plan.
 
 | Obszar | Co jest | Dowód |
 | --- | --- | --- |
-| Narzędzia | 338 w 45 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
+| Narzędzia | 357 w 46 grupach, profile `gateway`/`minimal`/`coding`/`orchestrator`/`research`/`ops`/`full` | `console/agent-env-mcp-server/src/tools/env.ts`, `tools/list` |
 | Konsola | 36 widoków, SSE, REST, SQLite, pliki | `console/src/App.tsx`, `console/README.md` |
 | Pamięć | notatki, graf, RAG, skarbiec wiedzy, Memory Fusion | `memory_*`, `graph_*`, `rag_*`, `knowledge_vault_*` |
 | Skille | wersje, diff, rollback, wyszukiwanie semantyczne, import | `skill_*`, `evolution` |
@@ -43,6 +43,42 @@ sweep nie został rozluźniony. Dowód end-to-end: `console/scripts/lang-audit.m
 — prawdziwy klient MCP na żywej instancji, który po zasianiu danych dostaje
 niepuste raporty Dojo, roju, kosztów i efektywności bez polskich znaków.
 Teksty UI konsoli (`console/src`) zostają po polsku: to osobna warstwa.
+
+### 0.2 Zrobione: Agent Control Center (0.1.26)
+
+Największa zaległa pozycja produktu jest domknięta: właściciel ma jedno miejsce,
+w którym widzi i kontroluje wszystkie agenty korzystające z serwera MCP.
+
+- **Rejestr** — `agents.json` (`$AGENT_ENV_HOME`) z wersją i migracją (adopt,
+migrate, refuse newer). Agenci mają stałe `agt_…`, unikalną nazwę i pełną
+historię zmian. Narzędzia: `agent_create`, `agent_list`, `agent_get`,
+`agent_update`, `agent_disable`, `agent_enable`.
+- **Token per agent** — wydawany w `agent_create` istniejącą ścieżką
+`token_create` (rola, zakresy, profil MCP, grupy, sesja przypięta do `id`).
+Sekret pokazany raz, na dysku tylko SHA-256; lista tokenów niesie `agentId`, a
+widok „Dostęp i Sekrety” linkuje do agenta. Rotacja i unieważnienie w jednym
+miejscu.
+- **Aktywność** — `agent_activity` i `agent_stats` czytają istniejące `traces`,
+`runs`, `outcomes` i ledger kosztów. Bez drugiego licznika: wywołania, błędy,
+tokeny, koszt, odsetek sukcesu, mediana, top 5 narzędzi, oś 14 dni, ostatnie
+zadanie, stan (`idle` / `working` / `waiting` / `blocked` / `error`).
+- **Skrzynka poleceń** — `agent_command_send`, `agent_inbox`,
+`agent_command_ack`, `agent_command_result`; statusy `queued` → `sent` → `ack`
+→ `done` / `failed`.
+- **Roje** — `swarm_create`, `swarm_list`, `swarm_run`, `swarm_status`;
+tryby `parallel`, `sequential`, `lead_decides`; tablica pokazuje, kto co zrobił,
+i pisze do tego samego magazynu co skrzynka.
+- **Widok** — nowy Agent Control Center: kafelki floty, słupki wywołań, kosztu
+i sukcesu per agent, pierścień statusów, oś czasu, rejestr, szczegół z historią,
+formularz polecenia i tablica rojów. Cztery szerokości, tabele w
+`overflow-x-auto`, teksty produktowe po angielsku w jednym module.
+- **Bezpieczeństwo** — zakresy `agents:read`, `agents:write`, `agents:command`;
+akcje `agent_disable`, `agent_token_revoke`, `agent_privileged_command` w
+rejestrze akcji nieodwracalnych za Bramką Zgód (REST: `428` z akcją i skrótem
+parametrów).
+- **Dowód** — suity 77-80 w `console/tests/agent-control-suite.ts`: magazyn i
+migracja, narzędzia MCP z prawdziwym klientem i bramką zgód, REST oraz widok
+(układ, aria, angielski, wersja, dokumentacja). Każdy blok pada bez funkcji.
 
 ---
 

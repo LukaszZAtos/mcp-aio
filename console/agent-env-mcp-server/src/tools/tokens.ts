@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
-import { describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, okJsonFreshSecret } from '../lib/result.js'
 import { SCOPES, type TokenStore } from '../store/tokens.js'
 import { MCP_PROFILE_IDS } from './env.js'
 
@@ -26,22 +26,11 @@ export function registerTokenTools(server: McpServer, tokens: TokenStore, _confi
     async (args) => {
       try {
         const created = await tokens.create(args)
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                {
-                  record: created.record,
-                  token: created.token,
-                  notice: 'Copy this token now; it cannot be retrieved again.',
-                },
-                null,
-                2,
-              ),
-            },
-          ],
-        }
+        return okJsonFreshSecret({
+          record: created.record,
+          token: created.token,
+          notice: 'Copy this token now; it cannot be retrieved again.',
+        })
       } catch (error) {
         return fail(describeError(error))
       }

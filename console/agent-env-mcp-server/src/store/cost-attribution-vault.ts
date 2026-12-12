@@ -1269,6 +1269,18 @@ export class AgentCostAttributionStore {
     await writeJsonAtomic(this.filePath, data)
   }
 
+  /** The ledger as stored, so other views attribute cost from one source. */
+  async listLedger(filter: { agentId?: string; limit?: number } = {}): Promise<CostAttributionLedgerRecord[]> {
+    const data = await this.load()
+    const needle = filter.agentId?.trim().toLowerCase()
+    return data.ledger
+      .filter((record) =>
+        needle ? record.agentId.toLowerCase() === needle || record.agentName.toLowerCase() === needle : true,
+      )
+      .slice(0, filter.limit ?? 300)
+      .map((record) => ({ ...record }))
+  }
+
   async recordAttribution(input: {
     agentId: string
     agentName?: string

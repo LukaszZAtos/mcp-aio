@@ -19,12 +19,19 @@ import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
 import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
-import { redactMessage, redactText } from './agent-env-mcp-server/src/lib/redact.js'
+import { redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { buildMcpServerInstance, createUnifiedStores, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
 import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
+import {
+  collectAgentActivity,
+  collectFleetReport,
+  SWARM_MODES,
+  type AgentActivitySources,
+} from './agent-env-mcp-server/src/store/agent-control.js'
+import { classifyIrreversibleCall } from './agent-env-mcp-server/src/irreversible/guard.js'
 import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
@@ -688,7 +695,14 @@ export async function createMcpAioApp(
         res.setHeader('X-MCP-Session-Warning', 'invalid-session-id-replaced')
       }
       const text = await webRes.text()
-      const redactedResponse = redactText(text)
+      // Three tools exist to deliver a freshly minted secret. Their `token` field
+      // is the answer, so it survives redaction; every other value is redacted.
+      const requestedToolName =
+        req.body && typeof req.body === 'object'
+          ? (req.body as { method?: unknown; params?: { name?: unknown } }).params?.name
+          : undefined
+      const freshSecretCall = ['token_create', 'agent_create', 'agent_rotate_token'].includes(String(requestedToolName ?? ''))
+      const redactedResponse = freshSecretCall ? redactTextKeepingFreshToken(text) : redactText(text)
 
       // Record live external MCP session telemetry
       const rpcBody = req.body && typeof req.body === 'object' ? (req.body as { method?: unknown; params?: { name?: unknown } }) : null
@@ -3964,6 +3978,446 @@ export async function createMcpAioApp(
   app.delete('/api/secrets/:name', requireScope('admin'), async (req, res) => {
     const removed = await stores.secrets.remove(req.params.name!)
     sendRedactedJson(res, removed ? 200 : 404, { removed })
+  })
+
+  // --- Agent Control Center: registry, activity, commands and swarms ---
+  const agentOutcomeStore = new OutcomeStore(stores.config.outcomesFile)
+  const agentSources: AgentActivitySources = {
+    traces: stores.traces,
+    runs: stores.runs,
+    outcomes: agentOutcomeStore,
+    costLedger: () => stores.costAttribution.listLedger({ limit: 300 }),
+  }
+  const agentTokenScopes: Scope[] = [
+    'memory:read',
+    'memory:write',
+    'traces:read',
+    'traces:write',
+    'skills:read',
+    'agents:read',
+    'agents:command',
+    'mcp:call',
+  ]
+
+  async function mintAgentToken(
+    agent: Awaited<ReturnType<typeof stores.agentControl.createAgent>>,
+    expiresInDays: number | null,
+  ) {
+    const created = await stores.tokens.create({
+      label: `agent:${agent.name}`,
+      role: 'agent',
+      scopes: agentTokenScopes,
+      mcpProfile: agent.mcpProfile as McpProfileId | null,
+      mcpAllowedGroups: Array.from(new Set([...agent.allowedGroups, 'agent_self'])).sort(),
+      defaultSessionId: agent.sessionId,
+      agentId: agent.id,
+      expiresInDays,
+    })
+    const updated = await stores.agentControl.attachToken(
+      agent.id,
+      { tokenId: created.record.id, prefix: created.record.prefix },
+      'operator',
+      `Token ${created.record.prefix} issued for agent "${agent.name}".`,
+    )
+    return { token: created.token, record: created.record, agent: updated }
+  }
+
+  /**
+   * The same consent gate the MCP guard uses. A missing consent answers 428 with
+   * the action id and the exact digest, so the console can show a grant button.
+   */
+  async function requireAgentConsent(
+    req: Request,
+    res: Response,
+    tool: string,
+    args: Record<string, unknown>,
+  ): Promise<boolean> {
+    const match = classifyIrreversibleCall(tool, args)
+    if (!match || !match.action.requiresConsent) return true
+    const decision = await stores.consents.check({
+      action: match.action.id,
+      paramsHash: match.paramsHash,
+      fourEyes: match.action.fourEyes,
+    })
+    if (decision.ok) return true
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    sendRedactedJson(res, 428, {
+      error: `IRREVERSIBLE_CONSENT_REQUIRED:${match.action.id}`,
+      action: match.action.id,
+      description: match.action.description,
+      paramsHash: match.paramsHash,
+      reason: decision.reason ?? 'no_consent',
+      requestedBy: caller?.label ?? 'operator',
+      hint: 'Grant consent in the approvals gate, then send the request again.',
+    })
+    return false
+  }
+
+  function agentEvent(action: string, payload: Record<string, unknown>): void {
+    hub.publish('agents_updated', { action, ...payload })
+  }
+
+  app.get('/api/agents', requireScope('agents:read'), async (_req, res) => {
+    try {
+      const [agents, commands, swarms] = await Promise.all([
+        stores.agentControl.listAgents(),
+        stores.agentControl.listCommands({ limit: 200 }),
+        stores.agentControl.listSwarms(),
+      ])
+      const fleet = await collectFleetReport(agents, agentSources, commands)
+      sendRedactedJson(res, 200, {
+        agents: agents.map((agent, index) => ({ agent, stats: fleet.agents[index] })),
+        totals: fleet.totals,
+        stateCounts: fleet.stateCounts,
+        commands,
+        swarms,
+        groups: TOOL_GROUPS.map((entry) => entry.group),
+        profiles: MCP_CLIENT_PROFILES.map((profile) => ({ id: profile.id, name: profile.name, groups: profile.groups })),
+        empty: agents.length === 0,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/agents', requireScope('agents:write'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(2).max(80),
+      role: z.string().min(2).max(120),
+      description: z.string().max(1000).optional().default(''),
+      model: z.string().min(1).max(120).optional().default('auto'),
+      mcpProfile: z.enum(MCP_PROFILE_IDS).nullable().optional().default(null),
+      allowedGroups: z.array(z.string().min(1).max(40)).max(64).optional().default([]),
+      maxCostUsd: z.number().min(0).max(1_000_000).nullable().optional().default(null),
+      maxTasksPerDay: z.number().int().min(1).max(100_000).nullable().optional().default(null),
+      tokenExpiresInDays: z.number().int().min(1).max(3650).nullable().optional().default(null),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid agent parameters.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const agent = await stores.agentControl.createAgent(
+        {
+          name: parsed.data.name,
+          role: parsed.data.role,
+          description: parsed.data.description,
+          model: parsed.data.model,
+          mcpProfile: parsed.data.mcpProfile,
+          allowedGroups: parsed.data.allowedGroups,
+          maxCostUsd: parsed.data.maxCostUsd,
+          maxTasksPerDay: parsed.data.maxTasksPerDay,
+        },
+        caller.label,
+      )
+      const issued = await mintAgentToken(agent, parsed.data.tokenExpiresInDays)
+      agentEvent('created', { agentId: agent.id })
+      res.status(201).setHeader('Cache-Control', 'no-store').json({
+        agent: issued.agent,
+        token: issued.token,
+        tokenRecord: issued.record,
+        notice: 'Copy this token now; it cannot be retrieved again.',
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/agents/stats', requireScope('agents:read'), async (_req, res) => {
+    try {
+      const agents = await stores.agentControl.listAgents()
+      const commands = await stores.agentControl.listCommands({ limit: 500 })
+      const fleet = await collectFleetReport(agents, agentSources, commands)
+      sendRedactedJson(res, 200, {
+        totals: fleet.totals,
+        stateCounts: fleet.stateCounts,
+        stats: fleet.agents,
+        empty: agents.length === 0,
+        next: agents.length === 0 ? 'Register the first agent to see live numbers.' : null,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/agents/:id', requireScope('agents:read'), async (req, res) => {
+    try {
+      const agent = await stores.agentControl.getAgent(req.params.id!)
+      if (!agent) {
+        sendRedactedJson(res, 404, { error: 'Agent not found.' })
+        return
+      }
+      const [commands, swarms] = await Promise.all([
+        stores.agentControl.listCommands({ agentId: agent.id, limit: 100 }),
+        stores.agentControl.listSwarms(),
+      ])
+      const stats = await collectAgentActivity(agent, agentSources)
+      sendRedactedJson(res, 200, {
+        agent,
+        stats,
+        commands,
+        swarms: swarms.filter((swarm) => swarm.memberIds.includes(agent.id) || swarm.leadAgentId === agent.id),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.patch('/api/agents/:id', requireScope('agents:write'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(2).max(80).optional(),
+      role: z.string().min(2).max(120).optional(),
+      description: z.string().max(1000).optional(),
+      model: z.string().min(1).max(120).optional(),
+      mcpProfile: z.enum(MCP_PROFILE_IDS).nullable().optional(),
+      allowedGroups: z.array(z.string().min(1).max(40)).max(64).optional(),
+      maxCostUsd: z.number().min(0).max(1_000_000).nullable().optional(),
+      maxTasksPerDay: z.number().int().min(1).max(100_000).nullable().optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid agent parameters.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const agent = await stores.agentControl.updateAgent(req.params.id!, parsed.data, caller.label)
+      agentEvent('updated', { agentId: agent.id })
+      sendRedactedJson(res, 200, { agent })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/agents/:id/disable', requireScope('agents:write'), async (req, res) => {
+    const args = { agentId: req.params.id!, reason: typeof req.body?.reason === 'string' ? req.body.reason : '' }
+    if (!(await requireAgentConsent(req, res, 'agent_disable', args))) return
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const agent = await stores.agentControl.setEnabled(req.params.id!, false, caller.label, args.reason)
+      agentEvent('disabled', { agentId: agent.id })
+      sendRedactedJson(res, 200, { agent })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/agents/:id/enable', requireScope('agents:write'), async (req, res) => {
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const agent = await stores.agentControl.setEnabled(req.params.id!, true, caller.label)
+      agentEvent('enabled', { agentId: agent.id })
+      sendRedactedJson(res, 200, { agent })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/agents/:id/token/rotate', requireScope('agents:write'), async (req, res) => {
+    if (!(await requireAgentConsent(req, res, 'agent_token_rotate', { agentId: req.params.id! }))) return
+    try {
+      const agent = await stores.agentControl.getAgent(req.params.id!)
+      if (!agent) {
+        sendRedactedJson(res, 404, { error: 'Agent not found.' })
+        return
+      }
+      if (agent.tokenId) await stores.tokens.revoke(agent.tokenId).catch(() => null)
+      const expiresInDays =
+        typeof req.body?.expiresInDays === 'number' && req.body.expiresInDays > 0 ? req.body.expiresInDays : null
+      const issued = await mintAgentToken(agent, expiresInDays)
+      agentEvent('token_rotated', { agentId: agent.id })
+      res.status(201).setHeader('Cache-Control', 'no-store').json({
+        agent: issued.agent,
+        token: issued.token,
+        tokenRecord: issued.record,
+        notice: 'Copy this token now; the previous token is revoked.',
+      })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/agents/:id/token/revoke', requireScope('agents:write'), async (req, res) => {
+    if (!(await requireAgentConsent(req, res, 'agent_revoke_token', { agentId: req.params.id! }))) return
+    try {
+      const agent = await stores.agentControl.getAgent(req.params.id!)
+      if (!agent) {
+        sendRedactedJson(res, 404, { error: 'Agent not found.' })
+        return
+      }
+      if (agent.tokenId) await stores.tokens.revoke(agent.tokenId).catch(() => null)
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const updated = await stores.agentControl.clearToken(
+        agent.id,
+        caller.label,
+        `Token ${agent.tokenPrefix ?? ''} revoked for agent "${agent.name}".`,
+      )
+      agentEvent('token_revoked', { agentId: agent.id })
+      sendRedactedJson(res, 200, { agent: updated })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/agents/:id/commands', requireScope('agents:read'), async (req, res) => {
+    try {
+      const commands = await stores.agentControl.listCommands({ agentId: req.params.id!, limit: 100 })
+      sendRedactedJson(res, 200, { commands })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/agents/:id/commands', requireScope('agents:command'), async (req, res) => {
+    const schema = z.object({
+      text: z.string().min(3).max(4000),
+      priority: z.enum(['low', 'normal', 'high']).optional().default('normal'),
+      requiresApproval: z.boolean().optional().default(false),
+      approveAction: z.enum(['publish', 'git_push', 'deploy_run', 'home_delete', 'sandbox_exec']).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid command.' })
+      return
+    }
+    if (
+      !(await requireAgentConsent(req, res, 'agent_command_send', {
+        agentId: req.params.id!,
+        requiresApproval: parsed.data.requiresApproval,
+        approveAction: parsed.data.approveAction,
+      }))
+    ) {
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const command = await stores.agentControl.createCommand({
+        agentId: req.params.id!,
+        text: parsed.data.text,
+        priority: parsed.data.priority,
+        createdBy: caller.label,
+        requiresApproval: parsed.data.requiresApproval || Boolean(parsed.data.approveAction),
+      })
+      agentEvent('command_sent', { agentId: command.agentId, commandId: command.id })
+      sendRedactedJson(res, 201, { command })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/agent-commands/:id/ack', requireScope('agents:command'), async (req, res) => {
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const command = await stores.agentControl.acknowledgeCommand(req.params.id!, caller.label)
+      agentEvent('command_ack', { agentId: command.agentId, commandId: command.id })
+      sendRedactedJson(res, 200, { command })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/agent-commands/:id/result', requireScope('agents:command'), async (req, res) => {
+    const schema = z.object({
+      outcome: z.enum(['done', 'failed']),
+      resultSummary: z.string().max(2000).optional().default(''),
+      error: z.string().max(1000).optional().default(''),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid result.' })
+      return
+    }
+    try {
+      const command = await stores.agentControl.finishCommand(req.params.id!, parsed.data)
+      agentEvent('command_result', { agentId: command.agentId, commandId: command.id, status: command.status })
+      sendRedactedJson(res, 200, { command })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/swarms', requireScope('agents:read'), async (_req, res) => {
+    try {
+      const swarms = await stores.agentControl.listSwarms()
+      sendRedactedJson(res, 200, { count: swarms.length, swarms })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/swarms', requireScope('agents:write'), async (req, res) => {
+    const schema = z.object({
+      name: z.string().min(2).max(80),
+      task: z.string().min(3).max(4000),
+      leadAgentId: z.string().min(1).max(80),
+      memberIds: z.array(z.string().min(1).max(80)).min(1).max(16),
+      mode: z.enum(SWARM_MODES).optional().default('parallel'),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid swarm.' })
+      return
+    }
+    try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const swarm = await stores.agentControl.createSwarm(parsed.data, caller.label)
+      agentEvent('swarm_created', { swarmId: swarm.id })
+      sendRedactedJson(res, 201, { swarm })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  app.get('/api/swarms/:id', requireScope('agents:read'), async (req, res) => {
+    try {
+      const swarm = await stores.agentControl.getSwarm(req.params.id!)
+      if (!swarm) {
+        sendRedactedJson(res, 404, { error: 'Swarm not found.' })
+        return
+      }
+      const commands = (await stores.agentControl.listCommands({ limit: 500 })).filter(
+        (command) => command.swarmId === swarm.id,
+      )
+      sendRedactedJson(res, 200, { swarm, commands })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/swarms/:id/run', requireScope('agents:write'), async (req, res) => {
+    try {
+      const existing = await stores.agentControl.getSwarm(req.params.id!)
+      if (!existing) {
+        sendRedactedJson(res, 404, { error: 'Swarm not found.' })
+        return
+      }
+      const task = typeof req.body?.task === 'string' && req.body.task.trim().length >= 3 ? req.body.task.trim() : existing.task
+      const lead = await stores.agentControl.getAgent(existing.leadAgentId)
+      const swarm = await stores.agentControl.startSwarm(existing.id, (member, mode) => {
+        if (mode === 'lead_decides' && lead && member.id === lead.id) {
+          const others = existing.memberIds.filter((id) => id !== lead.id)
+          return {
+            text: `${task}\n\nYou lead this swarm. Decide which member does what, then send each one a command with agent_command_send. Members: ${others.join(', ')}.`,
+            priority: 'high' as const,
+          }
+        }
+        if (mode === 'sequential') {
+          return {
+            text: `${task}\n\nYou run first in this sequential swarm. Finish your part, then return the result with agent_command_result.`,
+            priority: 'high' as const,
+          }
+        }
+        return {
+          text: `${task}\n\nYou are one member of a parallel swarm led by ${lead?.name ?? existing.leadAgentId}. Work on your part and return the result with agent_command_result.`,
+        }
+      })
+      agentEvent('swarm_started', { swarmId: swarm.id })
+      sendRedactedJson(res, 200, { swarm })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
   })
 
   // --- Cloudflare Pages Integration ---

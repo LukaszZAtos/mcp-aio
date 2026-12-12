@@ -31,6 +31,7 @@ export type NavSection =
   | 'cost-attribution'
   | 'knowledge-vault'
   | 'agent-setup'
+  | 'agents'
   | 'agent-efficiency'
   | 'brainstorming'
   | 'coordination-hub'
@@ -833,6 +834,7 @@ export interface TokenPublicRecord {
   mcpProfile?: 'gateway' | 'minimal' | 'coding' | 'orchestrator' | 'research' | 'ops' | 'full' | null
   mcpAllowedGroups?: string[] | null
   defaultSessionId?: string | null
+  agentId?: string | null
   prefix: string
   createdAt: string
   expiresAt: string | null

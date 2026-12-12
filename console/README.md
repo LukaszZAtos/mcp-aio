@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (338 Tools Across 45 Groups)](#3-mcp-tool-catalog-338-tools-across-45-groups)
+3. [MCP Tool Catalog (357 Tools Across 46 Groups)](#3-mcp-tool-catalog-357-tools-across-46-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -98,7 +98,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (338 Tools Across 45 Groups)
+## 3. MCP Tool Catalog (357 Tools Across 46 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -362,7 +362,7 @@ npm run lint
 npm run build
 ```
 
-All 76 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 80 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 

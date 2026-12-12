@@ -49,6 +49,7 @@ import {
 import type { AuthStatusResponse, DojoRunPrefillDraft, NavSection, OverviewResponse, SessionInfo } from './types'
 import { AccessSecretsView } from './views/AccessSecretsView'
 import { AgentCollaborationView } from './views/AgentCollaborationView'
+import { AgentControlCenterView } from './views/AgentControlCenterView'
 import { AgentHealthView } from './views/AgentHealthView'
 import { AgentInteractionLogView } from './views/AgentInteractionLogView'
 import { AgentTimelineDebuggerView } from './views/AgentTimelineDebuggerView'
@@ -99,6 +100,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'product', label: 'Metryki produktu', icon: Gauge, primaryActionLabel: 'Audyt 10 Filarów Efektywności', primaryActionTarget: 'agent-efficiency' },
   { id: 'agent-efficiency', label: 'Audyt i 10 Filarów Efektywności AI', icon: Sparkles, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'agent-setup', label: 'Asystent Konfiguracji Agenta', icon: Wrench, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
+  { id: 'agents', label: 'Agent Control Center', icon: Users, primaryActionLabel: 'Koordynacja i Wspólne Środowisko', primaryActionTarget: 'coordination-hub' },
   { id: 'inference', label: 'Dostawcy AI', icon: Cpu, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'workflows', label: 'Workflows i RAG', icon: Workflow, primaryActionLabel: 'Dostawcy AI', primaryActionTarget: 'inference' },
   { id: 'prompts', label: 'Prompty i Procesy', icon: FileCode2, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
@@ -643,6 +645,13 @@ export default function App() {
             <AgentSetupAssistantView
               refreshTick={refreshSignal}
               onLaunchDojoWithDraft={(draft) => handleNavigate('dojo', undefined, draft)}
+            />
+          )}
+          {section === 'agents' && (
+            <AgentControlCenterView
+              refreshSignal={refreshSignal}
+              initialAgentId={selectedEntityId}
+              onNavigate={(nextSec, entityId) => handleNavigate(nextSec, entityId)}
             />
           )}
           {section === 'agent-efficiency' && (

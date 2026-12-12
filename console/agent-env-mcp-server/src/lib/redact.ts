@@ -27,6 +27,25 @@ export function redactText(text: string, extraSecrets: string[] = []): string {
   return out
 }
 
+/**
+ * Redact a tool answer but keep the one fresh `token` field intact.
+ *
+ * Three tools exist to hand a newly minted secret to its owner: token_create,
+ * agent_create and agent_rotate_token. The console redacts every MCP response
+ * body, which would erase exactly the value the caller needs. Only the `token`
+ * field of those answers is protected; every other secret is still removed.
+ */
+export function redactTextKeepingFreshToken(text: string): string {
+  const kept: string[] = []
+  // A tool answer travels inside JSON-RPC, so its quotes are often escaped.
+  const FRESH_FIELD = /((?:\\)?"token(?:\\)?"\s*:\s*(?:\\)?")(aenv_[A-Za-z0-9_-]{12,})((?:\\)?")/g
+  const placeholder = text.replace(FRESH_FIELD, (_match, left: string, token: string, right: string) => {
+    kept.push(token)
+    return `${left}\u0000fresh${kept.length - 1}\u0000${right}`
+  })
+  return redactText(placeholder).replace(/\u0000fresh(\d+)\u0000/g, (_match, index: string) => kept[Number(index)] ?? '')
+}
+
 export function redactMessage<T>(value: T, extraSecrets: string[] = []): T {
   const seen = new WeakSet<object>()
 

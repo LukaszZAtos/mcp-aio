@@ -13370,8 +13370,13 @@ async function runTests(): Promise<void> {
     await runProductMetricsSuite(tempRoot)
     await runConsoleLayoutSuite()
     await runBlockerSuite(tempRoot)
+    const agentControlSuites = await import('./agent-control-suite.js')
+    await agentControlSuites.runAgentRegistryStoreSuite(tempRoot)
+    await agentControlSuites.runAgentControlToolsSuite(tempRoot, testConfig)
+    await agentControlSuites.runAgentControlRestSuite(tempRoot, testConfig)
+    await agentControlSuites.runAgentControlViewSuite(tempRoot)
 
-    process.stdout.write('ALL 76 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 80 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }

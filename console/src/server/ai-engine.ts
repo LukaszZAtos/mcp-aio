@@ -47,6 +47,7 @@ export interface RealtimeEvent {
     | 'memory_fusion_updated'
     | 'prompt_optimizer_updated'
     | 'orchestrator_updated'
+    | 'agents_updated'
     | 'dojo_schedule_updated'
     | 'interaction_log_updated'
     | 'mcp_session_activity'

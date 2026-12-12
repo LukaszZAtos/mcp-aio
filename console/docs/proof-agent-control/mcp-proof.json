@@ -1,0 +1,504 @@
+{
+  "generatedAt": "2026-12-12T23:43:35.872Z",
+  "base": "http://127.0.0.1:3000",
+  "toolsInList": 357,
+  "agentTools": [
+    "agent_insight_engine_analyze",
+    "agent_setup_list_profiles",
+    "agent_setup_apply_profile",
+    "agent_executive_summary",
+    "agent_health_guardian_scan",
+    "agent_health_guardian_reset_retry",
+    "agent_health_guardian_logs",
+    "agent_efficiency_audit_report",
+    "agent_efficiency_fuzzy_patch",
+    "agent_efficiency_symbol_skeleton",
+    "agent_efficiency_dry_run_simulate",
+    "agent_efficiency_hypothesis_ledger",
+    "agent_efficiency_context_pack",
+    "agent_efficiency_verify_grounding",
+    "agent_efficiency_model_tier_route",
+    "agent_efficiency_json_repair",
+    "agent_efficiency_checkpoint_cursor",
+    "agent_efficiency_idempotency_guard",
+    "agent_brainstorming_list_boards",
+    "agent_brainstorming_upsert_board",
+    "agent_brainstorming_serialize_to_orchestrator",
+    "agent_shared_env_bootstrap",
+    "agent_blackboard_upsert",
+    "agent_blackboard_query",
+    "agent_semantic_lock_acquire",
+    "agent_semantic_lock_release",
+    "agent_consensus_propose",
+    "agent_consensus_vote",
+    "agent_bundle_list",
+    "agent_bundle_assemble",
+    "agent_bundle_match_task",
+    "agent_presence_heartbeat",
+    "agent_task_auction_delegate",
+    "agent_playbook_list",
+    "agent_playbook_compose",
+    "agent_handoff_capsule_create",
+    "agent_env_dependency_doctor",
+    "agent_shared_env_pack_assemble",
+    "agent_shared_env_pack_list",
+    "agent_swarm_help_request",
+    "agent_swarm_help_resolve",
+    "agent_swarm_toolbelt_federate",
+    "agent_state_sync_status",
+    "agent_state_sync_broadcast",
+    "agent_state_sync_session_reconcile",
+    "agent_behavior_audit_module",
+    "agent_create",
+    "agent_list",
+    "agent_get",
+    "agent_update",
+    "agent_disable",
+    "agent_enable",
+    "agent_rotate_token",
+    "agent_revoke_token",
+    "agent_activity",
+    "agent_stats",
+    "agent_command_send",
+    "agent_inbox",
+    "agent_command_ack",
+    "agent_command_result",
+    "swarm_create",
+    "swarm_list",
+    "swarm_run",
+    "swarm_status",
+    "agent_state"
+  ],
+  "steps": [
+    {
+      "step": "agent_create lead",
+      "ok": true,
+      "bytes": 2176,
+      "excerpt": "{ \"agent\": { \"id\": \"agt_a658f77616\", \"name\": \"Atlas-9ehn\", \"role\": \"lead researcher\", \"description\": \"Plans the work and reports back.\", \"model\": \"gemini-2.5-flash\", \"mcpProfile\": null, \"allowedGroups\": [ "
+    },
+    {
+      "step": "agent_create builder",
+      "ok": true,
+      "bytes": 2089,
+      "excerpt": "{ \"agent\": { \"id\": \"agt_ea41920556\", \"name\": \"Forge-9ehn\", \"role\": \"builder\", \"description\": \"\", \"model\": \"auto\", \"mcpProfile\": null, \"allowedGroups\": [ \"files\" ], \"limits\": { \"maxCostUsd\": "
+    },
+    {
+      "step": "agent_command_send",
+      "ok": true,
+      "bytes": 520,
+      "excerpt": "{ \"command\": { \"id\": \"cmd_2243d09531\", \"agentId\": \"agt_a658f77616\", \"swarmId\": null, \"text\": \"List the open tasks and report the count.\", \"priority\": \"high\", \"status\": \"queued\", \"createdBy\": \"agent-audit-admin-"
+    },
+    {
+      "step": "agent_inbox (agent token)",
+      "ok": true,
+      "bytes": 727,
+      "excerpt": "{ \"agent\": { \"id\": \"agt_a658f77616\", \"name\": \"Atlas-9ehn\", \"status\": \"enabled\" }, \"commands\": [ { \"id\": \"cmd_2243d09531\", \"agentId\": \"agt_a658f77616\", \"swarmId\": null, \"text\": \"List the open tas"
+    },
+    {
+      "step": "agent_command_ack (agent token)",
+      "ok": true,
+      "bytes": 486,
+      "excerpt": "{ \"command\": { \"id\": \"cmd_2243d09531\", \"agentId\": \"agt_a658f77616\", \"swarmId\": null, \"text\": \"List the open tasks and report the count.\", \"priority\": \"high\", \"status\": \"ack\", \"createdBy\": \"agent-audit-admin-179"
+    },
+    {
+      "step": "agent_command_result (agent token)",
+      "ok": true,
+      "bytes": 546,
+      "excerpt": "{ \"command\": { \"id\": \"cmd_2243d09531\", \"agentId\": \"agt_a658f77616\", \"swarmId\": null, \"text\": \"List the open tasks and report the count.\", \"priority\": \"high\", \"status\": \"done\", \"createdBy\": \"agent-audit-admin-17"
+    },
+    {
+      "step": "swarm_create",
+      "ok": true,
+      "bytes": 518,
+      "excerpt": "{ \"swarm\": { \"id\": \"swm_26344c62fa\", \"name\": \"Release crew\", \"mode\": \"parallel\", \"task\": \"Prepare the release notes and the checksum.\", \"leadAgentId\": \"agt_a658f77616\", \"memberIds\": [ \"agt_a658f77616\", "
+    },
+    {
+      "step": "swarm_run",
+      "ok": true,
+      "bytes": 1189,
+      "excerpt": "{ \"swarm\": { \"id\": \"swm_26344c62fa\", \"name\": \"Release crew\", \"mode\": \"parallel\", \"task\": \"Prepare the release notes and the checksum.\", \"leadAgentId\": \"agt_a658f77616\", \"memberIds\": [ \"agt_a658f77616\", "
+    },
+    {
+      "step": "swarm_status",
+      "ok": true,
+      "bytes": 2293,
+      "excerpt": "{ \"swarm\": { \"id\": \"swm_26344c62fa\", \"name\": \"Release crew\", \"mode\": \"parallel\", \"task\": \"Prepare the release notes and the checksum.\", \"leadAgentId\": \"agt_a658f77616\", \"memberIds\": [ \"agt_a658f77616\", "
+    },
+    {
+      "step": "swarm_status after results",
+      "ok": true,
+      "bytes": 2585,
+      "excerpt": "{ \"swarm\": { \"id\": \"swm_26344c62fa\", \"name\": \"Release crew\", \"mode\": \"parallel\", \"task\": \"Prepare the release notes and the checksum.\", \"leadAgentId\": \"agt_a658f77616\", \"memberIds\": [ \"agt_a658f77616\", "
+    },
+    {
+      "step": "agent_stats",
+      "ok": true,
+      "bytes": 2165,
+      "excerpt": "{ \"totals\": { \"agents\": 2, \"enabled\": 2, \"disabled\": 0, \"calls\": 3, \"errors\": 0, \"tokens\": 475, \"costUsd\": 0, \"openCommands\": 0 }, \"stateCounts\": { \"idle\": 1, \"working\": 1, \"waiting\": 0, "
+    },
+    {
+      "step": "agent_activity",
+      "ok": true,
+      "bytes": 2569,
+      "excerpt": "{ \"activity\": { \"agentId\": \"agt_a658f77616\", \"agentName\": \"Atlas-9ehn\", \"state\": \"working\", \"lastActiveAt\": \"2026-12-12T23:43:35.199Z\", \"secondsSinceActivity\": 1, \"calls\": 3, \"errors\": 0, \"tokens\": 475, "
+    },
+    {
+      "step": "agent_list",
+      "ok": true,
+      "bytes": 2815,
+      "excerpt": "{ \"count\": 2, \"agents\": [ { \"id\": \"agt_a658f77616\", \"name\": \"Atlas-9ehn\", \"role\": \"lead researcher\", \"description\": \"Plans the work and reports back.\", \"model\": \"gemini-2.5-flash\", \"mcpProfile\": n"
+    }
+  ],
+  "swarm": {
+    "id": "swm_26344c62fa",
+    "members": [
+      {
+        "agentId": "agt_a658f77616",
+        "agentName": "Atlas-9ehn",
+        "status": "done",
+        "commandId": "cmd_fc6821d82e",
+        "runId": null,
+        "outputSummary": "Finished by agt_a658f77616.",
+        "startedAt": "2026-12-12T23:43:35.358Z",
+        "finishedAt": "2026-12-12T23:43:35.628Z"
+      },
+      {
+        "agentId": "agt_ea41920556",
+        "agentName": "Forge-9ehn",
+        "status": "done",
+        "commandId": "cmd_8604bbff53",
+        "runId": null,
+        "outputSummary": "Finished by agt_ea41920556.",
+        "startedAt": "2026-12-12T23:43:35.358Z",
+        "finishedAt": "2026-12-12T23:43:35.523Z"
+      }
+    ],
+    "status": "completed"
+  },
+  "stats": {
+    "totals": {
+      "agents": 2,
+      "enabled": 2,
+      "disabled": 0,
+      "calls": 3,
+      "errors": 0,
+      "tokens": 475,
+      "costUsd": 0,
+      "openCommands": 0
+    },
+    "stateCounts": {
+      "idle": 1,
+      "working": 1,
+      "waiting": 0,
+      "blocked": 0,
+      "error": 0
+    },
+    "stats": [
+      {
+        "agentId": "agt_a658f77616",
+        "agentName": "Atlas-9ehn",
+        "state": "working",
+        "lastActiveAt": "2026-12-12T23:43:35.199Z",
+        "secondsSinceActivity": 1,
+        "calls": 3,
+        "errors": 0,
+        "tokens": 475,
+        "costUsd": 0,
+        "successRatePct": 100,
+        "medianLatencyMs": 3,
+        "topTools": [
+          {
+            "tool": "agent_command_ack",
+            "calls": 1
+          },
+          {
+            "tool": "agent_command_result",
+            "calls": 1
+          },
+          {
+            "tool": "agent_inbox",
+            "calls": 1
+          }
+        ],
+        "lastTask": null,
+        "recentCalls": [
+          {
+            "ts": "2026-12-12T23:43:35.199Z",
+            "tool": "agent_command_result",
+            "status": "ok",
+            "durationMs": 3,
+            "tokens": 163
+          },
+          {
+            "ts": "2026-12-12T23:43:35.173Z",
+            "tool": "agent_command_ack",
+            "status": "ok",
+            "durationMs": 3,
+            "tokens": 129
+          },
+          {
+            "ts": "2026-12-12T23:43:35.140Z",
+            "tool": "agent_inbox",
+            "status": "ok",
+            "durationMs": 2,
+            "tokens": 183
+          }
+        ],
+        "timeline": [
+          {
+            "date": "2026-12-12",
+            "calls": 3,
+            "errors": 0
+          }
+        ],
+        "runs": 0,
+        "failedRuns": 0,
+        "openCommands": 0
+      },
+      {
+        "agentId": "agt_ea41920556",
+        "agentName": "Forge-9ehn",
+        "state": "idle",
+        "lastActiveAt": null,
+        "secondsSinceActivity": null,
+        "calls": 0,
+        "errors": 0,
+        "tokens": 0,
+        "costUsd": 0,
+        "successRatePct": null,
+        "medianLatencyMs": null,
+        "topTools": [],
+        "lastTask": null,
+        "recentCalls": [],
+        "timeline": [],
+        "runs": 0,
+        "failedRuns": 0,
+        "openCommands": 0
+      }
+    ],
+    "empty": false,
+    "next": null
+  },
+  "activity": {
+    "activity": {
+      "agentId": "agt_a658f77616",
+      "agentName": "Atlas-9ehn",
+      "state": "working",
+      "lastActiveAt": "2026-12-12T23:43:35.199Z",
+      "secondsSinceActivity": 1,
+      "calls": 3,
+      "errors": 0,
+      "tokens": 475,
+      "costUsd": 0,
+      "successRatePct": 100,
+      "medianLatencyMs": 3,
+      "topTools": [
+        {
+          "tool": "agent_command_ack",
+          "calls": 1
+        },
+        {
+          "tool": "agent_command_result",
+          "calls": 1
+        },
+        {
+          "tool": "agent_inbox",
+          "calls": 1
+        }
+      ],
+      "lastTask": null,
+      "recentCalls": [
+        {
+          "ts": "2026-12-12T23:43:35.199Z",
+          "tool": "agent_command_result",
+          "status": "ok",
+          "durationMs": 3,
+          "tokens": 163
+        },
+        {
+          "ts": "2026-12-12T23:43:35.173Z",
+          "tool": "agent_command_ack",
+          "status": "ok",
+          "durationMs": 3,
+          "tokens": 129
+        },
+        {
+          "ts": "2026-12-12T23:43:35.140Z",
+          "tool": "agent_inbox",
+          "status": "ok",
+          "durationMs": 2,
+          "tokens": 183
+        }
+      ],
+      "timeline": [
+        {
+          "date": "2026-12-12",
+          "calls": 3,
+          "errors": 0
+        }
+      ],
+      "runs": 0,
+      "failedRuns": 0,
+      "openCommands": 0
+    },
+    "commands": [
+      {
+        "id": "cmd_fc6821d82e",
+        "agentId": "agt_a658f77616",
+        "swarmId": "swm_26344c62fa",
+        "text": "Prepare the release notes and the checksum.\n\nYou are one member of a parallel swarm led by Atlas-9ehn. Work on your part and return the result with agent_command_result.",
+        "priority": "normal",
+        "status": "done",
+        "createdBy": "agent-audit-admin-1797119014394",
+        "requiresApproval": false,
+        "createdAt": "2026-12-12T23:43:35.358Z",
+        "sentAt": "2026-12-12T23:43:35.569Z",
+        "ackAt": "2026-12-12T23:43:35.569Z",
+        "finishedAt": "2026-12-12T23:43:35.628Z",
+        "resultSummary": "Finished by agt_a658f77616.",
+        "error": null
+      },
+      {
+        "id": "cmd_2243d09531",
+        "agentId": "agt_a658f77616",
+        "swarmId": null,
+        "text": "List the open tasks and report the count.",
+        "priority": "high",
+        "status": "done",
+        "createdBy": "agent-audit-admin-1797119014394",
+        "requiresApproval": false,
+        "createdAt": "2026-12-12T23:43:35.021Z",
+        "sentAt": "2026-12-12T23:43:35.139Z",
+        "ackAt": "2026-12-12T23:43:35.172Z",
+        "finishedAt": "2026-12-12T23:43:35.198Z",
+        "resultSummary": "3 open tasks; reported to the operator.",
+        "error": null
+      }
+    ],
+    "empty": false
+  },
+  "registry": {
+    "count": 2,
+    "agents": [
+      {
+        "id": "agt_a658f77616",
+        "name": "Atlas-9ehn",
+        "role": "lead researcher",
+        "description": "Plans the work and reports back.",
+        "model": "gemini-2.5-flash",
+        "mcpProfile": null,
+        "allowedGroups": [
+          "files",
+          "memory"
+        ],
+        "limits": {
+          "maxCostUsd": 4,
+          "maxTasksPerDay": 30
+        },
+        "status": "enabled",
+        "sessionId": "agt_a658f77616",
+        "tokenId": "tok_2f20f1b178",
+        "tokenPrefix": "aenv_Wtw3LV_",
+        "tokenIssuedAt": "2026-12-12T23:43:34.891Z",
+        "createdAt": "2026-12-12T23:43:34.888Z",
+        "updatedAt": "2026-12-12T23:43:34.891Z",
+        "disabledAt": null,
+        "history": [
+          {
+            "id": "hst_992325791d",
+            "at": "2026-12-12T23:43:34.891Z",
+            "actor": "agent-audit-admin-1797119014394",
+            "action": "token_issued",
+            "note": "Token aenv_Wtw3LV_ issued for agent \"Atlas-9ehn\".",
+            "changes": [
+              {
+                "field": "tokenPrefix",
+                "before": null,
+                "after": "aenv_Wtw3LV_"
+              }
+            ]
+          },
+          {
+            "id": "hst_fec05ad7af",
+            "at": "2026-12-12T23:43:34.888Z",
+            "actor": "agent-audit-admin-1797119014394",
+            "action": "created",
+            "note": "Agent \"Atlas-9ehn\" registered with role \"lead researcher\".",
+            "changes": []
+          }
+        ]
+      },
+      {
+        "id": "agt_ea41920556",
+        "name": "Forge-9ehn",
+        "role": "builder",
+        "description": "",
+        "model": "auto",
+        "mcpProfile": null,
+        "allowedGroups": [
+          "files"
+        ],
+        "limits": {
+          "maxCostUsd": null,
+          "maxTasksPerDay": null
+        },
+        "status": "enabled",
+        "sessionId": "agt_ea41920556",
+        "tokenId": "tok_577d7b607d",
+        "tokenPrefix": "aenv_AdxY7U-",
+        "tokenIssuedAt": "2026-12-12T23:43:34.959Z",
+        "createdAt": "2026-12-12T23:43:34.957Z",
+        "updatedAt": "2026-12-12T23:43:34.959Z",
+        "disabledAt": null,
+        "history": [
+          {
+            "id": "hst_1a5cb79a3d",
+            "at": "2026-12-12T23:43:34.959Z",
+            "actor": "agent-audit-admin-1797119014394",
+            "action": "token_issued",
+            "note": "Token aenv_AdxY7U- issued for agent \"Forge-9ehn\".",
+            "changes": [
+              {
+                "field": "tokenPrefix",
+                "before": null,
+                "after": "aenv_AdxY7U-"
+              }
+            ]
+          },
+          {
+            "id": "hst_b71d0b2761",
+            "at": "2026-12-12T23:43:34.957Z",
+            "actor": "agent-audit-admin-1797119014394",
+            "action": "created",
+            "note": "Agent \"Forge-9ehn\" registered with role \"builder\".",
+            "changes": []
+          }
+        ]
+      }
+    ]
+  },
+  "console": {
+    "totals": {
+      "agents": 2,
+      "enabled": 2,
+      "disabled": 0,
+      "calls": 3,
+      "errors": 0,
+      "tokens": 475,
+      "costUsd": 0,
+      "openCommands": 0
+    },
+    "stateCounts": {
+      "idle": 1,
+      "working": 1,
+      "waiting": 0,
+      "blocked": 0,
+      "error": 0
+    }
+  },
+  "language": {
+    "polishHits": 0,
+    "rule": "no Polish diacritics in any tool answer"
+  },
+  "verdict": "PASS"
+}

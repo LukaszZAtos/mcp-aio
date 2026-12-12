@@ -50,6 +50,18 @@ export function okJson(data: unknown, extraSecrets: string[] = []): ToolTextResu
   }
 }
 
+/**
+ * The one reply that hands a freshly minted secret to its owner.
+ *
+ * `okJson` redacts every aenv_ token, which is right for a report and wrong for
+ * the single call that exists to deliver a new one: the operator would never see
+ * it. Only token delivery uses this helper, and it is never used for a value
+ * that came from somewhere else.
+ */
+export function okJsonFreshSecret(data: unknown): ToolTextResult {
+  return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] }
+}
+
 function markDemo(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value
   const text = JSON.stringify(value)

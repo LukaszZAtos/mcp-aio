@@ -1,0 +1,636 @@
+/**
+ * Suites 77-80: the Agent Control Center.
+ *
+ * The store, the MCP tools, the REST API and the console view each get their
+ * own suite. They read the same numbers, so a change in one must show up in the
+ * other three.
+ */
+import assert from 'node:assert/strict'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
+
+type ConfigFor = (home: string) => Config
+
+export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void> {
+  // 77. Agent registry store: a versioned file with migration, stable ids, full
+  // change history, the command inbox, swarms and activity built only from the
+  // traces, runs, outcomes and cost ledger that already exist.
+  const {
+    AgentControlStore,
+    migrateAgentStoreDocument,
+    collectAgentActivity,
+    collectFleetReport,
+    AGENT_STORE_VERSION,
+  } = await import('../agent-env-mcp-server/src/store/agent-control.js')
+  const { TokenStore } = await import('../agent-env-mcp-server/src/store/tokens.js')
+
+  const home = join(tempRoot, 'agent-control-store')
+  await mkdir(home, { recursive: true })
+
+  // 77a. A legacy document is adopted, a newer one is refused.
+  const legacy = {
+    agents: [
+      { id: 'agt_legacy001', name: 'Legacy', role: 'helper', status: 'enabled', createdAt: '2026-01-01T00:00:00.000Z' },
+    ],
+    commands: [
+      { id: 'cmd_legacy001', agentId: 'agt_legacy001', text: 'old work', createdAt: '2026-01-01T00:00:00.000Z' },
+    ],
+  }
+  await writeFile(join(home, 'agents.json'), JSON.stringify(legacy), 'utf8')
+  const store = new AgentControlStore(join(home, 'agents.json'))
+  await store.init()
+  const adopted = await store.listAgents()
+  assert.equal(adopted.length, 1)
+  assert.equal(adopted[0]!.history.length, 0)
+  assert.deepEqual(adopted[0]!.limits, { maxCostUsd: null, maxTasksPerDay: null })
+  assert.equal(adopted[0]!.sessionId, 'agt_legacy001')
+  assert.throws(
+    () => migrateAgentStoreDocument({ ...legacy, version: AGENT_STORE_VERSION + 1 }),
+    /newer than this release/,
+    'a store from a newer release must be refused, not rewritten',
+  )
+
+  // 77b. Create, unique name, update with history, disable and enable.
+  const alpha = await store.createAgent(
+    {
+      name: 'Alpha',
+      role: 'researcher',
+      description: 'Reads sources',
+      model: 'gemini-2.5-flash',
+      allowedGroups: ['memory'],
+      maxCostUsd: 2.5,
+      maxTasksPerDay: 40,
+    },
+    'operator',
+  )
+  assert.match(alpha.id, /^agt_[0-9a-f]{10}$/)
+  assert.equal(alpha.status, 'enabled')
+  assert.equal(alpha.history.length, 1)
+  assert.equal(alpha.limits.maxCostUsd, 2.5)
+  await assert.rejects(store.createAgent({ name: 'Alpha', role: 'other' }, 'operator'), /already exists/)
+
+  const updated = await store.updateAgent(alpha.id, { role: 'lead researcher', maxCostUsd: 5 }, 'operator')
+  assert.equal(updated.role, 'lead researcher')
+  assert.ok(updated.history.length >= 2)
+  const change = updated.history.at(-1)!.changes.find((entry) => entry.field === 'role')
+  assert.equal(change?.before, 'researcher')
+  assert.equal(change?.after, 'lead researcher')
+
+  const disabled = await store.setEnabled(alpha.id, false, 'operator', 'pause')
+  assert.equal(disabled.status, 'disabled')
+  assert.ok(disabled.disabledAt)
+  assert.equal((await store.takeInbox(alpha.id)).commands.length, 0)
+  assert.match((await store.takeInbox(alpha.id)).note, /disabled/)
+  await store.setEnabled(alpha.id, true, 'operator')
+
+  const attached = await store.attachToken(alpha.id, { tokenId: 'tok_test', prefix: 'aenv_test' }, 'operator', 'issued')
+  assert.equal(attached.tokenPrefix, 'aenv_test')
+  assert.equal((await store.clearToken(alpha.id, 'operator', 'revoked')).tokenPrefix, null)
+
+  // 77c. Command lifecycle: queued, sent on inbox read, ack, result.
+  const beta = await store.createAgent({ name: 'Beta', role: 'builder' }, 'operator')
+  const queued = await store.createCommand({
+    agentId: alpha.id,
+    text: 'Summarise the open tasks',
+    priority: 'high',
+    createdBy: 'operator',
+  })
+  assert.match(queued.id, /^cmd_[0-9a-f]{10}$/)
+  assert.equal(queued.status, 'queued')
+  const inbox = await store.takeInbox(alpha.id)
+  assert.equal(inbox.commands.length, 1)
+  assert.equal(inbox.commands[0]!.status, 'sent')
+  assert.equal((await store.takeInbox(alpha.id)).commands[0]!.status, 'sent', 'a sent command stays visible')
+  const acked = await store.acknowledgeCommand(queued.id, 'alpha')
+  assert.equal(acked.status, 'ack')
+  assert.ok(acked.ackAt)
+  const done = await store.finishCommand(queued.id, { outcome: 'done', resultSummary: 'Summarised 3 tasks' })
+  assert.equal(done.status, 'done')
+  assert.equal(done.resultSummary, 'Summarised 3 tasks')
+
+  // 77d. Swarms: modes decide who gets a command, results land on the board.
+  const parallel = await store.createSwarm(
+    { name: 'Parallel pair', task: 'Audit the repository', leadAgentId: alpha.id, memberIds: [beta.id], mode: 'parallel' },
+    'operator',
+  )
+  assert.match(parallel.id, /^swm_[0-9a-f]{10}$/)
+  const parallelRun = await store.startSwarm(parallel.id, () => ({ text: 'Audit the repository' }))
+  assert.equal(parallelRun.memberRuns.length, 2)
+  assert.equal(parallelRun.status, 'running')
+  const swarmCommands = (await store.listCommands({ limit: 100 })).filter((command) => command.swarmId === parallel.id)
+  assert.equal(swarmCommands.length, 2)
+  await store.finishCommand(swarmCommands[0]!.id, { outcome: 'done', resultSummary: 'part A' })
+  assert.equal((await store.getSwarm(parallel.id))!.status, 'running')
+  await store.finishCommand(swarmCommands[1]!.id, { outcome: 'done', resultSummary: 'part B' })
+  const finished = await store.getSwarm(parallel.id)
+  assert.equal(finished!.status, 'completed')
+  assert.deepEqual(
+    finished!.memberRuns.map((member) => member.outputSummary).sort(),
+    ['part A', 'part B'],
+  )
+
+  const sequential = await store.createSwarm(
+    { name: 'Sequential pair', task: 'Ship the fix', leadAgentId: alpha.id, memberIds: [beta.id], mode: 'sequential' },
+    'operator',
+  )
+  assert.equal((await store.startSwarm(sequential.id, () => ({ text: 'Ship the fix' }))).memberRuns.length, 1)
+
+  const led = await store.createSwarm(
+    { name: 'Lead decides', task: 'Plan the release', leadAgentId: alpha.id, memberIds: [beta.id], mode: 'lead_decides' },
+    'operator',
+  )
+  assert.equal((await store.startSwarm(led.id, () => ({ text: 'Plan the release' }))).memberRuns.length, 1)
+
+  await store.setEnabled(beta.id, false, 'operator')
+  await assert.rejects(
+    store.createSwarm(
+      { name: 'Blocked', task: 'x', leadAgentId: alpha.id, memberIds: [beta.id], mode: 'parallel' },
+      'operator',
+    ),
+    /disabled/,
+  )
+
+  // 77e. Activity comes from the existing sources, never from a second counter.
+  const now = Date.now()
+  const iso = (minutesAgo: number): string => new Date(now - minutesAgo * 60_000).toISOString()
+  const sources = {
+    traces: {
+      read: async () => [
+        { id: 't1', ts: iso(30), sessionId: alpha.sessionId, agent: 'Alpha', kind: 'tool', tool: 'memory_list', status: 'ok', durationMs: 100, tokens: 10 },
+        { id: 't2', ts: iso(20), sessionId: alpha.sessionId, agent: 'Alpha', kind: 'tool', tool: 'memory_list', status: 'ok', durationMs: 300, tokens: 20 },
+        { id: 't3', ts: iso(10), sessionId: alpha.sessionId, agent: 'Alpha', kind: 'tool', tool: 'fs_read', status: 'error', durationMs: 200, tokens: 5 },
+        { id: 't4', ts: iso(5), sessionId: 'other', agent: 'Beta', kind: 'tool', tool: 'git_status', status: 'ok', durationMs: 50 },
+      ],
+    },
+    runs: {
+      list: async () => [
+        { id: 'run_1', sessionId: alpha.sessionId, title: 'Audit the repository', status: 'succeeded', updatedAt: iso(10) },
+        { id: 'run_2', sessionId: 'other', title: 'Elsewhere', status: 'failed', updatedAt: iso(5) },
+      ],
+    },
+    outcomes: {
+      all: async () => ({
+        records: [
+          { version: 1, id: 'o1', at: iso(20), source: 'test', kind: 'test_run', outcome: 'success', evidence: {}, agent: 'Alpha' },
+          { version: 1, id: 'o2', at: iso(10), source: 'test', kind: 'test_run', outcome: 'failed', evidence: {}, agent: 'Alpha' },
+        ],
+      }),
+    },
+    costLedger: async () => [
+      { agentId: alpha.id, agentName: 'Alpha', costUsd: 0.125, totalTokens: 400, recordedAt: iso(10) },
+      { agentId: 'other', agentName: 'Other', costUsd: 9, totalTokens: 9000, recordedAt: iso(60) },
+    ],
+  }
+  const activity = await collectAgentActivity((await store.getAgent(alpha.id))!, sources as never)
+  assert.equal(activity.calls, 3)
+  assert.equal(activity.errors, 1)
+  assert.equal(activity.medianLatencyMs, 200)
+  assert.equal(activity.successRatePct, 50)
+  assert.equal(activity.topTools[0]!.tool, 'memory_list')
+  assert.equal(activity.topTools[0]!.calls, 2)
+  assert.equal(activity.costUsd, 0.125)
+  assert.equal(activity.runs, 1)
+  assert.equal(activity.lastTask, 'Audit the repository')
+  assert.equal(activity.timeline.length, 1)
+
+  const fleet = await collectFleetReport(
+    await store.listAgents(),
+    sources as never,
+    await store.listCommands({ limit: 100 }),
+  )
+  assert.equal(fleet.totals.agents, 3)
+  assert.equal(fleet.totals.calls, 4)
+  assert.equal(fleet.totals.errors, 1)
+  const alphaOpen = (await store.listCommands({ agentId: alpha.id, limit: 100 })).filter((command) =>
+    ['queued', 'sent', 'ack'].includes(command.status),
+  ).length
+  assert.equal(fleet.agents.find((entry) => entry.agentName === 'Alpha')!.openCommands, alphaOpen)
+
+  // 77f. A token keeps the agent link and never the secret; disk holds a hash only.
+  const tokens = new TokenStore(join(home, 'tokens.json'))
+  await tokens.init()
+  const minted = await tokens.create({
+    label: 'agent:Alpha',
+    agentId: alpha.id,
+    scopes: ['agents:read', 'agents:command'],
+    defaultSessionId: alpha.sessionId,
+  })
+  assert.equal(minted.record.agentId, alpha.id)
+  const tokenFile = await readFile(join(home, 'tokens.json'), 'utf8')
+  assert.ok(tokenFile.includes('tokenHash'))
+  assert.ok(!tokenFile.includes(minted.token), 'the plaintext token must never reach the store')
+  const verified = await tokens.verify(minted.token)
+  assert.equal(verified?.agentId, alpha.id)
+  assert.equal((await tokens.revoke(minted.record.id))?.active, false)
+  assert.equal(await tokens.verify(minted.token), null)
+}
+
+export async function runAgentControlToolsSuite(tempRoot: string, configFor: ConfigFor): Promise<void> {
+  // 78. Agent Control Center through a real MCP client: create an agent, read
+  // its stats, send and return a command, run a swarm, and prove the consent
+  // gate blocks a privileged command and a disable until consent is granted.
+  const { buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const { classifyIrreversibleCall } = await import('../agent-env-mcp-server/src/irreversible/guard.js')
+
+  const home = join(tempRoot, 'agent-control-tools')
+  const stores = await createUnifiedStores(configFor(home))
+  const { server } = buildMcpServerInstance(stores, {
+    sessionId: 'agent-control-suite',
+    agent: 'agent-control-tester',
+    irreversibleGuard: true,
+    accessMode: 'write',
+  })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'agent-control-suite-client', version: '0.1.26' })
+  await client.connect(clientTransport)
+
+  const call = async (tool: string, args: Record<string, unknown>) => {
+    const result = await client.callTool({ name: tool, arguments: args })
+    const text = Array.isArray(result.content)
+      ? result.content
+          .map((item) => (typeof item === 'object' && item && 'text' in item ? String(item.text) : ''))
+          .join('\n')
+      : ''
+    let json: Record<string, any> = {}
+    try {
+      json = JSON.parse(text) as Record<string, any>
+    } catch {
+      json = { raw: text }
+    }
+    return { isError: Boolean(result.isError), text, json }
+  }
+
+  try {
+    // 78a. Register an agent and get its token once.
+    const created = await call('agent_create', {
+      name: 'Scout',
+      role: 'source reader',
+      description: 'Reads sources and reports',
+      model: 'gemini-2.5-flash',
+      allowedGroups: ['memory', 'files'],
+      maxCostUsd: 3,
+      maxTasksPerDay: 20,
+    })
+    assert.equal(created.isError, false, created.text)
+    const agentId = created.json.agent.id as string
+    assert.match(agentId, /^agt_[0-9a-f]{10}$/)
+    assert.ok(String(created.json.token).startsWith('aenv_'))
+    assert.equal(created.json.agent.tokenPrefix, String(created.json.token).slice(0, 12))
+    assert.equal(created.json.agent.history.length, 2, 'registration and token issue are both in the history')
+
+    const list = await call('agent_list', {})
+    assert.equal(list.json.count, 1)
+    const fetched = await call('agent_get', { agentId })
+    assert.equal(fetched.json.agent.id, agentId)
+
+    const updated = await call('agent_update', { agentId, role: 'lead source reader' })
+    assert.equal(updated.json.agent.role, 'lead source reader')
+    assert.ok(updated.json.agent.history.some((entry: Record<string, any>) => entry.action === 'updated'))
+
+    // 78b. A normal command travels through the inbox.
+    const sent = await call('agent_command_send', { agentId, text: 'List the open tasks', priority: 'high' })
+    assert.equal(sent.isError, false, sent.text)
+    const commandId = sent.json.command.id as string
+    assert.equal(sent.json.command.status, 'queued')
+
+    const inbox = await call('agent_inbox', { agentId })
+    assert.equal(inbox.json.commands.length, 1)
+    assert.equal(inbox.json.commands[0].status, 'sent')
+    await call('agent_command_ack', { commandId })
+    const returned = await call('agent_command_result', { commandId, outcome: 'done', resultSummary: '3 open tasks' })
+    assert.equal(returned.json.command.status, 'done')
+
+    // 78c. A privileged command needs consent, and the same call passes after it.
+    const privilegedArgs = { agentId, text: 'Publish version 1.0.0', requiresApproval: true }
+    const blocked = await call('agent_command_send', privilegedArgs)
+    assert.equal(blocked.isError, true)
+    assert.ok(blocked.text.includes('IRREVERSIBLE_CONSENT_REQUIRED:agent_privileged_command'), blocked.text)
+    const privilegedMatch = classifyIrreversibleCall('agent_command_send', privilegedArgs)!
+    await stores.consents.grant({
+      action: privilegedMatch.action.id,
+      grantedBy: 'operator-a',
+      paramsHash: privilegedMatch.paramsHash,
+      ttlMs: 10 * 60_000,
+    })
+    const allowed = await call('agent_command_send', privilegedArgs)
+    assert.equal(allowed.isError, false, allowed.text)
+    assert.equal(allowed.json.command.requiresApproval, true)
+
+    // 78d. Stats and activity read the existing sources.
+    const stats = await call('agent_stats', {})
+    assert.equal(stats.isError, false, stats.text)
+    assert.equal(stats.json.totals.agents, 1)
+    assert.equal(stats.json.empty, false)
+    assert.ok(Array.isArray(stats.json.stats))
+    const activity = await call('agent_activity', { agentId })
+    assert.equal(activity.json.activity.agentId, agentId)
+    assert.ok(Array.isArray(activity.json.commands))
+
+    // 78e. Swarms split one task and show who did what.
+    const second = await call('agent_create', { name: 'Builder', role: 'builder' })
+    const builderId = second.json.agent.id as string
+    const swarm = await call('swarm_create', {
+      name: 'Release pair',
+      task: 'Prepare the release notes',
+      leadAgentId: agentId,
+      memberIds: [builderId],
+      mode: 'parallel',
+    })
+    assert.equal(swarm.isError, false, swarm.text)
+    const swarmId = swarm.json.swarm.id as string
+    const ran = await call('swarm_run', { swarmId })
+    assert.equal(ran.isError, false, ran.text)
+    assert.equal(ran.json.swarm.memberRuns.length, 2)
+    const board = await call('swarm_status', { swarmId })
+    assert.equal(board.json.commands.length, 2)
+    assert.equal(board.json.swarm.status, 'running')
+
+    // 78f. Disable is behind the gate; after consent the inbox is empty.
+    const disableArgs = { agentId, reason: 'pause' }
+    const disableBlocked = await call('agent_disable', disableArgs)
+    assert.equal(disableBlocked.isError, true)
+    assert.ok(disableBlocked.text.includes('IRREVERSIBLE_CONSENT_REQUIRED:agent_disable'), disableBlocked.text)
+    const disableMatch = classifyIrreversibleCall('agent_disable', disableArgs)!
+    await stores.consents.grant({
+      action: disableMatch.action.id,
+      grantedBy: 'operator-a',
+      paramsHash: disableMatch.paramsHash,
+      ttlMs: 10 * 60_000,
+    })
+    const disabled = await call('agent_disable', disableArgs)
+    assert.equal(disabled.isError, false, disabled.text)
+    const emptyInbox = await call('agent_inbox', { agentId })
+    assert.equal(emptyInbox.json.commands.length, 0)
+    const enabled = await call('agent_enable', { agentId })
+    assert.equal(enabled.json.agent.status, 'enabled')
+
+    // 78g. Revoking the token needs consent and makes the secret unusable.
+    const revokeArgs = { agentId }
+    const revokeBlocked = await call('agent_revoke_token', revokeArgs)
+    assert.equal(revokeBlocked.isError, true)
+    const revokeMatch = classifyIrreversibleCall('agent_revoke_token', revokeArgs)!
+    await stores.consents.grant({
+      action: revokeMatch.action.id,
+      grantedBy: 'operator-a',
+      paramsHash: revokeMatch.paramsHash,
+      ttlMs: 10 * 60_000,
+    })
+    const revoked = await call('agent_revoke_token', revokeArgs)
+    assert.equal(revoked.isError, false, revoked.text)
+    assert.equal(revoked.json.agent.tokenPrefix, null)
+  } finally {
+    await client.close().catch(() => undefined)
+    await server.close().catch(() => undefined)
+  }
+}
+
+export async function runAgentControlRestSuite(tempRoot: string, configFor: ConfigFor): Promise<void> {
+  // 79. The console REST API: registry, stats, activity, command inbox, swarms
+  // and the consent gate. The same numbers the MCP tools return.
+  const { createMcpAioApp } = await import('../server.js')
+  const { classifyIrreversibleCall } = await import('../agent-env-mcp-server/src/irreversible/guard.js')
+
+  const home = join(tempRoot, 'agent-control-rest')
+  const { app, stores, stopBackground } = await createMcpAioApp(configFor(home), { disableScheduler: true })
+  const srv = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolveListening, rejectListening) => {
+    srv.once('listening', resolveListening)
+    srv.once('error', rejectListening)
+  })
+  try {
+    const address = srv.address()
+    assert.ok(address && typeof address === 'object')
+    const base = `http://127.0.0.1:${address.port}`
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'agent-center-pass' }),
+    })
+    assert.equal(claim.status, 201)
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` }
+
+    // 79a. Empty state names the next step.
+    const empty = await fetch(`${base}/api/agents`, { headers })
+    assert.equal(empty.status, 200)
+    const emptyBody = (await empty.json()) as Record<string, any>
+    assert.equal(emptyBody.empty, true)
+    assert.equal(emptyBody.totals.agents, 0)
+
+    // 79b. Create an agent; the response carries the token once and the record.
+    const createRes = await fetch(`${base}/api/agents`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: 'Rest Scout',
+        role: 'verifier',
+        allowedGroups: ['memory', 'files'],
+        maxCostUsd: 1.5,
+        maxTasksPerDay: 12,
+      }),
+    })
+    assert.equal(createRes.status, 201)
+    const createdBody = (await createRes.json()) as Record<string, any>
+    const agentId = createdBody.agent.id as string
+    const rawToken = createdBody.token as string
+    assert.ok(rawToken.startsWith('aenv_'))
+    assert.equal(createdBody.agent.sessionId, agentId)
+    assert.deepEqual(createdBody.agent.allowedGroups, ['files', 'memory'])
+
+    // 79c. The token appears in Access & Secrets with its agent link and scopes.
+    const accessRes = await fetch(`${base}/api/access`, { headers })
+    const accessBody = (await accessRes.json()) as Record<string, any>
+    const tokenRecord = (accessBody.tokens as Array<Record<string, any>>).find((token) => token.agentId === agentId)
+    assert.ok(tokenRecord, 'the agent token must carry agentId')
+    assert.ok((tokenRecord!.scopes as string[]).includes('agents:command'))
+    assert.ok((tokenRecord!.scopes as string[]).includes('agents:read'))
+    assert.ok((accessBody.scopes as string[]).includes('agents:write'))
+
+    // 79d. Registry, stats and detail agree.
+    const listRes = await fetch(`${base}/api/agents`, { headers })
+    const listBody = (await listRes.json()) as Record<string, any>
+    assert.equal(listBody.totals.agents, 1)
+    assert.equal(listBody.totals.enabled, 1)
+    assert.ok(Array.isArray(listBody.agents[0].stats.topTools))
+    const statsRes = await fetch(`${base}/api/agents/stats`, { headers })
+    const statsBody = (await statsRes.json()) as Record<string, any>
+    assert.equal(statsBody.totals.agents, 1)
+    assert.equal(typeof statsBody.stateCounts.idle, 'number')
+    const detailRes = await fetch(`${base}/api/agents/${agentId}`, { headers })
+    assert.equal(detailRes.status, 200)
+    const detailBody = (await detailRes.json()) as Record<string, any>
+    assert.equal(detailBody.agent.id, agentId)
+    assert.equal(detailBody.stats.agentId, agentId)
+
+    // 79e. Commands: normal, privileged (428), then the inbox and result routes.
+    const commandRes = await fetch(`${base}/api/agents/${agentId}/commands`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ text: 'Check the docs', priority: 'normal' }),
+    })
+    assert.equal(commandRes.status, 201)
+    const commandId = ((await commandRes.json()) as Record<string, any>).command.id as string
+
+    const privilegedBody = { text: 'Deploy to production', requiresApproval: true }
+    const privilegedRes = await fetch(`${base}/api/agents/${agentId}/commands`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(privilegedBody),
+    })
+    assert.equal(privilegedRes.status, 428)
+    const privilegedJson = (await privilegedRes.json()) as Record<string, any>
+    assert.equal(privilegedJson.action, 'agent_privileged_command')
+    assert.ok(String(privilegedJson.error).includes('IRREVERSIBLE_CONSENT_REQUIRED'))
+
+    const privilegedMatch = classifyIrreversibleCall('agent_command_send', {
+      agentId,
+      requiresApproval: true,
+      approveAction: undefined,
+    })!
+    await stores.consents.grant({
+      action: privilegedMatch.action.id,
+      grantedBy: 'operator-a',
+      paramsHash: privilegedMatch.paramsHash,
+      ttlMs: 10 * 60_000,
+    })
+    const privilegedAllowed = await fetch(`${base}/api/agents/${agentId}/commands`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(privilegedBody),
+    })
+    assert.equal(privilegedAllowed.status, 201)
+
+    const ackRes = await fetch(`${base}/api/agent-commands/${commandId}/ack`, {
+      method: 'POST',
+      headers,
+      body: '{}',
+    })
+    assert.equal(ackRes.status, 200)
+    const resultRes = await fetch(`${base}/api/agent-commands/${commandId}/result`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ outcome: 'done', resultSummary: 'docs are current' }),
+    })
+    assert.equal(resultRes.status, 200)
+    assert.equal(((await resultRes.json()) as Record<string, any>).command.status, 'done')
+
+    // 79f. Update, disable gate, disable after consent, enable.
+    const patchRes = await fetch(`${base}/api/agents/${agentId}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ description: 'Reads and verifies sources' }),
+    })
+    assert.equal(patchRes.status, 200)
+    const disableArgs = { agentId, reason: 'rest test' }
+    const disableBlocked = await fetch(`${base}/api/agents/${agentId}/disable`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ reason: 'rest test' }),
+    })
+    assert.equal(disableBlocked.status, 428)
+    const disableMatch = classifyIrreversibleCall('agent_disable', disableArgs)!
+    await stores.consents.grant({
+      action: disableMatch.action.id,
+      grantedBy: 'operator-a',
+      paramsHash: disableMatch.paramsHash,
+      ttlMs: 10 * 60_000,
+    })
+    const disableRes = await fetch(`${base}/api/agents/${agentId}/disable`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ reason: 'rest test' }),
+    })
+    assert.equal(disableRes.status, 200)
+    const enableRes = await fetch(`${base}/api/agents/${agentId}/enable`, { method: 'POST', headers, body: '{}' })
+    assert.equal(enableRes.status, 200)
+
+    // 79g. Swarms through REST.
+    const swarmRes = await fetch(`${base}/api/swarms`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: 'Rest pair',
+        task: 'Verify the docs',
+        leadAgentId: agentId,
+        memberIds: [agentId],
+        mode: 'parallel',
+      }),
+    })
+    assert.equal(swarmRes.status, 201)
+    const swarmId = ((await swarmRes.json()) as Record<string, any>).swarm.id as string
+    const runRes = await fetch(`${base}/api/swarms/${swarmId}/run`, { method: 'POST', headers, body: '{}' })
+    assert.equal(runRes.status, 200)
+    const runBody = (await runRes.json()) as Record<string, any>
+    assert.equal(runBody.swarm.memberRuns.length, 1)
+    const swarmList = await fetch(`${base}/api/swarms`, { headers })
+    assert.equal(((await swarmList.json()) as Record<string, any>).count, 1)
+
+    // 79h. A token without agents:read is refused.
+    const narrow = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ label: 'narrow-reader', scopes: ['traces:read'] }),
+    })
+    assert.equal(narrow.status, 201)
+    const narrowToken = ((await narrow.json()) as Record<string, any>).token as string
+    const forbidden = await fetch(`${base}/api/agents`, { headers: { Authorization: `Bearer ${narrowToken}` } })
+    assert.equal(forbidden.status, 403)
+  } finally {
+    stopBackground()
+    srv.closeAllConnections?.()
+    await new Promise<void>((resolveClose) => srv.close(() => resolveClose()))
+  }
+}
+
+export async function runAgentControlViewSuite(tempRoot: string): Promise<void> {
+  // 80. The console view and its one text module: responsive on four widths,
+  // accessible labels, tables in an overflow container, English strings, and
+  // the docs, version and irreversible registry that ship with the feature.
+  void tempRoot
+  const viewSource = await readFile(join(process.cwd(), 'src/views/AgentControlCenterView.tsx'), 'utf8')
+  const textSource = await readFile(join(process.cwd(), 'src/lib/agent-control-text.ts'), 'utf8')
+  const appSource = await readFile(join(process.cwd(), 'src/App.tsx'), 'utf8')
+  const typesSource = await readFile(join(process.cwd(), 'src/types.ts'), 'utf8')
+
+  assert.ok(viewSource.includes("from '../lib/agent-control-text'"), 'the view reads one text module')
+  assert.ok(viewSource.includes('overflow-x-auto'), 'tables scroll inside their own box')
+  assert.ok(viewSource.includes('min-w-[720px]'), 'the wide table keeps its columns and scrolls')
+  assert.ok(viewSource.includes('sm:grid-cols-2'))
+  assert.ok(viewSource.includes('md:grid-cols-2'))
+  assert.ok(viewSource.includes('xl:grid-cols-5'))
+  assert.ok(viewSource.includes('role="alertdialog"'), 'the consent prompt is announced')
+  assert.ok(viewSource.includes('aria-pressed'), 'selectable agent rows and group chips carry state')
+  assert.ok(viewSource.includes('<caption'), 'every data table has a caption for a screen reader')
+  assert.ok(viewSource.includes('aria-label={AGENT_TEXT.charts.states}'), 'the status ring has a text label')
+  assert.ok(viewSource.includes('truncate') && viewSource.includes('title='), 'long values truncate with a title')
+  assert.ok(!/[ąćęłńóśźż]/i.test(viewSource), 'new product text is English')
+  assert.ok(!/[ąćęłńóśźż]/i.test(textSource), 'new product text is English')
+  assert.ok(textSource.includes('Agent Control Center'))
+  assert.ok(appSource.includes("section === 'agents'"))
+  assert.ok(typesSource.includes("'agents'"))
+
+  const pkg = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
+  assert.equal(pkg.version, '0.1.26')
+  const changelog = await readFile(join(process.cwd(), 'CHANGELOG.md'), 'utf8')
+  assert.ok(changelog.includes('0.1.26'))
+  const runbook = await readFile(join(process.cwd(), 'docs', 'operator-runbook.md'), 'utf8')
+  assert.ok(runbook.includes('Agent Control Center'))
+  const plan = await readFile(join(process.cwd(), '..', 'docs', 'all-in-one-plan.md'), 'utf8')
+  assert.ok(plan.includes('Agent Control Center'))
+
+  const { IRREVERSIBLE_ACTIONS } = await import('../agent-env-mcp-server/src/irreversible/registry.js')
+  const ids = IRREVERSIBLE_ACTIONS.map((action) => action.id)
+  for (const id of ['agent_disable', 'agent_token_revoke', 'agent_privileged_command']) {
+    assert.ok(ids.includes(id), `${id} must be in the irreversible registry`)
+  }
+  const { SCOPES } = await import('../agent-env-mcp-server/src/store/tokens.js')
+  for (const scope of ['agents:read', 'agents:write', 'agents:command']) {
+    assert.ok((SCOPES as readonly string[]).includes(scope), `${scope} must be a known scope`)
+  }
+}

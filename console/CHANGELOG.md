@@ -3,6 +3,47 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.26 - 2026-12-12
+
+### Agent Control Center: one place for every agent
+
+- **Registry with history.** `agents.json` is one versioned store (adopt, migrate,
+  refuse a newer release) and holds the agents, the command inbox and the
+  swarms. `agent_create`, `agent_list`, `agent_get`, `agent_update`,
+  `agent_disable` and `agent_enable` keep a stable `agt_` id and an append-only
+  change history per agent: who changed what, before and after.
+- **A token per agent.** `agent_create` mints the agent token in the same call
+  through the existing `token_create` path: role, scopes, MCP profile, allowed
+  groups and a pinned default session equal to the agent id, so traces and runs
+  are attributable. The secret is shown once; only a SHA-256 hash is stored and
+  the token list carries `agentId`, so Access & Secrets links back to the agent.
+  Rotation and revocation are in the same place.
+- **Live activity without a second counter.** `agent_activity` and `agent_stats`
+  read the existing traces, runs, outcomes and cost ledger: calls, errors,
+  tokens, cost, success rate, median latency, top five tools, a 14-day
+  timeline, the last task and one state per agent (idle, working, waiting,
+  blocked, error).
+- **Command inbox.** `agent_command_send`, `agent_inbox`, `agent_command_ack`
+  and `agent_command_result` move a command through queued, sent, ack, done or
+  failed. The agent reads its inbox in its own MCP session and returns a result.
+- **Swarms on one board.** `swarm_create`, `swarm_list`, `swarm_run` and
+  `swarm_status` split one task by mode (parallel, sequential, lead decides) and
+  show who did what. The board and the inbox write the same store.
+- **Console view.** A new Agent Control Center view shows fleet tiles, bars for
+  calls, cost and success per agent, a status ring, a timeline, the registry
+  table, the agent detail with history, the command form and the swarm board.
+  Layout checked at 375, 768, 1440 and 2560 px; every table scrolls in its own
+  `overflow-x-auto` box and long values truncate with a `title`.
+- **Safety.** New scopes `agents:read`, `agents:write` and `agents:command`.
+  Disabling an agent, revoking or rotating its token and a privileged command
+  are entries in the irreversible registry and pass the existing consent gate
+  (REST answers 428 with the action id; MCP refuses with
+  `IRREVERSIBLE_CONSENT_REQUIRED`). Secrets never enter a log or a store.
+- **Tests.** Suites 77-80 cover the store and its migration, the MCP tools with
+  the consent gate, the REST API and the view (layout, aria, English text,
+  version and docs). `npm test` now prints 80 suites; every new block fails
+  without the feature.
+
 ## 0.1.25 - 2026-12-12
 
 ### Every tool answer is English, and a sweep keeps it that way

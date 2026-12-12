@@ -13,6 +13,9 @@ export const SCOPES = [
   'traces:write',
   'skills:read',
   'skills:write',
+  'agents:read',
+  'agents:write',
+  'agents:command',
   'mcp:call',
 ] as const
 
@@ -26,6 +29,8 @@ export interface TokenPublicRecord {
   mcpProfile: McpProfileId | null
   mcpAllowedGroups: string[] | null
   defaultSessionId: string | null
+  /** The registry agent this token belongs to, when the console made it. */
+  agentId: string | null
   prefix: string
   createdAt: string
   expiresAt: string | null
@@ -44,6 +49,7 @@ interface StoredTokenRecord {
   mcpProfile?: McpProfileId | null
   mcpAllowedGroups?: string[] | null
   defaultSessionId?: string | null
+  agentId?: string | null
   prefix: string
   tokenHash: string
   createdAt: string
@@ -138,6 +144,7 @@ export class TokenStore {
       mcpProfile,
       mcpAllowedGroups: mcpAllowedGroups && mcpAllowedGroups.length > 0 ? mcpAllowedGroups : null,
       defaultSessionId,
+      agentId: typeof rec.agentId === 'string' ? rec.agentId : null,
       prefix: rec.prefix,
       createdAt: rec.createdAt,
       expiresAt: rec.expiresAt,
@@ -156,13 +163,23 @@ export class TokenStore {
     mcpProfile?: McpProfileId | null
     mcpAllowedGroups?: string[] | null
     defaultSessionId?: string | null
+    agentId?: string | null
     expiresInDays?: number | null
   }): Promise<{ record: TokenPublicRecord; token: string }> {
     const role = input.role ?? 'agent'
     const defaultScopes: Scope[] =
       role === 'admin'
         ? [...SCOPES]
-        : ['memory:read', 'memory:write', 'traces:read', 'traces:write', 'skills:read', 'mcp:call']
+        : [
+            'memory:read',
+            'memory:write',
+            'traces:read',
+            'traces:write',
+            'skills:read',
+            'agents:read',
+            'agents:command',
+            'mcp:call',
+          ]
     const scopes = Array.from(new Set(input.scopes && input.scopes.length > 0 ? input.scopes : defaultScopes))
     const mcpProfile =
       input.mcpProfile && KNOWN_PROFILE_SET.has(input.mcpProfile) ? (input.mcpProfile as McpProfileId) : null
@@ -193,6 +210,7 @@ export class TokenStore {
       mcpProfile,
       mcpAllowedGroups,
       defaultSessionId,
+      agentId: input.agentId ?? null,
       prefix,
       tokenHash: sha256Hex(rawToken),
       createdAt: now.toISOString(),
