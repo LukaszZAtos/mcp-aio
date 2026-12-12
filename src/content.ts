@@ -1,424 +1,553 @@
-// Every string, price and seed record on the site lives here. Edit this file
-// first; components only lay it out.
+/*
+  Every string on the site lives here: brand, navigation, hero, the tool
+  catalogue, the savings argument, security copy, install steps and the footer.
+  Numbers come from src/facts.ts, which `bun run check:facts` verifies against
+  the mcp-aio repository. Change this file first; components only lay it out.
+*/
 
-export const brand = {
-  name: 'AGENT-ENV',
-  domain: 'GITHUB / MCP-AIO',
-  domainUrl: 'https://github.com/LukaszZAtos/mcp-aio',
-  status: 'STDIO + LOOPBACK UI',
-  version: 'v0.2.0',
-  release: 'NOT ON NPM YET',
-  tagline: 'ONE MCP SERVER. 88 TOOLS. PLAIN FILES ON DISK.',
+import { FACTS, MEASURED } from './facts'
+
+export const REPO = 'https://github.com/LukaszZAtos/mcp-aio'
+export const DOCS = `${REPO}/tree/main/console/docs`
+export const TOOL_REF = `${REPO}/blob/main/console/README.md`
+export const ISSUES = `${REPO}/issues`
+
+export const BRAND = {
+  name: 'MCP-AIO',
+  tagline: 'The most complete working environment an MCP agent can have',
 }
 
-export const banner = {
-  title: 'AGENT-ENV-MCP-SERVER / MCP TERMINAL',
-  right: '88 TOOLS / 22 GROUPS',
-  lines: [
-    'AN MCP SERVER THAT GIVES YOUR AGENT A PLACE TO WORK.',
-    'MEMORY, SKILLS, FILES, A SHELL, A BROWSER, DOCKER AND PAGES.',
-    'ONE STORE ON DISK, A DASHBOARD FOR THE HUMAN WATCHING.',
-    'ARROWS TO EXPLORE. ENTER TO OPEN.',
+export type NavItem = { label: string; href: string }
+
+export const NAV: NavItem[] = [
+  { label: 'Why it pays', href: '/#savings' },
+  { label: 'Numbers', href: '/#charts' },
+  { label: 'Tools', href: '/#tools' },
+  { label: 'Profiles', href: '/#compare' },
+  { label: 'Security', href: '/#security' },
+  { label: 'Console', href: '/#console' },
+  { label: 'Install', href: '/#install' },
+  { label: 'Questions', href: '/#faq' },
+]
+
+export const NAV_ACTIONS = {
+  docs: { label: 'Docs', href: DOCS },
+  github: { label: 'GitHub', href: REPO },
+}
+
+export const HERO = {
+  eyebrow: `MCP server · ${FACTS.tools} tools in ${FACTS.groups} groups`,
+  titleOne: 'The most complete',
+  titleTwo: 'place to work for your agent',
+  sub: 'Memory, skills, files, a sandbox, goals, an orchestrator, RAG, Docker hosting, Cloudflare, AI inference and a console for the human. One MCP server, one folder on disk, and nothing to subscribe to.',
+  primary: { label: 'See why it pays', href: '#savings' },
+  secondary: { label: `All ${FACTS.tools} tools`, href: '#tools' },
+  notes: ['No per-seat fee', 'Local first, keys stay in', 'Everything stored as plain files'],
+  terminal: {
+    title: 'MCP-AIO · one session',
+    lines: [
+      { text: '$ agent-env-mcp --check', tone: 'cmd' },
+      { text: `  tools     ${FACTS.groups} groups · ${FACTS.tools} registered`, tone: 'out' },
+      { text: '  browser   ready · Chromium 141', tone: 'out' },
+      { text: '  docker    ready · server 27.4', tone: 'out' },
+      { text: '> orchestrator_claim_paths', tone: 'call' },
+      { text: '  paths 3 · workstream audit · lease 30 min', tone: 'out' },
+      { text: '> memory_search "deploy backoff"', tone: 'call' },
+      { text: '  1 hit · key exact · snippet 190 chars', tone: 'out' },
+      { text: '> test_run runner=vitest', tone: 'call' },
+      { text: '  42 passed · 0 failed · exit 0', tone: 'out' },
+      { text: '> budget_status', tone: 'call' },
+      { text: '  17.9% of $6.95 · forecast $5.09 over 14 days', tone: 'out' },
+    ],
+  },
+} as const
+
+export const NUMBERS = [
+  { value: String(FACTS.tools), label: 'tools in one server' },
+  { value: String(FACTS.groups), label: 'groups, from memory to audit' },
+  { value: String(FACTS.suites), label: 'test suites' },
+  { value: '0', label: 'seats or keys to start' },
+]
+
+export type Saving = { kicker: string; title: string; body: string; points: string[] }
+
+export const SAVINGS: { eyebrow: string; title: string; sub: string; cards: Saving[] } = {
+  eyebrow: 'Why it pays',
+  title: 'The cheapest hour an agent ever works',
+  sub: 'Most agent time is lost to four things: a context window that fills up, knowledge that is re-derived every session, work that has to be redone by hand, and a bill for services you already own. This server attacks all four with measurements, not slogans.',
+  cards: [
+    {
+      kicker: 'Time',
+      title: 'Knowledge that never starts from zero',
+      body: 'Memory, skills, goals, the shared plan and handovers live in one folder. A new session reads the briefing and continues where the last one stopped, instead of rediscovering the project.',
+      points: [
+        `A briefing opens a session with roots, plan, secret names, the newest handovers and the memories that match the goal.`,
+        'Skills are procedures stored once, with versions, diffs and rollback: the next agent reads the steps instead of deriving them.',
+        'Two agents on the same folder share the same knowledge, with attribution per write and path leases instead of collisions.',
+        'A handover with done, next and blockers is the cheapest continuation that exists.',
+      ],
+    },
+    {
+      kicker: 'Money',
+      title: 'Less model spend per finished task',
+      body: `Every call is traced with its size and estimated cost, a budget tool forecasts the next 14 days, and ${FACTS.profiles} client profiles expose only the groups a session needs. The assist tools run five jobs with no key and no network at all.`,
+      points: [
+        'The gateway profile keeps 3 meta-tools in context; the repo reports about 98% fewer schema tokens per turn.',
+        'Profile-trimmed catalogues from gateway to full: a coding session never pays for groups it cannot call.',
+        'Five local assist tools — summarize, diff review, commit message, explain error, changelog — send nothing and cost nothing.',
+        'One process on your machine replaces a paid seat for memory, hosting, previews and a status page.',
+      ],
+    },
+    {
+      kicker: 'Resources',
+      title: 'The strictest context budget you can enforce',
+      body: 'A context window is the scarcest thing an agent spends, and every result is paid again on every later turn. Tools caps every output, the trace log records the cost, and the budget tools turn spend into a forecast.',
+      points: [
+        'Every tool result is capped, head and tail kept, so one runaway log cannot fill a window.',
+        'usage_report and trace_analyze name the heaviest calls, the repeated calls and the tokens they wasted.',
+        'Process logs are a ring with an offset cursor, so a second read appends instead of repeating.',
+        'Background work is capped: processes, log characters and ended records all have a limit.',
+      ],
+    },
+    {
+      kicker: 'Risk',
+      title: 'Fewer keys, fewer copies, fewer accidents',
+      body: 'Keys stay encrypted and never reach the model. Files stay inside the workspace. Writes are atomic. One filtered exit redacts stored values from results, prompts, traces, logs and API responses alike.',
+      points: [
+        'AES-256-GCM at rest; secret_list answers with names and lengths only.',
+        '{{secret:name}} is swapped inside the process, so an API key is never in a prompt.',
+        'Paths are resolved inside their root: absolute paths, .. escapes and symlinks are refused.',
+        'Policy rules and the consent gate put a human decision in front of a risky call.',
+      ],
+    },
   ],
 }
 
-export type ArtKey = 'cloud' | 'together' | 'apps' | 'key' | 'display'
+export type ToolGroup = { name: string; body: string; tools: number }
 
-export type Usp = {
-  id: string
-  label: string
-  kicker: string
-  headline: string[]
-  route: string
-  art: ArtKey
-  caption: string[]
-  detail: string[]
-}
-
-export const usps: Usp[] = [
-  {
-    id: 'memory',
-    label: 'MEMORY + SKILLS',
-    kicker: 'CAPABILITY: ONE STORE, EVERY AGENT',
-    headline: ['YOUR AGENT FORGETS. MAKE IT REMEMBER.'],
-    route: '[ 01 / MEMORY <-> SKILLS <-> HANDOVER ]',
-    art: 'together',
-    caption: ['NOTES, SKILLS, THE PLAN AND HANDOVERS IN PLAIN FILES.', 'EVERY AGENT POINTED AT THE FOLDER SEES THE SAME STORE.'],
-    detail: [
-      'memory_set, memory_get and memory_search keep notes with tags, an append mode and per-write attribution, so a decision made in March is still there in June.',
-      'A skill is a SKILL.md with its own files: write the procedure once and every later session reads it before it starts.',
-      'handover_save leaves the note one session writes for the next — done, next, blockers — and the briefing prompt opens a new session with all of it.',
-    ],
-  },
-  {
-    id: 'files',
-    label: 'FILES + SANDBOX',
-    kicker: 'CAPABILITY: HANDS ON THE PROJECT',
-    headline: ['READ, EDIT AND RUN INSIDE THE WORKSPACE.'],
-    route: '[ 02 / LIST <-> EDIT <-> RUN ]',
-    art: 'apps',
-    caption: ['fs_* NEVER LEAVES AGENT_ENV_WORKSPACE_DIR.', 'sandbox_exec RUNS ONE LINE WITH A TIMEOUT AND A CAP.'],
-    detail: [
-      'fs_list, fs_read, fs_grep, fs_write, fs_edit and fs_delete give line numbers, targeted replaces and a regex search that skips binaries and node_modules.',
-      'Every path is relative and resolved inside its root: absolute paths and .. escapes are refused, and listings never follow symlinks.',
-      'sandbox_exec runs a command with a minimal environment, output caps and a destructive-command guard, then returns the exit code the test run actually gave.',
-    ],
-  },
-  {
-    id: 'secrets',
-    label: 'SECRETS STAY IN',
-    kicker: 'CAPABILITY: KEYS THAT NEVER SURFACE',
-    headline: ['THE AGENT USES THE KEY. IT NEVER SEES IT.'],
-    route: '[ 03 / STORE <-> EXCHANGE <-> REDACT ]',
-    art: 'key',
-    caption: ['AES-256-GCM AT REST.', '{{secret:name}} IS RESOLVED INSIDE THE PROCESS.'],
-    detail: [
-      'secret_set encrypts a value with AES-256-GCM at rest, and secret_list answers with names and lengths, never with the value.',
-      'http_request and the ai_* tools take {{secret:name}} in a header or a body and exchange it inside the server, so the value never reaches the model.',
-      'One filtered exit replaces every stored value with «redacted:name» in tool results, resources, prompts, traces, logs and API responses.',
-    ],
-  },
-  {
-    id: 'hosting',
-    label: 'REAL URLS',
-    kicker: 'CAPABILITY: IT SHIPS',
-    headline: ['A PUBLISHED PORT AND A PAGES URL, NOT A SKETCH.'],
-    route: '[ 04 / BUILD <-> PUBLISH <-> DNS ]',
-    art: 'cloud',
-    caption: ['app_deploy BUILDS A DOCKERFILE AND ANSWERS ON A PORT.', 'pages_deploy PUTS A STATIC SITE ON YOUR HOSTNAME.'],
-    detail: [
-      'app_deploy builds an image, runs it or brings up a compose project, publishes a port and reports the URL it answers on, with logs and start, stop and remove.',
-      'pages_deploy uploads a built site to Cloudflare Pages with the Direct Upload API — no wrangler, no repository — and pages_rollback restores the deployment before a bad publish.',
-      'pages_domain_add serves a project on your own hostname, and dns_zones with dns_record_create create the CNAME that hostname needs on the same account.',
-    ],
-  },
-  {
-    id: 'dashboard',
-    label: 'THE DASHBOARD',
-    kicker: 'CAPABILITY: THE HUMAN VIEW',
-    headline: ['SEE WHAT THE AGENT DID, AND WHAT IT COST.'],
-    route: '[ 05 / TRACES <-> ANALYSIS <-> TOKENS ]',
-    art: 'display',
-    caption: ['--ui SERVES THE CONSOLE ON 127.0.0.1:4319.', 'TRACES, ANALYSIS, APPS, PAGES, TASKS, MEMORY.'],
-    detail: [
-      'Every tool call is traced with the size and estimated token cost of its result; trace_query, trace_analyze and usage_report turn that record into cheaper next calls.',
-      'The console reads the same files the server writes, so it works while a session runs: traces, error rate, p50 and p95, hosted apps, Pages projects and their domains.',
-      'A JSON API sits behind it with hashed tokens shown once and scoped per endpoint — traces:read, apps:write, memory:read, admin — and the console binds to loopback by default.',
-    ],
-  },
+/* The registry order and tool counts come from TOOL_GROUPS in the repository. */
+export const TOOL_GROUPS: ToolGroup[] = [
+  { name: 'Environment', tools: 2, body: 'Where am I, what do I have, what are the limits: toolchains, versions, missing tools with install hints.' },
+  { name: 'Memory', tools: 5, body: 'Durable notes with tags, ranked search, append mode and per-write attribution, shared by every agent on the folder.' },
+  { name: 'Skills', tools: 5, body: 'Procedures as SKILL.md folders, plus semantic search across the whole library.' },
+  { name: 'Evolution', tools: 15, body: 'Version, diff and roll back a skill; propose reflections; save eval suites; profile token cost; snapshot and restore memory.' },
+  { name: 'Graph', tools: 3, body: 'Link notes into a knowledge graph, walk the neighbours and pull the context around a topic.' },
+  { name: 'Governance', tools: 2, body: 'Policy status and a what-if simulator, so a rule is tested before it blocks real work.' },
+  { name: 'Audit', tools: 2, body: 'A signed audit bundle of traces, outcomes, consents and receipts, with an offline verifier.' },
+  { name: 'Sources', tools: 7, body: 'Import skills and MCP servers from GitHub, any git remote, a JSON index, skills.sh or the MCP registry, with provenance.' },
+  { name: 'Tasks', tools: 4, body: 'One plan shared by every agent: todo, doing, done, dropped.' },
+  { name: 'Secrets', tools: 3, body: 'API keys encrypted with AES-256-GCM, listed by name and length only.' },
+  { name: 'HTTP', tools: 1, body: 'Any method with {{secret:name}} resolved in headers or body inside the process.' },
+  { name: 'Web', tools: 1, body: 'Any page as text without a browser: title, text, links and status, with a size cap.' },
+  { name: 'Files', tools: 6, body: 'Workspace-scoped reads, targeted edits and regex search that skips binaries and node_modules.' },
+  { name: 'Git', tools: 5, body: 'Status, diff, log and branches, plus a commit tool behind the same validation as every other write.' },
+  { name: 'Test', tools: 4, body: 'Detect the runner, run the suite, parse the failures and rerun only what failed.' },
+  { name: 'Outcomes', tools: 3, body: 'Record what a change actually achieved, then query and summarise outcomes per project.' },
+  { name: 'Reflections', tools: 4, body: 'Grounded reflections with the evidence attached and a verification step, so a lesson is checkable.' },
+  { name: 'Promotion', tools: 3, body: 'Promote or demote a skill on measured evidence, and compare two candidates before choosing.' },
+  { name: 'Trajectory', tools: 5, body: 'Mine traces for repeated tool sequences, turn a sequence into a skill candidate and accept it when it proves out.' },
+  { name: 'Evaluation', tools: 5, body: 'Golden tasks, eval runs, comparisons and schedules: a regression suite for the agent itself.' },
+  { name: 'Routing', tools: 5, body: 'Save model prices, route a task to the cheapest model that fits, and keep a receipt for every decision.' },
+  { name: 'Budget', tools: 5, body: 'Set a budget, check spend, forecast the next two weeks and report where the money goes.' },
+  { name: 'Optimization advice', tools: 2, body: 'Advice generated from the journal, and the history of what was recommended before.' },
+  { name: 'SQLite', tools: 4, body: 'List databases, read a schema, run a query and execute a statement, scoped to the home folder.' },
+  { name: 'MCP bridge', tools: 7, body: 'List, add, sync, call and toggle other MCP servers, so one agent can use the tools of another.' },
+  { name: 'Inference', tools: 4, body: 'Providers and models, a live connection test and one completion shape across families.' },
+  { name: 'Automations', tools: 7, body: 'Cron jobs and webhooks with list, create, toggle and delete.' },
+  { name: 'Sandbox', tools: 9, body: 'Isolated execution cells with policies, sessions, file checks and a reset, separate from argv.' },
+  { name: 'Traces', tools: 5, body: 'Every call traced with size and cost, plus analysis, usage reports and the interaction log.' },
+  { name: 'Handovers', tools: 3, body: 'The note one session leaves for the next: done, next, blockers, artefacts.' },
+  { name: 'Tokens', tools: 3, body: 'Scoped dashboard tokens, hashed at rest and shown once.' },
+  { name: 'Apps', tools: 5, body: 'Docker hosting: build, run, logs, control and remove, with the URL that answers now.' },
+  { name: 'Cloudflare', tools: 4, body: 'Pages status, deploy, deployment history and delete, using the Direct Upload API.' },
+  { name: 'Browser', tools: 9, body: 'Headless page reading, screenshots and browser sessions the agent can keep.' },
+  { name: 'RAG', tools: 5, body: 'Collections, text ingestion, a workspace index and hybrid search with delete by document.' },
+  { name: 'Workflows', tools: 6, body: 'Save a workflow, run it, read its runs and go back to an earlier version.' },
+  { name: 'Prompts', tools: 5, body: 'Prompt templates with render, save, list and delete, shared across sessions.' },
+  { name: 'Processes', tools: 4, body: 'Background processes that outlive the call: start, list, read logs from an offset, stop.' },
+  { name: 'Orchestrator', tools: 10, body: 'Multi-agent workstreams: sync, path leases, contracts, handoffs and checkpoints.' },
+  { name: 'Dojo scheduler', tools: 5, body: 'Scheduled practice runs for the agent: create, toggle, run now, delete.' },
+  { name: 'Gateway', tools: 2, body: 'tool_dispatch and code_mode_exec: three meta-tools in context instead of the whole catalogue.' },
+  { name: 'Goals', tools: 8, body: 'Goals with create, update, verify and close, so work has a definition of done.' },
+  { name: 'Optimization journal', tools: 131, body: 'The optimisation journal and its analysis tools: insights, pruning, consolidation and the record of every change.' },
+  { name: 'Artifacts', tools: 4, body: 'List, read, grep and delete artifacts the agent produced.' },
+  { name: 'Product', tools: 1, body: 'Five product metrics from records the server already keeps: time to first success, autonomy, cost per task, approval time and learning quality, with SLO alerts.' },
 ]
 
-export const menu = {
-  nav: [
-    { label: 'DOCS', to: '/docs' },
-    { label: 'INSTALL', to: '/pricing' },
-    { label: 'LOG', to: '/changelog' },
+export const CHARTS = {
+  eyebrow: 'The numbers, drawn',
+  title: 'Every bar comes from the registry',
+  sub: `${FACTS.tools} tools are not spread evenly. One group holds 131 of them, three hold a single tool, and a client profile decides how much of the catalogue a session pays for before it reads the task. Nothing below is drawn by hand: the bars are generated from the registry and from measurements taken in the repository.`,
+}
+
+/*
+  The comparison. Three client profiles, each measured on the same commit over
+  stdio with `tools/list`. No competing product is named and no number about
+  one is made up: the table compares the server with itself at three sizes.
+*/
+export const COMPARE = {
+  eyebrow: 'Before the first turn',
+  title: 'The same server at three sizes',
+  sub: 'Tool definitions are paid on every connection, before the model reads the task. A client profile decides which groups travel with it, so a coding session does not pay for a catalogue it cannot call.',
+  note: `Measured on ${MEASURED.ref}, ${MEASURED.date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding and full can write; minimal and research open read-only.`,
+}
+
+/*
+  Short labels for the generated profiles in src/profile-data.ts. The group
+  lists, tool counts and access levels come from the repository; only the label
+  and the one-line blurb are written here.
+*/
+export type ProfileMeta = { id: string; label: string; blurb: string }
+
+export const PROFILES: ProfileMeta[] = [
+  { id: 'gateway', label: 'Gateway', blurb: 'Three meta-tools in context, the whole catalogue behind tool_search.' },
+  { id: 'minimal', label: 'Minimal', blurb: 'Memory, skills, environment and sources. The smallest schema worth having.' },
+  { id: 'coding', label: 'Coding', blurb: 'Files, git, test, sandbox, memory, skills and artifacts, kept under 40 tools.' },
+  { id: 'orchestrator', label: 'Orchestrator', blurb: 'Path leases, contracts, goals and handovers for several agents on one folder.' },
+  { id: 'research', label: 'Research', blurb: 'RAG, knowledge graph, web, HTTP, prompts and sources, read-only.' },
+  { id: 'ops', label: 'Ops', blurb: 'Traces, budget, workflows, automations, SQLite and the MCP bridge.' },
+  { id: 'full', label: 'Full', blurb: 'Every group in the registry, with no filter at all.' },
+]
+
+/* The registry id of a group: 'Optimization advice' becomes 'optimization_advice'. */
+export const groupKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_')
+
+export const FAQ = {
+  eyebrow: 'Questions',
+  title: 'Asked before the first install',
+  sub: 'Keys, cost, data, hosts and limits, answered the way the repository answers them. Every claim has a file or a test behind it.',
+  items: [
+    {
+      q: 'Do I need an API key to start?',
+      a: 'No. Install the package, register it with your host, and every local tool works: files, memory, skills, git, tests, SQLite and the sandbox. The five assist tools — summary, diff review, commit message, error explanation and changelog — answer from the text you give them with no key and no network. A key is needed only for inference and the features that call a model.',
+    },
+    {
+      q: 'Is the package on npm?',
+      a: 'Not yet. Build it in the repository with npm pack and install the tarball, as the three steps above show. The installed copy runs from its own node_modules, so it never reaches back into the checkout.',
+    },
+    {
+      q: 'Which hosts work with it?',
+      a: 'Claude Code, Claude Desktop, Cursor and VS Code with Copilot agent mode. --print-host-config all writes registration JSON for each of them, with absolute paths already resolved.',
+    },
+    {
+      q: 'Where does my data live?',
+      a: 'In one folder, AGENT_ENV_HOME. State is JSON and SQLite, skills are folders with a SKILL.md, secrets are encrypted files with 0600 rights. Nothing hides in a database you cannot read: ls, diff, tar and rm work on it.',
+    },
+    {
+      q: 'What does it cost to run?',
+      a: 'The licence is MIT, with no seat, subscription or hosted plan. You pay for the model you already use, and the budget tools measure, cap and forecast that spend before it surprises you. The local assist tools cost nothing.',
+    },
+    {
+      q: 'Can two agents share one folder?',
+      a: 'Yes. Both read the same memory, skills, goals and handovers, and every write records the agent and the session. A path lease keeps two agents off the same files, a contract fixes the interface before either writes code, and a handover passes the work on with done, next and blockers.',
+    },
+    {
+      q: 'Is Docker or a browser required?',
+      a: 'No. Docker is needed only for the app_* hosting tools, a Chromium-family browser only for browser_*, and a Cloudflare token only for Pages. Everything else runs with Node alone.',
+    },
+    {
+      q: 'How is it tested?',
+      a: `${FACTS.suites} test suites run the server and the console against a temporary home, so real data is never touched. Separate jobs use real Docker and a real Chromium. The last CI run on main, commit ${MEASURED.ref}, passed.`,
+    },
+    {
+      q: 'How do I keep the context small?',
+      a: `Pick a client profile: coding keeps ${MEASURED.manifest.coding.tools} tools from ${MEASURED.manifest.coding.groups} groups in context, gateway keeps ${MEASURED.manifest.gateway.tools} meta-tools instead of ${MEASURED.manifest.full.tools}. Every result is also capped, so one long log cannot fill the window.`,
+    },
+    {
+      q: 'What are the limits?',
+      a: 'Stated plainly in Proof: the sandbox is isolated by policy, not by a hypervisor; memory search is exact-word and takes about a second over 10,000 notes; the browser reads one page per call; Pages was tested against a local stand-in, not a live account.',
+    },
   ],
-  title: 'WHY AGENT-ENV / 5 GROUPS',
-  keyboardReady: 'KEYBOARD READY',
-  keyboardHint: '↑↓←→ SELECT / ↵ OPEN',
-  readUsp: 'READ THIS ONE',
-  allShortcuts: 'ALL SHORTCUTS',
-  colorLabel: 'COLOR',
-  secret: 'SECRET SIGNAL',
 }
 
-export const prompt = {
-  intro: [
-    'what can your agent do with a place to work?',
-    'memory, skills, files, a shell and a browser',
-    'one store shared by every agent you run',
-    'describe a task. keep the keys to yourself.',
+export const KNOWLEDGE = {
+  eyebrow: 'Memory, skills, handovers',
+  title: 'A memory that outlives the window',
+  sub: 'One folder holds everything the agent learned. Notes are JSON files, skills are folders with SKILL.md and a version history, handovers are one file per session. You can read them, diff them, back them up and delete them with normal tools.',
+  features: [
+    { title: 'Ranked, not fuzzy', body: 'Every query word must match, and the score prefers an exact key (100) over a tag (25) over the body (8). The newest note wins a tie, and each hit carries a 200-character snippet plus matched fields.' },
+    { title: 'Shared by every agent', body: 'Two sessions on the same folder read and write the same notes, skills, goals and handovers. Every write records the agent and the session; appended lines are locked, so two writers never lose text.' },
+    { title: 'Versioned skills', body: 'A skill keeps its versions and a diff, so a bad rewrite is one rollback away. Semantic search finds the right skill without a tag guess.' },
+    { title: 'Portable by design', body: 'Point the memory, skills and handovers directories at a shared disk, an NFS mount or a git repository and the whole team shares the library. Secrets, tokens and traces stay local.' },
   ],
-  label: 'YOU',
-  placeholder: 'ask or help',
-  send: 'SEND',
-  actions: [
-    { label: 'EXAMPLES', key: 'E', external: false },
-    { label: 'OVERVIEW', key: 'A', external: false },
-    { label: 'DOCS', key: 'D', external: false },
-    { label: 'INSTALL', key: 'G', external: false },
+  bench: {
+    title: 'Memory at scale, measured',
+    note: 'The fixture runs through the same search path the tool uses. No index, no cache, no stale second source of truth.',
+    rows: [
+      { notes: '1,000 notes', p50: '97 ms', p95: '163 ms' },
+      { notes: '10,000 notes', p50: '1,010 ms', p95: '1,153 ms' },
+      { notes: '10,000 writes', p50: '851 ms total', p95: 'linear' },
+    ],
+  },
+}
+
+export const COORDINATION = {
+  eyebrow: 'Several agents, one plan',
+  title: 'Nothing is done twice',
+  sub: 'Sharing a folder is half of it. Without a rule, two agents read the same task, both start it and both report success. A lease fixes that, and the orchestrator keeps the paths apart.',
+  cards: [
+    { title: 'A path lease, not a promise', body: 'orchestrator_claim_paths takes the files a workstream needs. A live lease keeps another agent out of those paths, and a checkpoint shows what is finished before a handoff.' },
+    { title: 'Contracts before code', body: 'orchestrator_publish_contract writes the interface both agents code against, so parallel branches meet at the same shape instead of merging by guesswork.' },
+    { title: 'Goals with a check', body: 'goal_verify turns “done” into a claim the agent has to prove. The plan, the goal and the handover are plain records in the same folder.' },
   ],
-  sessionTitle: 'SESSION / TTY01',
-  back: 'BACK TO THE GROUPS',
-  clear: 'CLEAR',
-  emptyHint: 'NOTHING TO SEND. TYPE HELP TO LIST COMMANDS.',
-  thinking: ['READING THE WORKSPACE', 'CHECKING THE PLAN', 'CALLING THE TOOL'],
 }
 
-export const commands: { name: string; usage?: string; text: string }[] = [
-  { name: 'help', text: 'list commands' },
-  { name: 'about', text: 'what agent-env is' },
-  { name: 'pricing', text: 'install routes and licence' },
-  { name: 'docs', text: 'list the guides' },
-  { name: 'changelog', text: 'versions and their status' },
-  { name: 'examples', text: 'tasks to try' },
-  { name: 'color', usage: 'color [orange|amber|green]', text: 'change the phosphor' },
-  { name: 'fx', usage: 'fx [on|off]', text: 'scanlines and flicker' },
-  { name: 'open', usage: 'open [docs|pricing|changelog|styleguide]', text: 'go to a page' },
-  { name: 'shortcuts', text: 'show every key' },
-  { name: 'signal', text: '???' },
-  { name: 'clear', text: 'clear the session' },
-]
+export type ConsoleShot = { file: string; alt: string; caption: string }
 
-export const about = [
-  'AGENT-ENV-MCP-SERVER IS AN MCP SERVER THAT GIVES A CODING AGENT A PLACE TO WORK.',
-  'Memory, skills, file tools, read-only git, a shell sandbox, background processes that outlive the call, a headless browser, an encrypted secret store, a shared plan, traces, Docker hosting, Cloudflare Pages and DNS: 88 tools in 22 groups.',
-  'One process speaks MCP to the agent over stdio, a second serves the dashboard on loopback, and everything it owns is a plain file on disk you can read, diff or delete.',
-]
-
-export const examples = [
-  'remember that this repo builds with npm run build',
-  'write a skill for reviewing a diff',
-  'run the tests in the sandbox and read the failures',
-  'open the docs page and screenshot the header',
-  'publish the built site to cloudflare pages',
-]
-
-export const signal = {
-  title: 'INCOMING SIGNAL',
-  morse: '-.- . . .--. / ... .... .. .--. .--. .. -. --.',
-  plain: 'KEEP SHIPPING.',
-  note: 'EVERY TOOL CALL IS TRACED WITH ITS SIZE AND TOKEN COST. READ THEM IN THE DASHBOARD.',
-}
-
-export type Shortcut = { keys: string[]; label: string; scope: 'ANYWHERE' | 'HOME' | 'PROMPT' }
-
-export const shortcuts: Shortcut[] = [
-  { keys: ['↑', '↓'], label: 'SELECT A GROUP', scope: 'HOME' },
-  { keys: ['1', '-', '5'], label: 'JUMP TO A GROUP', scope: 'HOME' },
-  { keys: ['↵'], label: 'OPEN THE SELECTED GROUP', scope: 'HOME' },
-  { keys: ['U'], label: 'READ THIS ONE', scope: 'HOME' },
-  { keys: ['E'], label: 'EXAMPLES', scope: 'HOME' },
-  { keys: ['A'], label: 'OVERVIEW', scope: 'HOME' },
-  { keys: ['/'], label: 'FOCUS THE PROMPT', scope: 'HOME' },
-  { keys: ['↑', '↓'], label: 'RECALL EARLIER COMMANDS', scope: 'PROMPT' },
-  { keys: ['ESC'], label: 'LEAVE THE PROMPT', scope: 'PROMPT' },
-  { keys: ['H'], label: 'HOME', scope: 'ANYWHERE' },
-  { keys: ['D'], label: 'DOCS', scope: 'ANYWHERE' },
-  { keys: ['G'], label: 'INSTALL', scope: 'ANYWHERE' },
-  { keys: ['L'], label: 'CHANGELOG', scope: 'ANYWHERE' },
-  { keys: ['C'], label: 'CYCLE COLOR', scope: 'ANYWHERE' },
-  { keys: ['F'], label: 'SCANLINES + FLICKER ON/OFF', scope: 'ANYWHERE' },
-  { keys: ['K'], label: 'SECRET SIGNAL', scope: 'ANYWHERE' },
-  { keys: ['?'], label: 'THIS LIST', scope: 'ANYWHERE' },
-  { keys: ['ESC'], label: 'CLOSE AN OVERLAY', scope: 'ANYWHERE' },
-]
-
-export type Phosphor = 'orange' | 'amber' | 'green'
-export const phosphors: { id: Phosphor; label: string }[] = [
-  { id: 'orange', label: 'ORANGE' },
-  { id: 'amber', label: 'AMBER' },
-  { id: 'green', label: 'GREEN' },
-]
-
-export type Doc = { slug: string; title: string; summary: string; body: { h?: string; p?: string; code?: string[] }[] }
-
-export const docs: Doc[] = [
+/* Real captures of the console, 1440 px at 2x. Files live in public/images/. */
+export const CONSOLE_SHOTS: ConsoleShot[] = [
   {
-    slug: 'quickstart',
-    title: 'QUICKSTART',
-    summary: 'Install the package, register it with your host, start a session.',
-    body: [
-      { p: 'agent-env-mcp-server is a stdio MCP server with one executable. 0.2.0 is packed and tested but not on npm yet, so today the route is a checkout: run npm ci and npm run build inside its folder, then node dist/index.js (the INSTALL page lists the commands). Once the release lands, npx -y agent-env-mcp-server replaces that path — nothing is installed globally and the package runs from its own cache.' },
-      { code: ['$ npm ci && npm run build', '$ node dist/index.js --check', '$ node dist/index.js --ui'] },
-      { h: 'REGISTER IT' },
-      { p: 'node dist/index.js --print-host-config all writes ready-to-paste registration for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON, with AGENT_ENV_HOME and AGENT_ENV_WORKSPACE_DIR resolved to absolute paths.' },
-      { h: 'YOUR FIRST TASK' },
-      { p: 'Ask for the thing in plain words. The agent reads the workspace, writes the plan with task_add, and works through it with the file tools and the sandbox.' },
-      { code: ['YOU > remember that this repo builds with npm run build'] },
-      { p: 'Node.js 20 or newer is all it needs. Docker, a browser and Cloudflare credentials are only required by the tools that use them.' },
-    ],
+    file: 'console-overview.png',
+    alt: 'Console overview: a warning that no model provider is configured, the MCP tool count and group count, 5 session traces with 0 errors, and the efficiency audit summary.',
+    caption: 'Overview: the tool and group count, 5 fresh traces, 0 errors, and the top wins and gaps of the efficiency audit.',
   },
   {
-    slug: 'tools',
-    title: 'THE TOOLS',
-    summary: 'What 88 tools in 22 groups actually do.',
-    body: [
-      { p: 'The 22 groups are memory, skills, sources, files, git, sandbox, processes, traces, handovers, tokens, apps, pages, dns, browser, web, http, ai, assist, tasks, secrets, coordination (agent_inbox) and environment — 88 tools in total.' },
-      { code: ['memory_set / memory_get / memory_search', 'fs_read / fs_edit / fs_grep / fs_write', 'sandbox_exec / sandbox_info / sandbox_reset'] },
-      { h: 'SHARED, NOT PER-SESSION' },
-      { p: 'Two agents pointed at the same data folder read and write the same memory, skills, plan and handovers, with attribution on every write and locked appends.' },
-      { h: 'MEASURED' },
-      { p: 'Every tool result records its size and estimated token cost, and usage_report turns that record into cheaper next calls.' },
-    ],
+    file: 'console-tools.png',
+    alt: 'Tool catalogue: a searchable list of the registered tools with group, policy and schema cost, next to the memory_set call form.',
+    caption: 'Tool catalogue: every registered tool with group, policy, schema cost and a call form, here for memory_set.',
   },
   {
-    slug: 'secrets',
-    title: 'SECRETS AND HTTP',
-    summary: 'Keys the agent can use but never read.',
-    body: [
-      { p: 'secret_set stores a value encrypted with AES-256-GCM at rest. secret_list answers with names and lengths only, so a listing is safe to send to a model.' },
-      { code: ['secret_set { name: "cf-token", value: "…" }', 'http_request { method: "POST", url: "…", headers: { authorization: "Bearer {{secret:cf-token}}" } }'] },
-      { h: 'RESOLVED INSIDE' },
-      { p: 'The placeholder is exchanged in the server process, so the value never crosses the model. Provider keys for the ai_* tools come from the environment or from this store.' },
-      { h: 'ONE WAY OUT' },
-      { p: 'A single filtered exit replaces every stored value with «redacted:name» in results, resources, prompts, traces, logs and API responses. Binary payloads pass through because they are not text.' },
-    ],
+    file: 'console-cost.png',
+    alt: 'Cost attribution: $1.2470 of inference cost, 586,760 tokens, cost per agent and a 14-day forecast with a critical budget alert.',
+    caption: 'Cost attribution: $1.2470 spent, 586,760 tokens, cost per agent, and a 14-day forecast that raises one budget alert.',
   },
   {
-    slug: 'hosting',
-    title: 'HOSTING AND DOMAINS',
-    summary: 'Docker for apps, Cloudflare Pages for sites, DNS for the name.',
-    body: [
-      { p: 'app_deploy builds a Dockerfile, runs an image or brings up a compose project, publishes a port and reports the URL it answers on. app_logs, app_control and app_remove finish the loop.' },
-      { code: ['$ docker ps  # the app runs where you pointed it', 'pages_deploy -> https://your-project.pages.dev'] },
-      { h: 'STATIC SITES' },
-      { p: 'pages_deploy uploads a built folder with the Direct Upload API — no wrangler, no repository — and pages_deployments, pages_rollback and pages_remove cover the rest of the project.' },
-      { h: 'YOUR OWN HOSTNAME' },
-      { p: 'pages_domain_add attaches a hostname and names the CNAME to create when Cloudflare does not manage the zone; dns_zones and dns_record_create make that record in place.' },
-      { p: 'Docker is needed only for app_* and Cloudflare credentials only for pages_* and dns_*.' },
-    ],
+    file: 'console-sandbox.png',
+    alt: 'Safe sandboxes: an isolated execution cell with a 256 MB and 15 second limit, 19 allowed binaries and an argv run form.',
+    caption: 'Safe sandboxes: an isolated cell with limits, allowed binaries and an argv-only run form.',
   },
   {
-    slug: 'dashboard',
-    title: 'THE DASHBOARD',
-    summary: 'The console for the human watching the agent.',
-    body: [
-      { p: 'The second process serves the dashboard on loopback. It reads the same files the MCP server writes, so it works while a session is running. Until 0.2.0 is on npm, start it from the checkout; --host and --port override AGENT_ENV_UI_HOST and AGENT_ENV_UI_PORT for that run.' },
-      { code: ['$ node dist/index.js --ui', 'agent-env console 0.2.0', '  url        http://127.0.0.1:4319'] },
-      { h: 'WHAT IS ON IT' },
-      { p: 'Overview, traces, analysis (error rate, p50 and p95, the slowest tool, failure hotspots), handovers, tasks, memory, skills, sources, secrets, tokens, hosted apps, Pages projects and their domains.' },
-      { h: 'TOKENS AND THE API' },
-      { p: 'Dashboard tokens are SHA-256 at rest, shown once and compared in constant time, scoped per endpoint. The same data is a JSON API: curl with a bearer token against /api/analysis.' },
-    ],
+    file: 'console-consent.png',
+    alt: 'Consent gate: an empty approval queue, the auto-compliance auditor at 62% with 2 security errors, and policy rules such as sandbox_exec requiring approval.',
+    caption: 'Consent gate: the approval queue, the compliance auditor at 62% and policy rules that require approval.',
   },
 ]
 
-export type Plan = {
-  id: 'package' | 'checkout' | 'team'
-  name: string
-  price: number
-  unit: string
-  blurb: string
-  cta: string
-  featured?: boolean
-  features: string[]
-  cmd: string[]
-}
-
-export const plans: Plan[] = [
-  {
-    id: 'package',
-    name: 'THE PACKAGE',
-    price: 0,
-    unit: 'FOREVER, MIT',
-    blurb: 'The registry route: one install, no account, no key. Live once 0.2.0 is published, so the npx lines answer 404 today; the checkout line under them runs now from agent-env-mcp-server/ after npm ci && npm run build.',
-    cta: 'SHOW THE COMMAND',
-    features: ['88 TOOLS IN 22 GROUPS', 'MEMORY, SKILLS, PLAN, HANDOVERS', 'FILES, SANDBOX, BROWSER, WEB', 'DASHBOARD ON LOOPBACK', 'NODE 20 OR NEWER'],
-    cmd: ['# after the npm release', '$ npx -y agent-env-mcp-server --check', '$ npx -y agent-env-mcp-server --print-host-config all', '# today, from agent-env-mcp-server/ after npm ci && npm run build', '$ node dist/index.js --check'],
-  },
-  {
-    id: 'checkout',
-    name: 'THE CHECKOUT',
-    price: 0,
-    unit: 'FOREVER, MIT',
-    blurb: 'Build from source and run the suite against your own machine.',
-    cta: 'SHOW THE COMMAND',
-    featured: true,
-    features: ['FULL SOURCE AND DOCS', 'npm test: 555 END-TO-END CHECKS', 'verify:hosting ON REAL DOCKER', '--ui, --check, --print-config', 'A FOLDER YOU OWN'],
-    cmd: ['$ git clone https://github.com/LukaszZAtos/mcp-aio', '$ cd mcp-aio/agent-env-mcp-server', '$ npm ci && npm test'],
-  },
-  {
-    id: 'team',
-    name: 'THE SHARED STORE',
-    price: 0,
-    unit: 'FOREVER, MIT',
-    blurb: 'Point several agents at one folder: shared memory, plan and handovers.',
-    cta: 'SHOW THE COMMAND',
-    features: ['ATTRIBUTION ON EVERY WRITE', 'LOCKED APPENDS', 'SCOPED DASHBOARD TOKENS', 'NOTES AND SKILLS AS FILES', 'GIT-FRIENDLY ON DISK'],
-    cmd: ['AGENT_ENV_HOME=/srv/agent-env', 'AGENT_ENV_WORKSPACE_DIR=/srv/project', 'agent-env-mcp'],
-  },
-]
-
-export const compare: { row: string; values: [string, string, string] }[] = [
-  { row: 'TOOLS AVAILABLE', values: ['88', '88', '88'] },
-  { row: 'BUILD STEP', values: ['NONE', 'npm ci && npm test', 'NONE'] },
-  { row: 'DOCKER NEEDED', values: ['ONLY app_*', 'ONLY app_*', 'ONLY app_*'] },
-  { row: 'CLOUDFLARE TOKEN', values: ['ONLY pages_* / dns_*', 'ONLY pages_* / dns_*', 'ONLY pages_* / dns_*'] },
-  { row: 'SEVERAL AGENTS, ONE STORE', values: ['YES', 'YES', 'YES'] },
-  { row: 'LICENCE', values: ['MIT', 'MIT', 'MIT'] },
-]
-
-export const faq = [
-  { q: 'IS IT REALLY FREE?', a: 'Yes. MIT licence, no account and no key. Docker, a browser and Cloudflare credentials are needed only by the tools that use them.' },
-  { q: 'DOES MY DATA LEAVE THE MACHINE?', a: 'Only when a tool you call reaches out: web_fetch, http_request, pages_*, dns_* and ai_*. Everything else is files under AGENT_ENV_HOME.' },
-  { q: 'WHERE ARE SECRETS KEPT?', a: 'In the same folder, encrypted with AES-256-GCM at rest, and replaced with «redacted:name» on the way out.' },
-  { q: 'WHAT DO I NEED INSTALLED?', a: 'Node.js 20 or newer and a POSIX shell, or powershell.exe on Windows. Everything else is optional and detected by --check.' },
-]
-
-export type ChangeTag = 'NEW' | 'IMPROVED' | 'FIXED'
-export type Change = { version: string; date: string; status?: string; title: string; items: { tag: ChangeTag; text: string }[] }
-
-export const changelog: Change[] = [
-  {
-    version: 'v0.2.0',
-    date: '2026-12-08',
-    status: 'NOT PUBLISHED',
-    title: 'READY, NOT ON NPM YET',
+export const BUDGET = {
+  eyebrow: 'Context and cost budget',
+  title: 'The only server that tells you what it costs',
+  sub: 'A context window is the scarcest resource an agent spends. Every tool result is paid again on every later turn, so a 20,000-token read is not one expensive call. This server measures what it returns, records the cost and turns the history into a forecast.',
+  stats: [
+    { value: `${FACTS.groups}`, label: 'groups you can hide', note: 'A profile exposes only the groups a session needs.' },
+    { value: `${FACTS.profiles}`, label: 'client profiles', note: 'gateway, minimal, coding, orchestrator, research, ops and full.' },
+    { value: '98%', label: 'less schema per turn', note: 'The gateway profile keeps three meta-tools in context instead of the catalogue.' },
+  ],
+  advice: {
+    title: 'What the budget tools tell the agent',
     items: [
-      { tag: 'NEW', text: '88 tools in 22 groups: ai_summarize, diff_review, commit_message, explain_error and changelog_draft run with no API key, from MCP or the console.' },
-      { tag: 'NEW', text: 'Docker hosting, Cloudflare Pages with rollback and custom domains, and the DNS records they need.' },
-      { tag: 'NEW', text: 'A loopback dashboard with traces, analysis, apps, pages, memory and scoped API tokens.' },
-      { tag: 'IMPROVED', text: 'Secrets are exchanged inside the process and redacted on every way out.' },
+      'budget_status shows spend against the limit, and budget_forecast projects the next 14 days from history and planned tasks.',
+      'usage_report names the heaviest calls, the repeated calls and the tokens they wasted.',
+      'trace_analyze turns latency, failures and token spend into one table per tool.',
+      'route_report shows which model handled each task, and what the cheaper route would have cost.',
     ],
   },
-]
-
-export const notFound = {
-  code: 'ERR 404',
-  title: 'NO CARRIER',
-  text: 'THE LINE WENT QUIET. THAT PAGE IS NOT ON THIS TERMINAL.',
+  filter: {
+    title: 'Cut the catalogue before the first turn',
+    body: 'Tool definitions are paid on every connection, before the model reads the task. A profile picks the groups a client needs: Cursor and Claude Code can run the coding profile, a research agent the research profile, and the gateway profile puts three meta-tools (tool_search, tool_dispatch, code_mode_exec) in front of the rest.',
+    code: 'MCP_CLIENT_PROFILES = gateway · minimal · coding · orchestrator · research · ops · full',
+    after: 'A coding session pays for coding groups, not for the whole catalogue.',
+  },
 }
 
-export const pricingCopy = {
-  title: 'INSTALL / 3 ROUTES',
-  intro: 'ALL THREE ROUTES COST $0 AND RUN THE SAME 88 TOOLS. PICK THE ONE THAT MATCHES HOW YOU WORK.',
-  compareTitle: 'COMPARE THE ROUTES',
-  faqTitle: 'QUESTIONS',
-  installTitle: 'RUN IT',
-  installNote: 'THE npx ROUTE NEEDS THE NPM RELEASE, WHICH DOES NOT EXIST YET: 0.2.0 IS PACKED AND TESTED, NOT PUBLISHED. THE CHECKOUT ROUTE WORKS TODAY. PASTE THE OUTPUT OF --print-host-config INTO YOUR HOST; --check REPORTS DOCKER, A BROWSER AND THE TOOLCHAINS.',
-  installLink: 'THE REPOSITORY',
+export const AI = {
+  eyebrow: 'AI, local first',
+  title: 'One call shape, any provider',
+  sub: 'Provider list, model list, a live test and one completion shape across OpenAI, Anthropic, Gemini, local Ollama and any OpenAI-compatible gateway. When you do not name a provider, the five assist tools answer from the text itself with no key and no network.',
+  matrix: {
+    columns: ['Provider', 'Chat', 'Stream', 'Embeddings'],
+    rows: [
+      { name: 'OpenAI', chat: true, stream: true, embed: true },
+      { name: 'OpenAI-compatible', chat: true, stream: true, embed: true },
+      { name: 'Anthropic', chat: true, stream: true, embed: false },
+      { name: 'Google Gemini', chat: true, stream: true, embed: true },
+      { name: 'Ollama (local)', chat: true, stream: true, embed: true },
+    ],
+  },
+  assist: [
+    { name: 'ai_summarize', body: 'Extractive summary: the highest-scoring sentences in reading order. It cannot invent a fact; it can only leave one out.' },
+    { name: 'diff_review', body: 'Rules over added lines: merge markers, private keys, secrets, debug output, skipped tests, .env files, TODOs and wide changes.' },
+    { name: 'commit_message', body: 'A conventional subject derived from the paths and the change, with every file listed in the body.' },
+    { name: 'explain_error', body: 'Parses a stack trace or CI log, resolves every frame on disk and ranks the likely causes with the next step.' },
+    { name: 'changelog_draft', body: 'Groups commits into breaking, features, fixes and the rest, and writes Markdown ready for a release body.' },
+  ],
+  points: [
+    'Keys come from the environment or the encrypted store and are used in-process: never returned, traced or echoed in an error.',
+    'A provider can be tested before a task depends on it, with ai_provider_test.',
+    'Model prices are recorded, so a routing decision is a number, not a guess.',
+    'A stream that ends early is reported as incomplete, never as a whole answer.',
+  ],
 }
 
-// Mirrors the tokens in src/styles.css for the /styleguide page.
-export const styleguide = {
-  palettes: {
-    orange: { ph: '#ff9f2e', 'ph-dim': '#e08a2a', 'ph-faint': '#8a5418', 'ph-ink': '#1c0900', glass: '#0d0703', 'glass-2': '#170b04' },
-    amber: { ph: '#ffc23d', 'ph-dim': '#d9a133', 'ph-faint': '#7d5c17', 'ph-ink': '#1d1300', glass: '#0c0903', 'glass-2': '#161005' },
-    green: { ph: '#5cff86', 'ph-dim': '#45c967', 'ph-faint': '#1f6b33', 'ph-ink': '#021a08', glass: '#030a05', 'glass-2': '#061309' },
-  } as Record<Phosphor, Record<string, string>>,
-  swatchNotes: {
-    ph: 'TEXT, FILLS, LIT BARS',
-    'ph-dim': 'SECONDARY TEXT (AA)',
-    'ph-faint': 'RULES AND LEADERS ONLY',
-    'ph-ink': 'TEXT ON FILLS',
-    glass: 'TUBE GLASS',
-    'glass-2': 'TUBE CENTRE GLOW',
-  } as Record<string, string>,
-  type: [
-    { token: 'text-display', px: 56, sample: 'AGENT-ENV' },
-    { token: 'text-title', px: 34, sample: 'WHAT CHANGED' },
-    { token: 'text-lead', px: 24, sample: 'AN MCP SERVER FOR CODING AGENTS.' },
-    { token: 'text-body', px: 20, sample: 'MEMORY, SKILLS, FILES AND A SANDBOX.' },
-    { token: 'text-micro', px: 16, sample: 'AGENT-ENV / MCP TERMINAL' },
+export const HOSTING = {
+  eyebrow: 'Shipping',
+  title: 'A URL, a rollback and the audit to match',
+  sub: 'Two hosts in one server: Docker for anything that needs a container, Cloudflare Pages for a static site that must answer with your machine off. Both come back with the URL that answers now.',
+  tracks: [
+    {
+      tag: 'Docker',
+      title: 'Apps with a port',
+      body: 'app_deploy builds a Dockerfile, runs an image or brings up a compose project, publishes a port, waits on a health path and reports the URL. Restart policy, memory and CPU limits, workspace-only mounts and 0600 env files are part of the call.',
+      points: ['Logs, start, stop, restart and remove without a rebuild', 'Docker labels make every container findable', 'A refused redeploy keeps the live app answering'],
+    },
+    {
+      tag: 'Cloudflare Pages',
+      title: 'Sites with a hostname',
+      body: 'pages_deploy uploads a built folder through the Direct Upload API, using the exact BLAKE3 asset key Cloudflare expects. Identical files are uploaded once and a missing asset cache is not fatal.',
+      points: ['Deployment history, newest first', 'Production rollback restores the last good publish', 'Custom domains, with the record named for you'],
+    },
+    {
+      tag: 'Audit bundle',
+      title: 'A record you can verify',
+      body: 'audit_bundle packages traces, outcomes, consents, receipts and state hashes into one signed JSON file. audit_verify checks it offline, compares bytes with the canonical form and names the record that changed.',
+      points: ['Ed25519 signature over a canonical payload', 'A changed byte names the section and record', 'Refusal and failed verification are different outcomes'],
+    },
   ],
-  spacing: [4, 8, 12, 16, 20, 24, 32, 40, 56],
-  radii: [
-    { token: 'radius-chip', px: 2 },
-    { token: 'radius-tube-sm', px: 22 },
-    { token: 'radius-tube', px: 48 },
+}
+
+export const SECURITY = {
+  eyebrow: 'Security',
+  title: 'Keys stay inside. Paths stay inside.',
+  sub: 'The agent works with your API keys and your files without reading either. Path containment, atomic writes, a redaction filter on every exit, scoped tokens and a consent gate hold the line, and each rule has a regression test.',
+  items: [
+    { title: 'Secrets encrypted at rest', body: 'secret_set encrypts a value with AES-256-GCM under a key kept outside the store. The directory is 0700 and every file is 0600. secret_list answers with names and lengths, never a value.' },
+    { title: 'Exchanged, not exposed', body: 'http_request and the inference tools take {{secret:name}} and swap it inside the process. The value never reaches the model, the trace, a progress note or an error message.' },
+    { title: 'One filtered exit', body: 'Every stored value becomes «redacted:name» in tool results, resources, prompts, listing titles, the trace log, log lines and API responses. MCP has a single filtered door, so a new channel cannot bypass it.' },
+    { title: 'The workspace is a wall', body: 'fs_* never leaves AGENT_ENV_WORKSPACE_DIR: absolute paths and .. escapes are refused before a syscall, symlinks are not followed, binaries and node_modules are skipped.' },
+    { title: 'Consent gate', body: 'A risky tool can require approval. The request carries the argument hash, the tool, the session and an expiry, and an agent cannot approve its own call.' },
+    { title: 'Tokens shown once', body: 'Dashboard tokens are stored as SHA-256 hashes, compared in constant time and scoped per endpoint. Agent tokens cannot mint tokens. The console binds to 127.0.0.1 by default.' },
   ],
-  shadows: [
-    { token: 'shadow-glow-sm', note: 'LIT BARS, TAGS' },
-    { token: 'shadow-glow', note: 'BANNER, HOVERED FILLS, FOCUS' },
-    { token: 'shadow-tube', note: 'THE CRT GLASS' },
+  guard: {
+    title: 'Policy rules and the command guard',
+    items: ['require_approval on a tool pattern', 'policy_simulate before a rule ships', 'absolute paths and .. refused', 'sandbox isolation per cell', 'no shell interpolation', 'read-only git by default'],
+    note: 'A guard against accidents, not a container. A deliberate command can still walk the filesystem within your user’s rights, so run the server as a user with only the access an agent should have.',
+    },
+  hardening: [
+    'A security review of the console found holes — a role that widened scopes, unlimited passcode guesses, missing security headers, 0644 token files and an HTML error page — and closed every one with a regression test.',
+    'The console sends a CSP with script-src self, frame-ancestors none and object-src none, plus nosniff, frame, referrer and permissions headers.',
+    'Logins lock after repeated failures and answer 429 with Retry-After.',
+    'The audit bundle proves what happened after the fact: content digest, event root and an Ed25519 signature over both.',
   ],
-  motion: [
-    { token: 'animate-power-on', value: '520ms ease-crt', note: 'TUBE WARMS UP ONCE PER LOAD' },
-    { token: 'animate-row-in', value: '260ms ease-crt', note: 'ROWS TYPE IN' },
-    { token: 'animate-blink', value: '1.06s steps(1)', note: 'BLOCK CURSOR' },
-    { token: 'animate-flicker', value: '5s steps(1)', note: 'GLASS FLICKER, MAX 4% DIP' },
-    { token: 'animate-scan', value: '9s linear', note: 'BRIGHT BAND DRIFT' },
+}
+
+export const CONSOLE = {
+  eyebrow: 'The console',
+  title: 'The best view of an agent you can get locally',
+  sub: 'One command serves the console on 127.0.0.1:4319 and prints one admin token, once. It reads the same files the server writes, so it works while a session runs, and the same data is a JSON API for scripts.',
+  command: 'node dist/index.js --ui',
+  tabs: [
+    { name: 'Overview', body: 'Sessions, calls, failures and where everything lives.' },
+    { name: 'Tool catalogue', body: 'All registered tools, with provider, policy, schema cost and a call form.' },
+    { name: 'Cost attribution', body: 'Token and dollar cost per agent and project, with budget alerts and a 14-day forecast.' },
+    { name: 'Safe sandboxes', body: 'Isolated execution cells, their policy, limits, file checks and an execution register.' },
+    { name: 'Consent gate', body: 'The approval queue, active policy rules, the compliance auditor and a what-if simulator.' },
+    { name: 'Audit', body: 'The 10-pillar audit, the optimisation journal and the skill matrix.' },
+    { name: 'Traces', body: 'What ran, when, in which session, how long and whether it failed.' },
+    { name: 'Memory and skills', body: 'The library, with versions, provenance, contributors and delete.' },
+    { name: 'Orchestrator', body: 'Workstreams, path leases, contracts and handoffs.' },
+    { name: 'Apps', body: 'Docker engine state and every hosted app with URL, logs and controls.' },
+    { name: 'Pages', body: 'Every Pages project, its deployments and a rollback.' },
+    { name: 'Tokens', body: 'Who holds a token, what it may do and when it was last used.' },
   ],
+  scopes: ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read', 'apps:read', 'apps:write', 'dns:read', 'dns:write', 'admin'],
+}
+
+export const VERIFY = {
+  eyebrow: 'Proof',
+  title: 'Verified, not just compiled',
+  sub: `${FACTS.suites} test suites run the server, the console and their API against a temporary home, so they never touch real data. A separate real-Docker check proves hosting, and a real Chromium job proves the browser.`,
+  checks: [
+    { value: String(FACTS.suites), label: 'test suites', note: 'Tool groups, the resources, the prompt, the console page, its auth and its API.' },
+    { value: String(FACTS.tools), label: 'tools exercised', note: 'Every registered tool is called at least once by the suite.' },
+    { value: String(FACTS.groups), label: 'groups covered', note: 'From memory and files to audit, orchestrator and the gateway.' },
+  ],
+  proven: [
+    'A second agent’s claim on a live path lease is refused and leaves the file untouched; concurrent claims end with exactly one winner.',
+    'An exact memory key outranks a note that only mentions it; a two-word query needs both words; the archive is read back by the system tar.',
+    'A revoked token answers 401 at once; an oversized body is refused; a token with apps:read cannot take an app down.',
+    'A changed byte in an audit bundle names the section and record; a changed signature gives its own error code.',
+    'A process left running when its server closes is gone within ten seconds.',
+  ],
+  limits: {
+    title: 'What it does not do, stated plainly',
+    items: [
+      'The sandbox is isolated by policy, not by a hypervisor. Docker access is effectively root on the host, so give it the rights you mean.',
+      'No vector index in memory: ranking is exact-word, and 10,000 notes cost about a second per search.',
+      'Git writes go through one commit tool with validation; push and reset stay in the sandbox where a human can see the command.',
+      'The browser reads one page per call unless a browser session is opened: no clicks, cookies or logins.',
+      'Pages was tested against a local stand-in for the Cloudflare API, not a live account; the first real deploy is yours.',
+      'The MCP server package is not on npm yet: install from the repository or the tarball.',
+    ],
+  },
+}
+
+export const INSTALL = {
+  eyebrow: 'Quickstart',
+  title: 'From clone to a registered server',
+  sub: 'You need Node, a POSIX shell and an MCP host. Docker, a Chromium-family browser and an AI key are optional: without a key the local assist tools still work and only model-backed features stay off.',
+  steps: [
+    {
+      title: 'Build the package',
+      body: 'From the repository. npm pack writes a tarball, so the installed copy runs from its own node_modules and never reaches back into this checkout.',
+      code: ['cd console/agent-env-mcp-server', 'npm ci', 'npm run build', 'npm pack'],
+    },
+    {
+      title: 'Install it beside your data folder',
+      body: 'AGENT_ENV_HOME holds every store: JSON state, SQLite, logs, tokens and the operator passcode hash. The workspace is a separate variable, so one home can serve several projects.',
+      code: ['mkdir -p "$HOME/agent-env" && cd "$HOME/agent-env"', 'npm init -y', 'npm install /path/to/agent-env-mcp-server.tgz'],
+    },
+    {
+      title: 'Register it with your host',
+      body: '--check reports browser, Docker and toolchains as ready or missing. --print-host-config all writes ready-to-paste registration for Claude Code, Claude Desktop, Cursor, VS Code and generic JSON.',
+      code: ['./node_modules/.bin/agent-env-mcp --check', './node_modules/.bin/agent-env-mcp --print-host-config all'],
+    },
+  ],
+  config: {
+    title: 'What the host registration looks like',
+    body: 'Paths and environment resolved to absolute values by --print-host-config.',
+    json: [
+      '{',
+      '  "mcpServers": {',
+      '    "agent-env": {',
+      '      "command": "node",',
+      '      "args": ["/home/you/agent-env/node_modules/agent-env-mcp-server/dist/index.js"],',
+      '      "env": {',
+      '        "AGENT_ENV_HOME": "/home/you/agent-env",',
+      '        "AGENT_ENV_WORKSPACE_DIR": "/home/you/your-project",',
+      '        "AGENT_ENV_AGENT_LABEL": "planner"',
+      '      }',
+      '    }',
+      '  }',
+      '}',
+    ],
+  },
+  requirements: [
+    { app: 'MCP server', needs: 'Node 20 or newer, and an MCP host: Claude Code, Claude Desktop, Cursor or VS Code with Copilot agent mode.' },
+    { app: 'Console', needs: 'Node 22.13 or newer. It uses the built-in node:sqlite module.' },
+    { app: 'Optional', needs: 'Docker with a running daemon for app_*, a Chromium-family browser for browser_*, and a Cloudflare token for Pages.' },
+  ],
+}
+
+export const CTA = {
+  title: 'Give your agent the best room in the house',
+  sub: 'MIT licensed, runs on your machine, and keeps its state in one folder you can read, diff, back up or delete with normal tools. No seats, no subscription, no vendor in the loop.',
+  primary: { label: 'View on GitHub', href: REPO },
+  secondary: { label: 'Read the docs', href: DOCS },
+}
+
+export const FOOTER = {
+  blurb: 'An MCP server and console that give a coding agent memory, skills, files, a sandbox, goals, hosting and an audit trail, with a view for the human watching it.',
+  columns: [
+    { title: 'Product', links: [{ label: 'Why it pays', href: '/#savings' }, { label: 'Numbers', href: '/#charts' }, { label: `All ${FACTS.tools} tools`, href: '/#tools' }, { label: 'Profiles', href: '/#compare' }, { label: 'Security', href: '/#security' }, { label: 'Console', href: '/#console' }, { label: 'Install', href: '/#install' }, { label: 'Questions', href: '/#faq' }] },
+    { title: 'Docs', links: [{ label: 'Console README', href: TOOL_REF }, { label: 'Architecture', href: `${REPO}/blob/main/docs/all-in-one-plan.md` }, { label: 'Changelog', href: `${REPO}/blob/main/console/CHANGELOG.md` }, { label: 'Troubleshooting', href: TOOL_REF }] },
+    { title: 'Repository', links: [{ label: 'mcp-aio on GitHub', href: REPO }, { label: 'Issues', href: ISSUES }, { label: 'MIT licence', href: `${REPO}/blob/main/LICENSE` }] },
+  ],
+  legal: '© 2026 MCP-AIO · MIT licence · The server, the console and this site live in the mcp-aio repository.',
+}
+
+export const NOT_FOUND = {
+  eyebrow: 'Error 404',
+  title: 'No such tool',
+  sub: 'The address does not match any page. It may have moved, or the link has a typo.',
+  primary: { label: 'Back to home', href: '/' },
+  secondary: { label: 'Read the docs', href: DOCS },
 }
