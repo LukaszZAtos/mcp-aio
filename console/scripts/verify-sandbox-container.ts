@@ -255,7 +255,7 @@ const open = async (overrides: Record<string, unknown> = {}) => {
     await srv.stores.secrets.set({ name: 'TASK_TOKEN', value: secret, overwrite: true, agent: 'verify-container' })
 
     const withSecret = await srv.call('sandbox_exec', {
-      command: 'printf %s "$TASK_TOKEN" > token.txt; echo wrote',
+      command: 'echo "TASK_SET=${TASK_TOKEN:+yes} LEN=${#TASK_TOKEN}"; printf %s "$TASK_TOKEN" > token.txt; echo wrote',
       secrets: ['TASK_TOKEN'],
       timeoutMs: 60_000,
     })
@@ -263,7 +263,7 @@ const open = async (overrides: Record<string, unknown> = {}) => {
     report(
       'secret reaches the run',
       file === secret,
-      `file=${file.length}B stdout=${String(withSecret.json.stdout ?? '').trim().slice(0, 80)} ${withSecret.json.errorCode ?? 'ok'}`,
+      `file=${file.length}B env=${String(withSecret.json.secrets ? JSON.stringify(withSecret.json.secrets) : 'none')} stdout=${String(withSecret.json.stdout ?? '').trim().slice(0, 100)} ${withSecret.json.errorCode ?? 'ok'}`,
     )
     report('secret is not in the reply', !withSecret.text.includes(secret) && !String(withSecret.json.stderr ?? '').includes(secret), '')
     const leftovers = await run('sh', ['-c', 'ls -d /tmp/mcp-aio-sbx-env-* 2>/dev/null | wc -l']).catch(() => ({ stdout: '0' }))
