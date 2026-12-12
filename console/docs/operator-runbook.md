@@ -1119,3 +1119,11 @@ Suita 75 pilnuje układu, który sprawdzono w przeglądarce na 375, 768, 1440 i
 karty metryk mają kroki jedna–dwie–trzy kolumny bez stałej szerokości, a każda
 tabela siedzi w `overflow-x-auto`. Bez poprawki 75a pada. Widok nie ma
 poziomego przewijania strony na żadnej z tych szerokości.
+
+Panel „Resource Notification Service” stoi w układzie strony pod treścią
+widoku, a nie w rogu ekranu: jako `fixed` przykrywał kartę metryk przy
+przewijaniu. Suita 75d pilnuje, żeby nie wrócił do `fixed` ani `sticky`. Przy
+sprawdzaniu nakładania nie wystarczy `scrollWidth` = `clientWidth`: dla każdej
+karty, tabeli i alertu trzeba sprawdzić, co jest pod punktem w jej wnętrzu
+(`document.elementFromPoint`) przy górze, środku i dole przewijania. Osiem
+kombinacji szerokości i okien dało zero trafień w inny element niż cel.

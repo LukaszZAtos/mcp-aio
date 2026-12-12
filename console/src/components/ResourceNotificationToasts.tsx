@@ -164,7 +164,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
 
   if (activeToasts.length === 0 && !recentPauseFeedback && !showConfigPopover) {
     return (
-      <div className="fixed bottom-4 right-4 z-40">
+      <div className="flex justify-end px-4 pb-4">
         <button
           type="button"
           onClick={() => setShowConfigPopover(true)}
@@ -186,7 +186,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
   return (
     <aside
       aria-label="Powiadomienia systemowe Zarządcy Zasobów (Resource Notification Service)"
-      className="fixed bottom-4 right-4 z-50 flex max-h-[calc(100vh-6rem)] w-full max-w-md flex-col gap-2.5 overflow-y-auto px-3 sm:px-0"
+      className="flex max-h-[calc(100vh-6rem)] w-full max-w-md flex-col gap-2.5 overflow-y-auto px-4 pb-4 sm:ml-auto sm:pr-6"
     >
       {/* Top control bar for Resource Notification Service */}
       <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950/95 px-3.5 py-2 shadow-xl backdrop-blur">

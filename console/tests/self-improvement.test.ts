@@ -18221,4 +18221,17 @@ async function runConsoleLayoutSuite(): Promise<void> {
   const scrollers = view.split('overflow-x-auto').length - 1
   assert.ok(tables >= 2, 'the view must render its source tables')
   assert.ok(scrollers >= tables, `every table needs an overflow-x-auto wrapper (${tables} tables, ${scrollers} wrappers)`)
+
+  // 75d. The resource notification panel stays in the page flow. As a fixed
+  // corner panel it covered the first metric card at 375 px and the third card
+  // at 1440 px, at every scroll position.
+  const toasts = await readFile(new URL('../src/components/ResourceNotificationToasts.tsx', import.meta.url), 'utf8')
+  const floating = toasts
+    .split('\n')
+    .filter((line) => /className="[^"]*\b(fixed|sticky)\b/.test(line))
+  assert.equal(
+    floating.length,
+    0,
+    `the resource notification panel must stay in the page flow, not float over the metrics: ${floating[0]?.trim()}`,
+  )
 }

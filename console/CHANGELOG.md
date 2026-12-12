@@ -3,6 +3,22 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.19 - 2026-12-12
+
+### Panel powiadomień nie zasłania metryk
+
+- **Panel wraca do układu strony.** „Resource Notification Service” był
+  przyklejony do prawego dolnego rogu (`fixed`, `z-50`), więc przy przewijaniu
+  przykrywał pierwszą kartę metryk na 375 px, a trzecią na 1440 px. Teraz stoi
+  w normalnym układzie pod treścią widoku, wyrównany do prawej od progu `sm`;
+  nie zasłania karty, tabeli ani alertu przy żadnej pozycji przewijania.
+- **Suita 75d.** Kontrola pilnuje, żeby panel nie wrócił do `fixed`/`sticky`.
+  Bez poprawki pada z komunikatem o pierwszej pływającej linii.
+- **Dowód.** Osiem kombinacji (375, 768, 1440, 2560 px × 7 i 30 dni) na żywej
+  instancji ze świeżego klonu: 13 celów (5 kart, 6 tabel, alerty, tabela
+  źródeł) × 3 pozycje przewijania × 16 punktów w każdym celu — zero trafień
+  w inny element niż cel, `scrollWidth` = `clientWidth`.
+
 ## 0.1.18 - 2026-12-12
 
 ### Widok metryk produktu na każdej szerokości
