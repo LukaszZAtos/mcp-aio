@@ -4,7 +4,7 @@ import { appendFile, chmod, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFil
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 
 import { computeCloudflareAssetHash } from '../agent-env-mcp-server/src/cloudflare/pages.js'
@@ -18373,6 +18373,9 @@ async function runBlockerSuite(tempRoot: string): Promise<void> {
       assert.match(refused.json.message, /secret_write/)
       const command = /npx tsx (\S+) --consent grant --action secret_write/.exec(String(refused.json.hint))
       assert.ok(command, `the hint must carry the consent command: ${refused.json.hint}`)
+      // The path has to be absolute: a relative one only works from one working
+      // directory, and the client that hit this blocker ran from the repo root.
+      assert.ok(isAbsolute(command![1]!), `the consent hint must be absolute: ${command![1]}`)
       assert.ok(existsSync(command![1]!), `the consent hint must point at a real CLI: ${command![1]}`)
     } finally {
       await srv.close()
