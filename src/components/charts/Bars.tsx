@@ -6,7 +6,8 @@ import { DIAGRAM_FONT, drawStyle, fadeStyle, useDraw } from '../diagrams/useDraw
   passes the numbers and the label it wants printed, and the table under the
   chart carries the same numbers in text. Bars grow once, when the figure
   reaches the viewport; nothing moves under reduced motion. Labels are 34 units
-  in a 720 wide box, which is 12 px or more on a 375 px screen.
+  in a 720 wide box, which is 12 px or more on a 375 px screen, and the label
+  column is wide enough for the longest one.
 */
 export type Bar = { label: string; value: number; display: string; tone?: 'brand' | 'proof' | 'amber' | 'faint' }
 
@@ -38,8 +39,8 @@ export function Bars({
   const { ref, drawn } = useDraw<SVGSVGElement>(820)
   const row = 62
   const height = bars.length * row + 16
-  const left = 208
-  const span = 336
+  const left = 232
+  const span = 300
 
   return (
     <div className={cx('min-w-0', className)}>
