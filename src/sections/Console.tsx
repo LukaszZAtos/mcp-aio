@@ -59,7 +59,16 @@ export function Console() {
 
           <div className="grid min-w-0 gap-6 sm:grid-cols-2 lg:col-span-7">
             {shots.map((shot) => (
-              <Shot key={shot.file} file={shot.file} alt={shot.alt} caption={shot.caption} w={shot.w} h={shot.h} />
+              <Shot
+                key={shot.file}
+                file={shot.file}
+                alt={shot.alt}
+                caption={shot.caption}
+                w={shot.w}
+                h={shot.h}
+                widths={[640, 1280]}
+                sizes="(min-width: 1024px) 300px, (min-width: 640px) 45vw, calc(100vw - 48px)"
+              />
             ))}
           </div>
         </div>

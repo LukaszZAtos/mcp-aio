@@ -77,6 +77,8 @@ export function Hero() {
             caption="The console from the repository, in the phosphor theme: 360 catalogue entries in 47 groups, 6 traces with 0 errors and the agent executive summary. Three tools sit in two groups, so the fleet has 357 distinct tools."
             w={overview.w}
             h={overview.h}
+            widths={[640, 1280, 1920]}
+            sizes="(min-width: 1280px) 1216px, calc(100vw - 48px)"
             className="col-span-12 mt-16"
             eager
           />
