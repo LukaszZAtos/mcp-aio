@@ -744,7 +744,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-md bg-raised">
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised">
             <button
               type="button"
               onClick={() => setTab('catalog')}

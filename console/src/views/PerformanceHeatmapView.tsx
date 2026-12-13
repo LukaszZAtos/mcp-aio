@@ -482,13 +482,14 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                   </button>
                 </div>
               ) : (
-                <div className="overflow-x-auto pb-1">
+                <div className="min-w-0 pb-1">
                   <svg
                     width={d3Matrix.svgWidth}
                     height={d3Matrix.svgHeight}
+                    viewBox={`0 0 ${d3Matrix.svgWidth} ${d3Matrix.svgHeight}`}
+                    className="h-auto max-w-full select-none"
                     role="grid"
                     aria-label="Mapa ciepła opóźnień i błędów agenta wygenerowana przez D3.js"
-                    className="select-none"
                   >
                     <g transform={`translate(${d3Matrix.margin.left},${d3Matrix.margin.top})`}>
                       {/* Column Headers */}

@@ -134,5 +134,7 @@ only when no token can express the value, and keep it to one line.
 
 `console/docs/proof-themes/` holds a screenshot of every theme on three routes
 (Przegląd, Przestrzeń i Zadania, Mapa Ciepła D3) at 1440 px, plus pastel at
-375 px. `theme-cycle.json` records the axe result and the horizontal-overflow
+375 px. `heatmap-730-*.png` and `heatmap-1440-*.png` show the D3 matrix in paper
+and graphite after 0.1.32: no sideways scroll at 730 px, unchanged grid at
+1440 px. `theme-cycle.json` records the axe result and the horizontal-overflow
 check for each theme, taken on the running console.

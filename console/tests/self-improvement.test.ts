@@ -21316,6 +21316,28 @@ async function runConsoleLayoutSuite(): Promise<void> {
   assert.ok(shortcut.includes('lg:inline-flex'), 'the header shortcut may only appear from the large breakpoint')
   assert.ok(!/\bsm:inline-flex\b/.test(shortcut), 'a 640 px breakpoint still squeezes the title at 768 px')
 
+  // 80a. The D3 heat matrix scales to its card instead of scrolling sideways,
+  // and the wide toolbars wrap instead of pushing the page over 730 px.
+  const heatmap = await readFile(new URL('../src/views/PerformanceHeatmapView.tsx', import.meta.url), 'utf8')
+  assert.ok(
+    heatmap.includes('viewBox={`0 0 ${d3Matrix.svgWidth} ${d3Matrix.svgHeight}`}'),
+    'the heat matrix must carry a viewBox so it can scale',
+  )
+  assert.ok(heatmap.includes('h-auto max-w-full'), 'the heat matrix must scale down to the card')
+  assert.ok(!heatmap.includes('overflow-x-auto pb-1'), 'the heat matrix must not scroll sideways')
+
+  const toolbarFiles: Array<[string, string]> = [
+    ['../src/views/McpCatalogBridgeView.tsx', 'flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised'],
+    ['../src/views/McpFleetOverviewView.tsx', 'flex min-w-0 flex-wrap items-center gap-2'],
+    ['../src/views/DojoRunsView.tsx', 'inline-flex flex-wrap p-1 rounded-lg bg-raised/70 border border-line'],
+    ['../src/views/SkillsEvalsView.tsx', 'flex min-w-0 flex-wrap items-center gap-2'],
+    ['../src/views/TeamSkillMatrixView.tsx', 'sm:flex-row sm:flex-wrap'],
+  ]
+  for (const [file, marker] of toolbarFiles) {
+    const source = await readFile(new URL(file, import.meta.url), 'utf8')
+    assert.ok(source.includes(marker), `${file} must wrap its wide toolbar`)
+  }
+
   // 75b. The metric cards go from one column to three and never to a fixed width.
   const view = await readFile(new URL('../src/views/ProductMetricsView.tsx', import.meta.url), 'utf8')
   assert.ok(

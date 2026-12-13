@@ -3,6 +3,25 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.32 - 2026-12-13
+
+### No sideways scroll on a narrow window
+
+- **Heat map fits.** The D3 heat matrix now carries a `viewBox` and
+  `h-auto max-w-full`, so it scales to its card instead of scrolling inside it.
+  At 730 px it shows the whole matrix; at 1440 px the grid and text stay the
+  same size as the card allows, with the same two-column layout.
+- **Wide toolbars wrap.** The tab strip in Katalog i Mostek MCP, the action bars
+  in Flota Serwerów MCP, Skille i Ewaluacje and Team Skill Matrix, and the
+  Dojo mode switch now wrap instead of forcing the page wider than the window.
+- **Checked on every route.** A live run at 730 px measured all 38 routes and
+  found no document wider than the window. Screenshots at 730 px and 1440 px in
+  paper and graphite are in `docs/proof-themes/heatmap-*.png`.
+- **Suite 80 guard.** The layout suite now asserts the matrix `viewBox`, the
+  scaling classes and the wrapping toolbar markers.
+- **Clean docs folder.** One-off screenshot dumps (`docs/proof/`,
+  `docs/proof-final*/`, `product-metrics-view.png`) are removed and ignored.
+
 ## 0.1.31 - 2026-12-13
 
 ### Theme colours are now a hard guard

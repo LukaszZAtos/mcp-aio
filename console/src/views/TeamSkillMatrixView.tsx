@@ -234,7 +234,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
   return (
     <div className="space-y-6">
       {/* Top Header Banner */}
-      <div className="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="bg-surface border border-line rounded-lg p-5 flex flex-col flex-wrap sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-accent text-on-accent flex items-center justify-center shrink-0">
             <Grid className="w-4 h-4" />
@@ -249,7 +249,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {activeGaps.length > 0 && (
             <button
               type="button"

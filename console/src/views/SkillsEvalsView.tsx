@@ -435,7 +435,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         <p className="text-xs text-muted-ink">
           Każda zmiana instrukcji <code className="font-mono">SKILL.md</code> tworzy niezmienną migawkę wersji, umożliwiając porównanie diff, rollback, deduplikację między przestrzeniami nazw i testy regresyjne.
         </p>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setShowBenchmarkSuitePanel((v) => !v)}
@@ -882,7 +882,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       ) : null}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setSelectedSlug(hit.slug)}
@@ -1259,7 +1259,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                             <h4 className="text-xs font-semibold">{suite.name}</h4>
                             <p className="text-xs text-muted-ink mt-0.5">{suite.description}</p>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <button
                               type="button"
                               disabled={runningSuiteId === suite.id}

@@ -1123,7 +1123,7 @@ export function DojoRunsView({
     <div className="space-y-5">
       {/* Segmented interactive mode bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex p-1 rounded-lg bg-raised/70 border border-line">
+        <div className="inline-flex flex-wrap p-1 rounded-lg bg-raised/70 border border-line">
           <button
             type="button"
             onClick={() => setMode('runner')}

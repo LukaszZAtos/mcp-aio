@@ -12,3 +12,8 @@ artifacts
 
 .env
 .env.local
+
+# one-off screenshot dumps from earlier console runs
+console/docs/proof/
+console/docs/proof-final*/
+console/docs/product-metrics-view.png
