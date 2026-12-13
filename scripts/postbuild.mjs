@@ -1,7 +1,10 @@
-// Strips files the Sites uploader refuses (hidden files and source maps)
-// from the build output, so `deploy.json` can point straight at dist/.
+// Strips files the Sites uploader refuses (hidden files and source maps) from
+// the build output, and drops the capture PNGs, which are inputs for the WebP
+// steps and are never requested by the page.
 import { readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+
+const DIST = new URL('../dist', import.meta.url).pathname
 
 function clean(dir) {
   for (const name of readdirSync(dir)) {
@@ -14,4 +17,13 @@ function clean(dir) {
   }
 }
 
-clean(new URL('../dist', import.meta.url).pathname)
+clean(DIST)
+
+const images = join(DIST, 'client', 'images')
+try {
+  for (const name of readdirSync(images)) {
+    if (name.endsWith('.png')) rmSync(join(images, name))
+  }
+} catch {
+  /* no images in this build */
+}

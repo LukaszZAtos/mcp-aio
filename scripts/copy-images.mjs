@@ -3,15 +3,14 @@
   public/images/, so a fresh clone builds a page with its images and nothing
   points outside the repository.
 
-  Every capture is already tracked in console/docs, so the site does not carry a
-  second copy of the same bytes:
+  - hero      console/docs/proof-themes/phosphor-overview.png             (2880×1800)
+  - catalogue console/docs/proof-i18n/mcp-catalog-and-bridge-en-1440.png  (1280×844)
+  - approvals console/docs/proof-i18n/approval-gate-en-1440.png           (1280×844)
 
-  - hero      console/docs/proof-themes/phosphor-overview.png       (2880×1800)
-  - catalogue console/docs/proof-i18n/mcp-catalog-and-bridge-en-1440.png (1280×844)
-  - approvals console/docs/proof-i18n/approval-gate-en-1440.png          (1280×844)
+  These PNGs are inputs for scripts/responsive-images.mjs; postbuild removes
+  them from the build, so the page ships the WebP steps only.
 
-  Run by `bun run build`. Outside the repository it leaves public/images alone
-  and says so.
+  Outside the repository it leaves public/images alone and says so.
 */
 import { copyFile, mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -42,10 +41,7 @@ for (const [from, to] of FILES) {
   console.log(`copy-images: ${from} -> ${OUT}/${to}`)
 }
 
-/*
-  Captures the page no longer shows are removed, so a leftover file cannot hide
-  that a figure is missing from the build.
-*/
+/* A capture the page no longer shows cannot stay behind and hide a missing figure. */
 for (const name of await readdir(OUT)) {
   if (!/^console-.*\.(png|webp)$/.test(name) || wanted.has(name)) continue
   await rm(join(OUT, name))

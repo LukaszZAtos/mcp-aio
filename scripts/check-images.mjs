@@ -1,22 +1,21 @@
 /*
   Fails when the build refers to an image that is not in the build.
 
-  The page builds its image paths at run time (`/images/${file}`), so a grep of
-  the bundle cannot see every name. This script reads both places:
+  The page builds its image paths at run time, so a grep of the bundle cannot
+  see every name. This script reads both places:
 
   - dist/client/index.html and dist/client/assets: every literal `/images/<name>`
   - src/content.ts: every `file: '<name>'` a Shot is given
 
-  Each name must exist in dist/client/images. A figure that would hide itself in
+  Every capture named in src/content.ts must have a 640 and a 1280 WebP step in
+  dist/client/images/resp. A figure that would show its "not loaded" panel in
   the browser therefore fails here, in CI, instead of in front of a reader.
-
-  Run by `bun run build` and by .github/workflows/site-images.yml.
 */
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const DIST = 'dist/client'
-const IMAGES = join(DIST, 'images')
+const RESP = join(DIST, 'images', 'resp')
 
 const built = ['index.html']
 for (const name of await readdir(join(DIST, 'assets')).catch(() => [])) {
@@ -31,27 +30,36 @@ for (const name of built) {
 
 const content = await readFile('src/content.ts', 'utf8')
 const shots = [...content.matchAll(/file:\s*'([^']+\.(?:png|webp|jpg|jpeg|svg|avif))'/g)].map((m) => m[1])
-for (const name of shots) refs.add(name)
+const made = new Set(await readdir(RESP).catch(() => []))
 
-if (refs.size === 0) {
-  console.error('check-images: no image reference found, which cannot be right')
+if (shots.length === 0) {
+  console.error('check-images: no capture in src/content.ts, which cannot be right')
   process.exit(1)
 }
 
 const missing = []
+for (const name of shots) {
+  const base = name.replace(/\.[a-z]+$/, '')
+  for (const width of [640, 1280]) {
+    const file = `${base}-${width}.webp`
+    if (!made.has(file)) missing.push(`images/resp/${file}`)
+    refs.add(`resp/${file}`)
+  }
+}
+
 for (const name of [...refs].sort()) {
   try {
-    await stat(join(IMAGES, name))
+    await stat(join(DIST, 'images', name))
   } catch {
     missing.push(`images/${name}`)
   }
 }
 
 if (missing.length) {
-  console.error(`check-images: ${missing.length} image(s) missing from ${IMAGES}`)
+  console.error(`check-images: ${missing.length} image(s) missing from ${DIST}`)
   for (const m of missing) console.error(`  ${m}`)
-  console.error('run: node scripts/copy-images.mjs (inside the mcp-aio repository)')
+  console.error('run: node scripts/responsive-images.mjs')
   process.exit(1)
 }
 
-console.log(`check-images: ${refs.size} image references (${shots.length} from src/content.ts), all present in ${IMAGES}`)
+console.log(`check-images: ${shots.length} captures, ${refs.size} references, all present as WebP in ${RESP}`)
