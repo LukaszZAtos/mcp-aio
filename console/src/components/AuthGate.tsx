@@ -62,7 +62,7 @@ export function AuthGate({ status, lang, onSelectLang, onAuthenticated }: AuthGa
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-void px-4 py-12 text-ph">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-void px-4 py-12 text-ph">
       {/* The switch works here too: the login screen is part of the product. */}
       <div className="mb-3 flex w-full max-w-md justify-end gap-1" role="group" aria-label={t('settings.languageGroup')}>
         {LANGS.map((entry) => (
@@ -170,6 +170,6 @@ export function AuthGate({ status, lang, onSelectLang, onAuthenticated }: AuthGa
         <div className="tube-layer tube-scanlines" aria-hidden="true" />
         <div className="tube-layer tube-vignette" aria-hidden="true" />
       </div>
-    </div>
+    </main>
   )
 }

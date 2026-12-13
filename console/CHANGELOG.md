@@ -3,6 +3,42 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.44 - 2026-12-13
+
+### Every screen reads English, and the gate reads zero
+
+- **The whole interface is in the catalog.** 1 002 new keys were translated from
+  the view and panel strings the extractor had not reached yet, including
+  `AgentCoordinationHubView` (the blackboard line included), `DojoRunsView`,
+  `WorkspaceTasksView`, `CostAttributionVaultView`, `ProjectOrchestratorView` and
+  `OptimizationJournalView`. The catalog holds 5 922 keys in `pl.ts` and `en.ts`,
+  with 0 gaps, 0 dead keys and 0 Polish letters in the English values.
+- **Seeded demo records follow the language of the request.** `sendRedactedJson`
+  now runs every response body through `localizeSeed`, so `/api/skills`,
+  `/api/memory`, `/api/reflections`, `/api/teams`, the orchestration hub and every
+  other route answer in English when the console is English. The English of the
+  seeded strings lives in `agent-env-mcp-server/src/lib/seed-lang.ts`.
+- **The Git view renders a fixed demo repository.** `src/server/demo-git.ts`
+  builds a small repository of fixed English files inside the agent home, with one
+  commit, one uncommitted change and one untracked file. The view no longer shows
+  a `git diff` of the product checkout, which differs between a local run and CI
+  and can carry any language.
+- **The width gate is strictly zero.** 38 routes × 375/768/1440/2560 px × en/pl
+  = 304 cases in real Chromium: 0 overflow over 0 px, 0 Polish words and 0 Polish
+  letters in English, 38 of 38 routes clean. There is no budget file, no tolerance
+  and no route exception. Table in `docs/proof-i18n/widths.md`, 304 screenshots in
+  `docs/proof-i18n/shots/`, both uploaded as the `console-widths-shots` artifact.
+- **The first screen is much smaller.** 37 of the 38 views load on their own chunk
+  through `React.lazy`, `vite.config.ts` splits the vendor code into cached chunks,
+  and `server.ts` gzips the built text assets once. Lighthouse 13 on the production
+  build (desktop preset): performance 100, accessibility 100, best practices 100,
+  SEO 100, first contentful paint 0.7 s, total blocking time 0 ms, 466 KiB over the
+  wire. The run also found and fixed two faults: the login screen had no `<main>`
+  landmark, and `public/robots.txt` was missing.
+- **`docs/i18n-backlog.json` shrank from 4 449 letters in 41 files to 14 letters in
+  one file** — Polish words the prompt optimiser matches inside an operator's own
+  prompt, which are analysis data and not product text.
+
 ## 0.1.43 - 2026-12-13
 
 ### The console is measured in Chromium, at four widths and in two languages

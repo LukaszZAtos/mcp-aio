@@ -29,7 +29,7 @@ type HeatmapDimensionMode = 'stage' | 'tool'
 type HeatmapMetricMode = 'hotspot' | 'p95' | 'avg' | 'error_rate'
 
 const METRIC_OPTIONS: Array<{ id: HeatmapMetricMode; label: string; unit: string }> = [
-  { id: 'hotspot', label: 'Indeks Hotspotu', unit: 'pkt' },
+  { id: 'hotspot', label: __t('indeks-hotspotu-9gsmy3'), unit: __t('pkt-s37xrc') },
   { id: 'p95', label: __t('opoznienie-p95-cnql5p'), unit: 'ms' },
   { id: 'avg', label: __t('srednie-opoznienie-lgzi3m'), unit: 'ms' },
   { id: 'error_rate', label: __t('wskaznik-bledow-4vygnu'), unit: '%' },
@@ -54,7 +54,7 @@ function formatMetricCellLabel(cell: HeatmapCellRecord | undefined, metric: Heat
   if (metric === 'p95') return `${cell.p95LatencyMs} ms`
   if (metric === 'avg') return `${cell.avgLatencyMs} ms`
   if (metric === 'error_rate') return `${cell.errorRate.toFixed(1)}%`
-  return `${cell.hotspotScore.toFixed(0)} pkt`
+  return __t('0-pkt-bcrbgu', { 0: cell.hotspotScore.toFixed(0) })
 }
 
 export function PerformanceHeatmapView({ refreshSignal, onNavigate }: PerformanceHeatmapViewProps) {
@@ -448,7 +448,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     {__t('macierz-d3-skille-xhyf7c')}{' '}{dimensionMode === 'stage' ? __t('etapy-logiki-agenta-6akisr') : __t('narzedzia-mcp-b2gbg7')}
                   </h3>
                   <p className="text-xs text-muted-ink">
-                    Skala koloru: {activeMetricMeta.label} ({activeMetricMeta.unit}{__t('kazda-komorka-zawiera-wartosc-liczbowa-yqfk8q')}{' '}</p>
+                    {__t('skala-koloru-n4kj3t')}{' '}{activeMetricMeta.label} ({activeMetricMeta.unit}{__t('kazda-komorka-zawiera-wartosc-liczbowa-yqfk8q')}{' '}</p>
                 </div>
 
                 {/* D3 Continuous Legend */}
@@ -769,7 +769,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
           <aside className="xl:col-span-4 bg-surface border border-line rounded-lg p-5 space-y-4">
             {!activeInspectCell ? (
               <div className="text-xs text-muted-ink space-y-2">
-                <p className="font-semibold text-ink">Inspektor Hotspotu</p>
+                <p className="font-semibold text-ink">{__t('inspektor-hotspotu-0zf6qg')}</p>
                 <p>{__t('kliknij-dowolna-aktywna-komorke-na-qavhms')}</p>
               </div>
             ) : (
@@ -791,7 +791,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     </p>
                   </div>
                   <div className="p-2.5 rounded bg-raised border border-line">
-                    <p className="text-[11px] text-muted-ink font-sans">Indeks Hotspotu</p>
+                    <p className="text-[11px] text-muted-ink font-sans">{__t('indeks-hotspotu-9gsmy3')}</p>
                     <p className="font-semibold mt-0.5">{activeInspectCell.hotspotScore} / 100</p>
                   </div>
                   <div className="p-2.5 rounded bg-raised border border-line">

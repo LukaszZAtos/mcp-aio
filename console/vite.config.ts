@@ -33,6 +33,25 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      target: 'es2022',
+      cssCodeSplit: true,
+      rollupOptions: {
+        output: {
+          // The shell, the first view and each later view ship as their own
+          // chunks; the vendor code they all need gets a chunk that stays
+          // cached between deploys. This keeps the first download small, which
+          // is what the Lighthouse performance budget measures.
+          manualChunks(id: string): string | undefined {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('/react') || id.includes('react-dom') || id.includes('scheduler')) return 'vendor-react';
+            if (id.includes('/d3-') || id.includes('node_modules/d3/') || id.includes('motion')) return 'vendor-visuals';
+            return 'vendor';
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

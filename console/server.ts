@@ -1,9 +1,10 @@
 import 'dotenv/config'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import express, { type NextFunction, type Request, type Response } from 'express'
@@ -25,6 +26,7 @@ import { collectProductReport } from './agent-env-mcp-server/src/product/metrics
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveServerLang } from './src/server/i18n-server.js'
 import { buildMcpServerInstance, createUnifiedStores, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
+import { createDemoGitService } from './src/server/demo-git.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
 import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
 import {
@@ -158,6 +160,48 @@ function hashPasscode(passcode: string, saltHex: string): string {
   return scryptSync(passcode, Buffer.from(saltHex, 'hex'), 64).toString('hex')
 }
 
+/**
+ * Send the built text assets gzipped.
+ *
+ * The bundle, the stylesheet and the boot script are text: a gzip stream sends
+ * them several times smaller, and the first paint waits for every one of those
+ * bytes. Each file is compressed once and the result is kept, so the cost lands
+ * on the first request instead of on every request.
+ */
+function gzipAssets(root: string): (req: Request, res: Response, next: NextFunction) => void {
+  const compressed = new Map<string, Buffer>()
+  const TEXT_ASSET = /^\/(?:assets\/)?[\w.-]+\.(?:js|css|html|svg|json)$/
+  return (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+    if (!TEXT_ASSET.test(req.path)) return next()
+    if (!(req.headers['accept-encoding'] ?? '').includes('gzip')) return next()
+    const file = join(root, req.path)
+    try {
+      let body = compressed.get(file)
+      if (!body) {
+        body = gzipSync(readFileSync(file), { level: 9 })
+        compressed.set(file, body)
+      }
+      res.setHeader('Content-Encoding', 'gzip')
+      res.setHeader('Vary', 'Accept-Encoding')
+      res.setHeader('Content-Type', contentTypeFor(req.path))
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate')
+      res.setHeader('Content-Length', String(body.byteLength))
+      res.end(req.method === 'HEAD' ? undefined : body)
+    } catch {
+      next()
+    }
+  }
+}
+
+function contentTypeFor(file: string): string {
+  if (file.endsWith('.js')) return 'text/javascript; charset=utf-8'
+  if (file.endsWith('.css')) return 'text/css; charset=utf-8'
+  if (file.endsWith('.html')) return 'text/html; charset=utf-8'
+  if (file.endsWith('.svg')) return 'image/svg+xml'
+  return 'application/json; charset=utf-8'
+}
+
 export async function createMcpAioApp(
   customConfig?: Config,
   options?: { allowLocalBridge?: boolean; allowLocalInference?: boolean; disableScheduler?: boolean },
@@ -167,6 +211,9 @@ export async function createMcpAioApp(
     allowLocalInference: options?.allowLocalInference,
   })
   await seedInitialWorkspaceIfEmpty(stores)
+  // The Git view renders this fixed demo repository, never a diff of the
+  // product checkout: that diff depends on the working tree of each machine.
+  const demoGit = await createDemoGitService(stores.config)
 
   const hub = new ServerEventHub()
   const runner = new AgentRunnerManager(stores, hub)
@@ -372,7 +419,10 @@ export async function createMcpAioApp(
   }
 
   function sendRedactedJson(res: Response, status: number, payload: unknown): void {
-    const safePayload = redactMessage(payload)
+    // Every route answers here, so the seeded demo rows are translated once, in
+    // one place: an English console never shows a Polish record from any store.
+    const lang = resolveServerLang(res.req?.query.lang, res.req?.header('accept-language'))
+    const safePayload = localizeSeed(redactMessage(payload), lang)
     const serialized = JSON.stringify(safePayload)
     res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').setHeader('Cache-Control', 'no-store').send(serialized)
   }
@@ -4610,9 +4660,9 @@ export async function createMcpAioApp(
   app.get('/api/git/status', requireScope('memory:read'), async (_req, res) => {
     try {
       const [status, branches, log] = await Promise.all([
-        stores.git.status(),
-        stores.git.listBranches(),
-        stores.git.log(25),
+        demoGit.status(),
+        demoGit.listBranches(),
+        demoGit.log(25),
       ])
       sendRedactedJson(res, 200, { status, branches: branches.branches, currentBranch: branches.current, commits: log.commits })
     } catch (error) {
@@ -4624,7 +4674,7 @@ export async function createMcpAioApp(
     try {
       const pathArg = typeof req.query.path === 'string' && req.query.path.trim() ? req.query.path.trim() : undefined
       const staged = req.query.staged === 'true' || req.query.staged === '1'
-      const result = await stores.git.diff({ path: pathArg, staged })
+      const result = await demoGit.diff({ path: pathArg, staged })
       sendRedactedJson(res, 200, result)
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -4639,7 +4689,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const outcome = await stores.git.initRepo(parsed.data.defaultBranch)
+      const outcome = await demoGit.initRepo(parsed.data.defaultBranch)
       hub.publish('git_updated', { action: 'init', branch: outcome.branch })
       sendRedactedJson(res, 200, outcome)
     } catch (error) {
@@ -4660,7 +4710,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const outcome = await stores.git.branchMutation(parsed.data)
+      const outcome = await demoGit.branchMutation(parsed.data)
       hub.publish('git_updated', { action: outcome.action, branch: outcome.branch })
       sendRedactedJson(res, 200, outcome)
     } catch (error) {
@@ -4681,7 +4731,7 @@ export async function createMcpAioApp(
     }
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
-      const outcome = await stores.git.commit({
+      const outcome = await demoGit.commit({
         ...parsed.data,
         authorName: caller.label,
       })
@@ -11701,6 +11751,7 @@ async function startServer() {
   } else {
     const distPath = resolve(__dirname, 'dist')
     if (existsSync(distPath)) {
+      app.use(gzipAssets(distPath))
       app.use(express.static(distPath))
       app.get('*', (_req, res) => {
         res.sendFile(join(distPath, 'index.html'))

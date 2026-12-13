@@ -41,19 +41,19 @@ interface DojoMultimodalAndDriftPanelProps {
 }
 
 const MODALITY_LABELS: Record<MultimodalGrounderModality, string> = {
-  image: 'Obraz / Wizualny zrzut',
-  pdf: 'Dokument PDF',
-  code_snippet: 'Snippet kodu',
+  image: __t('obraz-wizualny-zrzut-swgi2e'),
+  pdf: __t('dokument-pdf-6jlnju'),
+  code_snippet: __t('snippet-kodu-yxkuxb'),
 }
 
 const CHANNEL_LABELS: Record<MultimodalGrounderSourceChannel, string> = {
   file_upload: __t('plik-lokalny-v89kpb'),
-  camera_capture: 'Kamera (Snapshot)',
-  clipboard_paste: 'Schowek (Clipboard)',
+  camera_capture: 'Camera (snapshot)',
+  clipboard_paste: __t('schowek-clipboard-cwnklu'),
 }
 
 const DRIFT_CATEGORY_LABELS: Record<DojoDriftCategory, string> = {
-  hallucination: 'Halucynacja referencji / obiektu',
+  hallucination: __t('halucynacja-referencji-obiektu-lylvr9'),
   task_focus_loss: __t('utrata-skupienia-na-celu-zadania-fd1d5j'),
   instruction_boundary_violation: __t('naruszenie-granic-instrukcji-systemowej-dbrjmf'),
   context_grounder_neglect: __t('pominiecie-faktow-multi-modal-grounder-scaot2'),
@@ -231,7 +231,7 @@ export function DojoMultimodalAndDriftPanel({
     setIntakeModality('image')
     setIntakeMimeType('image/svg+xml')
     setIntakeFileName(`camera-diagnostic-${Date.now().toString(36)}.svg`)
-    setIntakeTitle(`Zrzut z kamery (${ts}): Schemat architektury runtime.ts i PolicyGate`)
+    setIntakeTitle(__t('zrzut-z-kamery-0-schemat-4qok9z', { 0: ts }))
     setIntakeGroundingNotes(
       __t('wizualny-zrzut-z-kamery-przedstawiajacy-6h6sbo'),
     )
@@ -253,7 +253,7 @@ export function DojoMultimodalAndDriftPanel({
     if (isImage) {
       setIntakeModality('image')
       setIntakeMimeType(file.type || 'image/png')
-      if (!intakeTitle.trim()) setIntakeTitle(`Obraz referencyjny: ${file.name}`)
+      if (!intakeTitle.trim()) setIntakeTitle(__t('obraz-referencyjny-0-s1tg9t', { 0: file.name }))
       const reader = new FileReader()
       reader.onload = () => {
         const dataUrl = typeof reader.result === 'string' ? reader.result : ''
@@ -268,14 +268,14 @@ export function DojoMultimodalAndDriftPanel({
       setIntakeModality('pdf')
       setIntakeMimeType('application/pdf')
       setIntakePreviewDataUrl(null)
-      if (!intakeTitle.trim()) setIntakeTitle(`Specyfikacja PDF: ${file.name}`)
+      if (!intakeTitle.trim()) setIntakeTitle(__t('specyfikacja-pdf-0-w2bvp2', { 0: file.name }))
       const reader = new FileReader()
       reader.onload = () => {
         const textResult = typeof reader.result === 'string' ? reader.result : ''
         setIntakeRawContent(textResult)
         if (!intakeGroundingNotes.trim()) {
           setIntakeGroundingNotes(
-            textResult.slice(0, 1200) || `Dokument PDF ${file.name} (${Math.round(file.size / 1024)} KB).`,
+            textResult.slice(0, 1200) || __t('dokument-pdf-0-1-kb-69qs1r', { 0: file.name, 1: Math.round(file.size / 1024) }),
           )
         }
       }
@@ -315,7 +315,7 @@ export function DojoMultimodalAndDriftPanel({
             setIntakePreviewDataUrl(dataUrl)
             setIntakeRawContent(dataUrl)
             if (!intakeTitle.trim()) {
-              setIntakeTitle('Obraz wklejony ze schowka (Clipboard Context Grounder)')
+              setIntakeTitle(__t('obraz-wklejony-ze-schowka-clipboard-3k0add'))
             }
             setNotice(__t('wykryto-i-wczytano-obraz-bezposrednio-r75zw1'))
           }
@@ -338,7 +338,7 @@ export function DojoMultimodalAndDriftPanel({
         setIntakeModality('code_snippet')
         setIntakeMimeType('text/typescript')
         setIntakeFileName(`clipboard-snippet-${Date.now().toString(36)}.ts`)
-        if (!intakeTitle.trim()) setIntakeTitle('Snippet kodu ze schowka (Clipboard Grounder)')
+        if (!intakeTitle.trim()) setIntakeTitle(__t('snippet-kodu-ze-schowka-clipboard-0esgl1'))
       }
     }
   }
@@ -374,7 +374,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
     setIntakeFileName('clipboard-scope-contract.ts')
     setIntakeRawContent(sampleSnippet)
     setIntakeGroundingNotes(sampleSnippet)
-    setIntakeTitle('Kontrakt autoryzacji assertDojoResourceScope (ze schowka)')
+    setIntakeTitle(__t('kontrakt-autoryzacji-assertdojoresourcescope-ze--pyt9ci'))
     setIntakeFactsRaw(__t('symbol-kodu-assertdojoresourcescope-wymog-sprawd-irk7vm'))
     setNotice(__t('zaladowano-snippet-kodu-ze-schowka-0t1yjq'))
   }
@@ -388,7 +388,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
       (intakeModality === 'image'
         ? __t('obraz-uziemiajacy-dojo-4xm564')
         : intakeModality === 'pdf'
-          ? 'Specyfikacja PDF Dojo'
+          ? __t('specyfikacja-pdf-dojo-rx14l4')
           : __t('snippet-kodu-uziemiajacego-dojo-aejwpc'))
     const rawPayload = intakeRawContent.trim() || intakeGroundingNotes.trim()
     if (!rawPayload && !intakePreviewDataUrl) {
@@ -614,7 +614,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                 {overview.pinnedGroundersCount} / {overview.summaryStats.totalGrounders}
               </p>
               <p className="text-[11px] text-muted-ink font-mono tabular-nums">
-                Obraz: {overview.summaryStats.byModality.image} · PDF: {overview.summaryStats.byModality.pdf} · Kod:{' '}
+                {__t('obraz-za5atl')}{' '}{overview.summaryStats.byModality.image} · PDF: {overview.summaryStats.byModality.pdf} {__t('kod-4gid1i')}{' '}
                 {overview.summaryStats.byModality.code_snippet}
               </p>
             </div>
@@ -625,7 +625,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                 ~{overview.totalGrounderTokens} tok
               </p>
               <p className="text-[11px] text-muted-ink font-mono tabular-nums">
-                Kamera: {overview.summaryStats.bySourceChannel.camera_capture} · Schowek:{' '}
+                Kamera: {overview.summaryStats.bySourceChannel.camera_capture} {__t('schowek-3ox0zo')}{' '}
                 {overview.summaryStats.bySourceChannel.clipboard_paste}
               </p>
             </div>
@@ -644,13 +644,13 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                 {overview.summaryStats.averageAlignmentScorePct}%
               </p>
               <p className="text-[11px] text-muted-ink font-mono tabular-nums">
-                Analizy dryfu: {overview.summaryStats.totalDriftAnalyses} · Odchylenia:{' '}
+                {__t('analizy-dryfu-r6typj')}{' '}{overview.summaryStats.totalDriftAnalyses} {__t('odchylenia-y9lgpw')}{' '}
                 {overview.summaryStats.flaggedDriftSessionsCount}
               </p>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-muted-ink block">Korekty Re-Anchor w Dojo</span>
+              <span className="text-muted-ink block">{__t('korekty-re-anchor-w-dojo-1y0eeq')}</span>
               <p className="text-lg font-semibold font-mono tabular-nums mt-0.5 text-accent">
                 {overview.summaryStats.reanchoredSessionsCount}
               </p>
@@ -668,8 +668,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
         >
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -677,8 +676,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -704,8 +702,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                 }`}
               >
                 <ClipboardPaste className="w-3.5 h-3.5" />
-                Schowek
-              </button>
+                {__t('schowek-ipbuhj')}{' '}</button>
               <button
                 type="button"
                 onClick={() => setActiveIntakeChannel('camera_capture')}
@@ -847,9 +844,9 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                   onChange={(e) => setIntakeModality(e.target.value as MultimodalGrounderModality)}
                   className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
-                  <option value="code_snippet">Snippet kodu</option>
-                  <option value="pdf">Dokument PDF</option>
-                  <option value="image">Obraz / Kamera</option>
+                  <option value="code_snippet">{__t('snippet-kodu-yxkuxb')}</option>
+                  <option value="pdf">{__t('dokument-pdf-6jlnju')}</option>
+                  <option value="image">{__t('obraz-kamera-2ql857')}</option>
                 </select>
               </div>
             </div>
@@ -906,7 +903,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
           <div className="space-y-3 pt-3 border-t border-line">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-ink">
-                Biblioteka Context Grounders w Dojo ({filteredGrounders.length})
+                {__t('biblioteka-context-grounders-w-dojo-frusks')}{filteredGrounders.length})
               </span>
               <div className="flex flex-wrap gap-1">
                 {(['all', 'code_snippet', 'pdf', 'image'] as const).map((mod) => (
@@ -923,10 +920,10 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                     {mod === 'all'
                       ? __t('wszystkie-h9h1as')
                       : mod === 'code_snippet'
-                        ? 'Kod'
+                        ? __t('kod-rtgi2p')
                         : mod === 'pdf'
                           ? 'PDF'
-                          : 'Obrazy'}
+                          : __t('obrazy-govxcg')}
                   </button>
                 ))}
               </div>
@@ -964,7 +961,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                         }`}
                       >
                         <Pin className="w-3 h-3" />
-                        {g.pinnedToActiveContext ? __t('przypiety-q0gxez') : 'Przypnij'}
+                        {g.pinnedToActiveContext ? __t('przypiety-q0gxez') : __t('przypnij-pjs3r7')}
                       </button>
                       <button
                         type="button"
@@ -1095,7 +1092,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-mono text-muted-ink">
-                {__t('aktywny-skill-1pf01r')}{' '}{currentChosenSkill || 'default'} · Dozwolone grupy: {currentAllowedGroups.join(', ')}
+                {__t('aktywny-skill-1pf01r')}{' '}{currentChosenSkill || 'default'} {__t('dozwolone-grupy-881y4w')}{' '}{currentAllowedGroups.join(', ')}
               </span>
               <button
                 type="submit"
@@ -1143,7 +1140,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                   </span>
                 </div>
                 <div className="p-2.5 rounded bg-raised border border-line">
-                  <span className="text-[11px] text-muted-ink block">Ryzyko halucynacji</span>
+                  <span className="text-[11px] text-muted-ink block">{__t('ryzyko-halucynacji-e17phc')}</span>
                   <span
                     className={`text-base font-semibold font-mono tabular-nums ${
                       activeDriftReport.hallucinationRiskPct >= 40
@@ -1155,7 +1152,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                   </span>
                 </div>
                 <div className="p-2.5 rounded bg-raised border border-line">
-                  <span className="text-[11px] text-muted-ink block">Utrzymanie fokusu</span>
+                  <span className="text-[11px] text-muted-ink block">{__t('utrzymanie-fokusu-r3xkwe')}</span>
                   <span className="text-base font-semibold font-mono tabular-nums">
                     {activeDriftReport.focusRetentionPct}%
                   </span>
@@ -1226,7 +1223,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                             {__t('krok-d5oxt3')}{dev.stepIndex}: {dev.title}
                           </span>
                           <span className="font-mono text-[11px] text-danger shrink-0">
-                            {dev.category} · waga: {dev.severity}
+                            {dev.category} {__t('waga-ufnkp4')}{' '}{dev.severity}
                           </span>
                         </div>
                         <p className="text-[11px] text-ink">
@@ -1264,7 +1261,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                       className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer"
                     >
                       {copiedId === activeDriftReport.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      {copiedId === activeDriftReport.id ? 'Skopiowano' : __t('kopiuj-dyrektywe-a7estj')}
+                      {copiedId === activeDriftReport.id ? __t('skopiowano-qkqmur') : __t('kopiuj-dyrektywe-a7estj')}
                     </button>
                     <button
                       type="button"

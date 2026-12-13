@@ -84,7 +84,7 @@ export class CollaborationRunnerManager {
       ctrl.abort(new Error('The collaboration session was stopped by the operator.'))
     } else {
       const done = await this.collaborations.updateStatus(collabId, 'cancelled', {
-        errorReason: 'Zatrzymano przez operatora.',
+        errorReason: 'Stopped by the operator.',
       })
       this.hub.publish('collab_updated', { collabId, status: done.status })
       return done

@@ -519,8 +519,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Resetuj draft
-            </button>
+              {__t('resetuj-draft-8xot38')}{' '}</button>
             <button
               type="button"
               disabled={simRunning}
@@ -528,7 +527,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
-              {simRunning ? 'Symulacja…' : __t('uruchom-symulacje-what-if-ockhb3')}
+              {simRunning ? __t('symulacja-2k1jwm') : __t('uruchom-symulacje-what-if-ockhb3')}
             </button>
             {modifiedDraftRules.length > 0 && (
               <button
@@ -565,8 +564,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-3">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -586,7 +584,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 {__t('edytuj-hipotetyczne-reguly-ponizej-przetestuj-13j498')}</p>
             </div>
             <span className="font-mono tabular-nums text-muted-ink">
-              {__t('reguly-w-drafcie-vay2le')}{' '}{draftRules.length} · Zmodyfikowane: {modifiedDraftRules.length} {__t('scenariusze-fppmdw')}{' '}{scenarios.length}
+              {__t('reguly-w-drafcie-vay2le')}{' '}{draftRules.length} {__t('zmodyfikowane-zeaz2p')}{' '}{modifiedDraftRules.length} {__t('scenariusze-fppmdw')}{' '}{scenarios.length}
             </span>
           </div>
 
@@ -617,8 +615,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   </div>
                   <div>
                     <label htmlFor="sim-condition" className="block text-[11px] font-medium text-ink mb-1">
-                      Warunek dopasowania
-                    </label>
+                      {__t('warunek-dopasowania-37noii')}</label>
                     <select
                       id="sim-condition"
                       value={newRuleCondition}
@@ -633,8 +630,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   </div>
                   <div>
                     <label htmlFor="sim-action" className="block text-[11px] font-medium text-ink mb-1">
-                      Hipotetyczna akcja i ryzyko
-                    </label>
+                      {__t('hipotetyczna-akcja-i-ryzyko-0bbeem')}</label>
                     <div className="flex gap-1.5">
                       <select
                         id="sim-action"
@@ -705,7 +701,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                             <>
                               <span className="text-muted-ink">·</span>
                               <span className="font-medium text-warn">
-                                zmieniono z {liveMatch?.action}
+                                {__t('zmieniono-z-f39t6t')}{' '}{liveMatch?.action}
                               </span>
                             </>
                           )}
@@ -725,7 +721,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           <option value="high">high</option>
                         </select>
                         <select
-                          aria-label={`Akcja w drafcie dla ${dr.id}`}
+                          aria-label={__t('akcja-w-drafcie-dla-0-40l2p7', { 0: dr.id })}
                           value={dr.action}
                           onChange={(e) => updateDraftRule(dr.id, { action: e.target.value as PolicyAction })}
                           className="px-2.5 py-1 text-xs font-mono rounded bg-raised border border-line"
@@ -780,7 +776,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 </div>
                 <textarea
                   rows={2}
-                  aria-label="Argumenty JSON scenariusza"
+                  aria-label={__t('argumenty-json-scenariusza-69bp8x')}
                   value={newScenarioArgs}
                   onChange={(e) => setNewScenarioArgs(e.target.value)}
                   className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
@@ -831,7 +827,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   <div>
                     <h3 className="text-sm font-semibold">{__t('porownanie-decyzji-polityka-na-zywo-rao2hi')}</h3>
                     <p className="text-xs text-muted-ink font-mono tabular-nums mt-0.5">
-                      Wykonano: {formatTimestamp(simResult.simulatedAt)} {__t('zmienione-werdykty-scenariuszy-ydr2k9')}{' '}
+                      {__t('wykonano-3kwiw5')}{' '}{formatTimestamp(simResult.simulatedAt)} {__t('zmienione-werdykty-scenariuszy-ydr2k9')}{' '}
                       {simResult.scenarioOutcomes.filter((o) => o.changed).length}/{simResult.scenarioOutcomes.length}
                     </p>
                   </div>
@@ -843,7 +839,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       <tr className="border-b border-line text-muted-ink">
                         <th className="py-3 px-5 font-medium">{__t('scenariusz-i-narzedzie-ffa3dn')}</th>
                         <th className="py-3 px-4 font-medium">{__t('cel-i-skrot-parametrow-pcu3zd')}</th>
-                        <th className="py-3 px-4 font-medium">Aktualnie (Live)</th>
+                        <th className="py-3 px-4 font-medium">{__t('aktualnie-live-o6s0am')}</th>
                         <th className="py-3 px-4 font-medium">Po zmianie (What-If)</th>
                         <th className="py-3 px-5 font-medium text-right">{__t('status-zmiany-ecb05v')}</th>
                       </tr>
@@ -890,10 +886,10 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           <td className="py-3 px-5 text-right font-mono">
                             {out.changed ? (
                               <span className="font-semibold text-warn">
-                                ZMIANA: {out.live.action} → {out.hypothetical.action}
+                                {__t('zmiana-koojmj')}{' '}{out.live.action} → {out.hypothetical.action}
                               </span>
                             ) : (
-                              <span className="text-muted-ink">bez zmian</span>
+                              <span className="text-muted-ink">{__t('bez-zmian-yhygy5')}</span>
                             )}
                           </td>
                         </tr>
@@ -937,7 +933,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     </p>
                   </div>
                   <div className="p-3 rounded-md bg-raised border border-line">
-                    <p className="text-muted-ink">Nowo odblokowane</p>
+                    <p className="text-muted-ink">{__t('nowo-odblokowane-m12af5')}</p>
                     <p className="text-lg font-semibold mt-1 text-ok">
                       {simResult.historicalBacktest.newlyAllowedCount}
                     </p>
@@ -951,7 +947,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         <tr className="border-b border-line text-muted-ink">
                           <th className="py-2 pr-4">{__t('slad-sesja-wpnvhn')}</th>
                           <th className="py-2 px-4">{__t('narzedzie-i-cel-pz1tdw')}</th>
-                          <th className="py-2 px-4">Zmiana werdyktu</th>
+                          <th className="py-2 px-4">{__t('zmiana-werdyktu-akrgsk')}</th>
                           <th className="py-2 pl-4 text-right">{__t('dopasowana-regula-oqs5x4')}</th>
                         </tr>
                       </thead>
@@ -1010,7 +1006,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${scanningCompliance ? 'animate-spin' : ''}`} />
-                  {scanningCompliance ? 'Skanowanie Dojo…' : __t('wymus-skan-konfiguracji-teraz-m48xxr')}
+                  {scanningCompliance ? __t('skanowanie-dojo-2ti5f7') : __t('wymus-skan-konfiguracji-teraz-m48xxr')}
                 </button>
               </div>
             </div>
@@ -1044,15 +1040,15 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   </p>
                 </div>
                 <div className="p-3 rounded-md bg-raised border border-line">
-                  <p className="text-muted-ink">Zremediowane automatycznie</p>
+                  <p className="text-muted-ink">{__t('zremediowane-automatycznie-9e13va')}</p>
                   <p className="text-lg font-semibold mt-1 text-ok">
                     {complianceReport.remediatedCount}
                   </p>
                 </div>
                 <div className="p-3 rounded-md bg-raised border border-line">
-                  <p className="text-muted-ink">Przeskanowane obiekty</p>
+                  <p className="text-muted-ink">{__t('przeskanowane-obiekty-m7j8aq')}</p>
                   <p className="text-lg font-semibold mt-1 text-ink">
-                    {complianceReport.scannedConfigsCount} · cykli: {complianceReport.config.scansCompletedCount}
+                    {complianceReport.scannedConfigsCount} {__t('cykli-5r0cji')}{' '}{complianceReport.config.scansCompletedCount}
                   </p>
                 </div>
               </div>
@@ -1074,7 +1070,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       ['all', __t('wszystkie-h9h1as')],
                       ['security_misconfiguration', __t('bezpieczenstwo-kxxumh')],
                       ['outdated_api_pattern', __t('przestarzale-api-3wdr5i')],
-                      ['remediated', 'Naprawione'],
+                      ['remediated', __t('naprawione-5p2y9j')],
                     ] as const
                   ).map(([key, label]) => (
                     <button
@@ -1156,7 +1152,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     <div className="flex items-center justify-between gap-2 text-xs font-mono">
                       <span className="font-semibold text-warn">{selectedFinding.code}</span>
                       <span className="text-muted-ink">
-                        {__t('stan-dquocd')}{' '}<strong>{selectedFinding.status}</strong> · waga: <strong>{selectedFinding.severity}</strong>
+                        {__t('stan-dquocd')}{' '}<strong>{selectedFinding.status}</strong> {__t('waga-ufnkp4')}{' '}<strong>{selectedFinding.severity}</strong>
                       </span>
                     </div>
                     <h3 className="text-sm font-semibold text-ink">{selectedFinding.title}</h3>
@@ -1185,12 +1181,11 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
 
                   <div className="p-3 rounded-md bg-raised border border-line text-xs space-y-2">
                     <p className="font-medium text-ink">
-                      Zalecana akcja naprawcza:
-                    </p>
+                      {__t('zalecana-akcja-naprawcza-otzf2j')}</p>
                     <p className="text-ink">{selectedFinding.remediationActionLabel}</p>
                     {selectedFinding.remediationNote && (
                       <p className="text-ok font-mono text-[11px]">
-                        Potwierdzenie remediacji: {selectedFinding.remediationNote}
+                        {__t('potwierdzenie-remediacji-srfp89')}{' '}{selectedFinding.remediationNote}
                       </p>
                     )}
                   </div>
@@ -1205,7 +1200,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       >
                         <Wrench className="w-3.5 h-3.5" />
                         {remediatingId === selectedFinding.id
-                          ? 'Stosowanie remediacji…'
+                          ? __t('stosowanie-remediacji-fzhn0q')
                           : __t('napraw-automatycznie-i-utwardz-polityke-ce5tfg')}
                       </button>
                     ) : (
@@ -1268,7 +1263,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   </div>
                   <p className="text-ink">
                     {complianceReport.totalOpenCount > 0
-                      ? __t('wykryto-0-aktywnych-niezgodnosci-w-9uutqk', { 0: complianceReport.totalOpenCount, 1: complianceReport.highlightedRuleIds.join(', ') || 'polityki' })
+                      ? __t('wykryto-0-aktywnych-niezgodnosci-w-9uutqk', { 0: complianceReport.totalOpenCount, 1: complianceReport.highlightedRuleIds.join(', ') || __t('polityki-62cqlk') })
                       : __t('wszystkie-aktywne-konfiguracje-agentow-reguly-56ow0m')}
                   </p>
                 </div>
@@ -1345,7 +1340,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold font-mono">{item.tool}</span>
                         <span className="text-xs font-mono tabular-nums text-muted-ink">
-                          {__t('stan-dquocd')}{' '}{item.status} · ryzyko: {item.riskLevel}
+                          {__t('stan-dquocd')}{' '}{item.status} {__t('ryzyko-nxynsu')}{' '}{item.riskLevel}
                         </span>
                       </div>
                       <p className="text-xs text-ink truncate mt-1">{__t('cel-4sqann')}{' '}{item.target}</p>
@@ -1382,7 +1377,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       <span className="font-mono break-all">{selectedApproval.paramsHash}</span>
                     </p>
                     <p className="font-mono tabular-nums text-muted-ink">
-                      Utworzono: {formatTimestamp(selectedApproval.createdAt)} · Wygasa: {formatTimestamp(selectedApproval.expiresAt)}
+                      {__t('utworzono-0eqqum')}{' '}{formatTimestamp(selectedApproval.createdAt)} · Wygasa: {formatTimestamp(selectedApproval.expiresAt)}
                     </p>
                   </div>
 
@@ -1431,7 +1426,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       {selectedApproval.decidedBy ? __t('przez-0-3hls3g', { 0: selectedApproval.decidedBy }) : ''}
                       {selectedApproval.decidedAt ? ` (${formatTimestamp(selectedApproval.decidedAt)})` : ''}
                       {selectedApproval.consumedAt ? ` · Skonsumowano: ${formatTimestamp(selectedApproval.consumedAt)}` : ''}
-                      {selectedApproval.decisionNote ? ` · Notatka: ${selectedApproval.decisionNote}` : ''}
+                      {selectedApproval.decisionNote ? __t('notatka-0-suk5cw', { 0: selectedApproval.decisionNote }) : ''}
                     </div>
                   )}
                 </div>
@@ -1474,7 +1469,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 <thead>
                   <tr className="border-b border-line text-muted-ink">
                     <th className="py-3 px-5 font-medium">{__t('wzorzec-narzedzi-xu460y')}</th>
-                    <th className="py-3 px-4 font-medium">Poziom ryzyka</th>
+                    <th className="py-3 px-4 font-medium">{__t('poziom-ryzyka-rhvztb')}</th>
                     <th className="py-3 px-4 font-medium">{__t('opis-reguly-i-alerty-auto-d74sjf')}</th>
                     <th className="py-3 px-5 font-medium text-right">{__t('tryb-egzekwowania-u2kono')}</th>
                   </tr>
@@ -1523,7 +1518,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                                 className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 shrink-0 cursor-pointer"
                               >
                                 <Wrench className="w-3 h-3" />
-                                {remediatingId === finding.id ? 'Naprawianie…' : 'Auto-remediacja'}
+                                {remediatingId === finding.id ? __t('ui.remediating') : __t('ui.autoRemediation')}
                               </button>
                             </div>
                           ))}
@@ -1538,7 +1533,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           >
                             <option value="allow">{__t('allow-bezposrednio-uvdmuf')}</option>
                             <option value="require_approval">{__t('require-approval-bramka-zgody-3my0hy')}</option>
-                            <option value="deny">deny (zablokuj)</option>
+                            <option value="deny">{__t('deny-zablokuj-qwyrc8')}</option>
                           </select>
                         </td>
                       </tr>

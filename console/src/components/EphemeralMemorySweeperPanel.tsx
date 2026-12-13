@@ -304,11 +304,10 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-warn">
               {overview.activeWindowStats.lowUtilityCandidateCount}
               <span className="text-xs font-normal text-muted-ink">
-                {__t('wezlow-iryy7d')}{' '}{overview.config.utilityThreshold} pkt)
-              </span>
+                {__t('wezlow-iryy7d')}{' '}{overview.config.utilityThreshold} {__t('pkt-pxhh5f')}{' '}</span>
             </div>
             <div className="mt-1 text-[11px] text-warn/90">
-              Do odzyskania: {overview.activeWindowStats.potentialReclaimableTokens} tok
+              {__t('do-odzyskania-39tyyp')}{' '}{overview.activeWindowStats.potentialReclaimableTokens} tok
             </div>
           </div>
 
@@ -326,8 +325,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
 
           <div className="rounded border border-line-strong bg-raised/70 p-3">
             <div className="text-[11px] uppercase tracking-wider text-muted-ink">
-              Zimne Archiwum Grafu
-            </div>
+              {__t('zimne-archiwum-grafu-upd7wh')}</div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-ok">
               {overview.activeWindowStats.totalArchivedNodesCount}
               <span className="text-xs font-normal text-muted-ink">{__t('zarchiwizowanych-wezlow-e4y089')}</span>
@@ -396,7 +394,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 : 'text-muted-ink hover:bg-raised/60 hover:text-ink'
             }`}
           >
-            Zimne Archiwum Kontekstu ({activeArchivedNodes.length})
+            {__t('zimne-archiwum-kontekstu-dozmca')}{activeArchivedNodes.length})
           </button>
           <button
             type="button"
@@ -418,8 +416,8 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               [
                 ['all', __t('wszystkie-h9h1as')],
                 ['low_utility_ephemeral', __t('niska-uzytecznosc-casr6q')],
-                ['moderate_utility', 'Umiarkowana'],
-                ['high_utility_anchor', 'Wysoka'],
+                ['moderate_utility', __t('umiarkowana-t82pd2')],
+                ['high_utility_anchor', __t('wysoka-l22wbr')],
                 ['pinned', __t('przypiete-tcc5qn')],
               ] as const
             ).map(([val, label]) => (
@@ -453,9 +451,9 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                       <th className="px-3 py-2.5 text-right">{__t('uzytecznosc-8q8t84')}</th>
                       <th className="px-3 py-2.5 text-right">{__t('stopien-grafu-ozciz0')}</th>
                       <th className="px-3 py-2.5 text-right">{__t('ref-wykonan-fh8hc1')}</th>
-                      <th className="px-3 py-2.5 text-right">Tokeny</th>
+                      <th className="px-3 py-2.5 text-right">{__t('tokeny-ld3rch')}</th>
                       <th className="px-3 py-2.5">Klasyfikacja</th>
-                      <th className="px-3 py-2.5 text-right">Ochrona</th>
+                      <th className="px-3 py-2.5 text-right">{__t('ochrona-zmzlij')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line-strong/70">
@@ -495,8 +493,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                             {node.graphDegree} {__t('kraw-5n8q2w')}
                           </td>
                           <td className="px-3 py-2.5 text-right font-mono text-ink">
-                            {node.executionReferencesCount} ref.
-                          </td>
+                            {node.executionReferencesCount} {__t('ref-4rkbb8')}{' '}</td>
                           <td className="px-3 py-2.5 text-right font-mono text-ink">
                             {node.estimatedTokens}
                           </td>
@@ -528,8 +525,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                             >
                               {isPinned ? (
                                 <>
-                                  <PinOff className="h-3 w-3" /> Chroniony
-                                </>
+                                  <PinOff className="h-3 w-3" /> {__t('chroniony-e2k7x0')}{' '}</>
                               ) : (
                                 <>
                                   <Pin className="h-3 w-3" /> {__t('przypnij-t3v7kd')}
@@ -565,8 +561,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                     </h3>
                   </div>
                   <span className="rounded border border-line-strong bg-raised px-2 py-1 font-mono text-xs font-semibold text-accent">
-                    {selectedNode.utilityScore} pkt
-                  </span>
+                    {selectedNode.utilityScore} {__t('pkt-s37xrc')}{' '}</span>
                 </div>
 
                 {/* 4-Factor Utility Breakdown */}
@@ -610,7 +605,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
 
                   <div>
                     <div className="flex justify-between text-[11px]">
-                      <span className="text-ink">3. Referencje w Runach i Celach (max 25)</span>
+                      <span className="text-ink">{__t('3-referencje-w-runach-i-abt9j0')}</span>
                       <span className="font-mono text-ink">
                         {selectedNode.breakdown.executionReferenceScore} / 25
                       </span>
@@ -644,7 +639,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 </div>
 
                 <div className="rounded border border-line-strong bg-raised/70 p-2.5 text-xs">
-                  <div className="text-[11px] font-semibold text-ink">Uzasadnienie Decyzji Sweepera:</div>
+                  <div className="text-[11px] font-semibold text-ink">{__t('uzasadnienie-decyzji-sweepera-8f8hd5')}</div>
                   <p className="mt-1 text-[11px] leading-relaxed text-muted-ink">
                     {selectedNode.archiveRecommendationReason}
                   </p>
@@ -703,7 +698,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                           {item.memoryKey}
                         </span>
                         <div className="text-[11px] text-muted-ink">
-                          Archiwum ID: <span className="font-mono">{item.archiveId}</span> • Odzyskano:{' '}
+                          {__t('archiwum-id-gol4f2')}{' '}<span className="font-mono">{item.archiveId}</span> {__t('odzyskano-7jsoep')}{' '}
                           <span className="font-mono text-ok">{item.reclaimedTokens} tok</span>
                         </div>
                       </div>
@@ -751,8 +746,8 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 <th className="px-3 py-2.5">{__t('tryb-wyzwolenia-78d3lh')}</th>
                 <th className="px-3 py-2.5 text-right">{__t('wykryto-niskiej-uzyt-e2efrt')}</th>
                 <th className="px-3 py-2.5 text-right">{__t('zarchiwizowane-wezly-77flad')}</th>
-                <th className="px-3 py-2.5 text-right">Odzyskane Tokeny</th>
-                <th className="px-3 py-2.5 text-right">Redukcja Okna</th>
+                <th className="px-3 py-2.5 text-right">{__t('odzyskane-tokeny-ilrpqz')}</th>
+                <th className="px-3 py-2.5 text-right">{__t('redukcja-okna-9002zb')}</th>
                 <th className="px-3 py-2.5">{__t('podsumowanie-qfyaeg')}</th>
               </tr>
             </thead>

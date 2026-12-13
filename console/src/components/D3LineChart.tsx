@@ -54,7 +54,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
   formatYAxis,
   referenceLine,
   emptyLabel = __t('brak-danych-w-wybranym-okresie-wuzz9e'),
-  ariaLabel = 'Wykres liniowy D3',
+  ariaLabel = __t('wykres-liniowy-d3-n9grw4'),
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);

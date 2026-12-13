@@ -550,7 +550,7 @@ export class GlobalResourceGovernorService {
           allowed: false,
           reason:
             ws.governorNote ??
-            `Zadanie "${ws.agentId}" jest wstrzymane przez Global Resource Governor.`,
+            `Task "${ws.agentId}" is paused by the Global Resource Governor.`,
         }
       }
     }

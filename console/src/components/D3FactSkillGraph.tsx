@@ -102,7 +102,7 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
       'permission',
       'rbac',
       'bezpiecze',
-      'audyt',
+      __t('audyt-w4k4yg'),
       'uprawnie',
       'izolac',
     ],
@@ -126,7 +126,7 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
       'transport',
       'rpc',
       'narzedz',
-      'serwer',
+      __t('serwer-pimb0x'),
       'most',
     ],
   },
@@ -151,14 +151,14 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
       'recovery',
       'quantum',
       __t('pamiec-n5oyvk'),
-      'graf',
+      __t('graf-7q9b03'),
       'wiedz',
     ],
   },
   {
     domainKey: 'orchestration-swarm',
     label: __t('orkiestracja-swarm-przeplywy-wh7biz'),
-    shortLabel: 'Orkiestracja & Swarm',
+    shortLabel: __t('orkiestracja-swarm-armnp9'),
     color: 'var(--chart-2)',
     description: __t('skille-koordynacji-wieloagentowej-delegowania-za-t5kbwh'),
     keywords: [
@@ -180,8 +180,8 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
   },
   {
     domainKey: 'evals-self-improvement',
-    label: 'Ewaluacje, Refleksja & Samodoskonalenie',
-    shortLabel: 'Ewaluacje & Refleksja',
+    label: __t('ewaluacje-refleksja-samodoskonalenie-6pjzt5'),
+    shortLabel: __t('ewaluacje-refleksja-4pmyqt'),
     color: 'var(--chart-2)',
     description: __t('skille-samodoskonalenia-benchmarkow-jakosci-anal-mw28qi'),
     keywords: [
@@ -668,10 +668,10 @@ const KIND_LABELS: Record<GraphEntityKind, string> = {
   memory: __t('fakt-pamiec-gdnd8d'),
   skill: 'Skill',
   trace: __t('slad-wykonania-bjrfuz'),
-  reflection: 'Refleksja',
-  eval: 'Ewaluacja',
+  reflection: __t('refleksja-y261su'),
+  eval: __t('ewaluacja-dokvja'),
   task: __t('zadanie-j2q0f1'),
-  run: 'Uruchomienie',
+  run: __t('uruchomienie-u7t6ic'),
   session: __t('sesja-jhejvf'),
   handover: 'Handover',
 }
@@ -1018,8 +1018,8 @@ export function D3FactSkillGraph({
           id: hl.id,
           source: hl.source,
           target: hl.target,
-          relation: 'klaster semantyczny',
-          note: `Hierarchia klastra ${hl.clusterId}`,
+          relation: __t('klaster-semantyczny-auoukq'),
+          note: __t('hierarchia-klastra-0-nc68vx', { 0: hl.clusterId }),
           indirect: true,
           isHierarchicalClusterLink: true,
           clusterColor: hl.color,
@@ -2777,7 +2777,7 @@ export function D3FactSkillGraph({
               }`}
               title={__t('subtelne-pulsowanie-dla-hubow-wiedzy-xx67ur')}
             >
-              Puls: Huby ({pulsingNodesCount})
+              {__t('puls-huby-szsz9z')}{pulsingNodesCount})
             </button>
             <button
               type="button"
@@ -2818,7 +2818,7 @@ export function D3FactSkillGraph({
             >
               <Flame className="w-3 h-3" />
               <span className="tabular-nums">
-                {simulationAlphaPct > 0 ? `α ${simulationAlphaPct}%` : 'Impuls'}
+                {simulationAlphaPct > 0 ? `α ${simulationAlphaPct}%` : __t('impuls-mtsxy1')}
               </span>
             </button>
 
@@ -2834,7 +2834,7 @@ export function D3FactSkillGraph({
               }`}
             >
               {isSimulationPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-              <span>{isSimulationPaused ? 'Fizyka: Stop' : __t('fizyka-zywa-dg7blz')}</span>
+              <span>{isSimulationPaused ? __t('fizyka-stop-hnmh8r') : __t('fizyka-zywa-dg7blz')}</span>
             </button>
 
             <button
@@ -2864,7 +2864,7 @@ export function D3FactSkillGraph({
               }`}
             >
               <GitBranch className="w-3 h-3" />
-              <span>Klaster 1-hop</span>
+              <span>{__t('klaster-1-hop-e6bfsc')}</span>
             </button>
 
             {mode === 'semantic-clusters' ? (
@@ -2880,7 +2880,7 @@ export function D3FactSkillGraph({
                   title={__t('obwiednie-klastrow-semantycznych-d3-polygonhull-5kp53k')}
                 >
                   <Layers className="w-3 h-3" />
-                  <span>Obwiednie D3</span>
+                  <span>{__t('obwiednie-d3-o80x90')}</span>
                 </button>
                 <button
                   type="button"
@@ -2893,7 +2893,7 @@ export function D3FactSkillGraph({
                   title={__t('hierarchiczne-drzewo-klastrow-d3-hierarchy-mctumn')}
                 >
                   <Network className="w-3 h-3" />
-                  <span>Drzewo d3.cluster</span>
+                  <span>{__t('drzewo-d3-cluster-i9bv29')}</span>
                 </button>
               </div>
             ) : (
@@ -2931,7 +2931,7 @@ export function D3FactSkillGraph({
             >
               <Layers className="w-3 h-3 text-accent" />
               <span>
-                Klaster:{' '}
+                {__t('klaster-k3sbp5')}{' '}
                 {semanticClusterData.clusters.find((c) => c.id === selectedClusterId)?.shortLabel ??
                   selectedClusterId}
               </span>
@@ -3084,8 +3084,7 @@ export function D3FactSkillGraph({
                     )}
                     {tooltip.node.degree >= 3 && (
                       <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/40 text-[9px] font-mono text-ok">
-                        HUB WIEDZY
-                      </span>
+                        {__t('hub-wiedzy-0febfs')}</span>
                     )}
                     {isTooltipNodePositionPinned && (
                       <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/50 text-[9px] font-mono text-ok">
@@ -3168,7 +3167,7 @@ export function D3FactSkillGraph({
                     )}
                     {tooltipMemoryRecord && (
                       <p className="font-mono text-[10px] text-ok/90 truncate">
-                        Tagi:{' '}
+                        {__t('tagi-uqf3zw')}{' '}
                         {Array.isArray(tooltipMemoryRecord.tags) && tooltipMemoryRecord.tags.length > 0
                           ? tooltipMemoryRecord.tags.join(', ')
                           : __t('brak-vgti7p')}{' '}
@@ -3180,7 +3179,7 @@ export function D3FactSkillGraph({
                     )}
                     {tooltipSearchHit && (
                       <p className="font-mono text-[10px] text-warn truncate">
-                        Trafienie wyszukiwania · score {tooltipSearchHit.score} · pola:{' '}
+                        {__t('trafienie-wyszukiwania-score-dsehbx')}{' '}{tooltipSearchHit.score} {__t('pola-psz38y')}{' '}
                         {Array.isArray(tooltipSearchHit.matchedFields)
                           ? tooltipSearchHit.matchedFields.join(', ')
                           : '—'}
@@ -3306,7 +3305,7 @@ export function D3FactSkillGraph({
           {mode === 'semantic-clusters' && (
             <span className="inline-flex items-center gap-1.5 text-accent">
               <span className="w-4 border-t-2 border-dashed border-accent inline-block" />
-              Klastry semantyczne ({semanticClusterData.clusters.length})
+              {__t('klastry-semantyczne-ol451s')}{semanticClusterData.clusters.length})
             </span>
           )}
           <span className="inline-flex items-center gap-1.5 text-ink">

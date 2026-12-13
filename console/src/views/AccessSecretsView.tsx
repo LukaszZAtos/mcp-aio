@@ -223,7 +223,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-accent text-on-accent hover:bg-accent whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedKey === 'token' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              {copiedKey === 'token' ? 'Skopiowano' : __t('kopiuj-token-2bivdq')}
+              {copiedKey === 'token' ? __t('skopiowano-qkqmur') : __t('kopiuj-token-2bivdq')}
             </button>
             <button
               type="button"
@@ -231,7 +231,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-accent text-accent hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedKey === 'mcp-json' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              {copiedKey === 'mcp-json' ? 'Skopiowano JSON' : __t('kopiuj-gotowy-json-mcp-nun57q')}
+              {copiedKey === 'mcp-json' ? __t('skopiowano-json-mhzl7b') : __t('kopiuj-gotowy-json-mcp-nun57q')}
             </button>
           </div>
         </div>
@@ -264,7 +264,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
 
         {!mcpSessions || mcpSessions.sessions.length === 0 ? (
           <p className="text-xs text-muted-ink">
-            {__t('brak-zarejestrowanych-wywolan-zewnetrznych-na-ppd70y')}{' '}<code className="font-mono">/mcp</code> od startu serwera. Wygeneruj token z zakresem <code className="font-mono">mcp:call</code> {__t('ponizej-aby-podlaczyc-cursor-claude-jl78r9')}{' '}</p>
+            {__t('brak-zarejestrowanych-wywolan-zewnetrznych-na-ppd70y')}{' '}<code className="font-mono">/mcp</code> {__t('od-startu-serwera-wygeneruj-token-sk7szd')}{' '}<code className="font-mono">mcp:call</code> {__t('ponizej-aby-podlaczyc-cursor-claude-jl78r9')}{' '}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
@@ -272,7 +272,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 <tr className="border-b border-line text-muted-ink">
                   <th className="py-2 pr-3 font-medium">{__t('sesja-agent-mcij2j')}</th>
                   <th className="py-2 pr-3 font-medium">Token</th>
-                  <th className="py-2 pr-3 font-medium">Profil MCP</th>
+                  <th className="py-2 pr-3 font-medium">{__t('profil-mcp-l6zvhn')}</th>
                   <th className="py-2 pr-3 font-medium text-right">{__t('wywolania-w5kfx2')}</th>
                   <th className="py-2 pr-3 font-medium">{__t('ostatnie-narzedzie-oze3ks')}</th>
                   <th className="py-2 font-medium text-right">{__t('aktywnosc-7qqf4i')}</th>
@@ -437,10 +437,10 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                       </span>
                     </div>
                     <p className="text-xs font-mono tabular-nums text-muted-ink">
-                      prefiks: {tok.prefix} {__t('rola-cubh38')}{' '}{tok.role} {__t('uzyc-h208fv')}{' '}{tok.uses}
+                      {__t('prefiks-jaewmh')}{' '}{tok.prefix} {__t('rola-cubh38')}{' '}{tok.role} {__t('uzyc-h208fv')}{' '}{tok.uses}
                     </p>
                     <p className="text-xs font-mono text-muted-ink truncate">
-                      zakresy: {tok.scopes.join(', ')}
+                      {__t('zakresy-v9nwc6')}{' '}{tok.scopes.join(', ')}
                     </p>
                     {tok.agentId && (
                       <button
@@ -448,13 +448,13 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                         onClick={() => onNavigate?.('agents', tok.agentId ?? undefined)}
                         className="text-xs font-mono text-accent hover:underline cursor-pointer"
                       >
-                        Agent w rejestrze: {tok.agentId} →
+                        {__t('agent-w-rejestrze-wzj4th')}{' '}{tok.agentId} →
                       </button>
                     )}
                     {(tok.mcpProfile || tok.mcpAllowedGroups || tok.defaultSessionId) && (
                       <p className="text-xs font-mono text-accent">
-                        {tok.mcpProfile ? `limit profilu MCP: ${tok.mcpProfile}` : ''}
-                        {tok.mcpAllowedGroups ? `${tok.mcpProfile ? ' · ' : ''}grupy: ${tok.mcpAllowedGroups.join(',')}` : ''}
+                        {tok.mcpProfile ? __t('limit-profilu-mcp-0-wpc0rb', { 0: tok.mcpProfile }) : ''}
+                        {tok.mcpAllowedGroups ? __t('0-grupy-1-kiy251', { 0: tok.mcpProfile ? ' · ' : '', 1: tok.mcpAllowedGroups.join(',') }) : ''}
                         {tok.defaultSessionId
                           ? __t('0-domyslna-sesja-1-93rwqt', { 0: tok.mcpProfile || tok.mcpAllowedGroups ? ' · ' : '', 1: tok.defaultSessionId })
                           : ''}
@@ -483,7 +483,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               <div>
                 <h2 className="text-sm font-semibold">{__t('zaszyfrowany-skarbiec-sekretow-aes-256-5oooxo')}</h2>
                 <p className="text-xs text-muted-ink">
-                  {__t('agenci-uzywaja-w-wywolaniach-ho6nd4')}{' '}<code className="font-mono">http_request</code> zapisu <code className="font-mono">{'{{secret:nazwa}}'}</code>{__t('wartosci-nigdy-nie-wracaja-do-uv3tyb')}{' '}</p>
+                  {__t('agenci-uzywaja-w-wywolaniach-ho6nd4')}{' '}<code className="font-mono">http_request</code> {__t('zapisu-35ch77')}{' '}<code className="font-mono">{__t('ui.secretPlaceholder')}</code>{__t('wartosci-nigdy-nie-wracaja-do-uv3tyb')}{' '}</p>
               </div>
             </div>
 
@@ -513,7 +513,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="text-muted-ink">Szablony Cloudflare:</span>
+                  <span className="text-muted-ink">{__t('szablony-cloudflare-yjdci0')}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -528,7 +528,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                     type="button"
                     onClick={() => {
                       setSecretName('cloudflare-account-id')
-                      setSecretDesc('Cloudflare Account ID dla publikacji Pages')
+                      setSecretDesc(__t('cloudflare-account-id-dla-publikacji-72hvhr'))
                     }}
                     className="font-mono text-accent hover:underline cursor-pointer"
                   >
@@ -556,7 +556,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                       <p className="text-sm font-mono font-medium">{sec.name}</p>
                       {sec.description && <p className="text-xs text-ink">{sec.description}</p>}
                       <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-                        {__t('dlugosc-0a8rpk')}{' '}{sec.length} zn. · autor: {sec.author} · {formatTimestamp(sec.updatedAt)}
+                        {__t('dlugosc-0a8rpk')}{' '}{sec.length} {__t('zn-autor-94nm93')}{' '}{sec.author} · {formatTimestamp(sec.updatedAt)}
                       </p>
                     </div>
                     <button

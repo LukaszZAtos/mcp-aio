@@ -228,7 +228,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         failedCount: number
       }>('/api/skills/reindex-vectors', { method: 'POST' })
       setFeedback(
-        `Zindeksowano wektory dla ${res.indexedCount}/${res.totalSkills} skilli (silnik: ${res.engine}).`,
+        __t('zindeksowano-wektory-dla-0-1-74evi0', { 0: res.indexedCount, 1: res.totalSkills, 2: res.engine }),
       )
       if (semanticQuery.trim().length >= 2) {
         await runSemanticSearch(semanticQuery)
@@ -335,7 +335,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       setNewInstructions('')
       await loadSkills()
       setSelectedSlug(res.record.slug)
-      setFeedback(`Utworzono skill "${res.record.name}" (${res.version.versionId}).`)
+      setFeedback(__t('utworzono-skill-0-1-wh5bol', { 0: res.record.name, 1: res.version.versionId }))
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('blad-tworzenia-skilla-9m608l'))
     }
@@ -503,7 +503,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               <p className="text-xs text-muted-ink mt-0.5 font-mono tabular-nums">
                 {__t('przeskanowane-skille-seglxv')}{' '}{pruningReport?.totalSkillsScanned ?? 0} {__t('przestrzenie-nazw-agentow-drdrli')}{' '}
                 {pruningReport?.totalNamespacesCount ?? 0} {__t('wykryte-klastry-duplikatow-ijkzdb')}{' '}
-                {pruningReport?.clustersCount ?? 0} · Szacowana redukcja kontekstu:{' '}
+                {pruningReport?.clustersCount ?? 0} {__t('szacowana-redukcja-kontekstu-4tvdc6')}{' '}
                 <span className="text-ok font-semibold">
                   -{pruningReport?.totalEstimatedTokenSavings ?? 0} tok
                 </span>
@@ -516,7 +516,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${pruningLoading ? 'animate-spin' : ''}`} />
-              <span>{pruningLoading ? 'Skanowanie…' : __t('odswiez-analize-duplikatow-gnfjka')}</span>
+              <span>{pruningLoading ? __t('skanowanie-gh7icb') : __t('odswiez-analize-duplikatow-gnfjka')}</span>
             </button>
           </div>
 
@@ -531,8 +531,8 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                     <tr>
                       <th className="px-4 py-2.5">{__t('klaster-i-wspolne-narzedzia-u7wy72')}</th>
-                      <th className="px-4 py-2.5">Przestrzenie Nazw</th>
-                      <th className="px-4 py-2.5 text-right">Pokrycie</th>
+                      <th className="px-4 py-2.5">{__t('przestrzenie-nazw-jhn4iq')}</th>
+                      <th className="px-4 py-2.5 text-right">{__t('pokrycie-2a1wjz')}</th>
                       <th className="px-4 py-2.5 text-right">{__t('zysk-tokenow-1ivhkl')}</th>
                     </tr>
                   </thead>
@@ -600,7 +600,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <div>
-                          <label className="block font-medium mb-1">Docelowy slug komponentu MCP</label>
+                          <label className="block font-medium mb-1">{__t('docelowy-slug-komponentu-mcp-1eucvu')}</label>
                           <input
                             type="text"
                             value={consolidateName}
@@ -647,7 +647,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           onClick={() => void handleConsolidateCluster(activeCluster)}
                           className="px-4 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                         >
-                          {consolidating ? 'Konsolidowanie…' : 'Skonsoliduj do biblioteki MCP'}
+                          {consolidating ? 'Konsolidowanie…' : __t('skonsoliduj-do-biblioteki-mcp-81p22t')}
                         </button>
                       </div>
                     </>
@@ -701,7 +701,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             </div>
           </div>
           <div>
-            <label htmlFor="new-skill-body" className="block text-xs font-medium mb-1">Instrukcje Markdown</label>
+            <label htmlFor="new-skill-body" className="block text-xs font-medium mb-1">{__t('instrukcje-markdown-hlz9jw')}</label>
             <textarea
               id="new-skill-body"
               rows={6}
@@ -741,7 +741,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className={`w-3 h-3 ${reindexingVectors ? 'animate-spin' : ''}`} />
-            {reindexingVectors ? 'Indeksowanie…' : 'Przeindeksuj wektory'}
+            {reindexingVectors ? __t('indeksowanie-vzq1te') : __t('przeindeksuj-wektory-egl8te')}
           </button>
         </div>
 
@@ -753,7 +753,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               value={semanticQuery}
               onChange={(e) => setSemanticQuery(e.target.value)}
               placeholder={__t('opisz-intencje-lub-cel-agenta-8gp4j9')}
-              aria-label="Semantyczne wyszukiwanie skilli po intencji"
+              aria-label={__t('semantyczne-wyszukiwanie-skilli-po-intencji-op2hm9')}
               className="w-full pl-9 pr-8 py-2 text-sm rounded-md bg-raised border border-line focus:outline-none focus:border-accent"
             />
             {semanticQuery && (
@@ -804,7 +804,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           <div className="pt-3 border-t border-line space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-muted-ink">
               <span>
-                Dopasowania: {semanticResult.hits.length} / {semanticResult.totalSkills} skilli · Silnik wektorowy:{' '}
+                {__t('dopasowania-g6hcc7')}{' '}{semanticResult.hits.length} / {semanticResult.totalSkills} {__t('skilli-silnik-wektorowy-i92i2p')}{' '}
                 <strong className="text-ink">{semanticResult.engine}</strong> ({semanticResult.indexedSkills} zindeksowanych)
               </span>
               <button
@@ -858,7 +858,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       (Array.isArray(hit.matchedTerms) && hit.matchedTerms.length > 0) ? (
                         <p className="text-[11px] text-muted-ink">
                           {Array.isArray(hit.matchedConcepts) && hit.matchedConcepts.length > 0
-                            ? `Obszar intencji: ${hit.matchedConcepts.join(', ')}`
+                            ? __t('obszar-intencji-0-8uzo78', { 0: hit.matchedConcepts.join(', ') })
                             : ''}
                           {Array.isArray(hit.matchedConcepts) &&
                           hit.matchedConcepts.length > 0 &&
@@ -902,7 +902,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         {/* Skills List */}
         <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-4 py-3.5 border-b border-line">
-            <h2 className="text-sm font-semibold">Biblioteka skilli ({skills.length})</h2>
+            <h2 className="text-sm font-semibold">{__t('biblioteka-skilli-7n7g3f')}{skills.length})</h2>
           </div>
           {loading ? (
             <div className="p-4 space-y-2">
@@ -955,7 +955,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 <div>
                   <h2 className="text-base font-semibold font-mono">{detail.skill.name}</h2>
                   <p className="text-xs text-muted-ink mt-0.5">
-                    {__t('aktualna-wersja-o4gauy')}{' '}<span className="font-mono">{detail.skill.latestVersion ?? 'v1'}</span> · Autorzy: {(Array.isArray(detail.skill.authors) ? detail.skill.authors.join(', ') : '') || '—'} · Aktualizacja: {formatTimestamp(detail.skill.updatedAt)}
+                    {__t('aktualna-wersja-o4gauy')}{' '}<span className="font-mono">{detail.skill.latestVersion ?? 'v1'}</span> · Autorzy: {(Array.isArray(detail.skill.authors) ? detail.skill.authors.join(', ') : '') || '—'} {__t('aktualizacja-vduxt0')}{' '}{formatTimestamp(detail.skill.updatedAt)}
                   </p>
                 </div>
 
@@ -990,7 +990,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         : 'text-ink'
                     }`}
                   >
-                    Benchmarki ({displayedSuites.length})
+                    {__t('benchmarki-s3gywv')}{displayedSuites.length})
                   </button>
                 </div>
               </div>
@@ -1036,7 +1036,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                       >
                         <Save className="w-3.5 h-3.5" />
-                        {savingSkill ? 'Zapisywanie…' : __t('zapisz-nowa-wersje-2fqi5p')}
+                        {savingSkill ? __t('zapisywanie-ara9b5') : __t('zapisz-nowa-wersje-2fqi5p')}
                       </button>
                     </div>
                   </form>
@@ -1055,7 +1055,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                               {ver.versionId} · hash {ver.contentHash} · {ver.chars} {__t('znakow-0rdmrv')}{' '}{idx === 0 ? __t('aktywna-eb7ell') : ''}
                             </p>
                             <p className="text-ink">
-                              {ver.reason ?? 'Aktualizacja'} · autor: {ver.author ?? '—'} · {formatTimestamp(ver.createdAt)}
+                              {ver.reason ?? __t('aktualizacja-amqm1x')} {__t('autor-7nykol')}{' '}{ver.author ?? '—'} · {formatTimestamp(ver.createdAt)}
                             </p>
                           </div>
                           {idx > 0 && (
@@ -1079,7 +1079,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     <GitCompare className="w-4 h-4 text-accent" />
                     <label className="flex items-center gap-2">
-                      <span className="text-muted-ink">Bazowa:</span>
+                      <span className="text-muted-ink">{__t('bazowa-tj79bf')}</span>
                       <select
                         value={diffFrom}
                         onChange={(e) => setDiffFrom(e.target.value)}
@@ -1091,7 +1091,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       </select>
                     </label>
                     <label className="flex items-center gap-2">
-                      <span className="text-muted-ink">Docelowa:</span>
+                      <span className="text-muted-ink">{__t('docelowa-tt0ltl')}</span>
                       <select
                         value={diffTo}
                         onChange={(e) => setDiffTo(e.target.value)}
@@ -1152,7 +1152,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         onChange={(e) => setBenchmarkVersion(e.target.value)}
                         className="px-2.5 py-1 font-mono rounded-md bg-raised border border-line"
                       >
-                        <option value="latest">Najnowsza ({detail.skill.latestVersion ?? 'v1'})</option>
+                        <option value="latest">{__t('najnowsza-xkqylm')}{detail.skill.latestVersion ?? 'v1'})</option>
                         {detail.versions.map((v) => (
                           <option key={v.versionId} value={v.versionId}>{v.versionId}</option>
                         ))}
@@ -1303,7 +1303,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                                 onClick={() => onNavigate('dojo', res.runId)}
                                 className="text-accent hover:underline font-mono cursor-pointer"
                               >
-                                Proces {res.runId}
+                                {__t('proces-r71ryl')}{' '}{res.runId}
                               </button>
                             </div>
                             <div className="space-y-1 pl-6 text-[11px] font-mono text-muted-ink">

@@ -276,7 +276,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                   className="fill-muted-ink"
                   style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '10px', fontWeight: 600 }}
                 >
-                  Fala {col.wave + 1} · {col.count} {col.count === 1 ? __t('zadanie-cldwql') : __t('rownolegle-0l4um1')}
+                  {__t('fala-1qhxbr')}{' '}{col.wave + 1} · {col.count} {col.count === 1 ? __t('zadanie-cldwql') : __t('rownolegle-0l4um1')}
                 </text>
               </g>
             ))}

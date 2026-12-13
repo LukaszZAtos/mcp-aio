@@ -67,10 +67,10 @@ const KIND_LABEL: Record<GraphEntityKind, string> = {
   memory: __t('fakt-pamiec-jye3g3'),
   trace: __t('slad-wykonania-tmltzy'),
   skill: 'skill',
-  reflection: 'refleksja',
-  eval: 'ewaluacja',
+  reflection: __t('refleksja-n8b08u'),
+  eval: __t('ewaluacja-0ganly'),
   task: __t('zadanie-cldwql'),
-  run: 'uruchomienie',
+  run: __t('uruchomienie-1ulb10'),
   session: __t('sesja-7ub69n'),
   handover: 'handover',
 }
@@ -88,8 +88,8 @@ const SEARCH_KIND_ORDER: GraphEntityKind[] = [
 ]
 
 const FRAME_KIND_LABEL: Record<TimelineFrame['kind'], string> = {
-  session_start: 'Start sesji',
-  thought: 'Rozumowanie',
+  session_start: __t('start-sesji-lsx6hn'),
+  thought: __t('rozumowanie-5h2m7h'),
   tool_call: __t('wywolanie-narzedzia-sekdyy'),
   approval_wait: __t('oczekiwanie-na-zgode-1wv7bw'),
   tool_result: __t('wynik-narzedzia-4def0l'),
@@ -1409,7 +1409,7 @@ export function GraphMemoryView({
                         </button>
                         <button
                           type="button"
-                          aria-label={timelinePlaying ? 'Zatrzymaj odtwarzanie' : __t('odtwarzaj-kroki-osi-czasu-py2xv2')}
+                          aria-label={timelinePlaying ? __t('zatrzymaj-odtwarzanie-uhq6th') : __t('odtwarzaj-kroki-osi-czasu-py2xv2')}
                           onClick={() => {
                             if (safeTimelineFrameIdx >= timelineFrames.length - 1) {
                               setTimelineFrameIndex(0)
@@ -1420,7 +1420,7 @@ export function GraphMemoryView({
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-40 whitespace-nowrap cursor-pointer"
                         >
                           {timelinePlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                          <span>{timelinePlaying ? 'Pauza' : __t('odtworz-y71t8s')}</span>
+                          <span>{timelinePlaying ? __t('pauza-eoh9zw') : __t('odtworz-y71t8s')}</span>
                         </button>
                         <button
                           type="button"
@@ -1471,10 +1471,9 @@ export function GraphMemoryView({
                     <div className="p-3 rounded-md bg-raised border border-line flex flex-wrap items-center justify-between gap-2">
                       <div className="space-y-0.5 min-w-0">
                         <p className="font-mono text-[11px] text-muted-ink">
-                          {FRAME_KIND_LABEL[currentTimelineFrame.kind]} · aktor: {currentTimelineFrame.actor}
+                          {FRAME_KIND_LABEL[currentTimelineFrame.kind]} {__t('aktor-n4zjo3')}{' '}{currentTimelineFrame.actor}
                           {currentTimelineFrame.tool ? __t('narzedzie-0-kgfcmo', { 0: currentTimelineFrame.tool }) : ''} {__t('pamiec-w-kroku-if1vf6')}{' '}
-                          {currentTimelineFrame.memorySnapshot.filter((m) => m.changeKind !== 'deleted').length} kluczy
-                        </p>
+                          {currentTimelineFrame.memorySnapshot.filter((m) => m.changeKind !== 'deleted').length} {__t('kluczy-pahsk3')}{' '}</p>
                         <p className="font-medium text-ink truncate">
                           {currentTimelineFrame.title}
                         </p>
@@ -1506,7 +1505,7 @@ export function GraphMemoryView({
                                   ? 'border-danger text-danger'
                                   : 'border-ok text-ok hover:border-ok'
                               }`}
-                              title={memTagsStr ? `Tagi: ${memTagsStr}` : mem.valuePreview}
+                              title={memTagsStr ? __t('tagi-0-d0sw72', { 0: memTagsStr }) : mem.valuePreview}
                             >
                               {mem.changeKind === 'deleted' ? __t('usunieto-3p7szm') : __t('zapisano-s3fbmc')}: {mem.key}
                               {memTagsStr ? ` (${memTagsStr})` : ''}
@@ -1539,7 +1538,7 @@ export function GraphMemoryView({
                       className="flex-1 min-w-[180px] accent-blue-600 cursor-pointer"
                     />
                     <span className="font-mono tabular-nums text-[11px] text-ink whitespace-nowrap">
-                      Punkt {safeGlobalCutoffIdx + 1}/{globalChronoTimestamps.length} · do{' '}
+                      {__t('punkt-dqj0xr')}{' '}{safeGlobalCutoffIdx + 1}/{globalChronoTimestamps.length} · do{' '}
                       {formatTimestamp(activeTimelineCutoffIso)}
                     </span>
                   </div>
@@ -1619,7 +1618,7 @@ export function GraphMemoryView({
                 }`}
               >
                 <Crosshair className="w-3.5 h-3.5" />
-                {focusMatchesOnGraph ? __t('pokaz-caly-graf-s2jlzp') : 'Skup graf na trafieniach'}
+                {focusMatchesOnGraph ? __t('pokaz-caly-graf-s2jlzp') : __t('skup-graf-na-trafieniach-q7vej3')}
               </button>
               <button
                 type="button"
@@ -1714,8 +1713,8 @@ export function GraphMemoryView({
                     )}
 
                     <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono text-muted-ink">
-                      <span>pola: {hitMatchedFields || '—'}</span>
-                      {hitTags && <span>· tagi: {hitTags}</span>}
+                      <span>{__t('pola-6x5llr')}{' '}{hitMatchedFields || '—'}</span>
+                      {hitTags && <span>{__t('tagi-rr2rxl')}{' '}{hitTags}</span>}
                       <span>{__t('powiazania-4xgb6d')}{' '}{hit.degree}</span>
                       <span>· {formatTimestamp(hit.updatedAt)}</span>
                     </div>
@@ -1751,7 +1750,7 @@ export function GraphMemoryView({
           {searchResult.semanticUsed && searchResult.semanticHits.length > 0 && (
             <div className="pt-2.5 border-t border-line">
               <p className="text-muted-ink font-medium mb-1.5">
-                Dodatkowe trafienia semantyczne ({searchResult.semanticHits.length}):
+                {__t('dodatkowe-trafienia-semantyczne-ihrv7d')}{searchResult.semanticHits.length}):
               </p>
               <div className="flex flex-wrap gap-2">
                 {searchResult.semanticHits.map((h) => (
@@ -1780,14 +1779,14 @@ export function GraphMemoryView({
               type="text"
               value={memKey}
               onChange={(e) => setMemKey(e.target.value)}
-              placeholder="Klucz, np. architecture/auth-contract"
+              placeholder={__t('klucz-np-architecture-auth-contract-3z64fj')}
               className="px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
             />
             <input
               type="text"
               value={memTags}
               onChange={(e) => setMemTags(e.target.value)}
-              placeholder="Tagi po przecinku, np. security, api"
+              placeholder={__t('tagi-po-przecinku-np-security-9kwvvi')}
               className="px-3 py-2 text-xs rounded-md bg-raised border border-line"
             />
           </div>
@@ -1873,7 +1872,7 @@ export function GraphMemoryView({
                 )}
                 {selectedTagFilters.length > 0 && (
                   <span className="ml-2 text-xs font-mono font-normal text-accent">
-                    · Tagi ({selectedTagFilters.join(', ')}) · {activeAnimatedPathHighlights.edgeIds.size} {__t('sciezek-a7vapb')}{' '}</span>
+                    {__t('tagi-vxnyxl')}{selectedTagFilters.join(', ')}) · {activeAnimatedPathHighlights.edgeIds.size} {__t('sciezek-a7vapb')}{' '}</span>
                 )}
                 {searchResult && matchedRefSet.size > 0 && (
                   <span className="ml-2 text-xs font-mono font-normal text-warn">
@@ -1912,7 +1911,7 @@ export function GraphMemoryView({
                   title={__t('automatyczne-hierarchiczne-klastry-semantyczne-d-4ysve6')}
                 >
                   <Layers className="w-3 h-3" />
-                  <span>Klastry D3</span>
+                  <span>{__t('klastry-d3-kjsak0')}</span>
                 </button>
               </div>
             </div>
@@ -1927,7 +1926,7 @@ export function GraphMemoryView({
                 <div className="flex flex-wrap items-center gap-1">
                   <span className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-ink mr-1">
                     <Tag className="w-3 h-3 text-accent" />
-                    <span>Tagi:</span>
+                    <span>{__t('tagi-uqf3zw')}</span>
                   </span>
                   {availableTagFacets.map(({ tag, count }) => {
                     const active = selectedTagFilters.includes(tag)
@@ -2090,8 +2089,7 @@ export function GraphMemoryView({
 
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-mono text-muted-ink">
                           <span className="text-accent">
-                            {cluster.skillsCount} skilli
-                          </span>
+                            {cluster.skillsCount} {__t('skilli-zbyo3x')}{' '}</span>
                           <span>·</span>
                           <span className="text-danger">
                             {cluster.tracesCount} {__t('sladow-jj9xw1')}{' '}</span>
@@ -2099,7 +2097,7 @@ export function GraphMemoryView({
                           <span className="text-ok">
                             {cluster.memoriesCount} {__t('faktow-o3dnkx')}{' '}</span>
                           {cluster.dominantKeywords.length > 0 && (
-                            <span>· tokeny: {cluster.dominantKeywords.join(', ')}</span>
+                            <span>{__t('tokeny-lhhcy8')}{' '}{cluster.dominantKeywords.join(', ')}</span>
                           )}
                         </div>
 
@@ -2171,7 +2169,7 @@ export function GraphMemoryView({
                   {renderHighlightedText(selectedNode.subtitle, activeHighlightTerms)}
                 </p>
                 <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-1">
-                  Aktualizacja: {formatTimestamp(selectedNode.updatedAt)}
+                  {__t('aktualizacja-vasxxp')}{' '}{formatTimestamp(selectedNode.updatedAt)}
                 </p>
 
                 {selectedSearchHit && (
@@ -2193,14 +2191,14 @@ export function GraphMemoryView({
                   <div className="mt-2.5 p-2.5 rounded-md bg-warn-soft/60 border border-warn-soft text-xs space-y-1">
                     <p className="text-[10px] font-mono text-warn">
                       {__t('stan-w-kroku-6c2z1r')}{safeTimelineFrameIdx + 1} (Timeline Mode ·{' '}
-                      {selectedTimelineMemoryEntry.source === 'trace_mutation' ? 'mutacja w sesji' : __t('magazyn-trwaly-5plkmf')})
+                      {selectedTimelineMemoryEntry.source === 'trace_mutation' ? __t('mutacja-w-sesji-imhkw5') : __t('magazyn-trwaly-5plkmf')})
                     </p>
                     <p className="text-ink whitespace-pre-wrap break-words font-mono text-[11px]">
                       {selectedTimelineMemoryEntry.valuePreview}
                     </p>
                     {selectedTimelineMemTagsText && (
                       <p className="text-[10px] font-mono text-muted-ink">
-                        Tagi w kroku: {selectedTimelineMemTagsText}
+                        {__t('tagi-w-kroku-gvmf2t')}{' '}{selectedTimelineMemTagsText}
                       </p>
                     )}
                   </div>
@@ -2213,7 +2211,7 @@ export function GraphMemoryView({
                       {renderHighlightedText(selectedMemoryRecord.value, activeHighlightTerms)}
                     </p>
                     <p className="text-[10px] font-mono text-muted-ink pt-1">
-                      Tagi: {selectedMemTagsText || __t('brak-vgti7p')} · Autorzy: {selectedMemAuthorsText || '—'}
+                      {__t('tagi-uqf3zw')}{' '}{selectedMemTagsText || __t('brak-vgti7p')} · Autorzy: {selectedMemAuthorsText || '—'}
                     </p>
                   </div>
                 )}
@@ -2317,7 +2315,7 @@ export function GraphMemoryView({
                       {renderHighlightedText(mem.value, activeHighlightTerms)}
                     </p>
                     <p className="text-[11px] text-muted-ink font-mono tabular-nums">
-                      Tagi: {tagsText || __t('brak-vgti7p')} · Autorzy: {authorsText || '—'} · {formatTimestamp(mem.updatedAt)}
+                      {__t('tagi-uqf3zw')}{' '}{tagsText || __t('brak-vgti7p')} · Autorzy: {authorsText || '—'} · {formatTimestamp(mem.updatedAt)}
                     </p>
                   </div>
                   <button

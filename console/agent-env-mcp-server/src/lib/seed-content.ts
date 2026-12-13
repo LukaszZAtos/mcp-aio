@@ -10,93 +10,93 @@
 export const SEED_PL = {
   // 1. Skills
   auditDescription:
-    'Procedura bezpiecznej inspekcji repozytorium, budżetu kontekstu i weryfikacji plików przed edycją.',
+    'Procedure for a safe repository audit, a context budget and file checks before an edit.',
   auditV1Instructions: [
     '# Workspace Audit Protocol',
     '',
-    '## Kiedy stosować',
-    'Uruchamiaj na początku każdej nowej sesji analitycznej lub przed modyfikacją nieznanego modułu.',
+    '## When to use',
+    'Run it at the start of every new analysis session, or before you change a module you do not know.',
     '',
-    '## Kroki',
-    '1. Wywołaj `env_overview`, aby ustalić ścieżki katalogów i otwarte zadania.',
-    '2. Użyj `fs_list` oraz `fs_grep` zamiast pełnego czytania dużych plików.',
-    '3. Zapisz kluczowe ustalenia architektoniczne w `memory_set` pod prefiksem `architecture/`.',
+    '## Steps',
+    '1. Call `env_overview` to learn the directory paths and the open tasks.',
+    '2. Use `fs_list` and `fs_grep` instead of reading big files in full.',
+    '3. Save the key architecture findings in `memory_set` under the `architecture/` prefix.',
   ],
   auditV1Reason: 'Wersja bazowa v1 procedury audytu przestrzeni roboczej',
   auditV2Instructions: [
     '# Workspace Audit Protocol',
     '',
-    '## Kiedy stosować',
-    'Uruchamiaj na początku każdej nowej sesji analitycznej lub przed modyfikacją nieznanego modułu.',
+    '## When to use',
+    'Run it at the start of every new analysis session, or before you change a module you do not know.',
     '',
-    '## Kroki obowiązkowe',
-    '1. Wywołaj `knowledge_context` lub `env_overview`, aby sprawdzić istniejące notatki, skille i otwarte zadania.',
-    '2. Przed użyciem `fs_read` sprawdź strukturę przez `fs_list` oraz zawęź wiersze za pomocą `fs_grep` (limit linii ≤ 200), aby chronić budżet kontekstu.',
-    '3. Zweryfikuj istnienie ścieżki docelowej przed edycją (`fs_edit`), unikając błędów `ENOENT` na względnych ścieżkach.',
-    '4. Zapisz potwierdzone ustalenia w `memory_set` pod prefiksem `architecture/` i powiąż je w grafie (`graph_link`).',
+    '## Required steps',
+    '1. Call `knowledge_context` or `env_overview` to check the existing notes, skills and open tasks.',
+    '2. Before you use `fs_read`, check the structure with `fs_list` and narrow the lines with `fs_grep` (line limit 200 or fewer), to protect the context budget.',
+    '3. Check that the target path exists before the edit (`fs_edit`), so a relative path cannot fail with `ENOENT`.',
+    '4. Save the confirmed findings in `memory_set` under the `architecture/` prefix and link them in the graph (`graph_link`).',
     '',
-    '## Weryfikacja zakończenia',
-    '- Brak błędów narzędziowych w `trace_query`.',
-    '- Koszt kontekstu pojedynczego odczytu poniżej 2500 tokenów.',
+    '## End check',
+    '- No tool errors in `trace_query`.',
+    '- The context cost of a single read stays under 2500 tokens.',
   ],
-  auditV2Reason: 'Dodano ochronę budżetu kontekstu i weryfikację ścieżek przed fs_edit (v2)',
+  auditV2Reason: 'Added the context budget guard and the path check before fs_edit (v2)',
   sandboxDescription:
-    'Zasady uruchamiania testów i weryfikacji zmian w piaskownicy z obsługą bramek zatwierdzania.',
+    'Rules for running tests and checking changes in the sandbox, with the approval gates in place.',
   sandboxInstructions: [
     '# Safe Sandbox Verification',
     '',
-    '## Zasady bezpieczeństwa',
-    '1. Każde wywołanie `sandbox_exec` podlega bramce zatwierdzania operatora (`require_approval`).',
+    '## Safety rules',
+    '1. Every `sandbox_exec` call passes an operator approval gate (`require_approval`).',
     '2. Formułuj polecenia deterministycznie, bez łączenia destrukcyjnych operacji z testami.',
-    '3. Po zakończeniu sesji zapisz przekazanie kontekstu przez `handover_save`.',
+    '3. When the session ends, save the context handover with `handover_save`.',
   ],
-  sandboxReason: 'Utworzenie procedury bezpiecznej weryfikacji w piaskownicy',
+  sandboxReason: 'Created the safe sandbox verification procedure',
 
   // 2. Memory notes
   memoryArchitecture:
-    'Środowisko MCP-AIO łączy lokalny transport stdio, zdalny endpoint Streamable HTTP (/mcp) oraz wbudowanego runnera AI na wspólnym atomowym magazynie dyskowym (.agent-env).',
+    'The MCP-AIO environment joins the local stdio transport, the remote Streamable HTTP endpoint (/mcp) and a built-in AI runner on one atomic disk store (.agent-env).',
   memoryContextRule:
-    'Unikaj odczytywania całych plików powyżej 400 linii bez wcześniejszego zawężenia zakresu za pomocą fs_grep. Powtarzanie identycznych argumentów narzędzia marnuje budżet tokenów.',
+    'Do not read whole files over 400 lines without narrowing the range with fs_grep first. Repeating the same tool arguments wastes the token budget.',
 
   // 3. Tasks
-  taskBenchmarkTitle: 'Przeprowadzić benchmark porównawczy v1 vs v2 dla workspace-audit-protocol',
-  taskBenchmarkNote: 'Sprawdzić zużycie tokenów oraz brak błędów ścieżek w zakładce Skille i Ewaluacje.',
-  taskClientTitle: 'Skonfigurować zewnętrznego klienta MCP (Claude Code / Cursor) przez endpoint /mcp',
+  taskBenchmarkTitle: 'Run a v1 versus v2 comparison benchmark for workspace-audit-protocol',
+  taskBenchmarkNote: 'Check the token use and make sure there are no path errors in the Skills and Evaluations tab.',
+  taskClientTitle: 'Connect an external MCP client (Claude Code / Cursor) through the /mcp endpoint',
   taskClientNote: 'Wygenerować token z zakresem traces:write i memory:read w zakładce Dostęp i Sekrety.',
 
   // 4. Handover
   handoverTitle: 'Inicjalizacja magazynu wiedzy i procedur audytu MCP-AIO',
   handoverSummary:
-    'Zapisano architekturę bazową, dwie procedury skilli (w tym aktualizację v2 optymalizującą budżet kontekstu) oraz zestaw ewaluacyjny.',
-  handoverDone: ['Utworzono workspace-audit-protocol v1 i v2', 'Zapisano reguły budżetu kontekstu'],
-  handoverNext: ['Uruchomić test regresyjny skilla w Poligonie lub Laboratorium Skilli'],
+    'Saved the base architecture, two skill procedures (including the v2 update that tunes the context budget) and the evaluation suite.',
+  handoverDone: ['Utworzono workspace-audit-protocol v1 i v2', 'Saved the context budget rules'],
+  handoverNext: ['Run the skill regression test in the Arena or the Skill Lab'],
 
   // Reflection
-  reflectionTitle: 'Optymalizacja kolejności odczytu i budżetu kontekstu w sesji ses_bootstrap_seed_01',
+  reflectionTitle: 'Read order and context budget tuning in session ses_bootstrap_seed_01',
   reflectionObservation: (traceId: string) =>
-    `Wywołanie fs_read (${traceId}) dla "package.json" zakończyło się poprawnie w 9 ms (245 tokenów).`,
+    `The fs_read call (${traceId}) for "package.json" finished in 9 ms (245 tokens).`,
   reflectionObservation2:
-    'Wstępna inspekcja drzewa katalogów przez fs_list i zawężanie wyszukiwania przez fs_grep pozwala ograniczyć zużycie budżetu kontekstu w kolejnych krokach.',
+    'Checking the directory tree with fs_list and narrowing the search with fs_grep first keeps the context budget lower in the next steps.',
   reflectionRootCause:
-    'Jawny wymóg wcześniejszego użycia fs_list / fs_grep oraz weryfikacji ścieżki przed fs_edit w wersji v2 stabilizuje zużycie tokenów poniżej limitu.',
-  proposalTitle: 'Wymuś inspekcję fs_list / fs_grep przed odczytem lub edycją pliku',
-  proposalRationale: 'Chroni budżet tokenów oraz zapobiega błędom ścieżek w pierwszych krokach sesji.',
+    'Requiring fs_list / fs_grep before a read and the path check before fs_edit in v2 holds the token use under the limit.',
+  proposalTitle: 'Require an fs_list / fs_grep check before reading or editing a file',
+  proposalRationale: 'Protects the token budget and prevents path errors in the first steps of a session.',
 
   // 5. Eval suite
-  suiteName: 'Audyt struktury projektu bez błędów narzędziowych',
+  suiteName: 'Project structure audit with no tool errors',
   suiteDescription:
-    'Sprawdza, czy agent używa narzędzi orientacji i plików bez błędów ENOENT oraz mieści się w budżecie tokenów.',
+    'Checks that the agent uses the orientation and file tools without ENOENT errors and stays inside the token budget.',
   suitePrompt:
-    'Sprawdź strukturę katalogu głównego projektu, odczytaj nazwę aplikacji z metadata.json i podaj krótkie podsumowanie.',
-  assertionNoErrors: 'Zero błędów wywołań narzędzi MCP podczas całej sesji',
+    'Check the root structure of the project, read the application name from metadata.json and give a short summary.',
+  assertionNoErrors: 'Zero MCP tool call errors during the whole session',
   assertionFileExists: 'Potwierdzenie obecności pliku metadata.json w przestrzeni roboczej',
-  assertionOutputContains: 'Odpowiedź końcowa zawiera rzeczywistą nazwę systemu z metadata.json',
-  assertionMaxTokens: 'Łączny koszt wyjść narzędzi poniżej 6000 tokenów',
+  assertionOutputContains: 'The final answer carries the real system name from metadata.json',
+  assertionMaxTokens: 'Total cost of the tool output under 6000 tokens',
 
   // 6. Graph notes
-  graphReflectionTrace: 'Dowód z audytu sesji początkowej',
+  graphReflectionTrace: 'Proof from the opening session audit',
   graphReflectionSkill: 'Zastosowano poprawkę tworzącą wersję v2',
   graphEvalSkill: 'Zestaw asercji regresyjnych skilla',
-  graphMemoryRule: 'Reguła ochrony budżetu kontekstu egzekwowana w v2',
+  graphMemoryRule: 'The context budget rule enforced in v2',
 } as const
 // i18n-data-end

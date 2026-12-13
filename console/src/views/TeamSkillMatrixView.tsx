@@ -59,7 +59,7 @@ function proficiencyLabel(level: SkillProficiencyLevel): string {
     case 'competent':
       return 'Kompetentny'
     case 'training':
-      return 'W trakcie'
+      return __t('w-trakcie-qw0onb')
     default:
       return __t('brak-skilla-98u8nz')
   }
@@ -78,7 +78,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
   const [reqProjectTitle, setReqProjectTitle] = useState(__t('wdrozenie-brama-progresywna-finops-75nbi9'))
   const [reqTitle, setReqTitle] = useState(__t('audyt-budzetu-tokenow-i-deduplikacji-aa0g0e'))
   const [reqSkillSlug, setReqSkillSlug] = useState('finops-cache-budget-audit')
-  const [reqSkillName, setReqSkillName] = useState('Audyt FinOps i Cross-Agent Cache')
+  const [reqSkillName, setReqSkillName] = useState(__t('audyt-finops-i-cross-agent-c2q4dq'))
   const [reqPriority, setReqPriority] = useState<RequirementPriority>('critical')
   const [reqMinScore, setReqMinScore] = useState(85)
   const [reqTargetAgentId, setReqTargetAgentId] = useState<string>('agent-qa-verifier')
@@ -242,8 +242,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           </div>
           <div>
             <h2 className="text-base font-bold text-ink tracking-tight">
-              Team Skill Matrix &amp; Detektor Luk Kompetencyjnych (Knowledge Gaps)
-            </h2>
+              {__t('team-skill-matrix-detektor-luk-5v112v')}</h2>
             <p className="text-xs text-muted-ink">
               {__t('mapowanie-umiejetnosci-przypisanych-do-poszczego-iqefm5')}</p>
           </div>
@@ -261,7 +260,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               <span>
                 {trainingBusyKey === 'ALL_GAPS'
                   ? __t('trenowanie-zespolu-uq57e5')
-                  : `Auto-Assign Training dla wszystkich luk (${activeGaps.length})`}
+                  : __t('auto-assign-training-dla-wszystkich-1e0bg1', { 0: activeGaps.length })}
               </span>
             </button>
           )}
@@ -315,11 +314,9 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
         <div className="pt-2 sm:pt-0 sm:px-3 first:pl-0">
           <span className="text-xs text-muted-ink block">{__t('agenci-i-zmapowane-skille-fi14f3')}</span>
           <span className="text-lg font-bold font-mono tabular-nums text-ink">
-            {report?.summary.totalAgents ?? 0} {__t('agentow-7nwxvh')}{' '}{report?.summary.totalSkillsMapped ?? 0} skilli
-          </span>
+            {report?.summary.totalAgents ?? 0} {__t('agentow-7nwxvh')}{' '}{report?.summary.totalSkillsMapped ?? 0} {__t('skilli-zbyo3x')}{' '}</span>
           <span className="text-[11px] text-muted-ink block">
-            Zsynchronizowano z SkillStore i Orkiestratorem
-          </span>
+            {__t('zsynchronizowano-z-skillstore-i-orkiestratorem-vlsljo')}</span>
         </div>
         <div className="pt-2 sm:pt-0 sm:px-3">
           <span className="text-xs text-muted-ink block">{__t('pokrycie-wymagan-projektowych-n8e4cm')}</span>
@@ -330,7 +327,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             {report?.summary.totalRequirements ?? 0} {__t('nadchodzacych-wymagan-projektowych-43nbx1')}{' '}</span>
         </div>
         <div className="pt-2 sm:pt-0 sm:px-3">
-          <span className="text-xs text-muted-ink block">Luki Kompetencyjne (Knowledge Gaps)</span>
+          <span className="text-xs text-muted-ink block">{__t('luki-kompetencyjne-knowledge-gaps-wqdtji')}</span>
           <span
             className={`text-lg font-bold font-mono tabular-nums ${
               (report?.summary.knowledgeGapsCount ?? 0) > 0
@@ -338,8 +335,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 : 'text-ok'
             }`}
           >
-            {report?.summary.knowledgeGapsCount ?? 0} luk
-          </span>
+            {report?.summary.knowledgeGapsCount ?? 0} {__t('luk-n6rig3')}{' '}</span>
           <span className="text-[11px] text-muted-ink font-mono tabular-nums block">
             {report?.summary.criticalGapsCount ?? 0} o priorytecie krytycznym
           </span>
@@ -347,8 +343,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
         <div className="pt-2 sm:pt-0 sm:px-3">
           <span className="text-xs text-muted-ink block">Zrealizowane Auto-Szkolenia</span>
           <span className="text-lg font-bold font-mono tabular-nums text-ok">
-            {report?.summary.completedTrainingsCount ?? 0} sesji
-          </span>
+            {report?.summary.completedTrainingsCount ?? 0} {__t('sesji-5mecpv')}{' '}</span>
           <span className="text-[11px] text-muted-ink block">
             {__t('zapisane-w-sesjach-treningowych-i-b80ffb')}</span>
         </div>
@@ -416,7 +411,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               />
             </div>
             <div>
-              <label className="block text-[11px] text-muted-ink mb-1">Przypisany agent docelowy</label>
+              <label className="block text-[11px] text-muted-ink mb-1">{__t('przypisany-agent-docelowy-mq57yz')}</label>
               <select
                 value={reqTargetAgentId}
                 onChange={(e) => setReqTargetAgentId(e.target.value)}
@@ -432,7 +427,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] text-muted-ink mb-1">Priorytet</label>
+                <label className="block text-[11px] text-muted-ink mb-1">{__t('priorytet-6zsmwr')}</label>
                 <select
                   value={reqPriority}
                   onChange={(e) => setReqPriority(e.target.value as RequirementPriority)}
@@ -472,7 +467,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 disabled={addingReq}
                 className="px-4 py-1.5 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
               >
-                {addingReq ? 'Zapisywanie...' : 'Zarejestruj wymaganie i wykryj luki'}
+                {addingReq ? __t('zapisywanie-ux4p3l') : __t('zarejestruj-wymaganie-i-wykryj-luki-apv4co')}
               </button>
             </div>
           </div>
@@ -499,9 +494,9 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               <tr>
                 <th className="px-4 py-2.5">{__t('projekt-i-wymaganie-r8j9t3')}</th>
                 <th className="px-4 py-2.5">{__t('wymagany-skill-narzedzia-c8iu41')}</th>
-                <th className="px-4 py-2.5">Przypisany / Rekomendowany Agent</th>
+                <th className="px-4 py-2.5">{__t('przypisany-rekomendowany-agent-7xj7yh')}</th>
                 <th className="px-4 py-2.5 text-right">{__t('bieglosc-vs-prog-06mkik')}</th>
-                <th className="px-4 py-2.5 text-right">Akcja Treningowa</th>
+                <th className="px-4 py-2.5 text-right">{__t('akcja-treningowa-7pm9gt')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -535,7 +530,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                         </span>
                       </div>
                       <span className="text-[11px] text-muted-ink block mt-0.5">
-                        {gap.requirementTitle} · priorytet {gap.priority.toUpperCase()}
+                        {gap.requirementTitle} {__t('priorytet-bu2xt6')}{' '}{gap.priority.toUpperCase()}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -587,12 +582,12 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                         >
                           <GraduationCap className="w-3.5 h-3.5" />
-                          <span>{isBusy ? 'Trenowanie...' : 'Auto-Assign Training'}</span>
+                          <span>{isBusy ? __t('trenowanie-v55j73') : 'Auto-Assign Training'}</span>
                         </button>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-ok whitespace-nowrap">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Wymaganie pokryte</span>
+                          <span>{__t('wymaganie-pokryte-cibigx')}</span>
                         </span>
                       )}
                     </td>
@@ -622,8 +617,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 <span className="w-2 h-2 rounded-full bg-accent" /> Kompetentny (60–84%)
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-warn" /> W trakcie (1–59%)
-              </span>
+                <span className="w-2 h-2 rounded-full bg-warn" /> {__t('w-trakcie-1-59-sqd23z')}{' '}</span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-danger" /> {__t('brak-0-2lg8tx')}{' '}</span>
             </div>
@@ -656,8 +650,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                         </span>
                       </div>
                       <span className="text-[11px] text-muted-ink font-mono block mt-0.5">
-                        {agent.agentId} · {agent.primaryToolGroups.length} grup MCP
-                      </span>
+                        {agent.agentId} · {agent.primaryToolGroups.length} {__t('grup-mcp-lfbh69')}{' '}</span>
                     </td>
                     {skillsCatalog.map((sk) => {
                       const prof = agent.skillProficiencies[sk.slug]
@@ -767,7 +760,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   <GraduationCap className="w-3.5 h-3.5" />
                   <span>
                     {trainingBusyKey === `${inspectedAgent.agentId}:${inspectedSkill.slug}`
-                      ? 'Uruchamianie sesji treningowej...'
+                      ? __t('uruchamianie-sesji-treningowej-jv06pa')
                       : (inspectedProficiency?.proficiencyScore ?? 0) < 85
                         ? `Auto-Assign Training (${inspectedProficiency?.proficiencyScore ?? 0}% → 92%)`
                         : __t('doszkol-agenta-re-train-skill-ibwi8b')}
@@ -796,8 +789,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
         <div className="flex items-center justify-between border-b border-line pb-3">
           <div>
             <h3 className="text-xs font-semibold text-ink">
-              Rejestr Automatycznie Przypisanych Sesji Treningowych (Auto-Assign Training Log)
-            </h3>
+              {__t('rejestr-automatycznie-przypisanych-sesji-trening-ug0yhk')}</h3>
             <p className="text-[11px] text-muted-ink">
               {__t('kazde-auto-szkolenie-tworzy-lub-b8kzng')}{' '}<code className="font-mono">SKILL.md</code>{__t('rozszerza-grupy-narzedzi-mcp-agenta-pw72ze')}{' '}</p>
           </div>
@@ -820,7 +812,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   <th className="px-3 py-2">{__t('czas-xlq0t4')}</th>
                   <th className="px-3 py-2">Agent</th>
                   <th className="px-3 py-2">Przeszkolony Skill</th>
-                  <th className="px-3 py-2">Rozszerzone Grupy MCP</th>
+                  <th className="px-3 py-2">{__t('rozszerzone-grupy-mcp-3bjnx3')}</th>
                   <th className="px-3 py-2 text-right">{__t('przyrost-bieglosci-gduygx')}</th>
                 </tr>
               </thead>

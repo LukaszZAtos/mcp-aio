@@ -169,7 +169,7 @@ function extractStructuredFacts(
   // 2. Symbols / functions / classes / interfaces
   const symRegex = /\b(?:export\s+)?(?:async\s+)?(?:function|class|interface|type|const)\s+([A-Za-z0-9_]{3,60})\b/g
   while ((m = symRegex.exec(text)) !== null) {
-    facts.add(`Symbol kodu: ${m[1]}`)
+    facts.add(`Code symbol: ${m[1]}`)
     if (facts.size >= 8) break
   }
   // 3. HTTP endpoints or MCP tools
@@ -192,7 +192,7 @@ function extractStructuredFacts(
     } else if (modality === 'pdf') {
       facts.add(`Specyfikacja PDF (${fileName}): ${title}`)
     } else {
-      facts.add(`Snippety kodu (${fileName}): ${title}`)
+      facts.add(`Code snippets (${fileName}): ${title}`)
     }
     const firstSentence = text
       .split(/[.\n]/)
@@ -253,7 +253,7 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
       previewDataUrl: null,
       extractedGroundingText: codeContent,
       structuredFacts: [
-        'Symbol kodu: verifyWorkspaceWriteLease',
+        'Code symbol: verifyWorkspaceWriteLease',
         'Contract/Tool: fs_write',
         'Contract/Tool: fs_edit',
         'Requirement: always check orchestrator.checkWriteAccess before writing a file',
@@ -526,7 +526,7 @@ export class DojoMultimodalDriftStore {
       }
       lines.push(`   Grounding content: ${g.extractedGroundingText.slice(0, 500)}`)
     }
-    lines.push('--- [KONIEC MULTI-MODAL CONTEXT GROUNDERS] ---')
+    lines.push('--- [END OF MULTI-MODAL CONTEXT GROUNDERS] ---')
 
     return {
       includedGrounders: selected,
@@ -901,7 +901,7 @@ export class DojoMultimodalDriftStore {
     const report: DojoDriftAnalysisReport = {
       id: `drift_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       runId: targetRun?.id ?? input.runId ?? null,
-      runTitle: targetRun?.title ?? 'Analiza sesji Dojo w czasie rzeczywistym',
+      runTitle: targetRun?.title ?? 'Real-time analysis of a Dojo session',
       analyzedAt: new Date().toISOString(),
       initialSystemInstructionsExcerpt: baseSystemInstructions.slice(0, 420),
       initialTaskPrompt,

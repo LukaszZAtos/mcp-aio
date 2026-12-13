@@ -392,7 +392,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .attr('class', 'fusion-node focus:outline-none')
       .attr('tabindex', 0)
       .attr(__t('role-4fsdg9'), 'button')
-      .attr('aria-label', (d) => `${d.kind === 'skill' ? 'Skill' : __t('wezel-pamieci-ipkwfu')} ${d.key} w przestrzeni ${d.namespace}`)
+      .attr('aria-label', (d) => __t('0-1-w-przestrzeni-2-5yz49t', { 0: d.kind === 'skill' ? 'Skill' : __t('wezel-pamieci-ipkwfu'), 1: d.key, 2: d.namespace }))
       .style('cursor', (d) => (d.kind === 'memory' ? 'grab' : 'pointer'))
       .on('click', (_ev, d) => {
         setSelectedNodeId(d.id)
@@ -431,7 +431,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .style('font-size', '11px')
       .style('font-family', 'ui-monospace, SFMono-Regular, monospace')
       .style('pointer-events', 'none')
-      .text((d) => (d.label.length > 22 ? `${d.label.slice(0, 20)}…` : d.label))
+      .text((d) => (d.label.length > 22 ? `${d.label.slice(0, 20).replace(/[-/][^-/]*$/, '')}…` : d.label))
 
     nodeGroup
       .append('title')
@@ -530,7 +530,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               {__t('wizualizacja-wspoldzielonej-pamieci-wielu-wyspec-b73hs1')}<code className="font-mono">architect/*</code>,{' '}
               <code className="font-mono">security-auditor/*</code>, <code className="font-mono">dojo-runner/*</code>,{' '}
               <code className="font-mono">mcp-dogfood/*</code>, <code className="font-mono">shared-core/*</code>{__t('przeciagnij-i-upusc-dowolny-wezel-eu7tmd')}{' '}
-              <strong>cross-pollination wiedzy</strong> {__t('i-zapisac-krawedz-proweniencji-w-toyutt')}{' '}</p>
+              <strong>{__t('cross-pollination-wiedzy-cbnic3')}</strong> {__t('i-zapisac-krawedz-proweniencji-w-toyutt')}{' '}</p>
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -541,7 +541,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
             >
               <Wand2 className="w-3.5 h-3.5" />
-              {autoFusing ? 'Synteza wiedzy…' : 'Auto-Fuzja do Shared Core'}
+              {autoFusing ? __t('synteza-wiedzy-uolms9') : __t('auto-fuzja-do-shared-core-csz3r4')}
             </button>
             <button
               type="button"
@@ -721,13 +721,13 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                     {selectedNode.key}
                   </h3>
                   <p className="text-[11px] text-muted-ink font-mono tabular-nums">
-                    Autor: {selectedNode.author} {__t('powiazania-nyu4hh')}{' '}{selectedNode.degree} · {formatTimestamp(selectedNode.updatedAt)}
+                    {__t('autor-8waw76')}{' '}{selectedNode.author} {__t('powiazania-nyu4hh')}{' '}{selectedNode.degree} · {formatTimestamp(selectedNode.updatedAt)}
                   </p>
                 </div>
 
                 {selectedNode.isCrossPollinated && (
                   <div className="p-2.5 rounded bg-ok-soft border border-ok text-xs text-ok">
-                    {__t('wiedza-zapylona-miedzy-agentowo-x9h61g')}{' '}{selectedNode.pollinatedFromNamespace ? ` ze strefy ${selectedNode.pollinatedFromNamespace}/*` : ''}.
+                    {__t('wiedza-zapylona-miedzy-agentowo-x9h61g')}{' '}{selectedNode.pollinatedFromNamespace ? __t('ze-strefy-0-1dnbg6', { 0: selectedNode.pollinatedFromNamespace }) : ''}.
                   </div>
                 )}
 
@@ -736,7 +736,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                 </div>
 
                 <p className="text-[11px] text-muted-ink font-mono">
-                  Tagi: {Array.isArray(selectedNode.tags) && selectedNode.tags.length > 0 ? selectedNode.tags.join(', ') : __t('brak-vgti7p')}
+                  {__t('tagi-uqf3zw')}{' '}{Array.isArray(selectedNode.tags) && selectedNode.tags.length > 0 ? selectedNode.tags.join(', ') : __t('brak-vgti7p')}
                 </p>
 
                 {selectedNode.kind === 'memory' && data && (
@@ -855,10 +855,10 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                   <tr>
                     <th className="py-2.5 px-4 font-medium">{__t('czas-xlq0t4')}</th>
                     <th className="py-2.5 px-3 font-medium">{__t('kierunek-transferu-8rmhsj')}</th>
-                    <th className="py-2.5 px-3 font-medium">Klucz docelowy</th>
+                    <th className="py-2.5 px-3 font-medium">{__t('klucz-docelowy-h0sbro')}</th>
                     <th className="py-2.5 px-3 font-medium">{__t('tryb-pul6hw')}</th>
                     <th className="py-2.5 px-3 font-medium text-right">{__t('szac-oszczednosc-1au7uz')}</th>
-                    <th className="py-2.5 px-4 font-medium">Notatka</th>
+                    <th className="py-2.5 px-4 font-medium">{__t('notatka-5ta7mv')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">

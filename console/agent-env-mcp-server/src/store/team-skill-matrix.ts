@@ -204,7 +204,7 @@ export class TeamSkillMatrixStore {
     const seededAgents: TeamAgentProfile[] = [
       {
         agentId: 'agent-architect',
-        agentName: 'Architekt Systemowy (Alpha)',
+        agentName: 'Systems architect (Alpha)',
         role: 'MCP architecture, API contracts and path split in the Orchestrator',
         primaryToolGroups: ['environment', 'files', 'memory', 'skills', 'graph', 'orchestrator', 'goals'],
         activeWorkstreamId: null,
@@ -279,7 +279,7 @@ export class TeamSkillMatrixStore {
       },
       {
         agentId: 'agent-qa-verifier',
-        agentName: 'Weryfikator E2E & Dojo Benchmark',
+        agentName: 'End-to-end verifier and Dojo benchmark',
         role: 'Running evaluation assertions, regression tests and goal criterion verification',
         primaryToolGroups: ['environment', 'files', 'memory', 'tasks', 'goals', 'traces'],
         activeWorkstreamId: null,
@@ -301,11 +301,11 @@ export class TeamSkillMatrixStore {
     const seededRequirements: ProjectSkillRequirement[] = [
       {
         id: 'req_sec_sandbox_isolation',
-        projectTitle: 'Audyt Izolacji Piaskownic V8 i Mostka MCP',
+        projectTitle: 'Sandbox V8 isolation and MCP bridge audit',
         requirementTitle: 'Zero-I/O V8 and SHA-256 tool-poisoning resistance verification',
         priority: 'critical',
         requiredSkillSlug: 'sandbox-zero-io-verification',
-        requiredSkillName: 'Weryfikacja Izolacji Piaskownic V8 Zero-I/O',
+        requiredSkillName: 'Sandbox V8 zero-I/O isolation check',
         requiredToolGroups: ['environment', 'files', 'sandbox', 'governance', 'artifacts'],
         minProficiencyScore: 85,
         targetAgentId: 'agent-security-auditor',
@@ -314,7 +314,7 @@ export class TeamSkillMatrixStore {
       },
       {
         id: 'req_sqlite_rag_migration',
-        projectTitle: 'Optymalizacja Indeksu Hybrydowego RAG i Bazy SQLite',
+        projectTitle: 'Hybrid RAG index and SQLite database optimisation',
         requirementTitle: 'Safe SQLite schema migration and RAG vector reindex',
         priority: 'high',
         requiredSkillSlug: 'sqlite-rag-schema-migration',
@@ -328,10 +328,10 @@ export class TeamSkillMatrixStore {
       {
         id: 'req_mcp_bridge_pinning',
         projectTitle: 'Securing external MCP Bridge servers',
-        requirementTitle: 'Kryptograficzne pinowanie SHA-256 i automatyczna kwarantanna dryfu',
+        requirementTitle: 'Cryptographic SHA-256 pinning and automatic drift quarantine',
         priority: 'high',
         requiredSkillSlug: 'mcp-bridge-security-pinning',
-        requiredSkillName: 'Pinowanie SHA-256 i Kwarantanna Mostka MCP',
+        requiredSkillName: 'SHA-256 pinning and MCP bridge quarantine',
         requiredToolGroups: ['environment', 'mcp_bridge', 'governance', 'traces'],
         minProficiencyScore: 85,
         targetAgentId: 'agent-security-auditor',
@@ -340,7 +340,7 @@ export class TeamSkillMatrixStore {
       },
       {
         id: 'req_workspace_audit_core',
-        projectTitle: 'Standardowy Audyt Architektury Repozytorium',
+        projectTitle: 'Standard repository architecture audit',
         requirementTitle: 'Cross-cutting audit of files, memory graph and contract consistency',
         priority: 'normal',
         requiredSkillSlug: 'workspace-audit-protocol',
@@ -682,13 +682,13 @@ export class TeamSkillMatrixStore {
           description: matchedReq?.requirementTitle || `Automated execution procedure for skill ${titleName}.`,
           overwrite: true,
           author: input.author ?? 'team-skill-matrix-trainer',
-          reason: 'Inicjalizacja procedury SKILL.md przez Auto-Assign Training',
+          reason: 'Start the SKILL.md procedure through Auto-Assign Training',
           instructions: [
             `# ${titleName} (${input.skillSlug})`,
             ``,
             `## Cel operacyjny`,
             matchedReq
-              ? `Realizacja wymagania projektowego: **${matchedReq.requirementTitle}** w ramach projektu *${matchedReq.projectTitle}*.`
+              ? `Project requirement: **${matchedReq.requirementTitle}** inside the project *${matchedReq.projectTitle}*.`
               : `Execute authorized tasks assigned to the \`${input.skillSlug}\` competency.`,
             ``,
             `## Required MCP tool groups`,

@@ -523,7 +523,8 @@ export class TracePromptOptimizerStore {
       : ''
 
     const optimizedPrompt = [
-      `[CEL ZADANIA]:\n${rawPrompt}`,
+      `[TASK GOAL]:
+${rawPrompt}`,
       memoryAnchorsBlock,
       skillPinBlock,
       `\n[OPTIMIZATION DIRECTIVES FROM THE EXECUTION TRACES (TRACE AUTO-OPTIMIZER)]:\n${directiveBullets}`,

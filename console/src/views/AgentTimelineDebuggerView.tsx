@@ -37,8 +37,8 @@ interface AgentTimelineDebuggerViewProps {
 }
 
 const FRAME_KIND_LABEL: Record<TimelineFrame['kind'], string> = {
-  session_start: 'Start sesji',
-  thought: 'Rozumowanie',
+  session_start: __t('start-sesji-lsx6hn'),
+  thought: __t('rozumowanie-5h2m7h'),
   tool_call: __t('wywolanie-narzedzia-sekdyy'),
   approval_wait: __t('oczekiwanie-na-zgode-1wv7bw'),
   tool_result: __t('wynik-narzedzia-4def0l'),
@@ -339,7 +339,7 @@ export function AgentTimelineDebuggerView({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent whitespace-nowrap cursor-pointer"
               >
                 <GitBranch className="w-3.5 h-3.5" />
-                Dojo Replay: Fork od kroku #{safeFrameIdx + 1}
+                {__t('dojo-replay-fork-od-kroku-0r3478')}{safeFrameIdx + 1}
               </button>
             )}
             {detail && (
@@ -402,7 +402,7 @@ export function AgentTimelineDebuggerView({
               ) : (
                 filteredSessions.map((s) => (
                   <option key={s.sessionId} value={s.sessionId}>
-                    [{s.status}] {s.title.slice(0, 56)} — {s.sessionId} ({s.stepsCount} kr. · {s.totalTokens} tok · ref:{' '}
+                    [{s.status}] {s.title.slice(0, 56)} — {s.sessionId} ({s.stepsCount} kr. · {s.totalTokens} {__t('tok-ref-x7c5dh')}{' '}
                     {s.reflectionsCount})
                   </option>
                 ))
@@ -480,7 +480,7 @@ export function AgentTimelineDebuggerView({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  {playing ? 'Pauza' : 'Odtwarzaj kroki'}
+                  {playing ? __t('pauza-eoh9zw') : __t('odtwarzaj-kroki-gfqmk3')}
                 </button>
                 <button
                   type="button"
@@ -512,12 +512,12 @@ export function AgentTimelineDebuggerView({
               {currentFrame && (
                 <div className="text-xs font-mono tabular-nums text-ink flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>
-                    Klatka: <strong>{safeFrameIdx + 1}</strong> / {frames.length}
+                    {__t('klatka-ou73vj')}{' '}<strong>{safeFrameIdx + 1}</strong> / {frames.length}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{__t('czas-od-startu-x1dm1d')}{currentFrame.elapsedMs.toLocaleString('pl-PL')} ms</span>
                   <span aria-hidden="true">·</span>
-                  <span>Skumulowane tokeny: {currentFrame.cumulativeTokens.toLocaleString('pl-PL')}</span>
+                  <span>{__t('skumulowane-tokeny-pkhe8q')}{' '}{currentFrame.cumulativeTokens.toLocaleString('pl-PL')}</span>
                   <span aria-hidden="true">·</span>
                   <span className={currentFrame.cumulativeErrors > 0 ? 'text-danger' : ''}>
                     {__t('bledy-do-tego-kroku-eepgvb')}{' '}{currentFrame.cumulativeErrors}
@@ -593,7 +593,7 @@ export function AgentTimelineDebuggerView({
                     {currentFrame.title}
                   </h3>
                   <p className="text-xs font-mono tabular-nums text-muted-ink">
-                    {__t('czas-k7yvpi')}{' '}{formatTimestamp(currentFrame.ts)} · Aktor: {currentFrame.actor} {__t('status-d5q1nm')}{' '}
+                    {__t('czas-k7yvpi')}{' '}{formatTimestamp(currentFrame.ts)} {__t('aktor-qqar77')}{' '}{currentFrame.actor} {__t('status-d5q1nm')}{' '}
                     <strong
                       className={
                         currentFrame.status === 'error'
@@ -609,7 +609,7 @@ export function AgentTimelineDebuggerView({
                   <p className="text-xs font-mono tabular-nums text-muted-ink">
                     {currentFrame.tool ? __t('narzedzie-0-89l45w', { 0: currentFrame.tool }) : ''}
                     {currentFrame.durationMs !== null ? __t('czas-trwania-0-ms-oh2tvp', { 0: currentFrame.durationMs }) : ''}
-                    Tokeny kroku: {currentFrame.stepTokens}
+                    {__t('tokeny-kroku-pypxpz')}{' '}{currentFrame.stepTokens}
                   </p>
                 </div>
 
@@ -617,7 +617,7 @@ export function AgentTimelineDebuggerView({
                   <div className="p-3 rounded-md bg-warn-soft border border-warn text-xs space-y-1">
                     <p className="font-semibold">{__t('powiazany-wniosek-bramki-zgod-avbo7f')}{linkedApproval.id})</p>
                     <p className="font-mono text-[11px]">
-                      {__t('stan-op6x5p')}{' '}{linkedApproval.status} · Ryzyko: {linkedApproval.riskLevel} · sha256:
+                      {__t('stan-op6x5p')}{' '}{linkedApproval.status} {__t('ryzyko-afwyn2')}{' '}{linkedApproval.riskLevel} · sha256:
                       {linkedApproval.paramsHash.slice(0, 12)}
                     </p>
                     <p className="text-ink">{linkedApproval.reason}</p>
@@ -635,7 +635,7 @@ export function AgentTimelineDebuggerView({
                         className="inline-flex items-center gap-1 text-[11px] text-muted-ink hover:text-ink cursor-pointer"
                       >
                         {copiedBlock === 'args' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                        {copiedBlock === 'args' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}
+                        {copiedBlock === 'args' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}
                       </button>
                     )}
                   </div>
@@ -655,7 +655,7 @@ export function AgentTimelineDebuggerView({
                         className="inline-flex items-center gap-1 text-[11px] text-muted-ink hover:text-ink cursor-pointer"
                       >
                         {copiedBlock === 'output' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                        {copiedBlock === 'output' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}
+                        {copiedBlock === 'output' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}
                       </button>
                     )}
                   </div>
@@ -687,7 +687,7 @@ export function AgentTimelineDebuggerView({
 
                 {filteredMemorySnapshot.length === 0 ? (
                   <div className="p-6 text-xs text-muted-ink">
-                    W chwili wykonania kroku #{safeFrameIdx + 1} {__t('pamiec-robocza-nie-zawiera-wpisow-v0sfot')}{' '}</div>
+                    {__t('w-chwili-wykonania-kroku-5dp1pw')}{safeFrameIdx + 1} {__t('pamiec-robocza-nie-zawiera-wpisow-v0sfot')}{' '}</div>
                 ) : (
                   <div className="divide-y divide-line max-h-[520px] overflow-y-auto">
                     {filteredMemorySnapshot.map((mem) => {
@@ -723,8 +723,8 @@ export function AgentTimelineDebuggerView({
                             {mem.valuePreview}
                           </p>
                           <p className="text-[11px] text-muted-ink font-mono tabular-nums">
-                            {__t('zrodlo-28ytmk')}{' '}{mem.source === 'trace_mutation' ? 'mutacja w sesji' : __t('magazyn-trwaly-5plkmf')}
-                            {tagsText ? ` · Tagi: ${tagsText}` : ''}
+                            {__t('zrodlo-28ytmk')}{' '}{mem.source === 'trace_mutation' ? __t('mutacja-w-sesji-imhkw5') : __t('magazyn-trwaly-5plkmf')}
+                            {tagsText ? __t('tagi-0-c95xut', { 0: tagsText }) : ''}
                           </p>
                         </div>
                       )
@@ -768,7 +768,7 @@ export function AgentTimelineDebuggerView({
                     className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3 text-accent" />
-                    {generatingReflection ? 'Analiza…' : __t('nowa-refleksja-5pz38r')}
+                    {generatingReflection ? __t('analiza-z56q5n') : __t('nowa-refleksja-5pz38r')}
                   </button>
                 </div>
 
@@ -835,7 +835,7 @@ export function AgentTimelineDebuggerView({
                           </button>
                         </div>
                         <p className="font-mono text-[11px] text-muted-ink">
-                          Waga: {ref.severity} {__t('pewnosc-mraaqj')}{' '}{ref.confidence} · Weryfikacja: {ref.verificationStatus}
+                          {__t('waga-qs5nkt')}{' '}{ref.severity} {__t('pewnosc-mraaqj')}{' '}{ref.confidence} {__t('weryfikacja-ufftsk')}{' '}{ref.verificationStatus}
                         </p>
                         <div className="p-2.5 rounded bg-raised border border-line">
                           <p className="font-medium text-ink mb-1">{__t('hipoteza-przyczyny-glownej-mkhlrh')}</p>
@@ -874,7 +874,7 @@ export function AgentTimelineDebuggerView({
                   onClick={() => (replayOpen ? setReplayOpen(false) : openDojoReplayAtCurrentFrame())}
                   className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                 >
-                  {replayOpen ? 'Ukryj konfigurator forka' : __t('nowy-fork-od-kroku-0-9rw5q0', { 0: safeFrameIdx + 1 })}
+                  {replayOpen ? __t('ukryj-konfigurator-forka-cyuk0s') : __t('nowy-fork-od-kroku-0-9rw5q0', { 0: safeFrameIdx + 1 })}
                 </button>
               </div>
 
@@ -1059,8 +1059,8 @@ export function AgentTimelineDebuggerView({
                             {__t('oryginalna-galaz-przed-forkiem-po-eql3y7')}{activeFork.forkFrameIndex + 1})
                           </p>
                           <p className="font-mono tabular-nums text-[11px] text-muted-ink">
-                            {__t('status-k6dje7')}{' '}<strong>{activeFork.originalBranchOutcome.status}</strong> · Kroki:{' '}
-                            {activeFork.originalBranchOutcome.totalStepsCount} · Tokeny:{' '}
+                            {__t('status-k6dje7')}{' '}<strong>{activeFork.originalBranchOutcome.status}</strong> {__t('kroki-jr2xbe')}{' '}
+                            {activeFork.originalBranchOutcome.totalStepsCount} {__t('tokeny-7hykz4')}{' '}
                             {activeFork.originalBranchOutcome.totalTokens} {__t('bledy-sqhgdg')}{' '}
                             {activeFork.originalBranchOutcome.errorsCount}
                           </p>
@@ -1074,8 +1074,8 @@ export function AgentTimelineDebuggerView({
                             {__t('nowa-galaz-dojo-replay-afsrhy')}{activeFork.replaySessionId})
                           </p>
                           <p className="font-mono tabular-nums text-[11px] text-ok">
-                            {__t('status-k6dje7')}{' '}<strong>{activeFork.replayBranchOutcome.status}</strong> · Kroki:{' '}
-                            {activeFork.replayBranchOutcome.totalStepsCount} · Tokeny:{' '}
+                            {__t('status-k6dje7')}{' '}<strong>{activeFork.replayBranchOutcome.status}</strong> {__t('kroki-jr2xbe')}{' '}
+                            {activeFork.replayBranchOutcome.totalStepsCount} {__t('tokeny-7hykz4')}{' '}
                             {activeFork.replayBranchOutcome.totalTokens} ({activeFork.comparison.tokenSavingsPct >= 0 ? `-${activeFork.comparison.tokenSavingsPct}%` : `+${Math.abs(activeFork.comparison.tokenSavingsPct)}%`}{__t('bledy-xtluil')}{' '}
                             {activeFork.replayBranchOutcome.errorsCount}
                           </p>

@@ -135,7 +135,7 @@ export function registerSandboxTools(
           }
           const resolved = await resolveTaskSecrets((name) => deps.secrets!.get(name), secretNames)
           if (resolved.missing.length > 0) {
-            await recordRefusal('SANDBOX_SECRET_MISSING', `Brak sekretu w SecretStore: ${resolved.missing.join(', ')}.`)
+            await recordRefusal('SANDBOX_SECRET_MISSING', `No secret in the SecretStore: ${resolved.missing.join(', ')}.`)
             return {
               isError: true,
               content: [
@@ -183,7 +183,7 @@ export function registerSandboxTools(
           if (deniedHosts.length > 0) {
             errorCode = 'SANDBOX_EGRESS_DENIED'
             ok = false
-            errorMessage = `Egress zablokowany dla: ${deniedHosts.join(', ')}. Dozwolone: ${egress.hosts.join(', ') || '(brak)'}.`
+            errorMessage = `Egress blocked for: ${deniedHosts.join(', ')}. Allowed: ${egress.hosts.join(', ') || '(none)'}.`
           } else if (
             !errorCode &&
             !ok &&

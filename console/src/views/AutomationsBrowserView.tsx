@@ -53,7 +53,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
   const [whSlug, setWhSlug] = useState('')
   const [whActionType, setWhActionType] = useState<'mcp_tool' | 'agent_run'>('mcp_tool')
   const [whToolName, setWhToolName] = useState('task_add')
-  const [whPrompt, setWhPrompt] = useState('Przeanalizuj zdarzenie webhook: {{payload}}')
+  const [whPrompt, setWhPrompt] = useState(__t('przeanalizuj-zdarzenie-webhook-payload-ja3mx7'))
   const [createdWebhookSecret, setCreatedWebhookSecret] = useState<{ slug: string; secret: string } | null>(null)
 
   // Interactive browser state
@@ -264,7 +264,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
         <div>
           <h2 className="text-sm font-semibold">{__t('automatyzacje-cron-webhooki-i-interaktywna-3zkcfb')}</h2>
           <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            Cron: {cronJobs.length} · Webhooki: {webhooks.length} {__t('historia-7dcup5')}{' '}{executions.length} {__t('sesje-cdp-0vko9f')}{' '}{browserState?.sessions.length ?? 0}
+            Cron: {cronJobs.length} {__t('webhooki-fzu9ek')}{' '}{webhooks.length} {__t('historia-7dcup5')}{' '}{executions.length} {__t('sesje-cdp-0vko9f')}{' '}{browserState?.sessions.length ?? 0}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -272,7 +272,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             {(
               [
                 ['cron', `Cron (${cronJobs.length})`],
-                ['webhooks', `Webhooki (${webhooks.length})`],
+                ['webhooks', __t('webhooki-0-xli0rc', { 0: webhooks.length })],
                 ['history', __t('historia-0-541uzb', { 0: executions.length })],
                 ['browser', __t('przegladarka-0-h98ijq', { 0: browserState?.sessions.length ?? 0 })],
               ] as const
@@ -357,7 +357,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         onClick={() => void handleToggleCron(job)}
                         className="px-2.5 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                       >
-                        {job.enabled ? 'Pauza' : __t('wznow-wwfy5c')}
+                        {job.enabled ? __t('pauza-eoh9zw') : __t('wznow-wwfy5c')}
                       </button>
                       <button
                         type="button"
@@ -420,8 +420,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             </div>
             <div>
               <label htmlFor="cron-action" className="block text-xs text-ink mb-1">
-                Typ akcji
-              </label>
+                {__t('typ-akcji-396xau')}</label>
               <select
                 id="cron-action"
                 value={cronActionType}
@@ -477,7 +476,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             {createdWebhookSecret && (
               <div className="p-4 rounded-lg bg-warn-soft border border-warn-soft space-y-2 text-xs">
                 <p className="font-semibold text-warn">
-                  Jednorazowy token webhooka /api/hooks/{createdWebhookSecret.slug}
+                  {__t('jednorazowy-token-webhooka-api-hooks-kb5eap')}{createdWebhookSecret.slug}
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 p-2 rounded bg-raised text-ink font-mono break-all">
@@ -492,8 +491,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   </button>
                 </div>
                 <p className="font-mono text-[11px] text-warn break-all">
-                  curl -X POST &quot;{window.location.origin}/api/hooks/{createdWebhookSecret.slug}&quot; -H &quot;Content-Type: application/json&quot; -H &quot;X-Webhook-Token: {createdWebhookSecret.secret}&quot; -d &apos;&#123;&quot;title&quot;:&quot;Zdarzenie z webhooka&quot;&#125;&apos;
-                </p>
+                  curl -X POST &quot;{window.location.origin}/api/hooks/{createdWebhookSecret.slug}&quot; -H &quot;Content-Type: application/json&quot; -H &quot;X-Webhook-Token: {createdWebhookSecret.secret}{__t('d-123-title-zdarzenie-z-uxwybc')}{' '}</p>
               </div>
             )}
 
@@ -517,7 +515,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                           POST /api/hooks/{wh.slug}
                         </p>
                         <p className="text-[11px] font-mono tabular-nums text-muted-ink">
-                          {__t('cel-4sqann')}{' '}{wh.actionType === 'mcp_tool' ? wh.toolName : 'agent_run'} {__t('wywolan-5czz8r')}{' '}{wh.triggerCount} · Prefiks tokenu: {wh.secretPrefix}{__t('ostatnie-830p8d')}{' '}{formatTimestamp(wh.lastTriggeredAt)}
+                          {__t('cel-4sqann')}{' '}{wh.actionType === 'mcp_tool' ? wh.toolName : 'agent_run'} {__t('wywolan-5czz8r')}{' '}{wh.triggerCount} {__t('prefiks-tokenu-g2kzvi')}{' '}{wh.secretPrefix}{__t('ostatnie-830p8d')}{' '}{formatTimestamp(wh.lastTriggeredAt)}
                         </p>
                       </div>
                       <button
@@ -550,7 +548,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   required
                   value={whName}
                   onChange={(e) => setWhName(e.target.value)}
-                  placeholder="np. Alerty CI/CD"
+                  placeholder={__t('np-alerty-ci-cd-iutmtm')}
                   className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
@@ -570,8 +568,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             </div>
             <div>
               <label htmlFor="wh-action" className="block text-xs text-ink mb-1">
-                Typ akcji
-              </label>
+                {__t('typ-akcji-396xau')}</label>
               <select
                 id="wh-action"
                 value={whActionType}
@@ -615,7 +612,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Wygeneruj webhook</span>
+              <span>{__t('wygeneruj-webhook-ibtto4')}</span>
             </button>
           </form>
         </div>
@@ -754,7 +751,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     type="text"
                     value={typeTextInput}
                     onChange={(e) => setTypeTextInput(e.target.value)}
-                    placeholder="Tekst do wpisania (opcjonalnie)"
+                    placeholder={__t('tekst-do-wpisania-opcjonalnie-ierczc')}
                     className="px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
@@ -765,8 +762,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     onClick={() => void handleBrowserAction('click')}
                     className="px-3 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                   >
-                    Kliknij selektor
-                  </button>
+                    {__t('kliknij-selektor-wqgef4')}</button>
                   <button
                     type="button"
                     disabled={Boolean(busy)}
@@ -784,7 +780,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium">Interaktywne elementy DOM ({activeSnapshot.interactiveElements.length})</p>
+                  <p className="text-xs font-medium">{__t('interaktywne-elementy-dom-1qvrl9')}{activeSnapshot.interactiveElements.length})</p>
                   <div className="max-h-48 overflow-y-auto divide-y divide-line border border-line rounded-md">
                     {activeSnapshot.interactiveElements.map((el, i) => (
                       <button

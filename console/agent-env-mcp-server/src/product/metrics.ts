@@ -317,7 +317,7 @@ export function computeWindow(
       'Minutes from the first write in the home to the first task with outcome: success. Independent of the window.',
     )
   } else {
-    push('ttfs', null, 0, { outcomes: records.outcomes.length }, pick(lang, firstSuccess ? 'Brak pierwszego zapisu.' : 'Brak zadania z outcome: success.', firstSuccess ? 'No first record yet.' : 'No task with outcome: success.'))
+    push('ttfs', null, 0, { outcomes: records.outcomes.length }, pick(lang, firstSuccess ? 'No first write yet.' : 'No task with outcome: success.', firstSuccess ? 'No first record yet.' : 'No task with outcome: success.'))
   }
 
   // Autonomy: a success whose session carries no approval request. A success
@@ -366,7 +366,7 @@ export function computeWindow(
       savingPct: round(savingPct) ?? 0,
     },
     savingPct === null
-      ? pick(lang, 'Brak zadania z sukcesem i paragonem; cel −20% wymaga linii bazowej.', 'No task with both a success and a receipt; the -20% target needs a baseline.')
+      ? pick(lang, 'No task with a success and a receipt yet; a −20% target needs a baseline.', 'No task with both a success and a receipt; the -20% target needs a baseline.')
       : `Median against the receipt baseline price: ${(savingPct * 100).toFixed(1)}% saved. The -20% plan target needs a 0.6 benchmark on the same task set, so no alert is raised.`,
   )
 

@@ -180,7 +180,7 @@ export function AgentPersonaModelerPanel({
         modifierSha256: res.persona.modifierSha256,
       })
       setFeedback(
-        __t('zapisano-i-skompilowano-archetyp-yaml-qywyea', { 0: res.persona.name, 1: res.persona.slug, 2: res.persona.modifierSha256.slice(0, 12), 3: res.persona.autoInjectInDojo ? ' — aktywne automatyczne wstrzykiwanie do nowych sesji Dojo.' : '.' }),
+        __t('zapisano-i-skompilowano-archetyp-yaml-qywyea', { 0: res.persona.name, 1: res.persona.slug, 2: res.persona.modifierSha256.slice(0, 12), 3: res.persona.autoInjectInDojo ? __t('aktywne-automatyczne-wstrzykiwanie-do-nowych-zzh7kq') : '.' }),
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('blad-zapisu-szablonu-yaml-persony-u6vf7n'))
@@ -265,14 +265,11 @@ export function AgentPersonaModelerPanel({
             <div className="flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-accent" />
               <h2 className="text-base font-semibold text-ink">
-                Agent Persona Modeler (Szablony Behawioralne YAML &amp; Auto-Iniekcja System-Promptu w Dojo)
-              </h2>
+                {__t('agent-persona-modeler-szablony-behawioralne-2zotjn')}</h2>
             </div>
             <p className="text-xs text-ink max-w-3xl">
               {__t('definiuj-wysokopoziomowe-archetypy-zachowania-ag-3pqmjx')}{' '}<strong>Conservative Debugger</strong>,{' '}
-              <strong>Creative Prototyper</strong>, <strong>Zero-Trust Security Sentinel</strong>{__t('za-pomoca-deklaratywnych-szablonow-yaml-illa3y')}{' '}<code>systemInstruction</code> i
-              automatycznie wstrzykuje do nowych sesji w Poligonie Dojo.
-            </p>
+              <strong>Creative Prototyper</strong>, <strong>Zero-Trust Security Sentinel</strong>{__t('za-pomoca-deklaratywnych-szablonow-yaml-illa3y')}{' '}<code>systemInstruction</code> {__t('i-automatycznie-wstrzykuje-do-nowych-uqwwep')}{' '}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -311,8 +308,7 @@ export function AgentPersonaModelerPanel({
 
           <div className="p-3 rounded-md bg-raised border border-line">
             <div className="text-[11px] text-muted-ink">
-              Zarejestrowane archetypy YAML
-            </div>
+              {__t('zarejestrowane-archetypy-yaml-hfkh4l')}</div>
             <div className="text-sm font-mono font-semibold text-ink mt-1 tabular-nums">
               {report?.archetypes.length ?? 0} {__t('archetypow-lndspf')}{report?.autoInjectEnabledCount ?? 0} auto-inject)
             </div>
@@ -322,8 +318,7 @@ export function AgentPersonaModelerPanel({
             <div className="text-[11px] text-muted-ink">
               {__t('laczna-liczba-wstrzykniec-do-sesji-jqh2qw')}</div>
             <div className="text-sm font-mono font-semibold text-accent mt-1 tabular-nums">
-              {report?.totalInjectionsCount ?? 0} sesji agentowych
-            </div>
+              {report?.totalInjectionsCount ?? 0} {__t('sesji-agentowych-h49628')}{' '}</div>
           </div>
         </div>
       </div>
@@ -335,8 +330,7 @@ export function AgentPersonaModelerPanel({
         >
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -344,8 +338,7 @@ export function AgentPersonaModelerPanel({
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -356,7 +349,7 @@ export function AgentPersonaModelerPanel({
           <div className="bg-surface border border-line rounded-lg p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
-                Archetypy Behawioralne ({report?.archetypes.length ?? 0})
+                {__t('archetypy-behawioralne-v6ifwn')}{report?.archetypes.length ?? 0})
               </h3>
               <span className="text-[11px] font-mono text-muted-ink">YAML v1</span>
             </div>
@@ -390,7 +383,7 @@ export function AgentPersonaModelerPanel({
                           )}
                         </div>
                         <div className="text-[11px] font-mono text-muted-ink mt-0.5">
-                          {persona.slug} · ryzyko: {persona.parsedSpec.riskTolerance} {__t('wstrzykniec-pkgsvt')}{' '}
+                          {persona.slug} {__t('ryzyko-nxynsu')}{' '}{persona.parsedSpec.riskTolerance} {__t('wstrzykniec-pkgsvt')}{' '}
                           {persona.injectionsCount}
                         </div>
                         <p className="text-xs text-ink mt-1.5 line-clamp-2">
@@ -451,7 +444,7 @@ export function AgentPersonaModelerPanel({
               <div>
                 <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
                   <FileCode2 className="w-4 h-4 text-accent" />
-                  <span>Edytor Szablonu YAML Archetypu Behawioralnego</span>
+                  <span>{__t('edytor-szablonu-yaml-archetypu-behawioralnego-e67iq3')}</span>
                 </h3>
                 <p className="text-xs text-muted-ink mt-0.5">
                   {__t('obslugiwane-klucze-ug5bf9')}{' '}<code>archetype_name</code>, <code>slug</code>, <code>category</code>,{' '}
@@ -476,7 +469,7 @@ export function AgentPersonaModelerPanel({
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  {saving ? 'Kompilacja YAML…' : __t('skompiluj-i-zapisz-archetyp-yaml-38t7y0')}
+                  {saving ? __t('kompilacja-yaml-kal7n1') : __t('skompiluj-i-zapisz-archetyp-yaml-38t7y0')}
                 </button>
               </div>
             </div>
@@ -487,7 +480,7 @@ export function AgentPersonaModelerPanel({
                   htmlFor="persona-yaml-editor"
                   className="text-xs font-medium text-ink"
                 >
-                  Definicja YAML ({selectedPersona?.name ?? __t('nowy-archetyp-bntzqm')})
+                  {__t('definicja-yaml-3zeslx')}{selectedPersona?.name ?? __t('nowy-archetyp-bntzqm')})
                 </label>
                 <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
                   <input
@@ -524,11 +517,10 @@ export function AgentPersonaModelerPanel({
                           : 'bg-danger-soft text-danger'
                       }`}
                     >
-                      {livePreview.valid ? 'YAML ZWERYFIKOWANY' : __t('blad-walidacji-yaml-y8729z')}
+                      {livePreview.valid ? __t('yaml-zweryfikowany-lqbfxr') : __t('blad-walidacji-yaml-y8729z')}
                     </span>
                     <span className="text-xs font-semibold text-ink">
-                      Skompilowany Modyfikator System-Promptu (wstrzykiwany do Dojo Runner)
-                    </span>
+                      {__t('skompilowany-modyfikator-system-promptu-wstrzyki-lu8smc')}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -545,8 +537,7 @@ export function AgentPersonaModelerPanel({
                       {copiedKey === 'compiled-prompt' ? (
                         <>
                           <Check className="w-3 h-3 text-ok" />
-                          Skopiowano
-                        </>
+                          {__t('skopiowano-qkqmur')}{' '}</>
                       ) : (
                         <>
                           <Copy className="w-3 h-3" />
@@ -597,7 +588,7 @@ export function AgentPersonaModelerPanel({
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                 {__t('rejestr-wstrzykniec-system-promptu-do-h19xvl')}{report?.recentInjectionReceipts.length ?? 0})
               </h3>
-              <span className="text-[11px] text-muted-ink">Dowody wykonania (Run ID &amp; SHA-256)</span>
+              <span className="text-[11px] text-muted-ink">{__t('dowody-wykonania-run-id-sha-pzjucp')}</span>
             </div>
 
             {(report?.recentInjectionReceipts ?? []).length === 0 ? (
@@ -619,7 +610,7 @@ export function AgentPersonaModelerPanel({
                         <span className="font-mono text-[11px] text-muted-ink">Run: {rec.runId}</span>
                       </div>
                       <div className="text-[11px] font-mono text-muted-ink">
-                        {__t('sesja-bl52wj')}{' '}{rec.sessionId} · Hash promptu: {rec.modifierSha256.slice(0, 12)}
+                        {__t('sesja-bl52wj')}{' '}{rec.sessionId} {__t('hash-promptu-yg46an')}{' '}{rec.modifierSha256.slice(0, 12)}
                       </div>
                     </div>
                     <span className="text-[11px] font-mono text-muted-ink">{formatTimestamp(rec.injectedAt)}</span>

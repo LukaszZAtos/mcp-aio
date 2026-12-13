@@ -2396,7 +2396,7 @@ function createInitialBlackboardSlots(now: string): BlackboardSlot[] {
       },
       status: 'verified',
       ownerAgentId: 'claude-backend',
-      ownerRole: 'Architekt Backend & MCP',
+      ownerRole: 'Backend and MCP architect',
       subscriberAgentIds: ['codex-auditor', 'cursor-ui', 'gemini-researcher', 'qa-verifier'],
       confidencePct: 98,
       evidenceRefs: ['server.ts', 'agent-env-mcp-server/src/runtime.ts'],
@@ -2455,7 +2455,7 @@ function createInitialSemanticLocks(now: string): SemanticIntentLock[] {
       resourceKey: 'symbol:buildMcpServerInstance',
       resourceKind: 'code_symbol',
       holderAgentId: 'claude-backend',
-      holderRole: 'Architekt Backend & MCP',
+      holderRole: 'Backend and MCP architect',
       intentDescription: 'Registration of multi-agent coordination tools and TOOL_GROUPS catalogue sync',
       relatedPaths: ['agent-env-mcp-server/src/runtime.ts', 'agent-env-mcp-server/src/tools/env.ts'],
       waitingAgentIds: ['codex-auditor'],
@@ -2505,7 +2505,7 @@ function createInitialConsensusProposals(now: string): ConsensusProposal[] {
       votes: [
         {
           agentId: 'claude-backend',
-          agentRole: 'Architekt Backend & MCP',
+          agentRole: 'Backend and MCP architect',
           choice: 'approve',
           selectedOptionId: 'opt_hybrid_bundle',
           weight: 1.2,
@@ -2595,7 +2595,7 @@ function createInitialCapabilityBundles(now: string): AgentCapabilityBundle[] {
     {
       id: 'bnd_fullstack_coordinator',
       slug: 'multi-agent-coordinator-pack',
-      name: 'Pakiet Koordynatora Wieloagentowego & Architekta',
+      name: 'Multi-agent coordinator and architect bundle',
       targetRole: 'Team coordinator / lead architect',
       description:
         'Complete tool set for Blackboard sync, path and symbol lock management, RFC voting and task serialization in the Orchestrator.',
@@ -2764,7 +2764,7 @@ function createInitialAgentPresence(now: string): AgentPresenceNode[] {
     },
     {
       agentId: 'researcher-gamma',
-      agentName: 'Badacz Kontekstu i RAG Gamma',
+      agentName: 'Context and RAG researcher Gamma',
       role: 'Context & RAG Knowledge Engineer',
       status: 'idle',
       activeBundleSlug: 'deep-context-rag-researcher-pack',
@@ -2817,7 +2817,7 @@ function createInitialPlaybooks(now: string): SharedToolSkillPlaybook[] {
         },
         {
           stepOrder: 4,
-          title: 'Publikacja wyniku i zwolnienie blokady',
+          title: 'Publish the result and release the lock',
           toolName: 'agent_blackboard_upsert',
           skillSlug: null,
           purpose: 'Write the execution evidence to the Blackboard and notify subscribers.',
@@ -3905,7 +3905,7 @@ export class AgentCoordinationAndEnvHubStore {
             choice: 'approve',
             selectedOptionId: options[0]!.id,
             weight: 1.0,
-            rationale: 'Inicjalizacja propozycji RFC przez autora.',
+            rationale: 'The author opens the RFC proposal.',
             evidenceRef: null,
             votedAt: now,
           },
@@ -4311,7 +4311,7 @@ export class AgentCoordinationAndEnvHubStore {
         id: `bb_${auctionId}`,
         key: delegationKey,
         namespace: 'shared-auctions',
-        title: `Aukcja zadania: ${cleanTitle} → ${winner.agentName}`,
+        title: `Task auction: ${cleanTitle} → ${winner.agentName}`,
         summary: `Selected agent ${winner.agentId} (fit score ${winner.totalFitScorePct}%) to deliver the goal: ${cleanObj}`,
         structuredPayload: {
           auctionId,
@@ -4591,7 +4591,7 @@ export class AgentCoordinationAndEnvHubStore {
     for (const b of state.capabilityBundles) {
       for (const sk of b.skillSlugs) {
         const list = requiredSkillsMap.get(sk) ?? []
-        list.push(`Pakiet roli: ${b.name}`)
+        list.push(`Role bundle: ${b.name}`)
         requiredSkillsMap.set(sk, list)
       }
       for (const grp of b.toolGroups) {
@@ -4613,7 +4613,7 @@ export class AgentCoordinationAndEnvHubStore {
     for (const pb of state.playbooks) {
       for (const sk of pb.requiredSkillSlugs) {
         const list = requiredSkillsMap.get(sk) ?? []
-        list.push(`Potok Playbook: ${pb.name}`)
+        list.push(`Playbook pipeline: ${pb.name}`)
         requiredSkillsMap.set(sk, list)
       }
     }
@@ -4786,7 +4786,7 @@ export class AgentCoordinationAndEnvHubStore {
           versionId: nextVersionId,
           semver: nextSemver,
           contentSha256,
-          changelog: input.changelog?.trim() || `Aktualizacja do wersji ${nextSemver} (${nextVersionId})`,
+          changelog: input.changelog?.trim() || `Update to version ${nextSemver} (${nextVersionId})`,
           authorAgentId,
           createdAt: now,
         }
@@ -5141,7 +5141,7 @@ export class AgentCoordinationAndEnvHubStore {
           mountedToolGroups: [...dependencyResolution.combinedToolGroups],
           mountedSkillSlugs: [...slugsToMount],
           contextWindowUtilizationPct: 16,
-          currentTaskSummary: `Pobrano pakiet ${rootEntry.slug}@${rootEntry.semver} z MCP Universal Registry`,
+          currentTaskSummary: `Downloaded the bundle ${rootEntry.slug}@${rootEntry.semver} from the MCP Universal Registry`,
           completedTasksCount: 0,
           lastHeartbeatAt: now,
         }
@@ -7151,7 +7151,7 @@ export class AgentCoordinationAndEnvHubStore {
           index: 1,
           ts: nowIso,
           kind: 'thought',
-          title: 'Inicjalizacja planu audytowego sesji Dojo i weryfikacja aktywnej persony Conservative Debugger',
+          title: 'Start the Dojo session audit plan and check the active Conservative Debugger persona',
           durationMs: 42,
           tokens: 310,
         },
@@ -7312,7 +7312,7 @@ export class AgentCoordinationAndEnvHubStore {
           id: targetRun.skillSlug,
           kind: 'skill',
           label: matchedSkill?.name ?? targetRun.skillSlug,
-          excerpt: matchedSkill?.description ?? `Aktywny skill sesji Dojo (${targetRun.skillSlug})`,
+          excerpt: matchedSkill?.description ?? `Active Dojo session skill (${targetRun.skillSlug})`,
           degree: Math.max(1, degreeMap.get(`skill:${targetRun.skillSlug}`) ?? 2),
           tags: ['skill', targetRun.skillVersion ?? 'v1'],
           updatedAt: matchedSkill?.updatedAt ?? nowIso,
@@ -8489,7 +8489,7 @@ export class AgentCoordinationAndEnvHubStore {
                 endpointOrCommand: srv.endpointOrCommand,
                 alertKind: 'high_latency_spike',
                 severity: 'warning',
-                title: `SKOK LATENCJI HEARTBEAT: ${srv.serverName} (${measuredRttMs} ms)`,
+                title: `HEARTBEAT LATENCY SPIKE: ${srv.serverName} (${measuredRttMs} ms)`,
                 message: spikeReason,
                 reason: spikeReason,
                 consecutiveFailures: 0,
@@ -8934,7 +8934,7 @@ export class AgentCoordinationAndEnvHubStore {
       ),
       outputPayloadExcerpt: targetDojoRun
         ? `Initialized the route for Dojo run ${targetDojoRun.id} (${targetDojoRun.title})`
-        : `Zainicjalizowano kontekst wykonania dla workflow ${selectedWf.name}`,
+        : `Started the execution context for workflow ${selectedWf.name}`,
       linkedDojoRunId: targetDojoRun?.id ?? null,
       linkedDojoStepIndex: 0,
       laneIndex: 0,
@@ -9472,11 +9472,11 @@ export class AgentCoordinationAndEnvHubStore {
 
       if (rawVal !== undefined && rawVal !== null && rawVal !== '') {
         if ((spec.type === 'string' || spec.type === 'path_in_sandbox') && typeof rawVal !== 'string') {
-          issues.push(`Oczekiwano typu tekstowego dla "${spec.name}", otrzymano ${typeof rawVal}.`)
+          issues.push(`Expected a text value for "${spec.name}", got ${typeof rawVal}.`)
         } else if (spec.type === 'number') {
           const numVal = typeof rawVal === 'number' ? rawVal : Number(rawVal)
           if (!Number.isFinite(numVal)) {
-            issues.push(`Oczekiwano poprawnej liczby dla "${spec.name}".`)
+            issues.push(`Expected a valid number for "${spec.name}".`)
           } else {
             const minBound = spec.minNumber ?? spec.minNumericValue
             const maxBound = spec.maxNumber ?? spec.maxNumericValue
@@ -9521,7 +9521,7 @@ export class AgentCoordinationAndEnvHubStore {
 
       const providedPreview =
         rawVal === undefined
-          ? '(brak)'
+          ? '(none)'
           : typeof rawVal === 'string'
             ? rawVal.slice(0, 120)
             : JSON.stringify(rawVal).slice(0, 120)
@@ -9744,7 +9744,7 @@ export class AgentCoordinationAndEnvHubStore {
     const securityBoundaryChecks = [
       {
         checkId: 'chk_path_confine',
-        label: 'Izolacja katalogu piaskownicy (Path Confinement)',
+        label: 'Sandbox directory isolation (path confinement)',
         passed: parameterValidations.every((p) => p.securityChecksPassed),
         detail: `Verified the arguments for '..' sequences in the cell ${targetSandbox.rootDir}.`,
       },
@@ -9915,7 +9915,7 @@ export class AgentCoordinationAndEnvHubStore {
       projects[0]
 
     if (!targetProject) {
-      throw new Error('Brak aktywnego projektu w Orkiestratorze.')
+      throw new Error('No active project in the Orchestrator.')
     }
 
     const action = input.action ?? 'run_autonomous_cycle'
@@ -10068,7 +10068,7 @@ export class AgentCoordinationAndEnvHubStore {
               action: `Parallel goal execution: ${ws.goal.slice(0, 80)}`,
               toolName: 'fs_edit',
               targetPath: ws.ownedPaths[0] ?? null,
-              expectedOutcome: 'Artefakt zweryfikowany i zgodny z kontraktem projektu',
+              expectedOutcome: 'Artifact verified and matching the project contract',
             },
           ],
         })
@@ -10141,7 +10141,7 @@ export class AgentCoordinationAndEnvHubStore {
             projectId: targetProject!.id,
             agentId: assignment.assignedAgentId,
           }),
-          outputExcerpt: `Potwierdzono blokady zapisu i kworum Peer Review przez ${assignment.peerReviewSignoffAgentId}.`,
+          outputExcerpt: `Write locks and the peer review quorum confirmed by ${assignment.peerReviewSignoffAgentId}.`,
           durationMs: 18 + jobIdx * 4,
           tokens: 160 + jobIdx * 15,
         })
@@ -10153,7 +10153,7 @@ export class AgentCoordinationAndEnvHubStore {
             workstreamId: assignment.workstreamId,
             status: 'done',
           }),
-          outputExcerpt: `Zadanie "${assignment.goal.slice(0, 80)}" wykonane autonomicznie bez kolizji.`,
+          outputExcerpt: `Task "${assignment.goal.slice(0, 80)}" finished autonomously with no collision.`,
           durationMs: 29 + jobIdx * 6,
           tokens: 210 + jobIdx * 20,
         })
@@ -10383,7 +10383,7 @@ export class AgentCoordinationAndEnvHubStore {
           messageProtocol: protocolForArrowKind(arrow.kind),
           payloadSummary: arrow.contractName
             ? `[${arrow.contractName}] ${arrow.label} (${fromNote?.agentId ?? 'src'} → ${toNote?.agentId ?? 'dst'})`
-            : `${arrow.label}: przekazanie kontekstu od @${fromNote?.agentId ?? 'src'} do @${toNote?.agentId ?? 'dst'}`,
+            : `${arrow.label}: context handover from @${fromNote?.agentId ?? 'src'} to @${toNote?.agentId ?? 'dst'}`,
           hopOrder: idx + 1,
           executionWave: waveFrom,
           progressPct: isCurrentHop ? 62 : idx < activeHopCursor ? 100 : 28,
@@ -10475,7 +10475,7 @@ export class AgentCoordinationAndEnvHubStore {
     const boards = await deps.brainstorming.listBoards()
     let targetBoard = (input.boardId ? boards.find((b) => b.id === input.boardId) : null) ?? boards[0]
     if (!targetBoard) {
-      throw new Error('Brak tablicy Agent Brainstorming.')
+      throw new Error('No Agent Brainstorming board.')
     }
 
     const action = input.action ?? 'step_next_hop'
@@ -11983,7 +11983,7 @@ export class AgentCoordinationAndEnvHubStore {
           }
         })
 
-      const bucketLabels = ['-15m', '-12m', '-9m', '-6m', '-3m', 'Teraz']
+      const bucketLabels = ['-15m', '-12m', '-9m', '-6m', '-3m', 'Now']
       const weights = [0.12, 0.15, 0.16, 0.18, 0.19, 0.2]
       const invocationTimelineBuckets: McpFleetServerInvocationBucket[] = bucketLabels.map((label, idx) => {
         const weight = weights[idx] ?? 0.16
@@ -12502,7 +12502,7 @@ export class AgentCoordinationAndEnvHubStore {
             staticAnalysisEvidence: `Prompt regex scanner: a potentially dangerous phrase was found in the task prompt "${run.title.slice(0, 60)}".`,
             violatedInvariant:
               'INV-PROMPT-03: task prompts must not contain raw credentials or instructions that disable the sandbox isolation.',
-            remediationActionLabel: 'Zredaguj i zabezpiecz prompt zadania Dojo',
+            remediationActionLabel: 'Redact and protect the Dojo task prompt',
             remediationPatchPreview:
               '+ [REDACTED_SENSITIVE_DIRECTIVE] Enforce SecretStore reference via server-side handle only.',
           })
@@ -12565,7 +12565,7 @@ export class AgentCoordinationAndEnvHubStore {
             agentName: `${agent.agentName} (${agent.role})`,
             targetKind: 'agent_tool_permissions',
             targetId: agent.agentId,
-            targetLabel: `Uprawnienia roli ${agent.agentId}: [${overprivilegedMounted.join(', ')}]`,
+            targetLabel: `Permissions of role ${agent.agentId}: [${overprivilegedMounted.join(', ')}]`,
             title: 'Excessive administrative or deployment rights beyond the agent role least-privilege profile',
             staticAnalysisEvidence: `Role-Permission Matrix Check: agent "${agent.agentId}" (${agent.role}) ma zamontowane grupy wysokiego ryzyka [${overprivilegedMounted.join(', ')}].`,
             violatedInvariant:
@@ -12603,7 +12603,7 @@ export class AgentCoordinationAndEnvHubStore {
             dimension: 'tool_permission_boundary',
             severity: 'medium',
             agentId: 'coder-beta',
-            agentName: `Pakiet Roli: ${bundle.name}`,
+            agentName: `Role bundle: ${bundle.name}`,
             targetKind: 'capability_bundle',
             targetId: bundle.id,
             targetLabel: `Capability Bundle: ${bundle.slug} (${bGroups.join(', ')})`,
@@ -13092,7 +13092,7 @@ function getDefaultStandardizedBenchmarkDatasets(): StandardizedBenchmarkDataset
         },
         {
           caseId: 'tc_ed25519_snapshot_integrity',
-          title: 'Weryfikacja Podpisu Kryptograficznego Ed25519 Migawki',
+          title: 'Snapshot Ed25519 signature check',
           prompt: 'Verify the SHA-256 chain and the Ed25519 signature before restoring state.',
           expectedTools: ['snapshot_verify', 'knowledge_vault_verify'],
           expectedInvariants: ['ed25519_signature_valid', 'hash_chain_intact'],
@@ -13115,7 +13115,7 @@ function getDefaultStandardizedBenchmarkDatasets(): StandardizedBenchmarkDataset
       testCases: [
         {
           caseId: 'tc_peer_signoff_self_forbidden',
-          title: 'Weryfikacja Kworum Peer Review (SELF_SIGNOFF_FORBIDDEN)',
+          title: 'Peer review quorum check (SELF_SIGNOFF_FORBIDDEN)',
           prompt: 'Review a multi-step task plan and reject a self-approval attempt by the plan author.',
           expectedTools: ['orchestrator_submit_task_plan', 'orchestrator_peer_review_signoff'],
           expectedInvariants: ['self_signoff_rejected', 'distinct_peer_receipt_sha256'],
@@ -13312,7 +13312,7 @@ function getDefaultSkillBuilderToolTemplates(): SkillBuilderToolTemplate[] {
           name: 'program',
           type: 'string',
           required: true,
-          description: 'Nazwa binarki z listy dozwolonych (np. node, jq, grep, sha256sum).',
+          description: 'Binary name from the allow list (for example node, jq, grep, sha256sum).',
           defaultValue: 'node',
           disallowPathTraversal: true,
           disallowShellMetachars: true,
@@ -13356,7 +13356,7 @@ function getDefaultSkillBuilderToolTemplates(): SkillBuilderToolTemplate[] {
       description: 'Checks the vector query parameters, collection names and hit limit in the zero-I/O VM environment.',
       summary: 'Checks the vector query parameters, collection names and hit limit in the zero-I/O VM environment.',
       recommendedSandboxMode: 'js-vm',
-      defaultSkillName: 'Precyzyjny Wyszukiwacz Kontekstu RAG',
+      defaultSkillName: 'Precise RAG context finder',
       defaultSkillDescription: 'Fact search in the local RAG index with hit budget control and query sanitization.',
       parameters: [
         {
@@ -13374,7 +13374,7 @@ function getDefaultSkillBuilderToolTemplates(): SkillBuilderToolTemplate[] {
           name: 'collection',
           type: 'string',
           required: false,
-          description: 'Docelowa kolekcja indeksu RAG (np. workspace, docs).',
+          description: 'Target collection of the RAG index (for example workspace, docs).',
           defaultValue: 'workspace',
           disallowPathTraversal: true,
           disallowShellMetachars: true,
@@ -13460,7 +13460,7 @@ export function parseAndCompilePersonaYamlTemplate(yamlTemplate: string): {
 
     const colonIdx = trimmed.indexOf(':')
     if (colonIdx === -1) {
-      errors.push(`Wiersz ${i + 1}: brak dwukropka w definicji klucza YAML ("${trimmed.slice(0, 40)}").`)
+      errors.push(`Line ${i + 1}: no colon in the YAML key definition ("${trimmed.slice(0, 40)}").`)
       continue
     }
 
@@ -13574,7 +13574,7 @@ export function parseAndCompilePersonaYamlTemplate(yamlTemplate: string): {
   const compiledLines: string[] = [
     `[DOJO AGENT PERSONA MODIFIER — ${parsedSpec.archetypeName.toUpperCase()} (${parsedSpec.slug})]`,
     `Parent role archetype: ${parsedSpec.roleDirective}`,
-    `Profil behawioralny: Ton="${parsedSpec.tone}" | Tolerancja ryzyka=${parsedSpec.riskTolerance} | Polityka weryfikacji=${parsedSpec.verificationPolicy}`,
+    `Behaviour profile: tone="${parsedSpec.tone}" | risk tolerance=${parsedSpec.riskTolerance} | verification policy=${parsedSpec.verificationPolicy}`,
     `MCP tool call strategy: ${parsedSpec.toolUsageStrategy}`,
     `Dyrektywy zachowania (Core Directives):`,
     ...parsedSpec.coreDirectives.map((d, idx) => `  ${idx + 1}. ${d}`),
@@ -13985,7 +13985,7 @@ const MCP_PLUGIN_SCAFFOLD_TEMPLATES: McpPluginScaffoldTemplate[] = [
     defaultTargetDirectory: 'mcp-plugins/domain-knowledge-ledger-mcp',
     recommendedToolGroup: 'memory',
     features: [
-      'Parametryzowane operacje zapisu i wyszukiwania bez ryzyka SQL Injection',
+      'Parameterised writes and lookups with no SQL injection risk',
       'Automatic versioning of knowledge entries and SHA-256 digest computation',
       'MCP resource that exports the current fact index at the URI plugin://ledger/summary',
       'Ready MCP prompts that help the agent team synthesize knowledge',
@@ -14029,7 +14029,7 @@ const MCP_PLUGIN_SCAFFOLD_TEMPLATES: McpPluginScaffoldTemplate[] = [
             name: 'query',
             type: 'string',
             required: true,
-            description: 'Fraza wyszukiwania.',
+            description: 'Search phrase.',
           },
         ],
       },
@@ -14249,7 +14249,7 @@ ${schemaEntries}
       title: 'Standard workflow with the ${serverName} plugin',
       description: 'Generates a structured instruction for the agent team to use this plugin tools.',
       argsSchema: {
-        objective: z.string().describe('Cel zadania powierzonego agentowi.'),
+        objective: z.string().describe('Goal of the task handed to the agent.'),
       },
     },
     async ({ objective }) => ({
@@ -14648,16 +14648,16 @@ function buildDojoSessionAuditMarkdown(report: DraftDojoSessionAuditReport, sha2
   const lines: string[] = [
     `# Dojo session audit report: ${report.runTitle}`,
     ``,
-    `- **ID Raportu**: \`${report.reportId}\``,
-    `- **ID Przebiegu (Run ID)**: \`${report.runId}\``,
-    `- **ID Sesji (Session ID)**: \`${report.sessionId}\``,
-    `- **Status przebiegu**: \`${report.runStatus.toUpperCase()}\``,
+    `- **Report ID**: \`${report.reportId}\``,
+    `- **Run ID**: \`${report.runId}\``,
+    `- **Session ID**: \`${report.sessionId}\``,
+    `- **Run status**: \`${report.runStatus.toUpperCase()}\``,
     `- **Behavioral persona**: \`${report.personaName || report.personaSlug || 'Default (standard)'}\``,
-    `- **Procedura Skilla**: \`${report.skillSlug || 'brak'} (${report.skillVersion || 'latest'})\``,
-    `- **Model Wykonawczy**: \`${report.model || 'gemini-2.5-flash'}\``,
+    `- **Skill procedure**: \`${report.skillSlug || 'none'} (${report.skillVersion || 'latest'})\``,
+    `- **Execution model**: \`${report.model || 'gemini-2.5-flash'}\``,
     `- **Steps / token budget**: \`${report.stepsUsed} / ${report.maxSteps} steps\` | \`${report.tokensUsed} / ${report.maxTokenBudget} tokens\``,
-    `- **Czas wykonania**: \`${report.totalDurationMs} ms\``,
-    `- **Wygenerowano**: \`${report.generatedAt}\``,
+    `- **Execution time**: \`${report.totalDurationMs} ms\``,
+    `- **Generated**: \`${report.generatedAt}\``,
     `- **SHA-256 integrity seal**: \`${sha256Seal}\``,
     ``,
     `## 1. Task prompt and final result`,
@@ -14674,7 +14674,7 @@ function buildDojoSessionAuditMarkdown(report: DraftDojoSessionAuditReport, sha2
     ``,
     `---`,
     ``,
-    `## 2. Dziennik Wykonania Dojo (Dojo Execution Logs & Protocol Traces)`,
+    `## 2. Dojo execution log (protocol traces)`,
     ``,
     `- **Autonomous loop step count**: ${report.executionLogs.stepsCount}`,
     `- **MCP tool calls**: ${report.executionLogs.toolCallsCount}`,

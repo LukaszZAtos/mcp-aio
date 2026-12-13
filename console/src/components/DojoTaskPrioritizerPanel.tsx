@@ -111,7 +111,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
 
       setOverview(res.overview)
       setToast(
-        `Zaktualizowano Q-Table dla archetypu "${res.updatedArchetype.label}": Q ${res.episode.previousQValue.toFixed(1)} → ${res.episode.newQValue.toFixed(1)} (nagroda R=${res.episode.computedReward.toFixed(2)}).`,
+        __t('zaktualizowano-q-table-dla-archetypu-21p5w5', { 0: res.updatedArchetype.label, 1: res.episode.previousQValue.toFixed(1), 2: res.episode.newQValue.toFixed(1), 3: res.episode.computedReward.toFixed(2) }),
       )
       if (onPrioritiesApplied) {
         onPrioritiesApplied()
@@ -146,8 +146,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
           <div className="flex items-center gap-2">
             <Flame className="h-4 w-4 text-warn" />
             <h3 className="text-sm font-semibold text-ink">
-              Dojo Task Prioritizer — Silnik Priorytetyzacji RL (Bottleneck Resolver)
-            </h3>
+              {__t('dojo-task-prioritizer-silnik-priorytetyzacji-lrit5x')}</h3>
             <span className="rounded border border-accent/70 bg-accent/60 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
               Bellman TD Q-Learning (α={overview.rlHyperparameters.learningRateAlpha}, γ={overview.rlHyperparameters.discountFactorGamma})
             </span>
@@ -164,7 +163,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             className="inline-flex items-center gap-1.5 rounded border border-warn/60 bg-warn px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-warn disabled:opacity-50"
           >
             <Zap className="h-3.5 w-3.5" />
-            {applying ? __t('przypisywanie-tagow-rl-i5x709') : 'Zastosuj Priorytety i Tagi RL w Orchestratorze'}
+            {applying ? __t('przypisywanie-tagow-rl-i5x709') : __t('zastosuj-priorytety-i-tagi-rl-o28mih')}
           </button>
           <button
             type="button"
@@ -205,7 +204,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
               / {overview.prioritizedQueue.length} {__t('zadan-w-kolejce-g7xtmd')}{' '}</span>
           </div>
           <div className="mt-1 text-[11px] text-muted-ink">
-            Podniesione strumienie: {overview.summaryStats.elevatedWorkstreamsCount}
+            {__t('podniesione-strumienie-ir54vh')}{' '}{overview.summaryStats.elevatedWorkstreamsCount}
           </div>
         </div>
 
@@ -228,14 +227,12 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             -{overview.summaryStats.estimatedLeadTimeReductionPct}%
           </div>
           <div className="mt-1 text-[11px] text-muted-ink">
-            {__t('sr-wynik-rl-czolowki-kolejki-7crwu8')}{' '}{overview.summaryStats.averageTopQueueQValue} pkt
-          </div>
+            {__t('sr-wynik-rl-czolowki-kolejki-7crwu8')}{' '}{overview.summaryStats.averageTopQueueQValue} {__t('pkt-s37xrc')}{' '}</div>
         </div>
 
         <div className="rounded border border-line-strong bg-raised/70 p-3">
           <div className="text-[11px] uppercase tracking-wider text-muted-ink">
-            Lider Archetypu Q-Table
-          </div>
+            {__t('lider-archetypu-q-table-sbzdl4')}</div>
           <div className="mt-1 font-mono text-sm font-semibold text-accent truncate">
             {overview.qTable[0]?.label ?? '—'}
           </div>
@@ -266,7 +263,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                     <th className="px-2.5 py-2">{__t('zadanie-strumien-pracy-cquym0')}</th>
                     <th className="px-2.5 py-2">Odblokowania</th>
                     <th className="px-2.5 py-2 text-right">{__t('wynik-rl-6ujyzh')}</th>
-                    <th className="px-2.5 py-2">Priorytet & Tagi RL</th>
+                    <th className="px-2.5 py-2">{__t('priorytet-tagi-rl-2m89aq')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-strong/70">
@@ -296,9 +293,9 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                           </div>
                         </td>
                         <td className="px-2.5 py-2.5 font-mono text-[11px] text-ink">
-                          <div>Strumienie: {item.downstreamDependentsCount}</div>
+                          <div>{__t('strumienie-rrvfbm')}{' '}{item.downstreamDependentsCount}</div>
                           <div className="text-[10px] text-muted-ink">
-                            Blokery: {item.unresolvedBlockerMessagesCount}
+                            {__t('blokery-d58sed')}{' '}{item.unresolvedBlockerMessagesCount}
                           </div>
                         </td>
                         <td className="px-2.5 py-2.5 text-right font-mono">
@@ -419,7 +416,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
 
             <div className="grid grid-cols-3 gap-2">
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">Rezultat:</span>
+                <span className="text-[11px] text-muted-ink">{__t('rezultat-yewrga')}</span>
                 <select
                   value={outcome}
                   onChange={(e) => {
@@ -435,7 +432,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
               </label>
 
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">Odblokowane strumienie:</span>
+                <span className="text-[11px] text-muted-ink">{__t('odblokowane-strumienie-ufwk87')}</span>
                 <input
                   type="number"
                   min={0}
@@ -466,7 +463,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             >
               <TrendingUp className="h-3.5 w-3.5" />
               {submittingRl
-                ? 'Aktualizowanie Q-Table...'
+                ? __t('aktualizowanie-q-table-81m9vt')
                 : __t('zapisz-epizod-rl-i-przelicz-navpe0')}
             </button>
           </form>

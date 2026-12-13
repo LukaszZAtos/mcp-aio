@@ -1037,7 +1037,9 @@ async function runTests(): Promise<void> {
         })
         assert.equal(gitInitRes.status, 200)
 
-        await writeFile(join(aioWorkspace, 'hello.txt'), 'line 1\n', 'utf8')
+        // The Git panel works on its own demo repository, not on the workspace.
+        const demoRepo = join(aioHome, 'demo-repo')
+        await writeFile(join(demoRepo, 'hello.txt'), 'line 1\n', 'utf8')
         const gitStatusRes = await fetch(`${base}/api/git/status`, {
           headers: authHeaders,
         })
@@ -1067,7 +1069,7 @@ async function runTests(): Promise<void> {
         })
         assert.equal(gitBranchRes.status, 200)
 
-        await writeFile(join(aioWorkspace, 'hello.txt'), 'line 1\nline 2 changed\n', 'utf8')
+        await writeFile(join(demoRepo, 'hello.txt'), 'line 1\nline 2 changed\n', 'utf8')
         const gitDiffRes = await fetch(`${base}/api/git/diff`, {
           headers: authHeaders,
         })
@@ -5520,7 +5522,7 @@ async function runTests(): Promise<void> {
         }
         assert.equal(optimizeBody.optimization.recommendedMaxSteps, 5)
         assert.ok(optimizeBody.optimization.tokenSavingsPct > 10)
-        assert.ok(optimizeBody.optimization.optimizedPrompt.includes('CEL ZADANIA'))
+        assert.ok(optimizeBody.optimization.optimizedPrompt.includes('TASK GOAL'))
         assert.ok(
           !optimizeBody.optimization.originalToolGroups.includes('telemetry'),
           'Phantom telemetry group must not exist',
@@ -8579,7 +8581,7 @@ async function runTests(): Promise<void> {
         }
         assert.ok(compactBody.packet.tokensSaved > 0)
         assert.ok(compactBody.packet.compressionRatioPct > 30)
-        assert.ok(compactBody.packet.compactBriefMarkdown.includes('PAKIET KONTYNUACJI SESJI MCP'))
+        assert.ok(compactBody.packet.compactBriefMarkdown.includes('MCP SESSION CONTINUATION PACK'))
 
         // 25e. Pillar 5: Programmatic Multi-Tool Batch Pipeline Executor
         const pipeRes = await fetch(`${base}/api/mcp-booster/batch-pipeline`, {
@@ -10103,7 +10105,7 @@ async function runTests(): Promise<void> {
             }
             assert.equal(deployTplBody.template.deploymentsCount, 1)
             assert.ok(deployTplBody.synthesizedPrompt.includes('WIELOKROKOWY PLAN WYKONANIA SZABLONU'))
-            assert.ok(deployTplBody.prefillDraft.prompt.includes('Bramka weryfikacji'))
+            assert.ok(deployTplBody.prefillDraft.prompt.includes('Verification gate'))
             assert.equal(deployTplBody.prefillDraft.maxSteps, 7)
 
             // 33e. Fetch Agent Executive Summary via GET /api/overview/executive-summary
@@ -10788,7 +10790,7 @@ async function runTests(): Promise<void> {
                   assert.equal(packBody.maxTokenBudget, 650)
                   assert.ok(packBody.totalTokensUsed <= 650)
                   assert.ok(packBody.includedChunksCount >= 1)
-                  assert.ok(packBody.compiledContextMarkdown.includes('Pakiet Kontekstu'))
+                  assert.ok(packBody.compiledContextMarkdown.includes('Context pack'))
 
                   // 37.6 Pillar #6: Anti-Hallucination Reference & Grounding Verifier
                   const groundRes = await fetch(`${base}/api/agent-efficiency/verify-grounding`, {
@@ -17627,7 +17629,7 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
     assert.ok(exportReportBody.report.memoryGraph.totalGraphNodesCount > 0)
     assert.ok(exportReportBody.report.skillEvolutionCheckpoints.totalCheckpointsCount > 0)
     assert.ok(exportReportBody.report.markdownContent.includes('## 1. Task prompt and final result'))
-    assert.ok(exportReportBody.report.markdownContent.includes('## 2. Dziennik Wykonania Dojo'))
+    assert.ok(exportReportBody.report.markdownContent.includes('## 2. Dojo execution log'))
     assert.ok(exportReportBody.report.markdownContent.includes('## 3. Memory graph and knowledge topology'))
     assert.ok(exportReportBody.report.markdownContent.includes('## 4. Punkty Kontrolne Ewolucji Skilli'))
 
@@ -18875,8 +18877,8 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
     assert.ok(d3GraphSrc.includes('d3.polygonHull') || plCatalogText.includes('d3.polygonHull'))
     assert.ok(d3GraphSrc.includes('computeSmoothClusterHullPath'))
     assert.ok(d3GraphSrc.includes('semantic-clusters'))
-    assert.ok(d3GraphSrc.includes('Obwiednie D3'))
-    assert.ok(d3GraphSrc.includes('Drzewo d3.cluster'))
+    assert.ok(d3GraphSrc.includes('Obwiednie D3') || plCatalogText.includes('Obwiednie D3'))
+    assert.ok(d3GraphSrc.includes('Drzewo d3.cluster') || plCatalogText.includes('Drzewo d3.cluster'))
     assert.ok(graphMemoryViewSrc.includes('Klastry D3'))
     assert.ok(graphMemoryViewSrc.includes('Hierarchiczne Klastry Semantyczne D3') || plCatalogText.includes('Hierarchiczne Klastry Semantyczne D3'))
 

@@ -324,7 +324,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       setWfName('')
       setWfDesc('')
       setFeedback(
-        __t('0-workflow-1-2-krokow-h24emk', { 0: wasEdit ? 'Zaktualizowano' : 'Zapisano', 1: res.workflow.name, 2: res.workflow.steps.length }),
+        __t('0-workflow-1-2-krokow-h24emk', { 0: wasEdit ? __t('zaktualizowano-cdweci') : __t('zapisano-r7ieb8'), 1: res.workflow.name, 2: res.workflow.steps.length }),
       )
       await loadAll()
     } catch (err) {
@@ -462,7 +462,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            Lokalna Baza RAG ({documents.length} dok. / {totalChunks} fragm.)
+            {__t('lokalna-baza-rag-2nrx3d')}{documents.length} dok. / {totalChunks} fragm.)
           </button>
         </div>
 
@@ -517,8 +517,8 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 <div>
                   <h2 className="text-sm font-semibold">
                     {editingWorkflowId
-                      ? `Edycja Workflow (${editingWorkflowId})`
-                      : 'Kreator wieloetapowego Workflow (MCP + AI + Pod-agenci)'}
+                      ? __t('edycja-workflow-0-jy3knr', { 0: editingWorkflowId })
+                      : __t('kreator-wieloetapowego-workflow-mcp-ai-nrnthx')}
                   </h2>
                   <p className="text-[11px] text-muted-ink mt-0.5">
                     {__t('katalog-narzedzi-zawiera-mvzt4g')}{' '}<span className="font-mono tabular-nums">{catalogTools.length}</span> {__t('pozycji-w-tym-zamontowane-narzedzia-iiesof')}{' '}<code className="font-mono">bridge_*</code>).
@@ -584,7 +584,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium mb-1">Typ kroku</label>
+                        <label className="block text-[11px] font-medium mb-1">{__t('typ-kroku-1a0nno')}</label>
                         <select
                           value={step.kind}
                           onChange={(e) =>
@@ -595,7 +595,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                         >
                           <option value="mcp_tool">{__t('wywolanie-narzedzia-mcp-chb4ka')}</option>
-                          <option value="ai_prompt">Prompt AI (dowolny dostawca)</option>
+                          <option value="ai_prompt">{__t('prompt-ai-dowolny-dostawca-yufraw')}</option>
                           <option value="agent_run">{__t('uruchomienie-pod-agenta-poligon-u1rzdn')}</option>
                         </select>
                       </div>
@@ -657,7 +657,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       <div className="space-y-3">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-medium mb-1">Dostawca AI (opcjonalnie)</label>
+                            <label className="block text-[11px] font-medium mb-1">{__t('dostawca-ai-opcjonalnie-nh9eaq')}</label>
                             <select
                               value={step.providerId}
                               onChange={(e) =>
@@ -676,7 +676,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             </select>
                           </div>
                           <div>
-                            <label className="block text-[11px] font-medium mb-1">Nadpisanie modelu (opcjonalnie)</label>
+                            <label className="block text-[11px] font-medium mb-1">{__t('nadpisanie-modelu-opcjonalnie-rbs4gm')}</label>
                             <input
                               type="text"
                               value={step.model}
@@ -804,7 +804,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   className="px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
                   {savingWorkflow
-                    ? 'Zapisywanie…'
+                    ? __t('zapisywanie-ara9b5')
                     : editingWorkflowId
                       ? __t('zapisz-zmiany-pgkr68')
                       : __t('zapisz-workflow-c3m5jz')}
@@ -860,7 +860,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5" />
-                        {runningWorkflowId === selectedWorkflow.id ? 'Wykonywanie…' : __t('uruchom-pipeline-pkgh2s')}
+                        {runningWorkflowId === selectedWorkflow.id ? __t('wykonywanie-nx9y64') : __t('uruchom-pipeline-pkgh2s')}
                       </button>
                       <button
                         type="button"
@@ -888,7 +888,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-xs font-semibold text-ink">Kroki pipeline-u:</p>
+                    <p className="text-xs font-semibold text-ink">{__t('kroki-pipeline-u-f2npx3')}</p>
                     {selectedWorkflow.steps.map((st, idx) => (
                       <div
                         key={st.id}
@@ -911,7 +911,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                 `maxSteps: ${st.maxSteps ?? 6}`,
                                 st.waitForCompletion === false ? 'asynchroniczny' : __t('oczekuje-na-wynik-tdmqcm'),
                                 st.allowedToolGroups && st.allowedToolGroups.length > 0
-                                  ? `grupy: ${st.allowedToolGroups.join(', ')}`
+                                  ? __t('grupy-0-tohrok', { 0: st.allowedToolGroups.join(', ') })
                                   : null,
                               ]
                                 .filter(Boolean)
@@ -980,8 +980,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             onClick={() => onNavigate('dojo', sr.runId!)}
                             className="text-xs text-accent hover:underline cursor-pointer"
                           >
-                            {__t('otworz-uruchomienie-agenta-yxlemf')}{' '}{sr.runId} w Poligonie →
-                          </button>
+                            {__t('otworz-uruchomienie-agenta-yxlemf')}{' '}{sr.runId} {__t('w-poligonie-ycpudc')}{' '}</button>
                         )}
                         {sr.error && <p className="text-xs text-danger font-mono">{sr.error}</p>}
                         {sr.output && (
@@ -1010,7 +1009,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 <h2 className="text-sm font-semibold">{__t('indeksuj-pliki-projektu-do-rag-d3v1ts')}</h2>
               </div>
               <p className="text-xs text-muted-ink">
-                Automatycznie pomija <code className="font-mono">.env</code>, klucze prywatne, <code className="font-mono">node_modules</code>, <code className="font-mono">.git</code> {__t('oraz-binaria-9ct16r')}{' '}</p>
+                {__t('automatycznie-pomija-fou620')}{' '}<code className="font-mono">.env</code>{__t('klucze-prywatne-cwct09')}{' '}<code className="font-mono">node_modules</code>, <code className="font-mono">.git</code> {__t('oraz-binaria-9ct16r')}{' '}</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('sciezka-w-repozytorium-sy6ico')}</label>
@@ -1048,7 +1047,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   disabled={indexing}
                   className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
-                  {indexing ? 'Indeksowanie…' : __t('indeksuj-teraz-xrep9s')}
+                  {indexing ? __t('indeksowanie-vzq1te') : __t('indeksuj-teraz-xrep9s')}
                 </button>
               </div>
             </form>
@@ -1093,7 +1092,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 disabled={ingesting}
                 className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
               >
-                {ingesting ? 'Zapisywanie…' : __t('dodaj-do-indeksu-rag-as7x67')}
+                {ingesting ? __t('zapisywanie-ara9b5') : __t('dodaj-do-indeksu-rag-as7x67')}
               </button>
             </form>
           </div>
@@ -1105,7 +1104,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
             >
               <div className="flex items-center gap-2">
                 <Search className="w-4 h-4 text-accent" />
-                <h2 className="text-sm font-semibold">Wyszukiwanie hybrydowe (BM25 + semantyka trigramowa)</h2>
+                <h2 className="text-sm font-semibold">{__t('wyszukiwanie-hybrydowe-bm25-semantyka-trigramowa-k91lv6')}</h2>
               </div>
               <div className="flex flex-wrap gap-2">
                 <input
@@ -1166,8 +1165,8 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
 
             <section className="bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-4 py-3 border-b border-line flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Zaindeksowane dokumenty ({documents.length})</h3>
-                <span className="text-xs font-mono text-muted-ink">{collections.length} kolekcji</span>
+                <h3 className="text-sm font-semibold">{__t('zaindeksowane-dokumenty-v2xtta')}{documents.length})</h3>
+                <span className="text-xs font-mono text-muted-ink">{collections.length} {__t('kolekcji-emdye3')}</span>
               </div>
               {documents.length === 0 ? (
                 <div className="p-5 text-xs text-muted-ink">

@@ -45,7 +45,7 @@ const PRESET_PROGRAM_SCENARIOS: Array<{
   description: string
 }> = [
   {
-    label: 'Inspekcja wyczyszczonego ENV',
+    label: __t('inspekcja-wyczyszczonego-env-qrertc'),
     program: 'env',
     args: [],
     description: __t('weryfikuje-ze-zmienne-srodowiskowe-hosta-8a73jg'),
@@ -96,7 +96,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
   const [execMode, setExecMode] = useState<SandboxExecutionMode>('program-args')
   const [programInput, setProgramInput] = useState('node')
   const [argsInputText, setArgsInputText] = useState(
-    '-e\nconsole.log("Izolowany proces:", process.cwd(), "HOME=", process.env.HOME)',
+    __t('e-console-log-izolowany-proces-4n961e'),
   )
   const [vmCodeInput, setVmCodeInput] = useState(
     '// Zero-I/O V8 Context (brak process, require, fs, sieci)\nconst items = Array.isArray(input.values) ? input.values : [12, 28, 44, 19];\nconst sum = items.reduce((a, b) => a + b, 0);\nconsole.log("Processed elements:", items.length);\n({ count: items.length, sum, avg: sum / items.length, verifiedAt: new Date().toISOString() });',
@@ -400,7 +400,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <FolderLock className="w-5 h-5 text-accent" />
-              <h2 className="text-base font-semibold">Bezpieczne Sandboxy Wykonawcze (Isolated Execution Cells)</h2>
+              <h2 className="text-base font-semibold">{__t('bezpieczne-sandboxy-wykonawcze-isolated-executio-mvnz6p')}</h2>
             </div>
             <p className="text-xs text-ink max-w-3xl">
               {__t('izolowane-klatki-wykonawcze-z-separacja-ycas34')}<code className="font-mono">shell: false</code>),
@@ -457,12 +457,12 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
               >
                 <option value="strict">{__t('strict-allowlista-binarek-blokada-sciezek-xtp20z')}</option>
-                <option value="standard">standard (ochrona guard + chroot cwd)</option>
+                <option value="standard">{__t('standard-ochrona-guard-chroot-cwd-7ls5qo')}</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-medium mb-1">Polityka sieciowa</label>
+              <label className="block text-xs font-medium mb-1">{__t('polityka-sieciowa-u7w610')}</label>
               <select
                 value={newNetworkPolicy}
                 onChange={(e) => setNewNetworkPolicy(e.target.value as SandboxNetworkPolicy)}
@@ -486,7 +486,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium mb-1">Maksymalny timeout (ms)</label>
+              <label className="block text-xs font-medium mb-1">{__t('maksymalny-timeout-ms-190z53')}</label>
               <input
                 type="number"
                 min={500}
@@ -562,7 +562,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
           <div className="bg-surface border border-line rounded-lg p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
-                Klatki Wykonawcze ({sandboxes.length})
+                {__t('klatki-wykonawcze-esppc9')}{sandboxes.length})
               </h3>
             </div>
 
@@ -604,7 +604,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         <span>{__t('siec-nmqndt')}{' '}{sbx.networkPolicy}</span>
                         <span>
                           {__t('wykonan-2nngcs')}{' '}{sbx.executionCount}
-                          {sbx.blockedCount > 0 ? ` (blok: ${sbx.blockedCount})` : ''}
+                          {sbx.blockedCount > 0 ? __t('blok-0-yr1y3i', { 0: sbx.blockedCount }) : ''}
                         </span>
                       </div>
                     </button>
@@ -620,14 +620,13 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <div className="flex items-center justify-between">
                 <span className="font-semibold flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-ok" />
-                  Kontrakt Izolacji Klatki
-                </span>
+                  {__t('kontrakt-izolacji-klatki-31tx9m')}{' '}</span>
                 <span className="font-mono text-[11px] text-muted-ink">{activeSandbox.id}</span>
               </div>
 
               <dl className="space-y-1.5 text-[11px]">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-muted-ink">Czyszczenie ENV hosta:</dt>
+                  <dt className="text-muted-ink">{__t('czyszczenie-env-hosta-e4mzia')}</dt>
                   <dd className="font-mono font-medium text-ok">
                     {activeSandbox.scrubHostEnv ? __t('tak-strict-scrub-bvgq0k') : __t('tylko-redakcja-sekretow-miyr5d')}
                   </dd>
@@ -639,7 +638,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-muted-ink mb-0.5">Dozwolone binarki ({activeSandbox.allowedBinaries.length}):</dt>
+                  <dt className="text-muted-ink mb-0.5">{__t('dozwolone-binarki-x19hlm')}{activeSandbox.allowedBinaries.length}):</dt>
                   <dd className="font-mono text-[11px] text-ink bg-raised p-2 rounded break-words">
                     {allowedBinariesText || __t('brak-o0e5qt')}
                   </dd>
@@ -679,7 +678,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-accent" />
-                  <span>Uruchomienie w Klatce: {activeSandbox?.name ?? '—'}</span>
+                  <span>{__t('uruchomienie-w-klatce-tv4hgh')}{' '}{activeSandbox?.name ?? '—'}</span>
                 </h3>
                 <p className="text-xs text-muted-ink">
                   {__t('wybierz-tryb-wykonania-separacja-programu-vzkglt')}</p>
@@ -695,8 +694,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       : 'bg-surface text-ink'
                   }`}
                 >
-                  Program + Argumenty (argv)
-                </button>
+                  {__t('program-argumenty-argv-mh63g9')}</button>
                 <button
                   type="button"
                   onClick={() => setExecMode('js-vm')}
@@ -706,8 +704,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       : 'bg-surface text-ink'
                   }`}
                 >
-                  Silnik JS (node:vm)
-                </button>
+                  {__t('silnik-js-node-vm-vbl89s')}</button>
                 <button
                   type="button"
                   onClick={() => setExecMode('guarded-shell')}
@@ -775,8 +772,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                   <div className="md:col-span-8">
                     <label className="block text-xs font-medium mb-1">
-                      {__t('kod-javascript-izolowany-kontekst-cr928v')}{' '}<code className="font-mono">vm.createContext</code> — bez I/O i sieci)
-                    </label>
+                      {__t('kod-javascript-izolowany-kontekst-cr928v')}{' '}<code className="font-mono">vm.createContext</code> {__t('bez-i-o-i-sieci-6doc02')}{' '}</label>
                     <textarea
                       rows={6}
                       required
@@ -833,7 +829,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />
-                  <span>{running ? 'Wykonywanie w klatce…' : __t('uruchom-w-izolowanym-sandboxie-sw392j')}</span>
+                  <span>{running ? __t('wykonywanie-w-klatce-ui9ijn') : __t('uruchom-w-izolowanym-sandboxie-sw392j')}</span>
                 </button>
               </div>
             </form>
@@ -898,7 +894,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     disabled={writingFile}
                     className="px-3.5 py-1 text-xs font-medium rounded bg-accent text-on-accent cursor-pointer"
                   >
-                    {writingFile ? 'Zapisywanie…' : __t('zapisz-plik-06ocvy')}
+                    {writingFile ? __t('zapisywanie-ara9b5') : __t('zapisz-plik-06ocvy')}
                   </button>
                 </div>
               </form>
@@ -1075,7 +1071,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                           <code className="font-mono">{activeExecution.networkPolicy}</code>
                         </div>
                         <div>
-                          <span className="text-muted-ink">Argumenty (argv):</span>{' '}
+                          <span className="text-muted-ink">{__t('argumenty-argv-31wbes')}</span>{' '}
                           <code className="font-mono break-all">
                             {Array.isArray(activeExecution.args) && activeExecution.args.length > 0
                               ? JSON.stringify(activeExecution.args)
@@ -1083,7 +1079,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                           </code>
                         </div>
                         <div className="text-muted-ink font-mono">
-                          SHA-256 dowodu: {activeExecution.outputSha256}
+                          {__t('sha-256-dowodu-3c4iab')}{' '}{activeExecution.outputSha256}
                         </div>
                       </div>
 
@@ -1108,7 +1104,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                               className="inline-flex items-center gap-1 text-[11px] text-accent cursor-pointer"
                             >
                               {copiedField === 'ret' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedField === 'ret' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}</span>
+                              <span>{copiedField === 'ret' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}</span>
                             </button>
                           </div>
                           <pre tabIndex={0} className="p-2.5 rounded bg-raised text-ok font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
@@ -1128,7 +1124,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                               className="inline-flex items-center gap-1 text-[11px] text-accent cursor-pointer"
                             >
                               {copiedField === 'stdout' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedField === 'stdout' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}</span>
+                              <span>{copiedField === 'stdout' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}</span>
                             </button>
                           )}
                         </div>
@@ -1148,7 +1144,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                               className="inline-flex items-center gap-1 text-[11px] text-accent cursor-pointer"
                             >
                               {copiedField === 'stderr' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedField === 'stderr' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}</span>
+                              <span>{copiedField === 'stderr' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}</span>
                             </button>
                           </div>
                           <pre tabIndex={0} className="p-2.5 rounded bg-danger/60 border border-danger/30 text-danger font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">

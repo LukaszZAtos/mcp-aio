@@ -1228,5 +1228,75 @@
   "key": "ureg.defaultInstructions",
   "pl": "# Custom Global Skill\\n1. Sprawdź zależności DAG.\\n2. Wykonaj operację z dowodem.\\n3. Zapisz wynik na Blackboardzie.",
   "en": "# Custom Global Skill\\n1. Check the DAG dependencies.\\n2. Run the operation with evidence.\\n3. Save the result on the Blackboard."
+ },
+ {
+  "key": "ui.cases",
+  "pl": "Przypadki",
+  "en": "Cases"
+ },
+ {
+  "key": "ui.autoRemediation",
+  "pl": "Auto-remediacja",
+  "en": "Auto-remediation"
+ },
+ {
+  "key": "ui.remediating",
+  "pl": "Naprawianie…",
+  "en": "Remediating…"
+ },
+ {
+  "key": "ui.daysSuffix",
+  "pl": "dniach.",
+  "en": "days."
+ },
+ {
+  "key": "ui.cloudflareHeading",
+  "pl": "Hosting i publikacja Cloudflare Pages",
+  "en": "Cloudflare Pages hosting and publication"
+ },
+ {
+  "key": "ui.assignedAgent",
+  "pl": "Przypisany agent (agentId)",
+  "en": "Assigned agent (agentId)"
+ },
+ {
+  "key": "ui.architecturalDecision",
+  "pl": "Decyzja architektoniczna",
+  "en": "Architectural decision"
+ },
+ {
+  "key": "ui.callsPerMin",
+  "pl": "wyw./min",
+  "en": "calls/min"
+ },
+ {
+  "key": "ui.tasksPerMin",
+  "pl": "zad./min",
+  "en": "tasks/min"
+ },
+ {
+  "key": "ui.pathPlaceholder",
+  "pl": "<ŚCIEŻKA_DO_REPOZYTORIUM>",
+  "en": "<PATH_TO_REPOSITORY>"
+ },
+ {
+  "key": "ui.secretPlaceholder",
+  "pl": "{{secret:nazwa}}",
+  "en": "{{secret:name}}"
+ },
+ {
+  "key": "qa-and-verification-x1",
+  "pl": "Testy / Weryfikacja",
+  "en": "QA and verification"
+ },
+ {
+  "key": "security-and-mcp-hardening-x2",
+  "pl": "Audyt i uszczelnienie granic MCP",
+  "en": "MCP boundary audit and hardening"
+ },
+ {
+  "key": "ui.faster",
+  "pl": "szybciej",
+  "en": "faster"
  }
 ]

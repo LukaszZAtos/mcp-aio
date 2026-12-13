@@ -38,7 +38,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
 import { SettingsModal } from './components/SettingsModal'
 import { applyLang, readLang, saveLang, setLang, t, type CatalogKey, type Lang } from './lib/i18n'
@@ -53,43 +53,158 @@ import {
   setUnauthorizedHandler,
 } from './lib/api'
 import type { AuthStatusResponse, DojoRunPrefillDraft, NavSection, OverviewResponse, SessionInfo } from './types'
-import { AccessSecretsView } from './views/AccessSecretsView'
-import { AgentCollaborationView } from './views/AgentCollaborationView'
-import { AgentControlCenterView } from './views/AgentControlCenterView'
-import { AgentHealthView } from './views/AgentHealthView'
-import { AgentInteractionLogView } from './views/AgentInteractionLogView'
-import { AgentTimelineDebuggerView } from './views/AgentTimelineDebuggerView'
-import { ApprovalsPoliciesView } from './views/ApprovalsPoliciesView'
-import { AutomationsBrowserView } from './views/AutomationsBrowserView'
-import { BatchRunnerView } from './views/BatchRunnerView'
-import { CloudflarePagesView } from './views/CloudflarePagesView'
-import { DojoRunsView } from './views/DojoRunsView'
-import { DojoSchedulerView } from './views/DojoSchedulerView'
-import { GitControlView } from './views/GitControlView'
-import { GraphMemoryView } from './views/GraphMemoryView'
-import { InferenceProvidersView } from './views/InferenceProvidersView'
-import { McpCatalogBridgeView } from './views/McpCatalogBridgeView'
-import { MemoryFusionView } from './views/MemoryFusionView'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { OverviewView } from './views/OverviewView'
-import { PerformanceHeatmapView } from './views/PerformanceHeatmapView'
-import { ProductMetricsView } from './views/ProductMetricsView'
-import { ProjectOrchestratorView } from './views/ProjectOrchestratorView'
-import { PromptsProcessesView } from './views/PromptsProcessesView'
-import { ReflectionsTracesView } from './views/ReflectionsTracesView'
-import { SecureSandboxesView } from './views/SecureSandboxesView'
-import { SkillsEvalsView } from './views/SkillsEvalsView'
-import { SqliteDatabaseView } from './views/SqliteDatabaseView'
-import { TrainingSessionsView } from './views/TrainingSessionsView'
-import { WorkflowsRagView } from './views/WorkflowsRagView'
-import { WorkspaceTasksView } from './views/WorkspaceTasksView'
-import { OptimizationJournalView } from './views/OptimizationJournalView'
-import { TeamSkillMatrixView } from './views/TeamSkillMatrixView'
-import { AgentCostAttributionView, KnowledgeVaultView } from './views/CostAttributionVaultView'
-import { AgentSetupAssistantView } from './views/AgentSetupAssistantView'
-import { AgentEfficiencyHubView } from './views/AgentEfficiencyHubView'
-import { AgentBrainstormingView } from './views/AgentBrainstormingView'
-import { AgentCoordinationHubView } from './views/AgentCoordinationHubView'
-import { McpFleetOverviewView } from './views/McpFleetOverviewView'
+
+// Every view except the first screen loads on its own chunk, so the initial
+// download stays small. The console opens on the overview, so only that view
+// and the shell ship in the first bundle.
+const AccessSecretsView = lazy(() =>
+  import('./views/AccessSecretsView').then((m) => ({ default: m.AccessSecretsView })),
+)
+const AgentCollaborationView = lazy(() =>
+  import('./views/AgentCollaborationView').then((m) => ({ default: m.AgentCollaborationView })),
+)
+const AgentControlCenterView = lazy(() =>
+  import('./views/AgentControlCenterView').then((m) => ({ default: m.AgentControlCenterView })),
+)
+const AgentHealthView = lazy(() =>
+  import('./views/AgentHealthView').then((m) => ({ default: m.AgentHealthView })),
+)
+const AgentInteractionLogView = lazy(() =>
+  import('./views/AgentInteractionLogView').then((m) => ({ default: m.AgentInteractionLogView })),
+)
+const AgentTimelineDebuggerView = lazy(() =>
+  import('./views/AgentTimelineDebuggerView').then((m) => ({ default: m.AgentTimelineDebuggerView })),
+)
+const ApprovalsPoliciesView = lazy(() =>
+  import('./views/ApprovalsPoliciesView').then((m) => ({ default: m.ApprovalsPoliciesView })),
+)
+const AutomationsBrowserView = lazy(() =>
+  import('./views/AutomationsBrowserView').then((m) => ({ default: m.AutomationsBrowserView })),
+)
+const BatchRunnerView = lazy(() =>
+  import('./views/BatchRunnerView').then((m) => ({ default: m.BatchRunnerView })),
+)
+const CloudflarePagesView = lazy(() =>
+  import('./views/CloudflarePagesView').then((m) => ({ default: m.CloudflarePagesView })),
+)
+const DojoRunsView = lazy(() =>
+  import('./views/DojoRunsView').then((m) => ({ default: m.DojoRunsView })),
+)
+const DojoSchedulerView = lazy(() =>
+  import('./views/DojoSchedulerView').then((m) => ({ default: m.DojoSchedulerView })),
+)
+const GitControlView = lazy(() =>
+  import('./views/GitControlView').then((m) => ({ default: m.GitControlView })),
+)
+const GraphMemoryView = lazy(() =>
+  import('./views/GraphMemoryView').then((m) => ({ default: m.GraphMemoryView })),
+)
+const InferenceProvidersView = lazy(() =>
+  import('./views/InferenceProvidersView').then((m) => ({ default: m.InferenceProvidersView })),
+)
+const McpCatalogBridgeView = lazy(() =>
+  import('./views/McpCatalogBridgeView').then((m) => ({ default: m.McpCatalogBridgeView })),
+)
+const MemoryFusionView = lazy(() =>
+  import('./views/MemoryFusionView').then((m) => ({ default: m.MemoryFusionView })),
+)
+const PerformanceHeatmapView = lazy(() =>
+  import('./views/PerformanceHeatmapView').then((m) => ({ default: m.PerformanceHeatmapView })),
+)
+const ProductMetricsView = lazy(() =>
+  import('./views/ProductMetricsView').then((m) => ({ default: m.ProductMetricsView })),
+)
+const ProjectOrchestratorView = lazy(() =>
+  import('./views/ProjectOrchestratorView').then((m) => ({ default: m.ProjectOrchestratorView })),
+)
+const PromptsProcessesView = lazy(() =>
+  import('./views/PromptsProcessesView').then((m) => ({ default: m.PromptsProcessesView })),
+)
+const ReflectionsTracesView = lazy(() =>
+  import('./views/ReflectionsTracesView').then((m) => ({ default: m.ReflectionsTracesView })),
+)
+const SecureSandboxesView = lazy(() =>
+  import('./views/SecureSandboxesView').then((m) => ({ default: m.SecureSandboxesView })),
+)
+const SkillsEvalsView = lazy(() =>
+  import('./views/SkillsEvalsView').then((m) => ({ default: m.SkillsEvalsView })),
+)
+const SqliteDatabaseView = lazy(() =>
+  import('./views/SqliteDatabaseView').then((m) => ({ default: m.SqliteDatabaseView })),
+)
+const TrainingSessionsView = lazy(() =>
+  import('./views/TrainingSessionsView').then((m) => ({ default: m.TrainingSessionsView })),
+)
+const WorkflowsRagView = lazy(() =>
+  import('./views/WorkflowsRagView').then((m) => ({ default: m.WorkflowsRagView })),
+)
+const WorkspaceTasksView = lazy(() =>
+  import('./views/WorkspaceTasksView').then((m) => ({ default: m.WorkspaceTasksView })),
+)
+const OptimizationJournalView = lazy(() =>
+  import('./views/OptimizationJournalView').then((m) => ({ default: m.OptimizationJournalView })),
+)
+const TeamSkillMatrixView = lazy(() =>
+  import('./views/TeamSkillMatrixView').then((m) => ({ default: m.TeamSkillMatrixView })),
+)
+const AgentCostAttributionView = lazy(() =>
+  import('./views/CostAttributionVaultView').then((m) => ({ default: m.AgentCostAttributionView })),
+)
+const KnowledgeVaultView = lazy(() =>
+  import('./views/CostAttributionVaultView').then((m) => ({ default: m.KnowledgeVaultView })),
+)
+const AgentSetupAssistantView = lazy(() =>
+  import('./views/AgentSetupAssistantView').then((m) => ({ default: m.AgentSetupAssistantView })),
+)
+const AgentEfficiencyHubView = lazy(() =>
+  import('./views/AgentEfficiencyHubView').then((m) => ({ default: m.AgentEfficiencyHubView })),
+)
+const AgentBrainstormingView = lazy(() =>
+  import('./views/AgentBrainstormingView').then((m) => ({ default: m.AgentBrainstormingView })),
+)
+const AgentCoordinationHubView = lazy(() =>
+  import('./views/AgentCoordinationHubView').then((m) => ({ default: m.AgentCoordinationHubView })),
+)
+const McpFleetOverviewView = lazy(() =>
+  import('./views/McpFleetOverviewView').then((m) => ({ default: m.McpFleetOverviewView })),
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { ResourceNotificationToasts } from './components/ResourceNotificationToasts'
 import { AgentStateSyncBar } from './components/AgentStateSyncBar'
 
@@ -608,6 +723,13 @@ export default function App() {
         <div ref={setSyncBannerSlot} />
 
         <main id="main" key={`${theme}:${lang}`} className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
+          <Suspense
+            fallback={
+              <p className="p-4 text-ph-dim" role="status">
+                {t('app.connecting')}
+              </p>
+            }
+          >
           {section === 'overview' && (
             <OverviewView
               data={overview}
@@ -758,6 +880,7 @@ export default function App() {
               onNavigate={(nextSec, entId, draft) => handleNavigate(nextSec, entId, draft)}
             />
           )}
+          </Suspense>
         </main>
 
         <SettingsModal

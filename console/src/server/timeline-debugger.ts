@@ -223,7 +223,7 @@ export async function buildAgentTimelineDetail(
     rawItems.push({
       ts: matchedRun.startedAt ?? matchedRun.createdAt,
       kind: 'session_start',
-      title: `Start przebiegu: ${matchedRun.title}`,
+      title: `Run start: ${matchedRun.title}`,
       actor: defaultActor,
       tool: null,
       status: 'ok',
@@ -305,7 +305,7 @@ export async function buildAgentTimelineDetail(
               tool: tr.tool,
               status: tr.status,
               argsText: redactText(tr.args),
-              outputText: tr.error ? redactText(tr.error) : `Zaktualizowano klucz "${parsed.key}"`,
+              outputText: tr.error ? redactText(tr.error) : `Updated the key "${parsed.key}"`,
               durationMs: tr.durationMs ?? null,
               tokens: tr.tokens ?? 0,
               traceId: tr.id,
@@ -359,9 +359,9 @@ export async function buildAgentTimelineDetail(
         kind,
         title:
           tr.kind === 'session-start'
-            ? `Start sesji (${tr.agent})`
+            ? `Session start (${tr.agent})`
             : tr.kind === 'session-end'
-              ? `Koniec sesji (${tr.agent})`
+              ? `Session end (${tr.agent})`
               : tr.tool
                 ? `${tr.status === 'error' ? 'Error' : 'Call'}: ${tr.tool}`
                 : tr.kind,
@@ -390,14 +390,14 @@ export async function buildAgentTimelineDetail(
     rawItems.push({
       ts: ref.createdAt,
       kind: 'reflection',
-      title: `Refleksja: ${ref.title}`,
+      title: `Reflection: ${ref.title}`,
       actor: ref.generatedBy,
       tool: null,
       status: 'ok',
       argsText: `Severity: ${ref.severity} · Confidence: ${ref.confidence} · Status: ${ref.verificationStatus}`,
       outputText: [
-        `Obserwacje:\n${ref.observations.map((o) => `- ${o}`).join('\n')}`,
-        `\nHipoteza przyczyny:\n${ref.rootCauseHypothesis}`,
+        `Observations:\n${ref.observations.map((o) => `- ${o}`).join('\n')}`,
+        `\nRoot cause hypothesis:\n${ref.rootCauseHypothesis}`,
       ].join('\n'),
       durationMs: null,
       tokens: 0,
@@ -697,7 +697,7 @@ export class DojoReplayStore {
     await this.init()
     const detail = await buildAgentTimelineDetail(stores, sessionOrRunId)
     if (!detail || detail.frames.length === 0) {
-      throw new Error(`Nie znaleziono sesji lub klatek wykonania dla "${sessionOrRunId}".`)
+      throw new Error(`No session or execution frames found for "${sessionOrRunId}".`)
     }
 
     const safeForkIdx = Math.max(0, Math.min(input.forkFrameIndex, detail.frames.length - 1))
@@ -708,7 +708,7 @@ export class DojoReplayStore {
     const originalPrompt =
       detail.run?.prompt ??
       detail.frames[0]?.argsText ??
-      `Analiza i wykonanie zadania w sesji ${detail.sessionId}`
+      `Analysis and execution of a task in session ${detail.sessionId}`
     const originalSkillSlug = detail.run?.skillSlug ?? null
     const originalSkillVersion = detail.run?.skillVersion ?? 'v1'
     const originalToolGroups = detail.run?.allowedToolGroups ?? [
@@ -780,13 +780,13 @@ export class DojoReplayStore {
       status: 'ok',
       argsSummary: input.injectedContext?.trim()
         ? `Injected context: ${redactText(input.injectedContext.trim())}`
-        : `Cel po rozwidleniu: ${redactText(baseModifiedPrompt.slice(0, 240))}`,
+        : `Target after the fork: ${redactText(baseModifiedPrompt.slice(0, 240))}`,
       outputExcerpt: [
         `Inherited ${inheritedFrames.length} steps (${inheritedTokensAtFork} tok) and ${inheritedMemoryKeys.length} working-memory keys.`,
         nextSkillSlug
-          ? `Aktywowano skill: ${nextSkillSlug} @ ${nextSkillVersion ?? 'latest'}.`
+          ? `Activated the skill: ${nextSkillSlug} @ ${nextSkillVersion ?? 'latest'}.`
           : 'Direct MCP tool execution mode.',
-        optimizedPromptUsed ? 'Zastosowano dyrektywy Trace Prompt Auto-Optimizera.' : '',
+        optimizedPromptUsed ? 'Applied the Trace Prompt Auto-Optimizer directives.' : '',
       ]
         .filter(Boolean)
         .join(' '),
@@ -830,7 +830,7 @@ export class DojoReplayStore {
       stepNumber: 2,
       frameIndex: simFrameCursor++,
       kind: 'tool_result',
-      title: 'Skonsolidowane pobranie kontekstu i procedury skilla (knowledge_context)',
+      title: 'Consolidated fetch of the context and the skill procedure (knowledge_context)',
       tool: 'knowledge_context',
       status: 'ok',
       argsSummary: JSON.stringify({
@@ -902,7 +902,7 @@ export class DojoReplayStore {
     const step4Tokens = 145
     const finalReplaySummary = [
       `The Dojo Replay simulation forked at step #${safeForkIdx + 1} finished successfully.`,
-      nextSkillSlug ? `Zastosowano skill ${nextSkillSlug} (${nextSkillVersion ?? 'latest'}).` : '',
+      nextSkillSlug ? `Applied the skill ${nextSkillSlug} (${nextSkillVersion ?? 'latest'}).` : '',
       `Consolidated the calls into ${simulatedSteps.length + 1} steps after the fork with no execution errors.`,
     ]
       .filter(Boolean)
@@ -974,7 +974,7 @@ export class DojoReplayStore {
     const parameterChangesSummary: string[] = []
     if (nextSkillSlug !== originalSkillSlug || nextSkillVersion !== originalSkillVersion) {
       parameterChangesSummary.push(
-        `Skill: ${originalSkillSlug ?? 'brak'} (${originalSkillVersion ?? '-'}) ➔ ${nextSkillSlug ?? 'brak'} (${nextSkillVersion ?? 'latest'})`,
+        `Skill: ${originalSkillSlug ?? 'none'} (${originalSkillVersion ?? '-'}) ➔ ${nextSkillSlug ?? 'none'} (${nextSkillVersion ?? 'latest'})`,
       )
     }
     if (nextMaxSteps !== originalMaxSteps) {
@@ -1013,7 +1013,7 @@ export class DojoReplayStore {
       liveDojoRunId: null,
       branchTitle:
         input.branchTitle?.trim() ||
-        `Fork #${safeForkIdx + 1}: ${nextSkillSlug ?? 'optymalizacja'} (${nextSkillVersion ?? 'v2'})`,
+        `Fork #${safeForkIdx + 1}: ${nextSkillSlug ?? 'optimisation'} (${nextSkillVersion ?? 'v2'})`,
       forkFrameIndex: safeForkIdx,
       forkFrameTitle: forkFrame.title,
       forkFrameTool: forkFrame.tool,

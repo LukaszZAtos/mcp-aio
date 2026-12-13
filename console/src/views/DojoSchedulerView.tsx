@@ -36,7 +36,7 @@ const CRON_PRESETS = [
 ]
 
 const STATUS_META: Record<DojoScheduleLastStatus, { label: string; colorClass: string }> = {
-  idle: { label: 'Oczekuje', colorClass: 'text-ink' },
+  idle: { label: __t('oczekuje-50z1eb'), colorClass: 'text-ink' },
   running: { label: __t('w-toku-9dycib'), colorClass: 'text-accent' },
   succeeded: { label: __t('sukces-c1rt3f'), colorClass: 'text-ok' },
   failed: { label: __t('blad-nm8izw'), colorClass: 'text-danger' },
@@ -271,7 +271,7 @@ export function DojoSchedulerView({
             <span>·</span>
             <span className="inline-flex items-center gap-1">
               <WifiOff className="w-3.5 h-3.5" />
-              Wykonania offline:{' '}
+              {__t('wykonania-offline-s6tnwt')}{' '}
               {(data?.tasks ?? []).reduce((acc, t) => acc + t.offlineRunCount, 0)}
             </span>
           </div>
@@ -303,8 +303,7 @@ export function DojoSchedulerView({
         >
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -312,8 +311,7 @@ export function DojoSchedulerView({
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-3">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -343,8 +341,7 @@ export function DojoSchedulerView({
 
             <div className="md:col-span-4">
               <label htmlFor="dsched-preset" className="block text-xs font-medium mb-1">
-                Szablon harmonogramu
-              </label>
+                {__t('szablon-harmonogramu-ounr8u')}</label>
               <select
                 id="dsched-preset"
                 value={cronPreset}
@@ -416,8 +413,7 @@ export function DojoSchedulerView({
 
             <div className="md:col-span-4">
               <label htmlFor="dsched-ws" className="block text-xs font-medium mb-1">
-                Docelowy Workstream / Agent
-              </label>
+                {__t('docelowy-workstream-agent-fpq8by')}</label>
               <select
                 id="dsched-ws"
                 value={workstreamId}
@@ -425,7 +421,7 @@ export function DojoSchedulerView({
                 disabled={!projectId}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line disabled:opacity-50"
               >
-                <option value="">Dowolny w ramach projektu</option>
+                <option value="">{__t('dowolny-w-ramach-projektu-1hal1q')}</option>
                 {selectedProjectWorkstreams.map((w) => (
                   <option key={w.id} value={w.agentId}>
                     {w.agentName} ({w.agentId})
@@ -436,8 +432,7 @@ export function DojoSchedulerView({
 
             <div className="md:col-span-2">
               <label htmlFor="dsched-priority" className="block text-xs font-medium mb-1">
-                Priorytet Governor
-              </label>
+                {__t('priorytet-governor-3j3rnb')}</label>
               <select
                 id="dsched-priority"
                 value={priority}
@@ -514,8 +509,7 @@ export function DojoSchedulerView({
 
             <div className="md:col-span-6">
               <label htmlFor="dsched-desc" className="block text-xs font-medium mb-1">
-                Notatka operacyjna (opcjonalnie)
-              </label>
+                {__t('notatka-operacyjna-opcjonalnie-ko2wiu')}</label>
               <input
                 id="dsched-desc"
                 type="text"
@@ -568,9 +562,9 @@ export function DojoSchedulerView({
                 <tr>
                   <th className="py-2.5 px-3 font-medium">{__t('zadanie-autor-gikd6f')}</th>
                   <th className="py-2.5 px-3 font-medium">{__t('harmonogram-exili0')}</th>
-                  <th className="py-2.5 px-3 font-medium">Orkiestrator / Workstream</th>
+                  <th className="py-2.5 px-3 font-medium">{__t('orkiestrator-workstream-eoeyhk')}</th>
                   <th className="py-2.5 px-3 font-medium">{__t('ostatni-stan-ssepnb')}</th>
-                  <th className="py-2.5 px-3 font-medium text-right">Wykonania</th>
+                  <th className="py-2.5 px-3 font-medium text-right">{__t('wykonania-hn6shq')}</th>
                   <th className="py-2.5 px-3 font-medium text-right">Akcje</th>
                 </tr>
               </thead>
@@ -589,7 +583,7 @@ export function DojoSchedulerView({
                           )}
                         </div>
                         <div className="text-[11px] font-mono text-muted-ink mt-0.5">
-                          {task.id} · rejestracja: {task.registeredByAgent} · priorytet: {task.priority}
+                          {task.id} {__t('rejestracja-3g4y9y')}{' '}{task.registeredByAgent} {__t('priorytet-wbqx80')}{' '}{task.priority}
                         </div>
                         <div className="text-[11px] text-ink truncate mt-1" title={task.prompt}>
                           {task.prompt}
@@ -621,7 +615,7 @@ export function DojoSchedulerView({
                             )}
                           </div>
                         ) : (
-                          <span className="text-muted-ink">Samodzielne Dojo</span>
+                          <span className="text-muted-ink">{__t('samodzielne-dojo-n7ka60')}</span>
                         )}
                       </td>
                       <td className="py-3 px-3 align-top text-[11px]">

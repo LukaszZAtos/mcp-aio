@@ -216,7 +216,7 @@ export function AgentDependencyGraph({
         .attr('font-size', '10px')
         .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace')
         .style('fill', stroke)
-        .text(edge.inCycle ? `CYKL: ${edge.label}` : edge.label)
+        .text(edge.inCycle ? __t('cykl-0-4uki5y', { 0: edge.label }) : edge.label)
     }
 
     // Render workstream nodes
@@ -280,13 +280,13 @@ export function AgentDependencyGraph({
 
       // Top metadata line (status + flag — text, no hue-only)
       const flagText = node.inCycle
-        ? 'CYKL'
+        ? __t('cykl-bhqyue')
         : node.isBottleneck
           ? __t('waskie-gardlo-61zhuw')
           : node.ws.governorAction === 'paused_by_governor'
-            ? 'PAUZA GOV'
+            ? __t('pauza-gov-d65u3w')
             : node.ws.governorAction === 'throttled_low_priority'
-              ? 'PRIORYTET ↓'
+              ? __t('priorytet-s1mfo6')
               : node.ws.isCollaborativeWorkflow
                 ? 'COLLAB'
                 : node.ws.priority.toUpperCase()
@@ -305,7 +305,7 @@ export function AgentDependencyGraph({
         .attr('font-size', '10px')
         .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace')
         .style('fill', flagColor)
-        .text(`Fala ${node.wave + 1} · ${flagText}`)
+        .text(__t('fala-0-1-rxq3g3', { 0: node.wave + 1, 1: flagText }))
 
       g.append('text')
         .attr('x', NODE_W - 10)
@@ -355,7 +355,7 @@ export function AgentDependencyGraph({
         <div className="p-3.5 rounded-md border border-danger bg-danger-soft space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-danger">
             <AlertOctagon className="w-4 h-4 shrink-0" />
-            <span>Wykryto {analysis.cycles.length} {__t('zaleznosc-cykliczna-grozi-zakleszczeniem-deadloc-h8d1qy')}</span>
+            <span>{__t('wykryto-99kbly')}{' '}{analysis.cycles.length} {__t('zaleznosc-cykliczna-grozi-zakleszczeniem-deadloc-h8d1qy')}</span>
           </div>
           <div className="space-y-1.5">
             {analysis.cycles.map((cycle: DependencyCircularChain, idx: number) => {
@@ -375,8 +375,7 @@ export function AgentDependencyGraph({
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-sans font-medium rounded bg-danger hover:bg-danger text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
                       <Unlink className="w-3 h-3" />
-                      Przerwij cykl
-                    </button>
+                      {__t('przerwij-cykl-gw4r0p')}{' '}</button>
                   )}
                 </div>
               )
@@ -440,7 +439,7 @@ export function AgentDependencyGraph({
                   >
                     <div className="flex items-center justify-between gap-2 font-mono">
                       <span className="font-semibold">@{bn.agentId}</span>
-                      <span>{bn.severity === 'high' ? 'KRYTYCZNE' : __t('srednie-1hv80w')}</span>
+                      <span>{bn.severity === 'high' ? __t('krytyczne-vvdeyc') : __t('srednie-1hv80w')}</span>
                     </div>
                     <p className="leading-snug">{bn.reason}</p>
                   </button>
@@ -456,7 +455,7 @@ export function AgentDependencyGraph({
                 <div className="min-w-0">
                   <h4 className="text-xs font-semibold truncate">{selectedWs.agentName}</h4>
                   <p className="text-[11px] font-mono text-muted-ink">
-                    @{selectedWs.agentId} · priorytet: {selectedWs.priority}
+                    @{selectedWs.agentId} {__t('priorytet-wbqx80')}{' '}{selectedWs.priority}
                   </p>
                 </div>
                 <button

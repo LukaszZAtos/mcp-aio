@@ -217,7 +217,7 @@ async function collectGraphEntities(stores: UnifiedStores): Promise<{
       kind: 'reflection',
       id: r.id,
       label: r.title,
-      subtitle: `${r.verificationStatus} · dowody: ${r.evidence.length}`,
+      subtitle: `${r.verificationStatus} · evidence: ${r.evidence.length}`,
       updatedAt: r.updatedAt,
       degree: degreeMap.get(ref) ?? 0,
     }
@@ -245,7 +245,7 @@ async function collectGraphEntities(stores: UnifiedStores): Promise<{
       kind: 'eval',
       id: e.id,
       label: e.name,
-      subtitle: `${e.assertions.length} asercji`,
+      subtitle: `${e.assertions.length} assertions`,
       updatedAt: e.updatedAt,
       degree: degreeMap.get(ref) ?? 0,
     }

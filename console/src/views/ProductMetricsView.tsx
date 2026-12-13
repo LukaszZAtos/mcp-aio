@@ -179,7 +179,7 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
       ) : (
         <>
           <section
-            aria-label="Alerty SLO"
+            aria-label={__t('alerty-slo-vdfguo')}
             className={`border-2 p-4 ${
               alerts.length === 0 ? 'border-ok/50 bg-ok/20' : critical > 0 ? 'border-danger/70 bg-danger/20' : 'border-warn/60 bg-warn/20'
             }`}

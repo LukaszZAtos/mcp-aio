@@ -287,8 +287,7 @@ export function McpJsonRpcTelemetryDrawer({
                 htmlFor="jsonrpc-custom-args"
                 className="block text-[11px] font-mono text-muted-ink mb-1"
               >
-                Argumenty Szybko-Testowej Ramki tools/call (JSON):
-              </label>
+                {__t('argumenty-szybko-testowej-ramki-tools-ul5r8o')}</label>
               <textarea
                 id="jsonrpc-custom-args"
                 rows={2}
@@ -309,7 +308,7 @@ export function McpJsonRpcTelemetryDrawer({
           {telemetry && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
               <div className="p-2.5 rounded border border-line bg-raised/50">
-                <div className="text-[10px] text-muted-ink">Przechwycone Ramki</div>
+                <div className="text-[10px] text-muted-ink">{__t('przechwycone-ramki-hggjoi')}</div>
                 <div className="text-sm font-bold tabular-nums text-ink">
                   {telemetry.totalTracedFramesCount} ({telemetry.okFramesCount} OK / {telemetry.errorFramesCount} Err)
                 </div>
@@ -327,7 +326,7 @@ export function McpJsonRpcTelemetryDrawer({
                 </div>
               </div>
               <div className="p-2.5 rounded border border-line bg-raised/50">
-                <div className="text-[10px] text-muted-ink">Serwer Docelowy</div>
+                <div className="text-[10px] text-muted-ink">{__t('serwer-docelowy-wt6yhr')}</div>
                 <div className="text-xs font-semibold truncate text-ink">
                   {telemetry.serverName}
                 </div>
@@ -411,7 +410,7 @@ export function McpJsonRpcTelemetryDrawer({
                           {copiedTarget === 'request' ? (
                             <>
                               <Check className="w-3 h-3 text-ok" />
-                              <span>Skopiowano</span>
+                              <span>{__t('skopiowano-qkqmur')}</span>
                             </>
                           ) : (
                             <>
@@ -446,7 +445,7 @@ export function McpJsonRpcTelemetryDrawer({
                           {copiedTarget === 'response' ? (
                             <>
                               <Check className="w-3 h-3 text-ok" />
-                              <span>Skopiowano</span>
+                              <span>{__t('skopiowano-qkqmur')}</span>
                             </>
                           ) : (
                             <>

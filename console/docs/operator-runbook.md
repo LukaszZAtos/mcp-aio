@@ -1599,18 +1599,25 @@ and Mapa Ciepła D3 at 1440 px (no horizontal scroll); pastel was also checked a
 375 px with no horizontal scroll. Screenshots for every theme and route are in
 `console/docs/proof-themes/`, and `theme-cycle.json` holds the measured result.
 
-## 26. Languages (0.1.34)
+## 26. Languages (0.1.44)
 
 The console speaks Polish by default and English from `Settings → Language`
 (also one click under the theme button, and a PL/EN pair on the login screen).
 The choice is saved under `console.lang` next to `theme.name`; `theme-boot.js`
 sets `<html lang>`, the tab title and the description before the first paint, and
-`App` re-renders the tree on a switch, so nothing reloads.
+a switch reloads the page, because `__t()` reads the language while the modules
+load.
 
 Every word comes from `src/lib/locales/pl.ts` and `src/lib/locales/en.ts` through
-`t('key', { slots })`. Plurals use `Intl.PluralRules` (`plural('toasts.paused', n)`),
+`__t('key', { slots })`. Plurals use `Intl.PluralRules` (`plural('toasts.paused', n)`),
 and numbers, dates and relative times use `Intl` with `pl-PL` or `en-GB`. A
 sentence is never built by joining pieces.
+
+Data follows the same rule. `src/lib/api.ts` sends `Accept-Language`, and
+`sendRedactedJson` in `server.ts` runs every response body through `localizeSeed`
+(`agent-env-mcp-server/src/lib/seed-lang.ts` holds the English of each seeded
+string), so a demo record is English on every route when the console is English.
+Server messages and demo reports are written in English in the code.
 
 Suite 83 is the guard. It fails when a key is missing on either side, when the
 `{slots}` of a key differ between the catalogs, when an English value still has a
@@ -1620,15 +1627,14 @@ that does not exist, or when a file carries more Polish than
 prints the same numbers without a server:
 
 ```
-I18N keys pl=3022 en=3022 missing_en=0 missing_pl=0
-I18N source files=… with_polish=… polish_letters=… backlog=… grew=0
+I18N keys pl=5922 en=5922 missing_en=0 missing_pl=0
+I18N source files=88 with_polish=1 polish_letters=14 backlog=14 grew=0
 ```
 
-The shell is bilingual. The route views are not: each one still renders its own
-Polish body text when English is selected. `docs/i18n-backlog.json` is the work
-list, one number per file; migrate a view, then lower its number (or delete the
-row) in the same commit. Deriving a new backlog from the tree instead of lowering
-the recorded numbers hides regressions, and suite 83 accepts a lower total only.
+Every screen is migrated, so `docs/i18n-backlog.json` holds one row: the 14
+Polish letters in `src/server/trace-prompt-optimizer.ts`, which are words the
+optimiser matches inside an operator's own prompt. A new Polish string trips the
+suite; move it to the catalog instead of raising the number.
 
 Widths are measured in real Chromium, not guessed: the `Console widths` CI job runs
 
@@ -1638,7 +1644,18 @@ cd console && npm run build && npx tsx scripts/i18n-widths.mts
 
 which walks all 38 routes at 375, 768, 1440 and 2560 pixels in `en` and `pl`, writes
 `docs/proof-i18n/widths.md` and one screenshot per case under
-`docs/proof-i18n/shots/`, and fails on any horizontal overflow or on Polish text
-that comes back to a route that read clean. Last measured run: 304 cases, 0 overflow.
+`docs/proof-i18n/shots/`, and fails on any horizontal overflow over 0 px or on a
+single Polish letter or word on a route in English. There is no budget and no
+exception. Last measured run: 304 cases, 0 overflow, 0 Polish words and 0 Polish
+letters in English, 38 of 38 routes clean.
+
+The Git view works on `src/server/demo-git.ts`, a fixed English demo repository
+inside the agent home. It never renders a diff of the product checkout.
+
+The first screen stays small: `src/App.tsx` lazy-loads 37 of the 38 views,
+`vite.config.ts` splits the vendor chunks, and `server.ts` gzips the built text
+assets. Lighthouse on the production build (desktop preset) reads performance
+100, accessibility 100, best practices 100, SEO 100, first contentful paint 0.7 s
+and total blocking time 0 ms.
 
 Full guide: `docs/i18n.md`.

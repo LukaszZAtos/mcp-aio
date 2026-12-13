@@ -150,7 +150,7 @@ export class DojoTaskSchedulerService {
   ): Promise<DojoSchedulerTriggerOutcome> {
     const task = await this.stores.dojoScheduler.getTask(taskId)
     if (!task) {
-      throw new Error(`Nie znaleziono zadania harmonogramu Dojo "${taskId}".`)
+      throw new Error(`No Dojo schedule task "${taskId}" found.`)
     }
     return this.executeScheduledTask(task, triggerSource, Date.now())
   }
@@ -161,7 +161,7 @@ export class DojoTaskSchedulerService {
   ): Promise<{ projectId: string; offlineMode: boolean; triggered: DojoSchedulerTriggerOutcome[] }> {
     const project = await this.stores.orchestrator.getProject(projectId)
     if (!project) {
-      throw new Error(`Nie znaleziono projektu orkiestratora "${projectId}".`)
+      throw new Error(`No orchestrator project "${projectId}" found.`)
     }
     const nowMs = Date.now()
     const { tasks } = await this.stores.dojoScheduler.listAll(projectId)
@@ -223,7 +223,7 @@ export class DojoTaskSchedulerService {
           triggerSource,
           offlineExecution,
           status: 'skipped_paused',
-          summary: `Projekt "${project.name}" ma stan ${project.status} — harmonogram wstrzymany.`,
+          summary: `Project "${project.name}" has state ${project.status} — the schedule is paused.`,
         })
         this.hub.publish('dojo_schedule_updated', { action: 'task_skipped', taskId: task.id })
         return { ...res, runId: null, skipped: true }
@@ -254,7 +254,7 @@ export class DojoTaskSchedulerService {
           .filter((p) => p.id !== targetWs.id && p.ownedPaths.length > 0)
           .flatMap((p) => p.ownedPaths.map((pt) => `${pt} (${p.agentId})`))
         scopedPrompt = [
-          `[DOJO TASK SCHEDULER${offlineExecution ? ' · TRYB OFFLINE' : ''} | Projekt: ${project.name} (${project.id})]`,
+          `[DOJO TASK SCHEDULER${offlineExecution ? ' · OFFLINE MODE' : ''} | Project: ${project.name} (${project.id})]`,
           `[Workstream: ${targetWs.agentName} (${targetWs.agentId}) | Priorytet: ${task.priority}]`,
           `Exclusive write paths (ownedPaths): ${targetWs.ownedPaths.join(', ') || '(none)'}`,
           `Edit ban (taken by others): ${peerBlocked.join(', ') || 'none'}`,
@@ -267,7 +267,7 @@ export class DojoTaskSchedulerService {
           agentId: targetWs.agentId,
           status: 'running',
           boundSessionId,
-          progressNote: `[Dojo Scheduler${offlineExecution ? ' · offline' : ''}] Uruchamianie zadania "${task.name}".`,
+          progressNote: `[Dojo scheduler${offlineExecution ? ' · offline' : ''}] Running task "${task.name}".`,
         })
       } else if (
         govSnap &&
@@ -288,7 +288,7 @@ export class DojoTaskSchedulerService {
       } else {
         allowedGroups = Array.from(new Set([...allowedGroups, 'orchestrator']))
         scopedPrompt = [
-          `[DOJO TASK SCHEDULER${offlineExecution ? ' · TRYB OFFLINE' : ''} | Projekt: ${project.name} (${project.id})]`,
+          `[DOJO TASK SCHEDULER${offlineExecution ? ' · OFFLINE MODE' : ''} | Project: ${project.name} (${project.id})]`,
           task.prompt,
         ].join('\n')
       }
@@ -322,7 +322,7 @@ export class DojoTaskSchedulerService {
           fromAgent: 'dojo-scheduler',
           toAgent: linkedWsAgentId ?? 'all',
           kind: 'status_update',
-          content: `[Dojo Task Scheduler${offlineExecution ? ' · OFFLINE' : ''}] Wyzwolono zadanie "${task.name}" (${task.cronExpr ?? `co ${task.intervalMinutes} min`}) -> run ${run.id}.`,
+          content: `[Dojo Task Scheduler${offlineExecution ? ' · OFFLINE' : ''}] Triggered task "${task.name}" (${task.cronExpr ?? `every ${task.intervalMinutes} min`}) -> run ${run.id}.`,
         })
         await this.stores.interactionLogs.record({
           projectId: task.projectId,

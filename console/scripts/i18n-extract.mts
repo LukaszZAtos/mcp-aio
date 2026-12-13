@@ -38,6 +38,12 @@ const PL_WORDS = new Set(
   ),
 )
 
+// Also treat every word the Polish catalog uses (and English does not) as Polish,
+// so a string without a diacritic is extracted too.
+for (const word of (
+  JSON.parse(await readFile(join(process.cwd(), 'scripts', 'i18n-pl-words.json'), 'utf8')) as { words: string[] }
+).words) PL_WORDS.add(word)
+
 const catalog = new Map<string, { key: string; pl: string }>()
 
 function deaccent(text: string): string {

@@ -133,7 +133,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
             <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
               {__t('galaz-hgvufw')}{' '}{status.branch ?? 'detached'} · Staged: {status.staged.length} {__t('zmienione-7nq2cy')}{' '}{status.unstaged.length} {__t('nowe-24myxp')}{' '}{status.untracked.length} {__t('stan-2um64k')}{' '}
               <span className={status.clean ? 'text-ok' : 'text-warn'}>
-                {status.clean ? 'czysty' : __t('niezatwierdzone-zmiany-j7cdvl')}
+                {status.clean ? __t('czysty-ht74bj') : __t('niezatwierdzone-zmiany-j7cdvl')}
               </span>
             </p>
           ) : (
@@ -387,8 +387,8 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                   <thead>
                     <tr className="border-b border-line text-muted-ink">
                       <th className="py-2.5 px-5 font-medium">SHA</th>
-                      <th className="py-2.5 px-4 font-medium">Komunikat</th>
-                      <th className="py-2.5 px-4 font-medium">Autor</th>
+                      <th className="py-2.5 px-4 font-medium">{__t('komunikat-1cd6og')}</th>
+                      <th className="py-2.5 px-4 font-medium">{__t('autor-icy4y4')}</th>
                       <th className="py-2.5 px-5 font-medium text-right">{__t('data-hki9qd')}</th>
                     </tr>
                   </thead>

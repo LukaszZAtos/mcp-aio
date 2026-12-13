@@ -421,7 +421,7 @@ function normalizeProject(raw: Partial<OrchestrationProject>): OrchestrationProj
   const now = new Date().toISOString()
   return {
     id: raw.id || `proj_${randomBytes(4).toString('hex')}`,
-    name: raw.name || 'Projekt MCP',
+    name: raw.name || 'MCP project',
     goal: raw.goal || '',
     repoRoot: raw.repoRoot || '.',
     status: raw.status ?? 'active',
@@ -495,7 +495,7 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
       if (!consumerRef || consumerRef === 'all') continue
       const consumer = byAgent.get(consumerRef) ?? byId.get(consumerRef)
       if (consumer) {
-        pushEdge(owner, consumer, 'contract_flow', `kontrakt: ${ctr.name}`)
+        pushEdge(owner, consumer, 'contract_flow', `contract: ${ctr.name}`)
       }
     }
   }
@@ -507,7 +507,7 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
     const requester = byAgent.get(msg.fromAgent)
     const blockerOwner = byAgent.get(msg.toAgent)
     if (requester && blockerOwner) {
-      pushEdge(blockerOwner, requester, 'active_blocker', msg.kind === 'blocker' ? 'bloker aktywny' : 'access request')
+      pushEdge(blockerOwner, requester, 'active_blocker', msg.kind === 'blocker' ? 'active blocker' : 'access request')
     }
   }
 
@@ -1020,7 +1020,7 @@ export class OrchestratorStore {
           agentId: input.agentId.trim(),
           agentName: input.agentName?.trim() || input.agentId.trim(),
           role: input.role?.trim() || 'Specjalista MCP',
-          goal: input.goal?.trim() || 'Przydzielone zadanie projektowe',
+          goal: input.goal?.trim() || 'Assigned project task',
           status: input.status ?? 'idle',
           priority: input.priority ?? 'normal',
           isCollaborativeWorkflow: Boolean(input.isCollaborativeWorkflow),
@@ -1332,7 +1332,7 @@ export class OrchestratorStore {
         fromAgent: contract.ownerAgentId,
         toAgent: contract.consumerAgentIds.join(', ') || 'all',
         kind: 'handoff',
-        content: `Opublikowano kontrakt [${contract.kind}] "${contract.name}" v${contract.version} (${contract.status}): ${contract.summary}`,
+        content: `Published the contract [${contract.kind}] "${contract.name}" v${contract.version} (${contract.status}): ${contract.summary}`,
         relatedPaths: [],
         resolved: false,
         resolvedNote: null,
@@ -1485,7 +1485,7 @@ export class OrchestratorStore {
         fromAgent: ws.agentId,
         toAgent: 'all',
         kind: 'status_update',
-        content: `[${ws.status}] ${ws.progressNote || 'Zaktualizowano punkt kontrolny pracy.'}${
+        content: `[${ws.status}] ${ws.progressNote || 'Updated the work checkpoint.'}${
           input.releaseLocks ? ' (path write locks released)' : ''
         }`,
         relatedPaths: [],
@@ -1999,7 +1999,7 @@ export class OrchestratorStore {
         action: s.action.trim(),
         toolName: s.toolName?.trim() || 'fs_edit',
         targetPath: s.targetPath ? normalizeRepoPath(s.targetPath) : null,
-        expectedOutcome: s.expectedOutcome?.trim() || 'Zweryfikowany krok bez regresji w Dojo',
+        expectedOutcome: s.expectedOutcome?.trim() || 'Verified step with no regression in the Dojo',
       }))
 
       const targetPaths = sanitizePathsList(
@@ -2270,7 +2270,7 @@ export class OrchestratorStore {
         fromAgent: cleanReviewer,
         toAgent: review.authorAgentId,
         kind: 'directive',
-        content: `[PEER REVIEW ${input.decision.toUpperCase()}] Plan "${review.planTitle}" — decyzja: ${input.decision} (ocena logiki: ${rating}%). ${cleanComments}`,
+        content: `[PEER REVIEW ${input.decision.toUpperCase()}] Plan "${review.planTitle}" — decision: ${input.decision} (logic score: ${rating}%). ${cleanComments}`,
         relatedPaths: review.targetPaths,
         resolved: review.status === 'approved',
         resolvedNote: review.approvalReceiptSha256 ? `Approval Receipt SHA-256: ${review.approvalReceiptSha256}` : null,

@@ -307,7 +307,7 @@ export class RagStore {
     const content = input.content.trim()
     if (!content) throw new Error('The document content must not be empty.')
     if (content.length > 512_000) {
-      throw new Error('Dokument przekracza maksymalny limit 512 KB dla pojedynczego wpisu RAG.')
+      throw new Error('The document goes over the 512 KB limit for a single RAG entry.')
     }
 
     const chunkSize = Math.min(Math.max(input.chunkSize ?? 1100, 300), 3000)

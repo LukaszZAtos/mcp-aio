@@ -131,7 +131,7 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
         name: 'pattern',
         type: 'string',
         required: false,
-        description: 'Wzorzec wyszukiwania grep',
+        description: 'Grep search pattern',
         defaultValue: 'export',
       },
     ],
@@ -158,8 +158,8 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
   },
   'fs_grep->fs_read': {
     macroName: 'macro_grep_and_read_context',
-    title: 'Wyszukanie wzorca i natychmiastowy odczyt kontekstu (Grep + Read)',
-    description: 'Wykonuje wyszukiwanie wzorca w kodzie oraz odczyt docelowego pliku w jednym kroku wykonawczym MCP.',
+    title: 'Pattern search and an immediate context read (grep + read)',
+    description: 'Runs the pattern search in the code and the read of the target file in one MCP execution step.',
     inefficiencyReason:
       'The model first calls fs_grep, waits for the response and then calls fs_read in the next turn.',
     parameters: [
@@ -174,7 +174,7 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
         name: 'path',
         type: 'string',
         required: false,
-        description: 'Plik do odczytu kontekstu',
+        description: 'File to read for context',
         defaultValue: 'CONTEXT.md',
       },
     ],
@@ -212,7 +212,7 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
         name: 'key',
         type: 'string',
         required: false,
-        description: 'Klucz docelowy notatki',
+        description: 'Target key of the note',
         defaultValue: 'macro/last-sync',
       },
       {
@@ -220,7 +220,7 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
         type: 'string',
         required: false,
         description: 'Synthesis content to store',
-        defaultValue: 'Zsynchronizowano przez Macro-Tool.',
+        defaultValue: 'Synchronised through the macro-tool.',
       },
     ],
     buildSteps: () => [
@@ -234,7 +234,7 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
         stepIndex: 2,
         toolName: 'memory_list',
         argsTemplate: {},
-        description: 'Weryfikacja listy kluczy kontekstowych',
+        description: 'Check the list of context keys',
       },
       {
         stepIndex: 3,
@@ -246,7 +246,7 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
   },
   'git_status->git_diff->git_log': {
     macroName: 'macro_git_audit_snapshot',
-    title: 'Kompletny zrzut audytowy repozytorium Git (Status + Diff + Log)',
+    title: 'Complete audit dump of the Git repository (status + diff + log)',
     description: 'Collects the working tree state, current diff and recent commits in a single diagnostic bundle.',
     inefficiencyReason: 'Code auditing agents call git_status, git_diff and git_log in sequence over 3 separate steps.',
     parameters: [
@@ -372,7 +372,7 @@ function synthesizeBlueprintForSequence(sequence: string[]): {
       name: 'pattern',
       type: 'string',
       required: false,
-      description: 'Wzorzec wyszukiwania grep',
+      description: 'Grep search pattern',
       defaultValue: 'MCP',
     })
   }
@@ -397,7 +397,7 @@ function synthesizeBlueprintForSequence(sequence: string[]): {
         type: 'string',
         required: false,
         description: 'Memory note value',
-        defaultValue: 'Zaktualizowano przez Macro-Tool',
+        defaultValue: 'Updated through the macro-tool',
       },
     )
   }
@@ -834,7 +834,7 @@ export class AgentPatternAnalyzerStore {
           skillVersionBefore: `seq:${input.sequence.length}-steps`,
           skillVersionAfter: 'macro:v1',
           category: 'cache_pattern',
-          title: `Utworzono Macro-Tool "${normalizedName}" dla sekwencji ${input.sequence.join(' → ')}`,
+          title: `Created the macro-tool "${normalizedName}" for the sequence ${input.sequence.join(' → ')}`,
           description: `The agent pattern analyzer replaced the repeated sequence of ${input.sequence.length} tool calls with a single macro-tool, cutting latency by ${latencyReductionPct}%.`,
           beforeAfterComparison: {
             latencyBeforeMs,

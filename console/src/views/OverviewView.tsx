@@ -173,7 +173,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               command: 'npx',
               args: stdioArgs,
               env: {
-                AGENT_ENV_WORKSPACE_DIR: '<SCIEZKA_DO_REPOZYTORIUM>',
+                AGENT_ENV_WORKSPACE_DIR: __t('ui.pathPlaceholder'),
               },
             },
           },
@@ -221,8 +221,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             onClick={() => onNavigate('approvals')}
             className="px-3.5 py-2 text-xs font-medium rounded-md bg-warn hover:bg-warn text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Przejrzyj wnioski
-          </button>
+            {__t('przejrzyj-wnioski-j9gvtx')}</button>
         </div>
       )}
 
@@ -252,8 +251,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.totalTools}</span>
             <span className="text-xs text-muted-ink font-mono tabular-nums">
-              {data.toolGroups.length} grup
-            </span>
+              {data.toolGroups.length} {__t('grup-fzzp0h')}{' '}</span>
           </div>
           {data.activeInferenceProvider ? (
             <button
@@ -275,7 +273,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.skills}</span>
             <span className="text-xs font-mono tabular-nums text-ink">
-              {data.counts.evalPassRate !== null ? `${data.counts.evalPassRate}% zaliczonych` : __t('0-zestawow-c9j5cz', { 0: data.counts.evalSuites })}
+              {data.counts.evalPassRate !== null ? __t('0-zaliczonych-c564ee', { 0: data.counts.evalPassRate }) : __t('0-zestawow-c9j5cz', { 0: data.counts.evalSuites })}
             </span>
           </div>
           <button
@@ -292,8 +290,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.traces.events}</span>
             <span className={`text-xs font-mono tabular-nums ${data.counts.traces.errors > 0 ? 'text-danger' : 'text-ok'}`}>
-              {data.counts.traces.errors} {__t('bledow-kl4pu3')}{' '}{data.counts.reflections} refleksji
-            </span>
+              {data.counts.traces.errors} {__t('bledow-kl4pu3')}{' '}{data.counts.reflections} {__t('refleksji-l0e6p2')}{' '}</span>
           </div>
           <button
             type="button"
@@ -316,7 +313,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             onClick={() => onNavigate('graph')}
             className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline cursor-pointer"
           >
-            Eksploruj graf proweniencji <ArrowRight className="w-3.5 h-3.5" />
+            {__t('eksploruj-graf-proweniencji-e9dxlt')}{' '}<ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -334,7 +331,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   Agent Executive Summary
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>Agregacja z Dziennika Optymalizacji i Macierzy Kompetencji</span>
+                <span>{__t('agregacja-z-dziennika-optymalizacji-i-aowdc1')}</span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">
                   {__t('gotowosc-zespolu-ajn9b6')}{' '}{execSummary.teamSummary.teamReadinessScorePct}%
@@ -432,7 +429,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono tabular-nums">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-ok font-semibold">
-                          Tokeny: -{win.tokenSavingsPct}% (-{win.tokensSavedPerRun.toLocaleString('pl-PL')} tok/run)
+                          {__t('tokeny-122hca')}{win.tokenSavingsPct}% (-{win.tokensSavedPerRun.toLocaleString('pl-PL')} tok/run)
                         </span>
                         <span aria-hidden="true" className="text-muted-ink">·</span>
                         <span className="text-ok font-semibold">
@@ -449,8 +446,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                         onClick={() => onNavigate('optimization-journal')}
                         className="text-accent hover:underline cursor-pointer"
                       >
-                        Dowody →
-                      </button>
+                        {__t('dowody-w94d2b')}</button>
                     </div>
                   </div>
                 ))}
@@ -461,7 +457,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-warn">
-                  3 Natychmiastowe Szanse Rozwoju Skilli ({execSummary.immediateSkillOpportunities.length})
+                  {__t('3-natychmiastowe-szanse-rozwoju-skilli-jkt0zm')}{execSummary.immediateSkillOpportunities.length})
                 </h3>
                 <span className="text-[11px] font-mono text-muted-ink">
                   {__t('dla-biezacego-zespolu-agentow-x1smd4')}</span>
@@ -505,12 +501,12 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                     </p>
 
                     <p className="text-xs text-ink">
-                      <strong>Rekomendacja:</strong> {opp.recommendedAction}
+                      <strong>{__t('rekomendacja-89hpn3')}</strong> {opp.recommendedAction}
                     </p>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <span className="text-[11px] font-mono text-muted-ink truncate max-w-xs">
-                        Agenci: {opp.targetAgents.join(', ')}
+                        {__t('agenci-6pf5i0')}{' '}{opp.targetAgents.join(', ')}
                       </span>
 
                       <div className="flex items-center gap-2">
@@ -573,7 +569,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{run.title}</p>
                       <p className="text-xs text-muted-ink mt-0.5 font-mono tabular-nums truncate">
-                        {run.id} {__t('stan-6i4084')}{' '}{run.status} · kroki: {run.stepsUsed}/{run.maxSteps} · tokeny: {run.tokensUsed}
+                        {run.id} {__t('stan-6i4084')}{' '}{run.status} {__t('kroki-9f6xje')}{' '}{run.stepsUsed}/{run.maxSteps} {__t('tokeny-lhhcy8')}{' '}{run.tokensUsed}
                       </p>
                     </div>
                     <span className="text-xs text-muted-ink font-mono tabular-nums whitespace-nowrap shrink-0">
@@ -615,13 +611,13 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   >
                     <p className="text-sm font-medium">{rep.title}</p>
                     <p className="text-xs text-muted-ink mt-1">
-                      <span>Waga: {rep.severity}</span>
+                      <span>{__t('waga-qs5nkt')}{' '}{rep.severity}</span>
                       <span aria-hidden="true"> · </span>
                       <span>{__t('pewnosc-qht3s8')}{' '}{rep.confidence}</span>
                       <span aria-hidden="true"> · </span>
                       <span>{__t('status-k6dje7')}{' '}{rep.verificationStatus}</span>
                       <span aria-hidden="true"> · </span>
-                      <span className="font-mono tabular-nums">Dowody: {rep.evidence.length}</span>
+                      <span className="font-mono tabular-nums">{__t('dowody-b7ctgx')}{' '}{rep.evidence.length}</span>
                     </p>
                   </button>
                 ))}
@@ -644,7 +640,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 className="inline-flex items-center gap-1 text-xs text-accent hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {copiedKey === 'http-url' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedKey === 'http-url' ? 'Skopiowano URL' : __t('kopiuj-url-rwk2gq')}
+                {copiedKey === 'http-url' ? __t('skopiowano-url-ngs6yi') : __t('kopiuj-url-rwk2gq')}
               </button>
             </div>
             <p className="text-xs text-ink">
@@ -689,7 +685,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               <div className="py-2.5 border-y border-line space-y-1 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono tabular-nums text-ink">
-                    {__t('narzedzia-b1huiz')}{' '}{activeProfile.toolCount} · Narzut schematu: ~{activeProfile.estimatedSchemaTokensPerTurn.toLocaleString('pl-PL')} {__t('tok-ture-8cocg8')}{' '}</span>
+                    {__t('narzedzia-b1huiz')}{' '}{activeProfile.toolCount} {__t('narzut-schematu-ktzalm')}{activeProfile.estimatedSchemaTokensPerTurn.toLocaleString('pl-PL')} {__t('tok-ture-8cocg8')}{' '}</span>
                   <span
                     className={`font-medium ${
                       activeProfile.cursorCompatible
@@ -698,16 +694,16 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                     }`}
                   >
                     {activeProfile.cursorCompatible
-                      ? `Zgodny z limitem ≤${profilesData?.cursorToolLimit ?? 40} (Cursor)`
+                      ? __t('zgodny-z-limitem-0-cursor-5yqoeg', { 0: profilesData?.cursorToolLimit ?? 40 })
                       : __t('powyzej-limitu-0-narzedzi-g0ya3u', { 0: profilesData?.cursorToolLimit ?? 40 })}
                   </span>
                 </div>
                 <p className="text-muted-ink">
-                  {activeProfile.description} Grupy: <span className="font-mono">{activeProfile.groups.join(', ')}</span>
+                  {activeProfile.description} {__t('grupy-amv7rq')}{' '}<span className="font-mono">{activeProfile.groups.join(', ')}</span>
                 </p>
                 {customSessionId.trim().length > 0 && !validSessionId && (
                   <p className="text-warn">
-                    {__t('id-sesji-musi-miec-3-ire0cn')}{' '}<code className="font-mono">._:-</code> bez <code className="font-mono">..</code>).
+                    {__t('id-sesji-musi-miec-3-ire0cn')}{' '}<code className="font-mono">._:-</code> {__t('bez-shnkpa')}{' '}<code className="font-mono">..</code>).
                   </p>
                 )}
               </div>
@@ -724,7 +720,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   className="inline-flex items-center gap-1 text-xs text-accent hover:underline cursor-pointer"
                 >
                   {copiedKey === 'http' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedKey === 'http' ? 'Skopiowano' : __t('kopiuj-json-okmdzr')}
+                  {copiedKey === 'http' ? __t('skopiowano-qkqmur') : __t('kopiuj-json-okmdzr')}
                 </button>
               </div>
               <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto leading-relaxed">
@@ -735,15 +731,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-xs font-medium text-ink">
-                  2. Lokalny proces CLI (stdio)
-                </span>
+                  {__t('2-lokalny-proces-cli-stdio-0pqqlz')}</span>
                 <button
                   type="button"
                   onClick={() => handleCopy('stdio', stdioConfigSnippet)}
                   className="inline-flex items-center gap-1 text-xs text-accent hover:underline cursor-pointer"
                 >
                   {copiedKey === 'stdio' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedKey === 'stdio' ? 'Skopiowano' : __t('kopiuj-konfiguracje-gqmmcl')}
+                  {copiedKey === 'stdio' ? __t('skopiowano-qkqmur') : __t('kopiuj-konfiguracje-gqmmcl')}
                 </button>
               </div>
               <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-40 leading-relaxed">
@@ -771,7 +766,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             </div>
 
             <p className="text-xs text-ink">
-              Rzeczywista weryfikacja binarek maszyny dla <code className="font-mono">sandbox_exec</code>, <code className="font-mono">browser_open</code> {__t('oraz-u2s4pr')}{' '}<code className="font-mono">app_deploy</code> {__t('bez-symulacji-brakujacych-demonow-ui7my0')}{' '}</p>
+              {__t('rzeczywista-weryfikacja-binarek-maszyny-dla-v56sho')}{' '}<code className="font-mono">sandbox_exec</code>, <code className="font-mono">browser_open</code> {__t('oraz-u2s4pr')}{' '}<code className="font-mono">app_deploy</code> {__t('bez-symulacji-brakujacych-demonow-ui7my0')}{' '}</p>
 
             {diagError && (
               <p className="text-xs text-danger">{diagError}</p>
@@ -780,16 +775,16 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             {diagData && (
               <div className="space-y-2.5 pt-2 border-t border-line text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-ink">Platforma / Node</span>
+                  <span className="text-muted-ink">{__t('platforma-node-1bms80')}</span>
                   <span className="font-mono tabular-nums">
                     {diagData.toolchain.platform.os} {diagData.toolchain.platform.arch} · {diagData.toolchain.platform.node}
                   </span>
                 </div>
                 <div className="flex items-start justify-between gap-4">
-                  <span className="text-muted-ink shrink-0">Silnik Docker (app_*)</span>
+                  <span className="text-muted-ink shrink-0">{__t('silnik-docker-app-akeh3s')}</span>
                   <span className={`font-mono text-right ${diagData.docker.available ? 'text-ok' : 'text-warn'}`}>
                     {diagData.docker.available
-                      ? __t('dostepny-0-1wn82u', { 0: diagData.docker.serverVersion ?? 'aktywny' })
+                      ? __t('dostepny-0-1wn82u', { 0: diagData.docker.serverVersion ?? __t('aktywny-tu7p0i') })
                       : __t('brak-polaczenia-z-demonem-0-frutd9', { 0: diagData.docker.error?.slice(0, 60) ?? 'unavailable' })}
                   </span>
                 </div>

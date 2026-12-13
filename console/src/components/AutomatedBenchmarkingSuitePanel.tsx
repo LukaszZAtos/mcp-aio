@@ -131,8 +131,7 @@ export function AutomatedBenchmarkingSuitePanel({
           <div className="flex items-center gap-2">
             <Gauge className="w-4 h-4 text-accent" />
             <h2 className="text-sm font-semibold text-ink">
-              Automated Benchmarking Suite — Standaryzowane Zbiory Ewaluacyjne AI (Accuracy & Token Efficiency)
-            </h2>
+              {__t('automated-benchmarking-suite-standaryzowane-zbio-pwok5v')}</h2>
           </div>
           <p className="text-xs text-muted-ink mt-0.5">
             {__t('uruchamia-standaryzowane-zbiory-testowe-przeciwk-4t2jr9')}</p>
@@ -158,7 +157,7 @@ export function AutomatedBenchmarkingSuitePanel({
             <Play className="w-3.5 h-3.5" />
             <span>
               {runningBenchmark
-                ? 'Wykonywanie benchmarku…'
+                ? __t('wykonywanie-benchmarku-lbn61m')
                 : __t('uruchom-standaryzowany-benchmark-ezabdh')}
             </span>
           </button>
@@ -183,7 +182,7 @@ export function AutomatedBenchmarkingSuitePanel({
                   {overview.summary.fleetAvgAccuracyPct}%
                 </span>
                 <span className="text-[11px] font-mono text-muted-ink">
-                  {overview.summary.standardizedDatasetsCount} zbiory AI · {overview.summary.registeredAgentsCount} {__t('agentow-f9z548')}{' '}</span>
+                  {overview.summary.standardizedDatasetsCount} {__t('zbiory-ai-njbxfz')}{' '}{overview.summary.registeredAgentsCount} {__t('agentow-f9z548')}{' '}</span>
               </div>
             </div>
 
@@ -208,7 +207,7 @@ export function AutomatedBenchmarkingSuitePanel({
                   {overview.summary.fleetCompositeScore} / 100
                 </span>
                 <span className="text-[11px] font-mono text-muted-ink">
-                  Przebiegi: {overview.summary.totalBenchmarkRunsCount}
+                  {__t('przebiegi-jo87p0')}{' '}{overview.summary.totalBenchmarkRunsCount}
                 </span>
               </div>
             </div>
@@ -244,7 +243,7 @@ export function AutomatedBenchmarkingSuitePanel({
                 >
                   {overview.datasets.map((ds) => (
                     <option key={ds.datasetId} value={ds.datasetId}>
-                      {ds.name} ({ds.testCases.length} przypadki · baza {ds.baselineTokensTotal} tok)
+                      {ds.name} ({ds.testCases.length} {__t('przypadki-baza-v3zy42')}{' '}{ds.baselineTokensTotal} tok)
                     </option>
                   ))}
                 </select>
@@ -263,7 +262,7 @@ export function AutomatedBenchmarkingSuitePanel({
                   className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                 >
                   <option value="all">
-                    Wszyscy zarejestrowani agenci ({overview.agentLeaderboard.length} {__t('agentow-uh5loz')}{' '}</option>
+                    {__t('wszyscy-zarejestrowani-agenci-39pyik')}{overview.agentLeaderboard.length} {__t('agentow-uh5loz')}{' '}</option>
                   {overview.agentLeaderboard.map((ag) => (
                     <option key={ag.agentId} value={ag.agentId}>
                       {__t('tylko-6t1ggm')}{' '}{ag.agentName} ({ag.agentId})
@@ -281,8 +280,7 @@ export function AutomatedBenchmarkingSuitePanel({
                     className="rounded border-line"
                   />
                   <span>
-                    {__t('wstrzyknij-aktywny-skill-x0ggdi')}{selectedSkillSlug ?? __t('brak-vgti7p')}) do kontekstu ewaluacji
-                  </span>
+                    {__t('wstrzyknij-aktywny-skill-x0ggdi')}{selectedSkillSlug ?? __t('brak-vgti7p')}{__t('do-kontekstu-ewaluacji-cned4q')}{' '}</span>
                 </label>
               </div>
             </div>
@@ -326,8 +324,8 @@ export function AutomatedBenchmarkingSuitePanel({
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-line text-[11px] text-muted-ink bg-raised/40">
-                      <th className="py-2 px-3">Zarejestrowany Agent</th>
-                      <th className="py-2 px-3 font-mono text-right">Przypadki</th>
+                      <th className="py-2 px-3">{__t('zarejestrowany-agent-ix379w')}</th>
+                      <th className="py-2 px-3 font-mono text-right">{__t('ui.cases')}</th>
                       <th className="py-2 px-3 font-mono text-right">Accuracy (%)</th>
                       <th className="py-2 px-3 font-mono text-right">Token Efficiency</th>
                       <th className="py-2 px-3 font-mono text-right">{__t('zuzyte-tokeny-ogipzs')}</th>
@@ -415,8 +413,7 @@ export function AutomatedBenchmarkingSuitePanel({
                 </div>
                 {inspectedScorecard && (
                   <span className="text-[11px] font-mono text-muted-ink">
-                    {inspectedScorecard.tokensPerAccuracyPoint} tok / pkt acc
-                  </span>
+                    {inspectedScorecard.tokensPerAccuracyPoint} {__t('tok-pkt-acc-7lr46i')}{' '}</span>
                 )}
               </div>
 
@@ -477,7 +474,7 @@ export function AutomatedBenchmarkingSuitePanel({
               </div>
               <div className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1">
-                  <Cpu className="w-3 h-3" /> Lider: {overview.runHistory[0]!.topPerformerAgentId}
+                  <Cpu className="w-3 h-3" /> {__t('lider-k0inox')}{' '}{overview.runHistory[0]!.topPerformerAgentId}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Zap className="w-3 h-3" /> {__t('zaoszczedzono-q2pbjp')}{overview.runHistory[0]!.totalTokensSavedVsBaseline} tok

@@ -266,7 +266,7 @@ export function registerEvolutionTools(
           tool: t.tool ?? t.kind,
           ts: t.ts,
           status: t.status,
-          rawExcerpt: t.error ?? t.args ?? 'brak dodatkowego komunikatu',
+          rawExcerpt: t.error ?? t.args ?? 'no further message',
           durationMs: t.durationMs ?? null,
           tokens: t.tokens ?? null,
         }))
@@ -885,7 +885,8 @@ export function registerEvolutionTools(
 
         const recommendedSteps = Math.min(args.maxSteps ?? 5, 5)
         const optimizedPrompt = [
-          `[CEL ZADANIA]:\n${args.prompt.trim()}`,
+          `[TASK GOAL]:
+${args.prompt.trim()}`,
           matchedMems.length > 0
             ? `\n[MCP MEMORY PRE-INJECTION]:\n${matchedMems.map((m) => `* ${m.key}: ${m.value.slice(0, 160)}`).join('\n')}`
             : '',

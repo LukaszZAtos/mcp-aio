@@ -76,7 +76,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
   ])
 
   const [alphaName, setAlphaName] = useState('Agent Alpha')
-  const [alphaRole, setAlphaRole] = useState('Architekt Systemowy i Analityk Hipotez')
+  const [alphaRole, setAlphaRole] = useState(__t('architekt-systemowy-i-analityk-hipotez-e1iq85'))
   const [alphaPersona, setAlphaPersona] = useState(
     __t('formulujesz-precyzyjne-hipotezy-architektoniczne-rmiihq'),
   )
@@ -205,7 +205,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
           allowedToolGroups: selectedGroups,
           agentAlpha: {
             name: alphaName.trim() || 'Agent Alpha',
-            role: alphaRole.trim() || 'Architekt Systemowy',
+            role: alphaRole.trim() || __t('architekt-systemowy-h6eh1a'),
             personaPrompt: alphaPersona.trim(),
             skillSlug: alphaSkill || null,
             providerId: alphaProvider || null,
@@ -325,8 +325,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
         <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -334,8 +333,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-3">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -359,8 +357,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
             </div>
             <div className="md:col-span-3">
               <label htmlFor="collab-rounds" className="block text-xs font-medium text-ink mb-1">
-                Rundy wymiany (1–8)
-              </label>
+                {__t('rundy-wymiany-1-8-l2egh6')}</label>
               <input
                 id="collab-rounds"
                 type="number"
@@ -583,7 +580,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
-              {launching ? 'Uruchamianie sesji…' : __t('rozpocznij-wspolprace-alpha-beta-a40f50')}
+              {launching ? __t('uruchamianie-sesji-yplta0') : __t('rozpocznij-wspolprace-alpha-beta-a40f50')}
             </button>
           </div>
         </form>
@@ -656,7 +653,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                       {item.agentAlpha.name} ↔ {item.agentBeta.name}
                     </p>
                     <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
-                      runda {item.currentRound}/{item.maxRounds} · {item.turns.length} {__t('wpisow-g4vhf1')}{' '}{item.tokensUsed} tok
+                      {__t('runda-xb9781')}{' '}{item.currentRound}/{item.maxRounds} · {item.turns.length} {__t('wpisow-g4vhf1')}{' '}{item.tokensUsed} tok
                     </p>
                   </button>
                 )
@@ -683,8 +680,8 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                     ({activeSession.agentBeta.role})
                   </p>
                   <p className="text-xs font-mono tabular-nums text-muted-ink">
-                    ID: {activeSession.id} {__t('sesja-mcp-s47jhw')}{' '}{activeSession.sessionId} {__t('stan-2um64k')}{' '}<strong>{activeSession.status}</strong> · Runda:{' '}
-                    {activeSession.currentRound}/{activeSession.maxRounds} · Tokeny: {activeSession.tokensUsed}/
+                    ID: {activeSession.id} {__t('sesja-mcp-s47jhw')}{' '}{activeSession.sessionId} {__t('stan-2um64k')}{' '}<strong>{activeSession.status}</strong> {__t('runda-scxsg2')}{' '}
+                    {activeSession.currentRound}/{activeSession.maxRounds} {__t('tokeny-7hykz4')}{' '}{activeSession.tokensUsed}/
                     {activeSession.maxTokenBudget}
                   </p>
                 </div>
@@ -696,7 +693,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
                   >
                     <MessageSquareText className="w-3.5 h-3.5 text-accent" />
-                    Log Interakcji ({activeSession.id})
+                    {__t('log-interakcji-9votx5')}{activeSession.id})
                   </button>
                   <button
                     type="button"
@@ -741,7 +738,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                           <div key={a.id} className="space-y-1 text-ink">
                             <p>{a.reason}</p>
                             <p className="font-mono break-all">
-                              Agent: {a.agent} {__t('narzedzie-dcpsqo')}{' '}{a.tool} · sha256:{a.paramsHash.slice(0, 14)} · Argumenty:{' '}
+                              Agent: {a.agent} {__t('narzedzie-dcpsqo')}{' '}{a.tool} · sha256:{a.paramsHash.slice(0, 14)} {__t('argumenty-mj6hlu')}{' '}
                               {a.argsSummary}
                             </p>
                           </div>
@@ -824,7 +821,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                               <span className={`font-semibold ${speakerColor}`}>{turn.speakerName}</span>
                               <span className="text-muted-ink">·</span>
                               <span className="font-mono text-[11px] text-muted-ink">
-                                runda {turn.round} · {turn.kind}
+                                {__t('runda-xb9781')}{' '}{turn.round} · {turn.kind}
                                 {turn.tool ? ` (${turn.tool})` : ''}
                               </span>
                             </div>

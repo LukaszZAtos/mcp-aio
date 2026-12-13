@@ -193,7 +193,7 @@ function buildBaselineKnowledgeVaultEntries(): KnowledgeVaultEntry[] {
       content: [
         '# Confirmed security contract: SandboxStore execution isolation',
         '',
-        '## Weryfikacja',
+        '## Verification',
         '- The `program-args` mode starts processes only through `spawn(program, args, { shell: false })` with an explicit binary allowlist.',
         '- The `buildScrubbedSandboxEnv` function removes every variable containing `KEY`, `TOKEN`, `SECRET` or `PASSWORD` and sets `SANDBOX_ISOLATED=1`.',
         '- The `js-vm` mode uses a clean `vm.createContext` with no `process`, `require`, `fs` or network access.',
@@ -216,7 +216,7 @@ function buildBaselineKnowledgeVaultEntries(): KnowledgeVaultEntry[] {
       content: [
         '# Domain invariant: approval binding and Ed25519 snapshot chain',
         '',
-        '## Gwarancje Kryptograficzne',
+        '## Cryptographic guarantees',
         '1. An approval in `ApprovalStore` is bound to the canonical `paramsHash` digest (SHA-256), `sessionId`, `tool`, `target` and the `expiresAt` expiry.',
         '2. Changing any call argument produces a different `paramsHash` and forces a new operator decision.',
         '3. Snapshots in `SnapshotStore` keep `previousStateRootHash` and an `Ed25519` signature, blocking restore of a file modified on disk.',
@@ -1018,7 +1018,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         targetType: 'agent',
         targetId: 'tester-gamma',
         allocatedBudgetUsd: 1.2,
-        justificationNote: 'Weryfikacja E2E, asercje deterministyczne Poligonu Dojo i testy regresyjne.',
+        justificationNote: 'End-to-end verification, deterministic Dojo Arena assertions and regression tests.',
         updatedAt: now,
       },
       {
@@ -1051,7 +1051,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         projectId: 'proj_mcp_platform_core',
         projectName: 'MCP-AIO platform core and progressive gateway',
         workflowId: 'wf_progressive_gateway_design',
-        workflowName: 'Projekt i benchmark Bramy Progresywnej (?profile=gateway)',
+        workflowName: 'Progressive Gate design and benchmark (?profile=gateway)',
         workflowKind: 'workflow_pipeline',
         model: 'gemini-2.5-pro',
         promptTokens: 64_000,
@@ -1099,7 +1099,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         projectId: 'proj_security_hardening',
         projectName: 'Security hardening, zero-I/O sandbox and Ed25519',
         workflowId: 'wf_lethal_trifecta_firewall',
-        workflowName: 'Audyt Lethal-Trifecta, Firewall Prompt Injection i Re-pin SHA-256',
+        workflowName: 'Lethal-Trifecta audit, prompt injection firewall and SHA-256 re-pin',
         workflowKind: 'multi_agent_collab',
         model: 'claude-3-7-sonnet',
         promptTokens: 52_000,
@@ -1172,7 +1172,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
         projectId: 'proj_mcp_platform_core',
         projectName: 'MCP-AIO platform core and progressive gateway',
         agentId: 'architect-alpha',
-        taskTitle: 'Cykliczny benchmark latencji Bramy Progresywnej i auto-kompresji sesji',
+        taskTitle: 'Periodic Progressive Gate and session auto-compression latency benchmark',
         skillSlug: 'mcp-progressive-gateway',
         model: 'gemini-2.5-pro',
         plannedRunsCount: 6,
@@ -1212,7 +1212,7 @@ function buildSeedCostAttributionFile(): CostAttributionStoreFile {
       {
         id: 'ptask_seed_03',
         projectId: 'proj_dojo_autonomous_evals',
-        projectName: 'Autonomiczne Ewaluacje Poligonu Dojo & Macro-Tools',
+        projectName: 'Autonomous Dojo Arena evaluations and macro-tools',
         agentId: 'tester-gamma',
         taskTitle: 'Automatic evaluation set verification and skill consolidation',
         skillSlug: 'dojo-eval-runner',
@@ -1543,7 +1543,7 @@ export class AgentCostAttributionStore {
         'architect-alpha',
         {
           agentName: 'Architect Alpha',
-          role: 'Architekt Systemowy & Kontrakty MCP',
+          role: 'Systems architect and MCP contracts',
         },
       ],
       [
@@ -1553,7 +1553,7 @@ export class AgentCostAttributionStore {
           role: 'Implementation and refactoring engineer',
         },
       ],
-      ['tester-gamma', { agentName: 'Tester Gamma', role: 'Weryfikacja E2E & Asercje Dojo' }],
+      ['tester-gamma', { agentName: 'Tester Gamma', role: 'End-to-end verification and Dojo assertions' }],
       [
         'security-delta',
         {

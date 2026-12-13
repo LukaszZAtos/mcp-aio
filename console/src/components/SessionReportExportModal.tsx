@@ -160,8 +160,7 @@ export function SessionReportExportModal({
                 id="session-report-export-modal-title"
                 className="text-sm font-semibold text-ink"
               >
-                Eksport Raportu Audytowego Sesji Dojo (PDF 1.4 / Markdown)
-              </h2>
+                {__t('eksport-raportu-audytowego-sesji-dojo-m29gcy')}</h2>
               <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-accent/15 text-accent border border-accent/30">
                 SHA-256 Sealed Audit
               </span>
@@ -227,7 +226,7 @@ export function SessionReportExportModal({
                   onChange={(e) => setIncludeSkillCheckpoints(e.target.checked)}
                   className="rounded border-line"
                 />
-                <span>Checkpointy ewolucji skilli</span>
+                <span>{__t('checkpointy-ewolucji-skilli-3kg368')}</span>
               </label>
             </div>
 
@@ -302,14 +301,14 @@ export function SessionReportExportModal({
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5">
                     {report.memoryGraph.totalGraphNodesCount} {__t('wezlow-7aln6m')}{' '}{report.memoryGraph.totalGraphEdgesCount} {__t('krawedzi-vxr7mo')}{' '}</p>
                   <span className="text-[11px] font-mono text-muted-ink">
-                    Notatki sesyjne: {report.memoryGraph.sessionMemoriesCount}
+                    {__t('notatki-sesyjne-a2o4gu')}{' '}{report.memoryGraph.sessionMemoriesCount}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-md bg-raised border border-line">
-                  <span className="text-muted-ink block">Checkpointy Ewolucji Skilli</span>
+                  <span className="text-muted-ink block">{__t('checkpointy-ewolucji-skilli-a165n4')}</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5 text-ok">
-                    {report.skillEvolutionCheckpoints.totalCheckpointsCount} pkt · +{report.skillEvolutionCheckpoints.avgSuccessRateLiftPct}% lift
+                    {report.skillEvolutionCheckpoints.totalCheckpointsCount} {__t('pkt-gxyv8k')}{report.skillEvolutionCheckpoints.avgSuccessRateLiftPct}% lift
                   </p>
                   <span className="text-[11px] font-mono text-muted-ink">
                     {__t('redukcja-tokenow-4vrfaw')}{report.skillEvolutionCheckpoints.avgTokenReductionPct}%
@@ -317,9 +316,9 @@ export function SessionReportExportModal({
                 </div>
 
                 <div className="p-3 rounded-md bg-raised border border-line">
-                  <span className="text-muted-ink block">Artefakty PDF 1.4 & SHA-256</span>
+                  <span className="text-muted-ink block">{__t('artefakty-pdf-1-4-sha-lb574p')}</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5">
-                    {report.pdfPageCount} str. · {(report.pdfByteSize / 1024).toFixed(1)} KB
+                    {report.pdfPageCount} {__t('str-loibjv')}{' '}{(report.pdfByteSize / 1024).toFixed(1)} KB
                   </p>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <span className="text-[10px] font-mono text-muted-ink truncate">
@@ -330,7 +329,7 @@ export function SessionReportExportModal({
                       onClick={() => void handleCopyText('sha', report.reportSha256)}
                       className="text-[10px] text-accent hover:underline cursor-pointer shrink-0"
                     >
-                      {copiedKey === 'sha' ? 'Skopiowano' : __t('kopiuj-sha-h82zgp')}
+                      {copiedKey === 'sha' ? __t('skopiowano-qkqmur') : __t('kopiuj-sha-h82zgp')}
                     </button>
                   </div>
                 </div>
@@ -403,7 +402,7 @@ export function SessionReportExportModal({
                             <th className="py-2 px-3">{__t('operacja-krok-0qfo8w')}</th>
                             <th className="py-2 px-3 font-mono">{__t('narzedzie-mcp-kw3ijv')}</th>
                             <th className="py-2 px-3 font-mono text-right">{__t('czas-xlq0t4')}</th>
-                            <th className="py-2 px-3 font-mono text-right">Tokeny</th>
+                            <th className="py-2 px-3 font-mono text-right">{__t('tokeny-ld3rch')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-line">
@@ -506,7 +505,7 @@ export function SessionReportExportModal({
                     <div className="px-4 py-2.5 bg-raised border-b border-line flex items-center justify-between">
                       <div className="flex items-center gap-2 text-xs font-semibold">
                         <Sparkles className="w-3.5 h-3.5 text-ok" />
-                        <span>3. Punkty Kontrolne Ewolucji Skilli (Skill Evolution Checkpoints)</span>
+                        <span>{__t('3-punkty-kontrolne-ewolucji-skilli-x7hyib')}</span>
                       </div>
                       <span className="text-[11px] font-mono text-muted-ink">
                         {report.skillEvolutionCheckpoints.checkpoints.length} {__t('punktow-kontrolnych-biiq26')}{' '}</span>
@@ -561,7 +560,7 @@ export function SessionReportExportModal({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer"
                     >
                       {copiedKey === 'md' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedKey === 'md' ? 'Skopiowano Markdown' : __t('kopiuj-caly-markdown-hpfvil')}
+                      {copiedKey === 'md' ? __t('skopiowano-markdown-g8243s') : __t('kopiuj-caly-markdown-hpfvil')}
                     </button>
                   </div>
                   <pre tabIndex={0} className="p-4 rounded-md bg-raised text-ink font-mono text-xs overflow-x-auto max-h-96 leading-relaxed whitespace-pre-wrap">
@@ -575,8 +574,7 @@ export function SessionReportExportModal({
                   <div className="p-4 rounded-md bg-raised border border-line space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-semibold text-ink">
-                        Weryfikacja Binarnego Dokumentu PDF 1.4
-                      </h3>
+                        {__t('weryfikacja-binarnego-dokumentu-pdf-1-85n4m9')}</h3>
                       <span className="px-2 py-0.5 rounded bg-ok/15 text-ok font-mono text-[11px]">
                         %PDF-1.4 Binary Stream Verified
                       </span>
@@ -587,10 +585,9 @@ export function SessionReportExportModal({
                         <strong>{report.pdfFileName}</strong>
                       </div>
                       <div>
-                        <span className="text-muted-ink block">Rozmiar i paginacja:</span>
+                        <span className="text-muted-ink block">{__t('rozmiar-i-paginacja-kz3ttm')}</span>
                         <strong>
-                          {report.pdfByteSize} {__t('bajtow-v5quv8')}{report.pdfPageCount} stron A4)
-                        </strong>
+                          {report.pdfByteSize} {__t('bajtow-v5quv8')}{report.pdfPageCount} {__t('stron-a4-075h8l')}{' '}</strong>
                       </div>
                       <div>
                         <span className="text-muted-ink block">{__t('bezposredni-url-pobierania-ccvgy3')}</span>
@@ -625,14 +622,13 @@ export function SessionReportExportModal({
                               </span>{' '}
                               <span className="text-muted-ink">({item.runId})</span>
                               <div className="text-[10px] text-muted-ink">
-                                Kroki: {item.stepsCount} {__t('wezly-grafu-6z7lrm')}{' '}{item.memoryNodesCount} {__t('krawedzie-dfmzhw')}{' '}
-                                {item.memoryEdgesCount} · Checkpointy: {item.checkpointsCount}
+                                {__t('kroki-483se1')}{' '}{item.stepsCount} {__t('wezly-grafu-6z7lrm')}{' '}{item.memoryNodesCount} {__t('krawedzie-dfmzhw')}{' '}
+                                {item.memoryEdgesCount} {__t('checkpointy-9ofsjb')}{' '}{item.checkpointsCount}
                               </div>
                             </div>
                             <div className="text-right">
                               <span className="block text-ink">
-                                PDF: {(item.pdfByteSize / 1024).toFixed(1)} KB ({item.pdfPageCount} str.)
-                              </span>
+                                PDF: {(item.pdfByteSize / 1024).toFixed(1)} KB ({item.pdfPageCount} {__t('str-i96a89')}{' '}</span>
                               <span className="text-[10px] text-muted-ink">
                                 {formatTimestamp(item.generatedAt)} · SHA: {item.reportSha256.slice(0, 12)}…
                               </span>

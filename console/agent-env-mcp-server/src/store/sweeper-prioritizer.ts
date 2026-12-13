@@ -224,7 +224,7 @@ function buildInitialQTable(): RlArchetypeQEntry[] {
   return [
     {
       archetypeId: 'arch_api_contract_unblocker',
-      label: 'Publikacja kontraktu API & schematu Zod (Unblocker Backend → Frontend)',
+      label: 'API contract publication and Zod schema (backend → frontend unblocker)',
       skillSlug: 'workspace-audit-protocol',
       pathPatternSignature: 'server.ts, src/server/**, agent-env-mcp-server/src/store/**',
       qValueScore: 94.2,
@@ -256,7 +256,7 @@ function buildInitialQTable(): RlArchetypeQEntry[] {
     },
     {
       archetypeId: 'arch_security_policygate_verification',
-      label: 'Audyt granic PolicyGate, SHA-256 Pinning i Sandbox Zero-I/O',
+      label: 'PolicyGate boundary audit, SHA-256 pinning and zero-I/O sandbox',
       skillSlug: 'security-hardening-audit',
       pathPatternSignature: 'agent-env-mcp-server/src/runtime.ts, tests/**',
       qValueScore: 84.1,
@@ -1086,7 +1086,7 @@ export class SweeperAndPrioritizerStore {
         targetKind: 'workspace_task',
         projectId: null,
         projectName: 'Workspace Queue',
-        title: `[Zadanie Workspace] ${t.title}`,
+        title: `[Workspace task] ${t.title}`,
         agentIdOrOwner: 'workspace-operator',
         skillSlug: matchedArchetype.skillSlug,
         previousPriority: 'normal',

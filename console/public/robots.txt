@@ -1,0 +1,3 @@
+# MCP-AIO operator console.
+User-agent: *
+Allow: /

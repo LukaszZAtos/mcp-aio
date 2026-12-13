@@ -275,7 +275,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
             <div className="flex flex-wrap items-center gap-2">
               <Terminal className="w-4 h-4 text-accent shrink-0" />
               <h2 id="technical-evidence-modal-title" className="text-sm font-semibold break-words">
-                Inspektor Dowodu Technicznego: {subject.title}
+                {__t('inspektor-dowodu-technicznego-nucr81')}{' '}{subject.title}
               </h2>
             </div>
             <p className="text-xs font-mono tabular-nums text-muted-ink break-all">
@@ -329,7 +329,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                   className="inline-flex items-center gap-1 text-[11px] text-accent hover:underline cursor-pointer"
                 >
                   {copiedField === 'ids' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                  {copiedField === 'ids' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}
+                  {copiedField === 'ids' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}
                 </button>
               </div>
               <p className="font-mono font-semibold break-all text-ink">
@@ -405,7 +405,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                   className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer"
                 >
                   {copiedField === 'args' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedField === 'args' ? 'Skopiowano argumenty' : __t('kopiuj-argumenty-3uzhmh')}
+                  {copiedField === 'args' ? __t('skopiowano-argumenty-gq7649') : __t('kopiuj-argumenty-3uzhmh')}
                 </button>
               </div>
               <pre tabIndex={0} className="p-3.5 rounded-md bg-raised text-accent font-mono text-xs overflow-x-auto max-h-48 whitespace-pre-wrap break-all select-text">
@@ -502,7 +502,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-ink">
                     <span>
                       ID: <strong className="text-ink">{artifactSlice.artifact.id}</strong> ·
-                      SHA-256: {artifactSlice.artifact.sha256.slice(0, 16)}… · Linie: {artifactSlice.offsetLine}–
+                      SHA-256: {artifactSlice.artifact.sha256.slice(0, 16)}{__t('linie-kpdfl9')}{' '}{artifactSlice.offsetLine}–
                       {artifactSlice.offsetLine + artifactSlice.returnedLines - 1} z {artifactSlice.totalLines} (
                       {artifactSlice.artifact.totalChars.toLocaleString('pl-PL')} zn.)
                     </span>
@@ -532,7 +532,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                         className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line text-accent cursor-pointer"
                       >
                         {copiedField === 'artifact' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                        {copiedField === 'artifact' ? 'Skopiowano' : __t('kopiuj-zakres-65v60d')}
+                        {copiedField === 'artifact' ? __t('skopiowano-qkqmur') : __t('kopiuj-zakres-65v60d')}
                       </button>
                     </div>
                   </div>

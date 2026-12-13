@@ -207,7 +207,7 @@ const DEFAULT_BUILT_IN_TEMPLATES: DojoRunTemplate[] = [
     version: 2,
     builtIn: true,
     executionConfig: {
-      title: 'Audyt Zero-Trust PolicyGate i weryfikacja izolacji Sandbox',
+      title: 'Zero-trust PolicyGate audit and sandbox isolation check',
       prompt:
         'Run a comprehensive multi-step security audit of the MCP environment: verify the PolicyGate rules, test the high-risk simulation in the sandbox and commit the verified findings to the knowledge vault.',
       skillSlug: 'gateway-hardening',
@@ -238,9 +238,9 @@ const DEFAULT_BUILT_IN_TEMPLATES: DojoRunTemplate[] = [
       },
       {
         stepOrder: 3,
-        phaseTitle: 'Zapis niezmiennego raportu w Knowledge Vault',
+        phaseTitle: 'Write the immutable report into the Knowledge Vault',
         objective:
-          'Zapisz zweryfikowane wytyczne twardej izolacji w niezmiennym repozytorium Knowledge Vault z podpisem SHA-256.',
+          'Save the verified hard isolation guidance in the immutable Knowledge Vault repository with a SHA-256 signature.',
         recommendedTool: 'knowledge_vault_commit',
         expectedArtifactOrMemoryKey: 'vault:zero-trust-baseline-v2',
         verificationGate: 'The knowledge chunk has status verified and a non-empty contentSha256 digest.',
@@ -319,7 +319,7 @@ const DEFAULT_BUILT_IN_TEMPLATES: DojoRunTemplate[] = [
     version: 1,
     builtIn: true,
     executionConfig: {
-      title: 'Synchronizacja bazy Hybrid RAG i publikacja do Knowledge Vault',
+      title: 'Hybrid RAG database sync and Knowledge Vault publication',
       prompt:
         'Query the hybrid RAG index, verify the architecture documentation consistency and commit the canonical findings version to the knowledge vault.',
       skillSlug: 'repo-onboarding',
@@ -464,7 +464,7 @@ export class DojoTemplateLibraryStore {
         : [
             {
               stepOrder: 1,
-              phaseTitle: 'Inicjalizacja kontekstu i weryfikacja polityk',
+              phaseTitle: 'Context start and policy check',
               objective: 'Check the environment state and tool permissions before running the main task.',
               recommendedTool: 'env_status',
               expectedArtifactOrMemoryKey: `workflow:${slug}:init`,
@@ -617,7 +617,7 @@ export class DojoTemplateLibraryStore {
           `- Cel: ${step.objective}\n` +
           `- Recommended tool: ${step.recommendedTool}\n` +
           `- Expected artifact or memory key: ${step.expectedArtifactOrMemoryKey}\n` +
-          `- Bramka weryfikacji: ${step.verificationGate}`,
+          `- Verification gate: ${step.verificationGate}`,
       )
       .join('\n\n')
 
@@ -812,7 +812,7 @@ export async function buildAgentExecutiveSummary(deps: {
     opportunities.push({
       id: `opp-trace-${insight.id}`,
       skillSlug: insight.skillSlug || 'gateway-hardening',
-      targetAgents: ['Security auditor (SecOps)', 'Architekt Systemowy (Alpha)'],
+      targetAgents: ['Security auditor (SecOps)', 'Systems architect (Alpha)'],
       category: insight.category,
       priority: insight.estimatedTokenSavingsPerRun >= 800 ? 'critical' : 'high',
       title: insight.title,
@@ -822,7 +822,7 @@ export async function buildAgentExecutiveSummary(deps: {
       estimatedLatencySavingsMs: insight.estimatedLatencySavingsMs,
       confidenceScore: insight.confidenceScore,
       dojoDraft: {
-        title: `Optymalizacja Skilla: ${insight.title}`,
+        title: `Skill optimisation: ${insight.title}`,
         prompt: `Apply the recommendation from the Optimization Journal: ${insight.recommendedRefactoring}\nObservation: ${insight.observation}`,
         skillSlug: insight.skillSlug || 'gateway-hardening',
         allowedToolGroups: ['environment', 'traces', 'optimization_journal', 'memory'],
@@ -857,7 +857,7 @@ export async function buildAgentExecutiveSummary(deps: {
     {
       id: 'opp-fallback-progressive-guard',
       skillSlug: 'repo-onboarding',
-      targetAgents: ['Architekt Systemowy (Alpha)', 'Backend and SQLite engineer (Beta)'],
+      targetAgents: ['Systems architect (Alpha)', 'Backend and SQLite engineer (Beta)'],
       category: 'context_compaction',
       priority: 'critical',
       title: 'Enforce the L1 outline gate before fully reading files above 250 lines',
@@ -879,7 +879,7 @@ export async function buildAgentExecutiveSummary(deps: {
     {
       id: 'opp-fallback-hitl-precheck',
       skillSlug: 'gateway-hardening',
-      targetAgents: ['Security auditor (SecOps)', 'Weryfikator E2E & Dojo Benchmark'],
+      targetAgents: ['Security auditor (SecOps)', 'End-to-end verifier and Dojo benchmark'],
       category: 'error_elimination',
       priority: 'high',
       title: 'Eliminate PolicyGate rejections with dry-run pre-validation before resource mutation',
@@ -900,7 +900,7 @@ export async function buildAgentExecutiveSummary(deps: {
     {
       id: 'opp-fallback-vault-grounding',
       skillSlug: 'incident-triage',
-      targetAgents: ['Security auditor (SecOps)', 'Architekt Systemowy (Alpha)'],
+      targetAgents: ['Security auditor (SecOps)', 'Systems architect (Alpha)'],
       category: 'knowledge_reuse',
       priority: 'high',
       title: 'Automatic incident diagnosis anchoring in the immutable knowledge vault',

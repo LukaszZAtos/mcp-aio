@@ -401,8 +401,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
           <span className="font-semibold text-ink">
             {__t('szablony-startowe-wysokiej-wartosci-high-v2wdal')}</span>
           <span className="text-muted-ink">
-            {__t('wybierz-szablon-lub-wczytaj-istniejacy-5brncw')}{overview?.profiles.length ?? 0} zapisanych)
-          </span>
+            {__t('wybierz-szablon-lub-wczytaj-istniejacy-5brncw')}{overview?.profiles.length ?? 0} {__t('zapisanych-m7r02k')}{' '}</span>
         </div>
 
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
@@ -425,7 +424,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     <Sparkles className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-accent' : 'text-muted-ink'}`} />
                   </div>
                   <div className="mt-1 font-mono text-[11px] text-accent">
-                    {preset.badge} · {preset.selectedToolGroups.length} grup MCP · {preset.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
+                    {preset.badge} · {preset.selectedToolGroups.length} {__t('grup-mcp-7sapzw')}{' '}{preset.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
                   <p className="mt-1.5 text-[11px] leading-relaxed text-muted-ink">
                     {preset.description}
                   </p>
@@ -448,7 +447,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
           {
             step: 1 as SetupWizardStep,
             title: __t('1-tozsamosc-zmienne-env-jra7r0'),
-            sub: `${envVars.length} zmiennych · SecretStore AES-256`,
+            sub: __t('0-zmiennych-secretstore-aes-256-i342xf', { 0: envVars.length }),
             icon: Key,
           },
           {
@@ -660,7 +659,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     type="text"
                     value={newEnvKey}
                     onChange={(e) => setNewEnvKey(e.target.value)}
-                    placeholder="KLUCZ_ENV (np. SANDBOX_TIMEOUT_MS)"
+                    placeholder={__t('klucz-env-np-sandbox-timeout-1of92v')}
                     className="rounded border border-line-strong bg-raised px-2.5 py-1.5 font-mono text-xs text-ink sm:col-span-4"
                   />
                   <input
@@ -746,8 +745,8 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     }
                   >
                     {catalogMetrics.cursorLimitCompliant
-                      ? `Zgodny z Cursor ≤${catalogMetrics.cursorLimit}`
-                      : `Przekracza limit ${catalogMetrics.cursorLimit} (zalecany profil Gateway)`}
+                      ? __t('zgodny-z-cursor-0-ygbo86', { 0: catalogMetrics.cursorLimit })
+                      : __t('przekracza-limit-0-zalecany-profil-d1d94f', { 0: catalogMetrics.cursorLimit })}
                   </span>
                 </div>
               </div>
@@ -755,8 +754,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
               {/* Client Profiles Quick Selector */}
               <div className="space-y-2">
                 <div className="text-xs font-medium text-ink">
-                  Predefiniowane Profile Katalogu MCP:
-                </div>
+                  {__t('predefiniowane-profile-katalogu-mcp-vi12d2')}</div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {(overview?.mcpCatalog.clientProfiles ?? []).map((prof) => {
                     const selected = mcpProfileId === prof.id
@@ -774,8 +772,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                         <div className="flex items-center justify-between text-xs font-semibold">
                           <span>{prof.name}</span>
                           <span className="font-mono text-[11px] text-accent">
-                            {prof.groups.length} grup
-                          </span>
+                            {prof.groups.length} {__t('grup-fzzp0h')}{' '}</span>
                         </div>
                         <p className="mt-1 text-[11px] leading-relaxed text-muted-ink">
                           {prof.description}
@@ -790,8 +787,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
               <div className="space-y-2 border-t border-line-strong/80 pt-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-ink">
-                    {__t('grupy-narzedzi-w-katalogu-mcp-ekfeo2')}{selectedToolGroups.length} wybranych):
-                  </span>
+                    {__t('grupy-narzedzi-w-katalogu-mcp-ekfeo2')}{selectedToolGroups.length} {__t('wybranych-okv10t')}{' '}</span>
                   <span className="font-mono text-[11px] text-muted-ink tabular-nums">
                     {overview?.mcpCatalog.estimatedTokensPerTool ?? 65} {__t('tokenow-schematu-narzedzie-vcl8pl')}{' '}</span>
                 </div>
@@ -980,7 +976,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                             </span>
                             {rule.matchArgsSubstring && (
                               <span className="font-mono text-[11px] text-muted-ink">
-                                (args zawiera "{rule.matchArgsSubstring}")
+                                {__t('args-zawiera-0407w1')}{rule.matchArgsSubstring}")
                               </span>
                             )}
                             <span
@@ -995,7 +991,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                               · {rule.action}
                             </span>
                             <span className="font-mono text-[11px] text-muted-ink">
-                              · ryzyko: {rule.riskLevel}
+                              {__t('ryzyko-nxynsu')}{' '}{rule.riskLevel}
                             </span>
                           </div>
                           <p className="mt-0.5 text-[11px] text-muted-ink">{rule.description}</p>
@@ -1116,11 +1112,11 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     <div className="flex items-center gap-2 text-xs font-semibold text-ok">
                       <CheckCircle2 className="h-4 w-4 text-ok" />
                       <span>
-                        Instancja "{applyResult.profile.agentName}" ({applyResult.profile.agentId}{__t('zostala-spojnie-skonfigurowana-0ssem0')}{' '}</span>
+                        {__t('instancja-f2eo94')}{applyResult.profile.agentName}" ({applyResult.profile.agentId}{__t('zostala-spojnie-skonfigurowana-0ssem0')}{' '}</span>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
-                        <div className="text-[11px] text-muted-ink">Zmienne w SecretStore</div>
+                        <div className="text-[11px] text-muted-ink">{__t('zmienne-w-secretstore-1co8wh')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
                           {applyResult.verification.appliedSecretsCount} zaszyfrowanych
                         </div>
@@ -1128,8 +1124,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
                         <div className="text-[11px] text-muted-ink">{__t('reguly-w-policystore-46iwh7')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
-                          {applyResult.verification.appliedSafetyRulesCount} aktywnych
-                        </div>
+                          {applyResult.verification.appliedSafetyRulesCount} {__t('aktywnych-7m78rl')}{' '}</div>
                       </div>
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
                         <div className="text-[11px] text-muted-ink">{__t('katalog-narzedzi-mcp-htot3l')}</div>
@@ -1139,9 +1134,9 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                         </div>
                       </div>
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
-                        <div className="text-[11px] text-muted-ink">Workstream Orkiestratora</div>
+                        <div className="text-[11px] text-muted-ink">{__t('workstream-orkiestratora-2js54m')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-accent">
-                          {applyResult.verification.registeredWorkstreamId ?? 'Zarejestrowano'}
+                          {applyResult.verification.registeredWorkstreamId ?? __t('zarejestrowano-pvblbn')}
                         </div>
                       </div>
                     </div>
@@ -1173,7 +1168,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 </div>
               ) : (
                 <div className="rounded-md border border-line-strong bg-raised/40 p-4 text-xs text-ink">
-                  Kliknij <strong>{__t('zastosuj-i-wdroz-instancje-agenta-25vznu')}</strong>{__t('aby-zapisac-zmienne-srodowiskowe-w-nmw391')}{' '}</div>
+                  {__t('kliknij-ty7cdf')}{' '}<strong>{__t('zastosuj-i-wdroz-instancje-agenta-25vznu')}</strong>{__t('aby-zapisac-zmienne-srodowiskowe-w-nmw391')}{' '}</div>
               )}
             </div>
           )}
@@ -1203,8 +1198,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       onClick={() => loadSavedProfileIntoDraft(prof)}
                       className="text-[11px] font-medium text-accent hover:text-accent"
                     >
-                      Wczytaj
-                    </button>
+                      {__t('wczytaj-33tlu1')}</button>
                   </div>
                   <div className="mt-0.5 font-mono text-[11px] text-muted-ink tabular-nums">
                     {prof.agentId} · {prof.estimatedToolCount} narz. MCP · {prof.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
@@ -1261,7 +1255,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       <PauseCircle className="h-3.5 w-3.5" />
                       <span>
                         {pausingNotifId === notif.id
-                          ? 'Wstrzymywanie...'
+                          ? __t('wstrzymywanie-dctxok')
                           : __t('wstrzymaj-zadanie-pause-task-w07ago')}
                       </span>
                     </button>

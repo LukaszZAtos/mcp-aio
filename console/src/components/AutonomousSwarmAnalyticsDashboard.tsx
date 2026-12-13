@@ -33,7 +33,7 @@ interface AutonomousSwarmAnalyticsDashboardProps {
 }
 
 const STRATEGY_BADGE_LABELS: Record<AutonomousSwarmNegotiationStrategy, string> = {
-  capability_auction_bid: 'Aukcja Kompetencji',
+  capability_auction_bid: __t('aukcja-kompetencji-0vhmwj'),
   work_stealing_load_balance: 'Work-Stealing Load Balance',
   critical_path_first: 'Critical Path First',
 }
@@ -237,7 +237,7 @@ export function AutonomousSwarmAnalyticsDashboard({
           <div className="text-[11px] font-medium text-muted-ink">
             {__t('przepustowosc-roju-throughput-os5f2w')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-accent mt-0.5">
-            {summary?.swarmThroughputTasksPerMin ?? 42.4} zad./min
+            {summary?.swarmThroughputTasksPerMin ?? 42.4} {__t('ui.tasksPerMin')}
           </div>
           <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
             {summary?.swarmThroughputTokensPerSec ?? 9400} tok./s · {summary?.completedSwarmTasksCount ?? 3} {__t('ukonczone-f3hu69')}{' '}</div>
@@ -247,17 +247,16 @@ export function AutonomousSwarmAnalyticsDashboard({
           <div className="text-[11px] font-medium text-muted-ink">
             {__t('przyspieszenie-rownolegle-speedup-4c32sw')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ink mt-0.5">
-            {summary?.parallelSpeedupFactor ?? 2.5}× szybciej
+            {summary?.parallelSpeedupFactor ?? 2.5}× {__t('ui.faster')}
           </div>
           <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
-            vs wykonanie sekwencyjne · fala {summary?.avgWaveExecutionMs ?? 68} ms
+            {__t('vs-wykonanie-sekwencyjne-fala-pn3qvs')}{' '}{summary?.avgWaveExecutionMs ?? 68} ms
           </div>
         </div>
 
         <div className="p-3 rounded-lg border border-line bg-raised/50">
           <div className="text-[11px] font-medium text-muted-ink">
-            Kworum Peer Review Zero-Touch
-          </div>
+            {__t('kworum-peer-review-zero-touch-1cn8a4')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ok mt-0.5">
             {summary?.peerReviewAutoSignoffRatePct ?? 100}%
           </div>
@@ -367,8 +366,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                       style={{ fill: 'var(--muted)' }}
                       fontFamily="monospace"
                     >
-                      {pt.roundId.slice(0, 10)} ({pt.tasksCompleted} zad.)
-                    </text>
+                      {pt.roundId.slice(0, 10)} ({pt.tasksCompleted} {__t('zad-cbu5h5')}{' '}</text>
                   </g>
                 )
               })}
@@ -460,13 +458,13 @@ export function AutonomousSwarmAnalyticsDashboard({
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
-                    <th className="px-3 py-2.5">Fala / Misja</th>
+                    <th className="px-3 py-2.5">{__t('fala-misja-ct5hb8')}</th>
                     <th className="px-3 py-2.5">{__t('zadanie-i-strategia-negocjacji-nahamt')}</th>
-                    <th className="px-3 py-2.5">Wykonawca → Recenzent Peer</th>
-                    <th className="px-3 py-2.5 text-right">Konsensus Oferty</th>
+                    <th className="px-3 py-2.5">{__t('wykonawca-recenzent-peer-rnhoq9')}</th>
+                    <th className="px-3 py-2.5 text-right">{__t('konsensus-oferty-7ad28l')}</th>
                     <th className="px-3 py-2.5 text-right">{__t('czas-tokeny-ncc1br')}</th>
-                    <th className="px-3 py-2.5 text-right">Przyspieszenie</th>
-                    <th className="px-3 py-2.5 text-right">Przebieg Dojo</th>
+                    <th className="px-3 py-2.5 text-right">{__t('przyspieszenie-pvng7b')}</th>
+                    <th className="px-3 py-2.5 text-right">{__t('przebieg-dojo-f119k3')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -543,8 +541,8 @@ export function AutonomousSwarmAnalyticsDashboard({
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                 <tr>
-                  <th className="px-3 py-2.5">Strategia Negocjacji Wieloagentowej</th>
-                  <th className="px-3 py-2.5 text-right">Rundy</th>
+                  <th className="px-3 py-2.5">{__t('strategia-negocjacji-wieloagentowej-3xqvok')}</th>
+                  <th className="px-3 py-2.5 text-right">{__t('rundy-ahkh6x')}</th>
                   <th className="px-3 py-2.5 text-right">{__t('skutecznosc-negocjacji-tlct64')}</th>
                   <th className="px-3 py-2.5 text-right">{__t('sr-konsensus-ofert-v2ck6o')}</th>
                   <th className="px-3 py-2.5 text-right">{__t('rownolegle-joby-runde-2gmyh6')}</th>
@@ -582,7 +580,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                       {st.avgWaveLatencyMs} ms
                     </td>
                     <td className="px-3 py-3 text-right font-mono tabular-nums font-semibold text-accent">
-                      {st.throughputTasksPerMin} zad./min
+                      {st.throughputTasksPerMin} {__t('ui.tasksPerMin')}
                     </td>
                   </tr>
                 ))}
@@ -597,9 +595,9 @@ export function AutonomousSwarmAnalyticsDashboard({
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                 <tr>
-                  <th className="px-3 py-2.5">Agent w Roju i Specjalizacja</th>
-                  <th className="px-3 py-2.5 text-right">Wygrane Aukcje / Oferty</th>
-                  <th className="px-3 py-2.5 text-right">Win-Rate Aukcji</th>
+                  <th className="px-3 py-2.5">{__t('agent-w-roju-i-specjalizacja-sytdp0')}</th>
+                  <th className="px-3 py-2.5 text-right">{__t('wygrane-aukcje-oferty-eugchf')}</th>
+                  <th className="px-3 py-2.5 text-right">{__t('win-rate-aukcji-2jd32r')}</th>
                   <th className="px-3 py-2.5 text-right">{__t('sr-wynik-oferty-fg8i2w')}</th>
                   <th className="px-3 py-2.5 text-right">Podpisane Peer Reviews</th>
                   <th className="px-3 py-2.5 text-right">{__t('ukonczone-joby-pvw72x')}</th>
@@ -628,8 +626,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                       {ag.winRatePct}%
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                      {ag.avgBidScore} pkt
-                    </td>
+                      {ag.avgBidScore} {__t('pkt-s37xrc')}{' '}</td>
                     <td className="px-3 py-2.5 text-right font-mono tabular-nums text-ok">
                       {ag.peerReviewsSignedCount}
                     </td>

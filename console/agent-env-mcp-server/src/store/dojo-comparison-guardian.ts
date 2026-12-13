@@ -384,7 +384,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         tool: 'memory_upsert',
         argsSummary:
           '{"key":"audit/security-posture","vaultKey":"vault/audit-verified-v2","tags":["audit","optimized"]}',
-        outputExcerpt: 'Zapisano klucz audit/security-posture oraz zakomitowano wpis vault/audit-verified-v2.',
+        outputExcerpt: 'Saved the audit/security-posture key and committed the vault/audit-verified-v2 entry.',
         durationMs: 410,
         tokens: 1620,
       },
@@ -1072,7 +1072,7 @@ export class DojoComparisonService {
       },
       {
         metric: 'cost',
-        label: 'Szacowany koszt inferencji',
+        label: 'Estimated inference cost',
         unit: 'USD',
         valueA: runA.estimatedCostUsd,
         valueB: runB.estimatedCostUsd,
@@ -1388,7 +1388,7 @@ export class DojoComparisonService {
     // 4. Prompt & Recovery Directive Overlay
     const promptRawA = [
       `# Prompt & Konfiguracja Wykonawcza (${rawRunA.id})`,
-      `Model: ${rawRunA.model ?? 'gemini-2.5-flash'} | Skill: ${rawRunA.skillSlug ?? 'brak'} (${rawRunA.skillVersion ?? 'v1'})`,
+      `Model: ${rawRunA.model ?? 'gemini-2.5-flash'} | Skill: ${rawRunA.skillSlug ?? 'none'} (${rawRunA.skillVersion ?? 'v1'})`,
       `MaxSteps: ${rawRunA.maxSteps} | MaxTokenBudget: ${rawRunA.maxTokenBudget}`,
       `AllowedToolGroups: [${rawRunA.allowedToolGroups.join(', ')}]`,
       `---`,
@@ -1397,7 +1397,7 @@ export class DojoComparisonService {
 
     const promptRawB = [
       `# Prompt & Konfiguracja Wykonawcza (${rawRunB.id})`,
-      `Model: ${rawRunB.model ?? 'gemini-2.5-flash'} | Skill: ${rawRunB.skillSlug ?? 'brak'} (${rawRunB.skillVersion ?? 'v1'})`,
+      `Model: ${rawRunB.model ?? 'gemini-2.5-flash'} | Skill: ${rawRunB.skillSlug ?? 'none'} (${rawRunB.skillVersion ?? 'v1'})`,
       `MaxSteps: ${rawRunB.maxSteps} | MaxTokenBudget: ${rawRunB.maxTokenBudget}`,
       `AllowedToolGroups: [${rawRunB.allowedToolGroups.join(', ')}]`,
       `---`,
@@ -1982,7 +1982,7 @@ export class AgentHealthGuardianStore {
           timestamp: inc.retryTriggeredAt ?? inc.detectedAt,
           detail: isRetried
             ? `Stopped the stuck run ${inc.runId} and released the execution lock.`
-            : `Oczekuje na wykonanie Auto-Reset dla przebiegu ${inc.runId}.`,
+            : `Waiting for the auto-reset of run ${inc.runId}.`,
           metricBadge: `Ochrona ~${tokensSaved.toLocaleString('pl-PL')} tok`,
         },
         {
@@ -1995,7 +1995,7 @@ export class AgentHealthGuardianStore {
         },
         {
           stage: 4,
-          label: 'Ponowienie i Weryfikacja Odzyskania',
+          label: 'Retry and recovery check',
           status: isRetried ? 'completed' : 'pending',
           timestamp: inc.retryTriggeredAt,
           detail: isRetried
@@ -2066,7 +2066,7 @@ export class AgentHealthGuardianStore {
           },
           {
             stage: 4,
-            label: 'Ponowienie i Weryfikacja Odzyskania',
+            label: 'Retry and recovery check',
             status: 'completed',
             timestamp: '2026-12-06T20:14:11.180Z',
             detail: 'Repair run run_hist_retry_sec_01 finished successfully.',
@@ -2725,7 +2725,7 @@ export class AgentHealthGuardianStore {
           durationToRecoverMs: mttrMs,
           tokensSavedByEarlyReset: tokensSaved,
           recoverySucceeded: true,
-          logMessage: `[Stage 3/4 — Mutacja Promptu] Zaktualizowano parametry promptu dla ${inc.runId}: ${baseParams.parameterAdjustments.join(' | ')}`,
+          logMessage: `[Stage 3/4 — prompt mutation] Updated the prompt parameters for ${inc.runId}: ${baseParams.parameterAdjustments.join(' | ')}`,
           promptDiffExcerpt: '+ [DYREKTYWA HEALTH GUARDIAN — RESET-AND-RETRY]',
           ts: nowIso,
         },

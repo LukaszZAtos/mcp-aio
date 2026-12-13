@@ -43,8 +43,8 @@ function safeHttpsHref(raw: string | null | undefined): string | null {
 }
 
 function sourceLabel(src: CloudflareCredentialSource): string {
-  if (src === 'env') return 'zmienna serwera'
-  if (src === 'secret_store') return 'skarbiec AES-256-GCM'
+  if (src === 'env') return __t('zmienna-serwera-hz27ke')
+  if (src === 'secret_store') return __t('skarbiec-aes-256-gcm-grasna')
   return __t('brak-vgti7p')
 }
 
@@ -330,7 +330,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Globe className="w-4 h-4 text-accent shrink-0" />
-              <h2 className="text-sm font-semibold">Hosting i publikacja Cloudflare Pages</h2>
+              <h2 className="text-sm font-semibold">{__t('ui.cloudflareHeading')}</h2>
             </div>
             <p className="text-xs text-muted-ink font-mono tabular-nums">
               <span>
@@ -361,7 +361,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
-              {verifying ? 'Weryfikacja…' : __t('sprawdz-polaczenie-tqfkia')}
+              {verifying ? __t('weryfikacja-8wwdqf') : __t('sprawdz-polaczenie-tqfkia')}
             </button>
 
             <button
@@ -370,7 +370,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
             >
               <KeyRound className="w-3.5 h-3.5" />
-              {showCredForm ? 'Ukryj klucze' : status?.configured ? __t('zmien-klucze-c3z6l4') : 'Skonfiguruj klucze'}
+              {showCredForm ? __t('ukryj-klucze-i4m4d8') : status?.configured ? __t('zmien-klucze-c3z6l4') : __t('skonfiguruj-klucze-l233au')}
             </button>
 
             <button
@@ -437,7 +437,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                 disabled={savingCreds || (!cfTokenInput.trim() && !cfAccountInput.trim())}
                 className="px-4 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {savingCreds ? 'Zapisywanie…' : __t('zapisz-w-skarbcu-i-zweryfikuj-6tjdz3')}
+                {savingCreds ? __t('zapisywanie-ara9b5') : __t('zapisz-w-skarbcu-i-zweryfikuj-6tjdz3')}
               </button>
             </div>
           </form>
@@ -600,7 +600,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
             <div className="space-y-1.5">
               <h3 className="text-sm font-semibold">{__t('polacz-konto-cloudflare-pages-aby-uuoluc')}</h3>
               <p className="text-xs text-ink leading-relaxed max-w-3xl">
-                {__t('uzyj-przycisku-lbtkuz')}{' '}<strong>Skonfiguruj klucze</strong> {__t('powyzej-aby-zapisac-2kcjvk')}{' '}<code className="font-mono">cloudflare-api-token</code> {__t('uprawnienie-account-cloudflare-pages-edit-cghz9d')}{' '}<code className="font-mono">cloudflare-account-id</code> {__t('w-zaszyfrowanym-skarbcu-albo-skonfiguruj-vvpc7u')}{' '}<code className="font-mono">CLOUDFLARE_API_TOKEN</code> i <code className="font-mono">CLOUDFLARE_ACCOUNT_ID</code> {__t('na-serwerze-gdy-klucze-beda-k6um36')}{' '}<code className="font-mono">pages_deploy</code>, <code className="font-mono">pages_status</code>, <code className="font-mono">pages_deployments</code> {__t('oraz-u2s4pr')}{' '}<code className="font-mono">pages_delete</code> {__t('stana-sie-gotowe-dla-wszystkich-3b6fgb')}{' '}</p>
+                {__t('uzyj-przycisku-lbtkuz')}{' '}<strong>{__t('skonfiguruj-klucze-l233au')}</strong> {__t('powyzej-aby-zapisac-2kcjvk')}{' '}<code className="font-mono">cloudflare-api-token</code> {__t('uprawnienie-account-cloudflare-pages-edit-cghz9d')}{' '}<code className="font-mono">cloudflare-account-id</code> {__t('w-zaszyfrowanym-skarbcu-albo-skonfiguruj-vvpc7u')}{' '}<code className="font-mono">CLOUDFLARE_API_TOKEN</code> i <code className="font-mono">CLOUDFLARE_ACCOUNT_ID</code> {__t('na-serwerze-gdy-klucze-beda-k6um36')}{' '}<code className="font-mono">pages_deploy</code>, <code className="font-mono">pages_status</code>, <code className="font-mono">pages_deployments</code> {__t('oraz-u2s4pr')}{' '}<code className="font-mono">pages_delete</code> {__t('stana-sie-gotowe-dla-wszystkich-3b6fgb')}{' '}</p>
             </div>
           </div>
         </div>
@@ -611,7 +611,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
         <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="p-4 border-b border-line space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">Projekty Cloudflare ({projects.length})</h3>
+              <h3 className="text-sm font-semibold">{__t('projekty-cloudflare-xou3jk')}{projects.length})</h3>
               {status?.configured && (
                 <button
                   type="button"
@@ -694,13 +694,13 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                           className="inline-flex items-center gap-1 text-ink hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {copiedKey === `prod:${selectedProject.name}` ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                          {copiedKey === `prod:${selectedProject.name}` ? 'Skopiowano' : __t('kopiuj-link-20kr99')}
+                          {copiedKey === `prod:${selectedProject.name}` ? __t('skopiowano-qkqmur') : __t('kopiuj-link-20kr99')}
                         </button>
                       </div>
                     )}
                     <p className="text-xs font-mono tabular-nums text-muted-ink">
                       {__t('galaz-produkcyjna-4wf3rw')}{' '}{selectedProject.productionBranch}
-                      {selectedProject.domains.length > 0 ? ` · Domeny: ${selectedProject.domains.join(', ')}` : ''}
+                      {selectedProject.domains.length > 0 ? __t('domeny-0-ue5y22', { 0: selectedProject.domains.join(', ') }) : ''}
                     </p>
                   </div>
 
@@ -896,7 +896,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                       {selectedLogs.localBuildLogs && (
                         <div className="space-y-1">
                           <p className="text-xs font-medium text-ink">
-                            Log lokalnego budowania ({selectedLogs.localRecord?.buildScript ?? 'build'}):
+                            {__t('log-lokalnego-budowania-k9rx5t')}{selectedLogs.localRecord?.buildScript ?? 'build'}):
                           </p>
                           <pre tabIndex={0} className="p-3.5 rounded-md bg-raised text-ink text-xs font-mono overflow-auto max-h-56 whitespace-pre-wrap">
                             {selectedLogs.localBuildLogs}

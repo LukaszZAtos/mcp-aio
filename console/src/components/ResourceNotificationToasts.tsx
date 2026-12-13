@@ -134,7 +134,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
         body: JSON.stringify({
           agentId: 'agent-dojo-deep-fuzzer',
           agentName: 'Dojo Deep Security Fuzzer',
-          role: 'Autonomiczny Tester Regresji i Fuzzingu MCP',
+          role: 'Autonomous MCP regression and fuzzing tester',
           taskTitle: t('toasts.simulationTask'),
           taskKind: 'dojo_run',
           projectId: 'proj_mcp_core_v2',

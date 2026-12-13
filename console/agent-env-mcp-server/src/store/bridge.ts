@@ -238,7 +238,7 @@ function validateStdioCommand(command: string): string {
   const base = clean.split('/').pop() ?? clean
   if (!ALLOWED_STDIO_BINARIES.has(base)) {
     throw new Error(
-      `Niedozwolony program stdio "${base}". Dozwolone binaria mostka MCP: ${[...ALLOWED_STDIO_BINARIES].join(', ')}.`,
+      `Stdio program "${base}" is not allowed. Allowed MCP bridge binaries: ${[...ALLOWED_STDIO_BINARIES].join(', ')}.`,
     )
   }
   return clean
@@ -466,7 +466,7 @@ export class McpBridgeService {
     let transport: StreamableHTTPClientTransport | SSEClientTransport | StdioClientTransport
 
     if (record.transport === 'stdio') {
-      if (!record.command) throw new Error('Brak komendy stdio.')
+      if (!record.command) throw new Error('No stdio command.')
       const env: Record<string, string> = {
         PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
         HOME: this.config.sandboxDir,
@@ -483,7 +483,7 @@ export class McpBridgeService {
         stderr: 'pipe',
       })
     } else {
-      if (!record.url) throw new Error('Brak adresu URL serwera MCP.')
+      if (!record.url) throw new Error('No MCP server URL.')
       const validated = await validateBridgeUrl(record.url, this.allowLoopback)
       const headers: Record<string, string> = {}
       if (secretValue) {

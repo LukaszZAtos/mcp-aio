@@ -17,9 +17,9 @@ interface ContextGuardArtifactsPanelProps {
 }
 
 const EVENT_KIND_LABEL: Record<ContextGuardEventKind, { label: string; className: string }> = {
-  spill: { label: 'Przelanie do artefaktu', className: 'text-accent' },
+  spill: { label: __t('przelanie-do-artefaktu-5m9af1'), className: 'text-accent' },
   loop_break: { label: __t('przerwana-petla-pfw8xv'), className: 'text-danger' },
-  cache_hit: { label: 'Cache odczytu', className: 'text-ok' },
+  cache_hit: { label: __t('cache-odczytu-l4lni7'), className: 'text-ok' },
   duplicate_read_warning: { label: __t('powtorzony-odczyt-4ugfjb'), className: 'text-warn' },
 }
 
@@ -214,7 +214,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             {(stats?.totalSavedChars ?? 0).toLocaleString('pl-PL')} {__t('znakow-poza-oknem-llm-bc5ik4')}{' '}</p>
         </div>
         <div className="p-4 rounded-lg bg-surface border border-line">
-          <p className="text-xs text-muted-ink">Artefakty na dysku (SHA-256)</p>
+          <p className="text-xs text-muted-ink">{__t('artefakty-na-dysku-sha-256-l91nqq')}</p>
           <p className="mt-1.5 text-2xl font-semibold text-ink font-mono tabular-nums">
             {stats?.totalArtifacts ?? 0}
           </p>
@@ -235,8 +235,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             {telemetry?.readCacheHits ?? 0}
           </p>
           <p className="mt-1 text-xs text-muted-ink tabular-nums">
-            {telemetry?.duplicateReadWarnings ?? 0} {__t('ostrzezen-duplikacji-eynec4')}{' '}{telemetry?.activeSessions ?? 0} sesji
-          </p>
+            {telemetry?.duplicateReadWarnings ?? 0} {__t('ostrzezen-duplikacji-eynec4')}{' '}{telemetry?.activeSessions ?? 0} {__t('sesji-5mecpv')}{' '}</p>
         </div>
       </div>
 
@@ -267,7 +266,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{savingConfig ? 'Zapisywanie…' : __t('zapisz-polityke-of4myn')}</span>
+                <span>{savingConfig ? __t('zapisywanie-ara9b5') : __t('zapisz-polityke-of4myn')}</span>
               </button>
             </div>
           </div>
@@ -374,7 +373,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
           <section className="bg-surface border border-line rounded-lg overflow-hidden">
             <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
               <h3 className="text-xs font-semibold text-ink">
-                Przelane artefakty ({artifacts.length})
+                {__t('przelane-artefakty-ityb01')}{artifacts.length})
               </h3>
               <button
                 type="button"
@@ -505,7 +504,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {copiedId === slice.artifact.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedId === slice.artifact.id ? 'Skopiowano URI' : __t('kopiuj-uri-mcp-0auic1')}</span>
+                  <span>{copiedId === slice.artifact.id ? __t('skopiowano-uri-mmtdvl') : __t('kopiuj-uri-mcp-0auic1')}</span>
                 </button>
               </div>
 
@@ -585,7 +584,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-ink tabular-nums">
                   <span>
-                    Linie {slice.offsetLine}–{slice.offsetLine + Math.max(0, slice.returnedLines - 1)} z {slice.totalLines}
+                    {__t('linie-xahe2a')}{' '}{slice.offsetLine}–{slice.offsetLine + Math.max(0, slice.returnedLines - 1)} z {slice.totalLines}
                   </span>
                   <div className="flex items-center gap-2">
                     <button
@@ -607,7 +606,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                   </div>
                 </div>
                 <pre tabIndex={0} className="p-3.5 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-[420px] whitespace-pre-wrap break-words leading-relaxed">
-                  {sliceLoading ? 'Wczytywanie wycinka artefaktu…' : slice.content}
+                  {sliceLoading ? __t('wczytywanie-wycinka-artefaktu-nq8nka') : slice.content}
                 </pre>
               </div>
             </>

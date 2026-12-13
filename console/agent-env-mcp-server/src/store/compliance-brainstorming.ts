@@ -413,7 +413,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       id: 'arr_recon_to_backend',
       fromNoteId: 'note_recon_surface',
       toNoteId: 'note_backend_hardening',
-      label: 'Przekazanie kontraktu Security Schema',
+      label: 'Security schema contract handover',
       kind: 'contract_handoff',
       contractName: 'ComplianceSecuritySchemaV1',
     },
@@ -446,11 +446,11 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
   const board2Notes: BrainstormingStickyNote[] = [
     {
       id: 'note_rag_ingest',
-      title: '1. Ekstrakcja i Weryfikacja Dokumentacji Technicznej',
+      title: '1. Extract and check the technical documentation',
       objective: 'Fetch the multimodal artifacts and build the context grounding index in graph memory.',
       agentId: 'gemini-researcher',
       agentName: 'Gemini Context Researcher',
-      role: 'Analityk Kontekstu & RAG',
+      role: 'Context and RAG analyst',
       priority: 'high',
       color: 'emerald',
       x: 60,
@@ -465,7 +465,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
     },
     {
       id: 'note_drift_synthesis',
-      title: '2. Walidacja Dryfu Semantycznego i Synteza Planu',
+      title: '2. Check semantic drift and synthesise the plan',
       objective: 'Compare the agent hypotheses with the base system instructions before changing code.',
       agentId: 'claude-backend',
       agentName: 'Claude Synthesis Lead',
@@ -479,7 +479,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       allowedToolGroups: ['memory', 'traces', 'orchestrator'],
       skillSlug: null,
       estimatedTokens: 19500,
-      deliverables: ['Zweryfikowany plan wykonawczy bez dryfu'],
+      deliverables: ['Verified execution plan with no drift'],
       updatedAt: now,
     },
   ]
@@ -512,7 +512,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
     },
     {
       id: 'brd_multimodal_rag_pipeline',
-      name: 'Pipeline Multimodalnego Uziemienia Kontekstu i Ochrony przed Dryfem',
+      name: 'Multimodal context grounding and drift protection pipeline',
       description:
         'Two-phase flow of evidence collection and semantic drift validation before handing tasks to the Orchestrator.',
       targetProjectId: null,
@@ -761,7 +761,7 @@ export class ComplianceAndBrainstormingStore {
             evidenceSnippet: `maxTokenBudget=${proj.resourceBudget.maxTokenBudget} | autoThrottleNonCritical=false`,
             sourceKind: 'orchestrator_workstream',
             sourceId: proj.id,
-            sourceLabel: `Projekt Orkiestratora: ${proj.name}`,
+            sourceLabel: `Orchestrator project: ${proj.name}`,
             relatedPolicyRuleId: 'pol_dojo_scheduler',
             agentId: null,
             remediationActionLabel: 'Enable autoThrottleNonCritical in the project budget',
@@ -972,7 +972,7 @@ export class ComplianceAndBrainstormingStore {
       const board: BrainstormingBoard = {
         id: `brd_${randomBytes(4).toString('hex')}`,
         name,
-        description: input.description?.trim() || 'Swobodna kanwa strategii wieloagentowej.',
+        description: input.description?.trim() || 'Free canvas for a multi-agent strategy.',
         targetProjectId: input.targetProjectId ?? null,
         stickyNotes: [
           {
@@ -981,7 +981,7 @@ export class ComplianceAndBrainstormingStore {
             objective: 'Define the task scope, file paths and input contracts for the agent team.',
             agentId: 'claude-backend',
             agentName: 'Claude Strategist',
-            role: 'Architekt Wieloagentowy',
+            role: 'Multi-agent architect',
             priority: 'high',
             color: 'amber',
             x: 60,
@@ -991,7 +991,7 @@ export class ComplianceAndBrainstormingStore {
             allowedToolGroups: ['environment', 'files', 'memory', 'orchestrator'],
             skillSlug: null,
             estimatedTokens: 15000,
-            deliverables: ['Specyfikacja kontraktu'],
+            deliverables: ['Contract specification'],
             updatedAt: now,
           },
         ],
@@ -1237,9 +1237,9 @@ export class ComplianceAndBrainstormingStore {
         label:
           input.label?.trim() ||
           (kind === 'contract_handoff'
-            ? 'Przekazanie kontraktu danych'
+            ? 'Data contract handover'
             : kind === 'verification_gate'
-              ? 'Bramka weryfikacji'
+              ? 'Verification gate'
               : 'Needs completion'),
         kind,
         contractName:

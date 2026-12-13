@@ -566,7 +566,7 @@ export class GoalStore {
         evaluatedCriteria.push({
           ...c,
           status: 'failed',
-          evidence: 'Brak zdefiniowanego celu weryfikacji (target).',
+          evidence: 'No verification goal (target) defined.',
           checkedAt: now,
         })
         continue
@@ -623,7 +623,7 @@ export class GoalStore {
               evaluatedCriteria.push({
                 ...c,
                 status: 'failed',
-                evidence: `Plik "${target}" istnieje (${st.size} B), ale brak wymaganego wzorca "${c.expectedText.slice(0, 60)}".`,
+                evidence: `File "${target}" exists (${st.size} B) but the required pattern "${c.expectedText.slice(0, 60)}" is missing.`,
                 checkedAt: now,
               })
             }
@@ -686,14 +686,14 @@ export class GoalStore {
           evaluatedCriteria.push({
             ...c,
             status: 'passed',
-            evidence: `Zadanie "${task.title}" (${task.id}) ma status done.`,
+            evidence: `Task "${task.title}" (${task.id}) has status done.`,
             checkedAt: now,
           })
         } else {
           evaluatedCriteria.push({
             ...c,
             status: 'pending',
-            evidence: `Zadanie "${task.title}" (${task.id}) ma obecnie status "${task.status}".`,
+            evidence: `Task "${task.title}" (${task.id}) currently has status "${task.status}".`,
             checkedAt: now,
           })
         }
@@ -907,7 +907,7 @@ export class GoalStore {
       `# Goal Execution Brief: ${goal.title} (${goal.id})`,
       `Status: ${goal.status.toUpperCase()} · Priority: ${goal.priority} · Progress: ${goal.progressPct}% (${verification.passedCount}/${verification.totalCount} criteria passed)`,
       `Objective: ${goal.objective}`,
-      `Recommended Next Action: ${verification.recommendedNextAction ?? 'Brak'}`,
+      `Recommended next action: ${verification.recommendedNextAction ?? 'None'}`,
       '',
       '## Unmet Criteria (Action Required)',
       ...(unmetCriteria.length > 0

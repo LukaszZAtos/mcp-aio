@@ -39,7 +39,7 @@ interface AgentProfilerProps {
 
 const PATTERN_KIND_LABEL: Record<ProfilerPatternKind, string> = {
   duplicate_call: __t('duplikat-wywolania-05ktfi'),
-  repeated_sequence: 'Powtarzalna sekwencja',
+  repeated_sequence: __t('powtarzalna-sekwencja-889izt'),
   retry_loop: __t('petla-ponowien-76croo'),
   latency_bottleneck: __t('waskie-gardlo-ob1byu'),
 }
@@ -321,8 +321,7 @@ export function AgentProfiler({
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-3">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -330,8 +329,7 @@ export function AgentProfiler({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-surface border border-line rounded-lg p-4">
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
-            Wykryte redundancje
-          </p>
+            {__t('wykryte-redundancje-lclkwp')}</p>
           <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-ink">
             {summary ? summary.redundantCalls : '—'}
           </p>
@@ -352,8 +350,7 @@ export function AgentProfiler({
 
         <div className="bg-surface border border-line rounded-lg p-4">
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
-            Powtarzalne sekwencje
-          </p>
+            {__t('powtarzalne-sekwencje-2btr7d')}</p>
           <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-accent">
             {summary ? summary.repeatedSequencesCount : '—'}
           </p>
@@ -388,7 +385,7 @@ export function AgentProfiler({
         <section className="lg:col-span-6 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
-              Wykryte wzorce i redundancje ({report?.patterns.length ?? 0})
+              {__t('wykryte-wzorce-i-redundancje-0jzs4m')}{report?.patterns.length ?? 0})
             </h3>
             <span className="text-[11px] font-mono tabular-nums text-muted-ink">
               {__t('realne-slady-mcp-33dt65')}</span>
@@ -463,7 +460,7 @@ export function AgentProfiler({
           <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink flex items-center gap-1.5">
               <Wrench className="w-3.5 h-3.5 text-accent" />
-              Propozycje optymalizacji i refaktoryzacji ({report?.suggestions.length ?? 0})
+              {__t('propozycje-optymalizacji-i-refaktoryzacji-f54nq5')}{report?.suggestions.length ?? 0})
             </h3>
             <span className="text-[11px] text-muted-ink">{__t('1-klik-wdrozenie-f9gc4d')}</span>
           </div>
@@ -520,7 +517,7 @@ export function AgentProfiler({
                         <div className="flex flex-wrap items-center gap-3 text-xs text-ok">
                           <span className="inline-flex items-center gap-1.5 font-medium">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Zastosowano ({applied.versionId ?? __t('zapisano-w-pamieci-l6z2dp')})
+                            {__t('zastosowano-01e759')}{applied.versionId ?? __t('zapisano-w-pamieci-l6z2dp')})
                           </span>
                           <button
                             type="button"
@@ -542,7 +539,7 @@ export function AgentProfiler({
                         >
                           <Wrench className="w-3.5 h-3.5" />
                           {applyingId === suggestion.id
-                            ? 'Zapisywanie…'
+                            ? __t('zapisywanie-ara9b5')
                             : isSkillTarget
                               ? suggestion.alreadyExists
                                 ? __t('zastosuj-refaktoryzacje-skilla-8hb63e')
@@ -705,7 +702,7 @@ export function AgentProfiler({
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                   >
                     <Calculator className="w-3.5 h-3.5" />
-                    {estLoading ? 'Obliczanie prognozy…' : __t('przelicz-estymacje-tokenow-i-kosztu-0hiqxp')}
+                    {estLoading ? __t('obliczanie-prognozy-0nuftj') : __t('przelicz-estymacje-tokenow-i-kosztu-0hiqxp')}
                   </button>
                 </div>
               </form>
@@ -721,7 +718,7 @@ export function AgentProfiler({
                   {/* Context & Historical Calibration Line */}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-ink">
                     <span>
-                      {__t('kontekst-staly-ture-883doa')}{' '}{estResult.staticContextBreakdown.perTurnBaseInputTokens.toLocaleString('pl-PL')} tok (prompt {estResult.staticContextBreakdown.promptTokens} + skill {estResult.staticContextBreakdown.skillTokens} + schematy MCP {estResult.staticContextBreakdown.systemAndSchemaTokens})
+                      {__t('kontekst-staly-ture-883doa')}{' '}{estResult.staticContextBreakdown.perTurnBaseInputTokens.toLocaleString('pl-PL')} tok (prompt {estResult.staticContextBreakdown.promptTokens} + skill {estResult.staticContextBreakdown.skillTokens} {__t('schematy-mcp-61u48a')}{' '}{estResult.staticContextBreakdown.systemAndSchemaTokens})
                     </span>
                     <span>
                       Kalibracja: {estResult.historicalBasis.matchedRunsCount}/{estResult.historicalBasis.totalRunsCount} {__t('przebiegow-redundancja-xla0e5')}{' '}{(estResult.historicalBasis.historicalRedundancyRate * 100).toFixed(1)}{__t('ufnosc-7nfluh')}{' '}{estResult.historicalBasis.confidence}
@@ -732,12 +729,12 @@ export function AgentProfiler({
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono tabular-nums">
                     {[
                       {
-                        title: 'Wariant oczekiwany (p50)',
+                        title: __t('wariant-oczekiwany-p50-yksg1h'),
                         tier: estResult.expected,
                         accent: 'text-ok',
                       },
                       {
-                        title: 'Wariant konserwatywny (p90)',
+                        title: __t('wariant-konserwatywny-p90-mao9g2'),
                         tier: estResult.conservativeP90,
                         accent: 'text-warn',
                       },
@@ -778,14 +775,14 @@ export function AgentProfiler({
                           }
                         >
                           {estResult.budgetAssessment.fitsP90
-                            ? 'Bezpieczny zapas dla p50 i p90'
+                            ? __t('bezpieczny-zapas-dla-p50-i-tg4rqj')
                             : estResult.budgetAssessment.fitsExpected
                               ? __t('miesci-p50-ale-wariant-p90-g1acjd')
                               : __t('przekracza-zadeklarowany-budzet-tokenow-u6jbb3')}
                         </strong>
                       </span>
                       <span className="font-mono tabular-nums text-muted-ink">
-                        Wykorzystanie p50: {estResult.budgetAssessment.utilizationExpectedPct}%
+                        {__t('wykorzystanie-p50-ggpzf1')}{' '}{estResult.budgetAssessment.utilizationExpectedPct}%
                       </span>
                     </div>
                     <div className="h-2 rounded bg-raised overflow-hidden">
@@ -810,8 +807,8 @@ export function AgentProfiler({
                           <th className="py-2 pr-4 font-medium">{__t('porownanie-modeli-ai-x5i089')}</th>
                           <th className="py-2 px-4 font-medium text-right">Stawka Input / 1M</th>
                           <th className="py-2 px-4 font-medium text-right">Stawka Output / 1M</th>
-                          <th className="py-2 px-4 font-medium text-right">Koszt oczekiwany (p50)</th>
-                          <th className="py-2 pl-4 font-medium text-right">Koszt konserwatywny (p90)</th>
+                          <th className="py-2 px-4 font-medium text-right">{__t('koszt-oczekiwany-p50-weye8c')}</th>
+                          <th className="py-2 pl-4 font-medium text-right">{__t('koszt-konserwatywny-p90-9ljjy5')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
@@ -842,8 +839,7 @@ export function AgentProfiler({
                   {estResult.optimizationHints.length > 0 && (
                     <div className="space-y-1.5 text-xs">
                       <p className="font-semibold text-ink">
-                        Rekomendacje redukcji kosztu przed uruchomieniem:
-                      </p>
+                        {__t('rekomendacje-redukcji-kosztu-przed-uruchomieniem-1xrph1')}</p>
                       <ul className="list-disc pl-5 space-y-1 text-ink">
                         {estResult.optimizationHints.map((hint, idx) => (
                           <li key={idx}>{hint}</li>

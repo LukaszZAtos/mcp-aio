@@ -339,7 +339,7 @@ function analyzeSingleToolQuality(
 
   const hasWhenToUse =
     lower.includes('when:') ||
-    lower.includes('kiedy:') ||
+    lower.includes('when:') ||
     lower.includes('use when') ||
     lower.includes('use when') ||
     Boolean(healed)
@@ -696,7 +696,7 @@ export class McpValueBoosterStore {
           skillVersionAfter: 'clarity-96pct',
           category: 'verb_reduction',
           title: `Operational Docstring Auto-Heal: ${toolName} (${beforeAudit.clarityScore}% → 96%)`,
-          description: `Wyeliminowano zapachy schematu MCP (${beforeAudit.smells.join(', ') || 'optymalizacja'}) poprzez dodanie klauzul WHEN / PARAMS / RECOVERY.`,
+          description: `Removed the MCP schema smells (${beforeAudit.smells.join(', ') || 'optimisation'}) by adding WHEN / PARAMS / RECOVERY clauses.`,
           beforeAfterComparison: {
             latencyBeforeMs: 3200,
             latencyAfterMs: 1950,
@@ -1089,13 +1089,13 @@ export class McpValueBoosterStore {
             : `Continue the task with the compressed fact bundle (context savings are ready).`
 
       const compactBriefMarkdown = [
-        `# PAKIET KONTYNUACJI SESJI MCP (${sessionId})`,
+        `# MCP SESSION CONTINUATION PACK (${sessionId})`,
         input.focusTopic ? `**Temat priorytetowy:** ${input.focusTopic}` : null,
         ``,
         `## 1. Zweryfikowane fakty robocze (${verifiedFacts.length})`,
         ...verifiedFacts.map((f) => `- ${f}`),
         ``,
-        `## 2. Zatwierdzone mutacje w sesji (${completedMutations.length})`,
+        `## 2. Approved mutations in the session (${completedMutations.length})`,
         ...completedMutations.map((m) => `- ${m}`),
         ``,
         `## 3. Open errors and blockers (${openErrorsAndBlockers.length})`,
@@ -1622,7 +1622,7 @@ export class McpValueBoosterStore {
             detail: `${contract.summary} [owner: ${contract.ownerAgentId}]`,
             remediationHint: isOk
               ? 'Kontrakt aktualny.'
-              : 'Zaktualizuj i opublikuj kontrakt przez orchestrator_publish_contract.',
+              : 'Update and publish the contract through orchestrator_publish_contract.',
           })
         }
       }

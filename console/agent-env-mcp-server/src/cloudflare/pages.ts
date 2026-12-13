@@ -581,7 +581,7 @@ export class CloudflarePagesService {
     const pkgPath = resolveInside(sourceDir, 'package.json')
     const rawPkg = await readTextFile(pkgPath)
     if (!rawPkg) {
-      throw new Error('W katalogu projektu brak pliku package.json wymaganego do automatycznego budowania.')
+      throw new Error('The project folder has no package.json, which the automatic build needs.')
     }
     let parsedPkg: { scripts?: Record<string, unknown> }
     try {
@@ -590,7 +590,7 @@ export class CloudflarePagesService {
       throw new Error('Could not parse package.json in the project directory.')
     }
     if (!parsedPkg.scripts || typeof parsedPkg.scripts[buildScript] !== 'string') {
-      throw new Error(`Brak skryptu "${buildScript}" w package.json.`)
+      throw new Error(`No "${buildScript}" script in package.json.`)
     }
 
     // Strip server credentials before running repository build script

@@ -449,7 +449,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   },
   {
     id: 'minimal',
-    name: 'Minimalny (Ultra-lekki)',
+    name: 'Minimal (ultra-light)',
     description: 'Memory, skills, environment and tool_search. The lowest schema token overhead per turn.',
     recommendedFor: 'Fast sessions with dynamic tool search',
     groups: ['environment', 'memory', 'skills', 'sources'],
@@ -466,7 +466,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   },
   {
     id: 'orchestrator',
-    name: 'Orkiestracja Wieloagentowa',
+    name: 'Multi-agent orchestration',
     description:
       'Parallel collaboration with path leases, contracts, handovers, goals, artifacts and the knowledge graph.',
     recommendedFor: 'Agent teams that share one repository',
@@ -486,10 +486,10 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   },
   {
     id: 'research',
-    name: 'Badania, RAG i Wiedza',
+    name: 'Research, RAG and knowledge',
     description:
       'Hybrid RAG, knowledge graph, web_fetch, HTTP, artifacts, source catalogue, optimization journal and prompt templates.',
-    recommendedFor: 'Analiza dokumentacji, synteza wiedzy i audyt',
+    recommendedFor: 'Document analysis, knowledge synthesis and audit',
     groups: [
       'environment',
       'memory',
@@ -508,7 +508,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   },
   {
     id: 'ops',
-    name: 'Operacje, Workflow i Most MCP',
+    name: 'Operations, workflow and the MCP bridge',
     description:
       'Workflow pipelines, automations, processes, SQLite, traces, approval gate, artifacts, optimization, AI and the external MCP bridge.',
     recommendedFor: 'Operatorzy DevOps, monitorowanie i integracje',

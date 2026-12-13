@@ -36,7 +36,7 @@ const STRATEGY_LABELS: Record<
   { label: string; description: string }
 > = {
   capability_auction_bid: {
-    label: 'Aukcja Kompetencji (Capability Auction Bid)',
+    label: __t('aukcja-kompetencji-capability-auction-bid-wp2cle'),
     description:
       __t('agenci-licytuja-strumienie-robocze-na-6u7ghr'),
   },
@@ -304,7 +304,7 @@ export function AutonomousSwarmPanel({
                   checked={autoPeerReview}
                   onChange={(e) => setAutoPeerReview(e.target.checked)}
                 />
-                <span>Autonomiczne kworum Peer Review</span>
+                <span>{__t('autonomiczne-kworum-peer-review-g3u32k')}</span>
               </label>
             </div>
           </div>
@@ -313,7 +313,7 @@ export function AutonomousSwarmPanel({
         {/* Swarm Telemetry Counters */}
         <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div className="p-2.5 rounded-lg border border-line bg-raised/50">
-            <div className="text-[10px] uppercase tracking-wider text-muted-ink">Rundy Roju</div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-ink">{__t('rundy-roju-ohc8wl')}</div>
             <div className="text-base font-semibold font-mono tabular-nums text-ink mt-0.5">
               {report?.swarmMetrics.totalAutonomousRounds ?? 0}
             </div>
@@ -328,12 +328,12 @@ export function AutonomousSwarmPanel({
               {report?.swarmMetrics.totalParallelJobsCompleted ?? 0}
             </div>
             <div className="text-[10px] text-muted-ink font-mono">
-              {latestRound ? `${latestRound.parallelWavesCount} fal(e) wykonania` : __t('gotowosc-bkhtzy')}
+              {latestRound ? __t('0-fal-e-wykonania-erob6h', { 0: latestRound.parallelWavesCount }) : __t('gotowosc-bkhtzy')}
             </div>
           </div>
 
           <div className="p-2.5 rounded-lg border border-line bg-raised/50">
-            <div className="text-[10px] uppercase tracking-wider text-muted-ink">Konsensus Aukcji</div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-ink">{__t('konsensus-aukcji-ncr2xt')}</div>
             <div className="text-base font-semibold font-mono tabular-nums text-ok mt-0.5">
               {report?.swarmMetrics.avgNegotiationConsensusPct ?? 94}%
             </div>
@@ -341,7 +341,7 @@ export function AutonomousSwarmPanel({
           </div>
 
           <div className="p-2.5 rounded-lg border border-line bg-raised/50">
-            <div className="text-[10px] uppercase tracking-wider text-muted-ink">De-kolizje Lease</div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-ink">{__t('de-kolizje-lease-8cb6m5')}</div>
             <div className="text-base font-semibold font-mono tabular-nums text-warn mt-0.5">
               {report?.swarmMetrics.pathCollisionsAutoResolved ?? 0}
             </div>
@@ -370,7 +370,7 @@ export function AutonomousSwarmPanel({
           <h3 className="text-xs font-semibold text-ink">
             {__t('brak-wykonanych-rund-autonomicznej-negocjacji-rz6x2i')}</h3>
           <p className="text-xs text-muted-ink max-w-xl mx-auto">
-            Kliknij <strong>{__t('uruchom-autonomiczny-cykl-roju-zero-uqid0p')}</strong> {__t('powyzej-aby-agenci-automatycznie-przeprowadzili-p089l0')}{' '}</p>
+            {__t('kliknij-ty7cdf')}{' '}<strong>{__t('uruchom-autonomiczny-cykl-roju-zero-uqid0p')}</strong> {__t('powyzej-aby-agenci-automatycznie-przeprowadzili-p089l0')}{' '}</p>
         </div>
       ) : (
         <div className="p-4 space-y-4">
@@ -390,12 +390,12 @@ export function AutonomousSwarmPanel({
                 },
                 {
                   id: 'bids' as const,
-                  label: `Macierz Ofert Aukcyjnych (${latestRound.bids.length})`,
+                  label: __t('macierz-ofert-aukcyjnych-0-5wf8a0', { 0: latestRound.bids.length }),
                   icon: Activity,
                 },
                 {
                   id: 'transcript' as const,
-                  label: `Transkrypcja Negocjacji A2A (${latestRound.negotiationTranscript.length})`,
+                  label: __t('transkrypcja-negocjacji-a2a-0-ynnw2h', { 0: latestRound.negotiationTranscript.length }),
                   icon: MessageSquare,
                 },
               ].map((tab) => {
@@ -420,7 +420,7 @@ export function AutonomousSwarmPanel({
             </div>
 
             <div className="flex items-center gap-2 text-[11px] font-mono text-muted-ink">
-              <span>Runda: {latestRound.roundId}</span>
+              <span>{__t('runda-egob2p')}{' '}{latestRound.roundId}</span>
               <span>· {latestRound.totalSwarmDurationMs} ms</span>
               <span>· {latestRound.totalSwarmTokens} tok</span>
               <button
@@ -440,12 +440,12 @@ export function AutonomousSwarmPanel({
               <table className="w-full text-left text-xs">
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
-                    <th className="px-3 py-2">Fala</th>
+                    <th className="px-3 py-2">{__t('fala-1qhxbr')}</th>
                     <th className="px-3 py-2">{__t('zwycieski-agent-i-rola-ug5z2l')}</th>
                     <th className="px-3 py-2">{__t('cel-strumienia-roboczego-jazvqy')}</th>
                     <th className="px-3 py-2">{__t('wynik-aukcji-d369wy')}</th>
                     <th className="px-3 py-2">{__t('wynegocjowane-sciezki-zapisu-7jn0sw')}</th>
-                    <th className="px-3 py-2">Autonomiczny Peer Review</th>
+                    <th className="px-3 py-2">{__t('autonomiczny-peer-review-y97lk7')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -469,8 +469,7 @@ export function AutonomousSwarmPanel({
                       </td>
                       <td className="px-3 py-2.5 font-mono">
                         <div className="text-ok font-semibold">
-                          {asg.winningBidScore.toFixed(1)} pkt
-                        </div>
+                          {asg.winningBidScore.toFixed(1)} {__t('pkt-s37xrc')}{' '}</div>
                         {asg.runnerUpAgentId && (
                           <div className="text-[10px] text-muted-ink">
                             2. miejsce: {asg.runnerUpAgentId} ({asg.runnerUpBidScore?.toFixed(1)})
@@ -565,7 +564,7 @@ export function AutonomousSwarmPanel({
                   <tr>
                     <th className="px-3 py-2">{__t('agent-licytujacy-0tmunj')}</th>
                     <th className="px-3 py-2">{__t('docelowy-strumien-0zya7e')}</th>
-                    <th className="px-3 py-2 text-right">Dopasowanie Roli</th>
+                    <th className="px-3 py-2 text-right">{__t('dopasowanie-roli-rgzmxl')}</th>
                     <th className="px-3 py-2 text-right">{__t('wlasnosc-sciezek-ov1ioe')}</th>
                     <th className="px-3 py-2 text-right">{__t('gotowosc-dag-kd88r6')}</th>
                     <th className="px-3 py-2 text-right">{__t('wynik-oferty-ubz1iq')}</th>

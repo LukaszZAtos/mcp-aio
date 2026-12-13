@@ -187,7 +187,7 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
     tasks: [
       {
         key: 'agent_a',
-        title: 'Analiza architektoniczna (Wariant A)',
+        title: __t('analiza-architektoniczna-wariant-a-6mvr8s'),
         prompt: __t('przeanalizuj-aktualny-stan-projektu-z-hfb0fj'),
         priority: 'high',
         dependsOn: [],
@@ -200,7 +200,7 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
       },
       {
         key: 'agent_b',
-        title: 'Analiza operacyjna (Wariant B)',
+        title: __t('analiza-operacyjna-wariant-b-33he3w'),
         prompt: __t('przeanalizuj-aktualny-stan-projektu-z-2vgp33'),
         priority: 'normal',
         dependsOn: [],
@@ -213,7 +213,7 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
       },
       {
         key: 'judge',
-        title: 'Ocena i synteza rekomendacji',
+        title: __t('ocena-i-synteza-rekomendacji-t63nx6'),
         prompt: __t('porownaj-rekomendacje-z-wariantu-a-xk9ysq'),
         priority: 'critical',
         dependsOn: ['agent_a', 'agent_b'],
@@ -583,7 +583,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
   }
 
   function cloneBatchToComposer(batch: BatchRecord) {
-    setDraftName(`${batch.name} (kopia)`)
+    setDraftName(__t('0-kopia-cxv912', { 0: batch.name }))
     setDraftDescription(batch.description)
     setDraftConcurrency(batch.concurrency)
     setDraftFailurePolicy(batch.failurePolicy)
@@ -759,7 +759,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
           method: 'POST',
         })
         const labels = {
-          start: 'Uruchomiono kolejkowany batch.',
+          start: __t('uruchomiono-kolejkowany-batch-7cqr83'),
           cancel: __t('wyslano-zadanie-anulowania-batcha-i-j1dota'),
           retry: __t('ponowiono-nieudane-i-zablokowane-zadania-9bu2qg'),
         }
@@ -882,7 +882,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 </span>
                 <span className="text-muted-ink">·</span>
                 <span className="font-mono tabular-nums font-semibold text-accent">
-                  {__t('aktywny-limit-93tsxs')}{governor.effectiveConcurrencyLimit} (rekomendacja: ×{governor.recommendedConcurrency})
+                  {__t('aktywny-limit-93tsxs')}{governor.effectiveConcurrencyLimit} {__t('rekomendacja-t69fvg')}{governor.recommendedConcurrency})
                 </span>
               </div>
               <p className="mt-1 text-xs text-ink">{governor.adaptationReason}</p>
@@ -903,7 +903,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     : 'border-line text-ink'
                 }`}
               >
-                {__t('priorytet-zadan-ubzbwp')}{' '}{(governor.config.priorityBalancingEnabled ?? true) ? 'CHRONIONY' : __t('rowny-tzb6su')}
+                {__t('priorytet-zadan-ubzbwp')}{' '}{(governor.config.priorityBalancingEnabled ?? true) ? __t('chroniony-svyt1w') : __t('rowny-tzb6su')}
               </button>
               <button
                 type="button"
@@ -926,7 +926,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 onClick={() => setShowGovernorSettings((v) => !v)}
                 className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised text-ink whitespace-nowrap cursor-pointer"
               >
-                {showGovernorSettings ? 'Ukryj progi' : 'Progi i limity'}
+                {showGovernorSettings ? __t('ukryj-progi-fz61j5') : __t('progi-i-limity-ybrijr')}
               </button>
             </div>
           </div>
@@ -1281,7 +1281,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         </span>
                         <span className="text-muted-ink">·</span>
                         <span className="font-mono text-muted-ink">
-                          {wave !== undefined ? `Fala ${wave + 1}` : __t('brak-fali-sprawdz-cykl-y9zbmk')}
+                          {wave !== undefined ? __t('fala-0-1yd7ih', { 0: wave + 1 }) : __t('brak-fali-sprawdz-cykl-y9zbmk')}
                         </span>
                       </div>
                       {draftTasks.length > 1 && (
@@ -1322,23 +1322,21 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       </div>
                       <div className="md:col-span-2">
                         <label className="mb-1 block text-[11px] font-medium text-ink">
-                          Priorytet (Load Balancer)
-                        </label>
+                          {__t('priorytet-load-balancer-zmhdw2')}</label>
                         <select
                           value={task.priority}
                           onChange={(e) => updateDraftTask(idx, { priority: e.target.value as TaskPriorityTier })}
                           className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs font-mono text-ink focus:border-accent focus:outline-none"
                         >
-                          <option value="critical">CRITICAL (Chroniony)</option>
-                          <option value="high">HIGH (Wysoki)</option>
+                          <option value="critical">{__t('critical-chroniony-mnxf5y')}</option>
+                          <option value="high">{__t('high-wysoki-q6qo5m')}</option>
                           <option value="normal">NORMAL (Standard)</option>
                           <option value="low">{__t('low-tlo-vbc2qb')}</option>
                         </select>
                       </div>
                       <div className="md:col-span-2">
                         <label className="mb-1 block text-[11px] font-medium text-ink">
-                          Skill (opcjonalnie)
-                        </label>
+                          {__t('skill-opcjonalnie-dk1ll3')}</label>
                         <select
                           value={task.skillSlug}
                           onChange={(e) => updateDraftTask(idx, { skillSlug: e.target.value })}
@@ -1354,8 +1352,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       </div>
                       <div className="md:col-span-2">
                         <label className="mb-1 block text-[11px] font-medium text-ink">
-                          Dostawca AI
-                        </label>
+                          {__t('dostawca-ai-ubck5f')}</label>
                         <select
                           value={task.providerId}
                           onChange={(e) => updateDraftTask(idx, { providerId: e.target.value })}
@@ -1507,7 +1504,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 {draftPlan.valid ? (
                   <span>
                     {__t('gotowe-do-kolejkowania-nbkbp5')}{' '}<strong className="font-mono tabular-nums">{draftTasks.length}</strong> {__t('zadan-w-rrdnig')}{' '}
-                    <strong className="font-mono tabular-nums">{draftPlan.totalWaves}</strong> falach (max{' '}
+                    <strong className="font-mono tabular-nums">{draftPlan.totalWaves}</strong> {__t('falach-max-otr736')}{' '}
                     <strong className="font-mono tabular-nums">{draftConcurrency}</strong> {__t('rownolegle-rj0wao')}{' '}</span>
                 ) : (
                   <span className="text-danger">{draftPlan.error}</span>
@@ -1527,7 +1524,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 >
                   <Play className="h-3.5 w-3.5" />
                   {busyAction
-                    ? 'Zapisywanie…'
+                    ? __t('zapisywanie-ara9b5')
                     : draftAutoStart
                       ? __t('zakolejkuj-i-uruchom-w-dojo-73splo')
                       : __t('zapisz-batch-w-kolejce-xb2eda')}
@@ -1630,7 +1627,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         <span>
                           {doneCount}/{b.tasks.length} {__t('zadan-brswwl')}{' '}</span>
                         <span>·</span>
-                        <span>{b.totalWaves} fal</span>
+                        <span>{b.totalWaves} {__t('fal-abswng')}</span>
                         <span>·</span>
                         <span>×{b.concurrency}</span>
                       </div>
@@ -1697,11 +1694,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         <span>{__t('rownoleglosc-max-g1ffon')}{' '}{activeBatch.concurrency}</span>
                         <span>·</span>
                         <span>
-                          polityka:{' '}
+                          {__t('polityka-gg9qn2')}{' '}
                           {activeBatch.failurePolicy === 'fail_fast' ? 'fail-fast' : __t('pomin-zalezne-0a0wl9')}
                         </span>
                         <span>·</span>
-                        <span>autor: {activeBatch.createdBy}</span>
+                        <span>{__t('autor-oyuvoi')}{' '}{activeBatch.createdBy}</span>
                       </div>
                     </div>
 
@@ -1742,8 +1739,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised cursor-pointer"
                       >
                         <Copy className="h-3.5 w-3.5" />
-                        Klonuj
-                      </button>
+                        {__t('klonuj-fiqvf4')}{' '}</button>
                       {activeBatch.status !== 'running' && (
                         <button
                           type="button"
@@ -1773,8 +1769,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
                           {batchStats.running}/{activeBatch.governorAppliedLimit ?? activeBatch.concurrency}
                           <span className="ml-1.5 text-xs font-normal text-muted-ink">
-                            · max ×{activeBatch.concurrency} · {activeBatch.totalWaves} fal
-                          </span>
+                            · max ×{activeBatch.concurrency} · {activeBatch.totalWaves} {__t('fal-abswng')}{' '}</span>
                         </div>
                       </div>
                       <div>
@@ -1798,8 +1793,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h4 className="text-sm font-semibold text-ink">
-                        Graf wykonania DAG (D3.js)
-                      </h4>
+                        {__t('graf-wykonania-dag-d3-js-faukj7')}</h4>
                       <p className="text-xs text-muted-ink">
                         {__t('kliknij-dowolny-wezel-aby-podejrzec-fx4owo')}</p>
                     </div>
@@ -1823,11 +1817,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       <thead>
                         <tr className="border-b border-line text-[11px] font-medium text-muted-ink">
                           <th className="px-5 py-2.5">{__t('zadanie-j2q0f1')}</th>
-                          <th className="px-3 py-2.5">Fala</th>
+                          <th className="px-3 py-2.5">{__t('fala-1qhxbr')}</th>
                           <th className="px-3 py-2.5">{__t('zaleznosci-zy6s27')}</th>
                           <th className="px-3 py-2.5">{__t('status-03pd73')}</th>
-                          <th className="px-3 py-2.5 text-right">Kroki</th>
-                          <th className="px-3 py-2.5 text-right">Tokeny</th>
+                          <th className="px-3 py-2.5 text-right">{__t('kroki-dsuvll')}</th>
+                          <th className="px-3 py-2.5 text-right">{__t('tokeny-ld3rch')}</th>
                           <th className="px-5 py-2.5 text-right">Dojo</th>
                         </tr>
                       </thead>
@@ -1917,7 +1911,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                             {taskStatusMeta(selectedTask.status).label}
                           </span>
                           <span>·</span>
-                          <span>Fala {selectedTask.wave + 1}</span>
+                          <span>{__t('fala-1qhxbr')}{' '}{selectedTask.wave + 1}</span>
                           {selectedTask.skillSlug && (
                             <>
                               <span>·</span>

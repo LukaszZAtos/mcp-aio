@@ -57,7 +57,7 @@ function getNodeStatusClasses(status: FlowchartRoutingNodeStatus, isCurrentActiv
       badgeText: 'fill-surface',
       titleFill: 'fill-ok',
       subFill: 'fill-ok/90',
-      statusLabel: 'PRZEKAZANO',
+      statusLabel: __t('przekazano-bdjjao'),
     }
   }
   if (status === 'failed') {
@@ -89,7 +89,7 @@ function getNodeStatusClasses(status: FlowchartRoutingNodeStatus, isCurrentActiv
     badgeText: 'fill-ink',
     titleFill: 'fill-ink',
     subFill: 'fill-muted-ink',
-    statusLabel: 'OCZEKUJE',
+    statusLabel: __t('oczekuje-h12qib'),
   }
 }
 
@@ -126,7 +126,7 @@ const LANE_TITLES: Array<{ laneIndex: 0 | 1 | 2; title: string; subtitle: string
   {
     laneIndex: 2,
     title: __t('tor-3-kontekst-rag-bramka-tvmsjd'),
-    subtitle: 'Wyszukiwanie Semantyczne · Audyt Polityk · Peer Review',
+    subtitle: __t('wyszukiwanie-semantyczne-audyt-polityk-peer-sqg3df'),
   },
 ]
 
@@ -453,17 +453,16 @@ export function WorkflowRoutingFlowchartPanel({
 
           <div className="flex items-center gap-2">
             <label htmlFor="dojo-routing-speed-select" className="text-[11px] font-medium text-muted-ink">
-              Tempo animacji:
-            </label>
+              {__t('tempo-animacji-comugy')}</label>
             <select
               id="dojo-routing-speed-select"
               value={stepIntervalMs}
               onChange={(e) => setStepIntervalMs(Number(e.target.value))}
               className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
             >
-              <option value={800}>Szybkie (0.8s / hop)</option>
-              <option value={1300}>Standardowe (1.3s / hop)</option>
-              <option value={2200}>Analiza (2.2s / hop)</option>
+              <option value={800}>{__t('szybkie-0-8s-hop-r1ql92')}</option>
+              <option value={1300}>{__t('standardowe-1-3s-hop-rj7l3l')}</option>
+              <option value={2200}>{__t('analiza-2-2s-hop-5qd1vt')}</option>
             </select>
           </div>
         </div>
@@ -477,7 +476,7 @@ export function WorkflowRoutingFlowchartPanel({
           </span>
           <span className="inline-flex items-center gap-1 text-ink">
             <Clock className="w-3.5 h-3.5 text-ok" />
-            Skumulowana latencja:{' '}
+            {__t('skumulowana-latencja-y1a2ek')}{' '}
             <strong className="tabular-nums">{report.totalRouteLatencyMs} ms</strong>
           </span>
           <span className="inline-flex items-center gap-1 text-ink">
@@ -817,7 +816,7 @@ export function WorkflowRoutingFlowchartPanel({
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-ink">
             {__t('os-czasu-przeskokow-routingu-kliknij-1hngn9')}</span>
           <span className="text-[11px] font-mono text-muted-ink">
-            Aktualizacja: {formatTimestamp(report.generatedAt)} {loading ? __t('odswiezanie-xl9jtg') : ''}
+            {__t('aktualizacja-vasxxp')}{' '}{formatTimestamp(report.generatedAt)} {loading ? __t('odswiezanie-xl9jtg') : ''}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -901,7 +900,7 @@ export function WorkflowRoutingFlowchartPanel({
               )}
               {activeOutgoingEdge && (
                 <div className="flex items-center justify-between text-[11px] font-mono text-ink">
-                  <span>Przekierowanie dalej do:</span>
+                  <span>{__t('przekierowanie-dalej-do-9oneo9')}</span>
                   <span className="text-ok">
                     [{activeOutgoingEdge.routeLabel}] → {activeOutgoingEdge.toNodeId}
                   </span>

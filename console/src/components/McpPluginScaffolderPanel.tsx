@@ -283,7 +283,7 @@ export function McpPluginScaffolderPanel({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent cursor-pointer"
             >
               <FolderGit2 className="w-3.5 h-3.5" />
-              {materializing ? 'Zapisywanie w Workspace…' : __t('zapisz-pliki-projektu-w-workspace-0xghun')}
+              {materializing ? __t('zapisywanie-w-workspace-88ujzl') : __t('zapisz-pliki-projektu-w-workspace-0xghun')}
             </button>
 
             {scaffoldResult && onPrefillBridgeRegistration && (
@@ -340,8 +340,7 @@ export function McpPluginScaffolderPanel({
         >
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -349,8 +348,7 @@ export function McpPluginScaffolderPanel({
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
-            Ukryj
-          </button>
+            {__t('ukryj-c7lkb2')}</button>
         </div>
       )}
 
@@ -372,7 +370,7 @@ export function McpPluginScaffolderPanel({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              {generating ? 'Generowanie…' : __t('odswiez-kod-ts-5wtb61')}
+              {generating ? __t('generowanie-sahwdx') : __t('odswiez-kod-ts-5wtb61')}
             </button>
           </div>
 
@@ -401,8 +399,7 @@ export function McpPluginScaffolderPanel({
                 htmlFor="scaffolder-package-name"
                 className="block text-xs font-medium text-ink mb-1"
               >
-                Pakiet NPM
-              </label>
+                {__t('pakiet-npm-v568b6')}</label>
               <input
                 id="scaffolder-package-name"
                 type="text"
@@ -542,7 +539,7 @@ export function McpPluginScaffolderPanel({
                       </label>
                     </div>
                     <span className="font-mono">
-                      Parametry Zod: {tool.parameters.map((p) => `${p.name}:${p.type}`).join(', ') || __t('brak-vgti7p')}
+                      {__t('parametry-zod-5w0983')}{' '}{tool.parameters.map((p) => `${p.name}:${p.type}`).join(', ') || __t('brak-vgti7p')}
                     </span>
                   </div>
                 </div>
@@ -574,7 +571,7 @@ export function McpPluginScaffolderPanel({
                 {copiedKey === activeFile.relativePath ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-ok" />
-                    Skopiowano {activeFile.relativePath}
+                    {__t('skopiowano-qkqmur')}{' '}{activeFile.relativePath}
                   </>
                 ) : (
                   <>
@@ -617,7 +614,7 @@ export function McpPluginScaffolderPanel({
           ) : (
             <div className="p-6 text-xs text-muted-ink flex items-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin" />
-              <span>Generowanie szablonu TypeScript…</span>
+              <span>{__t('generowanie-szablonu-typescript-53g82m')}</span>
             </div>
           )}
         </div>

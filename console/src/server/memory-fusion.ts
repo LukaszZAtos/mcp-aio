@@ -103,7 +103,7 @@ const KNOWN_NAMESPACES: Record<
 > = {
   architect: {
     label: 'Agent Architect (architect/*)',
-    agentRole: 'Architektura Systemu & Kontrakty API',
+    agentRole: 'System architecture and API contracts',
     color: 'var(--chart-1)',
     description: 'Design patterns, REST/MCP contracts, schema and component-structure decisions.',
   },
@@ -370,7 +370,7 @@ export class MemoryFusionStore {
         id: nodeId,
         key: mem.key,
         topicSlug,
-        label: topicSlug.length > 28 ? `${topicSlug.slice(0, 26)}…` : topicSlug,
+        label: topicSlug.length > 28 ? `${topicSlug.slice(0, 26).replace(/[-/][^-/]*$/, '')}…` : topicSlug,
         kind: 'memory',
         namespace,
         valuePreview: redactText(mem.value).slice(0, 340),

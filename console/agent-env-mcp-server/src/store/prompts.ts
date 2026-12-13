@@ -120,7 +120,7 @@ function builtinPrompts(): PromptTemplateRecord[] {
     },
     {
       slug: 'architecture-audit',
-      title: 'Audyt architektury projektu',
+      title: 'Project architecture audit',
       description: 'Maps the components, dependencies and technical debt from the indexed repository.',
       category: 'architecture',
       template:
@@ -140,7 +140,7 @@ function builtinPrompts(): PromptTemplateRecord[] {
     },
     {
       slug: 'release-notes',
-      title: 'Notatki wydania (Changelog)',
+      title: 'Release notes (changelog)',
       description: 'Generates readable release notes from the Git commit history.',
       category: 'release',
       template:

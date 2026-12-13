@@ -1,27 +1,25 @@
 {
-  "measuredAt": "2026-12-13T17:32:57.015Z",
-  "rows": 152,
+  "measuredAt": "2026-12-13T18:51:27.578Z",
+  "rows": 304,
   "overflow": 0,
-  "polishLettersInEnglish": 744,
-  "polishWordsInEnglish": 4413,
+  "polishLettersInEnglish": 0,
+  "polishWordsInEnglish": 0,
   "cleanRoutes": [
-    "agents",
-    "dojo",
-    "collaboration"
-  ],
-  "dirtyRoutes": [
     "overview",
     "product",
     "agent-efficiency",
     "agent-setup",
+    "agents",
     "inference",
     "workflows",
     "prompts",
     "mcp-catalog",
     "mcp-fleet",
+    "dojo",
     "brainstorming",
     "coordination-hub",
     "orchestrator",
+    "collaboration",
     "interaction-log",
     "dojo-scheduler",
     "timeline",
@@ -45,5 +43,6 @@
     "optimization-journal",
     "cost-attribution",
     "knowledge-vault"
-  ]
+  ],
+  "dirtyRoutes": []
 }

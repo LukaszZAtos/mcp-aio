@@ -773,7 +773,7 @@ export class RoiTelemetryAndCacheStore {
       },
       {
         id: 'autonomous_engineering_velocity',
-        title: 'Autonomiczne Przebiegi Dojo, Przycinanie Skilli i Weryfikowalne Cele',
+        title: 'Autonomous Dojo runs, skill trimming and verifiable goals',
         category: 'engineering_time',
         evidenceSummary: `Automated audits, consolidation of duplicated skills across namespaces and deterministic acceptance criterion verification without manual supervision.`,
         observedEventsCount: succeededDojoRuns + verifiedGoalsCount + journalEntries.length,
@@ -788,7 +788,7 @@ export class RoiTelemetryAndCacheStore {
       `# UZASADNIENIE BIZNESOWE I TECHNICZNE ZAKUPU (EXECUTIVE BUSINESS CASE) — MCP-AIO`,
       `Generated: ${new Date().toISOString()} | Team: ${cfg.teamSizeSeats} engineers | License cost: $${cfg.monthlyLicenseCostUsd}/month ($${costPerSeatUsd}/seat)`,
       ``,
-      `## 1. PODSUMOWANIE FINANSOWE (EXECUTIVE SUMMARY DLA CTO / PROCUREMENT)`,
+      `## 1. FINANCIAL SUMMARY (EXECUTIVE SUMMARY FOR THE CTO / PROCUREMENT)`,
       `- **Monthly gross value (saved engineering time plus LLM API cost reduction):** **$${monthlyGrossValueUsd.toLocaleString('en-US')}/month** ($${valuePerSeatUsd}/seat)`,
       `- **Monthly net gain after the license cost ($${cfg.monthlyLicenseCostUsd}):** **+$${monthlyNetValueUsd.toLocaleString('en-US')}/month**`,
       `- **ROI multiple:** **${roiMultiplier}x**`,

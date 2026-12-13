@@ -247,7 +247,7 @@ export function registerPrompts(
           '1. Call `orchestrator_sync` before editing to bind the current session to the work stream.',
           '2. Write only inside your `ownedPaths`: a write to another path is rejected by the runtime guard.',
           '3. Publish API and type contracts with `orchestrator_publish_contract` and hand over finished modules with `orchestrator_handoff`.',
-          '4. Zapisuj kamienie milowe przez `orchestrator_checkpoint_workstream`.',
+          '4. Save milestones through `orchestrator_checkpoint_workstream`.',
         ]
         return {
           messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],

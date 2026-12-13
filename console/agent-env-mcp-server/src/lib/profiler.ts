@@ -148,10 +148,10 @@ function buildExtractedSkillMarkdown(tools: string[], occurrences: number, affec
     '## Cel',
     `Automates the repeated tool sequence detected ${occurrences} times across ${affectedSessions} Dojo sessions, reducing planning steps and token usage.`,
     '',
-    '## Kroki wykonania',
+    '## Steps',
     steps,
     '',
-    '## Zasady optymalizacji',
+    '## Optimisation rules',
     '- Before the first call check working memory (`memory_get` / `memory_search`) to see whether the result is already current.',
     '- If any step returns a validation or permission error, stop the sequence instead of repeating the identical call.',
     '- Store the condensed final result in memory or pass it straight to the final report.',
@@ -166,14 +166,14 @@ function buildRefactoredSkillPatch(
 ): string {
   const guardSection = [
     '',
-    '## Optymalizacja z Agent Profilera',
+    '## Optimisation from the Agent Profiler',
     `- Wykryty wzorzec: ${patternSummary}`,
     `- Protected tools: ${tools.map((t) => `\`${t}\``).join(', ')}`,
     '- Do not repeat identical read calls with the same parameters within one session: use the result from the previous step.',
     '- After a tool error change the arguments or switch to the diagnostic path before retrying.',
   ].join('\n')
 
-  if (existingInstructions.includes('## Optymalizacja z Agent Profilera')) {
+  if (existingInstructions.includes('## Optimisation from the Agent Profiler')) {
     return `${existingInstructions.trim()}\n- Dodatkowa obserwacja: ${patternSummary}`
   }
   return `${existingInstructions.trim() || `# ${existingSkill.name}`}\n${guardSection}`
@@ -471,7 +471,7 @@ export async function analyzeAgentExecutionPatterns(
       id: stableId('pat_seq', chain.tools.join('>')),
       kind: 'repeated_sequence',
       severity: chain.sessions.size >= 2 || chain.occurrences >= 3 ? 'medium' : 'low',
-      title: `Powtarzalna sekwencja (${chain.tools.length} kroki): ${chain.tools.join(' -> ')}`,
+      title: `Repeated sequence (${chain.tools.length} steps): ${chain.tools.join(' -> ')}`,
       description: `The sequence ${chain.tools.join(' -> ')} repeated ${chain.occurrences} times (${chain.sessions.size} ${chain.sessions.size === 1 ? 'session' : 'sessions'}). It can be extracted as a reusable skill.`,
       occurrences: chain.occurrences,
       wastedTokens: estOverheadTokens,
@@ -743,7 +743,7 @@ export async function applyProfilerSuggestion(
       versionId: saved.version.versionId,
       message: saved.created
         ? `Utworzono nowy skill "${saved.record.slug}" (${saved.version.versionId}).`
-        : `Zaktualizowano skill "${saved.record.slug}" do wersji ${saved.version.versionId}.`,
+        : `Updated the skill "${saved.record.slug}" to version ${saved.version.versionId}.`,
     }
   }
 

@@ -543,7 +543,7 @@ export class AgentEfficiencyHubStore {
               leaseAllowed: true,
               fileExistsOnDisk: true,
               estimatedTokens: 480,
-              reason: 'Plik istnieje na dysku, brak blokad polityki.',
+              reason: 'The file exists on disk and no policy blocks it.',
             },
             {
               stepIndex: 2,
@@ -1228,7 +1228,7 @@ export class AgentEfficiencyHubStore {
           id: input.id ?? `hyp_${Date.now().toString(36)}`,
           sessionId: input.sessionId ?? 'sess_active',
           agentId: input.agentId ?? 'architect-alpha',
-          title: input.title ?? 'Nowa hipoteza diagnostyczna',
+          title: input.title ?? 'New diagnostic hypothesis',
           observation: input.observation ?? 'An anomaly was observed in the tool run.',
           hypothesisStatement: input.hypothesisStatement ?? 'Working hypothesis that needs evidence.',
           status: input.status ?? 'untested',
@@ -1409,7 +1409,7 @@ export class AgentEfficiencyHubStore {
 
     const budgetUtilizationPct = Math.min(100, Math.round((totalTokensUsed / maxTokenBudget) * 100))
     const compiledContextMarkdown = [
-      `### [Pakiet Kontekstu dla: "${input.query}" — ${totalTokensUsed} / ${maxTokenBudget} tok (${budgetUtilizationPct}%)]`,
+      `### [Context pack for: "${input.query}" — ${totalTokensUsed} / ${maxTokenBudget} tok (${budgetUtilizationPct}%)]`,
       ...packedChunks.map(
         (c, idx) =>
           `${idx + 1}. **${c.title}** (\`${c.keyOrSlug}\`, relevance: ${Math.round(c.relevanceScore * 100)}%, ~${c.estimatedTokens} tok): ${c.excerpt}`,
@@ -2094,7 +2094,7 @@ export class AgentEfficiencyHubStore {
       {
         pillarNumber: 2,
         id: 'symbol_skeleton_indexer',
-        title: 'Indeks Mapowania Symboli i Sygnatur Kodu (Repo Symbol & Signature Skeleton)',
+        title: 'Repository symbol and signature skeleton',
         mcpToolName: 'agent_efficiency_symbol_skeleton',
         apiEndpoint: 'POST /api/agent-efficiency/symbol-skeleton',
         agentPainPoint:
@@ -2150,7 +2150,7 @@ export class AgentEfficiencyHubStore {
       {
         pillarNumber: 6,
         id: 'anti_hallucination_grounding',
-        title: 'Weryfikator Uziemienia i Detektor Halucynacji Referencji (Grounding Verifier)',
+        title: 'Grounding verifier and reference hallucination detector',
         mcpToolName: 'agent_efficiency_verify_grounding',
         apiEndpoint: 'POST /api/agent-efficiency/verify-grounding',
         agentPainPoint:
@@ -2164,7 +2164,7 @@ export class AgentEfficiencyHubStore {
       {
         pillarNumber: 7,
         id: 'adaptive_model_tier_router',
-        title: 'Adaptacyjny Router Poziomu Modelu i Failover (Adaptive Model Tier Escalator)',
+        title: 'Adaptive model tier escalator and failover',
         mcpToolName: 'agent_efficiency_model_tier_route',
         apiEndpoint: 'POST /api/agent-efficiency/model-route',
         agentPainPoint:

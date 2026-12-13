@@ -233,9 +233,9 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
 
 const CONCEPT_LABEL_PL: Record<string, string> = {
   security_audit: 'security and audit',
-  database_sql: 'bazy danych i migracje SQL',
+  database_sql: 'databases and SQL migrations',
   frontend_ui: 'UI and accessibility',
-  git_repo: 'repozytorium i Git',
+  git_repo: 'repository and Git',
   testing_eval: 'testy i ewaluacja',
   performance_profiling: 'performance and optimization',
   memory_knowledge: 'memory and knowledge graph',

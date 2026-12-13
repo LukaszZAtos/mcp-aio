@@ -14,12 +14,12 @@
  *
  *   npx tsx scripts/i18n-widths.mts
  *   npx tsx scripts/i18n-widths.mts --widths=375,1440 --langs=en --routes=dojo,graph
- *   npx tsx scripts/i18n-widths.mts --update-budget   # record today's numbers
  *
  * It writes `docs/proof-i18n/widths.md`, `docs/proof-i18n/shots/*.png` and
- * `docs/proof-i18n/widths-observed.json`. It exits non-zero when a section
- * overflows, or when a section that `docs/proof-i18n/widths-budget.json` records
- * as clean shows Polish again, or when the Polish total grows.
+ * `docs/proof-i18n/widths-observed.json`. It exits non-zero when any section
+ * overflows by one pixel or more, or when a single Polish letter or Polish word
+ * is visible on a section in English. There is no budget and no exception: the
+ * run is green only at zero.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -395,12 +395,12 @@ function renderTable(rows: Measurement[], notes: string[]): string {
     '```',
     '',
     '`overflow` is `document.documentElement.scrollWidth - window.innerWidth`, rounded.',
-    '`winowajca` (the culprit) is the widest element that crosses the right edge and',
+    '`culprit` is the widest element that crosses the right edge and',
     'that no scroll container clips.',
     '',
   )
   lines.push(...notes, '')
-  lines.push(`| Trasa | Szerokość | Język | Overflow px | Winowajca |`, '| --- | ---: | --- | ---: | --- |')
+  lines.push(`| Route | Width | Language | Overflow px | Culprit |`, '| --- | ---: | --- | ---: | --- |')
   for (const row of rows) {
     lines.push(
       `| \`${row.route}\` | ${row.width} | ${row.lang} | ${row.overflow} | ${row.culprit || '—'} |`,
@@ -408,7 +408,6 @@ function renderTable(rows: Measurement[], notes: string[]): string {
   }
   lines.push('')
   lines.push('## Polish text still visible in English', '')
-  lines.push('| Trasa | Polskie litery | Polskie słowa |', '| --- | ---: | ---: |')
   const byRoute = new Map<string, { letters: number; words: number }>()
   for (const row of rows) {
     if (row.lang !== 'en') continue
@@ -418,11 +417,17 @@ function renderTable(rows: Measurement[], notes: string[]): string {
       words: Math.max(seen.words, row.polishWords),
     })
   }
-  for (const [route, counts] of [...byRoute.entries()].sort()) {
-    lines.push(`| \`${route}\` | ${counts.letters} | ${counts.words} |`)
+  const dirty = [...byRoute.entries()].filter(([, counts]) => counts.letters > 0 || counts.words > 0)
+  if (dirty.length === 0) {
+    lines.push('None. Every route reads English end to end.', '')
+  } else {
+    lines.push('| Route | Polish letters | Polish words |', '| --- | ---: | ---: |')
+    for (const [route, counts] of dirty.sort()) {
+      lines.push(`| \`${route}\` | ${counts.letters} | ${counts.words} |`)
+    }
+    lines.push('')
   }
-  lines.push('')
-  lines.push('Screenshots: `docs/proof-i18n/shots/<trasa>-<lang>-<szerokość>.png`.', '')
+  lines.push('Screenshots: `docs/proof-i18n/shots/<route>-<lang>-<width>.png`.', '')
   return lines.join('\n')
 }
 

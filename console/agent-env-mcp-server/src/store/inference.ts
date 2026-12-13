@@ -110,7 +110,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     defaultSecretName: 'unorouter-api-key',
     description:
       'Multi-model router compatible with the OpenAI API (you can point the base URL at your own UnoRouter endpoint).',
-    docsHint: 'Zgodny z /v1/chat/completions oraz /v1/models.',
+    docsHint: 'Compatible with /v1/chat/completions and /v1/models.',
   },
   {
     presetId: 'mistral',

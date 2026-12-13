@@ -150,7 +150,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
         <div>
           <h2 className="text-sm font-semibold">{__t('lokalny-silnik-baz-danych-sqlite-x133kn')}</h2>
           <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            Izolowane bazy: {databases.length} {__t('parametryzowane-zapytania-node-sqlite-zapisy-eph9rn')}{' '}</p>
+            {__t('izolowane-bazy-ivk8t1')}{' '}{databases.length} {__t('parametryzowane-zapytania-node-sqlite-zapisy-eph9rn')}{' '}</p>
         </div>
         <button
           type="button"
@@ -209,7 +209,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                     >
                       <p className="text-xs font-mono font-semibold truncate">{db.name}.sqlite</p>
                       <p className="text-[11px] font-mono tabular-nums text-muted-ink">
-                        {db.tablesCount} tabel · {formatBytes(db.bytes)} · {formatTimestamp(db.updatedAt)}
+                        {db.tablesCount} {__t('tabel-8pvarc')}{' '}{formatBytes(db.bytes)} · {formatTimestamp(db.updatedAt)}
                       </p>
                     </button>
                     {confirmDeleteDb === db.name ? (
@@ -256,7 +256,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
           {/* Schema Explorer */}
           <section className="bg-surface border border-line rounded-lg overflow-hidden">
             <div className="px-5 py-3.5 border-b border-line">
-              <h3 className="text-sm font-semibold">Schemat tabel ({schema?.tables.length ?? 0})</h3>
+              <h3 className="text-sm font-semibold">{__t('schemat-tabel-8wapag')}{schema?.tables.length ?? 0})</h3>
             </div>
             {!selectedDb ? (
               <p className="p-5 text-xs text-muted-ink">{__t('wybierz-baze-danych-z-listy-b3o6i3')}</p>
@@ -266,7 +266,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
               </div>
             ) : !schema || schema.tables.length === 0 ? (
               <div className="p-5 space-y-2 text-xs text-muted-ink">
-                <p>Baza <code className="font-mono">{selectedDb}</code> {__t('nie-ma-jeszcze-zadnych-tabel-s3bnlk')}</p>
+                <p>{__t('baza-58ti0p')}{' '}<code className="font-mono">{selectedDb}</code> {__t('nie-ma-jeszcze-zadnych-tabel-s3bnlk')}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -347,8 +347,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                       mode === 'execute' ? 'bg-surface font-medium shadow-sm' : 'text-muted-ink'
                     }`}
                   >
-                    Zapis / DDL
-                  </button>
+                    {__t('zapis-ddl-wv0xx1')}</button>
                 </div>
               </div>
 
@@ -363,8 +362,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex-1 min-w-[200px]">
                     <label htmlFor="sql-params" className="block text-[11px] text-muted-ink mb-1">
-                      Parametry pozycyjne (tablica JSON)
-                    </label>
+                      {__t('parametry-pozycyjne-tablica-json-k96m9u')}</label>
                     <input
                       id="sql-params"
                       type="text"
@@ -380,7 +378,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                     className="self-end inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    <span>{running ? 'Wykonywanie…' : mode === 'query' ? __t('wykonaj-select-e47l24') : __t('wykonaj-zapis-ux6q0n')}</span>
+                    <span>{running ? __t('wykonywanie-nx9y64') : mode === 'query' ? __t('wykonaj-select-e47l24') : __t('wykonaj-zapis-ux6q0n')}</span>
                   </button>
                 </div>
               </div>

@@ -127,7 +127,7 @@ export function validateAndPlanBatchDag(tasks: BatchTaskInput[]): {
       )
     }
     if (keySet.has(key)) {
-      throw new Error(`Duplikat identyfikatora zadania "${key}" w batchu.`)
+      throw new Error(`Duplicate task id "${key}" in the batch.`)
     }
     keySet.add(key)
   }
@@ -488,7 +488,7 @@ export class BatchRunnerManager {
         if (t.status === 'pending' || t.status === 'running' || t.status === 'awaiting_approval') {
           t.status = 'cancelled'
           t.finishedAt = now
-          t.error = t.error ?? 'Batch anulowany przez operatora.'
+          t.error = t.error ?? 'Batch cancelled by the operator.'
         }
       }
       b.status = 'cancelled'
@@ -846,7 +846,7 @@ export class BatchRunnerManager {
       const target = b.tasks.find((t) => t.key === taskKey)
       if (target) {
         target.status = 'failed'
-        target.error = 'Przekroczono limit czasu monitorowania zadania w batchu.'
+        target.error = 'The batch task monitor ran out of time.'
         target.finishedAt = new Date().toISOString()
       }
     })

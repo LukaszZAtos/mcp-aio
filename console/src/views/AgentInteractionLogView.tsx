@@ -30,14 +30,14 @@ interface AgentInteractionLogViewProps {
 
 const KIND_LABELS: Record<InteractionLogKind, { label: string; colorClass: string }> = {
   task_partition: { label: __t('podzial-zadan-g1e4fk'), colorClass: 'text-accent' },
-  reasoning: { label: 'Dialog / Rozumowanie', colorClass: 'text-ink' },
+  reasoning: { label: __t('dialog-rozumowanie-jwanxi'), colorClass: 'text-ink' },
   handoff: { label: 'Handoff', colorClass: 'text-warn' },
-  contract_publish: { label: 'Kontrakt API', colorClass: 'text-ok' },
+  contract_publish: { label: __t('kontrakt-api-1hvvtf'), colorClass: 'text-ok' },
   tool_call: { label: __t('wywolanie-mcp-yjflua'), colorClass: 'text-accent' },
   tool_result: { label: __t('wynik-narzedzia-4def0l'), colorClass: 'text-ink' },
   memory_share: { label: __t('pamiec-wspoldzielona-wt4nnz'), colorClass: 'text-ok' },
   approval_wait: { label: __t('bramka-zgod-l8l0ut'), colorClass: 'text-warn' },
-  operator_note: { label: 'Dyrektywa operatora', colorClass: 'text-accent' },
+  operator_note: { label: __t('dyrektywa-operatora-nd9vio'), colorClass: 'text-accent' },
   synthesis: { label: __t('synteza-koncowa-bfjukb'), colorClass: 'text-ok' },
   error: { label: __t('blad-bloker-crsxho'), colorClass: 'text-danger' },
 }
@@ -317,7 +317,7 @@ export function AgentInteractionLogView({
                   {selectedCollabMeta.title}
                 </div>
                 <div className="text-xs font-mono tabular-nums text-ink">
-                  {selectedCollabMeta.id} {__t('status-et0hdu')}{' '}{selectedCollabMeta.status} · runda{' '}
+                  {selectedCollabMeta.id} {__t('status-et0hdu')}{' '}{selectedCollabMeta.status} {__t('runda-4gcga4')}{' '}
                   {selectedCollabMeta.currentRound}/{selectedCollabMeta.maxRounds} ·{' '}
                   {selectedCollabMeta.tokensUsed.toLocaleString()}/
                   {selectedCollabMeta.maxTokenBudget.toLocaleString()} tok.
@@ -341,7 +341,7 @@ export function AgentInteractionLogView({
                     {ab.agent}
                   </div>
                   <div className="text-[11px] font-mono tabular-nums text-ink">
-                    {ab.turns} tur · {ab.toolCalls} {__t('narzedzi-ezhd11')}{' '}{ab.handoffs} {__t('podzialow-handoff-wq2ohh')}{' '}</div>
+                    {ab.turns} {__t('tur-wf8flx')}{' '}{ab.toolCalls} {__t('narzedzi-ezhd11')}{' '}{ab.handoffs} {__t('podzialow-handoff-wq2ohh')}{' '}</div>
                   <div className="text-[11px] font-mono tabular-nums text-ink">
                     {ab.memoryShares} {__t('zapisow-pamieci-aopwcr')}{' '}{ab.tokens.toLocaleString()} tok.
                     {ab.errors > 0 ? __t('0-bledow-puhmz5', { 0: ab.errors }) : ''}
@@ -403,9 +403,9 @@ export function AgentInteractionLogView({
                   <tr>
                     <th className="py-2.5 px-3 font-medium">{__t('czas-xlq0t4')}</th>
                     <th className="py-2.5 px-3 font-medium">{__t('przeplyw-agentow-jdjj2n')}</th>
-                    <th className="py-2.5 px-3 font-medium">Zdarzenie</th>
-                    <th className="py-2.5 px-3 font-medium">ID Sesji / Projektu</th>
-                    <th className="py-2.5 px-3 font-medium text-right">Tokeny</th>
+                    <th className="py-2.5 px-3 font-medium">{__t('zdarzenie-nita1b')}</th>
+                    <th className="py-2.5 px-3 font-medium">{__t('id-sesji-projektu-ummerb')}</th>
+                    <th className="py-2.5 px-3 font-medium text-right">{__t('tokeny-ld3rch')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -501,7 +501,7 @@ export function AgentInteractionLogView({
                 <div className="space-y-1 min-w-0">
                   <div className={`text-xs font-semibold ${KIND_LABELS[selectedEntry.kind]?.colorClass ?? ''}`}>
                     {KIND_LABELS[selectedEntry.kind]?.label ?? selectedEntry.kind}
-                    {selectedEntry.round !== null ? ` · Runda ${selectedEntry.round}` : ''}
+                    {selectedEntry.round !== null ? __t('runda-0-2j3s3g', { 0: selectedEntry.round }) : ''}
                     {selectedEntry.turnIndex !== null ? ` · Tura #${selectedEntry.turnIndex}` : ''}
                   </div>
                   <div className="text-xs text-ink flex items-center gap-1.5 flex-wrap">

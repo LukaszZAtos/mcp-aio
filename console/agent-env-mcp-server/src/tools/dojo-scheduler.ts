@@ -77,7 +77,7 @@ export function registerDojoSchedulerAndInteractionTools(
         if (args.projectId) {
           const proj = await deps.orchestrator.getProject(args.projectId)
           if (!proj) {
-            return fail(`Projekt orkiestratora "${args.projectId}" nie istnieje.`)
+            return fail(`Orchestrator project "${args.projectId}" does not exist.`)
           }
         }
         const task = await deps.dojoScheduler.createTask({

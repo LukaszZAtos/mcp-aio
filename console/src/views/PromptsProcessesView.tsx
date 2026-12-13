@@ -41,7 +41,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
   const [newTitle, setNewTitle] = useState('')
   const [newDesc, setNewDesc] = useState('')
   const [newCategory, setNewCategory] = useState('custom')
-  const [newTemplate, setNewTemplate] = useState('Przeanalizuj {{target}} i przygotuj plan zmian dla {{goal}}.')
+  const [newTemplate, setNewTemplate] = useState(__t('przeanalizuj-target-i-przygotuj-plan-yeaiim'))
   const [savingPrompt, setSavingPrompt] = useState(false)
 
   // Background Processes state
@@ -180,7 +180,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
       setProcName('')
       setProcCommand('')
       setSelectedProcId(res.process.id)
-      setFeedback(`Uruchomiono proces ${res.process.id} (PID: ${res.process.pid ?? '—'}).`)
+      setFeedback(__t('uruchomiono-proces-0-pid-1-udobnc', { 0: res.process.id, 1: res.process.pid ?? '—' }))
       await loadData()
       setTimeout(() => void loadProcessLogs(res.process.id), 350)
     } catch (err) {
@@ -194,7 +194,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
     setError(null)
     try {
       await apiRequest(`/api/processes/${encodeURIComponent(id)}/stop`, { method: 'POST' })
-      setFeedback(`Zatrzymano proces ${id}.`)
+      setFeedback(__t('zatrzymano-proces-0-bvuzyy', { 0: id }))
       await loadData()
       await loadProcessLogs(id)
     } catch (err) {
@@ -228,8 +228,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
             }`}
           >
             <Terminal className="w-3.5 h-3.5" />
-            Procesy w Tle ({processes.filter((p) => p.status === 'running').length} aktywnych)
-          </button>
+            {__t('procesy-w-tle-qhek4a')}{processes.filter((p) => p.status === 'running').length} {__t('aktywnych-hf5b4o')}{' '}</button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -297,7 +296,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Kategoria</label>
+                  <label className="block text-xs font-medium mb-1">{__t('kategoria-kkhro8')}</label>
                   <input
                     type="text"
                     value={newCategory}
@@ -337,7 +336,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   disabled={savingPrompt}
                   className="px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
-                  {savingPrompt ? 'Zapisywanie…' : __t('zapisz-szablon-4h4mod')}
+                  {savingPrompt ? __t('zapisywanie-ara9b5') : __t('zapisz-szablon-4h4mod')}
                 </button>
               </div>
             </form>
@@ -438,7 +437,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md border border-line cursor-pointer"
                       >
                         {copiedRendered ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        {copiedRendered ? 'Skopiowano' : __t('kopiuj-wynik-so4nzh')}
+                        {copiedRendered ? __t('skopiowano-qkqmur') : __t('kopiuj-wynik-so4nzh')}
                       </button>
                     )}
                   </div>
@@ -454,7 +453,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               {/* Exposed MCP Native Resources Catalog */}
               <section className="bg-surface border border-line rounded-lg overflow-hidden">
                 <div className="px-4 py-3 border-b border-line">
-                  <h3 className="text-sm font-semibold">Natywne zasoby MCP (resources/list · {resources.length})</h3>
+                  <h3 className="text-sm font-semibold">{__t('natywne-zasoby-mcp-resources-list-gefooi')}{' '}{resources.length})</h3>
                 </div>
                 <div className="divide-y divide-line max-h-64 overflow-y-auto text-xs">
                   {resources.map((r) => (
@@ -486,12 +485,12 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   type="text"
                   value={procName}
                   onChange={(e) => setProcName(e.target.value)}
-                  placeholder="np. Lokalny serwer testowy"
+                  placeholder={__t('np-lokalny-serwer-testowy-krfiri')}
                   className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Polecenie</label>
+                <label className="block text-xs font-medium mb-1">{__t('polecenie-f9rq5t')}</label>
                 <input
                   type="text"
                   required
@@ -509,7 +508,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     onChange={(e) => setProcWorkdir(e.target.value as 'sandbox' | 'workspace')}
                     className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   >
-                    <option value="sandbox">sandbox (piaskownica)</option>
+                    <option value="sandbox">{__t('sandbox-piaskownica-hvf88u')}</option>
                     <option value="workspace">{__t('workspace-repozytorium-fvhzmg')}</option>
                   </select>
                 </div>
@@ -529,7 +528,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                 className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
-                {startingProc ? 'Uruchamianie…' : 'Start procesu'}
+                {startingProc ? 'Uruchamianie…' : __t('start-procesu-eq6v2o')}
               </button>
             </form>
 

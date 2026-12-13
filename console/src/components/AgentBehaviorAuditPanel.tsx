@@ -32,7 +32,7 @@ const VERDICT_BADGE: Record<
   { label: string; className: string }
 > = {
   compliant: {
-    label: 'ZGODNY (COMPLIANT)',
+    label: __t('zgodny-compliant-hsijg8'),
     className:
       'bg-ok/15 text-ok border-ok/30',
   },
@@ -277,7 +277,7 @@ export function AgentBehaviorAuditPanel({
               onClick={() =>
                 void handleToggleConfigFlag(
                   { enabled: !config?.enabled },
-                  !config?.enabled ? __t('wlaczono-okresowy-daemon-6anb8b') : 'wstrzymano okresowy daemon',
+                  !config?.enabled ? __t('wlaczono-okresowy-daemon-6anb8b') : __t('wstrzymano-okresowy-daemon-4209l6'),
                 )
               }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
@@ -314,7 +314,7 @@ export function AgentBehaviorAuditPanel({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
-              {scanning ? 'Skanowanie statyczne…' : __t('uruchom-skan-statyczny-teraz-6vonw6')}
+              {scanning ? __t('skanowanie-statyczne-eiqep4') : __t('uruchom-skan-statyczny-teraz-6vonw6')}
             </button>
           </div>
         </div>
@@ -330,7 +330,7 @@ export function AgentBehaviorAuditPanel({
                 onChange={(e) =>
                   void handleToggleConfigFlag(
                     { enforceUntrustedDataFencing: e.target.checked },
-                    'wymuszanie grodzenia <untrusted_content> w promptach',
+                    __t('wymuszanie-grodzenia-untrusted-content-w-hji2kn'),
                   )
                 }
                 className="rounded border-line"
@@ -351,12 +351,12 @@ export function AgentBehaviorAuditPanel({
                 }
                 className="rounded border-line"
               />
-              <span>Wymuszaj Least-Privilege Tool Boundary (Auto-Clamp Bundles)</span>
+              <span>{__t('wymuszaj-least-privilege-tool-boundary-r3gj9h')}</span>
             </label>
           </div>
 
           <div className="text-[11px] font-mono text-muted-ink">
-            Cykle skanowania: {stats?.totalPeriodicScansCount ?? 0} {__t('ostatni-skan-2bsnji')}{' '}
+            {__t('cykle-skanowania-370yz5')}{' '}{stats?.totalPeriodicScansCount ?? 0} {__t('ostatni-skan-2bsnji')}{' '}
             {stats?.lastScanAt ? formatTimestamp(stats.lastScanAt) : __t('brak-vgti7p')}
           </div>
         </div>
@@ -396,7 +396,7 @@ export function AgentBehaviorAuditPanel({
               {stats?.openFindingsCount ?? 0}
             </div>
             <div className="text-[11px] text-muted-ink">
-              Krytyczne / Wysokie: {stats?.criticalOrHighOpenCount ?? 0}
+              {__t('krytyczne-wysokie-9os4py')}{' '}{stats?.criticalOrHighOpenCount ?? 0}
             </div>
           </div>
 
@@ -406,12 +406,11 @@ export function AgentBehaviorAuditPanel({
               {stats?.lethalTrifectaExposureCount ?? 0}
             </div>
             <div className="text-[11px] text-muted-ink">
-              Fetch + Write + Exec bez bramki
-            </div>
+              {__t('fetch-write-exec-bez-bramki-3tb7o6')}</div>
           </div>
 
           <div className="p-3 rounded-lg bg-raised border border-line">
-            <div className="text-[11px] text-muted-ink">Zremediowane Naruszenia</div>
+            <div className="text-[11px] text-muted-ink">{__t('zremediowane-naruszenia-2jeugx')}</div>
             <div className="text-lg font-bold font-mono text-ok mt-0.5">
               {stats?.remediatedFindingsCount ?? 0}
             </div>
@@ -488,7 +487,7 @@ export function AgentBehaviorAuditPanel({
                     </div>
                   </div>
                   <div className="p-2 rounded bg-surface border border-line/80">
-                    <div className="text-[10px] text-muted-ink">Uprawnienia</div>
+                    <div className="text-[10px] text-muted-ink">{__t('uprawnienia-7pcr2q')}</div>
                     <div className="text-xs font-bold font-mono text-ok">
                       {card.permissionLeastPrivilegeScorePct}%
                     </div>
@@ -498,7 +497,7 @@ export function AgentBehaviorAuditPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-ink">
                   <span>{__t('grupy-narzedzi-suq5nd')}{' '}{card.mountedToolGroups.length}</span>
                   <span>
-                    Ryzyko H/C: {card.highRiskToolsMountedCount} •{' '}
+                    {__t('ryzyko-h-c-z0ocmd')}{' '}{card.highRiskToolsMountedCount} •{' '}
                     {card.lethalTrifectaProtected ? 'Trifecta Gated' : 'Trifecta EXPOSED'}
                   </span>
                 </div>
@@ -587,8 +586,7 @@ export function AgentBehaviorAuditPanel({
                           ) : (
                             <>
                               <KeyRound className="w-3 h-3 text-warn" />
-                              Uprawnienia
-                            </>
+                              {__t('uprawnienia-7pcr2q')}{' '}</>
                           )}
                         </span>
                       </div>
@@ -604,7 +602,7 @@ export function AgentBehaviorAuditPanel({
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                         >
                           <Wrench className="w-3 h-3" />
-                          {remediatingId === finding.findingId ? 'Naprawianie…' : 'Auto-remediacja'}
+                          {remediatingId === finding.findingId ? __t('ui.remediating') : __t('ui.autoRemediation')}
                         </button>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-semibold rounded bg-ok/15 text-ok border border-ok/30">
@@ -637,8 +635,7 @@ export function AgentBehaviorAuditPanel({
         <section className="lg:col-span-5 p-5 rounded-xl bg-surface border border-line space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-ink">
-              Inspektor Dowodu Statycznego i Niezmiennika
-            </h3>
+              {__t('inspektor-dowodu-statycznego-i-niezmiennika-rlka7s')}</h3>
             {selectedFinding && (
               <span className="text-[11px] font-mono text-muted-ink">
                 ID: {selectedFinding.findingId}
@@ -657,7 +654,7 @@ export function AgentBehaviorAuditPanel({
                     {selectedFinding.ruleCode}
                   </span>
                   <span className="font-mono text-[11px] text-muted-ink">
-                    Wykryto: {formatTimestamp(selectedFinding.detectedAt)}
+                    {__t('wykryto-3cp778')}{' '}{formatTimestamp(selectedFinding.detectedAt)}
                   </span>
                 </div>
                 <div className="font-semibold text-ink">
@@ -689,7 +686,7 @@ export function AgentBehaviorAuditPanel({
               <div className="p-3 rounded-lg bg-accent/10 border border-accent/30 space-y-1">
                 <div className="text-[11px] font-mono font-semibold text-accent flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5" />
-                  Rekomendowana Remediacja Statyczna ({selectedFinding.remediationActionLabel})
+                  {__t('rekomendowana-remediacja-statyczna-bxb63a')}{selectedFinding.remediationActionLabel})
                 </div>
                 <div className="text-ink font-mono text-[11px]">
                   {selectedFinding.remediationPatchPreview}
@@ -699,7 +696,7 @@ export function AgentBehaviorAuditPanel({
               {selectedFinding.status === 'remediated' && selectedFinding.remediationReceiptSha256 && (
                 <div className="p-3 rounded-lg bg-ok/10 border border-ok/30 space-y-1">
                   <div className="text-[11px] font-mono font-semibold text-ok">
-                    Pokwitowanie Remediacji ({formatTimestamp(selectedFinding.remediatedAt ?? '')})
+                    {__t('pokwitowanie-remediacji-5q2y1l')}{formatTimestamp(selectedFinding.remediatedAt ?? '')})
                   </div>
                   <div className="text-ok font-mono text-[11px]">
                     SHA-256: {selectedFinding.remediationReceiptSha256}
@@ -716,7 +713,7 @@ export function AgentBehaviorAuditPanel({
                 >
                   <Wrench className="w-4 h-4" />
                   {remediatingId === selectedFinding.findingId
-                    ? 'Wykonywanie auto-remediacji…'
+                    ? __t('wykonywanie-auto-remediacji-ncj80x')
                     : __t('zastosuj-auto-remediacje-na-prompcie-gmj5pg')}
                 </button>
               )}

@@ -39,7 +39,7 @@ function statusMeta(status: AgentHealthProfile['status']): {
       }
     case 'critical':
       return {
-        label: 'Krytyczny',
+        label: __t('krytyczny-w0haow'),
         dotClass: 'bg-danger',
         textClass: 'text-danger',
       }
@@ -212,8 +212,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             <Users className="h-3.5 w-3.5 text-muted-ink" />
             <span>{__t('wybierz-agenta-6nu8m1')}</span>
             <span className="font-mono tabular-nums text-muted-ink">
-              · {data?.agents.length ?? 0} wykrytych
-            </span>
+              · {data?.agents.length ?? 0} {__t('wykrytych-7y7rnj')}{' '}</span>
           </div>
           {profile && (
             <div className="flex items-center gap-2 text-xs">
@@ -237,7 +236,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 : 'border-line bg-raised/60 text-ink hover:border-line'
             }`}
           >
-            <div className="text-xs font-semibold">Wszyscy agenci</div>
+            <div className="text-xs font-semibold">{__t('wszyscy-agenci-ycxwk6')}</div>
             <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-ink">
               Agregat ({days}d)
             </div>
@@ -262,7 +261,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   <span className="max-w-[160px] truncate">{ag.agent}</span>
                 </div>
                 <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-ink">
-                  {ag.totalCalls} wyw. · {ag.successRate !== null ? `${ag.successRate}%` : '—'} · {ag.errorCount} {__t('bled-npjz7e')}{' '}</div>
+                  {ag.totalCalls} {__t('wyw-ws384l')}{' '}{ag.successRate !== null ? `${ag.successRate}%` : '—'} · {ag.errorCount} {__t('bled-npjz7e')}{' '}</div>
               </button>
             )
           })}
@@ -352,8 +351,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   {formatNumber(profile.skillUsageTotal)}
                 </span>
                 <span className="font-mono text-xs tabular-nums text-muted-ink">
-                  {profile.uniqueSkillsUsed} unikalnych
-                </span>
+                  {profile.uniqueSkillsUsed} {__t('unikalnych-v8xedt')}{' '}</span>
               </div>
               <p className="mt-2 truncate font-mono text-[11px] tabular-nums text-muted-ink">
                 {profile.skillUsage[0]
@@ -377,7 +375,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 </span>
               </div>
               <p className="mt-2 font-mono text-[11px] tabular-nums text-muted-ink">
-                {formatNumber(profile.totalTokens)} tok · {profile.sessionsCount} sesji · {profile.runsCount} runs
+                {formatNumber(profile.totalTokens)} tok · {profile.sessionsCount} {__t('sesji-2yrnii')}{' '}{profile.runsCount} runs
               </p>
             </div>
           </section>
@@ -390,7 +388,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   <h3 className="text-sm font-semibold text-ink">
                     {__t('skutecznosc-agenta-success-rate-c9v2nn')}</h3>
                   <p className="mt-0.5 text-xs text-muted-ink">
-                    {__t('dzienny-procent-wywolan-zakonczonych-statusem-ymmi5d')}{' '}{days} dniach.
+                    {__t('dzienny-procent-wywolan-zakonczonych-statusem-ymmi5d')}{' '}{days} {__t('ui.daysSuffix')}
                   </p>
                 </div>
                 <span className="font-mono text-xs tabular-nums text-muted-ink">
@@ -413,7 +411,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   <h3 className="text-sm font-semibold text-ink">
                     {__t('czestotliwosc-bledow-error-frequency-lk21ng')}</h3>
                   <p className="mt-0.5 text-xs text-muted-ink">
-                    {__t('dzienna-liczba-bledow-narzedzi-i-har84y')}{' '}{days} dniach.
+                    {__t('dzienna-liczba-bledow-narzedzi-i-har84y')}{' '}{days} {__t('ui.daysSuffix')}
                   </p>
                 </div>
                 <span className="font-mono text-xs tabular-nums text-muted-ink">
@@ -469,8 +467,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
                 <div>
                   <h3 className="text-sm font-semibold text-ink">
-                    Zestawienie skilli
-                  </h3>
+                    {__t('zestawienie-skilli-41iidx')}</h3>
                   <p className="text-[11px] text-muted-ink">
                     {__t('udzial-i-niezawodnosc-poszczegolnych-skilli-9uyy19')}</p>
                 </div>
@@ -487,7 +484,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               {profile.skillUsage.length === 0 ? (
                 <div className="px-5 py-10 text-center">
                   <p className="text-xs text-muted-ink">
-                    {__t('ten-agent-nie-wywolal-jeszcze-l1rx4w')}{' '}{days} dniach.
+                    {__t('ten-agent-nie-wywolal-jeszcze-l1rx4w')}{' '}{days} {__t('ui.daysSuffix')}
                   </p>
                   <button
                     type="button"
@@ -562,7 +559,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               {profile.topErrors.length === 0 ? (
                 <div className="px-5 py-10 text-center">
                   <p className="text-xs text-muted-ink">
-                    {__t('brak-bledow-dla-wybranego-agenta-i09tyl')}{' '}{days} dniach.
+                    {__t('brak-bledow-dla-wybranego-agenta-i09tyl')}{' '}{days} {__t('ui.daysSuffix')}
                   </p>
                   {profile.lastActiveAt && (
                     <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-ink">

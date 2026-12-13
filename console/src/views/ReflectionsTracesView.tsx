@@ -216,7 +216,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
       await loadData()
       setFeedback(
         decision === 'apply'
-          ? __t('zastosowano-propozycje-0-i-zapisano-45ka56', { 0: res.appliedVersionId ? ` (utworzono ${res.appliedVersionId})` : '' })
+          ? __t('zastosowano-propozycje-0-i-zapisano-45ka56', { 0: res.appliedVersionId ? __t('utworzono-0-vcdsgp', { 0: res.appliedVersionId }) : '' })
           : __t('odrzucono-propozycje-zmiany-gpe9od'),
       )
     } catch (err) {
@@ -304,7 +304,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             >
               {analysis.sessions.map((s) => (
                 <option key={s.sessionId} value={s.sessionId}>
-                  {s.sessionId} ({s.calls} wyw., {s.errors} {__t('bledow-onhbh5')}{' '}</option>
+                  {s.sessionId} ({s.calls} {__t('wyw-wv2gac')}{' '}{s.errors} {__t('bledow-onhbh5')}{' '}</option>
               ))}
             </select>
             <select
@@ -363,7 +363,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             <div className="p-4 border-b border-line space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">
-                  Analizy po sesjach ({filteredReports.length}/{reports.length})
+                  {__t('analizy-po-sesjach-9x8s0n')}{filteredReports.length}/{reports.length})
                 </h2>
               </div>
               <div className="relative">
@@ -454,10 +454,10 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   >
                     <p className="text-xs font-semibold line-clamp-2">{rep.title}</p>
                     <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-1">
-                      waga: {rep.severity} {__t('pewnosc-jzrapn')}{' '}{rep.confidence} {__t('status-et0hdu')}{' '}{rep.verificationStatus}
+                      {__t('waga-ntey9p')}{' '}{rep.severity} {__t('pewnosc-jzrapn')}{' '}{rep.confidence} {__t('status-et0hdu')}{' '}{rep.verificationStatus}
                     </p>
                     <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5 truncate">
-                      {rep.id} {__t('sesja-gbu7mk')}{' '}{rep.sessionId} · dowody: {rep.evidence.length}
+                      {rep.id} {__t('sesja-gbu7mk')}{' '}{rep.sessionId} {__t('dowody-wbtpd0')}{' '}{rep.evidence.length}
                     </p>
                   </button>
                 ))}
@@ -489,12 +489,12 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line text-[11px] hover:bg-raised cursor-pointer"
                         >
                           {copiedIdKey === 'reportId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                          {copiedIdKey === 'reportId' ? 'Skopiowano' : __t('kopiuj-id-p3z9f0')}
+                          {copiedIdKey === 'reportId' ? __t('skopiowano-qkqmur') : __t('kopiuj-id-p3z9f0')}
                         </button>
                         <span aria-hidden="true">·</span>
                         <span>{__t('zrodlo-28ytmk')}{' '}{selectedReport.generatedBy}</span>
                         <span aria-hidden="true">·</span>
-                        <span>Utworzono: {formatTimestamp(selectedReport.createdAt)}</span>
+                        <span>{__t('utworzono-0eqqum')}{' '}{formatTimestamp(selectedReport.createdAt)}</span>
                       </div>
                     </div>
 
@@ -522,7 +522,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   {/* Separated Severity, Confidence, and Verification Status (never collapsed into one badge) */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
                     <div className="p-2.5 rounded-md bg-raised border border-line">
-                      <span className="text-muted-ink block">Waga (Severity)</span>
+                      <span className="text-muted-ink block">{__t('waga-severity-orcgw1')}</span>
                       <span className="font-mono font-semibold">{selectedReport.severity}</span>
                     </div>
                     <div className="p-2.5 rounded-md bg-raised border border-line">
@@ -627,7 +627,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 {/* 2. Factual Observations vs 3. Root-Cause Hypothesis */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <section className="p-3.5 rounded-md bg-raised border border-line space-y-1.5">
-                    <h3 className="text-xs font-semibold">2. Obserwacje (fakty z wykonania)</h3>
+                    <h3 className="text-xs font-semibold">{__t('2-obserwacje-fakty-z-wykonania-fc6fhp')}</h3>
                     <ul className="list-disc pl-4 text-xs text-ink space-y-1">
                       {selectedReport.observations.map((obs, idx) => (
                         <li key={idx}>{obs}</li>
@@ -662,7 +662,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                             <div>
                               <p className="text-xs font-semibold">{prop.title}</p>
                               <p className="text-[11px] font-mono text-muted-ink mt-0.5">
-                                Typ: {prop.kind} {__t('cel-nbq6ds')}{' '}{prop.targetName} {__t('stan-2um64k')}{' '}{prop.status}
+                                {__t('typ-vq1fj4')}{' '}{prop.kind} {__t('cel-nbq6ds')}{' '}{prop.targetName} {__t('stan-2um64k')}{' '}{prop.status}
                                 {prop.appliedVersionId ? ` (${prop.appliedVersionId})` : ''}
                               </p>
                             </div>
@@ -820,7 +820,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         onClick={() => toggleTraceSort('tokens')}
                         className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"
                       >
-                        <span>Tokeny</span>
+                        <span>{__t('tokeny-ld3rch')}</span>
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
@@ -890,8 +890,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                             }
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-line text-xs text-accent hover:bg-raised cursor-pointer"
                           >
-                            <Eye className="w-3.5 h-3.5" /> Inspekcja
-                          </button>
+                            <Eye className="w-3.5 h-3.5" /> {__t('inspekcja-wapl67')}{' '}</button>
                         </td>
                       </tr>
                     ))
@@ -912,7 +911,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   {__t('analizator-sladow-optymalizator-przyszlych-promp-xj7oty')}</h2>
               </div>
               <p className="text-xs text-ink leading-relaxed">
-                {__t('kazde-wywolanie-narzedzia-mcp-4bapn9')}<code className="font-mono">installToolTracing</code>{__t('automatycznie-rejestruje-czas-trwania-tokeny-mjo4xa')}{' '}<code className="font-mono">.agent-env/traces</code>. Silnik <code className="font-mono">TracePromptOptimizer</code> {__t('analizuje-te-dane-wykrywa-duplikaty-atwfh9')}{' '}</p>
+                {__t('kazde-wywolanie-narzedzia-mcp-4bapn9')}<code className="font-mono">installToolTracing</code>{__t('automatycznie-rejestruje-czas-trwania-tokeny-mjo4xa')}{' '}<code className="font-mono">.agent-env/traces</code>{__t('silnik-hoqw21')}{' '}<code className="font-mono">TracePromptOptimizer</code> {__t('analizuje-te-dane-wykrywa-duplikaty-atwfh9')}{' '}</p>
             </div>
 
             {optimizerReport && (
@@ -942,7 +941,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-muted-ink">Przyspieszenie wykonania</p>
+                  <p className="text-[11px] text-muted-ink">{__t('przyspieszenie-wykonania-18zeym')}</p>
                   <p className="text-lg font-bold font-mono tabular-nums text-accent">
                     -{optimizerReport.telemetrySummary.avgProjectedSpeedupPct}{__t('czasu-1kfdlo')}{' '}</p>
                 </div>
@@ -1013,8 +1012,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             <section className="lg:col-span-6 bg-surface border border-line rounded-lg p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                  Wynikowy Prompt Zoptymalizowany
-                </h3>
+                  {__t('wynikowy-prompt-zoptymalizowany-oe8w4t')}</h3>
                 {optResult && (
                   <button
                     type="button"
@@ -1027,7 +1025,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     className="inline-flex items-center gap-1 text-xs text-accent hover:underline cursor-pointer"
                   >
                     {copiedOptPrompt ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedOptPrompt ? 'Skopiowano' : __t('kopiuj-prompt-0fp3br')}
+                    {copiedOptPrompt ? __t('skopiowano-qkqmur') : __t('kopiuj-prompt-0fp3br')}
                   </button>
                 )}
               </div>
@@ -1036,7 +1034,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 <div className="space-y-3">
                   <div className="grid grid-cols-3 gap-2 p-3 rounded-md bg-ok-soft/70 border border-ok-soft text-xs font-mono tabular-nums">
                     <div>
-                      <span className="text-[10px] text-muted-ink block">Tokeny (Przed ➔ Po)</span>
+                      <span className="text-[10px] text-muted-ink block">{__t('tokeny-przed-po-plz1dq')}</span>
                       <strong>
                         {optResult.optimization.estimatedTokensBefore} ➔ {optResult.optimization.estimatedTokensAfter} (-{optResult.optimization.tokenSavingsPct}%)
                       </strong>
@@ -1048,7 +1046,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       </strong>
                     </div>
                     <div>
-                      <span className="text-[10px] text-muted-ink block">Kroki &amp; Skill</span>
+                      <span className="text-[10px] text-muted-ink block">{__t('kroki-skill-j53bg6')}</span>
                       <strong>
                         max {optResult.optimization.recommendedMaxSteps} · {optResult.matchedSkill?.slug ?? 'auto'}
                       </strong>
@@ -1065,7 +1063,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       type="button"
                       onClick={() =>
                         onNavigate('dojo', undefined, {
-                          title: `Zoptymalizowany run (${optResult.matchedSkill?.slug ?? 'auto'})`,
+                          title: __t('zoptymalizowany-run-0-bdkfz6', { 0: optResult.matchedSkill?.slug ?? 'auto' }),
                           prompt: optResult.optimization.optimizedPrompt,
                           skillSlug: optResult.optimization.recommendedSkillSlug,
                           skillVersion: optResult.optimization.recommendedSkillVersion,
@@ -1104,7 +1102,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       <th className="py-2.5 px-4 font-medium">{__t('bledy-etc18r')}</th>
                       <th className="py-2.5 px-4 font-medium">{__t('sr-tokeny-750bv7')}</th>
                       <th className="py-2.5 px-4 font-medium">p95 ms</th>
-                      <th className="py-2.5 px-4 font-medium">Rekomendacja optymalizatora</th>
+                      <th className="py-2.5 px-4 font-medium">{__t('rekomendacja-optymalizatora-x657rl')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -1146,7 +1144,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-ink">{dir.title}</span>
                       <span className="font-mono tabular-nums text-[11px] text-ok">
-                        -{dir.estimatedTokenSavingsPerRun} tok/run · -{dir.estimatedLatencySavingsMs} ms · Dowody: {dir.evidenceTracesCount} {__t('sladow-pewnosc-f8uljp')}{' '}{dir.confidencePct}%
+                        -{dir.estimatedTokenSavingsPerRun} tok/run · -{dir.estimatedLatencySavingsMs} {__t('ms-dowody-qdn8e2')}{' '}{dir.evidenceTracesCount} {__t('sladow-pewnosc-f8uljp')}{' '}{dir.confidencePct}%
                       </span>
                     </div>
                     <p className="text-ink">{dir.ruleText}</p>
@@ -1181,7 +1179,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         type="button"
                         onClick={() =>
                           onNavigate('dojo', undefined, {
-                            title: `Optymalizacja #${entry.id.slice(-6)}`,
+                            title: __t('optymalizacja-0-w17fug', { 0: entry.id.slice(-6) }),
                             prompt: entry.optimizedPrompt,
                             skillSlug: entry.recommendedSkillSlug,
                             skillVersion: entry.recommendedSkillVersion,
@@ -1197,7 +1195,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     </div>
                     <details>
                       <summary className="cursor-pointer text-[11px] text-muted-ink hover:underline">
-                        {__t('podglad-przepisanej-instrukcji-i5tu83')}{entry.appliedDirectiveIds.length} dyrektyw, {entry.injectedMemoryKeys.length} {__t('kotwic-pamieci-6wg7rd')}{' '}</summary>
+                        {__t('podglad-przepisanej-instrukcji-i5tu83')}{entry.appliedDirectiveIds.length} {__t('dyrektyw-i99m78')}{' '}{entry.injectedMemoryKeys.length} {__t('kotwic-pamieci-6wg7rd')}{' '}</summary>
                       <pre tabIndex={0} className="mt-2 p-3 rounded bg-raised text-ink text-[11px] font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
                         {entry.optimizedPrompt}
                       </pre>

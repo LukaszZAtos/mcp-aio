@@ -121,11 +121,11 @@ interface TrainingCheckpointsFile {
 const PARAM_LABELS: Record<ParameterTweakKey, string> = {
   maxSteps: 'Step limit (maxSteps)',
   maxTokenBudget: 'Token budget (maxTokenBudget)',
-  maxDurationMs: 'Limit czasu (maxDurationMs)',
+  maxDurationMs: 'Time limit (maxDurationMs)',
   allowedToolGroups: 'MCP tool groups (allowedToolGroups)',
-  skillVersion: 'Wersja procedury (skillVersion)',
-  model: 'Model wnioskowania (model)',
-  providerId: 'Dostawca AI (providerId)',
+  skillVersion: 'Procedure version (skillVersion)',
+  model: 'Inference model (model)',
+  providerId: 'AI provider (providerId)',
 }
 
 export function computeParameterTweaks(
@@ -377,8 +377,8 @@ export class TrainingSessionStore {
           parameterTweaks: computeParameterTweaks(c1Before, c1After, {
             skillVersion: 'Updated the procedure from v1 to v2 (fs_list + fs_grep required before fs_read/fs_edit).',
             maxSteps: 'Raised the step limit from 4 to 6 to fit the orientation step and the write to the memory graph.',
-            maxTokenBudget: 'Podniesiono bezpieczny sufit z 3500 do 6000 tok dla asercji ewaluacyjnych.',
-            allowedToolGroups: 'Dodano grupy memory oraz graph wymagane przez krok 4 procedury v2.',
+            maxTokenBudget: 'Raised the safe ceiling from 3500 to 6000 tokens for the evaluation assertions.',
+            allowedToolGroups: 'Added the memory and graph groups the step 4 of the v2 procedure needs.',
             model: 'Switched from gemini-3.1-flash-lite to gemini-4-hydrogen for a precise choice of line ranges.',
           }),
           reflectionId: firstReflectionId,
@@ -465,7 +465,7 @@ export class TrainingSessionStore {
           parameterTweaks: computeParameterTweaks(c3Before, c3After, {
             allowedToolGroups: 'Added the rag group for fast semantic and lexical search.',
             maxTokenBudget: 'Reduced the target token budget from 6000 to 4800 tok by replacing the series of fs_read calls with rag_search.',
-            maxSteps: 'Ustawiono maxSteps=7 z zapasem na zapis grafu.',
+            maxSteps: 'Set maxSteps=7 with spare room for the graph write.',
           }),
           reflectionId: firstReflectionId,
           snapshotId: firstSnapshotId,
