@@ -1,0 +1,43 @@
+name: Lockfile
+
+# The lockfile in the repository must be the one bun would write from
+# package.json, or every job that installs with --frozen-lockfile stops before
+# it starts. When package.json changes on main, this job regenerates the file
+# and commits it. It commits nothing when the file is already correct.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - '.github/workflows/lockfile.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: lockfile
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Write the lockfile bun would write
+        run: bun install --lockfile-only
+      - name: Commit the lockfile when it moved
+        run: |
+          if git diff --quiet -- bun.lock; then
+            echo 'bun.lock already matches package.json'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add bun.lock
+          git commit -m 'Refresh bun.lock from package.json'
+          git push
