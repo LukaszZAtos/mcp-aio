@@ -58,7 +58,7 @@ export function Console() {
 
         <div className="mt-16 grid gap-6 sm:grid-cols-2">
           {CONSOLE_SHOTS.slice(1).map((shot) => (
-            <Shot key={shot.file} file={shot.file} alt={shot.alt} caption={shot.caption} />
+            <Shot key={shot.file} file={shot.file} alt={shot.alt} caption={shot.caption} w={shot.w} h={shot.h} />
           ))}
         </div>
 
