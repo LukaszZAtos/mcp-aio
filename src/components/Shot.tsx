@@ -1,12 +1,13 @@
+import { useState } from 'react'
+
 import { cx } from '../lib/cx'
 
 /*
-  A real screenshot from the console. Files live in public/images/, copied there
-  from console/docs by scripts/copy-images.mjs; scripts/responsive-images.mjs
-  writes the WebP steps the <source> lists, so a phone downloads 640 px and a
-  desktop takes 1280 or 1920 px. `w` and `h` are the file's own pixels, so the
-  figure keeps its shape while it loads. If no file loads, the figure hides
-  itself; scripts/check-images.mjs makes sure that cannot happen in a build.
+  A real screenshot from the console, shipped as the WebP steps that
+  scripts/responsive-images.mjs writes during the build. `w` and `h` are the
+  file's own pixels, so the figure keeps its shape while it loads. If the file
+  never arrives, the space stays: a plain panel of the same height takes its
+  place and says what is missing, so nothing on the page jumps.
 */
 export function Shot({
   file,
@@ -30,27 +31,40 @@ export function Shot({
   className?: string
 }) {
   const base = file.replace(/\.png$/, '')
+  const largest = widths[widths.length - 1]
   const srcSet = widths.map((width) => `/images/resp/${base}-${width}.webp ${width}w`).join(', ')
+  const [failed, setFailed] = useState(false)
 
   return (
     <figure className={cx('min-w-0', className)}>
-      <picture>
-        <source type="image/webp" srcSet={srcSet} sizes={sizes} />
+      {failed ? (
+        <div
+          role="img"
+          aria-label={`${alt} The screenshot did not load.`}
+          style={{ aspectRatio: `${w} / ${h}` }}
+          className="grid place-items-center rounded-card-sm bg-raised px-6 text-center t-mono text-faint ring-1 ring-inset ring-line-strong"
+        >
+          <span>
+            screenshot not loaded
+            <br />
+            {w} × {h}
+          </span>
+        </div>
+      ) : (
         <img
-          src={`/images/${file}`}
+          src={`/images/resp/${base}-${largest}.webp`}
+          srcSet={srcSet}
+          sizes={sizes}
           alt={alt}
           width={w}
           height={h}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={eager ? 'high' : undefined}
+          onError={() => setFailed(true)}
           className="block h-auto w-full rounded-card-sm ring-1 ring-inset ring-line-strong"
-          onError={(e) => {
-            const figure = e.currentTarget.closest('figure')
-            if (figure) figure.style.display = 'none'
-          }}
         />
-      </picture>
+      )}
       <figcaption className="mt-2.5 t-body-sm text-faint">{caption}</figcaption>
     </figure>
   )

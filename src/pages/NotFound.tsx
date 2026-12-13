@@ -2,6 +2,17 @@ import { ButtonLink } from '../components/Button'
 import { Container } from '../components/Container'
 import { NOT_FOUND } from '../content'
 
+/*
+  The page nobody plans to see. It says what happened, keeps the two buttons of
+  the offer, and names three sections of the page so a reader who mistyped a
+  URL still lands somewhere useful.
+*/
+const SECTION_LINKS = [
+  { href: '/#tools', label: 'the tool catalogue' },
+  { href: '/#install', label: 'the install steps' },
+  { href: '/#faq', label: 'the questions' },
+]
+
 export function NotFound() {
   return (
     <section className="band-page rhythm-tall">
@@ -21,6 +32,18 @@ export function NotFound() {
             {NOT_FOUND.secondary.label}
           </ButtonLink>
         </div>
+        <p className="col-span-12 mt-8 t-body-sm text-muted">
+          Looking for something on the page?{' '}
+          {SECTION_LINKS.map((s, i) => (
+            <span key={s.href}>
+              {i > 0 && (i === SECTION_LINKS.length - 1 ? ' and ' : ', ')}
+              <a href={s.href} className="text-brand-text underline decoration-line-strong underline-offset-4 hover:text-fg">
+                {s.label}
+              </a>
+            </span>
+          ))}{' '}
+          are one click away.
+        </p>
       </Container>
     </section>
   )
