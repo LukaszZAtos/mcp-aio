@@ -101,23 +101,23 @@ export function Nav() {
     }
   }, [path])
 
-  const link = 'whitespace-nowrap rounded-lg px-1 py-2 text-[14px] text-[#b4c2bf] transition-colors hover:text-white xl:text-[15.5px]'
+  const link = 'whitespace-nowrap rounded-lg px-1 py-2.5 t-mono text-soft transition-colors hover:text-fg'
   const productOn = PRODUCT_IDS.includes(active)
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/7 bg-bg/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-[76px] max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:gap-5 lg:px-10 xl:gap-6">
+    <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl">
+      <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-5 px-[var(--grid-margin)] lg:gap-4 xl:gap-5">
         <Logo className="shrink-0 whitespace-nowrap" />
-        <nav aria-label="Main" className="hidden items-center gap-2.5 lg:flex xl:gap-6">
+        <nav aria-label="Main" className="hidden items-center gap-2 lg:flex xl:gap-4">
           {NAV_ITEMS.map((n) => {
             const on = active === n.href.split('#')[1]
             return (
-              <Link key={n.href} href={n.href} className={cx(link, on && 'text-white')} aria-current={on ? 'location' : undefined}>
+              <Link key={n.href} href={n.href} className={cx(link, on && 'text-fg')} aria-current={on ? 'location' : undefined}>
                 <span className="relative">
                   {n.label}
                   <span
                     aria-hidden
-                    className={cx('absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity duration-200', on ? 'opacity-100' : 'opacity-0')}
+                    className={cx('absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity', on ? 'opacity-100' : 'opacity-0')}
                   />
                 </span>
               </Link>
@@ -130,21 +130,21 @@ export function Nav() {
               onClick={() => setMenu((m) => !m)}
               aria-expanded={menu}
               aria-controls="product-menu"
-              className={cx(link, 'inline-flex items-center gap-1', productOn && 'text-white')}
+              className={cx(link, 'inline-flex items-center gap-1', productOn && 'text-fg')}
             >
               <span className="relative">
                 {PRODUCT_MENU.label}
                 <span
                   aria-hidden
-                  className={cx('absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity duration-200', productOn ? 'opacity-100' : 'opacity-0')}
+                  className={cx('absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity', productOn ? 'opacity-100' : 'opacity-0')}
                 />
               </span>
-              <ChevronDown aria-hidden className={cx('size-3.5 transition-transform duration-200', menu && 'rotate-180')} />
+              <ChevronDown aria-hidden className={cx('size-3.5 transition-transform', menu && 'rotate-180')} />
             </button>
             {menu && (
               <div
                 id="product-menu"
-                className="absolute left-0 top-[calc(100%+10px)] w-[286px] rounded-xl border border-white/10 bg-[#0a1214] p-1.5 shadow-[0_18px_50px_-12px_rgb(0_0_0/0.8)]"
+                className="absolute left-0 top-[calc(100%+10px)] w-[286px] rounded-xl border border-line-strong bg-raised p-1.5 shadow-float"
               >
                 <ul className="grid">
                   {PRODUCT_MENU.items.map((item) => (
@@ -153,10 +153,10 @@ export function Nav() {
                         href={item.href}
                         onClick={() => setMenu(false)}
                         aria-current={active === item.href.split('#')[1] ? 'location' : undefined}
-                        className="block rounded-lg px-3 py-2.5 transition-colors hover:bg-white/5 aria-[current=location]:bg-white/5"
+                        className="block rounded-lg px-3 py-2.5 transition-colors hover:bg-page aria-[current=location]:bg-page"
                       >
-                        <span className="block text-[14.5px] text-fg">{item.label}</span>
-                        <span className="mt-0.5 block text-[12.5px] text-faint">{item.note}</span>
+                        <span className="block t-body-sm text-fg">{item.label}</span>
+                        <span className="mt-0.5 block t-mono text-faint">{item.note}</span>
                       </Link>
                     </li>
                   ))}
@@ -165,12 +165,17 @@ export function Nav() {
             )}
           </div>
         </nav>
-        <div className="ml-auto hidden items-center gap-3 lg:flex">
-          <Link href={NAV_ACTIONS.docs.href} target="_blank" rel="noreferrer" className="mr-1 hidden items-center gap-1.5 rounded-lg py-2 text-[14.5px] text-[#dfe7e4] hover:text-white xl:inline-flex">
+        <div className="ml-auto hidden items-center gap-4 lg:flex">
+          <Link
+            href={NAV_ACTIONS.docs.href}
+            target="_blank"
+            rel="noreferrer"
+            className="mr-1 hidden items-center gap-1.5 rounded-lg py-2 t-mono text-soft hover:text-fg 2xl:inline-flex"
+          >
             {NAV_ACTIONS.docs.label}
             <ArrowUpRight aria-hidden className="size-4" />
           </Link>
-          <ButtonLink href={NAV_ACTIONS.github.href} target="_blank" rel="noreferrer" size="sm" className="h-[34px] px-3.5 text-[14px]">
+          <ButtonLink href={NAV_ACTIONS.github.href} target="_blank" rel="noreferrer" size="sm" className="px-3.5">
             {NAV_ACTIONS.github.label}
           </ButtonLink>
         </div>
@@ -182,7 +187,7 @@ export function Nav() {
         <div className="h-full bg-brand/70" style={{ width: `${Math.round(progress * 100)}%` }} />
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label="Sections" className="border-t border-white/7 px-4 pb-4 lg:hidden">
+        <nav id="mobile-nav" aria-label="Sections" className="border-t border-line px-4 pb-4 lg:hidden">
           <ul className="grid">
             {NAV_ITEMS.map((n) => (
               <li key={n.href}>
@@ -190,15 +195,15 @@ export function Nav() {
                   href={n.href}
                   onClick={() => setOpen(false)}
                   aria-current={active === n.href.split('#')[1] ? 'location' : undefined}
-                  className="flex min-h-11 items-center gap-2 text-[16px] text-fg aria-[current=location]:text-brand-text"
+                  className="t-body flex min-h-11 items-center gap-2 text-fg aria-[current=location]:text-brand-text"
                 >
                   <span aria-hidden className="h-px w-3 bg-brand/60" />
                   {n.label}
                 </Link>
               </li>
             ))}
-            <li className="mt-2 border-t border-white/7 pt-2">
-              <p className="px-0 py-1 font-mono text-[11.5px] tracking-[0.14em] text-faint uppercase">{PRODUCT_MENU.label}</p>
+            <li className="mt-2 border-t border-line pt-2">
+              <p className="px-0 py-1 t-mono tracking-[0.14em] text-faint uppercase">{PRODUCT_MENU.label}</p>
               <ul className="grid">
                 {PRODUCT_MENU.items.map((item) => (
                   <li key={item.href}>
@@ -206,7 +211,7 @@ export function Nav() {
                       href={item.href}
                       onClick={() => setOpen(false)}
                       aria-current={active === item.href.split('#')[1] ? 'location' : undefined}
-                      className="flex min-h-11 items-center gap-2 text-[16px] text-fg aria-[current=location]:text-brand-text"
+                      className="t-body flex min-h-11 items-center gap-2 text-fg aria-[current=location]:text-brand-text"
                     >
                       <span aria-hidden className="h-px w-3 bg-brand/60" />
                       {item.label}
@@ -216,13 +221,13 @@ export function Nav() {
               </ul>
             </li>
             <li>
-              <Link href={NAV_ACTIONS.docs.href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 text-[16px] text-fg">
+              <Link href={NAV_ACTIONS.docs.href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 t-body text-fg">
                 {NAV_ACTIONS.docs.label}
                 <ArrowUpRight aria-hidden className="size-4" />
               </Link>
             </li>
             <li>
-              <Link href={NAV_ACTIONS.github.href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 text-[16px] text-brand-text">
+              <Link href={NAV_ACTIONS.github.href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 t-body text-brand-text">
                 GitHub
                 <ArrowUpRight aria-hidden className="size-4" />
               </Link>
