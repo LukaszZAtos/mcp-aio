@@ -4,16 +4,15 @@ import { ButtonLink } from '../components/Button'
 import { Container } from '../components/Container'
 import { CTA } from '../content'
 
+/* The close: one raised panel, the display face, no glow and no gradient. */
 export function Cta() {
   return (
-    <section className="border-t border-white/6 py-24">
+    <section className="band-panel rhythm-mid">
       <Container>
-        <div className="depth relative isolate overflow-hidden rounded-[28px] bg-[radial-gradient(ellipse_60%_120%_at_50%_0%,#3a2208_0%,#171208_55%,#050b0d_100%)] px-6 py-20 text-center sm:px-12">
-          <div aria-hidden className="grid-lines absolute inset-0 -z-10" />
-          <div aria-hidden className="cta-glow absolute inset-0 -z-10" />
-          <h2 className="mx-auto max-w-[680px] text-balance text-[34px] leading-[1.08] font-normal tracking-[-0.025em] text-fg sm:text-[52px]">{CTA.title}</h2>
-          <p className="mx-auto mt-4 max-w-[520px] text-[17px] text-[#b4c2bf]">{CTA.sub}</p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3">
+        <div className="depth col-span-12 rounded-card bg-raised px-6 py-16 sm:px-12 sm:py-24">
+          <h2 className="t-h2 mx-auto max-w-[18ch] text-center text-fg">{CTA.title}</h2>
+          <p className="t-body mx-auto mt-6 max-w-[52ch] text-center text-soft">{CTA.sub}</p>
+          <div className="mt-10 flex flex-wrap justify-center gap-3">
             <ButtonLink href={CTA.primary.href} size="lg" target="_blank" rel="noreferrer" iconRight={<ArrowUpRight aria-hidden className="size-4" />}>
               {CTA.primary.label}
             </ButtonLink>
