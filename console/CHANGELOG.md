@@ -3,6 +3,34 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.34 - 2026-12-13
+
+### The console speaks Polish and English through one layer
+
+- **One key layer.** `src/lib/i18n.ts` serves every word: `t('key', { slots })`,
+  `plural('base', count)` through `Intl.PluralRules`, and `Intl` number, date,
+  percent and relative-time helpers. `src/lib/locales/pl.ts` and
+  `src/lib/locales/en.ts` carry the same 242 keys; the English object is typed
+  `Record<keyof typeof pl, string>`, so a one-sided key is a compile error as
+  well as a test failure.
+- **The shell is bilingual.** Navigation and all 38 entries, the header, the
+  sidebar footer, the boot and error screens, the login screen, Settings (theme
+  and language), the resource toasts and the Agent State Sync panel now read
+  their words from the catalog. `Settings → Language`, a sidebar row and a PL/EN
+  pair on the login screen switch the language without a reload.
+- **Saved before paint.** `console.lang` sits next to `theme.name`;
+  `public/theme-boot.js` sets `<html lang>`, the tab title and the meta
+  description before React mounts, so no frame shows the wrong language.
+- **Suite 83 (i18n guard).** It fails on a key missing in either direction, a
+  differing set of `{slots}`, a Polish letter inside an English value, a dead
+  catalog entry, a component asking for an unknown key, and any file that takes
+  on more Polish than `docs/i18n-backlog.json` records. `scripts/lang-audit.mts`
+  now scans `console/src` too (`--source` needs no server).
+- **Known gap.** The 38 route views are not migrated yet: with English selected
+  the chrome is English and each view body still reads Polish.
+  `docs/i18n-backlog.json` records 10 196 Polish letters across 70 files, which
+  is the work list; suite 83 lets that total fall but never rise.
+
 ## 0.1.33 - 2026-12-13
 
 ### Every route fits 375, 414, 600 and 730 px

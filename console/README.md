@@ -204,6 +204,8 @@ For the operator path — restarting the preview on port 3000 after the machine 
 
 The console ships eight colour themes: `phosphor` (the default CRT terminal), paper, graphite, sand, nord, contrast, solarized and pastel. Open `Motyw` at the bottom of the sidebar to pick one in Ustawienia; the choice is saved in `localStorage` and applied before the first paint, on every route and on the login screen. A theme is only a set of colour tokens, mapped onto the utility palette and the chart series; no view carries a `dark:` variant. See [themes](docs/themes.md) for the token list, the contrast figures and the four steps that add a theme. Press `C` to cycle the three phosphor variants inside the phosphor theme.
 
+The console speaks Polish (the default) and English. Open `Język` / `Language` under the theme button, or `Settings → Language`, or use the PL/EN pair on the login screen: the choice is saved under `console.lang` next to the theme, applied to `<html lang>` and the tab title before the first paint, and switches without a reload. Every word comes from `src/lib/locales/pl.ts` and `src/lib/locales/en.ts` through `t('key', { slots })`, plurals use `Intl.PluralRules`, and dates and numbers use `Intl` with `pl-PL` or `en-GB`. Suite 83 fails when a key is missing on either side, when an English value still holds Polish, when a key is unused or unknown, or when a file carries more Polish than `docs/i18n-backlog.json` records. The shell is bilingual today; the route views are not, and the backlog file is the work list. See [languages](docs/i18n.md) for the rule set and [the proof](docs/proof-i18n/README.md) for the measured numbers.
+
 ---
 
 ## 7. MCP Client Configuration (`stdio` & `Streamable HTTP`)
@@ -363,7 +365,7 @@ npm run lint
 npm run build
 ```
 
-All 82 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 83 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 

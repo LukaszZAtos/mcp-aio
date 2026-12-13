@@ -20,6 +20,9 @@ import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
 import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { evaluateRunAgainstSuite } from '../src/server/ai-engine.js'
+import { formatNumber, plural, setLang, t } from '../src/lib/i18n.js'
+import { en } from '../src/lib/locales/en.js'
+import { pl } from '../src/lib/locales/pl.js'
 import {
   parseCargoLibtest,
   parseGoTestJson,
@@ -13368,6 +13371,7 @@ async function runTests(): Promise<void> {
     await runDocsContractSuite(tempRoot)
     await runThemeSuite()
     await runThemeGuardSuite()
+    await runI18nSuite()
     await runIrreversibleRegistrySuite(tempRoot)
     await runHardenedSandboxSuite(tempRoot)
     await runAuditBundleSuite(tempRoot)
@@ -13380,7 +13384,7 @@ async function runTests(): Promise<void> {
     await agentControlSuites.runAgentControlRestSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlViewSuite(tempRoot)
 
-    process.stdout.write('ALL 82 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 83 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -22236,4 +22240,147 @@ async function runThemeGuardSuite(): Promise<void> {
   )
 
   process.stdout.write('ok   theme colour guard: clean src, three bad fixtures rejected\n')
+}
+
+/**
+ * 83. Console i18n guard. The console ships two catalogs; this suite proves
+ * they carry the same keys, the same `{slots}`, a real word for every key and no
+ * dead entry. It then sweeps `console/src` for Polish text: files that already
+ * moved to the catalog must stay clean, and no file may take on more Polish than
+ * `docs/i18n-backlog.json` recorded, so the remaining work can only shrink.
+ */
+async function runI18nSuite(): Promise<void> {
+  const plCatalog = pl as Record<string, string>
+  const enCatalog = en as Record<string, string>
+  const plKeys = Object.keys(plCatalog).sort()
+  const enKeys = Object.keys(enCatalog).sort()
+
+  assert.deepEqual(
+    plKeys.filter((key) => !(key in enCatalog)),
+    [],
+    'every Polish key has an English word',
+  )
+  assert.deepEqual(
+    enKeys.filter((key) => !(key in plCatalog)),
+    [],
+    'no English key exists without a Polish source',
+  )
+  for (const key of plKeys) {
+    assert.ok(plCatalog[key]!.trim().length > 0, `pl has words for ${key}`)
+    assert.ok(enCatalog[key]!.trim().length > 0, `en has words for ${key}`)
+    const slots = (text: string) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort().join(',')
+    assert.equal(slots(enCatalog[key]!), slots(plCatalog[key]!), `${key} keeps the same {slots} in both languages`)
+  }
+
+  // The English catalog must not still read Polish.
+  const polishing = enKeys.filter((key) => /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(enCatalog[key]!))
+  assert.deepEqual(polishing, [], 'the English catalog carries no Polish letters')
+
+  const files = (await sourceFiles(join(process.cwd(), 'src'))).filter((file) => /\.(ts|tsx)$/.test(file))
+  const sources = new Map<string, string>()
+  for (const file of files) {
+    const relative = file.replace(process.cwd() + '/', '')
+    if (relative.includes('/locales/')) continue
+    sources.set(relative, await readFile(file, 'utf8'))
+  }
+  const everything = [...sources.values()].join('\n')
+
+  // Every key is used, and every key a component names exists.
+  const pluralBases = [...everything.matchAll(/\bplural\(\s*'([^']+)'/g)].map((match) => match[1]!)
+  // Only a dotted prefix counts as a key family (`theme.${id}.name`). Anything
+  // else a template builds (an id, a css name) must not hide a dead key.
+  const dynamicPrefixes = [...everything.matchAll(/`([A-Za-z0-9._-]*\.)\$\{/g)].map((match) => match[1]!)
+  const isUsed = (key: string) =>
+    everything.includes(`'${key}'`) ||
+    everything.includes(`"${key}"`) ||
+    everything.includes('`' + key) ||
+    dynamicPrefixes.some((prefix) => prefix.length > 3 && key.startsWith(prefix)) ||
+    pluralBases.some((base) => key.startsWith(`${base}.`))
+  const dead = plKeys.filter((key) => !isUsed(key))
+  assert.deepEqual(dead, [], 'no catalog entry is unused')
+
+  const named = new Set<string>()
+  for (const match of everything.matchAll(/\b(?:t|tr|plural)\(\s*'([^']+)'/g)) named.add(match[1]!)
+  const unknown = [...named].filter((key) => !(key in plCatalog)).filter((key) => !pluralBases.includes(key))
+  assert.deepEqual(unknown, [], 'every key a component asks for exists in the catalog')
+
+  // Plurals follow the language: Polish needs one/few/many/other, English one/other.
+  const forms = (catalog: Record<string, string>, base: string) =>
+    ['one', 'few', 'many', 'other'].filter((form) => `${base}.${form}` in catalog)
+  assert.deepEqual(forms(plCatalog, 'toasts.paused'), ['one', 'few', 'many', 'other'], 'Polish keeps all four plural forms')
+  assert.deepEqual(forms(enCatalog, 'toasts.paused'), ['one', 'few', 'many', 'other'], 'both catalogs have the same shape')
+  assert.deepEqual(
+    [...new Set(['1', '2', '5'].map((n) => new Intl.PluralRules('en-GB').select(Number(n))))].sort(),
+    ['one', 'other'],
+    'English only ever selects one and other',
+  )
+  assert.deepEqual(
+    [...new Set(['1', '2', '5'].map((n) => new Intl.PluralRules('pl-PL').select(Number(n))))].sort(),
+    ['few', 'many', 'one'],
+    'Polish selects one, few and many',
+  )
+  setLang('pl')
+  assert.equal(plural('toasts.paused', 1), '· 1 wstrzymane', 'Polish plural for 1')
+  assert.equal(plural('toasts.paused', 5), '· 5 wstrzymanych', 'Polish plural for 5')
+  assert.equal(plural('sync.tab', 2), '2 instancje', 'Polish plural for 2')
+  setLang('en')
+  assert.equal(plural('toasts.paused', 5), '· 5 paused', 'English plural for 5')
+  assert.equal(plural('sync.tab', 1), '1 instance', 'English plural for 1')
+  assert.equal(t('nav.overview'), 'Overview', 'a switch to English returns English words')
+
+  // Numbers go through Intl, so the separators are the language's own.
+  const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ')
+  assert.equal(plain(formatNumber(12345.5)), '12,345.5', 'en-GB number separators')
+  setLang('pl')
+  // Polish groups only from five digits and uses a space and a comma.
+  assert.equal(plain(formatNumber(12345.5)), '12 345,5', 'pl-PL number separators')
+  setLang('pl')
+
+  // The shell is saved and applied before the first paint.
+  const boot = await readFile(join(process.cwd(), 'public', 'theme-boot.js'), 'utf8')
+  const html = await readFile(join(process.cwd(), 'index.html'), 'utf8')
+  assert.ok(boot.includes("localStorage.getItem('console.lang')"), 'the boot script reads the saved language before paint')
+  assert.ok(boot.includes('document.documentElement.lang = lang'), 'the boot script sets <html lang> before React mounts')
+  assert.ok(html.includes('<html lang="pl"'), 'the document starts in Polish, the default language')
+  assert.ok(html.includes('/theme-boot.js'), 'index.html loads the boot script in <head>')
+
+  // Polish text left in the tree, measured against the recorded backlog.
+  const backlog = JSON.parse(await readFile(join(process.cwd(), 'docs', 'i18n-backlog.json'), 'utf8')) as {
+    total: number
+    byFile: Record<string, number>
+  }
+  const letters = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g
+  const counts: Record<string, number> = {}
+  for (const [file, text] of sources) {
+    const found = text.match(letters)?.length ?? 0
+    if (found > 0) counts[file] = found
+  }
+  const grew = Object.entries(counts).filter(([file, count]) => count > (backlog.byFile[file] ?? 0))
+  assert.deepEqual(
+    grew,
+    [],
+    `no file may carry more Polish than the backlog records. Move the text to the catalog instead.\n${grew
+      .map(([file, count]) => `  ${file}: ${count} (recorded ${backlog.byFile[file] ?? 0})`)
+      .join('\n')}`,
+  )
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
+  assert.ok(total <= backlog.total, `Polish letters in src (${total}) must not exceed the backlog (${backlog.total})`)
+
+  // The migrated shell files are the guard's own proof: they carry no Polish.
+  for (const file of [
+    'src/App.tsx',
+    'src/components/AuthGate.tsx',
+    'src/components/SettingsModal.tsx',
+    'src/components/ResourceNotificationToasts.tsx',
+    'src/components/AgentStateSyncBar.tsx',
+  ]) {
+    assert.equal(counts[file] ?? 0, 0, `${file} takes every word from the catalog`)
+  }
+
+  process.stdout.write(
+    `ok   i18n: ${plKeys.length} keys in both catalogs, 0 gaps, 0 dead keys, 0 Polish words in English\n`,
+  )
+  process.stdout.write(
+    `ok   i18n: Polish left in ${Object.keys(counts).length} of ${sources.size} source files, ${total} letters (backlog ${backlog.total})\n`,
+  )
 }

@@ -1,0 +1,118 @@
+# i18n proof — 0.1.34
+
+What was measured, with which numbers, and what is still open.
+
+## 1. Catalogs and the guard
+
+```
+I18N keys pl=242 en=242 missing_en=0 missing_pl=0
+I18N source files=88 with_polish=70 polish_letters=10196 backlog=10196 grew=0
+I18N SOURCE SCAN PASSED
+```
+
+`npm test` prints, from suite 83:
+
+```
+ok   i18n: 242 keys in both catalogs, 0 gaps, 0 dead keys, 0 Polish words in English
+ok   i18n: Polish left in 70 of 88 source files, 10196 letters (backlog 10196)
+ALL 83 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED
+```
+
+- 242 keys in `pl.ts`, 242 in `en.ts`, 0 keys on one side only.
+- 0 English values that still carry a Polish letter.
+- 0 dead keys, 0 `t()` calls naming a key the catalog does not have.
+- Plural forms picked by `Intl.PluralRules`: Polish `1 wstrzymane` / `5 wstrzymanych`,
+  English `5 paused`; both catalogs keep `one`, `few`, `many`, `other`.
+- Numbers by `Intl` with the language's own separators: `12,345.5` (en-GB) and
+  `12 345,5` (pl-PL).
+- 10 196 Polish letters still sit in 70 files of `src`, which is the recorded
+  backlog; no file may take on more.
+
+The command is `npx tsx scripts/lang-audit.mts --source`, and the same numbers come
+out of `scripts/lang-audit.mts` against a live server.
+
+## 2. Live walk, English selected
+
+The console ran on `AGENT_ENV_HOME=/tmp/b5-live`, port 3000, behind the chat
+preview URL. The language was switched with the PL/EN pair on the login screen,
+then with `Settings → Language`.
+
+- The switch changes the screen with no reload: after the click,
+  `document.documentElement.lang` is `en`, `document.title` is
+  `MCP-AIO — AI Agent Workspace and Evolution`, and the same React instance keeps
+  rendering (the session stays open).
+- The saved choice survives a hard reload: the login screen comes back in English
+  before React mounts, because `public/theme-boot.js` reads `console.lang` first.
+- Login screen: PL and EN pairs, every word from the catalog (see
+  `login-en-1440.png`).
+- Settings: `SETTINGS`, `LANGUAGE`, `THEME`, ten radios (two languages, eight
+  themes), all English, at 1440 px and at 375 px, no horizontal scroll
+  (`settings-en-1440.png`, `settings-en-375.png`).
+- All 38 routes were opened in English at 1440 px and at 375 px:
+  `document.documentElement.scrollWidth <= window.innerWidth` on every one, zero
+  horizontal overflow, so the longer English labels still fit.
+
+Screenshots of the eight most important routes, plus the modal and the login
+screen, are in this folder. `overview-pl-1440.png` and `overview-en-1440.png` are
+the same screen in the two languages at 1440 px; `overview-en-375.png` is the
+narrow English view.
+
+## 3. What is still open — the honest part
+
+**The route views are not migrated.** With English selected, the shell is English
+(navigation, header, footer, settings, login, toasts, state-sync panel) and the
+body of a view still renders its own Polish text. Measured on the live console in
+English, Polish letters inside `<main>` per route:
+
+| Route | Polish letters | Overflow 1440 | Overflow 375 |
+| --- | ---: | --- | --- |
+| Overview | 129 | none | none |
+| Product metrics | 50 | none | none |
+| Audit and the 10 Pillars | 99 | none | none |
+| Agent Setup Assistant | 61 | none | none |
+| Agent Control Center | 0 | none | none |
+| AI providers | 43 | none | none |
+| Workflows and RAG | 57 | none | none |
+| Prompts and processes | 4 | none | none |
+| MCP catalog and bridge | 33 | none | none |
+| MCP server fleet | 204 | none | none |
+| Arena and Runner | 78 | none | none |
+| Agent brainstorming | 104 | none | none |
+| Coordination and shared environment | 158 | none | none |
+| Project orchestrator | 105 | none | none |
+| Agent collaboration | 42 | none | none |
+| Agent interaction log | 56 | none | none |
+| Arena schedule | 22 | none | none |
+| Timeline debugger | 23 | none | none |
+| Batch Runner | 20 | none | none |
+| Approval gate | 71 | none | none |
+| Secure sandboxes | 42 | none | none |
+| Git and repository | 0 | none | none |
+| SQLite database | 12 | none | none |
+| Automations and CDP | 12 | none | none |
+| Skills and evaluations | 59 | none | none |
+| Team skill matrix | 60 | none | none |
+| Training sessions | 24 | none | none |
+| Heat map (D3) | 63 | none | none |
+| Health dashboard | 81 | none | none |
+| Reflection and traces | 17 | none | none |
+| Memory graph | 37 | none | none |
+| Memory Fusion (D3) | 87 | none | none |
+| Workspace and tasks | 25 | none | none |
+| Cloudflare Pages | 26 | none | none |
+| Access and secrets | 54 | none | none |
+| Optimization journal | 44 | none | none |
+| AI cost attribution | 161 | none | none |
+| Knowledge vault | 49 | none | none |
+
+Two routes already read as English end to end (Agent Control Center, Git and
+repository) because their content is data, not labels. The other 36 need their
+strings moved into the catalog.
+
+Two more gaps that belong to the same follow-up:
+
+- Text the **server** writes is still Polish: generated reports, tool result
+  messages, seeded demo content. The console renders it as data. It needs
+  either a language field on the request or an English renderer on the server.
+- `docs/i18n-backlog.json` is the work list. Each migrated view lowers its
+  number in the same commit; suite 83 refuses to let a number grow.

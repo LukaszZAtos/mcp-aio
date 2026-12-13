@@ -1,5 +1,7 @@
 // The theme is a name and a set of colour tokens. `index.css` owns the values;
 // this module owns the list, the saved choice and the switch on <html>.
+
+import { t, type CatalogKey } from './i18n'
 //
 // Adding a theme is three steps: a `[data-theme='name']` block with the eleven
 // tokens in `src/index.css`, one entry in `THEMES`, and a row in the contrast
@@ -91,6 +93,12 @@ export function saveTheme(id: ThemeId): void {
   }
 }
 
+// The visible name and description come from the i18n catalog, so a theme is
+// called the same thing the interface is written in.
 export function themeName(id: ThemeId): string {
-  return THEMES.find((entry) => entry.id === id)?.name ?? id
+  return t(`theme.${id}.name` as CatalogKey)
+}
+
+export function themeDescription(id: ThemeId): string {
+  return t(`theme.${id}.description` as CatalogKey)
 }

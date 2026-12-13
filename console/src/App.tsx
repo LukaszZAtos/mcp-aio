@@ -24,6 +24,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  Languages,
   Menu,
   MessageSquareText,
   Network,
@@ -40,6 +41,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { SettingsModal } from './components/SettingsModal'
+import { applyLang, readLang, saveLang, setLang, t, type CatalogKey, type Lang } from './lib/i18n'
 import { applyTheme, readTheme, saveTheme, type ThemeId, themeName } from './lib/theme'
 
 import { AuthGate } from './components/AuthGate'
@@ -93,51 +95,51 @@ import { AgentStateSyncBar } from './components/AgentStateSyncBar'
 
 interface NavItem {
   id: NavSection
-  label: string
+  labelKey: CatalogKey
   icon: typeof LayoutDashboard
-  primaryActionLabel: string
+  actionKey: CatalogKey
   primaryActionTarget?: NavSection
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'overview', label: 'Przegląd', icon: LayoutDashboard, primaryActionLabel: 'Audyt 10 Filarów Efektywności', primaryActionTarget: 'agent-efficiency' },
-  { id: 'product', label: 'Metryki produktu', icon: Gauge, primaryActionLabel: 'Audyt 10 Filarów Efektywności', primaryActionTarget: 'agent-efficiency' },
-  { id: 'agent-efficiency', label: 'Audyt i 10 Filarów Efektywności AI', icon: Sparkles, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
-  { id: 'agent-setup', label: 'Asystent Konfiguracji Agenta', icon: Wrench, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
-  { id: 'agents', label: 'Agent Control Center', icon: Users, primaryActionLabel: 'Koordynacja i Wspólne Środowisko', primaryActionTarget: 'coordination-hub' },
-  { id: 'inference', label: 'Dostawcy AI', icon: Cpu, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
-  { id: 'workflows', label: 'Workflows i RAG', icon: Workflow, primaryActionLabel: 'Dostawcy AI', primaryActionTarget: 'inference' },
-  { id: 'prompts', label: 'Prompty i Procesy', icon: FileCode2, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
-  { id: 'mcp-catalog', label: 'Katalog i Mostek MCP', icon: Blocks, primaryActionLabel: 'Flota Serwerów MCP (Fleet)', primaryActionTarget: 'mcp-fleet' },
-  { id: 'mcp-fleet', label: 'Flota Serwerów MCP (Fleet)', icon: Globe, primaryActionLabel: 'Katalog i Mostek MCP', primaryActionTarget: 'mcp-catalog' },
-  { id: 'dojo', label: 'Poligon i Runner', icon: Play, primaryActionLabel: 'Timeline Debugger', primaryActionTarget: 'timeline' },
-  { id: 'brainstorming', label: 'Burza Mózgów Agentów (Canvas)', icon: Network, primaryActionLabel: 'Koordynacja i Wspólne Środowisko', primaryActionTarget: 'coordination-hub' },
-  { id: 'coordination-hub', label: 'Koordynacja i Wspólne Środowisko', icon: Users, primaryActionLabel: 'Orkiestrator Projektów', primaryActionTarget: 'orchestrator' },
-  { id: 'orchestrator', label: 'Orkiestrator Projektów', icon: Compass, primaryActionLabel: 'Harmonogram Dojo', primaryActionTarget: 'dojo-scheduler' },
-  { id: 'collaboration', label: 'Współpraca Agentów', icon: Users, primaryActionLabel: 'Log Interakcji', primaryActionTarget: 'interaction-log' },
-  { id: 'interaction-log', label: 'Log Interakcji Agentów', icon: MessageSquareText, primaryActionLabel: 'Współpraca Agentów', primaryActionTarget: 'collaboration' },
-  { id: 'dojo-scheduler', label: 'Harmonogram Dojo', icon: CalendarClock, primaryActionLabel: 'Orkiestrator Projektów', primaryActionTarget: 'orchestrator' },
-  { id: 'timeline', label: 'Timeline Debugger', icon: History, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
-  { id: 'batches', label: 'Batch Runner', icon: Layers, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
-  { id: 'approvals', label: 'Bramka Zgód', icon: ShieldCheck, primaryActionLabel: 'Poligon AI', primaryActionTarget: 'dojo' },
-  { id: 'sandboxes', label: 'Bezpieczne Sandboxy', icon: FolderLock, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
-  { id: 'git', label: 'Git i Repozytorium', icon: GitBranch, primaryActionLabel: 'Przestrzeń robocza', primaryActionTarget: 'workspace' },
-  { id: 'database', label: 'Baza SQLite', icon: Database, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
-  { id: 'automations', label: 'Automatyzacje i CDP', icon: Clock, primaryActionLabel: 'Poligon AI', primaryActionTarget: 'dojo' },
-  { id: 'skills', label: 'Skille i Ewaluacje', icon: Sparkles, primaryActionLabel: 'Team Skill Matrix', primaryActionTarget: 'skill-matrix' },
-  { id: 'skill-matrix', label: 'Team Skill Matrix', icon: Grid, primaryActionLabel: 'Sesje Treningowe', primaryActionTarget: 'training' },
-  { id: 'training', label: 'Sesje Treningowe', icon: GraduationCap, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
-  { id: 'heatmap', label: 'Mapa Ciepła (D3)', icon: Flame, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
-  { id: 'health', label: 'Health Dashboard', icon: HeartPulse, primaryActionLabel: 'Mapa Ciepła (D3)', primaryActionTarget: 'heatmap' },
-  { id: 'reflections', label: 'Refleksja i Ślady', icon: Activity, primaryActionLabel: 'Skille i Ewaluacje', primaryActionTarget: 'skills' },
-  { id: 'graph', label: 'Graf Pamięci', icon: Network, primaryActionLabel: 'Memory Fusion (D3)', primaryActionTarget: 'memory-fusion' },
-  { id: 'memory-fusion', label: 'Memory Fusion (D3)', icon: GitMerge, primaryActionLabel: 'Refleksja i Ślady', primaryActionTarget: 'reflections' },
-  { id: 'workspace', label: 'Przestrzeń i Zadania', icon: FolderGit2, primaryActionLabel: 'Git i Repozytorium', primaryActionTarget: 'git' },
-  { id: 'cloudflare', label: 'Cloudflare Pages', icon: Globe, primaryActionLabel: 'Bramka Zgód', primaryActionTarget: 'approvals' },
-  { id: 'access', label: 'Dostęp i Sekrety', icon: KeyRound, primaryActionLabel: 'Dziennik Optymalizacji', primaryActionTarget: 'optimization-journal' },
-  { id: 'optimization-journal', label: 'Dziennik Optymalizacji', icon: Sparkles, primaryActionLabel: 'Atrybucja Kosztów AI', primaryActionTarget: 'cost-attribution' },
-  { id: 'cost-attribution', label: 'Atrybucja Kosztów AI', icon: Coins, primaryActionLabel: 'Skarbiec Wiedzy (Vault)', primaryActionTarget: 'knowledge-vault' },
-  { id: 'knowledge-vault', label: 'Skarbiec Wiedzy (Vault)', icon: BookMarked, primaryActionLabel: 'Asystent Konfiguracji Agenta', primaryActionTarget: 'agent-setup' },
+  { id: 'overview', labelKey: 'nav.overview', icon: LayoutDashboard, actionKey: 'nav.action.efficiency-audit', primaryActionTarget: 'agent-efficiency' },
+  { id: 'product', labelKey: 'nav.product', icon: Gauge, actionKey: 'nav.action.efficiency-audit', primaryActionTarget: 'agent-efficiency' },
+  { id: 'agent-efficiency', labelKey: 'nav.agent-efficiency', icon: Sparkles, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
+  { id: 'agent-setup', labelKey: 'nav.agent-setup', icon: Wrench, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
+  { id: 'agents', labelKey: 'nav.agents', icon: Users, actionKey: 'nav.coordination-hub', primaryActionTarget: 'coordination-hub' },
+  { id: 'inference', labelKey: 'nav.inference', icon: Cpu, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
+  { id: 'workflows', labelKey: 'nav.workflows', icon: Workflow, actionKey: 'nav.inference', primaryActionTarget: 'inference' },
+  { id: 'prompts', labelKey: 'nav.prompts', icon: FileCode2, actionKey: 'nav.action.mcp-catalog', primaryActionTarget: 'mcp-catalog' },
+  { id: 'mcp-catalog', labelKey: 'nav.mcp-catalog', icon: Blocks, actionKey: 'nav.mcp-fleet', primaryActionTarget: 'mcp-fleet' },
+  { id: 'mcp-fleet', labelKey: 'nav.mcp-fleet', icon: Globe, actionKey: 'nav.mcp-catalog', primaryActionTarget: 'mcp-catalog' },
+  { id: 'dojo', labelKey: 'nav.dojo', icon: Play, actionKey: 'nav.timeline', primaryActionTarget: 'timeline' },
+  { id: 'brainstorming', labelKey: 'nav.brainstorming', icon: Network, actionKey: 'nav.coordination-hub', primaryActionTarget: 'coordination-hub' },
+  { id: 'coordination-hub', labelKey: 'nav.coordination-hub', icon: Users, actionKey: 'nav.orchestrator', primaryActionTarget: 'orchestrator' },
+  { id: 'orchestrator', labelKey: 'nav.orchestrator', icon: Compass, actionKey: 'nav.dojo-scheduler', primaryActionTarget: 'dojo-scheduler' },
+  { id: 'collaboration', labelKey: 'nav.collaboration', icon: Users, actionKey: 'nav.action.interaction-log', primaryActionTarget: 'interaction-log' },
+  { id: 'interaction-log', labelKey: 'nav.interaction-log', icon: MessageSquareText, actionKey: 'nav.collaboration', primaryActionTarget: 'collaboration' },
+  { id: 'dojo-scheduler', labelKey: 'nav.dojo-scheduler', icon: CalendarClock, actionKey: 'nav.orchestrator', primaryActionTarget: 'orchestrator' },
+  { id: 'timeline', labelKey: 'nav.timeline', icon: History, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
+  { id: 'batches', labelKey: 'nav.batches', icon: Layers, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
+  { id: 'approvals', labelKey: 'nav.approvals', icon: ShieldCheck, actionKey: 'nav.action.dojo-ai', primaryActionTarget: 'dojo' },
+  { id: 'sandboxes', labelKey: 'nav.sandboxes', icon: FolderLock, actionKey: 'nav.approvals', primaryActionTarget: 'approvals' },
+  { id: 'git', labelKey: 'nav.git', icon: GitBranch, actionKey: 'nav.action.workspace', primaryActionTarget: 'workspace' },
+  { id: 'database', labelKey: 'nav.database', icon: Database, actionKey: 'nav.action.mcp-catalog', primaryActionTarget: 'mcp-catalog' },
+  { id: 'automations', labelKey: 'nav.automations', icon: Clock, actionKey: 'nav.action.dojo-ai', primaryActionTarget: 'dojo' },
+  { id: 'skills', labelKey: 'nav.skills', icon: Sparkles, actionKey: 'nav.skill-matrix', primaryActionTarget: 'skill-matrix' },
+  { id: 'skill-matrix', labelKey: 'nav.skill-matrix', icon: Grid, actionKey: 'nav.training', primaryActionTarget: 'training' },
+  { id: 'training', labelKey: 'nav.training', icon: GraduationCap, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
+  { id: 'heatmap', labelKey: 'nav.heatmap', icon: Flame, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
+  { id: 'health', labelKey: 'nav.health', icon: HeartPulse, actionKey: 'nav.heatmap', primaryActionTarget: 'heatmap' },
+  { id: 'reflections', labelKey: 'nav.reflections', icon: Activity, actionKey: 'nav.skills', primaryActionTarget: 'skills' },
+  { id: 'graph', labelKey: 'nav.graph', icon: Network, actionKey: 'nav.memory-fusion', primaryActionTarget: 'memory-fusion' },
+  { id: 'memory-fusion', labelKey: 'nav.memory-fusion', icon: GitMerge, actionKey: 'nav.reflections', primaryActionTarget: 'reflections' },
+  { id: 'workspace', labelKey: 'nav.workspace', icon: FolderGit2, actionKey: 'nav.git', primaryActionTarget: 'git' },
+  { id: 'cloudflare', labelKey: 'nav.cloudflare', icon: Globe, actionKey: 'nav.approvals', primaryActionTarget: 'approvals' },
+  { id: 'access', labelKey: 'nav.access', icon: KeyRound, actionKey: 'nav.optimization-journal', primaryActionTarget: 'optimization-journal' },
+  { id: 'optimization-journal', labelKey: 'nav.optimization-journal', icon: Sparkles, actionKey: 'nav.cost-attribution', primaryActionTarget: 'cost-attribution' },
+  { id: 'cost-attribution', labelKey: 'nav.cost-attribution', icon: Coins, actionKey: 'nav.knowledge-vault', primaryActionTarget: 'knowledge-vault' },
+  { id: 'knowledge-vault', labelKey: 'nav.knowledge-vault', icon: BookMarked, actionKey: 'nav.agent-setup', primaryActionTarget: 'agent-setup' },
 ]
 
 const PHOSPHORS = ['orange', 'amber', 'green'] as const
@@ -164,6 +166,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [phosphor, setPhosphor] = useState<Phosphor>(() => readPhosphor())
   const [theme, setTheme] = useState<ThemeId>(() => readTheme())
+  const [lang, setLangState] = useState<Lang>(() => readLang())
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
@@ -192,6 +195,14 @@ export default function App() {
     saveTheme(theme)
   }, [theme])
 
+  useEffect(() => {
+    applyLang(lang)
+    saveLang(lang)
+    document.title = t('app.title')
+    const description = document.querySelector('meta[name="description"]')
+    if (description) description.setAttribute('content', t('app.description'))
+  }, [lang])
+
   function cyclePhosphor() {
     setPhosphor((current) => PHOSPHORS[(PHOSPHORS.indexOf(current) + 1) % PHOSPHORS.length]!)
   }
@@ -215,7 +226,7 @@ export default function App() {
       setAuthStatus(res)
       setAuthError(null)
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Brak połączenia z serwerem MCP-AIO.')
+      setAuthError(err instanceof Error ? err.message : t('app.noConnection'))
     }
   }, [])
 
@@ -239,7 +250,7 @@ export default function App() {
       setOverviewError(null)
       setLastSyncIso(new Date().toISOString())
     } catch (err) {
-      setOverviewError(err instanceof Error ? err.message : 'Błąd pobierania podsumowania środowiska.')
+      setOverviewError(err instanceof Error ? err.message : t('app.overviewError'))
     } finally {
       setOverviewLoading(false)
     }
@@ -326,6 +337,10 @@ export default function App() {
     void fetchOverview()
   }
 
+  // Every `t()` below reads this, and <main> is keyed by it, so a switch
+  // re-renders the whole console without a reload.
+  setLang(lang)
+
   if (!authStatus) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-void p-6 text-ph">
@@ -334,23 +349,23 @@ export default function App() {
             <div className="flex items-end gap-2 text-body">
               <span>MCP-AIO</span>
               <span className="leader" aria-hidden="true" />
-              <span className="text-ph-dim">BOOT</span>
+              <span className="text-ph-dim">{t('app.bootStatus')}</span>
             </div>
             {authError ? (
               <>
-                <p className="text-lead text-danger">Błąd uruchamiania konsoli</p>
+                <p className="text-lead text-danger">{t('app.bootError')}</p>
                 <p className="text-body text-ph-dim">{authError}</p>
                 <button
                   type="button"
                   onClick={() => void loadAuthStatus()}
                   className="min-h-10 cursor-pointer border-2 border-ph px-3 text-body uppercase text-ph hover:bg-ph hover:text-ph-ink hover:[text-shadow:none]"
                 >
-                  Ponów połączenie
+                  {t('app.retry')}
                 </button>
               </>
             ) : (
               <p className="text-lead text-ph-dim">
-                Łączenie z serwerem MCP-AIO
+                {t('app.connecting')}
                 <span className="cursor-block ml-1" aria-hidden="true" />
               </p>
             )}
@@ -363,7 +378,14 @@ export default function App() {
   }
 
   if (!session) {
-    return <AuthGate status={authStatus} onAuthenticated={handleAuthenticated} />
+    return (
+      <AuthGate
+        status={authStatus}
+        lang={lang}
+        onSelectLang={setLangState}
+        onAuthenticated={handleAuthenticated}
+      />
+    )
   }
 
   const currentNav = NAV_ITEMS.find((n) => n.id === section) ?? NAV_ITEMS[0]!
@@ -394,20 +416,20 @@ export default function App() {
             </div>
             <div className="min-w-0">
               <span className="phosphor block truncate text-lead uppercase tracking-wide">MCP-AIO</span>
-              <span className="block truncate text-micro text-ph-dim">Workspace &amp; Agent Evolution</span>
+              <span className="block truncate text-micro text-ph-dim">{t('app.tagline')}</span>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
             className="cursor-pointer p-1 text-ph-dim hover:text-ph lg:hidden"
-            aria-label="Zamknij menu"
+            aria-label={t('app.menuClose')}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3" aria-label="Główna nawigacja">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3" aria-label={t('app.navLabel')}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
             const active = section === item.id
@@ -425,7 +447,7 @@ export default function App() {
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{t(item.labelKey)}</span>
                 </span>
                 {showApprovalCount && (
                   <span className="font-mono tabular-nums text-body text-ph-ink">
@@ -442,18 +464,18 @@ export default function App() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className={`text-body ${sseConnected ? 'text-ok' : 'text-warn'}`}>
-                Strumień: {sseConnected ? 'Połączono' : 'Rozłączono'}
+                {t('app.stream', { state: sseConnected ? t('app.streamOn') : t('app.streamOff') })}
               </p>
               <p className="font-mono text-micro tabular-nums text-ph-dim">
-                Sync: {formatRelativeSeconds(lastSyncIso)}
+                {t('app.lastSync', { value: formatRelativeSeconds(lastSyncIso) })}
               </p>
             </div>
             <button
               type="button"
               onClick={triggerGlobalSync}
-              title="Synchronizuj dane"
+              title={t('app.syncTitle')}
               className="cursor-pointer border-2 border-ph-faint p-1.5 hover:bg-ph/15 hover:text-ph"
-              aria-label="Synchronizuj"
+              aria-label={t('app.sync')}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${overviewLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -462,13 +484,29 @@ export default function App() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            title="Ustawienia konsoli"
+            title={t('app.settingsTitle')}
             aria-haspopup="dialog"
             className="flex w-full cursor-pointer items-center justify-between gap-2 border-2 border-ph px-2 py-1.5 uppercase text-ph hover:bg-ph hover:text-ph-ink hover:[text-shadow:none]"
           >
             <span className="inline-flex items-center gap-1.5">
               <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Motyw: {themeName(theme)}</span>
+              <span>{t('app.themeButton', { theme: themeName(theme) })}</span>
+            </span>
+            <span aria-hidden="true">›</span>
+          </button>
+
+          {/* Language is one click away, next to the theme. */}
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            title={t('settings.languageSwitch')}
+            className="flex w-full cursor-pointer items-center justify-between gap-2 border-2 border-ph-faint px-2 py-1.5 uppercase text-ph-dim hover:border-ph hover:text-ph"
+          >
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {t('settings.languageHeading')}: {lang === 'pl' ? t('language.pl') : t('language.en')}
+              </span>
             </span>
             <span aria-hidden="true">›</span>
           </button>
@@ -477,11 +515,11 @@ export default function App() {
             <button
               type="button"
               onClick={cyclePhosphor}
-              title="Zmień fosfor (C)"
+              title={t('app.phosphorTitle')}
               className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-2 py-1.5 uppercase text-ph-dim hover:border-ph hover:text-ph"
             >
               <span aria-hidden="true">◉</span>
-              <span>Fosfor: {phosphor}</span>
+              <span>{t('app.phosphorButton', { colour: phosphor })}</span>
             </button>
 
             <button
@@ -490,7 +528,7 @@ export default function App() {
               className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-2 py-1.5 text-ph-dim hover:border-ph hover:text-ph"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>Wyloguj</span>
+              <span>{t('app.logout')}</span>
             </button>
           </div>
         </div>
@@ -505,14 +543,14 @@ export default function App() {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               className="cursor-pointer border-2 border-ph-faint p-1.5 text-ph hover:bg-ph/15 lg:hidden"
-              aria-label="Otwórz nawigację"
+              aria-label={t('app.menuOpen')}
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="flex min-w-0 items-center gap-2 text-body">
               <span className="hidden text-ph-dim sm:inline">MCP-AIO</span>
               <span className="hidden text-ph-faint sm:inline" aria-hidden="true">/</span>
-              <h1 className="truncate text-lead uppercase tracking-wide">{currentNav.label}</h1>
+              <h1 className="truncate text-lead uppercase tracking-wide">{t(currentNav.labelKey)}</h1>
               <span className="leader hidden sm:block" aria-hidden="true" />
             </div>
           </div>
@@ -536,7 +574,7 @@ export default function App() {
                 onClick={() => handleNavigate(currentNav.primaryActionTarget!)}
                 className="hidden min-h-8 shrink-0 cursor-pointer whitespace-nowrap bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] hover:brightness-110 lg:inline-flex lg:items-center"
               >
-                {currentNav.primaryActionLabel}
+                {t(currentNav.actionKey)}
               </button>
             )}
           </div>
@@ -546,7 +584,7 @@ export default function App() {
             a card, a table or an alert. */}
         <div ref={setSyncBannerSlot} />
 
-        <main id="main" key={theme} className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
+        <main id="main" key={`${theme}:${lang}`} className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
           {section === 'overview' && (
             <OverviewView
               data={overview}
@@ -702,7 +740,9 @@ export default function App() {
         <SettingsModal
           open={settingsOpen}
           theme={theme}
+          lang={lang}
           onSelect={setTheme}
+          onSelectLang={setLangState}
           onClose={() => setSettingsOpen(false)}
         />
 

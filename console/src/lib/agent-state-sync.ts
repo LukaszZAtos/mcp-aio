@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 import type {
   AgentStateSyncBroadcastFrame,
   AgentStateSyncDomain,
@@ -53,7 +55,7 @@ function handleIncomingFrame(raw: unknown): void {
       domain: 'agent_session',
       action: 'peer_tab_ack',
       entityKey: localTabInstanceId,
-      summary: `Karta ${localTabInstanceId} potwierdziła obecność na szynie BroadcastChannel.`,
+      summary: t('sync.summary.tabHeartbeat', { tab: localTabInstanceId }),
       emittedAt: new Date().toISOString(),
     })
   }
@@ -66,7 +68,7 @@ function handleIncomingFrame(raw: unknown): void {
     domain: frame.domain ?? 'shared_memory',
     action: frame.action ?? 'state_updated',
     entityKey: frame.entityKey ?? 'global',
-    summary: frame.summary ?? 'Zaktualizowano współdzielony stan środowiska MCP.',
+    summary: frame.summary ?? t('sync.summary.stateUpdated'),
     monotonicRevision: frame.monotonicRevision,
     stateVectorSha256: frame.stateVectorSha256,
     event: frame.event ?? null,
@@ -135,7 +137,7 @@ export function initAgentStateSyncService(): void {
     domain: 'agent_session',
     action: 'peer_tab_connected',
     entityKey: localTabInstanceId,
-    summary: `Karta przeglądarki ${localTabInstanceId} dołączyła do szyny BroadcastChannel (${AGENT_STATE_SYNC_CHANNEL_NAME}).`,
+    summary: t('sync.summary.tabJoined', { tab: localTabInstanceId, channel: AGENT_STATE_SYNC_CHANNEL_NAME }),
     emittedAt: new Date().toISOString(),
   })
 }
@@ -258,7 +260,7 @@ export function notifyCrossTabMutationFromApi(
       domain: 'policy',
       action: upperMethod === 'PUT' ? 'policy_rule_updated' : 'policy_gate_changed',
       entityKey: ruleId,
-      summary: `Zmodyfikowano politykę bezpieczeństwa (${ruleId}) w karcie ${localTabInstanceId} — natychmiastowa synchronizacja między kartami przez BroadcastChannel.`,
+      summary: t('sync.summary.policyChanged', { rule: ruleId, tab: localTabInstanceId }),
     })
     return
   }
@@ -284,7 +286,7 @@ export function notifyCrossTabMutationFromApi(
       domain,
       action: upperMethod === 'DELETE' ? 'skill_deleted' : 'skill_synced',
       entityKey: slug,
-      summary: `Zaktualizowano skill "${slug}" w karcie ${localTabInstanceId} — wszystkie aktywne sesje agentów otrzymały nową definicję przez BroadcastChannel.`,
+      summary: t('sync.summary.skillChanged', { skill: slug, tab: localTabInstanceId }),
     })
     return
   }
@@ -311,7 +313,7 @@ export function notifyCrossTabMutationFromApi(
       domain,
       action: upperMethod === 'DELETE' ? 'memory_deleted' : 'memory_upserted',
       entityKey: memKey,
-      summary: `Zmodyfikowano współdzieloną pamięć MCP ("${memKey}") w karcie ${localTabInstanceId} — rozgłoszono aktualizację przez BroadcastChannel.`,
+      summary: t('sync.summary.memoryChanged', { key: memKey, tab: localTabInstanceId }),
     })
   }
 }

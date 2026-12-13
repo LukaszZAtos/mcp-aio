@@ -1,0 +1,155 @@
+// One place for every word the console shows.
+//
+// The console ships two catalogs with the same key shape: `locales/pl.ts` is the
+// source of truth (Polish is the default) and `locales/en.ts` must cover every
+// key. Components call `t()` with a catalog key and never join sentences by hand; a sentence
+// with a value is one key with a `{name}` slot, so English keeps its own word
+// order.
+//
+// The language lives next to the theme: `console.lang` in this browser, applied
+// to <html> before the first paint by `public/theme-boot.js`, and switched
+// without a reload. `document.documentElement.lang` follows it, so screen
+// readers and the browser spell checker get the right language too.
+//
+// `t()` reads the language when it runs, not when a module loads, so a render
+// after the switch already returns the new words. The console re-renders the
+// whole tree on a switch (App keys <main> by theme and language), so no view
+// has to subscribe on its own.
+
+import { en } from './locales/en'
+import { pl } from './locales/pl'
+
+export type Lang = 'pl' | 'en'
+
+export type CatalogKey = keyof typeof pl
+
+export const LANGS: ReadonlyArray<{ id: Lang; label: string }> = [
+  { id: 'pl', label: 'Polski' },
+  { id: 'en', label: 'English' },
+]
+
+export const DEFAULT_LANG: Lang = 'pl'
+
+const STORAGE_KEY = 'console.lang'
+
+export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en }
+
+let currentLang: Lang = DEFAULT_LANG
+
+function isLang(value: unknown): value is Lang {
+  return value === 'pl' || value === 'en'
+}
+
+export function readLang(): Lang {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    return isLang(saved) ? saved : DEFAULT_LANG
+  } catch {
+    return DEFAULT_LANG
+  }
+}
+
+export function saveLang(lang: Lang): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, lang)
+  } catch {
+    // A private window can refuse storage; the session keeps the language anyway.
+  }
+}
+
+export function getLang(): Lang {
+  return currentLang
+}
+
+export function applyLang(lang: Lang): void {
+  currentLang = lang
+  const root = document.documentElement
+  root.lang = lang
+  root.dataset.lang = lang
+}
+
+/** App calls this while it renders, before any child asks for a word. */
+export function setLang(lang: Lang): void {
+  currentLang = lang
+}
+
+/** `pl-PL` or `en-GB`, for `Intl`. */
+export function localeId(lang: Lang = currentLang): string {
+  return lang === 'pl' ? 'pl-PL' : 'en-GB'
+}
+
+export type TParams = Record<string, string | number>
+
+function interpolate(template: string, params?: TParams): string {
+  if (!params) return template
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
+    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole,
+  )
+}
+
+/**
+ * The words for `key`. A missing key returns the Polish source when there is
+ * one and the key itself otherwise, so a gap is visible and the suite catches
+ * it; nothing ever renders `undefined`.
+ */
+export function t(key: CatalogKey, params?: TParams): string {
+  const catalog = CATALOGS[currentLang]
+  const text = catalog[key] ?? pl[key] ?? key
+  return interpolate(text, params)
+}
+
+/** The same lookup for a key typed as a plain string (data-driven labels). */
+export function tr(key: string, params?: TParams): string {
+  return t(key as CatalogKey, params)
+}
+
+/**
+ * Plural by the rules of the language, not by `n === 1`. Polish needs `one`,
+ * `few` and `many`; English needs `one` and `other`. The caller passes the base
+ * key; the catalogs hold `${base}.one`, `.few`, `.many` and `.other`.
+ */
+export function plural(base: string, count: number, params?: TParams): string {
+  const category = new Intl.PluralRules(localeId()).select(count)
+  const catalog = CATALOGS[currentLang] as Record<string, string>
+  const key = `${base}.${category}`
+  const text = catalog[key] ?? catalog[`${base}.other`] ?? pl[key as CatalogKey] ?? key
+  return interpolate(text, { ...params, count })
+}
+
+export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
+  return new Intl.NumberFormat(localeId(), options).format(value)
+}
+
+export function formatPercent(value: number, fractionDigits = 0): string {
+  return new Intl.NumberFormat(localeId(), {
+    style: 'percent',
+    maximumFractionDigits: fractionDigits,
+  }).format(value)
+}
+
+export function formatDate(
+  value: string | number | Date,
+  options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' },
+): string {
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return typeof value === 'string' ? value : '—'
+  return new Intl.DateTimeFormat(localeId(), options).format(date)
+}
+
+export function formatRelative(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) return iso
+  const formatter = new Intl.RelativeTimeFormat(localeId(), { numeric: 'auto' })
+  const diffSec = Math.round((Date.now() - ms) / 1000)
+  const abs = Math.abs(diffSec)
+  if (abs < 60) return formatter.format(-diffSec, 'second')
+  if (abs < 3600) return formatter.format(-Math.round(diffSec / 60), 'minute')
+  if (abs < 86400) return formatter.format(-Math.round(diffSec / 3600), 'hour')
+  return formatter.format(-Math.round(diffSec / 86400), 'day')
+}
+
+/** Every key of both catalogs, for the audit and the suite. */
+export function catalogKeys(): CatalogKey[] {
+  return Object.keys(pl) as CatalogKey[]
+}

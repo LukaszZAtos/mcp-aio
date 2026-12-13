@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { apiRequest as apiFetch } from '../lib/api'
+import { formatNumber, plural, t } from '../lib/i18n'
 import type {
   NavSection,
   ResourceGovernorNotification,
@@ -85,7 +86,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
     } catch (err) {
       setRecentPauseFeedback({
         id: notif.id,
-        message: err instanceof Error ? err.message : 'Nie udało się wstrzymać zadania.',
+        message: err instanceof Error ? err.message : t('toasts.pauseFailed'),
       })
     } finally {
       setPausingIds((prev) => ({ ...prev, [notif.id]: false }))
@@ -134,10 +135,10 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
           agentId: 'agent-dojo-deep-fuzzer',
           agentName: 'Dojo Deep Security Fuzzer',
           role: 'Autonomiczny Tester Regresji i Fuzzingu MCP',
-          taskTitle: 'Wielokrokowy test penetracyjny piaskownicy i walidacji schematów JSON-RPC',
+          taskTitle: t('toasts.simulationTask'),
           taskKind: 'dojo_run',
           projectId: 'proj_mcp_core_v2',
-          projectName: 'Rozwój Rdzenia MCP & Autonomiczne Dojo',
+          projectName: t('toasts.simulationProject'),
           resourceType: 'token_budget',
           tokensUsed: 54_400,
           maxTokenBudget: 64_000,
@@ -169,13 +170,13 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
           type="button"
           onClick={() => setShowConfigPopover(true)}
           className="flex items-center gap-2 rounded-lg border border-line-strong bg-raised/95 px-3 py-2 text-xs text-muted-ink shadow-xl backdrop-blur transition-colors hover:border-line-strong hover:text-ink"
-          title="Resource Notification Service — monitoruje budżet tokenów i pamięci (próg 80%)"
+          title={t('toasts.bellTitle')}
         >
           <Bell className="h-3.5 w-3.5 text-ok" />
-          <span>Resource Governor · Próg {thresholdPct}%</span>
+          <span>{t('toasts.bellLabel', { percent: thresholdPct })}</span>
           {pausedNotifications.length > 0 && (
             <span className="font-mono text-[11px] text-warn tabular-nums">
-              · {pausedNotifications.length} wstrzym.
+              {plural('toasts.paused', pausedNotifications.length)}
             </span>
           )}
         </button>
@@ -185,7 +186,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
 
   return (
     <aside
-      aria-label="Powiadomienia systemowe Zarządcy Zasobów (Resource Notification Service)"
+      aria-label={t('toasts.asideLabel')}
       className="flex max-h-[calc(100vh-6rem)] w-full max-w-md flex-col gap-2.5 overflow-y-auto px-4 pb-4 sm:ml-auto sm:pr-6"
     >
       {/* Top control bar for Resource Notification Service */}
@@ -204,7 +205,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
             Resource Notification Service
           </span>
           <span className="font-mono text-[11px] text-muted-ink tabular-nums">
-            · próg {thresholdPct}% · {activeToasts.length} aktywne
+            {t('toasts.thresholdActive', { percent: thresholdPct, count: activeToasts.length })}
           </span>
         </div>
 
@@ -213,7 +214,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
             type="button"
             onClick={() => setShowConfigPopover((prev) => !prev)}
             className="rounded p-1 text-muted-ink transition-colors hover:bg-raised hover:text-ink"
-            title="Ustawienia progu powiadomień (80%) i test symulacji"
+            title={t('toasts.configTitle')}
           >
             <Sliders className="h-3.5 w-3.5" />
           </button>
@@ -221,7 +222,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
             type="button"
             onClick={() => setMinimized((prev) => !prev)}
             className="rounded p-1 text-muted-ink transition-colors hover:bg-raised hover:text-ink"
-            title={minimized ? 'Rozwiń powiadomienia toast' : 'Zwiń powiadomienia toast'}
+            title={minimized ? t('toasts.expand') : t('toasts.collapse')}
           >
             {minimized ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </button>
@@ -233,7 +234,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
         <div className="rounded-lg border border-line-strong bg-raised/95 p-3.5 text-xs text-ink shadow-2xl backdrop-blur">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-semibold text-ink">
-              Konfiguracja Pollingu Global Resource Governor
+              {t('toasts.configHeading')}
             </span>
             <button
               type="button"
@@ -244,14 +245,10 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
             </button>
           </div>
           <p className="mb-2.5 text-[11px] leading-relaxed text-muted-ink">
-            Serwis odpytuje Globalny Zarządcę Zasobów co{' '}
-            <span className="font-mono text-ink tabular-nums">
-              {Math.round(report.config.pollingIntervalMs / 1000)}s
-            </span>{' '}
-            i generuje powiadomienie toast, gdy agent osiągnie próg budżetu tokenów lub pamięci.
+            {t('toasts.pollingHelp', { seconds: Math.round(report.config.pollingIntervalMs / 1000) })}
           </p>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-ink">Próg alertu budżetu:</span>
+            <span className="text-[11px] text-muted-ink">{t('toasts.thresholdLabel')}</span>
             <div className="flex items-center gap-1">
               {[75, 80, 85, 90].map((pct) => (
                 <button
@@ -277,7 +274,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
               className="flex items-center gap-1.5 rounded bg-raised px-2.5 py-1.5 text-[11px] font-medium text-warn ring-1 ring-warn/30 transition-colors hover:bg-raised disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>{simulating ? 'Generowanie...' : 'Symuluj skok ≥85% budżetu'}</span>
+              <span>{simulating ? t('toasts.simulating') : t('toasts.simulate')}</span>
             </button>
             {onNavigate && (
               <button
@@ -288,7 +285,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                 }}
                 className="text-[11px] font-medium text-accent hover:text-accent"
               >
-                Otwórz Zarządcę Zasobów →
+                {t('toasts.openGovernor')}
               </button>
             )}
           </div>
@@ -304,7 +301,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
           <div className="min-w-0 flex-1">
             <div className="font-semibold text-ok">
-              Zadanie wstrzymane w Globalnym Zarządcy Zasobów
+              {t('toasts.pausedHeading')}
             </div>
             <p className="mt-0.5 text-[11px] leading-relaxed text-ink">
               {recentPauseFeedback.message}
@@ -349,16 +346,16 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                     <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-ink">
                       <span>{notif.agentName}</span>
                       <span className="font-mono text-[11px] font-normal text-muted-ink tabular-nums">
-                        · {notif.utilizationPct}% budżetu (próg {notif.thresholdPct}%)
+                        {t('toasts.budgetOf', { percent: notif.utilizationPct, threshold: notif.thresholdPct })}
                       </span>
                     </div>
                     <div className="text-[11px] text-muted-ink">
                       {notif.projectName} ·{' '}
                       {notif.resourceType === 'memory_budget'
-                        ? 'Budżet pamięci RAM/Context'
+                        ? t('toasts.resourceMemory')
                         : notif.resourceType === 'token_budget'
-                          ? 'Budżet tokenów wnioskowania'
-                          : 'Budżet tokenów i pamięci'}
+                          ? t('toasts.resourceTokens')
+                          : t('toasts.resourceBoth')}
                     </div>
                   </div>
                 </div>
@@ -368,7 +365,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   disabled={isDismissing}
                   onClick={() => void handleDismiss(notif.id)}
                   className="rounded p-1 text-muted-ink transition-colors hover:bg-raised hover:text-ink"
-                  title="Ukryj powiadomienie"
+                  title={t('toasts.hide')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -385,7 +382,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   <div className="flex items-center justify-between text-muted-ink">
                     <span className="flex items-center gap-1">
                       <Cpu className="h-3 w-3 text-warn" />
-                      <span>Tokeny</span>
+                      <span>{t('toasts.tokens')}</span>
                     </span>
                     <span className="font-mono font-semibold text-ink tabular-nums">
                       {notif.tokenUtilizationPct}%
@@ -404,7 +401,10 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                     />
                   </div>
                   <div className="mt-0.5 font-mono text-[10px] text-muted-ink tabular-nums">
-                    {notif.tokensUsed.toLocaleString()} / {notif.maxTokenBudget.toLocaleString()} tok.
+                    {t('toasts.tokensShort', {
+                      used: formatNumber(notif.tokensUsed),
+                      total: formatNumber(notif.maxTokenBudget),
+                    })}
                   </div>
                 </div>
 
@@ -412,7 +412,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   <div className="flex items-center justify-between text-muted-ink">
                     <span className="flex items-center gap-1">
                       <HardDrive className="h-3 w-3 text-accent" />
-                      <span>Pamięć</span>
+                      <span>{t('toasts.memory')}</span>
                     </span>
                     <span className="font-mono font-semibold text-ink tabular-nums">
                       {notif.memoryUtilizationPct}%
@@ -450,7 +450,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                 >
                   <PauseCircle className="h-3.5 w-3.5" />
                   <span>
-                    {isPausing ? 'Wstrzymywanie zadania...' : 'Wstrzymaj zadanie (Pause Task)'}
+                    {isPausing ? t('toasts.pausing') : t('toasts.pauseTask')}
                   </span>
                 </button>
 
@@ -461,10 +461,10 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                       onNavigate(notif.taskKind === 'dojo_run' ? 'dojo' : 'orchestrator')
                     }
                     className="flex items-center gap-1 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs text-ink transition-colors hover:border-line-strong hover:text-ink"
-                    title="Przejdź do szczegółów zadania"
+                    title={t('toasts.inspectTitle')}
                   >
                     <Activity className="h-3.5 w-3.5 text-muted-ink" />
-                    <span>Inspekcja</span>
+                    <span>{t('toasts.inspect')}</span>
                   </button>
                 )}
               </div>

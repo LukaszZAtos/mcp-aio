@@ -1,4 +1,5 @@
 import { getLocalTabInstanceId, notifyCrossTabMutationFromApi } from './agent-state-sync'
+import { formatDate, formatRelative, t } from './i18n'
 
 export class ApiRequestError extends Error {
   readonly status: number
@@ -90,14 +91,14 @@ export async function apiRequest<T>(
     const errMsg =
       parsed && typeof parsed === 'object' && 'error' in parsed && typeof (parsed as { error?: unknown }).error === 'string'
         ? (parsed as { error: string }).error
-        : `Błąd żądania HTTP (${response.status})`
+        : t('http.error', { status: response.status })
     throw new ApiRequestError(response.status, errMsg)
   }
 
   if (parseFailed || parsed === null) {
     throw new ApiRequestError(
       response.status,
-      'Serwer zwrócił nieprawidłową lub pustą odpowiedź JSON. Odśwież widok lub sprawdź połączenie z backendem.',
+      t('http.badJson'),
     )
   }
 
@@ -144,25 +145,18 @@ export async function openRealtimeEventStream(callbacks: {
   }
 }
 
+// Dates and relative times go through `Intl` with the chosen language, so the
+// month names, the word order and the Polish plural forms are the browser's job,
+// not a hand-built string.
 export function formatTimestamp(iso: string | null | undefined): string {
   if (!iso) return '—'
   const ms = Date.parse(iso)
   if (!Number.isFinite(ms)) return iso
-  return new Intl.DateTimeFormat('pl-PL', {
-    dateStyle: 'short',
-    timeStyle: 'medium',
-  }).format(new Date(ms))
+  return formatDate(new Date(ms), { dateStyle: 'short', timeStyle: 'medium' })
 }
 
 export function formatRelativeSeconds(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const diffSec = Math.round((Date.now() - Date.parse(iso)) / 1000)
-  if (!Number.isFinite(diffSec)) return iso
-  if (diffSec < 5) return 'przed chwilą'
-  if (diffSec < 60) return `${diffSec} s temu`
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} min temu`
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} godz. temu`
-  return `${Math.floor(diffSec / 86400)} dni temu`
+  return formatRelative(iso)
 }
 
 export async function copyTextSafe(text: string): Promise<boolean> {

@@ -1,3 +1,4 @@
+import { t } from './i18n'
 /**
  * The error body every tool returns: `{ ok: false, code, message, hint }`.
  * The console reads it instead of printing raw JSON, so an operator sees the
@@ -27,7 +28,7 @@ export function parseToolError(output: string | null | undefined): ToolErrorView
   const body = parsed as Record<string, unknown>
   if (body.ok !== false) return null
   const code = typeof body.code === 'string' && body.code.trim() ? body.code.trim() : 'TOOL_ERROR'
-  const rawMessage = typeof body.message === 'string' && body.message.trim() ? body.message.trim() : 'Narzędzie zwróciło błąd bez opisu.'
+  const rawMessage = typeof body.message === 'string' && body.message.trim() ? body.message.trim() : t('http.toolErrorNoMessage')
   // The message keeps the `CODE: ` prefix for older log readers; the card shows
   // the code in its own badge, so the prefix is removed here.
   const message = rawMessage.startsWith(`${code}:`) ? rawMessage.slice(code.length + 1).trim() : rawMessage

@@ -30,6 +30,7 @@ which is where a new suite is added, so a new block has one row here.
 | 80 | Agent Control Center view: layout, aria, English texts, version, documentation. |
 | 81 | Console themes: eight token sets, WCAG contrast for every pair, saved before first paint. |
 | 82 | Theme colour guard: no `dark:` variant, palette shade, arbitrary class, hex or functional colour in `src/`; file and line reported; three bad fixtures rejected. |
+| 83 | Console i18n guard: both catalogs carry the same keys and `{slots}`, no English value holds Polish letters, no dead key, no unknown key, plurals by `Intl.PluralRules`, `Intl` number separators, boot script before paint, and the Polish backlog in `docs/i18n-backlog.json` may only shrink. |
 
 The suite catalogue is checked by `npm run verify:docs`: a new `// <n>.` block in
 either test file with `n` from 60 up fails the check until it has a row here.

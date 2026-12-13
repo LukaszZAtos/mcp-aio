@@ -1,4 +1,71 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+
+// ── Console source scan ─────────────────────────────────────────────────────
+// The report check below asks the server for its reports and looks for Polish.
+// This half reads `console/src` instead: it counts the keys in both catalogs and
+// the Polish text that is still inside the React tree, and compares the second
+// number with `docs/i18n-backlog.json`. `--source` stops after this scan, so the
+// audit works without a server. The suite runs the same rules in `npm test`.
+
+const POLISH_LETTERS = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g
+
+async function walkSources(dir: string): Promise<string[]> {
+  const out: string[] = []
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name === 'locales' || entry.name === 'node_modules') continue
+      out.push(...(await walkSources(path)))
+    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+      out.push(path)
+    }
+  }
+  return out
+}
+
+async function scanConsoleSource(): Promise<{ failed: boolean }> {
+  const pl = (await import('../src/lib/locales/pl.ts')).pl as Record<string, string>
+  const en = (await import('../src/lib/locales/en.ts')).en as Record<string, string>
+  const plKeys = Object.keys(pl)
+  const enKeys = Object.keys(en)
+  const missingEn = plKeys.filter((key) => !(key in en))
+  const missingPl = enKeys.filter((key) => !(key in pl))
+
+  const files = await walkSources(join(process.cwd(), 'src'))
+  let letters = 0
+  let dirty = 0
+  const counts: Record<string, number> = {}
+  for (const file of files) {
+    const found = (await readFile(file, 'utf8')).match(POLISH_LETTERS)?.length ?? 0
+    if (found > 0) {
+      counts[file.replace(process.cwd() + '/', '')] = found
+      letters += found
+      dirty += 1
+    }
+  }
+  const backlog = JSON.parse(await readFile(join(process.cwd(), 'docs', 'i18n-backlog.json'), 'utf8')) as {
+    total: number
+    byFile: Record<string, number>
+  }
+  const grew = Object.entries(counts).filter(([file, count]) => count > (backlog.byFile[file] ?? 0))
+  const failed = missingEn.length > 0 || missingPl.length > 0 || grew.length > 0 || letters > backlog.total
+
+  console.log(
+    `I18N keys pl=${plKeys.length} en=${enKeys.length} missing_en=${missingEn.length} missing_pl=${missingPl.length}`,
+  )
+  console.log(
+    `I18N source files=${files.length} with_polish=${dirty} polish_letters=${letters} backlog=${backlog.total} grew=${grew.length}`,
+  )
+  for (const [file, count] of grew) console.log(`  BACKLOG ${file}: ${count} > ${backlog.byFile[file] ?? 0}`)
+  console.log(failed ? 'I18N SOURCE SCAN FAILED' : 'I18N SOURCE SCAN PASSED')
+  return { failed }
+}
+
+const sourceScan = await scanConsoleSource()
+if (process.argv.includes('--source')) process.exit(sourceScan.failed ? 1 : 0)
 
 const base = 'http://127.0.0.1:3000'
 const passcode = process.env.LANG_AUDIT_PASSCODE ?? 'c825-pass-2026'

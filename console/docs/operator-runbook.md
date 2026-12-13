@@ -1598,3 +1598,36 @@ on Przegląd (0 violations) and the page width on Przegląd, Przestrzeń i Zadan
 and Mapa Ciepła D3 at 1440 px (no horizontal scroll); pastel was also checked at
 375 px with no horizontal scroll. Screenshots for every theme and route are in
 `console/docs/proof-themes/`, and `theme-cycle.json` holds the measured result.
+
+## 26. Languages (0.1.34)
+
+The console speaks Polish by default and English from `Settings → Language`
+(also one click under the theme button, and a PL/EN pair on the login screen).
+The choice is saved under `console.lang` next to `theme.name`; `theme-boot.js`
+sets `<html lang>`, the tab title and the description before the first paint, and
+`App` re-renders the tree on a switch, so nothing reloads.
+
+Every word comes from `src/lib/locales/pl.ts` and `src/lib/locales/en.ts` through
+`t('key', { slots })`. Plurals use `Intl.PluralRules` (`plural('toasts.paused', n)`),
+and numbers, dates and relative times use `Intl` with `pl-PL` or `en-GB`. A
+sentence is never built by joining pieces.
+
+Suite 83 is the guard. It fails when a key is missing on either side, when the
+`{slots}` of a key differ between the catalogs, when an English value still has a
+Polish letter, when a catalog entry is unused, when a component asks for a key
+that does not exist, or when a file carries more Polish than
+`docs/i18n-backlog.json` recorded. `npx tsx scripts/lang-audit.mts --source`
+prints the same numbers without a server:
+
+```
+I18N keys pl=242 en=242 missing_en=0 missing_pl=0
+I18N source files=… with_polish=… polish_letters=… backlog=… grew=0
+```
+
+The shell is bilingual. The route views are not: each one still renders its own
+Polish body text when English is selected. `docs/i18n-backlog.json` is the work
+list, one number per file; migrate a view, then lower its number (or delete the
+row) in the same commit. Deriving a new backlog from the tree instead of lowering
+the recorded numbers hides regressions, and suite 83 accepts a lower total only.
+
+Full guide: `docs/i18n.md`.

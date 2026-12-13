@@ -23,6 +23,7 @@ import {
   subscribeAgentStateSync,
 } from '../lib/agent-state-sync'
 import { apiRequest, copyTextSafe, formatRelativeSeconds, formatTimestamp } from '../lib/api'
+import { plural, t, type CatalogKey } from '../lib/i18n'
 import type {
   AgentStateSyncBroadcastFrame,
   AgentStateSyncDomain,
@@ -45,30 +46,30 @@ interface AgentStateSyncBarProps {
 
 const DOMAIN_BADGE_MAP: Record<
   AgentStateSyncDomain,
-  { label: string; colorClass: string }
+  { labelKey: CatalogKey; colorClass: string }
 > = {
   policy: {
-    label: 'Polityka Bezpieczeństwa',
+    labelKey: 'sync.domain.policy',
     colorClass: 'bg-warn/15 text-warn border-warn/30',
   },
   skill: {
-    label: 'Skill / Narzędzie',
+    labelKey: 'sync.domain.skill',
     colorClass: 'bg-ok/15 text-ok border-ok/30',
   },
   universal_registry: {
-    label: 'Universal Registry',
+    labelKey: 'sync.domain.universal_registry',
     colorClass: 'bg-accent/15 text-accent border-accent/30',
   },
   shared_memory: {
-    label: 'Wspólna Pamięć MCP',
+    labelKey: 'sync.domain.shared_memory',
     colorClass: 'bg-accent/15 text-accent border-accent/30',
   },
   blackboard: {
-    label: 'Tablica Blackboard',
+    labelKey: 'sync.domain.blackboard',
     colorClass: 'bg-accent/15 text-accent border-accent/30',
   },
   agent_session: {
-    label: 'Sesja Agenta / Karta',
+    labelKey: 'sync.domain.agent_session',
     colorClass: 'bg-raised/15 text-ink border-line/30',
   },
 }
@@ -94,9 +95,7 @@ export function AgentStateSyncBar({
   const [broadcastDomain, setBroadcastDomain] = useState<AgentStateSyncDomain>('policy')
   const [broadcastEntityKey, setBroadcastEntityKey] = useState('rule-sandbox-strict-guard')
   const [broadcastAction, setBroadcastAction] = useState('policy_rule_updated')
-  const [broadcastSummary, setBroadcastSummary] = useState(
-    'Wymuszono bramkę require_approval dla operacji zapisu w oknie Polityk — natychmiastowa synchronizacja wszystkich sesji agentów.',
-  )
+  const [broadcastSummary, setBroadcastSummary] = useState(() => t('sync.summary.policy'))
   const [simulateRemoteWindow, setSimulateRemoteWindow] = useState(true)
   const [broadcastBusy, setBroadcastBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -121,7 +120,7 @@ export function AgentStateSyncBar({
           body: {
             sessionId: `ses_${localTabId.replace(/^tab_/, '')}`,
             agentId: 'operator-active-console',
-            agentRole: 'Aktywna Karta Konsoli Operatora (BroadcastChannel Peer)',
+            agentRole: t('sync.activeTabRole'),
             tabInstanceId: localTabId,
             sinceRevision: sinceRev ?? 0,
           },
@@ -193,7 +192,7 @@ export function AgentStateSyncBar({
       setLastLiveAlert(frame)
       onCrossTabMutationReceived(frame)
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Nie udało się rozgłosić zmiany stanu.')
+      setActionError(err instanceof Error ? err.message : t('sync.broadcastFailed'))
     } finally {
       setBroadcastBusy(false)
     }
@@ -204,30 +203,24 @@ export function AgentStateSyncBar({
       setBroadcastDomain('policy')
       setBroadcastAction('policy_rule_updated')
       setBroadcastEntityKey('rule-workspace-write-guard')
-      setBroadcastSummary(
-        'Operator zaostrzył politykę "rule-workspace-write-guard" do require_approval w drugim oknie przeglądarki — wszystkie aktywne sesje agentów zaktualizowane w czasie rzeczywistym.',
-      )
+      setBroadcastSummary(t('sync.summary.policy'))
     } else if (preset === 'skill') {
       setBroadcastDomain('skill')
       setBroadcastAction('skill_added_and_mounted')
       setBroadcastEntityKey('zero-trust-contract-auditor')
-      setBroadcastSummary(
-        'Operator dodał skill "zero-trust-contract-auditor@1.2.0" w oknie Skilli — natychmiast zamontowano go we wszystkich aktywnych sesjach agentów przez BroadcastChannel.',
-      )
+      setBroadcastSummary(t('sync.summary.skill'))
     } else {
       setBroadcastDomain('shared_memory')
       setBroadcastAction('shared_memory_upserted')
       setBroadcastEntityKey('shared/policies/live-session-invariants')
-      setBroadcastSummary(
-        'Zaktualizowano wpis współdzielonej pamięci MCP "shared/policies/live-session-invariants" i zsynchronizowano wektor stanu SHA-256.',
-      )
+      setBroadcastSummary(t('sync.summary.memory'))
     }
   }
 
   const rev = statusReport?.monotonicRevision ?? 3
   const vectorShort = statusReport?.stateVectorSha256
     ? statusReport.stateVectorSha256.slice(0, 10)
-    : 'syncing…'
+    : t('sync.syncing')
   const sessionsCount = statusReport?.activeAgentSessionsCount ?? 3
   const tabsCount = Math.max(peerTabs.length, statusReport?.activeTabInstancesCount ?? 1)
 
@@ -238,17 +231,17 @@ export function AgentStateSyncBar({
         type="button"
         onClick={() => setDrawerOpen(true)}
         className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-ok/30 bg-ok/10 hover:bg-ok/15 text-xs transition-colors cursor-pointer"
-        title="Otwórz Agent State Sync (BroadcastChannel Cross-Tab & Multi-Session Monitor)"
+        title={t('sync.title')}
       >
         <Radio className="w-3.5 h-3.5 text-ok animate-pulse shrink-0" />
         <span className="font-medium text-ok hidden sm:inline">
-          State Sync
+          {t('sync.stateSync')}
         </span>
         <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-ok/20 text-ok">
           rev #{rev}
         </span>
         <span className="hidden lg:inline font-mono text-[11px] text-ink">
-          {sessionsCount} sesji · {tabsCount} kart
+          {t('sync.sessionsTabs', { sessions: sessionsCount, tabs: tabsCount })}
         </span>
       </button>
 
@@ -275,13 +268,13 @@ export function AgentStateSyncBar({
                   onClick={() => setDrawerOpen(true)}
                   className="cursor-pointer text-micro text-ok hover:underline"
                 >
-                  Szczegóły →
+                  {t('sync.details')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setLastLiveAlert(null)}
                   className="cursor-pointer p-0.5 text-ph-dim hover:text-ph"
-                  aria-label="Zamknij powiadomienie synchronizacji"
+                  aria-label={t('sync.closeBanner')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -289,7 +282,7 @@ export function AgentStateSyncBar({
             </div>
             <p className="text-ph-dim">{lastLiveAlert.summary}</p>
             <p className="font-mono text-micro text-ph-dim">
-              Kanał: {lastLiveAlert.channelName} · Źródło: {lastLiveAlert.originTabId}
+              {t('sync.channelOrigin', { channel: lastLiveAlert.channelName, origin: lastLiveAlert.originTabId })}
             </p>
           </div>,
           bannerSlot,
@@ -301,7 +294,7 @@ export function AgentStateSyncBar({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Agent State Sync — Monitor BroadcastChannel i Sesji Agentów"
+            aria-label={t('sync.dialogLabel')}
             className="w-full max-w-3xl h-full sm:h-[90vh] bg-surface border border-line sm:rounded-lg flex flex-col overflow-hidden shadow-2xl"
           >
             {/* Header */}
@@ -315,8 +308,8 @@ export function AgentStateSyncBar({
                     Agent State Sync Service (Cross-Tab BroadcastChannel API)
                   </h2>
                   <p className="text-xs text-muted-ink font-mono truncate">
-                    Kanał: {AGENT_STATE_SYNC_CHANNEL_NAME} · Karta lokalna: {localTabId} ·{' '}
-                    {bcSupported ? 'Natywny BroadcastChannel aktywny' : 'Tryb Storage Fallback'}
+                    {t('sync.channelOrigin', { channel: AGENT_STATE_SYNC_CHANNEL_NAME, origin: localTabId })} ·{' '}
+                    {bcSupported ? t('sync.nativeChannel') : t('sync.storageFallback')}
                   </p>
                 </div>
               </div>
@@ -328,13 +321,13 @@ export function AgentStateSyncBar({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-line text-xs font-medium hover:bg-raised cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-                  <span>Reconcile</span>
+                  <span>{t('sync.reconcile')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   className="p-1.5 rounded border border-line text-muted-ink hover:text-ink cursor-pointer"
-                  aria-label="Zamknij panel Agent State Sync"
+                  aria-label={t('sync.closeDrawer')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -347,19 +340,19 @@ export function AgentStateSyncBar({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-md border border-line bg-raised/70">
                   <span className="text-[11px] text-muted-ink block">
-                    Monotoniczna Rewizja Stanu
+                    {t('sync.revision')}
                   </span>
                   <span className="text-base font-bold font-mono tabular-nums text-ok">
                     rev #{rev}
                   </span>
                   <span className="text-[11px] text-muted-ink block mt-0.5">
-                    Ostatni sync: {formatRelativeSeconds(statusReport?.lastEventAt)}
+                    {t('sync.lastSync', { value: formatRelativeSeconds(statusReport?.lastEventAt) })}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-md border border-line bg-raised/70">
                   <span className="text-[11px] text-muted-ink block">
-                    Wektor Stanu SHA-256
+                    {t('sync.vector')}
                   </span>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <span className="text-xs font-bold font-mono truncate">
@@ -376,38 +369,38 @@ export function AgentStateSyncBar({
                           }
                         }}
                         className="p-1 rounded hover:bg-raised cursor-pointer"
-                        title="Skopiuj pełny skrót SHA-256 wektora stanu"
+                        title={t('sync.copyVector')}
                       >
                         <Copy className="w-3 h-3" />
                       </button>
                     )}
                   </div>
                   <span className="text-[11px] text-muted-ink block mt-0.5">
-                    {copiedHash ? 'Skopiowano SHA-256!' : 'Polityki + Skille + Pamięć'}
+                    {copiedHash ? t('sync.copied') : t('sync.vectorParts')}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-md border border-line bg-raised/70">
                   <span className="text-[11px] text-muted-ink block">
-                    Zsynchronizowane Sesje Agentów
+                    {t('sync.sessions')}
                   </span>
                   <span className="text-base font-bold font-mono tabular-nums text-accent">
-                    {sessionsCount} aktywne
+                    {plural('sync.active', sessionsCount)}
                   </span>
                   <span className="text-[11px] text-muted-ink block mt-0.5">
-                    100% zgodności wektora
+                    {t('sync.vectorMatch')}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-md border border-line bg-raised/70">
                   <span className="text-[11px] text-muted-ink block">
-                    Połączone Karty / Instancje
+                    {t('sync.tabs')}
                   </span>
                   <span className="text-base font-bold font-mono tabular-nums text-accent">
-                    {tabsCount} instancje
+                    {plural('sync.tab', tabsCount)}
                   </span>
                   <span className="text-[11px] text-muted-ink font-mono truncate block mt-0.5">
-                    Ta karta: {localTabId}
+                    {t('sync.thisTab', { tab: localTabId })}
                   </span>
                 </div>
               </div>
@@ -418,10 +411,10 @@ export function AgentStateSyncBar({
                   <div>
                     <h3 className="text-xs font-semibold text-ink flex items-center gap-1.5">
                       <Send className="w-3.5 h-3.5 text-accent" />
-                      <span>Natychmiastowy Broadcast Zmiany Stanu (Polityka / Skill / Wspólna Pamięć MCP)</span>
+                      <span>{t('sync.broadcastHeading')}</span>
                     </h3>
                     <p className="text-[11px] text-ink mt-0.5">
-                      Wyślij aktualizację przez <code className="font-mono">BroadcastChannel({AGENT_STATE_SYNC_CHANNEL_NAME})</code> oraz rejestr MCP — wszystkie otwarte karty i aktywne sesje agentów otrzymają nową rewizję natychmiast.
+                      {t('sync.broadcastHelp', { channel: AGENT_STATE_SYNC_CHANNEL_NAME })}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -430,21 +423,21 @@ export function AgentStateSyncBar({
                       onClick={() => applyQuickPreset('policy')}
                       className="px-2 py-1 rounded border border-warn/40 bg-warn/10 text-warn text-[11px] font-medium hover:bg-warn/20 cursor-pointer"
                     >
-                      Preset: Zmiana Polityki
+                      {t('sync.presetPolicy')}
                     </button>
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('skill')}
                       className="px-2 py-1 rounded border border-ok/40 bg-ok/10 text-ok text-[11px] font-medium hover:bg-ok/20 cursor-pointer"
                     >
-                      Preset: Dodanie Skilla
+                      {t('sync.presetSkill')}
                     </button>
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('memory')}
                       className="px-2 py-1 rounded border border-accent/40 bg-accent/10 text-accent text-[11px] font-medium hover:bg-accent/20 cursor-pointer"
                     >
-                      Preset: Pamięć MCP
+                      {t('sync.presetMemory')}
                     </button>
                   </div>
                 </div>
@@ -452,23 +445,23 @@ export function AgentStateSyncBar({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink mb-1">
-                      Domena stanu MCP
+                      {t('sync.domainLabel')}
                     </label>
                     <select
                       value={broadcastDomain}
                       onChange={(e) => setBroadcastDomain(e.target.value as AgentStateSyncDomain)}
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                     >
-                      <option value="policy">policy (Polityka bezpieczeństwa)</option>
-                      <option value="skill">skill (Nowy lub zmieniony Skill)</option>
-                      <option value="universal_registry">universal_registry (Universal Registry)</option>
-                      <option value="shared_memory">shared_memory (Wspólna pamięć MCP)</option>
-                      <option value="blackboard">blackboard (Kontrakt Blackboard)</option>
+                      <option value="policy">{t('sync.domainPolicy')}</option>
+                      <option value="skill">{t('sync.domainSkill')}</option>
+                      <option value="universal_registry">{t('sync.domainRegistry')}</option>
+                      <option value="shared_memory">{t('sync.domainMemory')}</option>
+                      <option value="blackboard">{t('sync.domainBlackboard')}</option>
                     </select>
                   </div>
                   <div>
                     <label className="block text-[11px] font-medium text-ink mb-1">
-                      Klucz encji (reguła / slug skilla / klucz pamięci)
+                      {t('sync.entityKeyLabel')}
                     </label>
                     <input
                       type="text"
@@ -479,7 +472,7 @@ export function AgentStateSyncBar({
                   </div>
                   <div>
                     <label className="block text-[11px] font-medium text-ink mb-1">
-                      Operacja (action)
+                      {t('sync.actionLabel')}
                     </label>
                     <input
                       type="text"
@@ -492,7 +485,7 @@ export function AgentStateSyncBar({
 
                 <div>
                   <label className="block text-[11px] font-medium text-ink mb-1">
-                    Opis propagowanej zmiany stanu
+                    {t('sync.summaryLabel')}
                   </label>
                   <input
                     type="text"
@@ -515,7 +508,7 @@ export function AgentStateSyncBar({
                       className="rounded border-line"
                     />
                     <span>
-                      Symuluj emisję z drugiego otwartego okna operatora (<code className="font-mono">tab_remote_window_2</code>)
+                      {t('sync.simulateRemote')}
                     </span>
                   </label>
 
@@ -527,9 +520,7 @@ export function AgentStateSyncBar({
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>
-                      {broadcastBusy
-                        ? 'Rozgłaszanie przez BroadcastChannel…'
-                        : 'Rozgłoś aktualizację do wszystkich sesji i kart'}
+                      {broadcastBusy ? t('sync.broadcasting') : t('sync.broadcastSubmit')}
                     </span>
                   </button>
                 </div>
@@ -540,10 +531,10 @@ export function AgentStateSyncBar({
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-ok" />
-                    <span>Aktywne Sesje Agentów i Instancje Kart (Hot-Synced Sessions)</span>
+                    <span>{t('sync.sessionsHeading')}</span>
                   </h3>
                   <span className="text-[11px] text-muted-ink font-mono">
-                    Wszystkie sesje na rewizji #{rev}
+                    {t('sync.allAtRevision', { revision: rev })}
                   </span>
                 </div>
 
@@ -551,11 +542,11 @@ export function AgentStateSyncBar({
                   <table className="w-full min-w-[520px] text-left border-collapse">
                     <thead>
                       <tr className="bg-raised/80 border-b border-line text-[11px] text-muted-ink">
-                        <th className="py-2 px-3 font-medium">Sesja / Agent</th>
-                        <th className="py-2 px-3 font-medium">Karta (Tab ID)</th>
-                        <th className="py-2 px-3 font-medium">Rewizja / Status</th>
-                        <th className="py-2 px-3 font-medium">Zastosowane Polityki</th>
-                        <th className="py-2 px-3 font-medium">Zamontowane Skille i Pamięć</th>
+                        <th className="py-2 px-3 font-medium">{t('sync.colSession')}</th>
+                        <th className="py-2 px-3 font-medium">{t('sync.colTab')}</th>
+                        <th className="py-2 px-3 font-medium">{t('sync.colRevision')}</th>
+                        <th className="py-2 px-3 font-medium">{t('sync.colPolicies')}</th>
+                        <th className="py-2 px-3 font-medium">{t('sync.colSkills')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -581,7 +572,7 @@ export function AgentStateSyncBar({
                               }`}
                             >
                               {sub.tabInstanceId}
-                              {sub.tabInstanceId === localTabId ? ' (ta karta)' : ''}
+                              {sub.tabInstanceId === localTabId ? t('sync.thisTabBadge') : ''}
                             </span>
                           </td>
                           <td className="py-2.5 px-3 align-top">
@@ -595,12 +586,15 @@ export function AgentStateSyncBar({
                           </td>
                           <td className="py-2.5 px-3 align-top text-[11px]">
                             <div className="font-mono">
-                              {sub.appliedPolicySnapshot.rulesCount} reguł ({sub.appliedPolicySnapshot.requireApprovalRulesCount} zgód,{' '}
-                              {sub.appliedPolicySnapshot.denyRulesCount} blokad)
+                              {t('sync.rules', {
+                                rules: sub.appliedPolicySnapshot.rulesCount,
+                                approvals: sub.appliedPolicySnapshot.requireApprovalRulesCount,
+                                denies: sub.appliedPolicySnapshot.denyRulesCount,
+                              })}
                             </div>
                             {sub.appliedPolicySnapshot.lastPolicyEventId && (
                               <div className="text-[10px] font-mono text-warn">
-                                Ost. polityka: {sub.appliedPolicySnapshot.lastPolicyEventId}
+                                {t('sync.lastPolicy', { id: sub.appliedPolicySnapshot.lastPolicyEventId })}
                               </div>
                             )}
                           </td>
@@ -616,12 +610,12 @@ export function AgentStateSyncBar({
                               ))}
                               {sub.appliedSkillSlugs.length > 4 && (
                                 <span className="text-[10px] font-mono text-muted-ink">
-                                  +{sub.appliedSkillSlugs.length - 4} więcej
+                                  {t('sync.moreSkills', { count: sub.appliedSkillSlugs.length - 4 })}
                                 </span>
                               )}
                             </div>
                             <div className="text-[10px] font-mono text-muted-ink">
-                              Klucze wspólnej pamięci MCP: {sub.appliedMemoryKeysCount}
+                              {t('sync.memoryKeys', { count: sub.appliedMemoryKeysCount })}
                             </div>
                           </td>
                         </tr>
@@ -636,7 +630,7 @@ export function AgentStateSyncBar({
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold flex items-center gap-1.5">
                     <Activity className="w-4 h-4 text-accent" />
-                    <span>Dziennik Zdarzeń Agent State Sync (BroadcastChannel &amp; MCP Shared Memory Ledger)</span>
+                    <span>{t('sync.ledgerHeading')}</span>
                   </h3>
                   <div className="flex items-center gap-2">
                     {onNavigate && (
@@ -650,7 +644,7 @@ export function AgentStateSyncBar({
                           className="inline-flex items-center gap-1 text-[11px] text-warn hover:underline cursor-pointer"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Bramka Zgód</span>
+                          <span>{t('sync.goApprovals')}</span>
                         </button>
                         <button
                           type="button"
@@ -661,7 +655,7 @@ export function AgentStateSyncBar({
                           className="inline-flex items-center gap-1 text-[11px] text-ok hover:underline cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>Skille</span>
+                          <span>{t('sync.goSkills')}</span>
                         </button>
                         <button
                           type="button"
@@ -672,7 +666,7 @@ export function AgentStateSyncBar({
                           className="inline-flex items-center gap-1 text-[11px] text-accent hover:underline cursor-pointer"
                         >
                           <Database className="w-3.5 h-3.5" />
-                          <span>Koordynacja MCP</span>
+                          <span>{t('sync.goCoordination')}</span>
                         </button>
                       </>
                     )}
@@ -685,15 +679,9 @@ export function AgentStateSyncBar({
                       data-testid="state-sync-empty"
                       className="p-3 rounded-lg border border-dashed border-line text-xs text-ink space-y-1"
                     >
-                      <p className="font-semibold text-ink">Brak zdarzeń synchronizacji</p>
-                      <p>
-                        Świeży home nie ma historii. Pierwsze zdarzenie pojawi się, gdy agent zapisze notatkę,
-                        zaktualizuje skill albo zmieni politykę.
-                      </p>
-                      <p>
-                        Krok dalej: wykonaj <code className="font-mono">memory_set</code> i wróć tutaj — lista pokaże
-                        wtedy prawdziwe zdarzenie z jego numerem rewizji.
-                      </p>
+                      <p className="font-semibold text-ink">{t('sync.emptyTitle')}</p>
+                      <p>{t('sync.emptyHelp1')}</p>
+                      <p>{t('sync.emptyHelp2')}</p>
                     </div>
                   )}
                   {(statusReport?.recentEvents ?? []).map((ev) => {
@@ -711,7 +699,7 @@ export function AgentStateSyncBar({
                             <span
                               className={`px-2 py-0.5 rounded border text-[11px] font-medium ${badge.colorClass}`}
                             >
-                              {badge.label}
+                              {t(badge.labelKey)}
                             </span>
                             <span className="font-mono text-xs font-semibold text-ink">
                               {ev.entityKey}
@@ -729,10 +717,14 @@ export function AgentStateSyncBar({
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-muted-ink pt-0.5">
                           <span>
-                            Karta źródłowa: <strong className="text-ink">{ev.originTabId}</strong> · Aktor: {ev.originActor}
+                            {t('sync.frameOrigin', { tab: ev.originTabId, actor: ev.originActor })}
                           </span>
                           <span>
-                            Zaktualizowane sesje ({ev.propagatedCount}): {ev.propagatedAgentSessionIds.join(', ')} · sha256:{ev.stateVectorSha256.slice(0, 10)}
+                            {t('sync.updatedSessions', {
+                              count: ev.propagatedCount,
+                              sessions: ev.propagatedAgentSessionIds.join(', '),
+                              hash: ev.stateVectorSha256.slice(0, 10),
+                            })}
                           </span>
                         </div>
                       </div>
@@ -742,7 +734,7 @@ export function AgentStateSyncBar({
                   {recentBusFrames.length > 0 && (
                     <div className="pt-2">
                       <h4 className="text-[11px] font-semibold text-muted-ink mb-1.5">
-                        Odebrane ramki lokalnej szyny BroadcastChannel w tej karcie ({recentBusFrames.length})
+                        {t('sync.receivedFrames', { count: recentBusFrames.length })}
                       </h4>
                       <div className="space-y-1">
                         {recentBusFrames.slice(0, 5).map((frame) => (
