@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (357 Tools Across 46 Groups)](#3-mcp-tool-catalog-357-tools-across-46-groups)
+3. [MCP Tool Catalog (357 Tools Across 47 Groups)](#3-mcp-tool-catalog-357-tools-across-47-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -98,13 +98,14 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (357 Tools Across 46 Groups)
+## 3. MCP Tool Catalog (357 Tools Across 47 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
 | `orchestrator` | `orchestrator_sync`, `orchestrator_claim_paths`, `orchestrator_publish_contract`, `orchestrator_handoff`, `orchestrator_checkpoint_workstream`, `orchestrator_status`, `orchestrator_resource_status` | Multi-agent project coordination, exclusive write-path leases, contracts, handoffs, and dependency/resource monitoring |
 | `dojo_scheduler` | `dojo_schedule_list`, `dojo_schedule_create`, `dojo_schedule_toggle`, `dojo_schedule_run_now`, `dojo_schedule_delete` | Persistent cron/interval Dojo background tasks triggered by Project Orchestrator even offline |
 | `traces` | `trace_record`, `trace_query`, `trace_analyze`, `usage_report`, `interaction_log_query` | Tool telemetry, p50/p95 latency, token usage, and multi-agent Collaboration ID dialogue audit |
+| `agent_self` | `agent_inbox`, `agent_command_ack`, `agent_command_result` | The only agent tools an agent token may reach: read its own inbox and close a command; the registry tools stay behind the `agents:write` scope |
 | `environment` | `env_overview`, `env_check` | Directory roots, resource counts, open tasks, and host toolchain diagnostics |
 | `evolution` | `skill_versions`, `skill_diff`, `skill_rollback`, `reflection_propose`, `eval_suite_save`, `profiler_analyze`, `profiler_estimate_cost`, `trace_optimize_prompt`, `memory_cross_pollinate`, `snapshot_create`, `snapshot_verify`, `snapshot_restore` | Skill versioning, reflections, evals, profiling, prompt optimization, Memory Fusion, and Ed25519 snapshots |
 | `governance` | `policy_status`, `policy_simulate` | Active policy rules inspection and What-If rule simulation |

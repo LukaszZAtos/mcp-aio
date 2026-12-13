@@ -3,7 +3,7 @@
 The marketing page for **MCP-AIO**, the MCP server and console in the
 [mcp-aio](https://github.com/LukaszZAtos/mcp-aio) repository: memory, skills,
 files, a sandbox, goals, an orchestrator, RAG, Docker and Cloudflare hosting,
-inference and a console — 338 tools in 45 groups.
+inference and a console — 357 tools in 47 groups.
 
 ```sh
 bun install
@@ -42,7 +42,7 @@ ten top-level links still fit at 1024 px.
   from the registry: `src/chart-data.ts` (the group bars) and
   `src/profile-data.ts` (the client profiles behind the catalogue filter and
   the comparison table). It also checks that every profile group exists and
-  that the coding profile adds up to the measured 40 tools in 8 groups. Run it
+  that the coding profile adds up to the measured subset of the catalogue. Run it
   with `MCP_AIO_DIR=/path/to/mcp-aio bun run check:facts` against a checkout,
   or with no variable to read GitHub `main`. After the registry changes, run
   `bun run check:facts --write` to refresh the generated rows.
@@ -51,9 +51,9 @@ ten top-level links still fit at 1024 px.
 - Every other string, command and link: `src/content.ts`. Change it first.
 - Console captures: three figures, each copied out of `console/docs` by
   `scripts/copy-images.mjs` before every build, so no capture is stored twice:
-  `console-overview.png` (hero, from `proof-themes/phosphor-overview.png`,
-  2880×1800), `console-catalog.png` (from `proof-i18n/mcp-catalog-and-bridge-en-1440.png`,
-  1280×844) and `console-approval.png` (from `proof-i18n/approval-gate-en-1440.png`,
+  `console-overview.png` (hero, from `console/docs/proof-themes/phosphor-overview.png`,
+  2880×1800), `console-catalog.png` (from `console/docs/proof-i18n/mcp-catalog-and-bridge-en-1440.png`,
+  1280×844) and `console-approval.png` (from `console/docs/proof-i18n/approval-gate-en-1440.png`,
   1280×844). `Shot` serves one PNG and no WebP variant. Captions and alt
   text live in `CONSOLE_SHOTS` and describe what each capture shows; the console
   follows the operator's language, so these run its Polish interface.

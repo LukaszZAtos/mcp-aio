@@ -430,7 +430,10 @@ function consoleRegistry() {
   }
   const end = source.indexOf('\n]', start)
   const block = source.slice(start, end === -1 ? undefined : end)
-  const entries = [...block.matchAll(/\{\s*group:\s*'([^']+)',\s*tools:\s*\[([\s\S]*?)\]/g)].map((match) => ({
+  // A comment may sit between `{` and `group:`, so the pattern has to step over
+  // one. Without that it skipped `agent_self` and reported 46 groups and 354
+  // tools for a registry that holds 47 and 357.
+  const entries = [...block.matchAll(/\{\s*(?:\/\/[^\n]*\n\s*)*group:\s*'([^']+)',\s*tools:\s*\[([\s\S]*?)\]/g)].map((match) => ({
     group: match[1],
     tools: [...match[2].matchAll(/'([A-Za-z0-9_]+)'/g)].map((tool) => tool[1]),
   }))
@@ -438,7 +441,10 @@ function consoleRegistry() {
     fail(where, `only ${entries.length} groups parsed from TOOL_GROUPS; the parser is out of date`)
     return null
   }
-  return { groups: entries.map((entry) => entry.group), tools: entries.flatMap((entry) => entry.tools), entries }
+  // Three tools sit in two groups, so the flat list is longer than the number of
+  // tools the product advertises. The count has to be distinct names.
+  const flat = entries.flatMap((entry) => entry.tools)
+  return { groups: entries.map((entry) => entry.group), tools: [...new Set(flat)], entries }
 }
 
 /**
