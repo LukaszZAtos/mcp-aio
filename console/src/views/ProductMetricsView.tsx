@@ -73,7 +73,7 @@ function stateClass(state: ProductMetricView['state']): string {
   if (state === 'ok') return 'border-ok/60 text-ok'
   if (state === 'warning') return 'border-warn/60 text-warn'
   if (state === 'critical') return 'border-danger/70 text-danger'
-  return 'border-ph-faint text-ph-dim'
+  return 'border-ph-faint text-ink'
 }
 
 function formatValue(metric: ProductMetricView): string {
@@ -126,10 +126,10 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
               <Gauge className="h-4 w-4 shrink-0" aria-hidden="true" />
               <h2 className="text-lead uppercase tracking-wide">{__t('metryki-produktu-po076u')}</h2>
             </div>
-            <p className="text-body text-ph-dim">
+            <p className="text-body text-ink">
               {__t('piec-metryk-liczonych-z-plikow-33x190')}</p>
             {data && (
-              <p className="font-mono text-micro tabular-nums text-ph-dim">
+              <p className="font-mono text-micro tabular-nums text-ink">
                 {__t('wyliczono-htdy47')}{' '}{formatTimestamp(data.generatedAt)} {__t('pierwszy-zapis-w-home-3x8vw8')}{' '}
                 {data.firstRecordAt ? formatTimestamp(data.firstRecordAt) : __t('brak-vgti7p')}
               </p>
@@ -144,7 +144,7 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
                   onClick={() => setDays(value as 7 | 30)}
                   aria-pressed={days === value}
                   className={`cursor-pointer px-2.5 py-1 text-body ${
-                    days === value ? 'bg-ph text-ph-ink [text-shadow:none]' : 'text-ph-dim hover:text-ph'
+                    days === value ? 'bg-ph text-ph-ink [text-shadow:none]' : 'text-ink hover:text-ph'
                   }`}
                 >
                   {value} {__t('dni-mxs1fu')}{' '}</button>
@@ -165,7 +165,7 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-danger">
+        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
           {error}
         </div>
       )}
@@ -185,14 +185,14 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-lead uppercase tracking-wide">
+              <h3 className="text-lead uppercase tracking-wide text-ink">
                 {__t('alerty-slo-ostatnie-ca24c6')}{' '}{days} {__t('dni-mxs1fu')}{' '}</h3>
-              <span className="font-mono text-micro tabular-nums text-ph-dim">
+              <span className="font-mono text-micro tabular-nums text-ink">
                 {alerts.length === 0 ? __t('brak-przekroczen-uwg7kq') : __t('0-przekroczen-1-krytycznych-ni8b3c', { 0: alerts.length, 1: critical })}
               </span>
             </div>
             {alerts.length === 0 ? (
-              <p className="mt-2 text-body text-ph-dim">
+              <p className="mt-2 text-body text-ink">
                 {__t('kazda-metryka-z-progiem-jest-2038jt')}</p>
             ) : (
               <ul className="mt-3 space-y-2">
@@ -207,7 +207,7 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden="true" />
                     )}
                     <span className="font-mono text-micro text-ph">{alert.code}</span>
-                    <span className="min-w-0 text-body text-ph-dim">{alert.message}</span>
+                    <span className="min-w-0 text-body text-ink">{alert.message}</span>
                   </li>
                 ))}
               </ul>
@@ -221,7 +221,7 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="text-lead">{metric.label}</h3>
-                      <p className="font-mono text-micro uppercase tracking-wide text-ph-dim">{metric.id}</p>
+                      <p className="font-mono text-micro uppercase tracking-wide text-ink">{metric.id}</p>
                     </div>
                     <span className={`shrink-0 border px-1.5 py-0.5 font-mono text-micro ${stateClass(metric.state)}`}>
                       {stateLabel(metric.state)}
@@ -231,39 +231,39 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
                   <div className="flex items-end gap-2">
                     <span className="font-mono text-2xl tabular-nums text-ph">{formatValue(metric)}</span>
                     {metric.direction === 'lower_is_better' && (
-                      <ArrowDownRight className="mb-1 h-3.5 w-3.5 text-ph-dim" aria-hidden="true" />
+                      <ArrowDownRight className="mb-1 h-3.5 w-3.5 text-ink" aria-hidden="true" />
                     )}
                     {metric.direction === 'higher_is_better' && (
-                      <ArrowUpRight className="mb-1 h-3.5 w-3.5 text-ph-dim" aria-hidden="true" />
+                      <ArrowUpRight className="mb-1 h-3.5 w-3.5 text-ink" aria-hidden="true" />
                     )}
                   </div>
 
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-micro">
                     <div>
-                      <dt className="text-ph-dim">{__t('cel-ct8l4b')}{metric.targetScope})</dt>
+                      <dt className="text-ink">{__t('cel-ct8l4b')}{metric.targetScope})</dt>
                       <dd className="font-mono tabular-nums">{formatTarget(metric, metric.target)}</dd>
                     </div>
                     <div>
-                      <dt className="text-ph-dim">{__t('cel-1-0-7vswou')}</dt>
+                      <dt className="text-ink">{__t('cel-1-0-7vswou')}</dt>
                       <dd className="font-mono tabular-nums">{formatTarget(metric, metric.stretch)}</dd>
                     </div>
                     <div>
-                      <dt className="text-ph-dim">{__t('proby-qvyo9l')}</dt>
+                      <dt className="text-ink">{__t('proby-qvyo9l')}</dt>
                       <dd className="font-mono tabular-nums">{metric.samples}</dd>
                     </div>
                     <div>
-                      <dt className="text-ph-dim">{__t('kierunek-af0rw5')}</dt>
+                      <dt className="text-ink">{__t('kierunek-af0rw5')}</dt>
                       <dd className="font-mono">{metric.direction === 'measure' ? __t('pomiar-8ndz6x') : metric.direction === 'lower_is_better' ? __t('mniej-lepiej-9svppk') : __t('wiecej-lepiej-1chtqc')}</dd>
                     </div>
                   </dl>
 
-                  <div className="overflow-x-auto">
+                  <div tabIndex={0} className="overflow-x-auto">
                     <table className="w-full border-collapse text-left text-micro">
                       <caption className="sr-only">{__t('zrodla-liczby-mi25dj')}</caption>
                       <tbody>
                         {Object.entries(metric.sources).map(([key, value]) => (
                           <tr key={key} className="border-t border-ph-faint/60">
-                            <th scope="row" className="py-1 pr-2 font-normal text-ph-dim">
+                            <th scope="row" className="py-1 pr-2 font-normal text-ink">
                               {key}
                             </th>
                             <td className="py-1 text-right font-mono tabular-nums">
@@ -275,7 +275,7 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
                     </table>
                   </div>
 
-                  {metric.note && <p className="text-micro leading-relaxed text-ph-dim">{metric.note}</p>}
+                  {metric.note && <p className="text-micro leading-relaxed text-ink">{metric.note}</p>}
                 </div>
                 <div className="tube-layer tube-scanlines" aria-hidden="true" />
                 <div className="tube-layer tube-vignette" aria-hidden="true" />
@@ -284,12 +284,12 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
           </div>
 
           <section className="border-2 border-ph-faint bg-glass p-4">
-            <h3 className="text-lead uppercase tracking-wide">{__t('skad-liczby-pochodza-0gci77')}</h3>
+            <h3 className="text-lead uppercase tracking-wide text-ink">{__t('skad-liczby-pochodza-0gci77')}</h3>
             {data && (
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full border-collapse text-left text-micro">
                   <thead>
-                    <tr className="border-b border-ph-faint text-ph-dim">
+                    <tr className="border-b border-ph-faint text-ink">
                       <th scope="col" className="py-1.5 pr-3 font-normal">{__t('zrodlo-xcky0e')}</th>
                       <th scope="col" className="py-1.5 pr-3 font-normal">{__t('rekordy-jnwcsn')}</th>
                       <th scope="col" className="py-1.5 font-normal">{__t('uciete-wiersze-b9hi7d')}</th>
@@ -305,7 +305,7 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
                       [__t('promocje-c3-l1uavt'), data.sources.promotions.total, data.sources.promotions.skipped],
                     ].map(([label, records, skipped]) => (
                       <tr key={String(label)} className="border-b border-ph-faint/50">
-                        <th scope="row" className="py-1.5 pr-3 font-normal text-ph-dim">{label}</th>
+                        <th scope="row" className="py-1.5 pr-3 font-normal text-ink">{label}</th>
                         <td className="py-1.5 pr-3 font-mono tabular-nums">{records}</td>
                         <td className="py-1.5 font-mono tabular-nums">{skipped}</td>
                       </tr>
@@ -316,9 +316,9 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
             )}
             {data && data.deferred.length > 0 && (
               <div className="mt-4 space-y-1">
-                <p className="text-micro text-ph-dim">
+                <p className="text-micro text-ink">
                   {__t('metryki-z-tabeli-3-8-jkzmw7')}</p>
-                <ul className="space-y-0.5 text-micro text-ph-dim">
+                <ul className="space-y-0.5 text-micro text-ink">
                   {data.deferred.map((entry) => (
                     <li key={entry.id} className="font-mono">
                       {entry.id} {__t('wymaga-vzfzob')}{' '}{entry.needs}

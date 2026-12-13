@@ -13,7 +13,7 @@
 :root,
 [data-phosphor='orange'] {
   --ph: #ff9f2e;
-  --ph-dim: #e08a2a;
+  --ph-dim: #e89a3c;
   --ph-faint: #8a5418;
   --ph-muted: #cf9331;
   --ph-ink: #1c0900;
@@ -147,7 +147,7 @@
   --border-strong: #bfa986;
   --text: #33291d;
   --muted: #65543f;
-  --accent: #8a4a10;
+  --accent: #7c410b;
   --accent-2: #0f6357;
   --success: #1f5a2b;
   --warn: #7a5300;
@@ -166,7 +166,7 @@
   --text: #eceff4;
   --muted: #cfd7e4;
   --accent: #8fd0e1;
-  --accent-2: #c6a5c9;
+  --accent-2: #d0b5d3;
   --success: #b2d59a;
   --warn: #f0d391;
   --error: #f2b3b8;
@@ -231,7 +231,7 @@
 :root[data-theme]:not([data-theme='phosphor']) {
   --void: var(--bg-deep);
   --ph: var(--accent);
-  --ph-dim: color-mix(in srgb, var(--accent) 80%, var(--text));
+  --ph-dim: color-mix(in srgb, var(--muted) 85%, var(--text));
   --ph-faint: color-mix(in srgb, var(--accent) 35%, var(--border));
   --ph-muted: var(--muted);
   --ph-ink: var(--bg);
@@ -1453,3 +1453,83 @@ body {
 button {
   max-width: 100%;
 }
+
+/* A tinted plate is opaque and drawn from the deep surface. Nested plates used
+   to compound until the fill sat a third of the way to the hue, and the ink on
+   it fell under four to one. */
+.bg-accent\/5 { background-color: color-mix(in srgb, var(--accent) 5%, var(--bg-deep)); }
+.bg-accent\/10 { background-color: color-mix(in srgb, var(--accent) 10%, var(--bg-deep)); }
+.bg-accent\/15 { background-color: color-mix(in srgb, var(--accent) 15%, var(--bg-deep)); }
+.bg-accent\/20 { background-color: color-mix(in srgb, var(--accent) 20%, var(--bg-deep)); }
+.bg-accent\/25 { background-color: color-mix(in srgb, var(--accent) 25%, var(--bg-deep)); }
+.bg-accent\/30 { background-color: color-mix(in srgb, var(--accent) 30%, var(--bg-deep)); }
+.bg-ok\/5 { background-color: color-mix(in srgb, var(--success) 5%, var(--bg-deep)); }
+.bg-ok\/10 { background-color: color-mix(in srgb, var(--success) 10%, var(--bg-deep)); }
+.bg-ok\/15 { background-color: color-mix(in srgb, var(--success) 15%, var(--bg-deep)); }
+.bg-ok\/20 { background-color: color-mix(in srgb, var(--success) 20%, var(--bg-deep)); }
+.bg-ok\/25 { background-color: color-mix(in srgb, var(--success) 25%, var(--bg-deep)); }
+.bg-ok\/30 { background-color: color-mix(in srgb, var(--success) 30%, var(--bg-deep)); }
+.bg-warn\/5 { background-color: color-mix(in srgb, var(--warn) 5%, var(--bg-deep)); }
+.bg-warn\/10 { background-color: color-mix(in srgb, var(--warn) 10%, var(--bg-deep)); }
+.bg-warn\/15 { background-color: color-mix(in srgb, var(--warn) 15%, var(--bg-deep)); }
+.bg-warn\/20 { background-color: color-mix(in srgb, var(--warn) 20%, var(--bg-deep)); }
+.bg-warn\/25 { background-color: color-mix(in srgb, var(--warn) 25%, var(--bg-deep)); }
+.bg-warn\/30 { background-color: color-mix(in srgb, var(--warn) 30%, var(--bg-deep)); }
+.bg-danger\/5 { background-color: color-mix(in srgb, var(--error) 5%, var(--bg-deep)); }
+.bg-danger\/10 { background-color: color-mix(in srgb, var(--error) 10%, var(--bg-deep)); }
+.bg-danger\/15 { background-color: color-mix(in srgb, var(--error) 15%, var(--bg-deep)); }
+.bg-danger\/20 { background-color: color-mix(in srgb, var(--error) 20%, var(--bg-deep)); }
+.bg-danger\/25 { background-color: color-mix(in srgb, var(--error) 25%, var(--bg-deep)); }
+.bg-danger\/30 { background-color: color-mix(in srgb, var(--error) 30%, var(--bg-deep)); }
+
+/* A hue written on its own tint lands under 4.5:1 in the lighter palettes. The
+   chip keeps the tint, the border and the icon; its words take the page ink,
+   which every palette holds above that line on any of its plates. */
+.bg-accent\/5.text-accent, .bg-accent-soft.text-accent { color: var(--text); }
+.bg-accent\/10.text-accent, .bg-accent-soft.text-accent { color: var(--text); }
+.bg-accent\/15.text-accent, .bg-accent-soft.text-accent { color: var(--text); }
+.bg-accent\/20.text-accent, .bg-accent-soft.text-accent { color: var(--text); }
+.bg-accent\/25.text-accent, .bg-accent-soft.text-accent { color: var(--text); }
+.bg-accent\/30.text-accent, .bg-accent-soft.text-accent { color: var(--text); }
+.bg-ok\/5.text-ok, .bg-ok-soft.text-ok { color: var(--text); }
+.bg-ok\/10.text-ok, .bg-ok-soft.text-ok { color: var(--text); }
+.bg-ok\/15.text-ok, .bg-ok-soft.text-ok { color: var(--text); }
+.bg-ok\/20.text-ok, .bg-ok-soft.text-ok { color: var(--text); }
+.bg-ok\/25.text-ok, .bg-ok-soft.text-ok { color: var(--text); }
+.bg-ok\/30.text-ok, .bg-ok-soft.text-ok { color: var(--text); }
+.bg-warn\/5.text-warn, .bg-warn-soft.text-warn { color: var(--text); }
+.bg-warn\/10.text-warn, .bg-warn-soft.text-warn { color: var(--text); }
+.bg-warn\/15.text-warn, .bg-warn-soft.text-warn { color: var(--text); }
+.bg-warn\/20.text-warn, .bg-warn-soft.text-warn { color: var(--text); }
+.bg-warn\/25.text-warn, .bg-warn-soft.text-warn { color: var(--text); }
+.bg-warn\/30.text-warn, .bg-warn-soft.text-warn { color: var(--text); }
+.bg-danger\/5.text-danger, .bg-danger-soft.text-danger { color: var(--text); }
+.bg-danger\/10.text-danger, .bg-danger-soft.text-danger { color: var(--text); }
+.bg-danger\/15.text-danger, .bg-danger-soft.text-danger { color: var(--text); }
+.bg-danger\/20.text-danger, .bg-danger-soft.text-danger { color: var(--text); }
+.bg-danger\/25.text-danger, .bg-danger-soft.text-danger { color: var(--text); }
+.bg-danger\/30.text-danger, .bg-danger-soft.text-danger { color: var(--text); }
+.bg-accent\/5 .text-accent, .bg-accent-soft .text-accent { color: var(--text); }
+.bg-accent\/10 .text-accent, .bg-accent-soft .text-accent { color: var(--text); }
+.bg-accent\/15 .text-accent, .bg-accent-soft .text-accent { color: var(--text); }
+.bg-accent\/20 .text-accent, .bg-accent-soft .text-accent { color: var(--text); }
+.bg-accent\/25 .text-accent, .bg-accent-soft .text-accent { color: var(--text); }
+.bg-accent\/30 .text-accent, .bg-accent-soft .text-accent { color: var(--text); }
+.bg-ok\/5 .text-ok, .bg-ok-soft .text-ok { color: var(--text); }
+.bg-ok\/10 .text-ok, .bg-ok-soft .text-ok { color: var(--text); }
+.bg-ok\/15 .text-ok, .bg-ok-soft .text-ok { color: var(--text); }
+.bg-ok\/20 .text-ok, .bg-ok-soft .text-ok { color: var(--text); }
+.bg-ok\/25 .text-ok, .bg-ok-soft .text-ok { color: var(--text); }
+.bg-ok\/30 .text-ok, .bg-ok-soft .text-ok { color: var(--text); }
+.bg-warn\/5 .text-warn, .bg-warn-soft .text-warn { color: var(--text); }
+.bg-warn\/10 .text-warn, .bg-warn-soft .text-warn { color: var(--text); }
+.bg-warn\/15 .text-warn, .bg-warn-soft .text-warn { color: var(--text); }
+.bg-warn\/20 .text-warn, .bg-warn-soft .text-warn { color: var(--text); }
+.bg-warn\/25 .text-warn, .bg-warn-soft .text-warn { color: var(--text); }
+.bg-warn\/30 .text-warn, .bg-warn-soft .text-warn { color: var(--text); }
+.bg-danger\/5 .text-danger, .bg-danger-soft .text-danger { color: var(--text); }
+.bg-danger\/10 .text-danger, .bg-danger-soft .text-danger { color: var(--text); }
+.bg-danger\/15 .text-danger, .bg-danger-soft .text-danger { color: var(--text); }
+.bg-danger\/20 .text-danger, .bg-danger-soft .text-danger { color: var(--text); }
+.bg-danger\/25 .text-danger, .bg-danger-soft .text-danger { color: var(--text); }
+.bg-danger\/30 .text-danger, .bg-danger-soft .text-danger { color: var(--text); }

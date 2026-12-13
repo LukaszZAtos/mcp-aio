@@ -145,7 +145,7 @@ export function AuthGate({ status, lang, onSelectLang, onAuthenticated }: AuthGa
           )}
 
           {error && (
-            <div role="alert" className="border-2 border-danger bg-danger/40 p-3 text-body text-danger">
+            <div role="alert" className="border-2 border-danger bg-danger/40 p-3 text-body text-ink">
               {error}
             </div>
           )}
@@ -153,7 +153,7 @@ export function AuthGate({ status, lang, onSelectLang, onAuthenticated }: AuthGa
           <button
             type="submit"
             disabled={submitting}
-            className="focus-ring w-full cursor-pointer bg-ph px-4 py-2 text-lead uppercase text-ph-ink [text-shadow:none] transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            className="focus-ring w-full cursor-pointer bg-ph px-4 py-2 text-lead uppercase text-ph-ink [text-shadow:none] transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:grayscale disabled:cursor-not-allowed"
           >
             {submitting
               ? t('auth.submitting')

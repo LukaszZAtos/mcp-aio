@@ -198,7 +198,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             type="button"
             onClick={() => void fetchHealth()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             {__t('odswiez-rx68qi')}{' '}</button>
@@ -269,7 +269,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
       </section>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-danger">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-ink">
           <span>{error}</span>
           <button
             type="button"
@@ -494,7 +494,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                     {__t('uruchom-zadanie-w-poligonie-o307dp')}</button>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div tabIndex={0} className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-line text-xs font-medium text-muted-ink">
@@ -568,7 +568,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   )}
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div tabIndex={0} className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-line text-xs font-medium text-muted-ink">

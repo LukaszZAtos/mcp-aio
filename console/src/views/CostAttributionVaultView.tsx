@@ -325,7 +325,7 @@ export const AgentCostAttributionView: React.FC<{
           <button
             type="button"
             onClick={() => setShowRecordForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-accent/40 bg-accent/10 text-ink hover:bg-accent/20 text-xs font-medium transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{showRecordForm ? __t('ukryj-formularz-wpisu-7b8nb6') : __t('zarejestruj-atrybucje-kosztu-dq9ubh')}</span>
@@ -355,7 +355,7 @@ export const AgentCostAttributionView: React.FC<{
               <span>
                 {__t('systemowe-powiadomienia-budzetowe-fdpzvq')}{report.futureCostPredictor.activeAlerts.length} {__t('aktywne-alerty-prognozy-kosztow-rsy73r')}{' '}</span>
             </div>
-            <span className="text-xs font-mono tabular-nums text-warn/80">
+            <span className="text-xs font-mono tabular-nums text-warn">
               Horyzont predykcji: {report.futureCostPredictor.projectionHorizonDays} {__t('dni-przekroczenia-limitow-lwmhbh')}{' '}{report.futureCostPredictor.summary.projectsExceedingLimitCount}
             </span>
           </div>
@@ -398,7 +398,7 @@ export const AgentCostAttributionView: React.FC<{
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {alert.acknowledged ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ok font-mono text-xs">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ink font-mono text-xs">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{__t('potwierdzono-pmug61')}</span>
                     </span>
@@ -407,7 +407,7 @@ export const AgentCostAttributionView: React.FC<{
                       type="button"
                       onClick={() => void handleAcknowledgeAlert(alert.id)}
                       disabled={acknowledgingAlertId === alert.id}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-warn/50 bg-warn/20 hover:bg-warn/30 text-warn font-medium text-xs transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-warn/60 bg-transparent hover:bg-warn/10 text-ink font-medium text-xs transition-colors disabled:cursor-not-allowed disabled:border-warn/30 disabled:bg-warn/10"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>
@@ -423,7 +423,7 @@ export const AgentCostAttributionView: React.FC<{
       )}
 
       {error && (
-        <div className="border border-danger/40 bg-danger/10 text-danger px-4 py-3 rounded text-xs flex items-center justify-between">
+        <div className="border border-danger/40 bg-danger/10 text-ink px-4 py-3 rounded text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -434,7 +434,7 @@ export const AgentCostAttributionView: React.FC<{
       )}
 
       {feedbackMsg && (
-        <div className="border border-ok/40 bg-ok/10 text-ok px-4 py-2.5 rounded text-xs flex items-center justify-between">
+        <div className="border border-ok/40 bg-ok/10 text-ink px-4 py-2.5 rounded text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{feedbackMsg}</span>
@@ -461,7 +461,7 @@ export const AgentCostAttributionView: React.FC<{
               <label className="block text-xs font-medium text-ink mb-1">
                 Agent ID
               </label>
-              <input
+              <input aria-label={__t('systemowe-powiadomienia-alertow-budzetowych-a8u2ml')}
                 type="text"
                 value={recAgentId}
                 onChange={(e) => setRecAgentId(e.target.value)}
@@ -475,6 +475,7 @@ export const AgentCostAttributionView: React.FC<{
               </label>
               <input
                 type="text"
+                aria-label="Project ID"
                 value={recProjectId}
                 onChange={(e) => setRecProjectId(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs font-mono"
@@ -484,7 +485,7 @@ export const AgentCostAttributionView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('model-inferencji-92uc2r')}</label>
-              <select
+              <select aria-label={__t('model-inferencji-92uc2r')}
                 value={recModel}
                 onChange={(e) => setRecModel(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs font-mono"
@@ -499,7 +500,7 @@ export const AgentCostAttributionView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('nazwa-workflow-zadania-mcm4a8')}</label>
-              <input
+              <input aria-label={__t('nazwa-workflow-zadania-mcm4a8')}
                 type="text"
                 value={recWorkflowName}
                 onChange={(e) => setRecWorkflowName(e.target.value)}
@@ -513,7 +514,7 @@ export const AgentCostAttributionView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('tokeny-prompt-input-ncqbui')}</label>
-              <input
+              <input aria-label={__t('tokeny-prompt-input-ncqbui')}
                 type="number"
                 min={0}
                 value={recPromptTokens}
@@ -524,7 +525,7 @@ export const AgentCostAttributionView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('tokeny-completion-output-tgrxfz')}</label>
-              <input
+              <input aria-label={__t('tokeny-completion-output-tgrxfz')}
                 type="number"
                 min={0}
                 value={recCompletionTokens}
@@ -535,7 +536,7 @@ export const AgentCostAttributionView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('tokeny-wynikow-narzedzi-mcp-400uva')}</label>
-              <input
+              <input aria-label={__t('tokeny-wynikow-narzedzi-mcp-400uva')}
                 type="number"
                 min={0}
                 value={recToolTokens}
@@ -546,7 +547,7 @@ export const AgentCostAttributionView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('uzasadnienie-biznesowe-notatka-vixjfg')}</label>
-              <input
+              <input aria-label={__t('uzasadnienie-biznesowe-notatka-vixjfg')}
                 type="text"
                 value={recNote}
                 onChange={(e) => setRecNote(e.target.value)}
@@ -565,7 +566,7 @@ export const AgentCostAttributionView: React.FC<{
             <button
               type="submit"
               disabled={recordingCost}
-              className="px-3 py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium disabled:opacity-50"
+              className="px-3 py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium disabled:grayscale disabled:cursor-not-allowed"
             >
               {recordingCost ? __t('zapisywanie-ara9b5') : __t('zapisz-wpis-atrybucji-9z3mky')}
             </button>
@@ -802,9 +803,10 @@ export const AgentCostAttributionView: React.FC<{
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-xs text-muted-ink mb-0.5">Project ID</label>
+                        <label className="block text-xs text-muted-ink mb-0.5" htmlFor="project-id-field">Project ID</label>
                         <input
                           type="text"
+                          aria-label="Project ID"
                           value={planProjectId}
                           onChange={(e) => setPlanProjectId(e.target.value)}
                           className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs font-mono"
@@ -813,7 +815,7 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('agent-wykonawczy-d3u2nm')}</label>
-                        <input
+                        <input aria-label={__t('agent-wykonawczy-d3u2nm')}
                           type="text"
                           value={planAgentId}
                           onChange={(e) => setPlanAgentId(e.target.value)}
@@ -826,7 +828,7 @@ export const AgentCostAttributionView: React.FC<{
                     <div>
                       <label className="block text-xs text-muted-ink mb-0.5">
                         {__t('tytul-zaplanowanego-zadania-treningowego-audytow-a4nnjq')}</label>
-                      <input
+                      <input aria-label={__t('tytul-zaplanowanego-zadania-treningowego-audytow-a4nnjq')}
                         type="text"
                         value={planTaskTitle}
                         onChange={(e) => setPlanTaskTitle(e.target.value)}
@@ -839,7 +841,7 @@ export const AgentCostAttributionView: React.FC<{
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('model-07rbay')}</label>
-                        <select
+                        <select aria-label={__t('model-07rbay')}
                           value={planModel}
                           onChange={(e) => setPlanModel(e.target.value)}
                           className="w-full px-2 py-1.5 rounded border border-line bg-raised text-xs font-mono"
@@ -852,7 +854,7 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('liczba-runow-d3kz4p')}</label>
-                        <input
+                        <input aria-label={__t('liczba-runow-d3kz4p')}
                           type="number"
                           min={1}
                           max={200}
@@ -863,7 +865,7 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('tokeny-run-vbmtxl')}</label>
-                        <input
+                        <input aria-label={__t('tokeny-run-vbmtxl')}
                           type="number"
                           min={1000}
                           step={1000}
@@ -874,7 +876,7 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('zlozonosc-obknre')}</label>
-                        <select
+                        <select aria-label={__t('zlozonosc-obknre')}
                           value={planComplexity}
                           onChange={(e) =>
                             setPlanComplexity(e.target.value as 'standard' | 'intensive' | 'deep_audit')
@@ -891,7 +893,7 @@ export const AgentCostAttributionView: React.FC<{
                     <button
                       type="submit"
                       disabled={addingPlannedTask}
-                      className="w-full py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium transition-colors disabled:opacity-50"
+                      className="w-full py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium transition-colors disabled:grayscale disabled:cursor-not-allowed"
                     >
                       {addingPlannedTask
                         ? __t('przeliczanie-prognozy-kosztow-oc4z5g')
@@ -912,9 +914,10 @@ export const AgentCostAttributionView: React.FC<{
 
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-xs text-muted-ink mb-0.5">Project ID</label>
+                        <label className="block text-xs text-muted-ink mb-0.5" htmlFor="project-id-field">Project ID</label>
                         <input
                           type="text"
+                          aria-label="Project ID"
                           value={alertConfigProjectId}
                           onChange={(e) => setAlertConfigProjectId(e.target.value)}
                           className="w-full px-2 py-1.5 rounded border border-line bg-raised text-xs font-mono"
@@ -923,7 +926,7 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('limit-projektu-dguc77')}</label>
-                        <input
+                        <input aria-label={__t('limit-projektu-dguc77')}
                           type="number"
                           step="0.05"
                           min="0.05"
@@ -935,7 +938,7 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('prog-alertu-l15mtk')}</label>
-                        <input
+                        <input aria-label={__t('prog-alertu-l15mtk')}
                           type="number"
                           min="50"
                           max="100"
@@ -950,7 +953,7 @@ export const AgentCostAttributionView: React.FC<{
                     <button
                       type="submit"
                       disabled={savingAlertConfig}
-                      className="w-full py-1.5 rounded border border-warn/50 bg-warn/15 hover:bg-warn/25 text-warn text-xs font-medium transition-colors disabled:opacity-50"
+                      className="w-full py-1.5 rounded border border-warn/50 bg-warn/15 hover:bg-warn/25 text-ink text-xs font-medium transition-colors disabled:grayscale disabled:cursor-not-allowed"
                     >
                       {savingAlertConfig
                         ? __t('zapisywanie-progu-alertu-qrsqw7')
@@ -975,7 +978,7 @@ export const AgentCostAttributionView: React.FC<{
                 <span className="text-xs font-mono tabular-nums text-muted-ink">
                   {report.agentAttributions.length} {__t('agentow-f9z548')}{' '}</span>
               </div>
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-line text-muted-ink font-mono uppercase">
@@ -1123,7 +1126,7 @@ export const AgentCostAttributionView: React.FC<{
                     <div className="grid grid-cols-3 gap-2">
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('typ-celu-vyn4n5')}</label>
-                        <select
+                        <select aria-label={__t('typ-celu-vyn4n5')}
                           value={budgetTargetType}
                           onChange={(e) => setBudgetTargetType(e.target.value as 'agent' | 'project')}
                           className="w-full px-2 py-1 rounded border border-line bg-raised text-xs"
@@ -1134,7 +1137,7 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('id-celu-lfct6v')}</label>
-                        <input
+                        <input aria-label={__t('id-celu-lfct6v')}
                           type="text"
                           value={budgetTargetId}
                           onChange={(e) => setBudgetTargetId(e.target.value)}
@@ -1143,7 +1146,7 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                       <div>
                         <label className="block text-xs text-muted-ink mb-0.5">{__t('budzet-usd-hp9oxy')}</label>
-                        <input
+                        <input aria-label={__t('budzet-usd-hp9oxy')}
                           type="number"
                           step="0.05"
                           min="0.01"
@@ -1156,7 +1159,7 @@ export const AgentCostAttributionView: React.FC<{
                     <div>
                       <label className="block text-xs text-muted-ink mb-0.5">
                         {__t('notatka-uzasadniajaca-przydzial-zasobow-hy9rq2')}</label>
-                      <input
+                      <input aria-label={__t('notatka-uzasadniajaca-przydzial-zasobow-hy9rq2')}
                         type="text"
                         value={budgetJustification}
                         onChange={(e) => setBudgetJustification(e.target.value)}
@@ -1167,7 +1170,7 @@ export const AgentCostAttributionView: React.FC<{
                     <button
                       type="submit"
                       disabled={savingBudget}
-                      className="w-full py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium transition-colors disabled:opacity-50"
+                      className="w-full py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium transition-colors disabled:grayscale disabled:cursor-not-allowed"
                     >
                       {savingBudget ? __t('aktualizowanie-budzetu-q3cxny') : __t('zatwierdz-budzet-i-uzasadnienie-0n05ga')}
                     </button>
@@ -1253,6 +1256,7 @@ export const AgentCostAttributionView: React.FC<{
                   />
                 </div>
                 <select
+                  aria-label={__t('ui.workflowKind')}
                   value={workflowKindFilter}
                   onChange={(e) => setWorkflowKindFilter(e.target.value)}
                   className="px-2.5 py-1 rounded border border-line bg-raised text-xs"
@@ -1265,7 +1269,7 @@ export const AgentCostAttributionView: React.FC<{
                 </select>
               </div>
             </div>
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-line text-muted-ink font-mono uppercase">
@@ -1558,7 +1562,7 @@ export const KnowledgeVaultView: React.FC<{
               setCommitContent('')
               setShowCommitForm((v) => !v)
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-ok/40 bg-ok/10 text-ok hover:bg-ok/20 text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-ok/40 bg-ok/10 text-ink hover:bg-ok/20 text-xs font-medium transition-colors"
           >
             <GitCommit className="w-3.5 h-3.5" />
             <span>{showCommitForm ? __t('ukryj-formularz-commit-hgl6vx') : __t('zatwierdz-wiedze-commit-chunk-74xo3y')}</span>
@@ -1600,7 +1604,7 @@ export const KnowledgeVaultView: React.FC<{
       )}
 
       {error && (
-        <div className="border border-danger/40 bg-danger/10 text-danger px-4 py-3 rounded text-xs flex items-center justify-between">
+        <div className="border border-danger/40 bg-danger/10 text-ink px-4 py-3 rounded text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -1611,7 +1615,7 @@ export const KnowledgeVaultView: React.FC<{
       )}
 
       {feedbackMsg && (
-        <div className="border border-ok/40 bg-ok/10 text-ok px-4 py-2.5 rounded text-xs flex items-center justify-between">
+        <div className="border border-ok/40 bg-ok/10 text-ink px-4 py-2.5 rounded text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{feedbackMsg}</span>
@@ -1638,7 +1642,7 @@ export const KnowledgeVaultView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('slug-opcjonalny-identyfikator-fybalz')}</label>
-              <input
+              <input aria-label={__t('slug-opcjonalny-identyfikator-fybalz')}
                 type="text"
                 value={commitSlug}
                 onChange={(e) => setCommitSlug(e.target.value)}
@@ -1649,7 +1653,7 @@ export const KnowledgeVaultView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('tytul-ustalenia-protokolu-asuzox')}</label>
-              <input
+              <input aria-label={__t('tytul-ustalenia-protokolu-asuzox')}
                 type="text"
                 value={commitTitle}
                 onChange={(e) => setCommitTitle(e.target.value)}
@@ -1661,7 +1665,7 @@ export const KnowledgeVaultView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('kategoria-wiedzy-pyqk44')}</label>
-              <select
+              <select aria-label={__t('kategoria-wiedzy-pyqk44')}
                 value={commitCategory}
                 onChange={(e) => setCommitCategory(e.target.value as KnowledgeVaultCategory)}
                 className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs"
@@ -1676,7 +1680,7 @@ export const KnowledgeVaultView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('agent-weryfikujacy-iuv7f7')}</label>
-              <input
+              <input aria-label={__t('agent-weryfikujacy-iuv7f7')}
                 type="text"
                 value={commitAgent}
                 onChange={(e) => setCommitAgent(e.target.value)}
@@ -1689,7 +1693,7 @@ export const KnowledgeVaultView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('krotkie-podsumowanie-summary-83ai1k')}</label>
-              <input
+              <input aria-label={__t('krotkie-podsumowanie-summary-83ai1k')}
                 type="text"
                 value={commitSummary}
                 onChange={(e) => setCommitSummary(e.target.value)}
@@ -1700,7 +1704,7 @@ export const KnowledgeVaultView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('tagi-oddzielone-przecinkami-c06j3n')}</label>
-              <input
+              <input aria-label={__t('tagi-oddzielone-przecinkami-c06j3n')}
                 type="text"
                 value={commitTags}
                 onChange={(e) => setCommitTags(e.target.value)}
@@ -1710,7 +1714,7 @@ export const KnowledgeVaultView: React.FC<{
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('referencje-dowodowe-traceid-pliki-18vwua')}</label>
-              <input
+              <input aria-label={__t('referencje-dowodowe-traceid-pliki-18vwua')}
                 type="text"
                 value={commitEvidence}
                 onChange={(e) => setCommitEvidence(e.target.value)}
@@ -1723,7 +1727,7 @@ export const KnowledgeVaultView: React.FC<{
           <div>
             <label className="block text-xs font-medium text-ink mb-1">
               {__t('tresc-kanoniczna-markdown-zostanie-zapieczetowan-1mw9gb')}</label>
-            <textarea
+            <textarea aria-label={__t('tresc-kanoniczna-markdown-zostanie-zapieczetowan-1mw9gb')}
               rows={5}
               value={commitContent}
               onChange={(e) => setCommitContent(e.target.value)}
@@ -1743,7 +1747,7 @@ export const KnowledgeVaultView: React.FC<{
             <button
               type="submit"
               disabled={committing}
-              className="px-3 py-1.5 rounded bg-ok hover:bg-ok text-on-accent text-xs font-medium disabled:opacity-50"
+              className="px-3 py-1.5 rounded bg-ok hover:bg-ok text-on-accent text-xs font-medium disabled:grayscale disabled:cursor-not-allowed"
             >
               {committing ? __t('pieczetowanie-sha-256-dnhw7q') : __t('zatwierdz-w-skarbcu-wiedzy-wzuaw3')}
             </button>
@@ -1766,6 +1770,7 @@ export const KnowledgeVaultView: React.FC<{
         <div className="flex items-center gap-2">
           <Filter className="w-3.5 h-3.5 text-muted-ink" />
           <select
+            aria-label={__t('ui.categoryFilter')}
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
@@ -1859,7 +1864,7 @@ export const KnowledgeVaultView: React.FC<{
                 <button
                   type="button"
                   onClick={() => handlePrepareAppendVersion(selectedEntry)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ok hover:bg-ok/20 text-xs font-mono"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ink hover:bg-ok/20 text-xs font-mono"
                 >
                   <GitCommit className="w-3.5 h-3.5" />
                   <span>{__t('dolacz-wersje-v-ijp32g')}{selectedEntry.latestVersion + 1}</span>
@@ -1979,7 +1984,7 @@ export const KnowledgeVaultView: React.FC<{
                   type="button"
                   onClick={() => void handlePromoteMemory(cand.key)}
                   disabled={promotingKey === cand.key}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ok hover:bg-ok/20 font-mono text-xs shrink-0 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ink hover:bg-ok/20 font-mono text-xs shrink-0 disabled:grayscale disabled:cursor-not-allowed"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   <span>

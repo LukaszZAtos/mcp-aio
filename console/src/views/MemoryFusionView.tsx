@@ -538,7 +538,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               type="button"
               onClick={() => void handleAutoFuse()}
               disabled={autoFusing || loading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
             >
               <Wand2 className="w-3.5 h-3.5" />
               {autoFusing ? __t('synteza-wiedzy-uolms9') : __t('auto-fuzja-do-shared-core-csz3r4')}
@@ -554,7 +554,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               type="button"
               onClick={() => void loadFusionGraph()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               {__t('odswiez-rx68qi')}{' '}</button>
@@ -597,12 +597,12 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div role="status" className="p-3.5 rounded-lg bg-ok-soft border border-ok text-xs text-ok">
+        <div role="status" className="p-3.5 rounded-lg bg-ok-soft border border-ok text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -614,7 +614,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
             {__t('filtruj-wezly-pamieci-lub-skille-gwlwar')}</label>
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2.5 pointer-events-none" />
-            <input
+            <input aria-label={__t('0-1-w-przestrzeni-2-5yz49t')}
               id="fusion-search"
               type="search"
               value={searchQuery}
@@ -628,7 +628,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         <div className="md:col-span-3 space-y-1">
           <label htmlFor="fusion-ns-filter" className="block text-xs font-medium text-ink">
             {__t('przestrzen-agenta-ofrnr4')}</label>
-          <select
+          <select aria-label={__t('przestrzen-agenta-ofrnr4')}
             id="fusion-ns-filter"
             value={namespaceFilter}
             onChange={(e) => setNamespaceFilter(e.target.value)}
@@ -646,7 +646,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         <div className="md:col-span-5 space-y-1">
           <label htmlFor="fusion-mode-select" className="block text-xs font-medium text-ink">
             {__t('tryb-operacji-po-upuszczeniu-wezla-478nlc')}</label>
-          <select
+          <select aria-label={__t('tryb-operacji-po-upuszczeniu-wezla-478nlc')}
             id="fusion-mode-select"
             value={fusionMode}
             onChange={(e) => setFusionMode(e.target.value as FusionMode)}
@@ -686,8 +686,9 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               <svg
                 ref={svgRef}
                 viewBox="0 0 920 580"
-                className="w-full h-[540px] select-none text-ink"
-                role="img"
+                className="w-full h-[540px] select-none text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                role="group"
+                tabIndex={0}
                 aria-label={__t('interaktywny-graf-d3-wspoldzielonej-pamieci-llscmp')}
               />
               {dragHoverNs && (
@@ -709,7 +710,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         </section>
 
         {/* Right Inspector & Accessible Keyboard Cross-Pollination Panel */}
-        <aside className="lg:col-span-4 space-y-5">
+        <div className="lg:col-span-4 space-y-5">
           <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
             {selectedNode ? (
               <>
@@ -726,7 +727,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                 </div>
 
                 {selectedNode.isCrossPollinated && (
-                  <div className="p-2.5 rounded bg-ok-soft border border-ok text-xs text-ok">
+                  <div className="p-2.5 rounded bg-ok-soft border border-ok text-xs text-ink">
                     {__t('wiedza-zapylona-miedzy-agentowo-x9h61g')}{' '}{selectedNode.pollinatedFromNamespace ? __t('ze-strefy-0-1dnbg6', { 0: selectedNode.pollinatedFromNamespace }) : ''}.
                   </div>
                 )}
@@ -753,7 +754,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                     <div className="space-y-1">
                       <label htmlFor="target-ns-select" className="block text-xs text-ink">
                         {__t('docelowa-przestrzen-nazw-kopa6s')}</label>
-                      <select
+                      <select aria-label={__t('interaktywny-graf-d3-wspoldzielonej-pamieci-llscmp')}
                         id="target-ns-select"
                         value={targetNsSelect}
                         onChange={(e) => setTargetNsSelect(e.target.value)}
@@ -771,7 +772,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                     <div className="space-y-1">
                       <label htmlFor="fusion-custom-note" className="block text-xs text-ink">
                         {__t('notatka-adaptacyjna-dla-agenta-docelowego-impcqx')}</label>
-                      <textarea
+                      <textarea aria-label={__t('notatka-adaptacyjna-dla-agenta-docelowego-impcqx')}
                         id="fusion-custom-note"
                         rows={2}
                         value={customNote}
@@ -783,7 +784,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                     <button
                       type="submit"
                       disabled={pollinating}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       <GitMerge className="w-3.5 h-3.5" />
                       {pollinating ? __t('trwa-zapylanie-wiedzy-3djcxm') : __t('wykonaj-cross-pollination-0-un39cd', { 0: targetNsSelect })}
@@ -834,7 +835,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               </div>
             </section>
           )}
-        </aside>
+        </div>
       </div>
 
       {/* Cross-Pollination Audit History */}
@@ -849,7 +850,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
             <div className="p-6 text-xs text-muted-ink">
               {__t('brak-zarejestrowanych-transferow-miedzy-przestrz-xiv2er')}</div>
           ) : (
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="bg-raised border-b border-line text-muted-ink">
                   <tr>

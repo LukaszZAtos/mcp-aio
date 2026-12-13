@@ -240,7 +240,7 @@ export function McpJsonRpcTelemetryDrawer({
                   className="block text-xs font-medium text-ink mb-1"
                 >
                   {__t('sledzone-narzedzie-mcp-we-flocie-9pdcp6')}</label>
-                <select
+                <select aria-label={__t('szuflada-telemetrii-json-rpc-2-6pbfg4')}
                   id="jsonrpc-drawer-tool-select"
                   value={activeToolName}
                   onChange={(e) => {
@@ -274,7 +274,7 @@ export function McpJsonRpcTelemetryDrawer({
                   type="button"
                   disabled={capturing}
                   onClick={() => void handleCaptureLiveJsonRpcFrame()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>{capturing ? __t('wysylanie-chr7ye') : __t('wyslij-sonde-json-rpc-f12rsa')}</span>
@@ -288,7 +288,7 @@ export function McpJsonRpcTelemetryDrawer({
                 className="block text-xs font-mono text-muted-ink mb-1"
               >
                 {__t('argumenty-szybko-testowej-ramki-tools-ul5r8o')}</label>
-              <textarea
+              <textarea aria-label={__t('argumenty-szybko-testowej-ramki-tools-ul5r8o')}
                 id="jsonrpc-custom-args"
                 rows={2}
                 value={customArgsText}
@@ -299,7 +299,7 @@ export function McpJsonRpcTelemetryDrawer({
           </div>
 
           {error && (
-            <div className="p-3 rounded-md bg-danger/10 border border-danger/30 text-xs text-danger">
+            <div className="p-3 rounded-md bg-danger/10 border border-danger/30 text-xs text-ink">
               {error}
             </div>
           )}

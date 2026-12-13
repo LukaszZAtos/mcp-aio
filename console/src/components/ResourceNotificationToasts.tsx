@@ -271,7 +271,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
               type="button"
               disabled={simulating}
               onClick={() => void handleSimulate80PctSpike()}
-              className="flex items-center gap-1.5 rounded bg-raised px-2.5 py-1.5 text-xs font-medium text-warn ring-1 ring-warn/30 transition-colors hover:bg-raised disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded bg-raised px-2.5 py-1.5 text-xs font-medium text-warn ring-1 ring-warn/30 transition-colors hover:bg-raised disabled:grayscale disabled:cursor-not-allowed"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>{simulating ? t('toasts.simulating') : t('toasts.simulate')}</span>
@@ -442,7 +442,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   type="button"
                   disabled={isPausing}
                   onClick={() => void handlePauseTask(notif)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:grayscale disabled:cursor-not-allowed ${
                     isCritical
                       ? 'bg-danger text-on-accent hover:bg-danger'
                       : 'bg-warn text-ink hover:bg-warn'

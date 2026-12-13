@@ -382,12 +382,12 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -441,7 +441,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <p className="text-xs text-muted-ink mt-0.5">
               {__t('eliminuje-niejednoznaczne-opisy-narzedzi-poprzez-wv1f9p')}</p>
           </div>
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-line text-muted-ink">
@@ -487,7 +487,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         type="button"
                         disabled={busyKey === `heal_${item.toolName}`}
                         onClick={() => void handleHealTool(item)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>{item.isHealed ? __t('odswiez-kontrakt-yzmgxo') : 'Auto-Heal Docstring'}</span>
@@ -513,7 +513,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <div className="space-y-3 text-xs">
               <div>
                 <label className="block font-medium mb-1">{__t('nazwa-narzedzia-mcp-voeumm')}</label>
-                <input
+                <input aria-label={__t('nazwa-narzedzia-mcp-voeumm')}
                   type="text"
                   value={diagToolName}
                   onChange={(e) => setDiagToolName(e.target.value)}
@@ -522,7 +522,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               </div>
               <div>
                 <label className="block font-medium mb-1">{__t('surowy-komunikat-bledu-2k3k41')}</label>
-                <textarea
+                <textarea aria-label={__t('surowy-komunikat-bledu-2k3k41')}
                   rows={3}
                   value={diagErrorMsg}
                   onChange={(e) => setDiagErrorMsg(e.target.value)}
@@ -531,7 +531,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               </div>
               <div>
                 <label className="block font-medium mb-1">{__t('argumenty-wywolania-json-7nwtex')}</label>
-                <input
+                <input aria-label={__t('argumenty-wywolania-json-7nwtex')}
                   type="text"
                   value={diagArgsJson}
                   onChange={(e) => setDiagArgsJson(e.target.value)}
@@ -542,7 +542,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 type="button"
                 disabled={busyKey === 'diagnose'}
                 onClick={() => void handleDiagnoseError()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Wrench className="w-3.5 h-3.5" />
                 <span>{__t('generuj-playbook-samonaprawy-fyxioi')}</span>
@@ -591,7 +591,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <div className="space-y-3 text-xs">
               <div>
                 <label className="block font-medium mb-1">{__t('etykieta-transakcji-aj4iu1')}</label>
-                <input
+                <input aria-label={__t('etykieta-transakcji-aj4iu1')}
                   type="text"
                   value={txLabel}
                   onChange={(e) => setTxLabel(e.target.value)}
@@ -600,7 +600,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               </div>
               <div>
                 <label className="block font-medium mb-1">{__t('sciezki-wzgledne-plikow-oddzielone-przecinkiem-hm7mfx')}</label>
-                <input
+                <input aria-label={__t('sciezki-wzgledne-plikow-oddzielone-przecinkiem-hm7mfx')}
                   type="text"
                   value={txPathsText}
                   onChange={(e) => setTxPathsText(e.target.value)}
@@ -611,7 +611,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 type="button"
                 disabled={busyKey === 'tx_begin'}
                 onClick={() => void handleBeginTransaction()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Play className="w-3.5 h-3.5" />
                 <span>{__t('otworz-transakcje-snapshot-pre-image-0ec21a')}</span>
@@ -681,7 +681,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <div className="space-y-3 text-xs">
               <div>
                 <label className="block font-medium mb-1">{__t('identyfikator-sesji-i5r4q6')}</label>
-                <input
+                <input aria-label={__t('identyfikator-sesji-i5r4q6')}
                   type="text"
                   value={compactSessionId}
                   onChange={(e) => setCompactSessionId(e.target.value)}
@@ -690,7 +690,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               </div>
               <div>
                 <label className="block font-medium mb-1">{__t('temat-przewodni-kompresji-e12vs4')}</label>
-                <input
+                <input aria-label={__t('temat-przewodni-kompresji-e12vs4')}
                   type="text"
                   value={compactTopic}
                   onChange={(e) => setCompactTopic(e.target.value)}
@@ -701,7 +701,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 type="button"
                 disabled={busyKey === 'compact'}
                 onClick={() => void handleCompactSession()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{__t('generuj-pakiet-kontynuacji-7svghm')}</span>
@@ -767,7 +767,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 type="button"
                 disabled={busyKey === 'pipeline'}
                 onClick={() => void handleRunSamplePipeline()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Play className="w-3.5 h-3.5" />
                 <span>{__t('uruchom-potok-1-turowy-9z8rn3')}</span>
@@ -825,7 +825,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <div className="space-y-3 text-xs">
               <div>
                 <label className="block font-medium mb-1">{__t('narzedzie-zrodlowe-8ghxip')}</label>
-                <input
+                <input aria-label={__t('narzedzie-zrodlowe-8ghxip')}
                   type="text"
                   value={injSourceTool}
                   onChange={(e) => setInjSourceTool(e.target.value)}
@@ -834,7 +834,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               </div>
               <div>
                 <label className="block font-medium mb-1">{__t('niezaufany-ladunek-wejsciowy-6job99')}</label>
-                <textarea
+                <textarea aria-label={__t('niezaufany-ladunek-wejsciowy-6job99')}
                   rows={4}
                   value={injPayload}
                   onChange={(e) => setInjPayload(e.target.value)}
@@ -845,7 +845,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 type="button"
                 disabled={busyKey === 'injection'}
                 onClick={() => void handleScanInjection()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
                 <span>{__t('skanuj-i-neutralizuj-ladunek-24105m')}</span>
@@ -892,7 +892,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <div className="space-y-3 text-xs">
               <div>
                 <label className="block font-medium mb-1">{__t('docelowe-sciezki-plikow-oddzielone-przecinkiem-uf97rq')}</label>
-                <input
+                <input aria-label={__t('docelowe-sciezki-plikow-oddzielone-przecinkiem-uf97rq')}
                   type="text"
                   value={blastPathsText}
                   onChange={(e) => setBlastPathsText(e.target.value)}
@@ -903,7 +903,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 type="button"
                 disabled={busyKey === 'blast'}
                 onClick={() => void handleAnalyzeBlastRadius()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Activity className="w-3.5 h-3.5" />
                 <span>{__t('oblicz-promien-razenia-whds4g')}</span>
@@ -954,7 +954,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <div className="space-y-3 text-xs">
               <div>
                 <label className="block font-medium mb-1">{__t('opis-zadania-agenta-4lfelo')}</label>
-                <textarea
+                <textarea aria-label={__t('opis-zadania-agenta-4lfelo')}
                   rows={3}
                   value={routeTaskPrompt}
                   onChange={(e) => setRouteTaskPrompt(e.target.value)}
@@ -963,7 +963,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               </div>
               <div>
                 <label className="block font-medium mb-1">{__t('zadane-grupy-narzedzi-mcp-jy5ou9')}</label>
-                <input
+                <input aria-label={__t('zadane-grupy-narzedzi-mcp-jy5ou9')}
                   type="text"
                   value={routeGroupsText}
                   onChange={(e) => setRouteGroupsText(e.target.value)}
@@ -974,7 +974,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 type="button"
                 disabled={busyKey === 'route'}
                 onClick={() => void handleSemanticRoute()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{__t('wyznacz-trase-i-profil-least-548src')}</span>
@@ -1022,7 +1022,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               type="button"
               disabled={busyKey === 'watchdog'}
               onClick={() => void handleWatchdogScan()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5" />
               <span>{__t('skanuj-i-uzdrow-zakleszczenia-otz8hb')}</span>
@@ -1071,7 +1071,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               type="button"
               disabled={busyKey === 'contracts'}
               onClick={() => void handleVerifyContracts()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{__t('zweryfikuj-kontrakty-i-piny-sha-k506rx')}</span>

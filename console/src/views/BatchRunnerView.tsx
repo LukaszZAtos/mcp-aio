@@ -844,17 +844,17 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
       </div>
 
       {error && (
-        <div className="rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-danger">
+        <div className="rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-ink">
           {error}
         </div>
       )}
       {actionError && (
-        <div className="rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-danger">
+        <div className="rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-ink">
           {actionError}
         </div>
       )}
       {actionSuccess && (
-        <div className="rounded-lg border border-ok-soft bg-ok-soft/70 px-4 py-3 text-xs text-ok">
+        <div className="rounded-lg border border-ok-soft bg-ok-soft/70 px-4 py-3 text-xs text-ink">
           {actionSuccess}
         </div>
       )}
@@ -1147,7 +1147,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               <div>
                 <label className="mb-1 block text-xs font-medium text-ink">
                   {__t('nazwa-batcha-03xyyt')}</label>
-                <input
+                <input aria-label={__t('audyt-rownolegly-synteza-mq2vc1')}
                   type="text"
                   value={draftName}
                   onChange={(e) => setDraftName(e.target.value)}
@@ -1160,7 +1160,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               <div>
                 <label className="mb-1 block text-xs font-medium text-ink">
                   {__t('opis-opcjonalnie-1ekw4f')}</label>
-                <textarea
+                <textarea aria-label={__t('opis-opcjonalnie-1ekw4f')}
                   rows={2}
                   value={draftDescription}
                   onChange={(e) => setDraftDescription(e.target.value)}
@@ -1173,7 +1173,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
                     {__t('maks-rownoleglosc-1-6-qvoloa')}</label>
-                  <input
+                  <input aria-label={__t('maks-rownoleglosc-1-6-qvoloa')}
                     type="number"
                     min={1}
                     max={6}
@@ -1185,7 +1185,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
                     {__t('polityka-bledow-f5o28j')}</label>
-                  <select
+                  <select aria-label={__t('polityka-bledow-f5o28j')}
                     value={draftFailurePolicy}
                     onChange={(e) => setDraftFailurePolicy(e.target.value as BatchFailurePolicy)}
                     className="w-full rounded-md border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-accent focus:outline-none"
@@ -1260,7 +1260,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 type="button"
                 onClick={addDraftTask}
                 disabled={draftTasks.length >= 24}
-                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {__t('dodaj-zadanie-1ybhll')}{' '}</button>
@@ -1299,7 +1299,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       <div className="md:col-span-2">
                         <label className="mb-1 block text-xs font-medium text-ink">
                           {__t('klucz-zadania-id-sp5wha')}</label>
-                        <input
+                        <input aria-label={__t('klucz-zadania-id-sp5wha')}
                           type="text"
                           value={task.key}
                           onChange={(e) => updateDraftTask(idx, { key: e.target.value })}
@@ -1311,7 +1311,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       <div className="md:col-span-4">
                         <label className="mb-1 block text-xs font-medium text-ink">
                           {__t('tytul-zadania-2fowe3')}</label>
-                        <input
+                        <input aria-label={__t('tytul-zadania-2fowe3')}
                           type="text"
                           value={task.title}
                           onChange={(e) => updateDraftTask(idx, { title: e.target.value })}
@@ -1323,7 +1323,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       <div className="md:col-span-2">
                         <label className="mb-1 block text-xs font-medium text-ink">
                           {__t('priorytet-load-balancer-zmhdw2')}</label>
-                        <select
+                        <select aria-label={__t('priorytet-load-balancer-zmhdw2')}
                           value={task.priority}
                           onChange={(e) => updateDraftTask(idx, { priority: e.target.value as TaskPriorityTier })}
                           className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs font-mono text-ink focus:border-accent focus:outline-none"
@@ -1337,7 +1337,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       <div className="md:col-span-2">
                         <label className="mb-1 block text-xs font-medium text-ink">
                           {__t('skill-opcjonalnie-dk1ll3')}</label>
-                        <select
+                        <select aria-label={__t('skill-opcjonalnie-dk1ll3')}
                           value={task.skillSlug}
                           onChange={(e) => updateDraftTask(idx, { skillSlug: e.target.value })}
                           className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
@@ -1353,7 +1353,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       <div className="md:col-span-2">
                         <label className="mb-1 block text-xs font-medium text-ink">
                           {__t('dostawca-ai-ubck5f')}</label>
-                        <select
+                        <select aria-label={__t('dostawca-ai-ubck5f')}
                           value={task.providerId}
                           onChange={(e) => updateDraftTask(idx, { providerId: e.target.value })}
                           className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
@@ -1384,7 +1384,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                                     prompt: `${task.prompt}\n{{task.${dep}.output}}`,
                                   })
                                 }
-                                className="rounded border border-line px-1.5 py-0.5 font-mono text-micro text-accent hover:bg-accent-soft cursor-pointer"
+                                className="rounded border border-line px-1.5 py-0.5 font-mono text-micro text-ink hover:bg-accent-soft cursor-pointer"
                               >
                                 +{dep}
                               </button>
@@ -1392,7 +1392,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           </div>
                         )}
                       </div>
-                      <textarea
+                      <textarea aria-label={__t('instrukcja-prompt-dla-agenta-vas579')}
                         rows={3}
                         value={task.prompt}
                         onChange={(e) => updateDraftTask(idx, { prompt: e.target.value })}
@@ -1449,7 +1449,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                                 onClick={() => toggleToolGroup(idx, grp)}
                                 className={`rounded border px-2 py-0.5 font-mono text-xs transition-colors cursor-pointer ${
                                   active
-                                    ? 'border-line-strong bg-raised text-on-accent'
+                                    ? 'border-line-strong bg-raised text-ink'
                                     : 'border-line text-muted-ink hover:border-line'
                                 }`}
                               >
@@ -1464,7 +1464,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         <div>
                           <label className="mb-1 block text-xs font-medium text-ink">
                             {__t('max-krokow-jr33wa')}</label>
-                          <input
+                          <input aria-label={__t('max-krokow-jr33wa')}
                             type="number"
                             min={1}
                             max={20}
@@ -1478,7 +1478,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         <div>
                           <label className="mb-1 block text-xs font-medium text-ink">
                             {__t('budzet-tok-x1zj7n')}</label>
-                          <input
+                          <input aria-label={__t('budzet-tok-x1zj7n')}
                             type="number"
                             min={500}
                             max={150000}
@@ -1520,7 +1520,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 <button
                   type="submit"
                   disabled={busyAction || !draftPlan.valid}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-medium text-on-accent hover:bg-accent disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-medium text-on-accent hover:bg-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Play className="h-3.5 w-3.5" />
                   {busyAction
@@ -1537,7 +1537,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
         /* ==================== MONITOR MODE ==================== */
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
           {/* Left Queue Sidebar */}
-          <aside className="rounded-lg border border-line bg-surface lg:col-span-4">
+          <div className="rounded-lg border border-line bg-surface lg:col-span-4">
             <div className="space-y-3 border-b border-line p-4">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-ink" />
@@ -1565,7 +1565,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     onClick={() => setStatusFilter(tab.id)}
                     className={`rounded px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                       statusFilter === tab.id
-                        ? 'bg-raised text-on-accent'
+                        ? 'bg-raised text-ink'
                         : 'text-ink hover:bg-raised'
                     }`}
                   >
@@ -1653,7 +1653,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 })}
               </div>
             )}
-          </aside>
+          </div>
 
           {/* Right Detail Workspace */}
           <div className="space-y-4 lg:col-span-8">
@@ -1708,7 +1708,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           type="button"
                           disabled={busyAction}
                           onClick={() => void handleBatchControl('start', activeBatch.id)}
-                          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-on-accent hover:bg-accent disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-on-accent hover:bg-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Play className="h-3.5 w-3.5" />
                           {__t('uruchom-uzlkvi')}{' '}</button>
@@ -1718,7 +1718,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           type="button"
                           disabled={busyAction}
                           onClick={() => void handleBatchControl('cancel', activeBatch.id)}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-danger px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-danger px-3 py-1.5 text-xs font-medium text-ink hover:bg-danger-soft disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Square className="h-3.5 w-3.5" />
                           {__t('anuluj-batch-rfh3x8')}{' '}</button>
@@ -1728,7 +1728,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           type="button"
                           disabled={busyAction}
                           onClick={() => void handleBatchControl('retry', activeBatch.id)}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-accent px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent-soft disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-accent px-3 py-1.5 text-xs font-medium text-ink hover:bg-accent-soft disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           {__t('ponow-nieudane-1dsdv9')}{' '}</button>
@@ -1812,7 +1812,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     <h4 className="text-sm font-semibold text-ink">
                       {__t('harmonogram-i-status-zadan-cqlys9')}</h4>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div tabIndex={0} className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-line text-xs font-medium text-muted-ink">
@@ -1953,7 +1953,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         <div>
                           <div className="mb-1 text-xs font-medium text-danger">
                             {__t('powod-bledu-blokady-srx76b')}</div>
-                          <div className="rounded-md border border-danger-soft bg-danger-soft/70 p-3 font-mono text-xs text-danger">
+                          <div className="rounded-md border border-danger-soft bg-danger-soft/70 p-3 font-mono text-xs text-ink">
                             {selectedTask.error}
                           </div>
                         </div>

@@ -252,12 +252,12 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -286,7 +286,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('tytul-tkhwux')}</label>
-                  <input
+                  <input aria-label={__t('tytul-tkhwux')}
                     type="text"
                     required
                     value={newTitle}
@@ -297,7 +297,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('kategoria-kkhro8')}</label>
-                  <input
+                  <input aria-label={__t('kategoria-kkhro8')}
                     type="text"
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
@@ -307,7 +307,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1">{__t('opis-jjirfi')}</label>
-                <input
+                <input aria-label={__t('opis-jjirfi')}
                   type="text"
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
@@ -316,7 +316,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1">{__t('tresc-szablonu-ldtx0q')}</label>
-                <textarea
+                <textarea aria-label={__t('tresc-szablonu-ldtx0q')}
                   rows={4}
                   required
                   value={newTemplate}
@@ -334,7 +334,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                 <button
                   type="submit"
                   disabled={savingPrompt}
-                  className="px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   {savingPrompt ? __t('zapisywanie-ara9b5') : __t('zapisz-szablon-4h4mod')}
                 </button>
@@ -343,7 +343,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
+            <div className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-4 py-3 border-b border-line">
                 <h2 className="text-sm font-semibold">{__t('biblioteka-szablonow-xhz5xk')}{prompts.length})</h2>
               </div>
@@ -368,7 +368,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   </button>
                 ))}
               </div>
-            </aside>
+            </div>
 
             <div className="lg:col-span-8 space-y-5">
               {selectedPrompt && (
@@ -455,7 +455,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                 <div className="px-4 py-3 border-b border-line">
                   <h3 className="text-sm font-semibold">{__t('natywne-zasoby-mcp-resources-list-gefooi')}{' '}{resources.length})</h3>
                 </div>
-                <div className="divide-y divide-line max-h-64 overflow-y-auto text-xs">
+                <div tabIndex={0} className="divide-y divide-line max-h-64 overflow-y-auto text-xs">
                   {resources.map((r) => (
                     <div key={r.uri} className="px-4 py-2 flex items-center justify-between gap-3">
                       <div className="min-w-0">
@@ -481,7 +481,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               <h2 className="text-sm font-semibold">{__t('uruchom-proces-w-tle-dev-ye4qd0')}</h2>
               <div>
                 <label className="block text-xs font-medium mb-1">{__t('nazwa-procesu-opcjonalnie-opxcko')}</label>
-                <input
+                <input aria-label={__t('nazwa-procesu-opcjonalnie-opxcko')}
                   type="text"
                   value={procName}
                   onChange={(e) => setProcName(e.target.value)}
@@ -491,7 +491,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1">{__t('polecenie-f9rq5t')}</label>
-                <input
+                <input aria-label={__t('polecenie-f9rq5t')}
                   type="text"
                   required
                   value={procCommand}
@@ -503,7 +503,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('zakres-katalogu-ky746x')}</label>
-                  <select
+                  <select aria-label={__t('zakres-katalogu-ky746x')}
                     value={procWorkdir}
                     onChange={(e) => setProcWorkdir(e.target.value as 'sandbox' | 'workspace')}
                     className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
@@ -525,7 +525,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               <button
                 type="submit"
                 disabled={startingProc}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
                 {startingProc ? 'Uruchamianie…' : __t('start-procesu-eq6v2o')}

@@ -391,7 +391,7 @@ export function McpFleetOverviewView({
             <Globe className="w-5 h-5 text-accent" />
             <h1 className="text-base font-semibold text-ink">
               {__t('przeglad-floty-serwerow-mcp-mcp-wk9pl4')}</h1>
-            <span className="px-2 py-0.5 text-xs font-mono rounded bg-accent/15 text-accent border border-accent/30">
+            <span className="px-2 py-0.5 text-xs font-mono rounded bg-accent/15 text-ink border border-accent/30">
               {__t('stdio-streamable-http-mostek-mcp-r8zbkh')}</span>
             <span
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-mono rounded border ${
@@ -419,7 +419,7 @@ export function McpFleetOverviewView({
             type="button"
             disabled={pollingHeartbeat}
             onClick={() => void executeHeartbeatPoll(false)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
           >
             <HeartPulse className={`w-3.5 h-3.5 ${pollingHeartbeat ? 'animate-ping' : ''}`} />
             {pollingHeartbeat ? __t('odpytywanie-heartbeat-svzcrc') : __t('odpytaj-heartbeat-teraz-i93nkk')}
@@ -429,7 +429,7 @@ export function McpFleetOverviewView({
             type="button"
             disabled={probing}
             onClick={() => void handleProbeFleet(selectedServerId)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
           >
             <Radio className={`w-3.5 h-3.5 ${probing ? 'animate-ping' : ''}`} />
             {probing ? __t('sondowanie-floty-qd1ros') : __t('sondowanie-zdrowia-floty-health-probe-qko2eh')}
@@ -443,7 +443,7 @@ export function McpFleetOverviewView({
               setTracedToolServerId((prev) => prev ?? firstTool?.serverId)
               setTelemetryDrawerOpen(true)
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-accent/40 bg-accent/10 text-ink hover:bg-accent/20 cursor-pointer whitespace-nowrap"
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>Live JSON-RPC Telemetry</span>
@@ -473,7 +473,7 @@ export function McpFleetOverviewView({
             type="button"
             disabled={loading}
             onClick={() => void loadFleetOverview()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             {__t('odswiez-rx68qi')}{' '}</button>
@@ -508,7 +508,7 @@ export function McpFleetOverviewView({
               type="button"
               disabled={alertActionBusyId === 'all:reconnect_and_resolve'}
               onClick={() => void handleAlertAction('all', 'reconnect_and_resolve')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-danger hover:bg-danger text-on-accent disabled:opacity-50 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-danger hover:bg-danger text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer shrink-0"
             >
               <PlugZap className="w-3.5 h-3.5" />
               {alertActionBusyId === 'all:reconnect_and_resolve'
@@ -541,7 +541,7 @@ export function McpFleetOverviewView({
                       ({alert.serverId} · {alert.transport})
                     </span>
                     {alert.status === 'acknowledged' && (
-                      <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-warn/20 text-warn border border-warn/40">
+                      <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-warn/20 text-ink border border-warn/40">
                         {__t('potwierdzony-acknowledged-rdea5e')}</span>
                     )}
                   </div>
@@ -558,7 +558,7 @@ export function McpFleetOverviewView({
                       type="button"
                       disabled={alertActionBusyId === `${alert.alertId}:acknowledge`}
                       onClick={() => void handleAlertAction(alert.alertId, 'acknowledge')}
-                      className="px-2.5 py-1 text-xs font-medium rounded border border-danger text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-medium rounded border border-danger text-ink hover:bg-danger/10 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       {__t('potwierdz-alert-acknowledge-u8gnz4')}</button>
                   )}
@@ -566,7 +566,7 @@ export function McpFleetOverviewView({
                     type="button"
                     disabled={alertActionBusyId === `${alert.alertId}:reconnect_and_resolve`}
                     onClick={() => void handleAlertAction(alert.alertId, 'reconnect_and_resolve')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
                     <PlugZap className="w-3 h-3" />
                     {__t('wymus-reconnect-i-przywroc-lu0uqi')}{' '}</button>
@@ -580,14 +580,14 @@ export function McpFleetOverviewView({
       {error && (
         <div
           role="alert"
-          className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger"
+          className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink"
         >
           {error}
         </div>
       )}
 
       {probeBanner && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-2">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-ok" />
             <span>{probeBanner}</span>
@@ -688,7 +688,7 @@ export function McpFleetOverviewView({
                     <BarChart3 className="w-4 h-4 text-accent" />
                     <h2 className="text-sm font-semibold text-ink">
                       {__t('analityka-serwerow-mcp-w-czasie-ejfdzj')}</h2>
-                    <span className="px-2 py-0.5 text-micro font-mono rounded bg-accent/15 text-accent border border-accent/30">
+                    <span className="px-2 py-0.5 text-micro font-mono rounded bg-accent/15 text-ink border border-accent/30">
                       {__t('okno-pxeoh6')}{' '}{overview.serverAnalytics.windowMinutes} min · Live Sync
                     </span>
                   </div>
@@ -717,7 +717,7 @@ export function McpFleetOverviewView({
                     type="button"
                     disabled={refreshingAnalytics}
                     onClick={() => void handleRefreshServerAnalytics()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${refreshingAnalytics ? 'animate-spin' : ''}`}
@@ -831,7 +831,7 @@ export function McpFleetOverviewView({
                               setAuditExportServerScope(srv.serverId)
                               setAuditExportModalOpen(true)
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-mono font-semibold rounded border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-mono font-semibold rounded border border-accent/40 bg-accent/10 text-ink hover:bg-accent/20 cursor-pointer"
                           >
                             <FileDown className="w-3 h-3" />
                             <span>{__t('audyt-pdf-k009za')}</span>
@@ -890,13 +890,13 @@ export function McpFleetOverviewView({
                           <span className="font-semibold text-ink">
                             {__t('rozklad-bledow-serwera-error-breakdown-au6ryq')}</span>
                           <div className="flex flex-wrap items-center gap-1.5 font-mono text-micro">
-                            <span className="px-1.5 py-0.5 rounded bg-danger/15 text-danger">
+                            <span className="px-1.5 py-0.5 rounded bg-danger/15 text-ink">
                               JSON-RPC Protocol: {srv.errorBreakdown.rpcProtocolErrorsCount}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-warn/15 text-warn">
+                            <span className="px-1.5 py-0.5 rounded bg-warn/15 text-ink">
                               Timeouts: {srv.errorBreakdown.timeoutErrorsCount}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-accent/15 text-accent">
+                            <span className="px-1.5 py-0.5 rounded bg-accent/15 text-ink">
                               Policy Blocks: {srv.errorBreakdown.policyBlockErrorsCount}
                             </span>
                             <span className="px-1.5 py-0.5 rounded bg-raised text-ink">
@@ -1210,7 +1210,7 @@ export function McpFleetOverviewView({
                               type="button"
                               disabled={faultActionBusyId === `${series.serverId}:reconnect`}
                               onClick={() => void handleSimulateFault(series.serverId, 'reconnect')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                             >
                               <PlugZap className="w-3 h-3" />
                               {__t('przywroc-polaczenie-reconnect-qnmjrj')}{' '}</button>
@@ -1222,7 +1222,7 @@ export function McpFleetOverviewView({
                                 onClick={() =>
                                   void handleSimulateFault(series.serverId, 'latency_spike')
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded border border-warn/80 text-warn hover:bg-warn-soft disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded border border-warn/80 text-ink hover:bg-warn-soft disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                               >
                                 <Zap className="w-3 h-3" />
                                 {__t('test-skoku-latencji-wugulc')}{' '}</button>
@@ -1232,7 +1232,7 @@ export function McpFleetOverviewView({
                                 onClick={() =>
                                   void handleSimulateFault(series.serverId, 'disconnect')
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded border border-danger text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded border border-danger text-ink hover:bg-danger/10 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                               >
                                 <WifiOff className="w-3 h-3" />
                                 {__t('symuluj-rozlaczenie-4oub80')}{' '}</button>
@@ -1428,7 +1428,7 @@ export function McpFleetOverviewView({
                 <div className="p-6 text-xs text-muted-ink">
                   {__t('brak-aktywnych-polaczen-dla-wybranego-y638h5')}</div>
               ) : (
-                <div className="overflow-x-auto">
+                <div tabIndex={0} className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-line bg-raised/70 text-xs text-muted-ink">
@@ -1508,7 +1508,7 @@ export function McpFleetOverviewView({
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2 pointer-events-none" />
-                  <input
+                  <input aria-label={__t('prog-alertu-opoznienia-heartbeat-rtt-ftzyfu')}
                     type="search"
                     value={toolSearch}
                     onChange={(e) => setToolSearch(e.target.value)}
@@ -1556,7 +1556,7 @@ export function McpFleetOverviewView({
               <div className="p-8 text-center text-xs text-muted-ink">
                 {__t('brak-narzedzi-pasujacych-do-wybranego-b7h9ni')}</div>
             ) : (
-              <div className="overflow-x-auto max-h-[540px]">
+              <div tabIndex={0} className="overflow-x-auto max-h-[540px]">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-line bg-raised text-xs text-muted-ink sticky top-0">

@@ -1573,5 +1573,40 @@
     "key": "ui.retry",
     "pl": "Ponów",
     "en": "Retry"
+  },
+  {
+    "key": "ui.tokenRole",
+    "pl": "Rola tokenu",
+    "en": "Token role"
+  },
+  {
+    "key": "ui.tokenProfile",
+    "pl": "Profil narzędzi dla tokenu",
+    "en": "Tool profile for the token"
+  },
+  {
+    "key": "ui.workflowKind",
+    "pl": "Typ workflow",
+    "en": "Workflow kind"
+  },
+  {
+    "key": "ui.categoryFilter",
+    "pl": "Filtr kategorii",
+    "en": "Category filter"
+  },
+  {
+    "key": "ui.envCategory",
+    "pl": "Kategoria zmiennej środowiskowej",
+    "en": "Environment variable category"
+  },
+  {
+    "key": "ui.statusFilter",
+    "pl": "Filtr statusu",
+    "en": "Status filter"
+  },
+  {
+    "key": "ui.criterionKind",
+    "pl": "Typ kryterium",
+    "en": "Criterion kind"
   }
 ]

@@ -386,7 +386,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
           )}
 
           {traceError && (
-            <div className="p-3 rounded-md bg-warn-soft border border-warn-soft text-warn flex items-center gap-2">
+            <div className="p-3 rounded-md bg-warn-soft border border-warn-soft text-ink flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{traceError}</span>
             </div>
@@ -430,7 +430,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                   {copiedField === 'error' ? __t('skopiowano-blad-43gbhc') : __t('kopiuj-komunikat-bledu-8s7ddc')}
                 </button>
               </div>
-              <pre tabIndex={0} className="p-3.5 rounded-md bg-danger/60 border border-danger/60 text-danger font-mono text-xs overflow-x-auto max-h-56 whitespace-pre-wrap break-words select-text">
+              <pre tabIndex={0} className="p-3.5 rounded-md bg-danger/80 border border-danger/60 text-ink font-mono text-xs overflow-x-auto max-h-56 whitespace-pre-wrap break-words select-text">
                 {effectiveError}
               </pre>
             </section>
@@ -490,7 +490,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
               </div>
 
               {artifactError && (
-                <div className="p-2.5 rounded bg-danger-soft border border-danger-soft text-danger">
+                <div className="p-2.5 rounded bg-danger-soft border border-danger-soft text-ink">
                   {artifactError}
                 </div>
               )}
@@ -511,7 +511,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                         type="button"
                         disabled={artifactSlice.offsetLine <= 1}
                         onClick={() => setArtifactOffsetLine((prev) => Math.max(1, prev - 150))}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line disabled:opacity-40 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ChevronLeft className="w-3 h-3" /> {__t('poprzednie-nwbqfr')}{' '}</button>
                       <button
@@ -522,7 +522,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                             artifactSlice.nextOffsetLine ?? artifactSlice.offsetLine + artifactSlice.returnedLines,
                           )
                         }
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line disabled:opacity-40 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         {__t('nastepne-ixx7bz')}{' '}<ChevronRight className="w-3 h-3" />
                       </button>
@@ -541,7 +541,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                   <form onSubmit={(e) => void handleGrepArtifact(e)} className="flex items-center gap-2">
                     <div className="relative flex-1">
                       <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2 pointer-events-none" />
-                      <input
+                      <input aria-label={__t('wybierz-przelany-artefakt-do-odczytu-58s949')}
                         type="search"
                         value={grepPattern}
                         onChange={(e) => setGrepPattern(e.target.value)}
@@ -552,7 +552,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                     <button
                       type="submit"
                       disabled={grepping || !grepPattern.trim()}
-                      className="px-3 py-1 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-1 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       {grepping ? 'Szukanie…' : __t('szukaj-w-artefakcie-rwzilz')}
                     </button>

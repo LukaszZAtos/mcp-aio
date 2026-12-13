@@ -367,7 +367,7 @@ export function AgentTimelineDebuggerView({
                 if (selectedSessionId) void loadDetail(selectedSessionId, false)
               }}
               disabled={loadingSessions || loadingDetail}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingSessions || loadingDetail ? 'animate-spin' : ''}`} />
               {__t('odswiez-os-czasu-my1qg4')}{' '}</button>
@@ -388,7 +388,7 @@ export function AgentTimelineDebuggerView({
           <div className="md:col-span-8">
             <label htmlFor="timeline-session-select" className="sr-only">
               {__t('wybierz-sesje-agenta-v6ablx')}</label>
-            <select
+            <select aria-label={__t('wybierz-sesje-agenta-v6ablx')}
               id="timeline-session-select"
               value={selectedSessionId}
               onChange={(e) => {
@@ -413,7 +413,7 @@ export function AgentTimelineDebuggerView({
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
@@ -451,7 +451,7 @@ export function AgentTimelineDebuggerView({
                   }}
                   disabled={safeFrameIdx === 0}
                   aria-label={__t('pierwsza-klatka-09y0yc')}
-                  className="p-2 rounded-md border border-line hover:bg-raised disabled:opacity-40 cursor-pointer"
+                  className="p-2 rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <SkipBack className="w-3.5 h-3.5" />
                 </button>
@@ -463,7 +463,7 @@ export function AgentTimelineDebuggerView({
                   }}
                   disabled={safeFrameIdx === 0}
                   aria-label={__t('poprzedni-krok-k3kg5v')}
-                  className="p-2 rounded-md border border-line hover:bg-raised disabled:opacity-40 cursor-pointer"
+                  className="p-2 rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -490,7 +490,7 @@ export function AgentTimelineDebuggerView({
                   }}
                   disabled={safeFrameIdx >= frames.length - 1}
                   aria-label={__t('nastepny-krok-pkf1e6')}
-                  className="p-2 rounded-md border border-line hover:bg-raised disabled:opacity-40 cursor-pointer"
+                  className="p-2 rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -502,7 +502,7 @@ export function AgentTimelineDebuggerView({
                   }}
                   disabled={safeFrameIdx >= frames.length - 1}
                   aria-label={__t('ostatnia-klatka-tnvr0y')}
-                  className="p-2 rounded-md border border-line hover:bg-raised disabled:opacity-40 cursor-pointer"
+                  className="p-2 rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <SkipForward className="w-3.5 h-3.5" />
                 </button>
@@ -532,7 +532,7 @@ export function AgentTimelineDebuggerView({
             <div className="space-y-2">
               <label htmlFor="timeline-scrubber-range" className="sr-only">
                 {__t('os-czasu-krokow-wykonania-agenta-uffh27')}</label>
-              <input
+              <input aria-label={__t('pierwsza-klatka-09y0yc')}
                 id="timeline-scrubber-range"
                 type="range"
                 min={0}
@@ -765,7 +765,7 @@ export function AgentTimelineDebuggerView({
                     type="button"
                     disabled={generatingReflection}
                     onClick={() => void handleGenerateReflection()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3 text-accent" />
                     {generatingReflection ? __t('analiza-z56q5n') : __t('nowa-refleksja-5pz38r')}
@@ -879,7 +879,7 @@ export function AgentTimelineDebuggerView({
               </div>
 
               {replayFeedback && (
-                <div role="status" className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ok">
+                <div role="status" className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ink">
                   {replayFeedback}
                 </div>
               )}
@@ -902,7 +902,7 @@ export function AgentTimelineDebuggerView({
                     <div className="space-y-1">
                       <label htmlFor="replay-prompt" className="block text-xs font-medium text-ink">
                         {__t('zmodyfikowany-prompt-wejsciowy-dla-nowej-9jlg6y')}</label>
-                      <textarea
+                      <textarea aria-label={__t('zmodyfikowany-prompt-wejsciowy-dla-nowej-9jlg6y')}
                         id="replay-prompt"
                         rows={3}
                         value={forkPrompt}
@@ -913,7 +913,7 @@ export function AgentTimelineDebuggerView({
                     <div className="space-y-1">
                       <label htmlFor="replay-context" className="block text-xs font-medium text-ink">
                         {__t('dodatkowy-kontekst-wskazowka-wstrzyknieta-w-mlgheu')}</label>
-                      <input
+                      <input aria-label={__t('dodatkowy-kontekst-wskazowka-wstrzyknieta-w-mlgheu')}
                         id="replay-context"
                         type="text"
                         value={forkInjectedContext}
@@ -929,7 +929,7 @@ export function AgentTimelineDebuggerView({
                       <div className="space-y-1">
                         <label htmlFor="replay-skill" className="block text-xs font-medium text-ink">
                           {__t('przypiety-skill-qxkekq')}</label>
-                        <select
+                        <select aria-label={__t('przypiety-skill-qxkekq')}
                           id="replay-skill"
                           value={forkSkillSlug}
                           onChange={(e) => setForkSkillSlug(e.target.value)}
@@ -946,7 +946,7 @@ export function AgentTimelineDebuggerView({
                       <div className="space-y-1">
                         <label htmlFor="replay-skill-ver" className="block text-xs font-medium text-ink">
                           {__t('wersja-skilla-kpy5f1')}</label>
-                        <input
+                        <input aria-label={__t('wersja-skilla-kpy5f1')}
                           id="replay-skill-ver"
                           type="text"
                           value={forkSkillVersion}
@@ -961,7 +961,7 @@ export function AgentTimelineDebuggerView({
                       <div className="space-y-1">
                         <label htmlFor="replay-max-steps" className="block text-xs font-medium text-ink">
                           {__t('limit-krokow-maxsteps-44qkcv')}</label>
-                        <input
+                        <input aria-label={__t('limit-krokow-maxsteps-44qkcv')}
                           id="replay-max-steps"
                           type="number"
                           min={1}
@@ -977,7 +977,7 @@ export function AgentTimelineDebuggerView({
                       <div className="space-y-1">
                         <label htmlFor="replay-token-budget" className="block text-xs font-medium text-ink">
                           {__t('budzet-tokenow-yvnj6i')}</label>
-                        <input
+                        <input aria-label={__t('budzet-tokenow-yvnj6i')}
                           id="replay-token-budget"
                           type="number"
                           min={500}
@@ -996,7 +996,7 @@ export function AgentTimelineDebuggerView({
                     <div className="space-y-1">
                       <label htmlFor="replay-tool-groups" className="block text-xs font-medium text-ink">
                         {__t('dostepne-grupy-narzedzi-mcp-oddzielone-1djuaq')}</label>
-                      <input
+                      <input aria-label={__t('dostepne-grupy-narzedzi-mcp-oddzielone-1djuaq')}
                         id="replay-tool-groups"
                         type="text"
                         value={forkToolGroupsText}
@@ -1018,7 +1018,7 @@ export function AgentTimelineDebuggerView({
                       <button
                         type="submit"
                         disabled={replayRunning}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5" />
                         {replayRunning ? __t('symulacja-galezi-ai84fa') : __t('uruchom-symulacje-dojo-replay-kfh7a8')}

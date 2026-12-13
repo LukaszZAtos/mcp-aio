@@ -303,12 +303,12 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -363,7 +363,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         type="button"
                         disabled={busy === job.id}
                         onClick={() => void handleDeleteCron(job.id)}
-                        className="p-1.5 rounded border border-line text-danger hover:bg-danger-soft cursor-pointer"
+                        className="p-1.5 rounded border border-line text-ink hover:bg-danger-soft cursor-pointer"
                         aria-label={__t('usun-zadanie-0-boaaao', { 0: job.name })}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -383,7 +383,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             <div>
               <label htmlFor="cron-name" className="block text-xs text-ink mb-1">
                 {__t('nazwa-zadania-laqumc')}</label>
-              <input
+              <input aria-label={__t('odswiez-automatyzacje-ohynpj')}
                 id="cron-name"
                 required
                 value={cronName}
@@ -396,7 +396,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               <div>
                 <label htmlFor="cron-interval" className="block text-xs text-ink mb-1">
                   {__t('interwal-minuty-8tol94')}</label>
-                <input
+                <input aria-label={__t('interwal-minuty-8tol94')}
                   id="cron-interval"
                   type="number"
                   min={1}
@@ -409,7 +409,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               <div>
                 <label htmlFor="cron-expr" className="block text-xs text-ink mb-1">
                   {__t('lub-wyrazenie-cron-5-pol-2lobsp')}</label>
-                <input
+                <input aria-label={__t('lub-wyrazenie-cron-5-pol-2lobsp')}
                   id="cron-expr"
                   value={cronExpr}
                   onChange={(e) => setCronExpr(e.target.value)}
@@ -421,7 +421,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             <div>
               <label htmlFor="cron-action" className="block text-xs text-ink mb-1">
                 {__t('typ-akcji-396xau')}</label>
-              <select
+              <select aria-label={__t('typ-akcji-396xau')}
                 id="cron-action"
                 value={cronActionType}
                 onChange={(e) => setCronActionType(e.target.value as 'mcp_tool' | 'agent_run')}
@@ -435,7 +435,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               <div>
                 <label htmlFor="cron-tool" className="block text-xs text-ink mb-1">
                   {__t('nazwa-narzedzia-mcp-voeumm')}</label>
-                <input
+                <input aria-label={__t('nazwa-narzedzia-mcp-voeumm')}
                   id="cron-tool"
                   required
                   value={cronToolName}
@@ -447,7 +447,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               <div>
                 <label htmlFor="cron-prompt" className="block text-xs text-ink mb-1">
                   {__t('prompt-dla-agenta-8w5na0')}</label>
-                <textarea
+                <textarea aria-label={__t('prompt-dla-agenta-8w5na0')}
                   id="cron-prompt"
                   required
                   rows={3}
@@ -461,7 +461,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             <button
               type="submit"
               disabled={busy === 'cron-create'}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{__t('dodaj-harmonogram-frj8ss')}</span>
@@ -522,7 +522,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         type="button"
                         disabled={busy === wh.id}
                         onClick={() => void handleDeleteWebhook(wh.id)}
-                        className="p-1.5 rounded border border-line text-danger hover:bg-danger-soft cursor-pointer"
+                        className="p-1.5 rounded border border-line text-ink hover:bg-danger-soft cursor-pointer"
                         aria-label={__t('usun-webhook-0-9mrfbj', { 0: wh.name })}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -543,7 +543,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               <div>
                 <label htmlFor="wh-name" className="block text-xs text-ink mb-1">
                   {__t('nazwa-ofkwym')}</label>
-                <input
+                <input aria-label={__t('usun-webhook-0-9mrfbj')}
                   id="wh-name"
                   required
                   value={whName}
@@ -569,7 +569,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             <div>
               <label htmlFor="wh-action" className="block text-xs text-ink mb-1">
                 {__t('typ-akcji-396xau')}</label>
-              <select
+              <select aria-label={__t('typ-akcji-396xau')}
                 id="wh-action"
                 value={whActionType}
                 onChange={(e) => setWhActionType(e.target.value as 'mcp_tool' | 'agent_run')}
@@ -583,7 +583,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               <div>
                 <label htmlFor="wh-tool" className="block text-xs text-ink mb-1">
                   {__t('nazwa-narzedzia-mcp-voeumm')}</label>
-                <input
+                <input aria-label={__t('nazwa-narzedzia-mcp-voeumm')}
                   id="wh-tool"
                   required
                   value={whToolName}
@@ -609,7 +609,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             <button
               type="submit"
               disabled={busy === 'wh-create'}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{__t('wygeneruj-webhook-ibtto4')}</span>
@@ -626,7 +626,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
           {executions.length === 0 ? (
             <p className="p-6 text-xs text-muted-ink">{__t('brak-zarejestrowanych-wykonan-cron-lub-kr793r')}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-line text-muted-ink">
@@ -682,7 +682,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                 <label htmlFor="cdp-url" className="block text-xs text-ink">
                   {__t('otworz-nowa-interaktywna-sesje-http-8q3mhn')}</label>
                 <div className="flex gap-2">
-                  <input
+                  <input aria-label={__t('otworz-nowa-interaktywna-sesje-http-8q3mhn')}
                     id="cdp-url"
                     required
                     type="url"
@@ -693,7 +693,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   <button
                     type="submit"
                     disabled={busy === 'browser-start' || !browserState?.browserAvailable}
-                    className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                    className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
                     Start
                   </button>

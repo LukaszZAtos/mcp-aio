@@ -29,15 +29,15 @@ const CLASSIFICATION_BADGES: Record<
 > = {
   high_utility_anchor: {
     label: __t('wysoka-uzytecznosc-kotwica-9blycw'),
-    badgeClass: 'border-ok/70 bg-ok/60 text-ok',
+    badgeClass: 'border-ok/70 bg-ok/80 text-ok',
   },
   moderate_utility: {
     label: __t('umiarkowana-uzytecznosc-ecpgec'),
-    badgeClass: 'border-accent/70 bg-accent/60 text-accent',
+    badgeClass: 'border-accent bg-accent text-on-accent',
   },
   low_utility_ephemeral: {
     label: __t('niska-uzytecznosc-do-archiwum-xrmyt7'),
-    badgeClass: 'border-warn/70 bg-warn/60 text-warn',
+    badgeClass: 'border-warn/70 bg-warn/80 text-warn',
   },
 }
 
@@ -187,7 +187,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
 
   if (!overview) {
     return (
-      <div className="rounded border border-danger/60 bg-danger/30 p-4 text-xs text-danger">
+      <div className="rounded border border-danger/60 bg-danger/30 p-4 text-xs text-ink">
         {error ?? __t('brak-danych-ephemeral-memory-sweeper-m1nphn')}
       </div>
     )
@@ -220,8 +220,8 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               <span
                 className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-semibold ${
                   overview.systemIdleStatus.isIdle
-                    ? 'border-ok/70 bg-ok/60 text-ok'
-                    : 'border-warn/70 bg-warn/60 text-warn'
+                    ? 'border-ok/70 bg-ok/80 text-ok'
+                    : 'border-warn/70 bg-warn/80 text-warn'
                 }`}
               >
                 <Clock className="h-3 w-3" />
@@ -239,7 +239,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               type="button"
               disabled={sweeping}
               onClick={() => void handleRunSweep(true)}
-              className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-raised/90 px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-raised/90 px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:grayscale disabled:cursor-not-allowed"
             >
               <Filter className="h-3.5 w-3.5 text-accent" />
               {__t('symulacja-dry-run-x7m2wp')}
@@ -248,7 +248,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               type="button"
               disabled={sweeping}
               onClick={() => void handleRunSweep(false)}
-              className="inline-flex items-center gap-1.5 rounded border border-accent/60 bg-accent px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-accent disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded border border-accent/60 bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent disabled:grayscale disabled:cursor-not-allowed"
             >
               <Archive className="h-3.5 w-3.5" />
               {sweeping
@@ -267,12 +267,12 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
         </div>
 
         {error && (
-          <div className="mt-3 rounded border border-danger/70 bg-danger/50 px-3 py-2 text-xs text-danger">
+          <div className="mt-3 rounded border border-danger/70 bg-danger/80 px-3 py-2 text-xs text-ink">
             {error}
           </div>
         )}
         {toast && (
-          <div className="mt-3 flex items-center justify-between rounded border border-ok/70 bg-ok/40 px-3 py-2 text-xs text-ok">
+          <div className="mt-3 flex items-center justify-between rounded border border-ok/70 bg-ok/40 px-3 py-2 text-xs text-ink">
             <span>{toast}</span>
             <button
               type="button"
@@ -340,7 +340,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               {__t('polityka-bezczynnosci-idle-02b1ge')}</div>
             <div className="mt-1.5 flex items-center gap-2">
               <label className="text-xs text-muted-ink">
-                {__t('prog-pkt-bpuzys')}{' '}<input
+                {__t('prog-pkt-bpuzys')}{' '}<input aria-label={__t('wysoka-uzytecznosc-kotwica-9blycw')}
                   type="number"
                   min={10}
                   max={85}
@@ -443,7 +443,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="lg:col-span-8">
             <div className="overflow-hidden rounded border border-line-strong bg-raised/60">
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-line-strong bg-raised/70 text-xs uppercase tracking-wider text-muted-ink">
@@ -514,7 +514,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                               onClick={() => void handleTogglePin(node.memoryKey)}
                               className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs ${
                                 isPinned
-                                  ? 'border-accent/80 bg-accent/60 text-accent hover:bg-accent/60'
+                                  ? 'border-accent bg-accent text-on-accent hover:bg-accent/80'
                                   : 'border-line-strong bg-raised text-ink hover:bg-raised'
                               }`}
                               title={
@@ -706,7 +706,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                         type="button"
                         disabled={restoringId === item.archiveId}
                         onClick={() => void handleRestoreNode(item)}
-                        className="inline-flex items-center gap-1 rounded border border-ok/70 bg-ok/60 px-2.5 py-1 text-xs font-medium text-ok hover:bg-ok/70 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded border border-ok/70 bg-ok/80 px-2.5 py-1 text-xs font-medium text-ink hover:bg-ok/80 disabled:grayscale disabled:cursor-not-allowed"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         {restoringId === item.archiveId ? 'Przywracanie...' : __t('przywroc-do-aktywnej-pamieci-x282gn')}

@@ -505,7 +505,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-4">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -513,7 +513,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       )}
 
       {actionMessage && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{actionMessage}</span>
           <button type="button" onClick={() => setActionMessage(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -533,7 +533,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             {__t('10-narzedzi-mcp-10-endpointow-lrpehm')}</span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-line bg-raised text-xs font-semibold text-muted-ink">
@@ -619,7 +619,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               onClick={() => setActiveTab(p.id)}
               className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                 activeTab === p.id
-                  ? 'bg-raised text-on-accent border-line-strong'
+                  ? 'bg-raised text-ink border-line-strong'
                   : 'bg-raised border-line text-ink hover:text-ink'
               }`}
             >
@@ -665,7 +665,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('sciezka-docelowa-6k07f0')}</label>
-                <input
+                <input aria-label={__t('sciezka-docelowa-6k07f0')}
                   type="text"
                   value={fpPath}
                   onChange={(e) => setFpPath(e.target.value)}
@@ -675,7 +675,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('zawartosc-pliku-z-glebokimi-wcieciami-yvo4yz')}</label>
-                <textarea
+                <textarea aria-label={__t('zawartosc-pliku-z-glebokimi-wcieciami-yvo4yz')}
                   rows={4}
                   value={fpSource}
                   onChange={(e) => setFpSource(e.target.value)}
@@ -686,7 +686,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 <div>
                   <label className="block text-xs font-medium text-ink mb-1">
                     {__t('szukany-blok-bez-wciec-dryf-a6q9e7')}</label>
-                  <textarea
+                  <textarea aria-label={__t('szukany-blok-bez-wciec-dryf-a6q9e7')}
                     rows={3}
                     value={fpTarget}
                     onChange={(e) => setFpTarget(e.target.value)}
@@ -696,7 +696,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 <div>
                   <label className="block text-xs font-medium text-ink mb-1">
                     {__t('nowy-blok-zastepujacy-qvapqh')}</label>
-                  <textarea
+                  <textarea aria-label={__t('nowy-blok-zastepujacy-qvapqh')}
                     rows={3}
                     value={fpReplacement}
                     onChange={(e) => setFpReplacement(e.target.value)}
@@ -746,7 +746,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('wybierz-lub-wpisz-sciezke-pliku-hx6mno')}</label>
                 <div className="flex gap-2">
-                  <input
+                  <input aria-label={__t('wybierz-lub-wpisz-sciezke-pliku-hx6mno')}
                     type="text"
                     value={skelPath}
                     onChange={(e) => setSkelPath(e.target.value)}
@@ -798,7 +798,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('tozsamosc-agenta-mfqhem')}</label>
-                <input
+                <input aria-label={__t('tozsamosc-agenta-mfqhem')}
                   type="text"
                   value={dryAgentId}
                   onChange={(e) => setDryAgentId(e.target.value)}
@@ -808,7 +808,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('krok-1-fs-read-sciezka-6fgpme')}</label>
-                <input
+                <input aria-label={__t('krok-1-fs-read-sciezka-6fgpme')}
                   type="text"
                   value={dryPath1}
                   onChange={(e) => setDryPath1(e.target.value)}
@@ -818,7 +818,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('krok-2-fs-edit-test-zfzzd3')}</label>
-                <input
+                <input aria-label={__t('krok-2-fs-edit-test-zfzzd3')}
                   type="text"
                   value={dryPath2}
                   onChange={(e) => setDryPath2(e.target.value)}
@@ -885,7 +885,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('tytul-hipotezy-diagnostycznej-49p2x9')}</label>
-                <input
+                <input aria-label={__t('tytul-hipotezy-diagnostycznej-49p2x9')}
                   type="text"
                   value={hypTitle}
                   onChange={(e) => setHypTitle(e.target.value)}
@@ -895,7 +895,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('zaobserwowany-fakt-observation-80lddx')}</label>
-                <input
+                <input aria-label={__t('zaobserwowany-fakt-observation-80lddx')}
                   type="text"
                   value={hypObs}
                   onChange={(e) => setHypObs(e.target.value)}
@@ -905,7 +905,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('tresc-hipotezy-do-weryfikacji-fchswd')}</label>
-                <input
+                <input aria-label={__t('tresc-hipotezy-do-weryfikacji-fchswd')}
                   type="text"
                   value={hypStmt}
                   onChange={(e) => setHypStmt(e.target.value)}
@@ -916,7 +916,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 <div className="flex-1">
                   <label className="block text-xs font-medium text-ink mb-1">
                     {__t('status-weryfikacji-a8pqgr')}</label>
-                  <select
+                  <select aria-label={__t('status-weryfikacji-a8pqgr')}
                     value={hypStatus}
                     onChange={(e) => setHypStatus(e.target.value as HypothesisStatus)}
                     className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
@@ -994,7 +994,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="flex-1 min-w-[240px]">
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('zapytanie-kontekstowe-przeszukuje-jednoczesnie-v-xbtbpr')}</label>
-                <input
+                <input aria-label={__t('zapytanie-kontekstowe-przeszukuje-jednoczesnie-v-xbtbpr')}
                   type="text"
                   value={packQuery}
                   onChange={(e) => setPackQuery(e.target.value)}
@@ -1004,7 +1004,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="w-44">
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('twardy-limit-tokenow-zu9wgo')}</label>
-                <input
+                <input aria-label={__t('twardy-limit-tokenow-zu9wgo')}
                   type="number"
                   min={150}
                   max={8000}
@@ -1046,7 +1046,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('szkic-planu-lub-odpowiedzi-agenta-luvy87')}</label>
-              <textarea
+              <textarea aria-label={__t('szkic-planu-lub-odpowiedzi-agenta-luvy87')}
                 rows={3}
                 value={groundDraft}
                 onChange={(e) => setGroundDraft(e.target.value)}
@@ -1112,7 +1112,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('prompt-podzadania-do-klasyfikacji-kosztowo-0sz2qz')}</label>
-                <input
+                <input aria-label={__t('prompt-podzadania-do-klasyfikacji-kosztowo-0sz2qz')}
                   type="text"
                   value={routePrompt}
                   onChange={(e) => setRoutePrompt(e.target.value)}
@@ -1173,7 +1173,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="space-y-3">
               <label className="block text-xs font-medium text-ink">
                 {__t('uszkodzony-payload-json-z-odpowiedzi-cr966l')}</label>
-              <textarea
+              <textarea aria-label={__t('uszkodzony-payload-json-z-odpowiedzi-cr966l')}
                 rows={6}
                 value={jsonRawInput}
                 onChange={(e) => setJsonRawInput(e.target.value)}
@@ -1214,7 +1214,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('tytul-kolejki-wsadowej-z-kursorem-xj8j0j')}</label>
-                <input
+                <input aria-label={__t('tytul-kolejki-wsadowej-z-kursorem-xj8j0j')}
                   type="text"
                   value={ckptTitle}
                   onChange={(e) => setCkptTitle(e.target.value)}
@@ -1224,7 +1224,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('lista-elementow-do-przetworzenia-oddzielona-tbia4i')}</label>
-                <input
+                <input aria-label={__t('lista-elementow-do-przetworzenia-oddzielona-tbia4i')}
                   type="text"
                   value={ckptItemsRaw}
                   onChange={(e) => setCkptItemsRaw(e.target.value)}
@@ -1293,7 +1293,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('klucz-idempotentnosci-operacji-idempotency-key-ql3qfj')}</label>
-                <input
+                <input aria-label={__t('klucz-idempotentnosci-operacji-idempotency-key-ql3qfj')}
                   type="text"
                   value={idemKey}
                   onChange={(e) => setIdemKey(e.target.value)}
@@ -1303,7 +1303,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('chronione-narzedzie-ze-skutkiem-ubocznym-r9ylrx')}</label>
-                <input
+                <input aria-label={__t('chronione-narzedzie-ze-skutkiem-ubocznym-r9ylrx')}
                   type="text"
                   value={idemTool}
                   onChange={(e) => setIdemTool(e.target.value)}

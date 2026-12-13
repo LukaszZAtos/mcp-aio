@@ -164,12 +164,12 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -247,7 +247,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                 <form onSubmit={(e) => void handleCommit(e)} className="p-5 border-t border-line space-y-3">
                   <label htmlFor="git-commit-msg" className="block text-xs font-medium text-ink">
                     {__t('zatwierdz-zmiany-commit-etzykn')}</label>
-                  <input
+                  <input aria-label={__t('odswiez-status-git-bxce9s')}
                     id="git-commit-msg"
                     required
                     value={commitMessage}
@@ -263,7 +263,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                     <button
                       type="submit"
                       disabled={busy || !commitMessage.trim()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       <GitCommitHorizontal className="w-3.5 h-3.5" />
                       <span>Commit</span>
@@ -308,7 +308,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                     type="button"
                     disabled={busy || !newBranchName.trim()}
                     onClick={() => void handleBranchAction('create', newBranchName)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{__t('utworz-jh1f6q')}</span>
@@ -382,7 +382,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
             {(data?.commits.length ?? 0) === 0 ? (
               <p className="p-5 text-xs text-muted-ink">{__t('repozytorium-nie-zawiera-jeszcze-zadnych-05toqr')}</p>
             ) : (
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-line text-muted-ink">

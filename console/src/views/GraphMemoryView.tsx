@@ -176,7 +176,7 @@ function renderHighlightedText(text: string, terms: string[]): ReactNode {
     out.push(
       <mark
         key={`${start}-${end}-${i}`}
-        className="bg-warn/70 text-ink rounded-sm px-0.5"
+        className="bg-warn/80 text-on-accent rounded-sm px-0.5"
       >
         {text.slice(start, end)}
       </mark>,
@@ -1190,7 +1190,7 @@ export function GraphMemoryView({
           <button
             type="submit"
             disabled={searching}
-            className="px-3 py-1.5 text-xs font-medium rounded-md border border-line bg-surface hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+            className="px-3 py-1.5 text-xs font-medium rounded-md border border-line bg-surface hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer disabled:grayscale disabled:cursor-not-allowed"
           >
             {__t('szukaj-43ywun')}</button>
         </form>
@@ -1289,7 +1289,7 @@ export function GraphMemoryView({
                   if (selectedTimelineSessionId) void loadTimelineDetail(selectedTimelineSessionId, false)
                 }}
                 disabled={loadingTimelineSessions || loadingTimelineDetail}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
               >
                 <RefreshCw className={`w-3 h-3 ${loadingTimelineSessions || loadingTimelineDetail ? 'animate-spin' : ''}`} />
                 {__t('odswiez-rx68qi')}{' '}</button>
@@ -1297,7 +1297,7 @@ export function GraphMemoryView({
           </div>
 
           {timelineError && (
-            <div role="alert" className="p-2.5 rounded border border-danger-soft bg-danger-soft text-danger">
+            <div role="alert" className="p-2.5 rounded border border-danger-soft bg-danger-soft text-ink">
               {timelineError}
             </div>
           )}
@@ -1332,7 +1332,7 @@ export function GraphMemoryView({
                   <div className="lg:col-span-7">
                     <label htmlFor="graph-timeline-session-select" className="sr-only">
                       {__t('wybierz-sesje-agenta-z-timeline-g37l48')}</label>
-                    <select
+                    <select aria-label={__t('wyszukiwanie-pelnotekstowe-w-grafie-pamieci-4bluao')}
                       id="graph-timeline-session-select"
                       value={selectedTimelineSessionId}
                       onChange={(e) => {
@@ -1391,7 +1391,7 @@ export function GraphMemoryView({
                             setTimelineFrameIndex(0)
                           }}
                           disabled={safeTimelineFrameIdx === 0}
-                          className="p-1.5 rounded border border-line hover:bg-raised disabled:opacity-40 cursor-pointer"
+                          className="p-1.5 rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <SkipBack className="w-3.5 h-3.5" />
                         </button>
@@ -1403,7 +1403,7 @@ export function GraphMemoryView({
                             setTimelineFrameIndex((i) => Math.max(0, i - 1))
                           }}
                           disabled={safeTimelineFrameIdx === 0}
-                          className="p-1.5 rounded border border-line hover:bg-raised disabled:opacity-40 cursor-pointer"
+                          className="p-1.5 rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <ChevronLeft className="w-3.5 h-3.5" />
                         </button>
@@ -1417,7 +1417,7 @@ export function GraphMemoryView({
                             setTimelinePlaying((p) => !p)
                           }}
                           disabled={timelineFrames.length <= 1}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-40 whitespace-nowrap cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                         >
                           {timelinePlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                           <span>{timelinePlaying ? __t('pauza-eoh9zw') : __t('odtworz-y71t8s')}</span>
@@ -1430,7 +1430,7 @@ export function GraphMemoryView({
                             setTimelineFrameIndex((i) => Math.min(timelineFrames.length - 1, i + 1))
                           }}
                           disabled={safeTimelineFrameIdx >= timelineFrames.length - 1}
-                          className="p-1.5 rounded border border-line hover:bg-raised disabled:opacity-40 cursor-pointer"
+                          className="p-1.5 rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <ChevronRight className="w-3.5 h-3.5" />
                         </button>
@@ -1442,7 +1442,7 @@ export function GraphMemoryView({
                             setTimelineFrameIndex(timelineFrames.length - 1)
                           }}
                           disabled={safeTimelineFrameIdx >= timelineFrames.length - 1}
-                          className="p-1.5 rounded border border-line hover:bg-raised disabled:opacity-40 cursor-pointer"
+                          className="p-1.5 rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <SkipForward className="w-3.5 h-3.5" />
                         </button>
@@ -1585,12 +1585,12 @@ export function GraphMemoryView({
       )}
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -1636,7 +1636,7 @@ export function GraphMemoryView({
               onClick={() => setSearchKindFilter('all')}
               className={`px-2 py-0.5 text-xs font-mono rounded cursor-pointer border ${
                 searchKindFilter === 'all'
-                  ? 'bg-raised text-on-accent border-line-strong'
+                  ? 'bg-raised text-ink border-line-strong'
                   : 'border-line text-ink hover:bg-raised'
               }`}
             >
@@ -1652,7 +1652,7 @@ export function GraphMemoryView({
                   onClick={() => setSearchKindFilter(kind)}
                   className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-mono rounded cursor-pointer border ${
                     active
-                      ? 'bg-raised text-on-accent border-line-strong'
+                      ? 'bg-raised text-ink border-line-strong'
                       : 'border-line text-ink hover:bg-raised'
                   }`}
                 >
@@ -1775,7 +1775,7 @@ export function GraphMemoryView({
         <form onSubmit={handleSaveMemory} className="p-5 rounded-lg bg-surface border border-line space-y-3">
           <h2 className="text-sm font-semibold">{__t('dodaj-lub-zaktualizuj-notatke-pamieci-b2tct4')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input
+            <input aria-label={__t('globalny-suwak-osi-czasu-calego-5qwwkn')}
               type="text"
               value={memKey}
               onChange={(e) => setMemKey(e.target.value)}
@@ -1966,7 +1966,7 @@ export function GraphMemoryView({
                       onClick={() =>
                         setTagFilterScope((prev) => (prev === 'filter' ? 'highlight' : 'filter'))
                       }
-                      className="px-2 py-0.5 rounded border border-accent/40 bg-accent/10 text-accent cursor-pointer"
+                      className="px-2 py-0.5 rounded border border-accent/40 bg-accent/10 text-ink cursor-pointer"
                       title={__t('przelacz-miedzy-filtrowaniem-wezlow-enter-xd5403')}
                     >
                       {tagFilterScope === 'filter'
@@ -1987,7 +1987,7 @@ export function GraphMemoryView({
                     onClick={() => setKindFilter(k)}
                     className={`px-2 py-0.5 text-xs font-mono rounded cursor-pointer ${
                       kindFilter === k
-                        ? 'bg-raised text-on-accent'
+                        ? 'bg-raised text-ink'
                         : 'text-muted-ink hover:bg-raised'
                     }`}
                   >
@@ -2078,7 +2078,7 @@ export function GraphMemoryView({
                           >
                             {cluster.label}
                           </button>
-                          <span className="px-1.5 py-0.5 rounded bg-accent/15 border border-accent/30 text-micro font-mono text-accent shrink-0 tabular-nums">
+                          <span className="px-1.5 py-0.5 rounded bg-accent/15 border border-accent/30 text-micro font-mono text-ink shrink-0 tabular-nums">
                             {__t('spojnosc-yz44we')}{' '}{cluster.cohesionScore}%
                           </span>
                         </div>
@@ -2113,7 +2113,7 @@ export function GraphMemoryView({
                                 <button
                                   type="button"
                                   onClick={() => setSelectedRef(sub.skillRef)}
-                                  className="px-1.5 py-0.5 rounded bg-accent/15 text-accent hover:underline cursor-pointer"
+                                  className="px-1.5 py-0.5 rounded bg-accent/15 text-ink hover:underline cursor-pointer"
                                 >
                                   [skill] {sub.label}
                                 </button>

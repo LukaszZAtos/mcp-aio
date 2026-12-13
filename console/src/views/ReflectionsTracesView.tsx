@@ -336,7 +336,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               type="button"
               disabled={Boolean(generatingSessionId)}
               onClick={() => handleGenerateReflection(sessionFilter || analysis.sessions[0]!.sessionId)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               {generatingSessionId ? __t('analizowanie-sladow-fjdno1') : __t('generuj-refleksje-z-sesji-677mr6')}
@@ -346,12 +346,12 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -359,7 +359,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
       {subTab === 'reflections' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Reports list with search, severity & verification status filters */}
-          <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
+          <div className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
             <div className="p-4 border-b border-line space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">
@@ -368,7 +368,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               </div>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2 pointer-events-none" />
-                <input
+                <input aria-label={__t('wybierz-dostawce-ai-do-refleksji-gy23rl')}
                   type="search"
                   value={reportSearch}
                   onChange={(e) => setReportSearch(e.target.value)}
@@ -463,7 +463,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 ))}
               </div>
             )}
-          </aside>
+          </div>
 
           {/* Selected Report Detail: Explicitly separated Evidence vs Observations vs AI Hypothesis vs Proposals */}
           <div className="lg:col-span-8 bg-surface border border-line rounded-lg p-5">
@@ -561,7 +561,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     {__t('1-surowy-material-dowodowy-ze-4lzmqh')}{selectedReport.evidence.length})
                   </h3>
                   {selectedReport.evidence.length === 0 ? (
-                    <div className="p-3 rounded-md bg-warn-soft border border-warn-soft text-xs text-warn flex items-center gap-2">
+                    <div className="p-3 rounded-md bg-warn-soft border border-warn-soft text-xs text-ink flex items-center gap-2">
                       <FileWarning className="w-4 h-4 shrink-0" />
                       <span>{__t('brak-przypietego-dowodu-ze-sladu-2evzul')}</span>
                     </div>
@@ -672,14 +672,14 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                                   type="button"
                                   disabled={busy}
                                   onClick={() => handleProposalDecision(selectedReport.id, prop.id, 'apply')}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" /> {__t('zastosuj-zmiane-sj8f8c')}{' '}</button>
                                 <button
                                   type="button"
                                   disabled={busy}
                                   onClick={() => handleProposalDecision(selectedReport.id, prop.id, 'reject')}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                                 >
                                   <XCircle className="w-3.5 h-3.5" /> {__t('odrzuc-ygdgqm')}{' '}</button>
                               </div>
@@ -751,7 +751,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             <div className="p-4 border-b border-line flex flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="w-4 h-4 text-muted-ink absolute left-3 top-2 pointer-events-none" />
-                <input
+                <input aria-label={__t('filtruj-wedlug-statusu-weryfikacji-jsalro')}
                   type="search"
                   value={traceSearch}
                   onChange={(e) => setTraceSearch(e.target.value)}
@@ -778,7 +778,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     onClick={() => setStatusFilter(st)}
                     className={`px-2.5 py-1 text-xs rounded-md cursor-pointer ${
                       statusFilter === st
-                        ? 'bg-raised text-on-accent font-medium'
+                        ? 'bg-raised text-ink font-medium'
                         : 'text-ink hover:bg-raised'
                     }`}
                   >
@@ -961,7 +961,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               <div className="space-y-1">
                 <label htmlFor="opt-prompt-input" className="block text-xs font-medium text-ink">
                   {__t('surowy-prompt-zadania-cqg29a')}</label>
-                <textarea
+                <textarea aria-label={__t('filtruj-wedlug-sesji-cagbdx')}
                   id="opt-prompt-input"
                   rows={4}
                   value={optPromptInput}
@@ -974,7 +974,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 <div className="space-y-1">
                   <label htmlFor="opt-max-steps" className="block text-xs font-medium text-ink">
                     {__t('poczatkowy-limit-krokow-ptu4x2')}</label>
-                  <input
+                  <input aria-label={__t('poczatkowy-limit-krokow-ptu4x2')}
                     id="opt-max-steps"
                     type="number"
                     min={2}
@@ -987,7 +987,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 <div className="space-y-1">
                   <label htmlFor="opt-save-slug" className="block text-xs font-medium text-ink">
                     {__t('zapisz-jako-szablon-mcp-prompt-uk68nd')}</label>
-                  <input
+                  <input aria-label={__t('zapisz-jako-szablon-mcp-prompt-uk68nd')}
                     id="opt-save-slug"
                     type="text"
                     value={optSaveSlug}
@@ -1001,7 +1001,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               <button
                 type="submit"
                 disabled={optimizing}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
               >
                 <Wand2 className="w-3.5 h-3.5" />
                 {optimizing ? __t('analizowanie-sladow-i-przepisywanie-mvariw') : __t('przeanalizuj-slady-i-zoptymalizuj-prompt-hat3o8')}
@@ -1093,7 +1093,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   {__t('najbardziej-kosztowne-lub-zawodne-narzedzia-85pcsx')}{optimizerReport.topSlowOrNoisyTools.length})
                 </h3>
               </div>
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-line text-muted-ink">
@@ -1188,7 +1188,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                             sourceLabel: __t('historia-optymalizatora-0-tok-ealkzx', { 0: entry.tokenSavingsPct }),
                           })
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-accent text-accent hover:bg-accent-soft cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-accent text-ink hover:bg-accent-soft cursor-pointer shrink-0"
                       >
                         <Play className="w-3 h-3" />
                         {__t('uzyj-w-poligonie-7muz86')}{' '}</button>

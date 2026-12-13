@@ -322,7 +322,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-3">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -330,7 +330,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-3">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -347,7 +347,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
             <div className="md:col-span-6">
               <label htmlFor="collab-title" className="block text-xs font-medium text-ink mb-1">
                 {__t('tytul-wspolnej-sesji-xjohil')}</label>
-              <input
+              <input aria-label={__t('wszystkie-h9h1as')}
                 id="collab-title"
                 type="text"
                 value={title}
@@ -358,7 +358,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
             <div className="md:col-span-3">
               <label htmlFor="collab-rounds" className="block text-xs font-medium text-ink mb-1">
                 {__t('rundy-wymiany-1-8-l2egh6')}</label>
-              <input
+              <input aria-label={__t('rundy-wymiany-1-8-l2egh6')}
                 id="collab-rounds"
                 type="number"
                 min={1}
@@ -371,7 +371,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
             <div className="md:col-span-3">
               <label htmlFor="collab-budget" className="block text-xs font-medium text-ink mb-1">
                 {__t('wspolny-budzet-tokenow-crmuiy')}</label>
-              <input
+              <input aria-label={__t('wspolny-budzet-tokenow-crmuiy')}
                 id="collab-budget"
                 type="number"
                 min={2000}
@@ -387,7 +387,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
           <div>
             <label htmlFor="collab-problem" className="block text-xs font-medium text-ink mb-1">
               {__t('zlozony-problem-do-rozwiazania-przez-w3yvm8')}</label>
-            <textarea
+            <textarea aria-label={__t('zlozony-problem-do-rozwiazania-przez-w3yvm8')}
               id="collab-problem"
               rows={3}
               value={problemPrompt}
@@ -577,7 +577,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
             <button
               type="submit"
               disabled={launching}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
               {launching ? __t('uruchamianie-sesji-yplta0') : __t('rozpocznij-wspolprace-alpha-beta-a40f50')}
@@ -601,7 +601,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   onClick={() => setStatusFilter(opt.value)}
                   className={`px-2 py-1 text-xs rounded-md cursor-pointer ${
                     statusFilter === opt.value
-                      ? 'bg-raised text-on-accent font-medium'
+                      ? 'bg-raised text-ink font-medium'
                       : 'text-ink hover:bg-raised'
                   }`}
                 >
@@ -708,7 +708,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                       type="button"
                       disabled={activeSession.status === 'cancelling'}
                       onClick={() => void handleCancelSession(activeSession.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                     >
                       <Square className="w-3.5 h-3.5" />
                       {activeSession.status === 'cancelling' ? 'Zatrzymywanie (cancelling)…' : __t('anuluj-wspolprace-k6gaew')}
@@ -763,7 +763,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
               )}
 
               {activeSession.errorReason && (
-                <div className="p-3.5 rounded-md bg-danger-soft border border-danger-soft text-xs text-danger flex items-start gap-2">
+                <div className="p-3.5 rounded-md bg-danger-soft border border-danger-soft text-xs text-ink flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div>
                     <p className="font-semibold">{__t('przyczyna-przerwania-wspolpracy-us3vku')}</p>
@@ -872,7 +872,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                 <MessageSquarePlus className="w-4 h-4 text-muted-ink shrink-0" />
                 <label htmlFor="collab-operator-note" className="sr-only">
                   {__t('wskazowka-operatora-dla-wspolpracujacych-agentow-hwyq5m')}</label>
-                <input
+                <input aria-label={__t('model-agenta-beta-q767mg')}
                   id="collab-operator-note"
                   type="text"
                   value={operatorMessage}
@@ -883,12 +883,12 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                       ? __t('wstrzyknij-wskazowke-lub-dodatkowe-ograniczenie-40obp2')
                       : __t('sesja-zakonczona-wskazowki-na-zywo-lrveb8')
                   }
-                  className="flex-1 px-3 py-2 text-xs rounded-md bg-raised border border-line disabled:opacity-50"
+                  className="flex-1 px-3 py-2 text-xs rounded-md bg-raised border border-line disabled:grayscale disabled:cursor-not-allowed"
                 />
                 <button
                   type="submit"
                   disabled={!isSessionActive || sendingMessage || operatorMessage.trim().length < 2}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   {__t('wyslij-wskazowke-klsxj7')}{' '}</button>

@@ -224,7 +224,7 @@ export function AutonomousSwarmPanel({
             type="button"
             disabled={runningCycle || loading}
             onClick={() => void handleExecuteSwarmCycle('renegotiate_distribution')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-accent/40 bg-accent/10 text-ink hover:bg-accent/20 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
           >
             <GitMerge className="w-3.5 h-3.5" />
             <span>{__t('renegocjuj-podzial-i5l65o')}</span>
@@ -234,7 +234,7 @@ export function AutonomousSwarmPanel({
             type="button"
             disabled={runningCycle || loading}
             onClick={() => void handleExecuteSwarmCycle('run_autonomous_cycle')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
             <span>
@@ -255,7 +255,7 @@ export function AutonomousSwarmPanel({
               className="block text-xs font-medium text-ink"
             >
               {__t('protocol-negocjacji-i-alokacji-zadan-8p228n')}</label>
-            <select
+            <select aria-label={__t('aukcja-kompetencji-capability-auction-bid-wp2cle')}
               id="swarm-strategy-select"
               value={strategy}
               onChange={(e) => setStrategy(e.target.value as AutonomousSwarmNegotiationStrategy)}
@@ -278,7 +278,7 @@ export function AutonomousSwarmPanel({
               className="block text-xs font-medium text-ink"
             >
               {__t('limit-rownoleglych-zadan-wave-pool-rk39l5')}</label>
-            <select
+            <select aria-label={__t('limit-rownoleglych-zadan-wave-pool-rk39l5')}
               id="swarm-max-jobs"
               value={maxParallelJobs}
               onChange={(e) => setMaxParallelJobs(Number(e.target.value))}
@@ -351,13 +351,13 @@ export function AutonomousSwarmPanel({
       </div>
 
       {error && (
-        <div className="m-4 p-3 rounded-md border border-danger bg-danger-soft text-xs text-danger flex items-center gap-2">
+        <div className="m-4 p-3 rounded-md border border-danger bg-danger-soft text-xs text-ink flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="m-4 p-3 rounded-md border border-ok bg-ok-soft text-xs text-ok flex items-center gap-2">
+        <div className="m-4 p-3 rounded-md border border-ok bg-ok-soft text-xs text-ink flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{notice}</span>
         </div>
@@ -408,7 +408,7 @@ export function AutonomousSwarmPanel({
                     onClick={() => setActiveSubTab(tab.id)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'bg-raised text-on-accent'
+                        ? 'bg-raised text-ink'
                         : 'text-ink hover:bg-raised'
                     }`}
                   >
@@ -436,7 +436,7 @@ export function AutonomousSwarmPanel({
 
           {/* Sub-tab 1: Negotiated Task Distribution */}
           {activeSubTab === 'assignments' && (
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
@@ -452,7 +452,7 @@ export function AutonomousSwarmPanel({
                   {latestRound.assignments.map((asg) => (
                     <tr key={asg.workstreamId} className="align-top">
                       <td className="px-3 py-2.5 font-mono">
-                        <span className="px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/30 text-xs">
+                        <span className="px-2 py-0.5 rounded bg-accent/10 text-ink border border-accent/30 text-xs">
                           Wave #{asg.executionBatchWave}
                         </span>
                       </td>
@@ -489,7 +489,7 @@ export function AutonomousSwarmPanel({
                         </div>
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-ok/40 bg-ok/10 text-ok text-xs font-mono">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-ok/40 bg-ok/10 text-ink text-xs font-mono">
                           <ShieldCheck className="w-3 h-3" />
                           <span>APPROVED by {asg.peerReviewSignoffAgentId}</span>
                         </span>
@@ -511,14 +511,14 @@ export function AutonomousSwarmPanel({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/30 text-micro font-mono">
+                      <span className="px-2 py-0.5 rounded bg-accent/10 text-ink border border-accent/30 text-micro font-mono">
                         Wave #{job.batchWave}
                       </span>
                       <span className="text-xs font-semibold text-ink">
                         {job.agentName} ({job.agentId})
                       </span>
                     </div>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ok/15 text-ok text-micro font-mono">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ok/15 text-ink text-micro font-mono">
                       <CheckCircle2 className="w-3 h-3" />
                       <span>{job.status.toUpperCase()}</span>
                     </span>
@@ -603,7 +603,7 @@ export function AutonomousSwarmPanel({
                 >
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2 font-mono text-xs">
-                      <span className="px-1.5 py-0.5 rounded bg-accent/10 text-accent border border-accent/30">
+                      <span className="px-1.5 py-0.5 rounded bg-accent/10 text-ink border border-accent/30">
                         {msg.phase}
                       </span>
                       <span className="font-semibold text-ink">

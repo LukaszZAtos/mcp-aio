@@ -190,12 +190,12 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
   return (
     <div className="space-y-6">
       {error && (
-        <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger text-xs text-danger">
+        <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ok">
+        <div className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -228,7 +228,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             <button
               type="button"
               onClick={() => void handleCopyText('mcp-json', buildMintedClientJson(mintedResult))}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-accent text-accent hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-accent text-ink hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedKey === 'mcp-json' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               {copiedKey === 'mcp-json' ? __t('skopiowano-json-mhzl7b') : __t('kopiuj-gotowy-json-mcp-nun57q')}
@@ -266,7 +266,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
           <p className="text-xs text-muted-ink">
             {__t('brak-zarejestrowanych-wywolan-zewnetrznych-na-ppd70y')}{' '}<code className="font-mono">/mcp</code> {__t('od-startu-serwera-wygeneruj-token-sk7szd')}{' '}<code className="font-mono">mcp:call</code> {__t('ponizej-aby-podlaczyc-cursor-claude-jl78r9')}{' '}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-line text-muted-ink">
@@ -343,7 +343,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
 
           <form onSubmit={handleCreateToken} className="space-y-3 pb-4 border-b border-line">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
+              <input aria-label={__t('wydano-token-dla-0-zostanie-y26bmi')}
                 type="text"
                 value={tokenLabel}
                 onChange={(e) => setTokenLabel(e.target.value)}
@@ -351,6 +351,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 className="sm:col-span-2 px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
               <select
+                aria-label={__t('ui.tokenRole')}
                 value={tokenRole}
                 onChange={(e) => setTokenRole(e.target.value as 'agent' | 'admin')}
                 className="px-3 py-2 text-xs rounded-md bg-raised border border-line"
@@ -387,6 +388,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 <span className="text-xs font-medium text-ink">
                   {__t('blokada-profilu-mcp-maks-uprawnienia-zatjvw')}</span>
                 <select
+                  aria-label={__t('ui.tokenProfile')}
                   value={tokenMcpProfile}
                   onChange={(e) => setTokenMcpProfile(e.target.value)}
                   className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
@@ -417,7 +419,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             <button
               type="submit"
               disabled={!tokenLabel.trim()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> {__t('wydaj-nowy-token-bearer-5leq1n')}{' '}</button>
           </form>
@@ -465,7 +467,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                     <button
                       type="button"
                       onClick={() => void handleRevokeToken(tok.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-danger text-danger hover:bg-danger-soft shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-danger text-ink hover:bg-danger-soft shrink-0 cursor-pointer"
                     >
                       <ShieldOff className="w-3.5 h-3.5" /> {__t('uniewaznij-4zspzp')}{' '}</button>
                   )}
@@ -538,7 +540,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 <button
                   type="submit"
                   disabled={!secretName.trim() || secretValue.length < 8}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> {__t('zapisz-zaszyfrowany-sekret-8cfs0t')}{' '}</button>
               </div>

@@ -263,7 +263,7 @@ export function AgentProfiler({
           <div className="flex flex-wrap items-center gap-2.5">
             <label htmlFor="profiler-scope" className="sr-only">
               {__t('zakres-analizy-g694ih')}</label>
-            <select
+            <select aria-label={__t('wysoki-priorytet-g3n8wd')}
               id="profiler-scope"
               value={scopedRunId}
               onChange={(e) => setScopedRunId(e.target.value)}
@@ -294,7 +294,7 @@ export function AgentProfiler({
               type="button"
               onClick={() => void loadReport()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               {__t('odswiez-analize-ww2erm')}{' '}</button>
@@ -312,13 +312,13 @@ export function AgentProfiler({
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
 
       {notice && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-3">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -535,7 +535,7 @@ export function AgentProfiler({
                           type="button"
                           disabled={applyingId === suggestion.id}
                           onClick={() => void handleApplySuggestion(suggestion)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Wrench className="w-3.5 h-3.5" />
                           {applyingId === suggestion.id
@@ -594,7 +594,7 @@ export function AgentProfiler({
                 <div>
                   <label htmlFor="est-prompt" className="block text-xs font-medium text-ink mb-1">
                     {__t('proponowane-zadanie-zlozone-prompt-wejsciowy-89z73p')}</label>
-                  <textarea
+                  <textarea aria-label={__t('wystapienia-xmr7og')}
                     id="est-prompt"
                     rows={3}
                     value={estPrompt}
@@ -607,7 +607,7 @@ export function AgentProfiler({
                   <div>
                     <label htmlFor="est-skill" className="block text-xs font-medium text-ink mb-1">
                       {__t('przypiety-skill-skill-md-90va7p')}</label>
-                    <select
+                    <select aria-label={__t('przypiety-skill-skill-md-90va7p')}
                       id="est-skill"
                       value={estSkillSlug}
                       onChange={(e) => setEstSkillSlug(e.target.value)}
@@ -625,7 +625,7 @@ export function AgentProfiler({
                   <div>
                     <label htmlFor="est-model" className="block text-xs font-medium text-ink mb-1">
                       {__t('docelowy-model-ai-lhm0m6')}</label>
-                    <select
+                    <select aria-label={__t('docelowy-model-ai-lhm0m6')}
                       id="est-model"
                       value={estModel}
                       onChange={(e) => setEstModel(e.target.value)}
@@ -642,7 +642,7 @@ export function AgentProfiler({
                   <div>
                     <label htmlFor="est-steps" className="block text-xs font-medium text-ink mb-1">
                       {__t('limit-krokow-maxsteps-44qkcv')}</label>
-                    <input
+                    <input aria-label={__t('limit-krokow-maxsteps-44qkcv')}
                       id="est-steps"
                       type="number"
                       min={1}
@@ -656,7 +656,7 @@ export function AgentProfiler({
                   <div>
                     <label htmlFor="est-budget" className="block text-xs font-medium text-ink mb-1">
                       {__t('budzet-tokenow-zadania-4hik68')}</label>
-                    <input
+                    <input aria-label={__t('budzet-tokenow-zadania-4hik68')}
                       id="est-budget"
                       type="number"
                       min={1000}
@@ -699,7 +699,7 @@ export function AgentProfiler({
                   <button
                     type="submit"
                     disabled={estLoading}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Calculator className="w-3.5 h-3.5" />
                     {estLoading ? __t('obliczanie-prognozy-0nuftj') : __t('przelicz-estymacje-tokenow-i-kosztu-0hiqxp')}
@@ -708,7 +708,7 @@ export function AgentProfiler({
               </form>
 
               {estError && (
-                <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger-soft text-xs text-danger">
+                <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger-soft text-xs text-ink">
                   {estError}
                 </div>
               )}
@@ -800,7 +800,7 @@ export function AgentProfiler({
                   </div>
 
                   {/* Multi-Model Cost Comparison Matrix */}
-                  <div className="overflow-x-auto">
+                  <div tabIndex={0} className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
                       <thead>
                         <tr className="border-b border-line text-muted-ink font-sans">

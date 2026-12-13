@@ -142,7 +142,7 @@ export function AutonomousSwarmAnalyticsDashboard({
       {/* Header Bar */}
       <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-3 bg-raised/70">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg border border-accent/30 bg-accent/10 text-accent flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-lg border border-accent/30 bg-accent/10 text-ink flex items-center justify-center shrink-0">
             <BarChart3 className="w-4 h-4" />
           </div>
           <div>
@@ -166,7 +166,7 @@ export function AutonomousSwarmAnalyticsDashboard({
               onClick={() => setScopeMode('all_projects')}
               className={`px-2.5 py-1 rounded font-medium cursor-pointer whitespace-nowrap shrink-0 ${
                 scopeMode === 'all_projects'
-                  ? 'bg-raised text-on-accent'
+                  ? 'bg-raised text-ink'
                   : 'text-ink'
               }`}
             >
@@ -176,9 +176,9 @@ export function AutonomousSwarmAnalyticsDashboard({
               type="button"
               disabled={!projectId}
               onClick={() => setScopeMode('selected_project')}
-              className={`px-2.5 py-1 rounded font-medium cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-40 ${
+              className={`px-2.5 py-1 rounded font-medium cursor-pointer whitespace-nowrap shrink-0 disabled:grayscale disabled:cursor-not-allowed ${
                 scopeMode === 'selected_project'
-                  ? 'bg-raised text-on-accent'
+                  ? 'bg-raised text-ink'
                   : 'text-ink'
               }`}
             >
@@ -190,7 +190,7 @@ export function AutonomousSwarmAnalyticsDashboard({
               type="button"
               disabled={runningBenchmark || loading}
               onClick={() => void handleRunSwarmThroughputBenchmark()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5" />
               <span>
@@ -214,7 +214,7 @@ export function AutonomousSwarmAnalyticsDashboard({
       </div>
 
       {error && (
-        <div className="m-4 p-3 rounded-md border border-danger bg-danger-soft text-xs text-danger flex items-center gap-2">
+        <div className="m-4 p-3 rounded-md border border-danger bg-danger-soft text-xs text-ink flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -292,7 +292,7 @@ export function AutonomousSwarmAnalyticsDashboard({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <svg
               viewBox="0 0 880 128"
               className="w-full min-w-[640px] h-32 block rounded border border-line bg-surface"
@@ -405,7 +405,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-raised text-on-accent'
+                      ? 'bg-raised text-ink'
                       : 'text-ink hover:bg-raised'
                   }`}
                 >
@@ -420,7 +420,7 @@ export function AutonomousSwarmAnalyticsDashboard({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2" />
-                <input
+                <input aria-label={__t('wykres-przepustowosci-i-skutecznosci-negocjacji-w35c96')}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -450,7 +450,7 @@ export function AutonomousSwarmAnalyticsDashboard({
 
         {/* Tab 1: Active Tasks & Swarm Wave Throughput Table */}
         {activeTab === 'active_tasks' && (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             {filteredTasks.length === 0 ? (
               <div className="p-6 text-center text-xs text-muted-ink">
                 {__t('brak-zadan-pasujacych-do-wybranego-ljkzxy')}</div>
@@ -537,7 +537,7 @@ export function AutonomousSwarmAnalyticsDashboard({
 
         {/* Tab 2: Multi-Agent Negotiation Strategy Comparison */}
         {activeTab === 'strategies' && (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                 <tr>
@@ -591,7 +591,7 @@ export function AutonomousSwarmAnalyticsDashboard({
 
         {/* Tab 3: Swarm Agent Bid Win-Rate & Peer Sign-off Performance Matrix */}
         {activeTab === 'agents' && (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                 <tr>

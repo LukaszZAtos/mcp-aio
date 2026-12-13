@@ -161,7 +161,7 @@ export function SessionReportExportModal({
                 className="text-sm font-semibold text-ink"
               >
                 {__t('eksport-raportu-audytowego-sesji-dojo-m29gcy')}</h2>
-              <span className="px-2 py-0.5 text-micro font-mono rounded bg-accent/15 text-accent border border-accent/30">
+              <span className="px-2 py-0.5 text-micro font-mono rounded bg-accent/15 text-ink border border-accent/30">
                 SHA-256 Sealed Audit
               </span>
             </div>
@@ -184,7 +184,7 @@ export function SessionReportExportModal({
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-xs">
               <span className="font-medium text-ink">{__t('sesja-przebieg-dojo-kq5154')}</span>
-              <select
+              <select aria-label={__t('zamknij-okno-eksportu-raportu-sesji-9b51pa')}
                 value={targetRunId}
                 onChange={(e) => {
                   setTargetRunId(e.target.value)
@@ -234,7 +234,7 @@ export function SessionReportExportModal({
               type="button"
               disabled={loading}
               onClick={() => void compileReport()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               {__t('przelicz-raport-kxnsym')}{' '}</button>
@@ -245,7 +245,7 @@ export function SessionReportExportModal({
               type="button"
               disabled={!report || loading}
               onClick={handleDownloadMarkdown}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-raised text-on-accent hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-raised text-ink hover:opacity-90 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               {__t('pobierz-markdown-md-1ms0v7')}{' '}</button>
@@ -254,7 +254,7 @@ export function SessionReportExportModal({
               type="button"
               disabled={!report || loading}
               onClick={handleDownloadPdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               {__t('pobierz-raport-pdf-pdf-dv2h27')}{' '}</button>
@@ -264,13 +264,13 @@ export function SessionReportExportModal({
         {/* Body */}
         <div className="p-5 overflow-y-auto flex-1 space-y-4">
           {error && (
-            <div className="p-3.5 rounded-md bg-danger-soft border border-danger-soft text-xs text-danger">
+            <div className="p-3.5 rounded-md bg-danger-soft border border-danger-soft text-xs text-ink">
               {error}
             </div>
           )}
 
           {downloadedNotice && (
-            <div className="p-3 rounded-md bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-2">
+            <div className="p-3 rounded-md bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-2">
               <span className="font-medium">{downloadedNotice}</span>
               <span className="font-mono text-xs">
                 SHA-256: {report?.reportSha256.slice(0, 20)}…
@@ -575,7 +575,7 @@ export function SessionReportExportModal({
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-semibold text-ink">
                         {__t('weryfikacja-binarnego-dokumentu-pdf-1-85n4m9')}</h3>
-                      <span className="px-2 py-0.5 rounded bg-ok/15 text-ok font-mono text-xs">
+                      <span className="px-2 py-0.5 rounded bg-ok/15 text-ink font-mono text-xs">
                         %PDF-1.4 Binary Stream Verified
                       </span>
                     </div>

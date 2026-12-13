@@ -487,12 +487,12 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -534,7 +534,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('nazwa-workflow-ofizrv')}</label>
-                  <input
+                  <input aria-label={__t('nazwa-workflow-ofizrv')}
                     type="text"
                     value={wfName}
                     onChange={(e) => setWfName(e.target.value)}
@@ -544,7 +544,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('opis-jjirfi')}</label>
-                  <input
+                  <input aria-label={__t('opis-jjirfi')}
                     type="text"
                     value={wfDesc}
                     onChange={(e) => setWfDesc(e.target.value)}
@@ -563,7 +563,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
                       <div>
                         <label className="block text-xs font-medium mb-1">{__t('id-kroku-uzywane-w-89cn92')}{' '}{'{{steps.<id>.output}}'})</label>
-                        <input
+                        <input aria-label={__t('id-kroku-uzywane-w-89cn92')}
                           type="text"
                           value={step.id}
                           onChange={(e) =>
@@ -574,7 +574,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       </div>
                       <div>
                         <label className="block text-xs font-medium mb-1">{__t('tytul-kroku-df95bj')}</label>
-                        <input
+                        <input aria-label={__t('tytul-kroku-df95bj')}
                           type="text"
                           value={step.title}
                           onChange={(e) =>
@@ -585,7 +585,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       </div>
                       <div>
                         <label className="block text-xs font-medium mb-1">{__t('typ-kroku-1a0nno')}</label>
-                        <select
+                        <select aria-label={__t('typ-kroku-1a0nno')}
                           value={step.kind}
                           onChange={(e) =>
                             setWfSteps((prev) =>
@@ -615,7 +615,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           <button
                             type="button"
                             onClick={() => setWfSteps((prev) => prev.filter((_, i) => i !== idx))}
-                            className="p-1.5 text-danger hover:bg-danger-soft rounded cursor-pointer"
+                            className="p-1.5 text-ink hover:bg-danger-soft rounded cursor-pointer"
                             aria-label={__t('usun-krok-9yhca3')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -628,7 +628,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs font-medium mb-1">{__t('nazwa-narzedzia-mcp-autouzupelnianie-z-84vmr3')}</label>
-                          <input
+                          <input aria-label={__t('nazwa-narzedzia-mcp-autouzupelnianie-z-84vmr3')}
                             type="text"
                             list="wf-mcp-tools-datalist"
                             value={step.toolName}
@@ -641,7 +641,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         </div>
                         <div>
                           <label className="block text-xs font-medium mb-1">{__t('argumenty-json-z-interpolacja-g9owln')}{' '}{'{{inputs.*}}'})</label>
-                          <input
+                          <input aria-label={__t('argumenty-json-z-interpolacja-g9owln')}
                             type="text"
                             value={step.toolArgsJson}
                             onChange={(e) =>
@@ -658,7 +658,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-xs font-medium mb-1">{__t('dostawca-ai-opcjonalnie-nh9eaq')}</label>
-                            <select
+                            <select aria-label={__t('dostawca-ai-opcjonalnie-nh9eaq')}
                               value={step.providerId}
                               onChange={(e) =>
                                 setWfSteps((prev) =>
@@ -677,7 +677,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           </div>
                           <div>
                             <label className="block text-xs font-medium mb-1">{__t('nadpisanie-modelu-opcjonalnie-rbs4gm')}</label>
-                            <input
+                            <input aria-label={__t('nadpisanie-modelu-opcjonalnie-rbs4gm')}
                               type="text"
                               value={step.model}
                               onChange={(e) =>
@@ -694,7 +694,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                               <div>
                                 <label className="block text-xs font-medium mb-1">{__t('skill-pod-agenta-opcjonalnie-ug86jd')}</label>
-                                <select
+                                <select aria-label={__t('skill-pod-agenta-opcjonalnie-ug86jd')}
                                   value={step.skillSlug}
                                   onChange={(e) =>
                                     setWfSteps((prev) =>
@@ -713,7 +713,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                               </div>
                               <div>
                                 <label className="block text-xs font-medium mb-1">{__t('limit-krokow-pod-agenta-1-kqp0ud')}</label>
-                                <input
+                                <input aria-label={__t('limit-krokow-pod-agenta-1-kqp0ud')}
                                   type="number"
                                   min={1}
                                   max={30}
@@ -773,7 +773,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
 
                         <div>
                           <label className="block text-xs font-medium mb-1">{__t('tresc-promptu-wd3bb1')}</label>
-                          <textarea
+                          <textarea aria-label={__t('tresc-promptu-wd3bb1')}
                             rows={2}
                             value={step.prompt}
                             onChange={(e) =>
@@ -801,7 +801,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 <button
                   type="submit"
                   disabled={savingWorkflow}
-                  className="px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   {savingWorkflow
                     ? __t('zapisywanie-ara9b5')
@@ -821,7 +821,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
+            <div className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-4 py-3 border-b border-line">
                 <h2 className="text-sm font-semibold">{__t('zapisane-workflow-2insjb')}{workflows.length})</h2>
               </div>
@@ -842,7 +842,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   </button>
                 ))}
               </div>
-            </aside>
+            </div>
 
             <div className="lg:col-span-8 space-y-5">
               {selectedWorkflow && (
@@ -857,7 +857,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         type="button"
                         disabled={runningWorkflowId === selectedWorkflow.id}
                         onClick={() => void handleRunWorkflow(selectedWorkflow.id)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5" />
                         {runningWorkflowId === selectedWorkflow.id ? __t('wykonywanie-nx9y64') : __t('uruchom-pipeline-pkgh2s')}
@@ -871,7 +871,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       <button
                         type="button"
                         onClick={() => void handleDeleteWorkflow(selectedWorkflow.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-danger text-danger hover:bg-danger-soft whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-danger text-ink hover:bg-danger-soft whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> {__t('usun-t27asg')}{' '}</button>
                     </div>
@@ -879,7 +879,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
 
                   <div>
                     <label className="block text-xs font-medium mb-1">{__t('parametry-wejsciowe-json-dla-6krn03')}{' '}{'{{inputs.*}}'})</label>
-                    <textarea
+                    <textarea aria-label={__t('parametry-wejsciowe-json-dla-6krn03')}
                       rows={3}
                       value={runInputsRaw}
                       onChange={(e) => setRunInputsRaw(e.target.value)}
@@ -1013,7 +1013,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('sciezka-w-repozytorium-sy6ico')}</label>
-                  <input
+                  <input aria-label={__t('sciezka-w-repozytorium-sy6ico')}
                     type="text"
                     value={indexPath}
                     onChange={(e) => setIndexPath(e.target.value)}
@@ -1045,7 +1045,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 <button
                   type="submit"
                   disabled={indexing}
-                  className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   {indexing ? __t('indeksowanie-vzq1te') : __t('indeksuj-teraz-xrep9s')}
                 </button>
@@ -1060,7 +1060,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('tytul-dokumentu-4dz18p')}</label>
-                  <input
+                  <input aria-label={__t('tytul-dokumentu-4dz18p')}
                     type="text"
                     required
                     value={ingestTitle}
@@ -1090,7 +1090,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               <button
                 type="submit"
                 disabled={ingesting}
-                className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
               >
                 {ingesting ? __t('zapisywanie-ara9b5') : __t('dodaj-do-indeksu-rag-as7x67')}
               </button>
@@ -1129,7 +1129,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 <button
                   type="submit"
                   disabled={searchingRag}
-                  className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   {searchingRag ? 'Szukanie…' : __t('szukaj-43ywun')}
                 </button>
@@ -1183,7 +1183,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       <button
                         type="button"
                         onClick={() => void handleDeleteDoc(doc.id)}
-                        className="p-1.5 text-danger hover:bg-danger-soft rounded shrink-0 cursor-pointer"
+                        className="p-1.5 text-ink hover:bg-danger-soft rounded shrink-0 cursor-pointer"
                         aria-label={__t('usun-dokument-gjphk1')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />

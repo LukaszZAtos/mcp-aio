@@ -643,7 +643,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <label className="block space-y-1">
                 <span className="text-xs font-medium text-ink">{__t('profil-narzedzi-mcp-fddbd8')}</span>
-                <select
+                <select aria-label={__t('podsumowanie-wykonawcze-agentow-y3vbb7')}
                   value={selectedProfileId}
                   onChange={(e) => setSelectedProfileId(e.target.value)}
                   className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line text-ink focus:outline-none focus:ring-1 focus:ring-accent"
@@ -751,7 +751,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 type="button"
                 onClick={runDiagnostics}
                 disabled={diagLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${diagLoading ? 'animate-spin' : ''}`} />
                 {diagLoading ? 'Sprawdzanie…' : __t('sprawdz-srodowisko-tsw2v4')}

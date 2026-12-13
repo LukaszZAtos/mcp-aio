@@ -132,7 +132,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
 
   if (!overview) {
     return (
-      <div className="rounded border border-danger/60 bg-danger/40 p-4 text-xs text-danger">
+      <div className="rounded border border-danger/60 bg-danger/40 p-4 text-xs text-ink">
         {error ?? __t('brak-danych-dojo-task-prioritizer-bymgvm')}
       </div>
     )
@@ -147,7 +147,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             <Flame className="h-4 w-4 text-warn" />
             <h3 className="text-sm font-semibold text-ink">
               {__t('dojo-task-prioritizer-silnik-priorytetyzacji-lrit5x')}</h3>
-            <span className="rounded border border-accent/70 bg-accent/60 px-2 py-0.5 font-mono text-xs font-semibold text-accent">
+            <span className="rounded border border-accent bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-on-accent">
               Bellman TD Q-Learning (α={overview.rlHyperparameters.learningRateAlpha}, γ={overview.rlHyperparameters.discountFactorGamma})
             </span>
           </div>
@@ -160,7 +160,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             type="button"
             disabled={applying}
             onClick={() => void handleApplyPriorities()}
-            className="inline-flex items-center gap-1.5 rounded border border-warn/60 bg-warn px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-warn disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded border border-warn/60 bg-warn px-3.5 py-1.5 text-xs font-semibold text-on-accent hover:bg-warn disabled:grayscale disabled:cursor-not-allowed"
           >
             <Zap className="h-3.5 w-3.5" />
             {applying ? __t('przypisywanie-tagow-rl-i5x709') : __t('zastosuj-priorytety-i-tagi-rl-o28mih')}
@@ -177,12 +177,12 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
       </div>
 
       {error && (
-        <div className="rounded border border-danger/70 bg-danger/50 px-3 py-2 text-xs text-danger">
+        <div className="rounded border border-danger/70 bg-danger/80 px-3 py-2 text-xs text-ink">
           {error}
         </div>
       )}
       {toast && (
-        <div className="flex items-center justify-between rounded border border-ok/70 bg-ok/40 px-3 py-2 text-xs text-ok">
+        <div className="flex items-center justify-between rounded border border-ok/70 bg-ok/40 px-3 py-2 text-xs text-ink">
           <span>{toast}</span>
           <button
             type="button"
@@ -255,7 +255,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
           </div>
 
           <div className="overflow-hidden rounded border border-line-strong bg-raised/60">
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-line-strong bg-raised text-xs uppercase tracking-wider text-muted-ink">
@@ -326,7 +326,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                             {item.assignedHighPriorityTags.map((tag) => (
                               <span
                                 key={tag}
-                                className="inline-flex items-center gap-0.5 rounded border border-warn/70 bg-warn/70 px-1.5 py-0.5 font-mono text-micro font-semibold text-warn"
+                                className="inline-flex items-center gap-0.5 rounded border border-warn bg-warn px-1.5 py-0.5 font-mono text-micro font-semibold text-on-accent"
                               >
                                 <Tag className="h-2.5 w-2.5" />
                                 {tag}
@@ -385,7 +385,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className="space-y-1">
                 <span className="text-xs text-muted-ink">{__t('zadanie-z-kolejki-lbwz0c')}</span>
-                <select
+                <select aria-label={__t('zaktualizowano-q-table-dla-archetypu-21p5w5')}
                   value={selectedWorkstreamId}
                   onChange={(e) => setSelectedWorkstreamId(e.target.value)}
                   className="w-full rounded border border-line-strong bg-raised px-2 py-1 text-xs text-ink"
@@ -459,7 +459,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             <button
               type="submit"
               disabled={submittingRl}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-accent/60 bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-accent/60 bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent disabled:grayscale disabled:cursor-not-allowed"
             >
               <TrendingUp className="h-3.5 w-3.5" />
               {submittingRl

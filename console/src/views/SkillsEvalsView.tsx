@@ -451,7 +451,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           <button
             type="button"
             onClick={() => setShowSkillBuilderModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-ok/40 bg-ok/10 text-ok hover:bg-ok/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-ok/40 bg-ok/10 text-ink hover:bg-ok/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FlaskConical className="w-3.5 h-3.5" />
             <span>Skill Builder (Live Sandbox)</span>
@@ -465,7 +465,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             }}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               showPruningPanel
-                ? 'bg-raised text-on-accent border-line-strong'
+                ? 'bg-raised text-ink border-line-strong'
                 : 'bg-surface text-ink border-line hover:bg-raised'
             }`}
           >
@@ -513,7 +513,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               type="button"
               disabled={pruningLoading}
               onClick={() => void loadPruningReport()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${pruningLoading ? 'animate-spin' : ''}`} />
               <span>{pruningLoading ? __t('skanowanie-gh7icb') : __t('odswiez-analize-duplikatow-gnfjka')}</span>
@@ -526,7 +526,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line">
               {/* Left: Duplicate Tool Logic Clusters Table */}
-              <div className="lg:col-span-6 overflow-x-auto">
+              <div tabIndex={0} className="lg:col-span-6 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                     <tr>
@@ -601,7 +601,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <div>
                           <label className="block font-medium mb-1">{__t('docelowy-slug-komponentu-mcp-1eucvu')}</label>
-                          <input
+                          <input aria-label={__t('docelowy-slug-komponentu-mcp-1eucvu')}
                             type="text"
                             value={consolidateName}
                             onChange={(e) => setConsolidateName(e.target.value)}
@@ -610,7 +610,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         </div>
                         <div>
                           <label className="block font-medium mb-1">{__t('opis-wspoldzielonego-komponentu-lyjf8r')}</label>
-                          <input
+                          <input aria-label={__t('opis-wspoldzielonego-komponentu-lyjf8r')}
                             type="text"
                             value={consolidateDesc}
                             onChange={(e) => setConsolidateDesc(e.target.value)}
@@ -622,7 +622,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       <div>
                         <label className="block text-xs font-medium mb-1">
                           {__t('zsyntetyzowana-procedura-wspoldzielona-skill-md-dvs0y0')}</label>
-                        <textarea
+                        <textarea aria-label={__t('zsyntetyzowana-procedura-wspoldzielona-skill-md-dvs0y0')}
                           rows={6}
                           value={consolidateInstructions}
                           onChange={(e) => setConsolidateInstructions(e.target.value)}
@@ -645,7 +645,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           type="button"
                           disabled={consolidating}
                           onClick={() => void handleConsolidateCluster(activeCluster)}
-                          className="px-4 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                          className="px-4 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
                         >
                           {consolidating ? 'Konsolidowanie…' : __t('skonsoliduj-do-biblioteki-mcp-81p22t')}
                         </button>
@@ -660,12 +660,12 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       )}
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -679,7 +679,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label htmlFor="new-skill-name" className="block text-xs font-medium mb-1">{__t('nazwa-slug-52o85c')}</label>
-              <input
+              <input aria-label={__t('nazwa-slug-52o85c')}
                 id="new-skill-name"
                 type="text"
                 value={newName}
@@ -690,7 +690,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             </div>
             <div>
               <label htmlFor="new-skill-desc" className="block text-xs font-medium mb-1">{__t('krotki-opis-kiedy-stosowac-08o1co')}</label>
-              <input
+              <input aria-label={__t('krotki-opis-kiedy-stosowac-08o1co')}
                 id="new-skill-desc"
                 type="text"
                 value={newDesc}
@@ -702,7 +702,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           </div>
           <div>
             <label htmlFor="new-skill-body" className="block text-xs font-medium mb-1">{__t('instrukcje-markdown-hlz9jw')}</label>
-            <textarea
+            <textarea aria-label={__t('instrukcje-markdown-hlz9jw')}
               id="new-skill-body"
               rows={6}
               value={newInstructions}
@@ -738,7 +738,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             type="button"
             disabled={reindexingVectors}
             onClick={() => void handleReindexVectors()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className={`w-3 h-3 ${reindexingVectors ? 'animate-spin' : ''}`} />
             {reindexingVectors ? __t('indeksowanie-vzq1te') : __t('przeindeksuj-wektory-egl8te')}
@@ -773,7 +773,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           <button
             type="submit"
             disabled={semanticSearching || semanticQuery.trim().length < 2}
-            className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
           >
             {semanticSearching ? __t('dopasowuje-wektory-jzcket') : __t('szukaj-po-intencji-396b9m')}
           </button>
@@ -884,7 +884,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       <button
                         type="button"
                         onClick={() => onNavigate('dojo')}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded text-accent hover:bg-accent-soft cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded text-ink hover:bg-accent-soft cursor-pointer"
                       >
                         Dojo <ArrowUpRight className="w-3 h-3" />
                       </button>
@@ -900,7 +900,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       {/* Master-Detail Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Skills List */}
-        <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
+        <div className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-4 py-3.5 border-b border-line">
             <h2 className="text-sm font-semibold">{__t('biblioteka-skilli-7n7g3f')}{skills.length})</h2>
           </div>
@@ -943,7 +943,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               })}
             </div>
           )}
-        </aside>
+        </div>
 
         {/* Skill Inspector */}
         <div className="lg:col-span-8 bg-surface border border-line rounded-lg p-5 space-y-5">
@@ -1000,7 +1000,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   <form onSubmit={handleSaveSkillUpdate} className="space-y-3">
                     <div>
                       <label htmlFor="edit-desc" className="block text-xs font-medium mb-1">{__t('opis-przeznaczenia-rz3bd8')}</label>
-                      <input
+                      <input aria-label={__t('opis-przeznaczenia-rz3bd8')}
                         id="edit-desc"
                         type="text"
                         value={editDesc}
@@ -1010,7 +1010,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                     </div>
                     <div>
                       <label htmlFor="edit-body" className="block text-xs font-medium mb-1">{__t('tresc-procedury-skill-md-2xwne0')}</label>
-                      <textarea
+                      <textarea aria-label={__t('tresc-procedury-skill-md-2xwne0')}
                         id="edit-body"
                         rows={10}
                         value={editInstructions}
@@ -1021,7 +1021,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                     <div className="flex flex-wrap items-end gap-3">
                       <div className="flex-1 min-w-[220px]">
                         <label htmlFor="edit-reason" className="block text-xs font-medium mb-1">{__t('uzasadnienie-zmiany-zapisywane-w-historii-ebc3sx')}</label>
-                        <input
+                        <input aria-label={__t('uzasadnienie-zmiany-zapisywane-w-historii-ebc3sx')}
                           id="edit-reason"
                           type="text"
                           value={editReason}
@@ -1033,7 +1033,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       <button
                         type="submit"
                         disabled={savingSkill}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Save className="w-3.5 h-3.5" />
                         {savingSkill ? __t('zapisywanie-ara9b5') : __t('zapisz-nowa-wersje-2fqi5p')}
@@ -1113,15 +1113,15 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   {!diffResult ? (
                     <p className="text-xs text-muted-ink">{__t('wybierz-dwie-rozne-wersje-aby-gzcszv')}</p>
                   ) : (
-                    <div className="rounded-md border border-line overflow-x-auto bg-raised text-ink font-mono text-xs">
+                    <div tabIndex={0} className="rounded-md border border-line overflow-x-auto bg-raised text-ink font-mono text-xs">
                       {diffResult.lines.map((line, i) => (
                         <div
                           key={i}
                           className={`px-3 py-0.5 whitespace-pre-wrap break-words flex gap-3 ${
                             line.type === 'add'
-                              ? 'bg-ok/60 text-ok'
+                              ? 'bg-ok/80 text-ok'
                               : line.type === 'remove'
-                                ? 'bg-danger/60 text-danger'
+                                ? 'bg-danger/80 text-danger'
                                 : 'text-muted-ink'
                           }`}
                         >
@@ -1248,7 +1248,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                               type="button"
                               disabled={runningSuiteId === suite.id}
                               onClick={() => handleRunSuite(suite.id)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                             >
                               <Play className="w-3.5 h-3.5" />
                               {runningSuiteId === suite.id ? 'Uruchamianie…' : __t('uruchom-0-0iezer', { 0: benchmarkVersion })}

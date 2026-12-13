@@ -20,34 +20,9 @@
 
 ## axe, all 38 routes
 
-- 45 violations across 38 routes.
+- 0 violations across 38 routes.
 - Most table rows on one screen anywhere: 10 (ArbitraryObject route, 1440x900).
-- `agent-efficiency`: color-contrast (2), label (4)
-- `agent-setup`: color-contrast (3), label (4), select-name (2)
-- `workflows`: color-contrast (11), label-content-name-mismatch (6), landmark-unique (1), nested-interactive (1)
-- `prompts`: landmark-unique (1), scrollable-region-focusable (1)
-- `mcp-fleet`: color-contrast (24), scrollable-region-focusable (1)
-- `dojo`: color-contrast (7)
-- `brainstorming`: color-contrast (3)
-- `coordination-hub`: color-contrast (9)
-- `orchestrator`: color-contrast (6)
-- `collaboration`: color-contrast (1)
-- `batches`: color-contrast (1), landmark-unique (1)
-- `approvals`: color-contrast (1)
-- `sandboxes`: label (1), select-name (1)
-- `git`: color-contrast (2)
-- `skills`: landmark-unique (1), scrollable-region-focusable (1)
-- `skill-matrix`: scrollable-region-focusable (1)
-- `training`: color-contrast (4)
-- `heatmap`: label-content-name-mismatch (2), landmark-unique (1)
-- `reflections`: landmark-unique (1)
-- `graph`: label-content-name-mismatch (2)
-- `memory-fusion`: color-contrast (1), landmark-unique (1), nested-interactive (1)
-- `workspace`: heading-order (1), select-name (1)
-- `cloudflare`: landmark-unique (1)
-- `access`: color-contrast (4), select-name (1)
-- `cost-attribution`: color-contrast (1), label (9), scrollable-region-focusable (1), select-name (4)
-- `knowledge-vault`: select-name (1)
+- No rule fired on any route.
 
 ## Colour contrast in eight themes, Overview
 

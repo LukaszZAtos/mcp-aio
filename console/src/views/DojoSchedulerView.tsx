@@ -234,7 +234,7 @@ export function DojoSchedulerView({
               type="button"
               onClick={() => void handleRunDueTick()}
               disabled={tickBusy}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
             >
               <TimerReset className="w-3.5 h-3.5" />
               {tickBusy ? 'Sprawdzanie…' : __t('sprawdz-nalezne-teraz-u011bx')}
@@ -279,7 +279,7 @@ export function DojoSchedulerView({
           <div className="flex items-center gap-2">
             <label htmlFor="dsched-proj-filter" className="text-ink">
               {__t('projekt-orkiestratora-w9szb2')}</label>
-            <select
+            <select aria-label={__t('co-15-minut-15-3he6dy')}
               id="dsched-proj-filter"
               value={projectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
@@ -299,7 +299,7 @@ export function DojoSchedulerView({
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-3"
+          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-3"
         >
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline cursor-pointer">
@@ -308,7 +308,7 @@ export function DojoSchedulerView({
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-3">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -328,7 +328,7 @@ export function DojoSchedulerView({
             <div className="md:col-span-5">
               <label htmlFor="dsched-name" className="block text-xs font-medium mb-1">
                 {__t('nazwa-zadania-laqumc')}</label>
-              <input
+              <input aria-label={__t('nazwa-zadania-laqumc')}
                 id="dsched-name"
                 type="text"
                 required
@@ -342,7 +342,7 @@ export function DojoSchedulerView({
             <div className="md:col-span-4">
               <label htmlFor="dsched-preset" className="block text-xs font-medium mb-1">
                 {__t('szablon-harmonogramu-ounr8u')}</label>
-              <select
+              <select aria-label={__t('szablon-harmonogramu-ounr8u')}
                 id="dsched-preset"
                 value={cronPreset}
                 onChange={(e) => {
@@ -364,7 +364,7 @@ export function DojoSchedulerView({
                 <>
                   <label htmlFor="dsched-cron" className="block text-xs font-medium mb-1">
                     {__t('wyrazenie-cron-5-pol-utc-7i3ck6')}</label>
-                  <input
+                  <input aria-label={__t('wyrazenie-cron-5-pol-utc-7i3ck6')}
                     id="dsched-cron"
                     type="text"
                     value={cronExpr}
@@ -377,7 +377,7 @@ export function DojoSchedulerView({
                 <>
                   <label htmlFor="dsched-interval" className="block text-xs font-medium mb-1">
                     {__t('interwal-minuty-8tol94')}</label>
-                  <input
+                  <input aria-label={__t('interwal-minuty-8tol94')}
                     id="dsched-interval"
                     type="number"
                     min={1}
@@ -393,7 +393,7 @@ export function DojoSchedulerView({
             <div className="md:col-span-4">
               <label htmlFor="dsched-project" className="block text-xs font-medium mb-1">
                 {__t('powiazany-projekt-orkiestratora-opcjonalnie-rae29p')}</label>
-              <select
+              <select aria-label={__t('powiazany-projekt-orkiestratora-opcjonalnie-rae29p')}
                 id="dsched-project"
                 value={projectId}
                 onChange={(e) => {
@@ -414,12 +414,12 @@ export function DojoSchedulerView({
             <div className="md:col-span-4">
               <label htmlFor="dsched-ws" className="block text-xs font-medium mb-1">
                 {__t('docelowy-workstream-agent-fpq8by')}</label>
-              <select
+              <select aria-label={__t('docelowy-workstream-agent-fpq8by')}
                 id="dsched-ws"
                 value={workstreamId}
                 onChange={(e) => setWorkstreamId(e.target.value)}
                 disabled={!projectId}
-                className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line disabled:opacity-50"
+                className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line disabled:grayscale disabled:cursor-not-allowed"
               >
                 <option value="">{__t('dowolny-w-ramach-projektu-1hal1q')}</option>
                 {selectedProjectWorkstreams.map((w) => (
@@ -433,7 +433,7 @@ export function DojoSchedulerView({
             <div className="md:col-span-2">
               <label htmlFor="dsched-priority" className="block text-xs font-medium mb-1">
                 {__t('priorytet-governor-3j3rnb')}</label>
-              <select
+              <select aria-label={__t('priorytet-governor-3j3rnb')}
                 id="dsched-priority"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as WorkstreamPriority)}
@@ -468,7 +468,7 @@ export function DojoSchedulerView({
             <div className="md:col-span-12">
               <label htmlFor="dsched-prompt" className="block text-xs font-medium mb-1">
                 {__t('instrukcja-prompt-zadania-dojo-gjdrkk')}</label>
-              <textarea
+              <textarea aria-label={__t('instrukcja-prompt-zadania-dojo-gjdrkk')}
                 id="dsched-prompt"
                 required
                 rows={3}
@@ -481,7 +481,7 @@ export function DojoSchedulerView({
             <div className="md:col-span-3">
               <label htmlFor="dsched-steps" className="block text-xs font-medium mb-1">
                 {__t('limit-krokow-2-30-l3vv0c')}</label>
-              <input
+              <input aria-label={__t('limit-krokow-2-30-l3vv0c')}
                 id="dsched-steps"
                 type="number"
                 min={2}
@@ -495,7 +495,7 @@ export function DojoSchedulerView({
             <div className="md:col-span-3">
               <label htmlFor="dsched-tokens" className="block text-xs font-medium mb-1">
                 {__t('budzet-tokenow-yvnj6i')}</label>
-              <input
+              <input aria-label={__t('budzet-tokenow-yvnj6i')}
                 id="dsched-tokens"
                 type="number"
                 min={1000}
@@ -510,7 +510,7 @@ export function DojoSchedulerView({
             <div className="md:col-span-6">
               <label htmlFor="dsched-desc" className="block text-xs font-medium mb-1">
                 {__t('notatka-operacyjna-opcjonalnie-ko2wiu')}</label>
-              <input
+              <input aria-label={__t('notatka-operacyjna-opcjonalnie-ko2wiu')}
                 id="dsched-desc"
                 type="text"
                 value={description}
@@ -531,7 +531,7 @@ export function DojoSchedulerView({
             <button
               type="submit"
               disabled={creating}
-              className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               {creating ? 'Rejestrowanie…' : __t('zapisz-trwale-zadanie-dojo-9du69j')}
             </button>
@@ -556,7 +556,7 @@ export function DojoSchedulerView({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-raised border-b border-line text-xs uppercase tracking-wider text-muted-ink">
                 <tr>
@@ -646,7 +646,7 @@ export function DojoSchedulerView({
                             disabled={isBusy}
                             onClick={() => void handleTriggerNow(task)}
                             title={__t('wykonaj-teraz-u6175k')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                           >
                             <Zap className="w-3 h-3" />
                             {__t('uruchom-uzlkvi')}{' '}</button>
@@ -655,7 +655,7 @@ export function DojoSchedulerView({
                             disabled={isBusy}
                             onClick={() => void handleToggle(task)}
                             title={task.enabled ? __t('wstrzymaj-harmonogram-kp85mf') : __t('wznow-harmonogram-melzxb')}
-                            className="p-1.5 rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+                            className="p-1.5 rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                           >
                             {task.enabled ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                           </button>
@@ -664,7 +664,7 @@ export function DojoSchedulerView({
                             disabled={isBusy}
                             onClick={() => void handleDelete(task)}
                             title={__t('usun-zadanie-t29ubu')}
-                            className="p-1.5 rounded border border-line text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
+                            className="p-1.5 rounded border border-line text-ink hover:bg-danger-soft disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

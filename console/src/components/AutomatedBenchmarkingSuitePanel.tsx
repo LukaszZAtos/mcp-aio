@@ -142,7 +142,7 @@ export function AutomatedBenchmarkingSuitePanel({
             type="button"
             disabled={loading}
             onClick={() => void loadBenchmarkOverview()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>{__t('odswiez-wyniki-up0g3n')}</span>
@@ -152,7 +152,7 @@ export function AutomatedBenchmarkingSuitePanel({
             type="button"
             disabled={runningBenchmark || loading}
             onClick={() => void handleRunStandardizedBenchmark()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
           >
             <Play className="w-3.5 h-3.5" />
             <span>
@@ -165,7 +165,7 @@ export function AutomatedBenchmarkingSuitePanel({
       </div>
 
       {error && (
-        <div className="mx-4 mt-4 p-3 rounded-md bg-danger/10 border border-danger/30 text-xs text-danger">
+        <div className="mx-4 mt-4 p-3 rounded-md bg-danger/10 border border-danger/30 text-xs text-ink">
           {error}
         </div>
       )}
@@ -235,7 +235,7 @@ export function AutomatedBenchmarkingSuitePanel({
                   className="block text-xs font-medium text-ink mb-1"
                 >
                   {__t('standaryzowany-zbior-ewaluacyjny-ai-d0xasl')}</label>
-                <select
+                <select aria-label={__t('standaryzowany-zbior-ewaluacyjny-ai-d0xasl')}
                   id="benchmark-dataset-select"
                   value={selectedDatasetId}
                   onChange={(e) => setSelectedDatasetId(e.target.value)}
@@ -255,7 +255,7 @@ export function AutomatedBenchmarkingSuitePanel({
                   className="block text-xs font-medium text-ink mb-1"
                 >
                   {__t('zakres-testowanych-agentow-av3tnd')}</label>
-                <select
+                <select aria-label={__t('zakres-testowanych-agentow-av3tnd')}
                   id="benchmark-agent-select"
                   value={selectedAgentFilter}
                   onChange={(e) => setSelectedAgentFilter(e.target.value)}
@@ -320,7 +320,7 @@ export function AutomatedBenchmarkingSuitePanel({
                 )}
               </div>
 
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-line text-xs text-muted-ink bg-raised/40">

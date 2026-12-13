@@ -398,7 +398,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
       </section>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-4">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -406,7 +406,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -436,7 +436,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <div>
               <label htmlFor="ckpt-skill" className="block text-xs font-medium mb-1">
                 {__t('docelowy-skill-slug-7oqf1a')}</label>
-              <input
+              <input aria-label={__t('docelowy-skill-slug-7oqf1a')}
                 id="ckpt-skill"
                 type="text"
                 required
@@ -449,7 +449,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <div>
               <label htmlFor="ckpt-title" className="block text-xs font-medium mb-1">
                 {__t('tytul-korekty-hipotezy-treningowej-dio4ob')}</label>
-              <input
+              <input aria-label={__t('tytul-korekty-hipotezy-treningowej-dio4ob')}
                 id="ckpt-title"
                 type="text"
                 required
@@ -463,7 +463,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <div>
               <label htmlFor="ckpt-cat" className="block text-xs font-medium mb-1">
                 {__t('kategoria-awarii-w-dojo-9b4gva')}</label>
-              <select
+              <select aria-label={__t('kategoria-awarii-w-dojo-9b4gva')}
                 id="ckpt-cat"
                 value={formFailureCategory}
                 onChange={(e) =>
@@ -486,7 +486,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <div>
               <label htmlFor="ckpt-symptom" className="block text-xs font-medium mb-1">
                 {__t('objaw-nieudanego-przebiegu-dojo-failure-ifjkim')}</label>
-              <textarea
+              <textarea aria-label={__t('objaw-nieudanego-przebiegu-dojo-failure-ifjkim')}
                 id="ckpt-symptom"
                 rows={2}
                 required
@@ -499,7 +499,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <div>
               <label htmlFor="ckpt-rootcause" className="block text-xs font-medium mb-1">
                 {__t('analiza-przyczyny-zrodlowej-root-cause-5w4x6c')}</label>
-              <textarea
+              <textarea aria-label={__t('analiza-przyczyny-zrodlowej-root-cause-5w4x6c')}
                 id="ckpt-rootcause"
                 rows={2}
                 required
@@ -516,7 +516,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               <label htmlFor="ckpt-steps-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('maxsteps-przed-po-3w8p0j')}</label>
               <div className="flex items-center gap-1">
-                <input
+                <input aria-label={__t('maxsteps-przed-po-3w8p0j')}
                   id="ckpt-steps-before"
                   type="number"
                   value={formBeforeMaxSteps}
@@ -538,7 +538,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               <label htmlFor="ckpt-budget-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('budzet-tok-przed-po-3dvlui')}</label>
               <div className="flex items-center gap-1">
-                <input
+                <input aria-label={__t('budzet-tok-przed-po-3dvlui')}
                   id="ckpt-budget-before"
                   type="number"
                   value={formBeforeBudget}
@@ -560,7 +560,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               <label htmlFor="ckpt-dur-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('timeout-ms-przed-po-ujn34n')}</label>
               <div className="flex items-center gap-1">
-                <input
+                <input aria-label={__t('budzet-tokenow-po-5qzvfz')}
                   id="ckpt-dur-before"
                   type="number"
                   value={formBeforeDuration}
@@ -582,7 +582,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               <label htmlFor="ckpt-ver-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('wersja-skilla-przed-po-oxxsz8')}</label>
               <div className="flex items-center gap-1">
-                <input
+                <input aria-label={__t('wersja-skilla-przed-po-oxxsz8')}
                   id="ckpt-ver-before"
                   type="text"
                   value={formFromVersion}
@@ -604,7 +604,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               <label htmlFor="ckpt-sr-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('skutecznosc-przed-po-8r8i89')}</label>
               <div className="flex items-center gap-1">
-                <input
+                <input aria-label={__t('wersja-skilla-po-6go7cu')}
                   id="ckpt-sr-before"
                   type="number"
                   value={formSuccessBefore}
@@ -626,7 +626,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               <label htmlFor="ckpt-tok-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('sr-tokeny-przed-po-67rou6')}</label>
               <div className="flex items-center gap-1">
-                <input
+                <input aria-label={__t('skutecznosc-po-q2gi0i')}
                   id="ckpt-tok-before"
                   type="number"
                   value={formTokensBefore}
@@ -649,7 +649,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <div>
               <label htmlFor="ckpt-tools-before" className="block text-xs font-medium mb-1">
                 {__t('grupy-narzedzi-przed-allowedtoolgroups-par4zl')}</label>
-              <input
+              <input aria-label={__t('srednie-tokeny-po-iw0rkx')}
                 id="ckpt-tools-before"
                 type="text"
                 value={formBeforeTools}
@@ -660,7 +660,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <div>
               <label htmlFor="ckpt-tools-after" className="block text-xs font-medium mb-1">
                 {__t('grupy-narzedzi-po-allowedtoolgroups-gqkzxf')}</label>
-              <input
+              <input aria-label={__t('grupy-narzedzi-po-allowedtoolgroups-gqkzxf')}
                 id="ckpt-tools-after"
                 type="text"
                 value={formAfterTools}
@@ -680,7 +680,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <button
               type="submit"
               disabled={creating}
-              className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               {creating ? __t('zapisywanie-ara9b5') : __t('zapisz-checkpoint-ewolucji-upps4u')}
             </button>
@@ -732,7 +732,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                           skill:{sess.skillSlug} · {sess.initialVersion} → {sess.latestVersion}
                         </span>
                       </div>
-                      <span className="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-ok/15 text-ok shrink-0">
+                      <span className="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-ok/15 text-ink shrink-0">
                         +{sess.netSuccessRateLiftPct}{__t('skutecznosci-3m4zh5')}{' '}</span>
                     </div>
 
@@ -955,7 +955,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-accent/15 text-accent">
+                    <span className="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-accent/15 text-ink">
                       {selectedCheckpoint.id}
                     </span>
                     <span className="px-2 py-0.5 text-xs font-mono rounded bg-raised text-ink">
@@ -1003,7 +1003,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       {selectedCheckpoint.fromSkillVersion} · {selectedCheckpoint.failedRunId ?? 'run-before'}
                     </span>
                   </div>
-                  <p className="text-xs font-mono text-danger bg-danger-soft/70 p-2 rounded">
+                  <p className="text-xs font-mono text-ink bg-danger-soft/70 p-2 rounded">
                     {__t('skutecznosc-r8lve9')}{' '}{selectedCheckpoint.metricsBefore.successRatePct}{__t('bledy-narzedzi-wnhgdw')}{' '}{selectedCheckpoint.metricsBefore.toolErrorsCount}
                   </p>
                   <div className="flex flex-wrap items-center justify-between text-xs font-mono text-ink pt-1">
@@ -1032,7 +1032,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       {selectedCheckpoint.toSkillVersion} · {selectedCheckpoint.recoveryRunId ?? 'run-after'}
                     </span>
                   </div>
-                  <div className="p-2 rounded bg-ok-soft/70 text-xs font-mono text-ok flex items-center justify-between">
+                  <div className="p-2 rounded bg-ok-soft/70 text-xs font-mono text-ink flex items-center justify-between">
                     <span>{__t('skutecznosc-r8lve9')}{' '}{selectedCheckpoint.metricsAfter.successRatePct}% (+{selectedCheckpoint.successRateLiftPct}%)</span>
                     <span>{__t('tokeny-122hca')}{selectedCheckpoint.tokenReductionPct}%</span>
                   </div>
@@ -1152,9 +1152,9 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                             key={idx}
                             className={`px-3 py-1 flex items-start gap-3 ${
                               line.type === 'add'
-                                ? 'bg-ok/60 text-ok'
+                                ? 'bg-ok/80 text-ok'
                                 : line.type === 'remove'
-                                  ? 'bg-danger/60 text-danger'
+                                  ? 'bg-danger/80 text-danger'
                                   : 'text-muted-ink'
                             }`}
                           >

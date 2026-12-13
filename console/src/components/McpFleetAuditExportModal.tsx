@@ -146,7 +146,7 @@ export function McpFleetAuditExportModal({
               <h2 className="text-sm font-semibold text-ink">
                 {__t('fleet-audit-export-title-x8k2mv')}
               </h2>
-              <span className="px-2 py-0.5 text-micro font-mono rounded bg-accent/15 text-accent border border-accent/30">
+              <span className="px-2 py-0.5 text-micro font-mono rounded bg-accent/15 text-ink border border-accent/30">
                 JSON-RPC 2.0 Traces + Server Health & Analytics
               </span>
             </div>
@@ -170,7 +170,7 @@ export function McpFleetAuditExportModal({
             <label className="flex items-center gap-2 text-xs text-ink">
               <Server className="w-3.5 h-3.5 text-accent" />
               <span className="font-medium">{__t('zakres-serwerow-mcp-georip')}</span>
-              <select
+              <select aria-label={__t('fleet-audit-export-aria-q3v7wd')}
                 value={selectedServerId}
                 onChange={(e) => {
                   const next = e.target.value
@@ -215,7 +215,7 @@ export function McpFleetAuditExportModal({
               type="button"
               disabled={compiling}
               onClick={() => void handleCompileAuditReport()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-raised hover:bg-raised text-on-accent disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-raised hover:bg-raised text-ink disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${compiling ? 'animate-spin' : ''}`} />
               {compiling ? __t('fleet-compiling-report-h2w4zy') : __t('przelicz-raport-hmheny')}
@@ -256,13 +256,13 @@ export function McpFleetAuditExportModal({
         </div>
 
         {error && (
-          <div className="m-4 p-3 rounded-md bg-danger-soft border border-danger text-xs text-danger">
+          <div className="m-4 p-3 rounded-md bg-danger-soft border border-danger text-xs text-ink">
             {error}
           </div>
         )}
 
         {copiedBanner && (
-          <div className="mx-4 mt-3 p-2.5 rounded-md bg-ok-soft border border-ok text-xs text-ok flex items-center gap-2">
+          <div className="mx-4 mt-3 p-2.5 rounded-md bg-ok-soft border border-ok text-xs text-ink flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-ok" />
             <span>{copiedBanner}</span>
           </div>
@@ -285,7 +285,7 @@ export function McpFleetAuditExportModal({
                   <span className="font-semibold text-ink">
                     {__t('raport-audytowy-matev9')}{' '}{report.reportId}
                   </span>
-                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-ok/15 text-ok border border-ok/30">
+                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-ok/15 text-ink border border-ok/30">
                     SHA-256: {report.reportSha256.slice(0, 24)}…
                   </span>
                 </div>

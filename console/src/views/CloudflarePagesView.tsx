@@ -358,7 +358,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               type="button"
               onClick={() => void loadProjects(true)}
               disabled={verifying}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer disabled:grayscale disabled:cursor-not-allowed"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
               {verifying ? __t('weryfikacja-8wwdqf') : __t('sprawdz-polaczenie-tqfkia')}
@@ -380,7 +380,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                 if (selectedProjectName && !deployProjectName) setDeployProjectName(selectedProjectName)
                 setShowDeployForm((v) => !v)
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FolderUp className="w-3.5 h-3.5" />
               {showDeployForm ? __t('zamknij-formularz-u5j0zn') : __t('nowe-wdrozenie-or9bjj')}
@@ -435,7 +435,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               <button
                 type="submit"
                 disabled={savingCreds || (!cfTokenInput.trim() && !cfAccountInput.trim())}
-                className="px-4 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {savingCreds ? __t('zapisywanie-ara9b5') : __t('zapisz-w-skarbcu-i-zweryfikuj-6tjdz3')}
               </button>
@@ -465,7 +465,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               <div>
                 <label htmlFor="dep-project" className="block text-xs font-medium mb-1">
                   {__t('nazwa-projektu-pages-dn1w1m')}</label>
-                <input
+                <input aria-label={__t('zamknij-formularz-wdrozenia-uxgmlm')}
                   id="dep-project"
                   type="text"
                   required
@@ -479,7 +479,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               <div>
                 <label htmlFor="dep-scope" className="block text-xs font-medium mb-1">
                   {__t('obszar-zrodlowy-zt86bq')}</label>
-                <select
+                <select aria-label={__t('obszar-zrodlowy-zt86bq')}
                   id="dep-scope"
                   value={deployScope}
                   onChange={(e) => setDeployScope(e.target.value === 'sandbox' ? 'sandbox' : 'workspace')}
@@ -493,7 +493,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               <div>
                 <label htmlFor="dep-source" className="block text-xs font-medium mb-1">
                   {__t('katalog-projektu-statyczny-b6cabk')}</label>
-                <input
+                <input aria-label={__t('katalog-projektu-statyczny-b6cabk')}
                   id="dep-source"
                   type="text"
                   value={deploySourcePath}
@@ -518,20 +518,20 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               <div>
                 <label htmlFor="dep-script" className="block text-xs font-medium mb-1">
                   {__t('skrypt-npm-gdy-build-aktywny-oxenjx')}</label>
-                <input
+                <input aria-label={__t('skrypt-npm-gdy-build-aktywny-oxenjx')}
                   id="dep-script"
                   type="text"
                   disabled={!deployBuild}
                   value={deployBuildScript}
                   onChange={(e) => setDeployBuildScript(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line disabled:opacity-50"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line disabled:grayscale disabled:cursor-not-allowed"
                 />
               </div>
 
               <div>
                 <label htmlFor="dep-output" className="block text-xs font-medium mb-1">
                   {__t('katalog-wynikowy-opcjonalnie-ii8cdu')}</label>
-                <input
+                <input aria-label={__t('katalog-wynikowy-opcjonalnie-ii8cdu')}
                   id="dep-output"
                   type="text"
                   value={deployOutputDir}
@@ -544,7 +544,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               <div>
                 <label htmlFor="dep-branch" className="block text-xs font-medium mb-1">
                   {__t('galaz-main-produkcja-1jjjey')}</label>
-                <input
+                <input aria-label={__t('galaz-main-produkcja-1jjjey')}
                   id="dep-branch"
                   type="text"
                   value={deployBranch}
@@ -564,7 +564,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               <button
                 type="submit"
                 disabled={deploying}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <FolderUp className="w-3.5 h-3.5" />
                 {deploying ? __t('budowanie-i-wysylanie-njmevr') : __t('wdroz-na-cloudflare-pages-kgb9uv')}
@@ -575,19 +575,19 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
       </section>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger text-xs text-danger whitespace-pre-wrap">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger text-xs text-ink whitespace-pre-wrap">
           {error}
         </div>
       )}
 
       {remoteError && (
-        <div role="alert" className="p-3.5 rounded-lg bg-warn-soft border border-warn text-xs text-warn">
+        <div role="alert" className="p-3.5 rounded-lg bg-warn-soft border border-warn text-xs text-ink">
           {__t('ostrzezenie-api-cloudflare-xvyrxe')}{' '}{remoteError}
         </div>
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -608,7 +608,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
 
       {/* Master-Detail: Projects List (Left 4 cols) + Deployments & Logs (Right 8 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
+        <div className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="p-4 border-b border-line space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{__t('projekty-cloudflare-xou3jk')}{projects.length})</h3>
@@ -667,7 +667,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               })}
             </div>
           )}
-        </aside>
+        </div>
 
         {/* Right Detail Panel */}
         <div className="lg:col-span-8 space-y-5">
@@ -721,7 +721,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                           type="button"
                           disabled={deletingKey === `proj:${selectedProject.name}`}
                           onClick={() => void handleDeleteProject(selectedProject.name)}
-                          className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent whitespace-nowrap shrink-0 cursor-pointer disabled:grayscale disabled:cursor-not-allowed"
                         >
                           {deletingKey === `proj:${selectedProject.name}` ? 'Usuwanie…' : __t('potwierdz-usuniecie-5ag4nd')}
                         </button>
@@ -736,7 +736,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteProject(selectedProject.name)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-danger text-danger hover:bg-danger-soft whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-danger text-ink hover:bg-danger-soft whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> {__t('usun-projekt-k256rx')}{' '}</button>
                     )}
@@ -767,7 +767,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                   <div className="p-6 text-xs text-muted-ink">
                     {__t('ten-projekt-nie-ma-jeszcze-1zkse3')}</div>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div tabIndex={0} className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead className="bg-raised border-b border-line text-muted-ink">
                         <tr>
@@ -841,7 +841,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                                         type="button"
                                         disabled={deletingKey === `dep:${dep.id}`}
                                         onClick={() => void handleDeleteDeployment(selectedProject.name, dep.id)}
-                                        className="px-2 py-1 text-xs rounded bg-danger hover:bg-danger text-on-accent cursor-pointer disabled:opacity-50"
+                                        className="px-2 py-1 text-xs rounded bg-danger hover:bg-danger text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed"
                                       >
                                         {__t('potwierdz-l52fep')}</button>
                                       <button

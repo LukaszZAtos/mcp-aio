@@ -280,14 +280,14 @@ export function SkillBuilderModal({
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-3 bg-raised/70">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent">
+            <div className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-ink">
               <FlaskConical className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 id="skill-builder-modal-title" className="text-sm font-semibold text-ink">
                   {__t('interaktywny-skill-builder-testowanie-i-jxpmg0')}</h2>
-                <span className="px-2 py-0.5 text-micro font-mono rounded border border-ok/40 bg-ok/10 text-ok">
+                <span className="px-2 py-0.5 text-micro font-mono rounded border border-ok/40 bg-ok/10 text-ink">
                   LIVE SANDBOX HARNESS
                 </span>
               </div>
@@ -363,13 +363,13 @@ export function SkillBuilderModal({
         {/* Body */}
         <div className="p-5 overflow-y-auto space-y-5 flex-1">
           {error && (
-            <div className="p-3 rounded-md border border-danger bg-danger-soft text-xs text-danger flex items-center gap-2">
+            <div className="p-3 rounded-md border border-danger bg-danger-soft text-xs text-ink flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
           {notice && (
-            <div className="p-3 rounded-md border border-ok bg-ok-soft text-xs text-ok flex items-center gap-2">
+            <div className="p-3 rounded-md border border-ok bg-ok-soft text-xs text-ink flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{notice}</span>
             </div>
@@ -441,7 +441,7 @@ export function SkillBuilderModal({
                 <div className="space-y-1">
                   <label htmlFor="sb-cell-select" className="block text-xs font-medium text-ink">
                     {__t('instancja-piaskownicy-sandboxstore-riojis')}</label>
-                  <select
+                  <select aria-label={__t('guarded-shell-lista-blokad-r87t00')}
                     id="sb-cell-select"
                     value={selectedSandboxId}
                     onChange={(e) => setSelectedSandboxId(e.target.value)}
@@ -458,7 +458,7 @@ export function SkillBuilderModal({
                 <div className="space-y-1">
                   <label htmlFor="sb-mode-select" className="block text-xs font-medium text-ink">
                     {__t('tryb-wykonania-harnessu-t0l6k4')}</label>
-                  <select
+                  <select aria-label={__t('tryb-wykonania-harnessu-t0l6k4')}
                     id="sb-mode-select"
                     value={executionMode}
                     onChange={(e) =>
@@ -477,7 +477,7 @@ export function SkillBuilderModal({
                 <div className="space-y-1">
                   <label htmlFor="sb-skill-slug" className="block text-xs font-medium text-ink">
                     {__t('docelowy-identyfikator-skill-slug-arhnm7')}</label>
-                  <input
+                  <input aria-label={__t('docelowy-identyfikator-skill-slug-arhnm7')}
                     id="sb-skill-slug"
                     type="text"
                     value={skillSlug}
@@ -488,7 +488,7 @@ export function SkillBuilderModal({
                 <div className="space-y-1">
                   <label htmlFor="sb-tool-name" className="block text-xs font-medium text-ink">
                     {__t('docelowe-narzedzie-mcp-kcuqvx')}</label>
-                  <input
+                  <input aria-label={__t('docelowe-narzedzie-mcp-kcuqvx')}
                     id="sb-tool-name"
                     type="text"
                     value={toolName}
@@ -501,7 +501,7 @@ export function SkillBuilderModal({
               <div className="space-y-1">
                 <label htmlFor="sb-skill-title" className="block text-xs font-medium text-ink">
                   {__t('tytul-umiejetnosci-skill-md-7gxatt')}</label>
-                <input
+                <input aria-label={__t('tytul-umiejetnosci-skill-md-7gxatt')}
                   id="sb-skill-title"
                   type="text"
                   value={skillTitle}
@@ -536,7 +536,7 @@ export function SkillBuilderModal({
                 <button
                   type="button"
                   onClick={injectInvalidTestScenario}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-warn/60 bg-warn/10 text-warn hover:bg-warn/20 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-warn/60 bg-warn/10 text-ink hover:bg-warn/20 cursor-pointer"
                 >
                   <ShieldAlert className="w-3.5 h-3.5" />
                   <span>{__t('symuluj-probe-path-traversal-6aykrh')}</span>
@@ -551,7 +551,7 @@ export function SkillBuilderModal({
                 <button
                   type="button"
                   onClick={handleAddParameter}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-raised text-on-accent cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-raised text-ink cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{__t('dodaj-parametr-kjxtnb')}</span>
@@ -559,7 +559,7 @@ export function SkillBuilderModal({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
@@ -587,7 +587,7 @@ export function SkillBuilderModal({
                             className="w-36 px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
                           />
                           <label className="flex items-center gap-1.5 text-xs text-muted-ink cursor-pointer">
-                            <input
+                            <input aria-label={__t('nazwa-parametru-0-n4ml49')}
                               type="checkbox"
                               checked={param.required}
                               onChange={(e) => handleUpdateParameter(idx, { required: e.target.checked })}
@@ -620,7 +620,7 @@ export function SkillBuilderModal({
 
                         <td className="px-3 py-2.5 space-y-1 text-xs">
                           <label className="flex items-center gap-1.5 text-ink cursor-pointer">
-                            <input
+                            <input aria-label={__t('typ-parametru-0-0ohtnx')}
                               type="checkbox"
                               checked={param.disallowPathTraversal !== false}
                               onChange={(e) =>
@@ -715,7 +715,7 @@ export function SkillBuilderModal({
                   type="button"
                   disabled={validating || committing}
                   onClick={() => void handleRunLiveSandboxValidation(false)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />
                   <span>
@@ -726,7 +726,7 @@ export function SkillBuilderModal({
                   type="button"
                   disabled={validating || committing}
                   onClick={() => void handleRunLiveSandboxValidation(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>

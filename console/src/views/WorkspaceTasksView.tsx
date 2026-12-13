@@ -702,12 +702,12 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       </div>
 
       {error && (
-        <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger text-xs text-danger">
+        <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ok">
+        <div className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -724,7 +724,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             <section className="bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold">{__t('zdefiniowane-cele-jye9vd')}{goals.length})</h3>
+                  <h2 className="text-sm font-semibold">{__t('zdefiniowane-cele-jye9vd')}{goals.length})</h2>
                   <p className="text-xs text-muted-ink">
                     {__t('zasob-mcp-dh6bii')}{' '}<span className="font-mono">agentenv://goals</span> · Prompt:{' '}
                     <span className="font-mono">goal_execution_brief</span>
@@ -797,12 +797,12 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               onSubmit={(e) => void handleCreateGoal(e)}
               className="bg-surface border border-line rounded-lg p-4 space-y-3"
             >
-              <h3 className="text-sm font-semibold">{__t('nowy-cel-z-weryfikacja-kryteriow-uiznwc')}</h3>
+              <h2 className="text-sm font-semibold">{__t('nowy-cel-z-weryfikacja-kryteriow-uiznwc')}</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="sm:col-span-2">
                   <label htmlFor="goal-title" className="block text-xs text-ink mb-1">
                     {__t('nazwa-celu-yl6i2d')}</label>
-                  <input
+                  <input aria-label={__t('nazwa-celu-yl6i2d')}
                     id="goal-title"
                     required
                     value={goalTitle}
@@ -814,7 +814,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 <div>
                   <label htmlFor="goal-priority" className="block text-xs text-ink mb-1">
                     {__t('priorytet-6zsmwr')}</label>
-                  <select
+                  <select aria-label={__t('priorytet-6zsmwr')}
                     id="goal-priority"
                     value={goalPriority}
                     onChange={(e) => setGoalPriority(e.target.value as GoalPriority)}
@@ -831,7 +831,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               <div>
                 <label htmlFor="goal-objective" className="block text-xs text-ink mb-1">
                   {__t('opis-celu-co-ma-zostac-ujd78y')}</label>
-                <textarea
+                <textarea aria-label={__t('opis-celu-co-ma-zostac-ujd78y')}
                   id="goal-objective"
                   required
                   rows={2}
@@ -876,6 +876,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         className="px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                       />
                       <select
+                        aria-label={__t('ui.criterionKind')}
                         value={crit.kind}
                         onChange={(e) =>
                           setDraftCriteria((prev) =>
@@ -945,7 +946,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 <button
                   type="submit"
                   disabled={goalBusy === 'create'}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{goalBusy === 'create' ? __t('zapisywanie-ara9b5') : __t('utworz-cel-jbs152')}</span>
@@ -966,7 +967,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 <div className="pb-4 border-b border-line space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <h3 className="text-base font-semibold">{selectedGoal.title}</h3>
+                      <h2 className="text-base font-semibold">{selectedGoal.title}</h2>
                       <p className="text-xs text-ink">{selectedGoal.objective}</p>
                       <p className="text-xs font-mono tabular-nums text-muted-ink">
                         ID: {selectedGoal.id} {__t('priorytet-3i9mkw')}{' '}{GOAL_PRIORITY_LABEL[selectedGoal.priority]} {__t('postep-l2uon1')}{' '}
@@ -991,7 +992,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         type="button"
                         disabled={goalBusy === selectedGoal.id}
                         onClick={() => void handleVerifyGoal(selectedGoal.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>{goalBusy === selectedGoal.id ? __t('weryfikacja-8wwdqf') : __t('weryfikuj-na-zywo-xr8wqr')}</span>
@@ -1014,7 +1015,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         type="button"
                         disabled={goalBusy === selectedGoal.id}
                         onClick={() => void handleDeleteGoal(selectedGoal.id)}
-                        className="p-1.5 rounded-md border border-line text-danger hover:bg-danger-soft cursor-pointer"
+                        className="p-1.5 rounded-md border border-line text-ink hover:bg-danger-soft cursor-pointer"
                         aria-label={__t('usun-cel-yhgyko')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1102,7 +1103,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   </h4>
                   <form onSubmit={(e) => void handleAddGoalCheckpoint(e, selectedGoal.id)} className="space-y-2">
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                      <select
+                      <select aria-label={__t('status-celu-o3wd6a')}
                         value={checkpointKind}
                         onChange={(e) => setCheckpointKind(e.target.value as 'progress' | 'decision' | 'blocker')}
                         className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
@@ -1129,7 +1130,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                       <button
                         type="submit"
                         disabled={goalBusy === `chk:${selectedGoal.id}`}
-                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {__t('zapisz-wpis-h3l8y9')}</button>
                     </div>
@@ -1190,7 +1191,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 <button
                   type="submit"
                   disabled={addingTask || !taskTitle.trim()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> {__t('dodaj-zadanie-1ybhll')}{' '}</button>
               </div>
@@ -1205,7 +1206,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
 
             <section className="bg-surface border border-line rounded-lg">
               <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">{__t('lista-zadan-agkj92')}{filteredTasks.length})</h3>
+                <h2 className="text-sm font-semibold">{__t('lista-zadan-agkj92')}{filteredTasks.length})</h2>
                 <div className="flex items-center gap-1">
                   {(['all', 'todo', 'doing', 'done', 'dropped'] as const).map((st) => (
                     <button
@@ -1214,7 +1215,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                       onClick={() => setTaskStatusFilter(st)}
                       className={`px-2 py-1 text-xs rounded cursor-pointer ${
                         taskStatusFilter === st
-                          ? 'bg-raised text-on-accent font-medium'
+                          ? 'bg-raised text-ink font-medium'
                           : 'text-ink hover:bg-raised'
                       }`}
                     >
@@ -1278,7 +1279,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           <div className="lg:col-span-5">
             <section className="bg-surface border border-line rounded-lg">
               <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">{__t('przekazania-miedzysesyjne-handovers-dv89p3')}</h3>
+                <h2 className="text-sm font-semibold">{__t('przekazania-miedzysesyjne-handovers-dv89p3')}</h2>
                 <span className="text-xs font-mono tabular-nums text-muted-ink">{handovers.length}</span>
               </div>
 
@@ -1336,7 +1337,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               </p>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-2.5" />
-                <input
+                <input aria-label={__t('status-zadania-0-m3rzhj')}
                   type="search"
                   value={fileFilter}
                   onChange={(e) => setFileFilter(e.target.value)}
@@ -1470,7 +1471,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                     <button
                       type="submit"
                       disabled={browsingSource}
-                      className="px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                      className="px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                     >
                       {browsingSource ? __t('pobieranie-yntykb') : __t('przegladaj-katalog-zrb9eg')}
                     </button>
@@ -1600,7 +1601,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               <button
                 type="submit"
                 disabled={creatingSnapshot}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 {creatingSnapshot ? 'Podpisywanie…' : __t('zapisz-podpisany-snapshot-5w45xp')}
@@ -1660,7 +1661,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 <>
                   <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-line">
                     <div className="space-y-1 min-w-0">
-                      <h3 className="text-sm font-semibold break-words">{snapshotDetail.snapshot.label}</h3>
+                      <h2 className="text-sm font-semibold break-words">{snapshotDetail.snapshot.label}</h2>
                       <p className="text-xs font-mono tabular-nums text-muted-ink">
                         {snapshotDetail.snapshot.id} {__t('autor-n93oyd')}{' '}{snapshotDetail.snapshot.triggeredBy} · {formatTimestamp(snapshotDetail.snapshot.createdAt)}
                       </p>
@@ -1690,7 +1691,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         type="button"
                         disabled={restoringSnapshot || snapshotDetail.verification?.valid === false}
                         onClick={() => void handleRestoreSnapshot(snapshotDetail.snapshot.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         {restoringSnapshot ? 'Przywracanie…' : __t('przywroc-punkt-kontrolny-vgi8hh')}

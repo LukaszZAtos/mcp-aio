@@ -166,12 +166,12 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -235,7 +235,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
             )}
 
             <form onSubmit={(e) => void handleCreateDb(e)} className="p-4 border-t border-line flex gap-2">
-              <input
+              <input aria-label={__t('odswiez-bazy-sqlite-qfbwam')}
                 type="text"
                 required
                 value={newDbName}
@@ -363,7 +363,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                   <div className="flex-1 min-w-[200px]">
                     <label htmlFor="sql-params" className="block text-xs text-muted-ink mb-1">
                       {__t('parametry-pozycyjne-tablica-json-k96m9u')}</label>
-                    <input
+                    <input aria-label={__t('parametry-pozycyjne-tablica-json-k96m9u')}
                       id="sql-params"
                       type="text"
                       value={paramsJson}
@@ -375,7 +375,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                     type="button"
                     disabled={running || !sqlText.trim()}
                     onClick={() => void handleRunSql()}
-                    className="self-end inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                    className="self-end inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>{running ? __t('wykonywanie-nx9y64') : mode === 'query' ? __t('wykonaj-select-e47l24') : __t('wykonaj-zapis-ux6q0n')}</span>
@@ -384,7 +384,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
               </div>
 
               {execResult && (
-                <div className="p-3.5 rounded-md bg-ok-soft border border-ok-soft text-xs font-mono tabular-nums text-ok">
+                <div className="p-3.5 rounded-md bg-ok-soft border border-ok-soft text-xs font-mono tabular-nums text-ink">
                   {__t('zakonczono-zapis-zmodyfikowane-wiersze-uwqijn')}{' '}{execResult.changes} {__t('ostatnie-id-axvgvq')}{' '}{execResult.lastInsertRowid} {__t('czas-ll12uv')}{' '}{execResult.durationMs} ms
                 </div>
               )}

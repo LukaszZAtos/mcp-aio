@@ -1111,7 +1111,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
               type="button"
               disabled={busyKey === `preset:${preset.id}`}
               onClick={() => void handleCreatePreset(preset)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <Sparkles className="w-3 h-3 text-accent" />
               {preset.label}
@@ -1127,7 +1127,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
             <div className="md:col-span-4 space-y-1">
               <label htmlFor="orch-proj-name" className="block text-xs font-medium text-ink">
                 {__t('nazwa-projektu-misji-pexp75')}</label>
-              <input
+              <input aria-label={__t('audyt-bezpieczenstwa-hardening-w4lefq')}
                 id="orch-proj-name"
                 type="text"
                 required
@@ -1140,7 +1140,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
             <div className="md:col-span-6 space-y-1">
               <label htmlFor="orch-proj-goal" className="block text-xs font-medium text-ink">
                 {__t('glowny-cel-projektu-ru2fr5')}</label>
-              <input
+              <input aria-label={__t('glowny-cel-projektu-ru2fr5')}
                 id="orch-proj-goal"
                 type="text"
                 required
@@ -1161,7 +1161,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
               <button
                 type="submit"
                 disabled={busyKey === 'create-project'}
-                className="px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
               >
                 {__t('utworz-projekt-jpnvvj')}</button>
             </div>
@@ -1169,13 +1169,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         )}
 
         {error && (
-          <div className="p-3 rounded-md border border-danger bg-danger-soft text-xs text-danger flex items-center gap-2">
+          <div className="p-3 rounded-md border border-danger bg-danger-soft text-xs text-ink flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
         {notice && (
-          <div className="p-3 rounded-md border border-ok bg-ok-soft text-xs text-ok flex items-center gap-2">
+          <div className="p-3 rounded-md border border-ok bg-ok-soft text-xs text-ink flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             <span>{notice}</span>
           </div>
@@ -1214,7 +1214,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left column: Projects list */}
-          <aside className="lg:col-span-3 bg-surface border border-line rounded-lg overflow-hidden">
+          <div className="lg:col-span-3 bg-surface border border-line rounded-lg overflow-hidden">
             <div className="px-4 py-3 border-b border-line flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
                 Misje ({projects.length})
@@ -1254,7 +1254,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 )
               })}
             </div>
-          </aside>
+          </div>
 
           {/* Right column: Active Project Workspace */}
           {selectedProject && (
@@ -1327,7 +1327,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       type="button"
                       disabled={busyKey === `sched-trigger:${selectedProject.id}`}
                       onClick={() => void handleTriggerProjectScheduled()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       <Zap className="w-3.5 h-3.5 text-warn" />
                       {__t('wyzwol-cykliczne-6od1fv')}{' '}</button>
@@ -1354,7 +1354,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         type="button"
                         disabled={busyKey === 'auto-partition'}
                         onClick={() => void handleAutoPartition()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded bg-warn hover:bg-warn text-on-accent disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded bg-warn hover:bg-warn text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ArrowRightLeft className="w-3.5 h-3.5" />
                         {__t('auto-izoluj-sciezki-8xwf6u')}{' '}</button>
@@ -1368,7 +1368,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     </ul>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-md border border-ok-soft bg-ok-soft/50 flex flex-wrap items-center justify-between gap-2 text-xs text-ok">
+                  <div className="p-3 rounded-md border border-ok-soft bg-ok-soft/50 flex flex-wrap items-center justify-between gap-2 text-xs text-ink">
                     <span className="inline-flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4" />
                       {__t('matryca-sciezek-jest-rozlaczna-agenci-q5hxw5')}{' '}</span>
@@ -1509,7 +1509,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   <div className="md:col-span-3 space-y-1">
                     <label htmlFor="gov-throttle-mode" className="block text-xs font-medium">
                       {__t('tryb-ochrony-pojemnosci-ancrn5')}</label>
-                    <select
+                    <select aria-label={__t('status-misji-projektowej-ubjb7p')}
                       id="gov-throttle-mode"
                       value={selectedProject.resourceBudget.throttleMode}
                       disabled={busyKey === 'gov-update'}
@@ -1525,7 +1525,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   <div className="md:col-span-2 space-y-1">
                     <label htmlFor="gov-max-tokens" className="block text-xs font-medium">
                       {__t('budzet-tokenow-yvnj6i')}</label>
-                    <input
+                    <input aria-label={__t('budzet-tokenow-yvnj6i')}
                       id="gov-max-tokens"
                       type="number"
                       min={1000}
@@ -1538,7 +1538,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   <div className="md:col-span-2 space-y-1">
                     <label htmlFor="gov-max-mem" className="block text-xs font-medium">
                       {__t('limit-pamieci-kb-y7xmgc')}</label>
-                    <input
+                    <input aria-label={__t('limit-pamieci-kb-y7xmgc')}
                       id="gov-max-mem"
                       type="number"
                       min={1}
@@ -1550,7 +1550,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   <div className="md:col-span-2 space-y-1">
                     <label htmlFor="gov-reserve-pct" className="block text-xs font-medium">
                       {__t('rezerwa-collab-l3kvn0')}</label>
-                    <input
+                    <input aria-label={__t('rezerwa-collab-l3kvn0')}
                       id="gov-reserve-pct"
                       type="number"
                       min={5}
@@ -1564,14 +1564,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <button
                       type="submit"
                       disabled={busyKey === 'gov-update'}
-                      className="px-2.5 py-1.5 text-xs font-medium rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+                      className="px-2.5 py-1.5 text-xs font-medium rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       {__t('zapisz-limity-fd6unw')}</button>
                     <button
                       type="button"
                       disabled={busyKey === 'gov-enforce'}
                       onClick={() => void handleEnforceGovernor()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded bg-warn hover:bg-warn text-on-accent disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded bg-warn hover:bg-warn text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       <PauseCircle className="w-3.5 h-3.5" />
                       {__t('egzekwuj-teraz-m46of5')}{' '}</button>
@@ -1580,7 +1580,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         type="button"
                         disabled={busyKey === 'gov-restore'}
                         onClick={() => void handleRestoreGovernor()}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         {__t('przywroc-895aqh')}{' '}</button>
@@ -1780,7 +1780,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <label htmlFor="ws-agent-id" className="block text-xs font-medium">
                           Agent ID (np. agent-backend)
                         </label>
-                        <input
+                        <input aria-label={__t('priorytet-dla-0-kqxzma')}
                           id="ws-agent-id"
                           type="text"
                           required
@@ -1792,7 +1792,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="space-y-1">
                         <label htmlFor="ws-agent-name" className="block text-xs font-medium">
                           {__t('nazwa-wyswietlana-toehsw')}</label>
-                        <input
+                        <input aria-label={__t('nazwa-wyswietlana-toehsw')}
                           id="ws-agent-name"
                           type="text"
                           value={wsAgentName}
@@ -1803,7 +1803,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="space-y-1">
                         <label htmlFor="ws-role" className="block text-xs font-medium">
                           {__t('rola-54118l')}</label>
-                        <input
+                        <input aria-label={__t('rola-54118l')}
                           id="ws-role"
                           type="text"
                           value={wsRole}
@@ -1818,7 +1818,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="space-y-1">
                         <label htmlFor="ws-owned" className="block text-xs font-medium">
                           {__t('wylaczne-sciezki-zapisu-ownedpaths-oddzielone-t731vy')}</label>
-                        <input
+                        <input aria-label={__t('wylaczne-sciezki-zapisu-ownedpaths-oddzielone-t731vy')}
                           id="ws-owned"
                           type="text"
                           value={wsOwnedRaw}
@@ -1830,7 +1830,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="space-y-1">
                         <label htmlFor="ws-readonly" className="block text-xs font-medium">
                           {__t('sciezki-tylko-do-odczytu-readonlypaths-jfpnab')}</label>
-                        <input
+                        <input aria-label={__t('sciezki-tylko-do-odczytu-readonlypaths-jfpnab')}
                           id="ws-readonly"
                           type="text"
                           value={wsReadOnlyRaw}
@@ -1845,7 +1845,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="sm:col-span-2 space-y-1">
                         <label htmlFor="ws-goal" className="block text-xs font-medium">
                           {__t('zadanie-agenta-86svx3')}</label>
-                        <input
+                        <input aria-label={__t('zadanie-agenta-86svx3')}
                           id="ws-goal"
                           type="text"
                           value={wsGoal}
@@ -1856,7 +1856,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="space-y-1">
                         <label htmlFor="ws-skill" className="block text-xs font-medium">
                           {__t('opcjonalny-skill-mcp-jqmyub')}</label>
-                        <select
+                        <select aria-label={__t('opcjonalny-skill-mcp-jqmyub')}
                           id="ws-skill"
                           value={wsSkillSlug}
                           onChange={(e) => setWsSkillSlug(e.target.value)}
@@ -1876,7 +1876,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="space-y-1">
                         <label htmlFor="ws-priority" className="block text-xs font-medium">
                           {__t('priorytet-global-resource-governor-4r5pns')}</label>
-                        <select
+                        <select aria-label={__t('priorytet-global-resource-governor-4r5pns')}
                           id="ws-priority"
                           value={wsPriority}
                           onChange={(e) => setWsPriority(e.target.value as WorkstreamPriority)}
@@ -1936,7 +1936,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <button
                       type="submit"
                       disabled={busyKey === 'save-ws'}
-                      className="px-3.5 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                      className="px-3.5 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       {__t('zapisz-workstream-u7bsob')}</button>
                   </form>
@@ -1995,7 +1995,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
 
                         {ws.governorAction !== 'none' && (
-                          <div className="p-2 rounded border border-warn bg-warn-soft/70 text-xs text-warn flex items-center gap-1.5">
+                          <div className="p-2 rounded border border-warn bg-warn-soft/70 text-xs text-ink flex items-center gap-1.5">
                             <Cpu className="w-3.5 h-3.5 shrink-0" />
                             <span>
                               {ws.governorNote ??
@@ -2023,7 +2023,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 {ws.ownedPaths.map((p) => (
                                   <code
                                     key={p}
-                                    className="px-1.5 py-0.5 rounded bg-ok/10 border border-ok/30 text-ok font-mono"
+                                    className="px-1.5 py-0.5 rounded bg-ok/10 border border-ok/30 text-ink font-mono"
                                   >
                                     {p}
                                   </code>
@@ -2088,7 +2088,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             type="button"
                             disabled={busyKey === `launch:${ws.id}`}
                             onClick={() => void handleLaunchWorkstreamInDojo(ws)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                           >
                             <Play className="w-3 h-3" />
                             {busyKey === `launch:${ws.id}` ? 'Uruchamianie…' : __t('uruchom-w-dojo-kh0n3j')}
@@ -2102,7 +2102,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <button
                             type="button"
                             onClick={() => prefillPeerReviewFormForWorkstream(ws)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-accent bg-accent-soft/70 text-accent hover:bg-accent-soft cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-accent bg-accent-soft/70 text-ink hover:bg-accent-soft cursor-pointer"
                           >
                             <ShieldCheck className="w-3 h-3" />
                             Plan Peer Review
@@ -2210,7 +2210,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="space-y-1">
                           <label htmlFor="pr-ws-select" className="block text-xs font-medium">
                             {__t('workstream-agent-zglaszajacy-plan-kjfba6')}</label>
-                          <select
+                          <select aria-label={__t('status-dla-0-m1xh9a')}
                             id="pr-ws-select"
                             value={prWorkstreamId || selectedProject.workstreams[0]?.id || ''}
                             onChange={(e) => {
@@ -2236,7 +2236,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <div className="sm:col-span-2 space-y-1">
                             <label htmlFor="pr-plan-title" className="block text-xs font-medium">
                               {__t('tytul-planu-zadan-izcsxd')}</label>
-                            <input
+                            <input aria-label={__t('tytul-planu-zadan-izcsxd')}
                               id="pr-plan-title"
                               type="text"
                               value={prPlanTitle}
@@ -2248,7 +2248,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <div className="space-y-1">
                             <label htmlFor="pr-req-approvals" className="block text-xs font-medium">
                               {__t('wymagane-podpisy-afpyuy')}</label>
-                            <input
+                            <input aria-label={__t('wymagane-podpisy-afpyuy')}
                               id="pr-req-approvals"
                               type="number"
                               min={1}
@@ -2263,7 +2263,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="space-y-1">
                           <label htmlFor="pr-plan-summary" className="block text-xs font-medium">
                             {__t('podsumowanie-i-zalozenia-architektoniczne-d1lhyh')}</label>
-                          <textarea
+                          <textarea aria-label={__t('podsumowanie-i-zalozenia-architektoniczne-d1lhyh')}
                             id="pr-plan-summary"
                             rows={2}
                             value={prPlanSummary}
@@ -2276,7 +2276,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="space-y-1">
                           <label htmlFor="pr-target-paths" className="block text-xs font-medium">
                             {__t('planowane-sciezki-zapisu-w-dojo-2av7l0')}</label>
-                          <input
+                          <input aria-label={__t('planowane-sciezki-zapisu-w-dojo-2av7l0')}
                             id="pr-target-paths"
                             type="text"
                             value={prTargetPathsRaw}
@@ -2302,7 +2302,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <button
                           type="submit"
                           disabled={busyKey === 'submit-peer-review'}
-                          className="w-full px-3.5 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                          className="w-full px-3.5 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           {busyKey === 'submit-peer-review'
                             ? __t('analiza-konfliktow-dojo-i-rejestracja-ftuo8q')
@@ -2372,7 +2372,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 </div>
 
                                 {rev.approvalReceiptSha256 && (
-                                  <div className="p-2 rounded bg-ok/10 border border-ok/30 text-xs font-mono text-ok flex items-center justify-between gap-2">
+                                  <div className="p-2 rounded bg-ok/10 border border-ok/30 text-xs font-mono text-ink flex items-center justify-between gap-2">
                                     <span>
                                       {__t('odblokowano-wykonanie-w-dojo-approval-ii8t01')}{' '}
                                       {rev.approvalReceiptSha256.slice(0, 24)}…
@@ -2401,7 +2401,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                     ))}
                                   </div>
                                 ) : (
-                                  <div className="p-2 rounded border border-ok-soft bg-ok-soft/40 text-xs text-ok">
+                                  <div className="p-2 rounded border border-ok-soft bg-ok-soft/40 text-xs text-ink">
                                     {__t('brak-kolizji-sciezek-zapisu-ani-ro3tnb')}</div>
                                 )}
 
@@ -2493,7 +2493,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                       </select>
                                     </div>
                                     <div className="sm:col-span-8">
-                                      <input
+                                      <input aria-label={__t('recenzent-peer-review-dla-0-jpa0aw')}
                                         type="text"
                                         value={prCommentByReviewId[rev.id] ?? ''}
                                         onChange={(e) =>
@@ -2527,21 +2527,21 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                         type="button"
                                         disabled={busyKey === `signoff:${rev.id}`}
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'approved')}
-                                        className="px-2.5 py-1 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                                        className="px-2.5 py-1 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                                       >
                                         {__t('podpisz-i-zatwierdz-approve-sha-b3kkwt')}</button>
                                       <button
                                         type="button"
                                         disabled={busyKey === `signoff:${rev.id}`}
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'changes_requested')}
-                                        className="px-2.5 py-1 text-xs rounded border border-warn text-warn hover:bg-warn/10 disabled:opacity-50 cursor-pointer"
+                                        className="px-2.5 py-1 text-xs rounded border border-warn text-ink hover:bg-warn/10 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                                       >
                                         {__t('wymagaj-zmian-7g139s')}</button>
                                       <button
                                         type="button"
                                         disabled={busyKey === `signoff:${rev.id}`}
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'rejected')}
-                                        className="px-2.5 py-1 text-xs rounded border border-danger text-danger hover:bg-danger/10 disabled:opacity-50 cursor-pointer"
+                                        className="px-2.5 py-1 text-xs rounded border border-danger text-ink hover:bg-danger/10 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                                       >
                                         {__t('odrzuc-ygdgqm')}</button>
                                     </div>
@@ -2562,7 +2562,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="space-y-1">
                           <label htmlFor="ctr-name" className="block text-xs font-medium">
                             {__t('nazwa-kontraktu-h2cm9j')}</label>
-                          <input
+                          <input aria-label={__t('auto-rozwiaz-kolizje-sciezek-przy-oqnjgk')}
                             id="ctr-name"
                             type="text"
                             required
@@ -2576,7 +2576,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <div className="space-y-1">
                             <label htmlFor="ctr-kind" className="block text-xs font-medium">
                               {__t('typ-893bfe')}</label>
-                            <select
+                            <select aria-label={__t('typ-893bfe')}
                               id="ctr-kind"
                               value={ctrKind}
                               onChange={(e) => setCtrKind(e.target.value as SharedContractKind)}
@@ -2592,7 +2592,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <div className="space-y-1">
                             <label htmlFor="ctr-status" className="block text-xs font-medium">
                               {__t('status-03pd73')}</label>
-                            <select
+                            <select aria-label={__t('status-03pd73')}
                               id="ctr-status"
                               value={ctrStatus}
                               onChange={(e) => setCtrStatus(e.target.value as SharedContractStatus)}
@@ -2609,7 +2609,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <div className="space-y-1">
                             <label htmlFor="ctr-owner" className="block text-xs font-medium">
                               {__t('wlasciciel-agent-id-gc34m2')}</label>
-                            <input
+                            <input aria-label={__t('wlasciciel-agent-id-gc34m2')}
                               id="ctr-owner"
                               type="text"
                               value={ctrOwner}
@@ -2633,7 +2633,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="space-y-1">
                           <label htmlFor="ctr-summary" className="block text-xs font-medium">
                             {__t('tresc-kontraktu-zapisywana-tez-do-4v0qt6')}</label>
-                          <textarea
+                          <textarea aria-label={__t('tresc-kontraktu-zapisywana-tez-do-4v0qt6')}
                             id="ctr-summary"
                             rows={3}
                             required
@@ -2646,7 +2646,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <button
                           type="submit"
                           disabled={busyKey === 'publish-contract'}
-                          className="px-3.5 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                          className="px-3.5 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           {__t('opublikuj-kontrakt-1tzbyu')}</button>
                       </form>
@@ -2736,7 +2736,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="space-y-1">
                           <label htmlFor="msg-paths" className="block text-xs font-medium">
                             {__t('powiazane-sciezki-opcjonalnie-bp7cqe')}</label>
-                          <input
+                          <input aria-label={__t('powiazane-sciezki-opcjonalnie-bp7cqe')}
                             id="msg-paths"
                             type="text"
                             value={msgPathsRaw}
@@ -2748,7 +2748,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="space-y-1">
                           <label htmlFor="msg-content" className="block text-xs font-medium">
                             {__t('tresc-wiadomosci-l2qcbf')}</label>
-                          <textarea
+                          <textarea aria-label={__t('tresc-wiadomosci-l2qcbf')}
                             id="msg-content"
                             rows={3}
                             required
@@ -2760,7 +2760,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <button
                           type="submit"
                           disabled={busyKey === 'post-message'}
-                          className="px-3.5 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                          className="px-3.5 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           {__t('wyslij-na-magistrale-nr8nlp')}</button>
                       </form>

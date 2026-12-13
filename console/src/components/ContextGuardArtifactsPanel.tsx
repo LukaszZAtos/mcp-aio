@@ -192,13 +192,13 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger"
+          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink"
         >
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -254,7 +254,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 type="button"
                 disabled={resetting}
                 onClick={() => void handleResetTelemetry()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer disabled:grayscale disabled:cursor-not-allowed"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{resetting ? 'Resetowanie…' : __t('resetuj-stan-sesji-gzdkyl')}</span>
@@ -263,7 +263,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 type="button"
                 disabled={savingConfig}
                 onClick={() => void handleSaveConfig()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer disabled:grayscale disabled:cursor-not-allowed"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{savingConfig ? __t('zapisywanie-ara9b5') : __t('zapisz-polityke-of4myn')}</span>
@@ -274,7 +274,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-line">
             <div className="space-y-2 text-xs">
               <label className="flex items-center gap-2 cursor-pointer text-ink">
-                <input
+                <input aria-label={__t('przelanie-do-artefaktu-5m9af1')}
                   type="checkbox"
                   checked={draftConfig.enabled}
                   onChange={(e) => setDraftConfig({ ...draftConfig, enabled: e.target.checked })}
@@ -310,7 +310,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             <div>
               <label htmlFor="guard-max-inline" className="block text-xs text-ink mb-1">
                 {__t('prog-auto-spill-znaki-inline-a9x82e')}</label>
-              <input
+              <input aria-label={__t('prog-auto-spill-znaki-inline-a9x82e')}
                 id="guard-max-inline"
                 type="number"
                 min={1000}
@@ -330,7 +330,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             <div>
               <label htmlFor="guard-loop-threshold" className="block text-xs text-ink mb-1">
                 {__t('prog-loop-breaker-kolejne-bledy-7tovti')}</label>
-              <input
+              <input aria-label={__t('prog-loop-breaker-kolejne-bledy-7tovti')}
                 id="guard-loop-threshold"
                 type="number"
                 min={2}
@@ -348,7 +348,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             <div>
               <label htmlFor="guard-cache-ttl" className="block text-xs text-ink mb-1">
                 {__t('ttl-cache-odczytow-ms-vlnax9')}</label>
-              <input
+              <input aria-label={__t('ttl-cache-odczytow-ms-vlnax9')}
                 id="guard-cache-ttl"
                 type="number"
                 min={1000}
@@ -512,7 +512,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative flex-1 min-w-[200px]">
                   <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
+                  <input aria-label={__t('odswiez-artefakty-vneckz')}
                     type="text"
                     value={grepPattern}
                     onChange={(e) => setGrepPattern(e.target.value)}
@@ -535,7 +535,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                   type="button"
                   disabled={grepBusy || !grepPattern.trim()}
                   onClick={() => void handleGrep()}
-                  className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {grepBusy ? 'Szukanie…' : __t('szukaj-43ywun')}
                 </button>
@@ -591,7 +591,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       type="button"
                       disabled={sliceLoading || offsetLine <= 1}
                       onClick={() => void loadArtifactSlice(selectedId, Math.max(1, offsetLine - 120))}
-                      className="px-2.5 py-1 rounded border border-line hover:bg-raised disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-1 rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                     >
                       {__t('poprzednie-120-kkgnjy')}</button>
                     <button
@@ -600,7 +600,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       onClick={() => {
                         if (slice.nextOffsetLine) void loadArtifactSlice(selectedId, slice.nextOffsetLine)
                       }}
-                      className="px-2.5 py-1 rounded border border-line hover:bg-raised disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-1 rounded border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                     >
                       {__t('nastepne-120-rlh7nq')}</button>
                   </div>

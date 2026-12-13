@@ -339,7 +339,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             type="button"
             onClick={() => void handleScanPatterns()}
             disabled={scanningPatterns}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
             <Layers className="w-3.5 h-3.5" />
             <span>{scanningPatterns ? __t('skanowanie-sekwencji-2bk0w6') : __t('skanuj-sekwencje-macro-tools-92rb7i')}</span>
@@ -348,7 +348,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             type="button"
             onClick={() => void handleAnalyzeTraces()}
             disabled={analyzing}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-line hover:bg-raised text-ink cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-line hover:bg-raised text-ink cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
             <Zap className="w-3.5 h-3.5" />
             <span>{analyzing ? __t('analiza-m3rgsr') : 'Agent Insight Engine'}</span>
@@ -365,14 +365,14 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       </div>
 
       {feedback && (
-        <div className="p-3 bg-ok-soft border border-ok-soft rounded-md text-xs text-ok flex items-center justify-between">
+        <div className="p-3 bg-ok-soft border border-ok-soft rounded-md text-xs text-ink flex items-center justify-between">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="text-ok hover:text-ok font-bold cursor-pointer">×</button>
         </div>
       )}
 
       {error && (
-        <div className="p-3 bg-danger-soft border border-danger-soft rounded-md text-xs text-danger flex items-center justify-between">
+        <div className="p-3 bg-danger-soft border border-danger-soft rounded-md text-xs text-ink flex items-center justify-between">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="text-danger hover:text-danger font-bold cursor-pointer">×</button>
         </div>
@@ -564,7 +564,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                       type="button"
                       onClick={() => void handlePromoteMacro(selectedPattern)}
                       disabled={promotingPatternId === selectedPattern.id}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>
@@ -726,7 +726,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                           type="button"
                           onClick={() => void handleExecuteMacro(selectedMacro)}
                           disabled={executingMacroId === selectedMacro.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-ok hover:bg-ok text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-ok hover:bg-ok text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                         >
                           <Play className="w-3.5 h-3.5" />
                           <span>
@@ -1067,7 +1067,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
                   <div>
                     <span className="font-semibold text-ink block mb-1">{__t('rekomendowana-refaktoryzacja-3n4tl8')}</span>
-                    <p className="p-3 bg-accent-soft/50 rounded-md text-accent leading-relaxed border border-accent-soft">
+                    <p className="p-3 bg-accent-soft/50 rounded-md text-ink leading-relaxed border border-accent-soft">
                       {selectedFinding.recommendedRefactoring}
                     </p>
                   </div>
@@ -1156,7 +1156,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   type="button"
                   onClick={() => void handleSaveRoiConfig()}
                   disabled={savingRoiConfig}
-                  className="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                 >
                   {savingRoiConfig ? __t('przeliczanie-upvvi1') : __t('przelicz-business-case-9yacru')}
                 </button>
@@ -1174,7 +1174,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <div>
                 <label className="block text-xs text-muted-ink mb-1">
                   {__t('liczba-stanowisk-w-zespole-seats-wm0jst')}</label>
-                <input
+                <input aria-label={__t('liczba-stanowisk-w-zespole-seats-wm0jst')}
                   type="number"
                   min={1}
                   max={500}
@@ -1186,7 +1186,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <div>
                 <label className="block text-xs text-muted-ink mb-1">
                   {__t('koszt-godziny-pracy-inzyniera-usd-0lcpl0')}</label>
-                <input
+                <input aria-label={__t('koszt-godziny-pracy-inzyniera-usd-0lcpl0')}
                   type="number"
                   min={15}
                   max={500}
@@ -1198,7 +1198,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <div>
                 <label className="block text-xs text-muted-ink mb-1">
                   {__t('miesieczny-koszt-licencji-platformy-usd-b8t933')}</label>
-                <input
+                <input aria-label={__t('miesieczny-koszt-licencji-platformy-usd-b8t933')}
                   type="number"
                   min={10}
                   max={50000}
@@ -1222,7 +1222,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <span className="font-mono tabular-nums text-xs text-muted-ink">
                 {roiReport.observedMetrics.totalObservedTokensSaved.toLocaleString('en-US')} {__t('tok-zaoszczedzonych-lokalnie-bhmn2k')}{' '}</span>
             </div>
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
@@ -1278,7 +1278,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   type="button"
                   onClick={() => void handleSimulateCrossAgentCacheHit()}
                   disabled={seedingCache}
-                  className="px-3 py-1.5 rounded-md text-xs font-semibold bg-ok hover:bg-ok text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 rounded-md text-xs font-semibold bg-ok hover:bg-ok text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                 >
                   {seedingCache ? __t('weryfikacja-tyv70n') : __t('testuj-wymiane-alpha-beta-0-o3vhe9')}
                 </button>
@@ -1288,7 +1288,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 <div className="py-8 text-center text-xs text-muted-ink">
                   {__t('brak-wpisow-w-pamieci-podrecznej-h7pua5')}</div>
               ) : (
-                <div className="overflow-x-auto">
+                <div tabIndex={0} className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                       <tr>

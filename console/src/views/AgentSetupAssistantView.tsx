@@ -378,7 +378,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
             type="button"
             disabled={applying}
             onClick={() => void handleApplyAgentSetup()}
-            className="flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-accent disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent transition-colors hover:bg-accent disabled:grayscale disabled:cursor-not-allowed"
           >
             <ShieldCheck className="h-3.5 w-3.5" />
             <span>
@@ -389,7 +389,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
       </div>
 
       {error && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-danger/40 bg-danger/30 p-3 text-xs text-danger">
+        <div className="flex items-center gap-2.5 rounded-lg border border-danger/40 bg-danger/30 p-3 text-xs text-ink">
           <AlertTriangle className="h-4 w-4 shrink-0 text-danger" />
           <span>{error}</span>
         </div>
@@ -512,7 +512,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
                     {__t('identyfikator-agenta-agent-id-znme3v')}</label>
-                  <input
+                  <input aria-label={__t('szablony-konfiguracji-o-wysokiej-wartosci-bhhz2n')}
                     type="text"
                     value={agentId}
                     onChange={(e) => setAgentId(e.target.value)}
@@ -524,7 +524,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
                     {__t('nazwa-wyswietlana-agenta-mg7a1s')}</label>
-                  <input
+                  <input aria-label={__t('nazwa-wyswietlana-agenta-mg7a1s')}
                     type="text"
                     value={agentName}
                     onChange={(e) => setAgentName(e.target.value)}
@@ -536,7 +536,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
                     {__t('rola-operacyjna-w-zespole-8f4qmc')}</label>
-                  <input
+                  <input aria-label={__t('rola-operacyjna-w-zespole-8f4qmc')}
                     type="text"
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
@@ -548,7 +548,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   <label className="mb-1 block text-xs font-medium text-ink">
                     {__t('model-wnioskowania-projekt-8dk9sp')}</label>
                   <div className="grid grid-cols-2 gap-2">
-                    <select
+                    <select aria-label={__t('model-wnioskowania-projekt-8dk9sp')}
                       value={model}
                       onChange={(e) => setModel(e.target.value)}
                       className="rounded-md border border-line-strong bg-raised px-2.5 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
@@ -570,7 +570,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-medium text-ink">
                     {__t('glowny-cel-misji-workstream-goal-ildg9i')}</label>
-                  <input
+                  <input aria-label={__t('glowny-cel-misji-workstream-goal-ildg9i')}
                     type="text"
                     value={goal}
                     onChange={(e) => setGoal(e.target.value)}
@@ -584,6 +584,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   </label>
                   <input
                     type="number"
+                    aria-label={__t('budzet-tokenow-instancji-80-alert-4uizhj')}
                     min={2000}
                     max={200000}
                     step={2000}
@@ -599,6 +600,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   </label>
                   <input
                     type="number"
+                    aria-label={__t('budzet-pamieci-roboczej-bajtow-80-dl2mxr')}
                     min={64000}
                     max={10000000}
                     step={32000}
@@ -670,6 +672,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     className="rounded border border-line-strong bg-raised px-2.5 py-1.5 font-mono text-xs text-ink sm:col-span-4"
                   />
                   <select
+                    aria-label={__t('ui.envCategory')}
                     value={newEnvCategory}
                     onChange={(e) =>
                       setNewEnvCategory(e.target.value as AgentSetupEnvVarItem['category'])
@@ -1071,7 +1074,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   type="button"
                   disabled={applying}
                   onClick={() => void handleApplyAgentSetup()}
-                  className="flex items-center gap-1.5 rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-ink hover:bg-accent disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent disabled:grayscale disabled:cursor-not-allowed"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
                   <span>
@@ -1098,7 +1101,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     type="button"
                     disabled={applying}
                     onClick={() => void handleApplyAgentSetup()}
-                    className="flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-accent"
+                    className="flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>{__t('zastosuj-teraz-0ktuxm')}</span>
@@ -1157,7 +1160,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       <button
                         type="button"
                         onClick={() => onLaunchDojoWithDraft(applyResult.dojoPrefillDraft)}
-                        className="flex items-center gap-1.5 rounded-md bg-ok px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ok"
+                        className="flex items-center gap-1.5 rounded-md bg-ok px-3.5 py-2 text-xs font-semibold text-on-accent transition-colors hover:bg-ok"
                       >
                         <Play className="h-3.5 w-3.5" />
                         <span>{__t('uruchom-skonfigurowanego-agenta-w-dojo-f8c9m1')}</span>
@@ -1250,7 +1253,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       type="button"
                       disabled={pausingNotifId === notif.id}
                       onClick={() => void handlePauseFromNotificationTable(notif)}
-                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded bg-warn px-2.5 py-1 text-xs font-semibold text-ink hover:bg-warn disabled:opacity-50"
+                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded bg-warn px-2.5 py-1 text-xs font-semibold text-on-accent hover:bg-warn disabled:grayscale disabled:cursor-not-allowed"
                     >
                       <PauseCircle className="h-3.5 w-3.5" />
                       <span>

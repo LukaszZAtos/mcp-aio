@@ -213,7 +213,7 @@ export function AgentBehaviorAuditPanel({
   return (
     <div className="space-y-6" data-testid="agent-behavior-audit-panel">
       {error && (
-        <div className="p-3.5 rounded-lg bg-danger/10 border border-danger/30 text-xs text-danger flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-danger/10 border border-danger/30 text-xs text-ink flex items-center justify-between gap-3">
           <span>{error}</span>
           <button
             type="button"
@@ -225,7 +225,7 @@ export function AgentBehaviorAuditPanel({
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok/10 border border-ok/30 text-xs text-ok flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-ok/10 border border-ok/30 text-xs text-ink flex items-center justify-between gap-3">
           <span>{feedback}</span>
           <button
             type="button"
@@ -242,7 +242,7 @@ export function AgentBehaviorAuditPanel({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-accent/15 text-accent border border-accent/30">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-accent/15 text-ink border border-accent/30">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 STATIC COMPLIANCE ENGINE
               </span>
@@ -280,7 +280,7 @@ export function AgentBehaviorAuditPanel({
                   !config?.enabled ? __t('wlaczono-okresowy-daemon-6anb8b') : __t('wstrzymano-okresowy-daemon-4209l6'),
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <Clock className="w-3.5 h-3.5" />
               {config?.enabled ? __t('wstrzymaj-daemon-2xm6mc') : __t('wlacz-daemon-9qtudi')}
@@ -311,7 +311,7 @@ export function AgentBehaviorAuditPanel({
               disabled={scanning}
               onClick={() => void handleRunStaticScan()}
               data-testid="run-behavior-audit-scan-btn"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
               {scanning ? __t('skanowanie-statyczne-eiqep4') : __t('uruchom-skan-statyczny-teraz-6vonw6')}
@@ -323,7 +323,7 @@ export function AgentBehaviorAuditPanel({
         <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-4">
             <label className="inline-flex items-center gap-2 cursor-pointer text-ink">
-              <input
+              <input aria-label={__t('interwal-okresowego-audytu-zachowania-agentow-uzo4tc')}
                 type="checkbox"
                 checked={Boolean(config?.enforceUntrustedDataFencing)}
                 disabled={updatingConfig}
@@ -599,13 +599,13 @@ export function AgentBehaviorAuditPanel({
                             e.stopPropagation()
                             void handleRemediateFinding(finding)
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Wrench className="w-3 h-3" />
                           {remediatingId === finding.findingId ? __t('ui.remediating') : __t('ui.autoRemediation')}
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-micro font-mono font-semibold rounded bg-ok/15 text-ok border border-ok/30">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-micro font-mono font-semibold rounded bg-ok/15 text-ink border border-ok/30">
                           <CheckCircle2 className="w-3 h-3" />
                           ZREMEDIOWANO
                         </span>
@@ -709,7 +709,7 @@ export function AgentBehaviorAuditPanel({
                   type="button"
                   disabled={remediatingId === selectedFinding.findingId}
                   onClick={() => void handleRemediateFinding(selectedFinding)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Wrench className="w-4 h-4" />
                   {remediatingId === selectedFinding.findingId

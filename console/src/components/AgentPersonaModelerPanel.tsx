@@ -326,7 +326,7 @@ export function AgentPersonaModelerPanel({
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-4"
+          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-4"
         >
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
@@ -335,7 +335,7 @@ export function AgentPersonaModelerPanel({
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -377,7 +377,7 @@ export function AgentPersonaModelerPanel({
                             {persona.name}
                           </span>
                           {persona.autoInjectInDojo && (
-                            <span className="px-1.5 py-0.5 text-micro font-mono font-semibold rounded bg-ok-soft text-ok border border-ok">
+                            <span className="px-1.5 py-0.5 text-micro font-mono font-semibold rounded bg-ok-soft text-ink border border-ok">
                               AUTO-INJECT DOJO
                             </span>
                           )}
@@ -548,7 +548,7 @@ export function AgentPersonaModelerPanel({
                 </div>
 
                 {!livePreview.valid && livePreview.errors.length > 0 && (
-                  <div className="p-2.5 rounded bg-danger-soft border border-danger-soft text-xs text-danger space-y-1">
+                  <div className="p-2.5 rounded bg-danger-soft border border-danger-soft text-xs text-ink space-y-1">
                     {livePreview.errors.map((err, idx) => (
                       <div key={idx}>• {err}</div>
                     ))}
@@ -604,7 +604,7 @@ export function AgentPersonaModelerPanel({
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-ink">{rec.personaName}</span>
-                        <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-accent-soft text-accent">
+                        <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-accent-soft text-ink">
                           {rec.injectionMode === 'auto_default' ? 'AUTO-DEFAULT' : 'EXPLICIT'}
                         </span>
                         <span className="font-mono text-xs text-muted-ink">Run: {rec.runId}</span>

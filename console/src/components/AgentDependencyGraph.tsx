@@ -372,7 +372,7 @@ export function AgentDependencyGraph({
                       type="button"
                       disabled={busyKey === `break-cycle:${breakFrom}:${breakTo}`}
                       onClick={() => void onBreakCycleEdge(breakFrom, breakTo)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-sans font-medium rounded bg-danger hover:bg-danger text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-sans font-medium rounded bg-danger hover:bg-danger text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                     >
                       <Unlink className="w-3 h-3" />
                       {__t('przerwij-cykl-gw4r0p')}{' '}</button>
@@ -385,7 +385,7 @@ export function AgentDependencyGraph({
       )}
 
       {!analysis.hasCycles && analysis.bottlenecks.length === 0 && (
-        <div className="p-3 rounded-md border border-ok-soft bg-ok-soft/50 flex items-center gap-2 text-xs text-ok">
+        <div className="p-3 rounded-md border border-ok-soft bg-ok-soft/50 flex items-center gap-2 text-xs text-ink">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{__t('graf-zaleznosci-jest-acykliczny-dag-nsxzko')}</span>
         </div>
@@ -521,7 +521,7 @@ export function AgentDependencyGraph({
                       setAddUpstreamId('')
                       void onToggleDependency(selectedWs, target, true)
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer shrink-0"
                   >
                     <Link2 className="w-3 h-3" />
                     {__t('powiaz-u9jd0t')}{' '}</button>

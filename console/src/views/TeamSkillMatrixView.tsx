@@ -254,7 +254,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               type="button"
               onClick={() => void handleAutoAssignAllGaps()}
               disabled={trainingBusyKey !== null}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
               <GraduationCap className="w-3.5 h-3.5" />
               <span>
@@ -284,7 +284,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
       </div>
 
       {feedback && (
-        <div className="p-3 bg-ok-soft border border-ok-soft rounded-md text-xs text-ok flex items-center justify-between">
+        <div className="p-3 bg-ok-soft border border-ok-soft rounded-md text-xs text-ink flex items-center justify-between">
           <span>{feedback}</span>
           <button
             type="button"
@@ -297,7 +297,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
       )}
 
       {error && (
-        <div className="p-3 bg-danger-soft border border-danger-soft rounded-md text-xs text-danger flex items-center justify-between">
+        <div className="p-3 bg-danger-soft border border-danger-soft rounded-md text-xs text-ink flex items-center justify-between">
           <span>{error}</span>
           <button
             type="button"
@@ -373,7 +373,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div>
               <label className="block text-xs text-muted-ink mb-1">{__t('nazwa-projektu-misji-pexp75')}</label>
-              <input
+              <input aria-label={__t('nazwa-projektu-misji-pexp75')}
                 type="text"
                 value={reqProjectTitle}
                 onChange={(e) => setReqProjectTitle(e.target.value)}
@@ -383,7 +383,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             </div>
             <div>
               <label className="block text-xs text-muted-ink mb-1">{__t('opis-wymagania-technicznego-0ydmqv')}</label>
-              <input
+              <input aria-label={__t('opis-wymagania-technicznego-0ydmqv')}
                 type="text"
                 value={reqTitle}
                 onChange={(e) => setReqTitle(e.target.value)}
@@ -393,7 +393,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             </div>
             <div>
               <label className="block text-xs text-muted-ink mb-1">{__t('wymagany-identyfikator-skilla-slug-w1jhal')}</label>
-              <input
+              <input aria-label={__t('wymagany-identyfikator-skilla-slug-w1jhal')}
                 type="text"
                 value={reqSkillSlug}
                 onChange={(e) => setReqSkillSlug(e.target.value)}
@@ -403,7 +403,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             </div>
             <div>
               <label className="block text-xs text-muted-ink mb-1">{__t('czytelna-nazwa-skilla-iru4lg')}</label>
-              <input
+              <input aria-label={__t('czytelna-nazwa-skilla-iru4lg')}
                 type="text"
                 value={reqSkillName}
                 onChange={(e) => setReqSkillName(e.target.value)}
@@ -412,7 +412,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             </div>
             <div>
               <label className="block text-xs text-muted-ink mb-1">{__t('przypisany-agent-docelowy-mq57yz')}</label>
-              <select
+              <select aria-label={__t('przypisany-agent-docelowy-mq57yz')}
                 value={reqTargetAgentId}
                 onChange={(e) => setReqTargetAgentId(e.target.value)}
                 className="w-full px-3 py-1.5 rounded-md border border-line bg-raised text-ink"
@@ -428,7 +428,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs text-muted-ink mb-1">{__t('priorytet-6zsmwr')}</label>
-                <select
+                <select aria-label={__t('priorytet-6zsmwr')}
                   value={reqPriority}
                   onChange={(e) => setReqPriority(e.target.value as RequirementPriority)}
                   className="w-full px-2.5 py-1.5 rounded-md border border-line bg-raised text-ink"
@@ -441,7 +441,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               </div>
               <div>
                 <label className="block text-xs text-muted-ink mb-1">{__t('min-bieglosc-9gw49i')}</label>
-                <input
+                <input aria-label={__t('min-bieglosc-9gw49i')}
                   type="number"
                   min={50}
                   max={100}
@@ -454,7 +454,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             <div className="sm:col-span-2">
               <label className="block text-xs text-muted-ink mb-1">
                 {__t('wymagane-grupy-narzedzi-mcp-oddzielone-3cwy2b')}</label>
-              <input
+              <input aria-label={__t('wymagane-grupy-narzedzi-mcp-oddzielone-3cwy2b')}
                 type="text"
                 value={reqToolGroups}
                 onChange={(e) => setReqToolGroups(e.target.value)}
@@ -465,7 +465,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               <button
                 type="submit"
                 disabled={addingReq}
-                className="px-4 py-1.5 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                className="px-4 py-1.5 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
               >
                 {addingReq ? __t('zapisywanie-ux4p3l') : __t('zarejestruj-wymaganie-i-wykryj-luki-apv4co')}
               </button>
@@ -488,7 +488,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
               <tr>
@@ -579,7 +579,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                             })
                           }}
                           disabled={isBusy}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                         >
                           <GraduationCap className="w-3.5 h-3.5" />
                           <span>{isBusy ? __t('trenowanie-v55j73') : 'Auto-Assign Training'}</span>
@@ -623,7 +623,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             </div>
           </div>
 
-          <div className="overflow-x-auto flex-1">
+          <div tabIndex={0} className="overflow-x-auto flex-1">
             <table className="w-full text-left text-xs">
               <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                 <tr>
@@ -755,7 +755,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                     })
                   }
                   disabled={trainingBusyKey !== null}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                 >
                   <GraduationCap className="w-3.5 h-3.5" />
                   <span>
@@ -805,7 +805,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <div className="py-6 text-center text-xs text-muted-ink">
             {__t('brak-uruchomionych-auto-szkolen-w-wh0in0')}</div>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                 <tr>

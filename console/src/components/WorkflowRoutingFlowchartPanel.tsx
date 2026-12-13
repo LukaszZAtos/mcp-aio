@@ -320,7 +320,7 @@ export function WorkflowRoutingFlowchartPanel({
       <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-4 bg-raised/70">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-mono font-semibold bg-accent/15 text-accent border border-accent/30">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-mono font-semibold bg-accent/15 text-ink border border-accent/30">
               <GitBranch className="w-3.5 h-3.5" />
               LIVE AGENT ROUTING FLOWCHART
             </span>
@@ -356,7 +356,7 @@ export function WorkflowRoutingFlowchartPanel({
               setAutoPlayActive(true)
               void triggerStepAction('start_live_dojo_trace')
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
           >
             <Zap className="w-3.5 h-3.5" />
             {__t('uruchom-zywy-przebieg-dojo-z-j101op')}{' '}</button>
@@ -388,7 +388,7 @@ export function WorkflowRoutingFlowchartPanel({
                 void triggerStepAction('jump_to_step', Math.max(1, report.activeHopIndex - 1))
               }}
               title={__t('poprzedni-wezel-routingu-14yesm')}
-              className="px-2.5 py-1.5 text-xs hover:bg-raised disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1.5 text-xs hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -403,7 +403,7 @@ export function WorkflowRoutingFlowchartPanel({
                 void triggerStepAction('advance_step')
               }}
               title={__t('nastepny-wezel-routingu-0s0kmn')}
-              className="px-2.5 py-1.5 text-xs hover:bg-raised disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1.5 text-xs hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -430,7 +430,7 @@ export function WorkflowRoutingFlowchartPanel({
           <div className="flex items-center gap-2">
             <label htmlFor="dojo-routing-run-select" className="text-xs font-medium text-muted-ink">
               {__t('powiazany-przebieg-dojo-qyi9d3')}</label>
-            <select
+            <select aria-label={__t('interaktywna-animacja-routingu-agentow-dojo-kx2rwm')}
               id="dojo-routing-run-select"
               value={selectedDojoRunId || report.dojoRunId || ''}
               onChange={(e) => {
@@ -454,7 +454,7 @@ export function WorkflowRoutingFlowchartPanel({
           <div className="flex items-center gap-2">
             <label htmlFor="dojo-routing-speed-select" className="text-xs font-medium text-muted-ink">
               {__t('tempo-animacji-comugy')}</label>
-            <select
+            <select aria-label={__t('tempo-animacji-comugy')}
               id="dojo-routing-speed-select"
               value={stepIntervalMs}
               onChange={(e) => setStepIntervalMs(Number(e.target.value))}
@@ -499,7 +499,7 @@ export function WorkflowRoutingFlowchartPanel({
       {error && (
         <div
           role="alert"
-          className="mx-5 mt-3 p-3 rounded-md bg-danger-soft border border-danger-soft text-xs text-danger"
+          className="mx-5 mt-3 p-3 rounded-md bg-danger-soft border border-danger-soft text-xs text-ink"
         >
           {error}
         </div>
@@ -510,7 +510,8 @@ export function WorkflowRoutingFlowchartPanel({
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           className="w-full max-w-full h-auto select-none"
-          role="img"
+          role="group"
+          tabIndex={0}
           aria-label={__t('graf-przeplywu-routingu-dla-workflow-mntxrm', { 0: report.workflowName })}
         >
           <defs>
@@ -694,7 +695,6 @@ export function WorkflowRoutingFlowchartPanel({
                 className="cursor-pointer"
                 role="button"
                 tabIndex={0}
-                aria-label={__t('krok-0-1-2-umajiu', { 0: node.stepNumber, 1: node.label, 2: style.statusLabel })}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()

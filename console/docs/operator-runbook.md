@@ -1666,8 +1666,9 @@ green (`Console widths` and `Real Chromium` included, the width job logs
 overflow and 0 Polish words and 0 letters on 38 of 38 routes in English.
 
 UI density and accessibility: `docs/proof-ui/README.md` holds the type scale,
-the before/after density numbers and the axe result per route. Re-run it with
-`cd console && npx tsx scripts/ui-density.mts` (add `--before` for the old type
-tokens on the same build).
+the before/after density numbers and the axe result per rule and per route. Re-run
+it with `cd console && npx tsx scripts/ui-density.mts` (add `--before` for the old
+type tokens on the same build) and `npx tsx scripts/axe-scan.mts` for the full
+accessibility scan. Since 0.1.46 axe reports zero violations on all 38 routes.
 
 Full guide: `docs/i18n.md`.

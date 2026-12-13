@@ -483,7 +483,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
           <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <h2 className="text-lead uppercase tracking-wide">{AGENT_TEXT.title}</h2>
+              <h2 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.title}</h2>
             </div>
             <p className="max-w-3xl text-body text-ph-dim">{AGENT_TEXT.subtitle}</p>
             <p className="font-mono text-micro tabular-nums text-ph-dim">
@@ -514,12 +514,12 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
       </div>
 
       {error && (
-        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-danger">
+        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
           {error}
         </div>
       )}
       {notice && (
-        <div role="status" className="border-2 border-ok/50 bg-ok/20 p-3 text-body text-ok">
+        <div role="status" className="border-2 border-ok/50 bg-ok/20 p-3 text-body text-ink">
           {notice}
         </div>
       )}
@@ -528,7 +528,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
         <div role="alertdialog" aria-label={AGENT_TEXT.consent.title} className="border-2 border-warn/70 bg-warn/20 p-4">
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
-            <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.consent.title}</h3>
+            <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.consent.title}</h3>
           </div>
           <p className="mt-2 text-body text-ph-dim">{AGENT_TEXT.consent.body}</p>
           <dl className="mt-2 grid grid-cols-1 gap-1 text-micro sm:grid-cols-2">
@@ -571,7 +571,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
         <div role="dialog" aria-label={AGENT_TEXT.token.onceTitle} className="border-2 border-ok/60 bg-ok/20 p-4">
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 shrink-0 text-ok" aria-hidden="true" />
-            <h3 className="text-lead uppercase tracking-wide">
+            <h3 className="text-lead uppercase tracking-wide text-ink">
               {AGENT_TEXT.token.onceTitle} · {revealedToken.agentName}
             </h3>
           </div>
@@ -603,7 +603,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
 
       {showCreate && (
         <section aria-label={AGENT_TEXT.registry.create} className="border-2 border-ph-faint bg-glass p-4">
-          <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.registry.create}</h3>
+          <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.registry.create}</h3>
           <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
             <label className="block min-w-0 text-body">
               <span className="text-ph-dim">{AGENT_TEXT.form.name}</span>
@@ -724,7 +724,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
               type="button"
               onClick={() => void createAgent()}
               disabled={busy === 'create'}
-              className="min-h-9 cursor-pointer bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] hover:brightness-110 disabled:opacity-60"
+              className="min-h-9 cursor-pointer bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] hover:brightness-110 disabled:grayscale disabled:cursor-not-allowed"
             >
               {busy === 'create' ? AGENT_TEXT.registry.submitting : AGENT_TEXT.registry.submit}
             </button>
@@ -743,7 +743,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
         <p className="text-body text-ph-dim">{AGENT_TEXT.loading}</p>
       ) : data && data.empty ? (
         <section className="border-2 border-ph-faint bg-glass p-5">
-          <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.registry.emptyTitle}</h3>
+          <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.registry.emptyTitle}</h3>
           <p className="mt-1 text-body text-ph-dim">{AGENT_TEXT.registry.emptyBody}</p>
           <button
             type="button"
@@ -780,7 +780,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
 
           <section aria-label="Fleet charts" className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-4">
             <div className="border-2 border-ph-faint bg-glass p-4">
-              <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.charts.calls}</h3>
+              <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.charts.calls}</h3>
               <div className="mt-3 space-y-3">
                 {agents.length === 0 ? (
                   <p className="text-micro text-ph-dim">{AGENT_TEXT.charts.empty}</p>
@@ -798,7 +798,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
               </div>
             </div>
             <div className="border-2 border-ph-faint bg-glass p-4">
-              <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.charts.cost}</h3>
+              <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.charts.cost}</h3>
               <div className="mt-3 space-y-3">
                 {agents.length === 0 ? (
                   <p className="text-micro text-ph-dim">{AGENT_TEXT.charts.empty}</p>
@@ -816,7 +816,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
               </div>
             </div>
             <div className="border-2 border-ph-faint bg-glass p-4">
-              <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.charts.success}</h3>
+              <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.charts.success}</h3>
               <div className="mt-3 space-y-3">
                 {agents.length === 0 ? (
                   <p className="text-micro text-ph-dim">{AGENT_TEXT.charts.empty}</p>
@@ -834,7 +834,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
               </div>
             </div>
             <div className="border-2 border-ph-faint bg-glass p-4">
-              <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.charts.states}</h3>
+              <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.charts.states}</h3>
               <div className="mt-3 flex items-center gap-4">
                 <svg viewBox="0 0 42 42" role="img" aria-label={AGENT_TEXT.charts.states} className="h-28 w-28 shrink-0">
                   <circle cx="21" cy="21" r="15.9" fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth="6" />
@@ -876,7 +876,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
           </section>
 
           <section aria-label={AGENT_TEXT.charts.timeline} className="border-2 border-ph-faint bg-glass p-4">
-            <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.charts.timeline}</h3>
+            <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.charts.timeline}</h3>
             {fleetTimeline.length === 0 ? (
               <p className="mt-2 text-micro text-ph-dim">{AGENT_TEXT.charts.empty}</p>
             ) : (
@@ -920,11 +920,11 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
           <section aria-label={AGENT_TEXT.registry.heading} className="border-2 border-ph-faint bg-glass">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ph-faint p-4">
               <div className="min-w-0">
-                <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.registry.heading}</h3>
+                <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.registry.heading}</h3>
                 <p className="text-micro text-ph-dim">{AGENT_TEXT.registry.description}</p>
               </div>
             </div>
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full min-w-[720px] border-collapse text-left text-body">
                 <caption className="sr-only">{AGENT_TEXT.registry.heading}</caption>
                 <thead>
@@ -979,7 +979,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                             type="button"
                             onClick={() => void toggleAgent(agent)}
                             disabled={busy === `toggle-${agent.id}`}
-                            className="inline-flex min-h-7 cursor-pointer items-center gap-1 border border-ph-faint px-1.5 text-micro text-ph-dim hover:border-ph hover:text-ph disabled:opacity-50"
+                            className="inline-flex min-h-7 cursor-pointer items-center gap-1 border border-ph-faint px-1.5 text-micro text-ph-dim hover:border-ph hover:text-ph disabled:grayscale disabled:cursor-not-allowed"
                           >
                             {agent.status === 'enabled' ? (
                               <Ban className="h-3 w-3" aria-hidden="true" />
@@ -992,7 +992,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                             type="button"
                             onClick={() => void rotateToken(agent)}
                             disabled={busy === `rotate-${agent.id}`}
-                            className="inline-flex min-h-7 cursor-pointer items-center gap-1 border border-ph-faint px-1.5 text-micro text-ph-dim hover:border-ph hover:text-ph disabled:opacity-50"
+                            className="inline-flex min-h-7 cursor-pointer items-center gap-1 border border-ph-faint px-1.5 text-micro text-ph-dim hover:border-ph hover:text-ph disabled:grayscale disabled:cursor-not-allowed"
                           >
                             <KeyRound className="h-3 w-3" aria-hidden="true" />
                             {AGENT_TEXT.registry.rotate}
@@ -1002,7 +1002,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                               type="button"
                               onClick={() => void revokeToken(agent)}
                               disabled={busy === `revoke-${agent.id}`}
-                              className="inline-flex min-h-7 cursor-pointer items-center gap-1 border border-danger/50 px-1.5 text-micro text-danger hover:bg-danger/30 disabled:opacity-50"
+                              className="inline-flex min-h-7 cursor-pointer items-center gap-1 border border-danger/50 px-1.5 text-micro text-ink hover:bg-danger/30 disabled:grayscale disabled:cursor-not-allowed"
                             >
                               {AGENT_TEXT.registry.revoke}
                             </button>
@@ -1021,7 +1021,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
               <div className="border-2 border-ph-faint bg-glass p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="text-lead uppercase tracking-wide">{selected.agent.name}</h3>
+                    <h3 className="text-lead uppercase tracking-wide text-ink">{selected.agent.name}</h3>
                     <p className="text-micro text-ph-dim">{selected.agent.role}</p>
                   </div>
                   <span className={`border px-1.5 py-0.5 font-mono text-micro ${stateClass(selected.stats.state)}`}>
@@ -1174,7 +1174,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                       type="button"
                       onClick={() => void sendCommand()}
                       disabled={busy === 'command'}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] disabled:opacity-60"
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] disabled:grayscale disabled:cursor-not-allowed"
                     >
                       <Send className="h-3.5 w-3.5" aria-hidden="true" />
                       {busy === 'command' ? AGENT_TEXT.commands.sending : AGENT_TEXT.commands.send}
@@ -1224,7 +1224,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
           <section aria-label={AGENT_TEXT.swarms.heading} className="border-2 border-ph-faint bg-glass p-4">
             <div className="flex items-center gap-2">
               <Network className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.swarms.heading}</h3>
+              <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.swarms.heading}</h3>
             </div>
             <p className="mt-1 text-micro text-ph-dim">{AGENT_TEXT.swarms.description}</p>
 
@@ -1313,7 +1313,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
               type="button"
               onClick={() => void createSwarm()}
               disabled={busy === 'swarm-create'}
-              className="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1.5 border-2 border-ph px-3 text-body uppercase text-ph hover:bg-ph hover:text-ph-ink disabled:opacity-60"
+              className="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1.5 border-2 border-ph px-3 text-body uppercase text-ph hover:bg-ph hover:text-ph-ink disabled:grayscale disabled:cursor-not-allowed"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {AGENT_TEXT.swarms.create}
@@ -1339,7 +1339,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                         type="button"
                         onClick={() => void runSwarm(swarm)}
                         disabled={busy === `swarm-${swarm.id}` || swarm.status === 'running'}
-                        className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 border-2 border-ph-faint px-2 text-micro text-ph hover:bg-ph/15 disabled:opacity-50"
+                        className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 border-2 border-ph-faint px-2 text-micro text-ph hover:bg-ph/15 disabled:grayscale disabled:cursor-not-allowed"
                       >
                         <Play className="h-3 w-3" aria-hidden="true" />
                         {busy === `swarm-${swarm.id}` ? AGENT_TEXT.swarms.running : AGENT_TEXT.swarms.run}

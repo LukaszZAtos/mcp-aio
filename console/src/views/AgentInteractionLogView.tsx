@@ -168,7 +168,7 @@ export function AgentInteractionLogView({
             >
               {__t('collaboration-id-sesja-alpha-beta-0zua3w')}</label>
             <div className="flex items-center gap-1.5">
-              <select
+              <select aria-label={__t('podzial-zadan-g1e4fk')}
                 id="ilog-collab-select"
                 value={collaborationIdFilter}
                 onChange={(e) => setCollaborationIdFilter(e.target.value)}
@@ -198,7 +198,7 @@ export function AgentInteractionLogView({
               className="block text-xs font-medium text-ink mb-1"
             >
               {__t('projekt-orkiestratora-zi0oc0')}</label>
-            <select
+            <select aria-label={__t('wpisz-collaboration-id-zu2i6m')}
               id="ilog-project-select"
               value={projectIdFilter}
               onChange={(e) => setProjectIdFilter(e.target.value)}
@@ -219,7 +219,7 @@ export function AgentInteractionLogView({
               className="block text-xs font-medium text-ink mb-1"
             >
               {__t('typ-zdarzenia-c52rfm')}</label>
-            <select
+            <select aria-label={__t('typ-zdarzenia-c52rfm')}
               id="ilog-kind-select"
               value={kindFilter}
               onChange={(e) => setKindFilter(e.target.value)}
@@ -260,7 +260,7 @@ export function AgentInteractionLogView({
             <div className="flex items-center gap-1.5">
               <div className="relative flex-1 min-w-0">
                 <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2 pointer-events-none" />
-                <input
+                <input aria-label={__t('szukaj-w-tresci-i-kluczach-gar408')}
                   id="ilog-search-input"
                   type="text"
                   placeholder={__t('narzedzie-sciezka-klucz-i0yxrm')}
@@ -287,7 +287,7 @@ export function AgentInteractionLogView({
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-3"
+          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-3"
         >
           <span>{error}</span>
           <button type="button" onClick={() => void loadLogs()} className="underline cursor-pointer">

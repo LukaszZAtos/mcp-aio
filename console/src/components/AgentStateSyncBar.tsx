@@ -237,7 +237,7 @@ export function AgentStateSyncBar({
         <span className="font-medium text-ok hidden sm:inline">
           {t('sync.stateSync')}
         </span>
-        <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-ok/20 text-ok">
+        <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-ok/20 text-ink">
           rev #{rev}
         </span>
         <span className="hidden lg:inline font-mono text-xs text-ink">
@@ -300,7 +300,7 @@ export function AgentStateSyncBar({
             {/* Header */}
             <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-md bg-ok/15 border border-ok/30 text-ok flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-md bg-ok/15 border border-ok/30 text-ink flex items-center justify-center shrink-0">
                   <Radio className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -421,21 +421,21 @@ export function AgentStateSyncBar({
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('policy')}
-                      className="px-2 py-1 rounded border border-warn/40 bg-warn/10 text-warn text-xs font-medium hover:bg-warn/20 cursor-pointer"
+                      className="px-2 py-1 rounded border border-warn/40 bg-warn/10 text-ink text-xs font-medium hover:bg-warn/20 cursor-pointer"
                     >
                       {t('sync.presetPolicy')}
                     </button>
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('skill')}
-                      className="px-2 py-1 rounded border border-ok/40 bg-ok/10 text-ok text-xs font-medium hover:bg-ok/20 cursor-pointer"
+                      className="px-2 py-1 rounded border border-ok/40 bg-ok/10 text-ink text-xs font-medium hover:bg-ok/20 cursor-pointer"
                     >
                       {t('sync.presetSkill')}
                     </button>
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('memory')}
-                      className="px-2 py-1 rounded border border-accent/40 bg-accent/10 text-accent text-xs font-medium hover:bg-accent/20 cursor-pointer"
+                      className="px-2 py-1 rounded border border-accent/40 bg-accent/10 text-ink text-xs font-medium hover:bg-accent/20 cursor-pointer"
                     >
                       {t('sync.presetMemory')}
                     </button>
@@ -516,7 +516,7 @@ export function AgentStateSyncBar({
                     type="button"
                     onClick={() => void handleDispatchCrossTabBroadcast()}
                     disabled={broadcastBusy}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer disabled:grayscale disabled:cursor-not-allowed"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>
@@ -603,7 +603,7 @@ export function AgentStateSyncBar({
                               {sub.appliedSkillSlugs.slice(0, 4).map((slug) => (
                                 <span
                                   key={slug}
-                                  className="px-1.5 py-0.5 rounded bg-ok/10 border border-ok/25 text-ok font-mono text-micro"
+                                  className="px-1.5 py-0.5 rounded bg-ok/10 border border-ok/25 text-ink font-mono text-micro"
                                 >
                                   {slug}
                                 </span>

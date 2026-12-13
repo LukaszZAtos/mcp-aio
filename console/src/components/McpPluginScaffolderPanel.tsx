@@ -336,7 +336,7 @@ export function McpPluginScaffolderPanel({
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-4"
+          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-4"
         >
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
@@ -345,7 +345,7 @@ export function McpPluginScaffolderPanel({
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -381,7 +381,7 @@ export function McpPluginScaffolderPanel({
                 className="block text-xs font-medium text-ink mb-1"
               >
                 {__t('nazwa-serwera-mcp-slug-brqp8l')}</label>
-              <input
+              <input aria-label={__t('nazwa-serwera-mcp-slug-brqp8l')}
                 id="scaffolder-server-name"
                 type="text"
                 value={serverName}
@@ -400,7 +400,7 @@ export function McpPluginScaffolderPanel({
                 className="block text-xs font-medium text-ink mb-1"
               >
                 {__t('pakiet-npm-v568b6')}</label>
-              <input
+              <input aria-label={__t('pakiet-npm-v568b6')}
                 id="scaffolder-package-name"
                 type="text"
                 value={packageName}
@@ -433,7 +433,7 @@ export function McpPluginScaffolderPanel({
                 className="block text-xs font-medium text-ink mb-1"
               >
                 {__t('katalog-docelowy-w-workspace-8txj00')}</label>
-              <input
+              <input aria-label={__t('katalog-docelowy-w-workspace-8txj00')}
                 id="scaffolder-target-dir"
                 type="text"
                 value={targetDirectory}
@@ -522,7 +522,7 @@ export function McpPluginScaffolderPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink">
                     <div className="flex items-center gap-3">
                       <label className="inline-flex items-center gap-1 cursor-pointer">
-                        <input
+                        <input aria-label={__t('opis-narzedzia-0-7b54fj')}
                           type="checkbox"
                           checked={tool.readOnlyHint}
                           onChange={(e) => handleUpdateToolField(idx, { readOnlyHint: e.target.checked })}

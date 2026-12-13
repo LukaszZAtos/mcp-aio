@@ -385,7 +385,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
 
           <div className="flex flex-wrap items-center gap-3">
             <label className="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer">
-              <input
+              <input aria-label={__t('indeks-hotspotu-9gsmy3')}
                 type="checkbox"
                 checked={onlyActiveSkills}
                 onChange={(e) => setOnlyActiveSkills(e.target.checked)}
@@ -505,7 +505,6 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                               type="button"
                               disabled={!hasCalls}
                               onClick={() => hasCalls && setSelectedCellKey(cKey)}
-                              aria-label={__t('0-w-kolumnie-1-2-409kzs', { 0: skill.skillName, 1: col.label, 2: formatMetricCellLabel(cell, metricMode), 3: cell?.callCount ?? 0, 4: cell?.errorRate ?? 0 })}
                               className={`flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left text-xs ${
                                 hasCalls ? 'cursor-pointer hover:bg-surface' : 'opacity-70'
                               } ${selectedCellKey === cKey ? 'ring-1 ring-accent' : ''}`}
@@ -596,7 +595,6 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                                   transform={`translate(${x}, 0)`}
                                   role="gridcell"
                                   tabIndex={hasCalls ? 0 : -1}
-                                  aria-label={__t('0-w-kolumnie-1-2-409kzs', { 0: skill.skillName, 1: col.label, 2: formatMetricCellLabel(cell, metricMode), 3: cell?.callCount ?? 0, 4: cell?.errorRate ?? 0 })}
                                   onClick={() => {
                                     if (hasCalls) setSelectedCellKey(cKey)
                                   }}
@@ -659,11 +657,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                                     </text>
                                   )}
 
-                                  <title>
-                                    {hasCalls && cell
-                                      ? __t('0-1-wywolania-2-bledy-qsfv1f', { 0: skill.skillName, 1: col.label, 2: cell.callCount, 3: cell.errorCount, 4: cell.errorRate, 5: cell.avgLatencyMs, 6: cell.p50LatencyMs, 7: cell.p95LatencyMs, 8: cell.hotspotScore })
-                                      : __t('0-1-brak-wywolan-f1a7nc', { 0: skill.skillName, 1: col.label })}
-                                  </title>
+
                                 </g>
                               )
                             })}
@@ -766,7 +760,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
           </div>
 
           {/* Right Column: Synchronized Hotspot Cell Inspector & Trace Proof */}
-          <aside className="xl:col-span-4 bg-surface border border-line rounded-lg p-5 space-y-4">
+          <div className="xl:col-span-4 bg-surface border border-line rounded-lg p-5 space-y-4">
             {!activeInspectCell ? (
               <div className="text-xs text-muted-ink space-y-2">
                 <p className="font-semibold text-ink">{__t('inspektor-hotspotu-0zf6qg')}</p>
@@ -885,7 +879,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                 </div>
               </>
             )}
-          </aside>
+          </div>
         </div>
       )}
     </div>

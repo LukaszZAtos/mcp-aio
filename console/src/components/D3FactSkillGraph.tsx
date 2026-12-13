@@ -2812,9 +2812,10 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={handleReheatSimulation}
-              aria-label={__t('impuls-symulacji-silowej-d3-r8hrky')}
-              title={__t('wstrzasnij-i-przelicz-uklad-sprezysty-v39wqq')}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-warn hover:bg-warn/20 cursor-pointer transition-colors"
+              aria-label={`${__t('impuls-symulacji-silowej-d3-r8hrky')} ${
+                simulationAlphaPct > 0 ? `α ${simulationAlphaPct}%` : __t('impuls-mtsxy1')
+              }`}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-ink hover:bg-warn/20 cursor-pointer transition-colors"
             >
               <Flame className="w-3 h-3" />
               <span className="tabular-nums">
@@ -2825,12 +2826,11 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={handleTogglePauseSimulation}
-              aria-label={isSimulationPaused ? __t('wznow-symulacje-silowa-s5rf5e') : __t('zamroz-symulacje-silowa-47i9d8')}
-              title={isSimulationPaused ? __t('wznow-ticki-symulacji-silowej-d3-hu10xd') : __t('zamroz-biezacy-uklad-silowy-8yfqdx')}
+              aria-label={isSimulationPaused ? __t('fizyka-stop-hnmh8r') : __t('fizyka-zywa-dg7blz')}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 isSimulationPaused
                   ? 'bg-warn/20 text-warn border border-warn/40'
-                  : 'text-ink hover:text-on-accent hover:bg-raised'
+                  : 'text-ink hover:text-ink hover:bg-raised'
               }`}
             >
               {isSimulationPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
@@ -2914,7 +2914,7 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={handleReleaseAllPinnedNodes}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ok/20 border border-ok/50 text-ok text-xs font-mono hover:bg-ok/30 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ok/20 border border-ok/50 text-ink text-xs font-mono hover:bg-ok/30 cursor-pointer"
               title={__t('uwolnij-wszystkie-przypiete-wezly-fx-4glhtb')}
             >
               <Unlock className="w-3 h-3 text-ok" />
@@ -2926,7 +2926,7 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={() => handleSelectCluster(null)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-xs font-mono hover:bg-accent/30 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-ink text-xs font-mono hover:bg-accent/30 cursor-pointer"
               title={__t('wyczysc-izolacje-klastra-semantycznego-a8y01z')}
             >
               <Layers className="w-3 h-3 text-accent" />
@@ -2943,7 +2943,7 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={() => setEgoSpotlightRef(null)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-xs font-mono hover:bg-accent/30 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-ink text-xs font-mono hover:bg-accent/30 cursor-pointer"
               title={__t('wylacz-filtr-sasiedztwa-1-hop-ojvmpa')}
             >
               <Crosshair className="w-3 h-3 text-accent" />
@@ -2959,7 +2959,7 @@ export function D3FactSkillGraph({
             onClick={() => handleZoom(1.25)}
             aria-label={__t('przybliz-diagram-dingpk')}
             title={__t('przybliz-1zpg6x')}
-            className="p-1 text-ink hover:text-on-accent hover:bg-raised rounded cursor-pointer"
+            className="p-1 text-ink hover:text-ink hover:bg-raised rounded cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
@@ -2968,7 +2968,7 @@ export function D3FactSkillGraph({
             onClick={() => handleZoom(0.8)}
             aria-label="Oddal diagram"
             title="Oddal"
-            className="p-1 text-ink hover:text-on-accent hover:bg-raised rounded cursor-pointer"
+            className="p-1 text-ink hover:text-ink hover:bg-raised rounded cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
@@ -2977,7 +2977,7 @@ export function D3FactSkillGraph({
             onClick={handleResetZoom}
             aria-label={__t('zresetuj-widok-pwv9ph')}
             title={__t('zresetuj-widok-pwv9ph')}
-            className="p-1 text-ink hover:text-on-accent hover:bg-raised rounded cursor-pointer"
+            className="p-1 text-ink hover:text-ink hover:bg-raised rounded cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
@@ -3022,7 +3022,7 @@ export function D3FactSkillGraph({
           <span className="text-muted-ink">
             · {activeDrag.neighborsCount} {__t('wiezow-1-hop-1ru5rx')}{' '}</span>
           {activeDrag.clusterDragActive && (
-            <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent text-micro">
+            <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-ink text-micro">
               {__t('przeciaganie-klastra-1-hop-w1ntfq')}</span>
           )}
         </div>
@@ -3078,20 +3078,20 @@ export function D3FactSkillGraph({
                       · {tooltip.node.degree} rel.
                     </span>
                     {tooltipSemanticCluster && (
-                      <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-micro font-mono text-accent">
+                      <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-micro font-mono text-ink">
                         {tooltipSemanticCluster.shortLabel}
                       </span>
                     )}
                     {tooltip.node.degree >= 3 && (
-                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/40 text-micro font-mono text-ok">
+                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/40 text-micro font-mono text-ink">
                         {__t('hub-wiedzy-0febfs')}</span>
                     )}
                     {isTooltipNodePositionPinned && (
-                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/50 text-micro font-mono text-ok">
+                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/50 text-micro font-mono text-ink">
                         {__t('przypiety-fx-fy-vifizd')}</span>
                     )}
                     {timelineStepRefSet?.has(tooltip.node.ref) && (
-                      <span className="px-1.5 py-0.5 rounded bg-warn/20 border border-warn/40 text-micro font-mono text-warn">
+                      <span className="px-1.5 py-0.5 rounded bg-warn/20 border border-warn/40 text-micro font-mono text-ink">
                         {__t('krok-osi-czasu-rzkf03')}</span>
                     )}
                   </div>

@@ -591,7 +591,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               type="button"
               disabled={busy}
               onClick={() => void handleInjectGroundersIntoDojoPrompt()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               {__t('wstrzyknij-przypiete-groundery-do-promptu-l3dakj')}{overview?.pinnedGroundersCount ?? 0})
@@ -664,7 +664,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-4"
+          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-4"
         >
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
@@ -673,7 +673,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
       )}
 
       {notice && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -742,7 +742,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                   <button
                     type="button"
                     onClick={() => void handleReadSystemClipboard()}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-raised text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-raised text-ink whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <ClipboardPaste className="w-3.5 h-3.5" />
                     {__t('pobierz-ze-schowka-vrbvsh')}{' '}</button>
@@ -799,7 +799,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <label className="text-xs text-muted-ink">
                     {__t('alternatywne-przechwycenie-z-aparatu-urzadzenia-3nsp5r')}</label>
-                  <input
+                  <input aria-label={__t('alternatywne-przechwycenie-z-aparatu-urzadzenia-3nsp5r')}
                     type="file"
                     accept="image/*"
                     capture="environment"
@@ -814,11 +814,11 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <div className="p-3.5 rounded-md bg-raised border border-line space-y-2">
                 <label className="block text-xs font-medium text-ink">
                   {__t('wybierz-plik-obrazu-png-jpg-fsq26s')}</label>
-                <input
+                <input aria-label={__t('wybierz-plik-obrazu-png-jpg-fsq26s')}
                   type="file"
                   accept="image/*,application/pdf,.pdf,.ts,.tsx,.js,.jsx,.json,.py,.md,.sql,.sh,.yaml,.yml"
                   onChange={handleFileUploadChange}
-                  className="w-full text-xs text-ink file:mr-3 file:px-3 file:py-1.5 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-accent file:text-on-accent hover:file:bg-accent cursor-pointer"
+                  className="w-full text-xs text-on-accent file:mr-3 file:px-3 file:py-1.5 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-accent file:text-on-accent hover:file:bg-accent cursor-pointer"
                 />
               </div>
             )}
@@ -828,7 +828,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('tytul-kotwicy-uziemiajacej-context-grounder-1apprq')}</label>
-                <input
+                <input aria-label={__t('tytul-kotwicy-uziemiajacej-context-grounder-1apprq')}
                   type="text"
                   value={intakeTitle}
                   onChange={(e) => setIntakeTitle(e.target.value)}
@@ -839,7 +839,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('modalnosc-danych-rcqmnk')}</label>
-                <select
+                <select aria-label={__t('modalnosc-danych-rcqmnk')}
                   value={intakeModality}
                   onChange={(e) => setIntakeModality(e.target.value as MultimodalGrounderModality)}
                   className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
@@ -868,7 +868,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('wyekstrahowana-tresc-uziemiajaca-kod-tekst-0dkv3s')}</label>
-              <textarea
+              <textarea aria-label={__t('wyekstrahowana-tresc-uziemiajaca-kod-tekst-0dkv3s')}
                 rows={3}
                 value={intakeGroundingNotes}
                 onChange={(e) => {
@@ -892,7 +892,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Pin className="w-3.5 h-3.5" />
                 {__t('zapisz-jako-context-grounder-zv3kcq')}{' '}</button>
@@ -913,7 +913,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                     onClick={() => setModalityFilter(mod)}
                     className={`px-2 py-0.5 text-xs rounded transition-colors cursor-pointer ${
                       modalityFilter === mod
-                        ? 'bg-raised text-on-accent font-medium'
+                        ? 'bg-raised text-ink font-medium'
                         : 'text-ink hover:bg-raised'
                     }`}
                   >
@@ -1011,13 +1011,13 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <button
                 type="button"
                 onClick={() => loadDriftPreset('hallucination_drift')}
-                className="px-2.5 py-1 text-xs rounded border border-warn/80 text-warn hover:bg-warn-soft/60 cursor-pointer"
+                className="px-2.5 py-1 text-xs rounded border border-warn/80 text-ink hover:bg-warn-soft/60 cursor-pointer"
               >
                 {__t('zaladuj-scenariusz-dryfu-halucynacji-61slur')}</button>
               <button
                 type="button"
                 onClick={() => loadDriftPreset('aligned_grounded')}
-                className="px-2.5 py-1 text-xs rounded border border-ok/80 text-ok hover:bg-ok-soft/60 cursor-pointer"
+                className="px-2.5 py-1 text-xs rounded border border-ok/80 text-ink hover:bg-ok-soft/60 cursor-pointer"
               >
                 {__t('zaladuj-scenariusz-zgodny-6lj9qu')}</button>
             </div>
@@ -1028,7 +1028,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('powiazany-przebieg-dojo-opcjonalnie-954yza')}</label>
-                <select
+                <select aria-label={__t('powiazany-przebieg-dojo-opcjonalnie-954yza')}
                   value={driftTargetRunId}
                   onChange={(e) => {
                     const nextId = e.target.value
@@ -1059,7 +1059,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <div>
                 <label className="block text-xs font-medium text-ink mb-1">
                   {__t('poczatkowy-cel-zadania-task-prompt-irpy0g')}</label>
-                <input
+                <input aria-label={__t('poczatkowy-cel-zadania-task-prompt-irpy0g')}
                   type="text"
                   value={driftTaskPrompt}
                   onChange={(e) => setDriftTaskPrompt(e.target.value)}
@@ -1071,7 +1071,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('poczatkowe-instrukcje-systemowe-agenta-initial-i5i872')}</label>
-              <textarea
+              <textarea aria-label={__t('poczatkowe-instrukcje-systemowe-agenta-initial-i5i872')}
                 rows={2}
                 value={driftSystemInstructions}
                 onChange={(e) => setDriftSystemInstructions(e.target.value)}
@@ -1082,7 +1082,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
                 {__t('wejscia-i-kroki-sesji-w-mgjx56')}</label>
-              <textarea
+              <textarea aria-label={__t('wejscia-i-kroki-sesji-w-mgjx56')}
                 rows={4}
                 value={driftSessionInputLines}
                 onChange={(e) => setDriftSessionInputLines(e.target.value)}
@@ -1097,7 +1097,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
                 {__t('analizuj-dryf-i-halucynacje-sesji-p3m9cx')}
@@ -1240,7 +1240,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                   </div>
                 </div>
               ) : (
-                <div className="p-3 rounded-md bg-ok-soft/70 border border-ok-soft text-xs text-ok">
+                <div className="p-3 rounded-md bg-ok-soft/70 border border-ok-soft text-xs text-ink">
                   {__t('brak-odchylen-wejscia-sesji-sa-c0x0fv')}</div>
               )}
 
@@ -1267,7 +1267,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                       type="button"
                       disabled={busy}
                       onClick={() => void handleReanchorSession(activeDriftReport)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       <Play className="w-3 h-3" />
                       {activeDriftReport.reanchoredAt

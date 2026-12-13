@@ -1231,7 +1231,7 @@ export function DojoRunsView({
             <button
               type="button"
               onClick={() => setShowExportSessionReportModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md bg-accent/15 border border-accent/60 text-accent hover:bg-accent/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md bg-accent/15 border border-accent/60 text-ink hover:bg-accent/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title={__t('kompiluj-logi-wykonania-dojo-graf-70twxu')}
             >
               <Download className="w-3.5 h-3.5" />
@@ -1274,7 +1274,7 @@ export function DojoRunsView({
               onClick={() => setShowAutoScaleSettings((v) => !v)}
               className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 showAutoScaleSettings
-                  ? 'bg-raised text-on-accent border-line-strong'
+                  ? 'bg-raised text-ink border-line-strong'
                   : 'bg-surface border-line text-ink hover:bg-raised'
               }`}
             >
@@ -1294,7 +1294,7 @@ export function DojoRunsView({
       </div>
 
       {actionError && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-4">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{actionError}</span>
           <button type="button" onClick={() => setActionError(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -1302,7 +1302,7 @@ export function DojoRunsView({
       )}
 
       {actionSuccess && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{actionSuccess}</span>
           <button type="button" onClick={() => setActionSuccess(null)} className="underline shrink-0 cursor-pointer">
             {__t('ukryj-c7lkb2')}</button>
@@ -1347,7 +1347,7 @@ export function DojoRunsView({
                       onClick={() => setShowDiffHighlightOverlay((v) => !v)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
                         showDiffHighlightOverlay
-                          ? 'bg-raised text-on-accent border-line-strong'
+                          ? 'bg-raised text-ink border-line-strong'
                           : 'bg-surface border-line text-ink hover:bg-raised'
                       }`}
                     >
@@ -1387,7 +1387,7 @@ export function DojoRunsView({
                       </span>
                     </div>
 
-                    <select
+                    <select aria-label={__t('wszystkie-h9h1as')}
                       id="dojo-compare-run-a"
                       value={runA.id}
                       onChange={(e) => {
@@ -1457,7 +1457,7 @@ export function DojoRunsView({
                       </span>
                     </div>
 
-                    <select
+                    <select aria-label={__t('karta-przebiegu-b-porownywany-kandydat-vds7cw')}
                       id="dojo-compare-run-b"
                       value={runB.id}
                       onChange={(e) => {
@@ -2071,7 +2071,7 @@ export function DojoRunsView({
 
                       <div className="flex flex-wrap items-center gap-2">
                         <label className="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer">
-                          <input
+                          <input aria-label={__t('wszystkie-warstwy-4-1r5376')}
                             type="checkbox"
                             checked={diffOnlyChangedLines}
                             onChange={(e) => setDiffOnlyChangedLines(e.target.checked)}
@@ -2086,7 +2086,7 @@ export function DojoRunsView({
                             onClick={() => setDiffOverlayViewMode('overlay')}
                             className={`px-2.5 py-1 cursor-pointer ${
                               diffOverlayViewMode === 'overlay'
-                                ? 'bg-raised text-on-accent font-medium'
+                                ? 'bg-raised text-ink font-medium'
                                 : 'bg-surface text-ink'
                             }`}
                           >
@@ -2096,7 +2096,7 @@ export function DojoRunsView({
                             onClick={() => setDiffOverlayViewMode('split')}
                             className={`px-2.5 py-1 cursor-pointer ${
                               diffOverlayViewMode === 'split'
-                                ? 'bg-raised text-on-accent font-medium'
+                                ? 'bg-raised text-ink font-medium'
                                 : 'bg-surface text-ink'
                             }`}
                           >
@@ -2238,7 +2238,7 @@ export function DojoRunsView({
                   </span>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div tabIndex={0} className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-line bg-raised text-xs font-semibold text-muted-ink">
@@ -2349,7 +2349,7 @@ export function DojoRunsView({
                       type="button"
                       disabled={guardianBusy}
                       onClick={() => void handleSimulateStuckRun()}
-                      className="px-3 py-2 text-xs font-medium rounded-md border border-warn/70 text-warn hover:bg-warn-soft cursor-pointer"
+                      className="px-3 py-2 text-xs font-medium rounded-md border border-warn/70 text-ink hover:bg-warn-soft cursor-pointer"
                     >
                       {__t('symuluj-zawieszony-proces-z-petla-qqje56')}</button>
                     <button
@@ -2459,7 +2459,7 @@ export function DojoRunsView({
                   <div>
                     <label className="block text-xs font-medium text-ink mb-1">
                       {__t('prog-powtorzen-bledu-2-8-8razej')}</label>
-                    <input
+                    <input aria-label={__t('prog-powtorzen-bledu-2-8-8razej')}
                       type="number"
                       min={2}
                       max={8}
@@ -2471,7 +2471,7 @@ export function DojoRunsView({
                   <div>
                     <label className="block text-xs font-medium text-ink mb-1">
                       {__t('okno-inspekcji-krokow-3-20-zo9j70')}</label>
-                    <input
+                    <input aria-label={__t('okno-inspekcji-krokow-3-20-zo9j70')}
                       type="number"
                       min={3}
                       max={20}
@@ -2483,7 +2483,7 @@ export function DojoRunsView({
                   <div>
                     <label className="block text-xs font-medium text-ink mb-1">
                       {__t('bonus-krokow-przy-retry-krokow-v49lc1')}</label>
-                    <input
+                    <input aria-label={__t('bonus-krokow-przy-retry-krokow-v49lc1')}
                       type="number"
                       min={0}
                       max={10}
@@ -2495,7 +2495,7 @@ export function DojoRunsView({
                   <div>
                     <label className="block text-xs font-medium text-ink mb-1">
                       {__t('mnoznik-budzetu-tokenow-przy-retry-4gd07m')}</label>
-                    <input
+                    <input aria-label={__t('mnoznik-budzetu-tokenow-przy-retry-4gd07m')}
                       type="number"
                       min={1.0}
                       max={2.5}
@@ -2846,7 +2846,7 @@ export function DojoRunsView({
                           className="block text-xs font-semibold text-ink"
                         >
                           {__t('zaktualizowany-prompt-dla-przebiegu-naprawczego-ozo10b')}</label>
-                        <textarea
+                        <textarea aria-label={__t('zaktualizowany-prompt-dla-przebiegu-naprawczego-ozo10b')}
                           id="guardian-updated-prompt"
                           rows={6}
                           value={
@@ -2890,7 +2890,7 @@ export function DojoRunsView({
                                 setMode('comparison')
                                 void handleLoadComparison(activeIncident.runId, activeIncident.retryRunId!)
                               }}
-                              className="px-3 py-1.5 text-xs font-medium rounded-md border border-ok/60 text-ok hover:bg-ok-soft/60 cursor-pointer"
+                              className="px-3 py-1.5 text-xs font-medium rounded-md border border-ok/60 text-ink hover:bg-ok-soft/60 cursor-pointer"
                             >
                               {__t('porownaj-zawieszony-proces-z-naprawczym-2bz6vr')}</button>
                           </div>
@@ -2929,7 +2929,7 @@ export function DojoRunsView({
                           onClick={() => setGuardianLogFilter(tab.id)}
                           className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                             guardianLogFilter === tab.id
-                              ? 'bg-raised text-on-accent border-line-strong'
+                              ? 'bg-raised text-ink border-line-strong'
                               : 'bg-raised border-line text-ink hover:bg-raised'
                           }`}
                         >
@@ -3078,7 +3078,7 @@ export function DojoRunsView({
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-line">
                   <div className="md:col-span-5 relative">
                     <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
+                    <input aria-label={__t('wszystkie-0-ggy2x9')}
                       type="text"
                       value={templateSearchQuery}
                       onChange={(e) => setTemplateSearchQuery(e.target.value)}
@@ -3103,7 +3103,7 @@ export function DojoRunsView({
                         onClick={() => setTemplateCategoryFilter(cat)}
                         className={`px-2.5 py-1 text-xs rounded-md border transition-colors cursor-pointer ${
                           templateCategoryFilter === cat
-                            ? 'bg-raised text-on-accent border-line-strong font-medium'
+                            ? 'bg-raised text-ink border-line-strong font-medium'
                             : 'bg-raised border-line text-ink hover:text-ink'
                         }`}
                       >
@@ -3150,7 +3150,7 @@ export function DojoRunsView({
                       <button
                         type="submit"
                         disabled={templateBusy || !importJsonText.trim()}
-                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         {templateBusy ? 'Importowanie…' : __t('zaimportuj-szablon-do-biblioteki-gk05rq')}
                       </button>
@@ -3170,7 +3170,7 @@ export function DojoRunsView({
                       <div>
                         <label className="block text-xs font-medium text-ink mb-1">
                           {__t('nazwa-szablonu-sif75g')}</label>
-                        <input
+                        <input aria-label={__t('nazwa-szablonu-sif75g')}
                           type="text"
                           value={tplName}
                           onChange={(e) => setTplName(e.target.value)}
@@ -3180,7 +3180,7 @@ export function DojoRunsView({
                       <div>
                         <label className="block text-xs font-medium text-ink mb-1">
                           {__t('kategoria-przeplywu-fxde1c')}</label>
-                        <select
+                        <select aria-label={__t('kategoria-przeplywu-fxde1c')}
                           value={tplCategory}
                           onChange={(e) => setTplCategory(e.target.value as DojoTemplateCategory)}
                           className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
@@ -3196,7 +3196,7 @@ export function DojoRunsView({
                       <div>
                         <label className="block text-xs font-medium text-ink mb-1">
                           {__t('tagi-rozdzielone-przecinkami-4yn6wv')}</label>
-                        <input
+                        <input aria-label={__t('tagi-rozdzielone-przecinkami-4yn6wv')}
                           type="text"
                           value={tplTagsRaw}
                           onChange={(e) => setTplTagsRaw(e.target.value)}
@@ -3208,7 +3208,7 @@ export function DojoRunsView({
                     <div>
                       <label className="block text-xs font-medium text-ink mb-1">
                         {__t('opis-przeznaczenia-szablonu-dmul7m')}</label>
-                      <input
+                      <input aria-label={__t('opis-przeznaczenia-szablonu-dmul7m')}
                         type="text"
                         value={tplDescription}
                         onChange={(e) => setTplDescription(e.target.value)}
@@ -3250,7 +3250,7 @@ export function DojoRunsView({
                             <div className="md:col-span-3">
                               <label className="block text-micro font-mono text-muted-ink mb-0.5">
                                 {__t('krok-d5oxt3')}{idx + 1} {__t('tytul-fazy-a3j307')}{' '}</label>
-                              <input
+                              <input aria-label={__t('krok-d5oxt3')}
                                 type="text"
                                 value={step.phaseTitle}
                                 onChange={(e) => {
@@ -3265,7 +3265,7 @@ export function DojoRunsView({
                             <div className="md:col-span-3">
                               <label className="block text-micro font-mono text-muted-ink mb-0.5">
                                 {__t('cel-operacyjny-kroku-ni1r6h')}</label>
-                              <input
+                              <input aria-label={__t('cel-operacyjny-kroku-ni1r6h')}
                                 type="text"
                                 value={step.objective}
                                 onChange={(e) => {
@@ -3280,7 +3280,7 @@ export function DojoRunsView({
                             <div className="md:col-span-2">
                               <label className="block text-micro font-mono text-muted-ink mb-0.5">
                                 {__t('narzedzie-mcp-kw3ijv')}</label>
-                              <input
+                              <input aria-label={__t('narzedzie-mcp-kw3ijv')}
                                 type="text"
                                 value={step.recommendedTool}
                                 onChange={(e) => {
@@ -3295,7 +3295,7 @@ export function DojoRunsView({
                             <div className="md:col-span-3">
                               <label className="block text-micro font-mono text-muted-ink mb-0.5">
                                 {__t('bramka-weryfikacji-verification-gate-zpu9k2')}</label>
-                              <input
+                              <input aria-label={__t('bramka-weryfikacji-verification-gate-zpu9k2')}
                                 type="text"
                                 value={step.verificationGate}
                                 onChange={(e) => {
@@ -3338,7 +3338,7 @@ export function DojoRunsView({
                         <button
                           type="submit"
                           disabled={templateBusy}
-                          className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                          className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           {templateBusy ? __t('zapisywanie-ara9b5') : __t('zapisz-szablon-json-8ayusl')}
                         </button>
@@ -3432,7 +3432,7 @@ export function DojoRunsView({
                             type="button"
                             disabled={templateBusy}
                             onClick={() => void handleDeployTemplate(activeTemplate.id, false)}
-                            className="px-3 py-2 text-xs font-medium rounded-md border border-accent/70 text-accent hover:bg-accent-soft cursor-pointer"
+                            className="px-3 py-2 text-xs font-medium rounded-md border border-accent/70 text-ink hover:bg-accent-soft cursor-pointer"
                           >
                             {__t('wczytaj-do-formularza-poligonu-juwl80')}</button>
                           <button
@@ -3615,7 +3615,7 @@ export function DojoRunsView({
             <div>
               <label htmlFor="bench-args" className="block text-xs font-medium text-ink mb-1.5">
                 {__t('argumenty-wejsciowe-json-foquuu')}</label>
-              <textarea
+              <textarea aria-label={__t('grupa-0-3x4kn0')}
                 id="bench-args"
                 rows={5}
                 value={benchArgsRaw}
@@ -3637,7 +3637,7 @@ export function DojoRunsView({
             <button
               type="submit"
               disabled={benchRunning}
-              className="w-full py-2 px-4 rounded-md text-xs font-medium bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+              className="w-full py-2 px-4 rounded-md text-xs font-medium bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
               {benchRunning ? __t('wykonywanie-narzedzia-ftnvno') : __t('uruchom-narzedzie-mcp-al2bea')}
             </button>
@@ -3742,7 +3742,7 @@ export function DojoRunsView({
                       setSelectedIncidentId(firstStuck.id)
                       setMode('guardian')
                     }}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium rounded-md border border-warn/70 text-ink hover:bg-warn-soft/60 cursor-pointer"
                   >
                     {__t('otworz-health-guardian-ofu1jp')}</button>
                 </div>
@@ -3856,7 +3856,7 @@ export function DojoRunsView({
                           className="block text-xs font-medium text-ink mb-1"
                         >
                           {__t('maks-instancje-rownolegle-1-6-voi7op')}</label>
-                        <input
+                        <input aria-label={__t('maks-instancje-rownolegle-1-6-voi7op')}
                           id="autoscale-max-ceiling"
                           type="number"
                           min={1}
@@ -3873,7 +3873,7 @@ export function DojoRunsView({
                           className="block text-xs font-medium text-ink mb-1"
                         >
                           {__t('rezerwa-wolnego-ram-przed-oom-dmpwlu')}</label>
-                        <input
+                        <input aria-label={__t('rezerwa-wolnego-ram-przed-oom-dmpwlu')}
                           id="autoscale-min-ram"
                           type="number"
                           min={64}
@@ -3891,7 +3891,7 @@ export function DojoRunsView({
                           className="block text-xs font-medium text-ink mb-1"
                         >
                           {__t('rownolegly-budzet-tokenow-tok-wvzv4h')}</label>
-                        <input
+                        <input aria-label={__t('rownolegly-budzet-tokenow-tok-wvzv4h')}
                           id="autoscale-token-budget"
                           type="number"
                           min={10000}
@@ -3909,7 +3909,7 @@ export function DojoRunsView({
                           className="block text-xs font-medium text-ink mb-1"
                         >
                           {__t('prog-utylizacji-pamieci-ram-30-qexqz0')}</label>
-                        <input
+                        <input aria-label={__t('prog-utylizacji-pamieci-ram-30-qexqz0')}
                           id="autoscale-mem-pct"
                           type="number"
                           min={30}
@@ -3927,14 +3927,14 @@ export function DojoRunsView({
                           type="button"
                           disabled={autoScaleBusy}
                           onClick={() => void handleSimulateAutoScaleLoad('oom_ram')}
-                          className="px-2.5 py-1 text-xs rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
+                          className="px-2.5 py-1 text-xs rounded-md border border-warn/70 text-ink hover:bg-warn-soft/60 cursor-pointer"
                         >
                           {__t('testuj-ochrone-oom-niski-ram-8jjcta')}</button>
                         <button
                           type="button"
                           disabled={autoScaleBusy}
                           onClick={() => void handleSimulateAutoScaleLoad('token_budget')}
-                          className="px-2.5 py-1 text-xs rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
+                          className="px-2.5 py-1 text-xs rounded-md border border-warn/70 text-ink hover:bg-warn-soft/60 cursor-pointer"
                         >
                           {__t('testuj-przeciazenie-budzetu-tokenow-hywh51')}</button>
                         {simulatedGovernor && (
@@ -3950,7 +3950,7 @@ export function DojoRunsView({
                       <button
                         type="submit"
                         disabled={autoScaleBusy}
-                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         {__t('zapisz-progi-auto-scale-632srn')}</button>
                     </div>
@@ -3968,7 +3968,7 @@ export function DojoRunsView({
             >
               <h2 className="text-sm font-semibold">{__t('konfiguracja-procesu-agentowego-z-kontrola-puig3v')}</h2>
               {draftBannerLabel && (
-                <div className="p-2.5 rounded-md border border-accent bg-accent-soft/70 text-xs text-accent flex items-center justify-between gap-2">
+                <div className="p-2.5 rounded-md border border-accent bg-accent-soft/70 text-xs text-ink flex items-center justify-between gap-2">
                   <span>
                     {__t('wstepnie-wypelniono-formularz-ze-zrodla-986nib')}{' '}<strong>{draftBannerLabel}</strong>
                     {activeSourceForkId ? __t('powiazanie-z-forkiem-0-b5nhji', { 0: activeSourceForkId }) : ''}
@@ -3988,7 +3988,7 @@ export function DojoRunsView({
                 <div>
                   <label htmlFor="run-title" className="block text-xs font-medium text-ink mb-1">
                     {__t('nazwa-zadania-laqumc')}</label>
-                  <input
+                  <input aria-label={__t('nazwa-zadania-laqumc')}
                     id="run-title"
                     type="text"
                     value={title}
@@ -4000,7 +4000,7 @@ export function DojoRunsView({
                 <div>
                   <label htmlFor="run-skill" className="block text-xs font-medium text-ink mb-1">
                     {__t('aktywny-skill-procedura-fcwbc3')}</label>
-                  <select
+                  <select aria-label={__t('aktywny-skill-procedura-fcwbc3')}
                     id="run-skill"
                     value={chosenSkill}
                     onChange={(e) => {
@@ -4021,12 +4021,12 @@ export function DojoRunsView({
                 <div>
                   <label htmlFor="run-version" className="block text-xs font-medium text-ink mb-1">
                     {__t('przypieta-wersja-skilla-68o5u1')}</label>
-                  <select
+                  <select aria-label={__t('przypieta-wersja-skilla-68o5u1')}
                     id="run-version"
                     value={chosenVersion}
                     disabled={!chosenSkill}
                     onChange={(e) => setChosenVersion(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line font-mono disabled:opacity-50"
+                    className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line font-mono disabled:grayscale disabled:cursor-not-allowed"
                   >
                     <option value="latest">{__t('najnowsza-aktywna-uxvbbr')}</option>
                     {skillVersions.map((v) => (
@@ -4050,7 +4050,7 @@ export function DojoRunsView({
                     >
                       {__t('edytuj-szablony-yaml-rg1t7t')}</button>
                   </div>
-                  <select
+                  <select aria-label={__t('archetyp-behawioralny-agent-persona-modeler-u5dqql')}
                     id="run-persona"
                     value={chosenPersonaSlug}
                     onChange={(e) => setChosenPersonaSlug(e.target.value)}
@@ -4078,7 +4078,7 @@ export function DojoRunsView({
                     >
                       {__t('zarzadzaj-dostawcami-xgnq4o')}</button>
                   </div>
-                  <select
+                  <select aria-label={__t('dostawca-ai-inference-api-yo9wax')}
                     id="run-provider"
                     value={selectedProviderId}
                     onChange={(e) => {
@@ -4104,7 +4104,7 @@ export function DojoRunsView({
                 <div>
                   <label htmlFor="run-model" className="block text-xs font-medium text-ink mb-1">
                     {__t('model-opcjonalne-nadpisanie-wjaevq')}</label>
-                  <input
+                  <input aria-label={__t('model-opcjonalne-nadpisanie-wjaevq')}
                     id="run-model"
                     type="text"
                     list="dojo-provider-models"
@@ -4137,7 +4137,7 @@ export function DojoRunsView({
                       type="button"
                       disabled={skillSuggestionLoading || !prompt.trim()}
                       onClick={() => void handleAnalyzeSkillSuggestions()}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-accent text-accent hover:bg-accent-soft disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-accent text-ink hover:bg-accent-soft disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       {skillSuggestionLoading
@@ -4147,7 +4147,7 @@ export function DojoRunsView({
                     <button
                       type="button"
                       onClick={() => setMode('multimodal-drift')}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-ok text-ok hover:bg-ok-soft whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-ok text-ink hover:bg-ok-soft whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <FileCode2 className="w-3.5 h-3.5" />
                       {__t('multi-modal-grounders-kamera-schowek-3ngypd')}{' '}</button>
@@ -4155,14 +4155,14 @@ export function DojoRunsView({
                       type="button"
                       disabled={optimizingPrompt || !prompt.trim()}
                       onClick={() => void handleOptimizeDraftPrompt()}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-accent text-accent hover:bg-accent-soft disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-accent text-ink hover:bg-accent-soft disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       {optimizingPrompt ? __t('analizowanie-sladow-fjdno1') : __t('optymalizuj-prompt-i-grupy-ze-vu88ti')}
                     </button>
                   </div>
                 </div>
-                <textarea
+                <textarea aria-label={__t('polecenie-wejsciowe-zadania-4ggxu3')}
                   id="run-prompt"
                   rows={inlineOptimization ? 6 : 3}
                   value={prompt}
@@ -4211,7 +4211,7 @@ export function DojoRunsView({
                 <div>
                   <label htmlFor="run-steps" className="block text-xs font-medium text-ink mb-1">
                     {__t('maksymalna-liczba-krokow-1-20-280pas')}</label>
-                  <input
+                  <input aria-label={__t('maksymalna-liczba-krokow-1-20-280pas')}
                     id="run-steps"
                     type="number"
                     min={1}
@@ -4224,7 +4224,7 @@ export function DojoRunsView({
                 <div>
                   <label htmlFor="run-tokens" className="block text-xs font-medium text-ink mb-1">
                     {__t('budzet-tokenow-wyjsc-500-150000-atsna3')}</label>
-                  <input
+                  <input aria-label={__t('budzet-tokenow-wyjsc-500-150000-atsna3')}
                     id="run-tokens"
                     type="number"
                     min={500}
@@ -4256,7 +4256,7 @@ export function DojoRunsView({
                   <button
                     type="submit"
                     disabled={launching}
-                    className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
                     {launching ? 'Kolejkowanie…' : __t('uruchom-proces-e26ue6')}
                   </button>
@@ -4372,7 +4372,7 @@ export function DojoRunsView({
                     type="button"
                     disabled={skillSuggestionApplying}
                     onClick={() => void handleApplySkillSuggestion()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     {skillSuggestionApplying
@@ -4473,7 +4473,7 @@ export function DojoRunsView({
                               injectDirectiveIntoPrompt: true,
                             })
                           }
-                          className="px-2.5 py-1 text-xs font-medium rounded bg-accent/15 border border-accent/60 text-accent hover:bg-accent/25 whitespace-nowrap cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-medium rounded bg-accent/15 border border-accent/60 text-ink hover:bg-accent/25 whitespace-nowrap cursor-pointer"
                         >
                           {__t('dodaj-do-zadania-ahtvid')}</button>
                       </div>
@@ -4506,7 +4506,7 @@ export function DojoRunsView({
                       onClick={() => setStatusFilter(st.value)}
                       className={`px-2.5 py-1 text-xs rounded-md transition-colors cursor-pointer ${
                         statusFilter === st.value
-                          ? 'bg-raised text-on-accent font-medium'
+                          ? 'bg-raised text-ink font-medium'
                           : 'text-ink hover:bg-raised'
                       }`}
                     >
@@ -4591,7 +4591,7 @@ export function DojoRunsView({
               ) : detailError && !selectedDetail ? (
                 <div
                   role="alert"
-                  className="p-6 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger space-y-3"
+                  className="p-6 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink space-y-3"
                 >
                   <div className="flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -4712,7 +4712,7 @@ export function DojoRunsView({
                           type="button"
                           disabled={selectedDetail.run.status === 'cancelling'}
                           onClick={() => handleCancelRun(selectedDetail.run.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:opacity-60 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Square className="w-3.5 h-3.5" />
                           {selectedDetail.run.status === 'cancelling' ? 'Zatrzymywanie (cancelling)…' : __t('anuluj-proces-0kc16o')}
@@ -4731,7 +4731,7 @@ export function DojoRunsView({
                           type="button"
                           disabled={generatingReflection}
                           onClick={() => handleGenerateReflection(selectedDetail.run.sessionId)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           {generatingReflection ? __t('analiza-z56q5n') : __t('refleksja-z-sesji-lqvbik')}
@@ -4878,7 +4878,7 @@ export function DojoRunsView({
 
                   {/* Error / Budget Exceeded Notice */}
                   {selectedDetail.run.errorReason && (
-                    <div className="p-3.5 rounded-md bg-danger-soft border border-danger-soft text-xs text-danger flex items-start gap-2">
+                    <div className="p-3.5 rounded-md bg-danger-soft border border-danger-soft text-xs text-ink flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <div>
                         <p className="font-semibold">

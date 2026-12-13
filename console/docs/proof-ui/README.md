@@ -1,12 +1,13 @@
-# UI density proof — 0.1.45
+# UI density and accessibility proof — 0.1.46
 
 What changed in the console look, what the numbers were before and after, and
 what is still open. The run is repeatable:
 
 ```bash
 cd console
-npx tsx scripts/ui-density.mts          # after
+npx tsx scripts/ui-density.mts          # density, tab walk, themes
 npx tsx scripts/ui-density.mts --before # the same build with the old type tokens
+npx tsx scripts/axe-scan.mts            # the full axe scan on 38 routes
 ```
 
 `--before` repaints the twelve type tokens the console used before this work
@@ -54,21 +55,57 @@ reads as a headline.
 | Gate | Before | After |
 | --- | ---: | ---: |
 | Tab stops with a visible focus ring | 406 of 406 | **421 of 421** |
-| axe violations on 38 routes | 48 | **45** |
+| axe violations on 38 routes | 48 | **0** |
 | axe `color-contrast` nodes on Overview, all 8 themes | 0 | **0** |
 
 The 8 theme rows run `axe.run` with `color-contrast` on the Overview page in
 Phosphor, Paper, Graphite, Sand, Nord, Contrast, Solarized and Pastel. All eight
-read zero.
+read zero, and so does the full scan on all 38 routes.
+
+## axe on 38 routes, in eight palettes
+
+`npx tsx scripts/axe-scan.mts` boots the built console, signs in and scans every
+route with the full axe rule set. `AXE_THEME=all` reads all eight palettes in one
+run. No rule is filtered and no route is skipped. Output:
+[`axe-report.md`](axe-report.md), raw nodes in [`axe.json`](axe.json) and one
+`axe-<theme>.json` per palette.
+
+The 0.1.45 audit read the default palette and listed 45 nodes in eight rules.
+Reading the other seven palettes with the same code found 97 more failing nodes,
+all of them `color-contrast`. Both counts are now zero:
+
+| Rule | 0.1.45 (default palette) | 0.1.46 (eight palettes) | Fix at the source |
+| --- | ---: | ---: | --- |
+| `label` | 18 | 0 | each field names itself with the label beside it |
+| `color-contrast` | 12 | 0 | a hue on its own tint no longer sets the words; tinted plates are opaque and drawn from the deep surface; two hues moved one step |
+| `select-name` | 9 | 0 | every select has an `aria-label`; 7 new catalog keys name the rest |
+| `landmark-unique` | 8 | 0 | a layout column is no longer a second `<aside>`; the rail is the one landmark |
+| `scrollable-region-focusable` | 5 | 0 | table scrollers take focus so the keyboard can scroll them |
+| `label-content-name-mismatch` | 3 | 0 | the name of a chart node or a physics button is the text it paints |
+| `nested-interactive` | 1 | 0 | the memory graph and the routing chart are groups, not images |
+| `heading-order` | 1 | 0 | a section heading is an `h2` |
+
+| Theme | Contrast nodes before the colour pass | After |
+| --- | ---: | ---: |
+| phosphor | 0 | 0 |
+| paper | 7 | 0 |
+| graphite | 0 | 0 |
+| sand | 14 | 0 |
+| nord | 48 | 0 |
+| contrast | 0 | 0 |
+| solarized | 19 | 0 |
+| pastel | 9 | 0 |
+
+Two rules in `src/index.css` carry the palette work, and both are structural, not
+exceptions:
+
+- a tinted plate (`bg-accent/15`, `bg-ok/10`, ...) is opaque and mixed from the
+  deep surface, so nested plates stop compounding into mid grey;
+- a hue written on its own tint (`bg-warn/15 text-warn`) takes the page ink. The
+  chip keeps the tint, the border and the icon.
 
 ## Still open
 
-- **axe is not at zero.** 45 violations remain on 38 routes: `color-contrast` on
-  eleven routes (mcp-fleet alone has 24 nodes), `label` and `select-name` on form
-  fields, `landmark-unique` on routes that render a second navigation, and
-  `scrollable-region-focusable` on scroll containers. Each one is listed per route
-  in [`density-after.md`](density-after.md). The brief asks for zero, so this is
-  the next pass, not a finished item.
 - The 8-card and 20-row targets are not reached on Overview and on no route in the
   console. Ten rows is the most any table shows at 1440×900 today.
 - Filters and tabs are not yet in the URL beyond `?view=`. The command palette

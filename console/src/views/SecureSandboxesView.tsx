@@ -439,7 +439,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
           >
             <div>
               <label className="block text-xs font-medium mb-1">{__t('nazwa-klatki-5i9zyg')}</label>
-              <input
+              <input aria-label={__t('nazwa-klatki-5i9zyg')}
                 type="text"
                 required
                 value={newName}
@@ -451,7 +451,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
             <div>
               <label className="block text-xs font-medium mb-1">{__t('profil-bezpieczenstwa-ysob8f')}</label>
-              <select
+              <select aria-label={__t('profil-bezpieczenstwa-ysob8f')}
                 value={newProfile}
                 onChange={(e) => setNewProfile(e.target.value as SandboxSecurityProfile)}
                 className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
@@ -463,7 +463,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
             <div>
               <label className="block text-xs font-medium mb-1">{__t('polityka-sieciowa-u7w610')}</label>
-              <select
+              <select aria-label={__t('polityka-sieciowa-u7w610')}
                 value={newNetworkPolicy}
                 onChange={(e) => setNewNetworkPolicy(e.target.value as SandboxNetworkPolicy)}
                 className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
@@ -475,7 +475,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
             <div>
               <label className="block text-xs font-medium mb-1">{__t('limit-pamieci-v8-node-mb-3ysvwv')}</label>
-              <input
+              <input aria-label={__t('limit-pamieci-v8-node-mb-3ysvwv')}
                 type="number"
                 min={32}
                 max={2048}
@@ -487,7 +487,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
             <div>
               <label className="block text-xs font-medium mb-1">{__t('maksymalny-timeout-ms-190z53')}</label>
-              <input
+              <input aria-label={__t('maksymalny-timeout-ms-190z53')}
                 type="number"
                 min={500}
                 max={120000}
@@ -500,7 +500,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
             <div>
               <label className="block text-xs font-medium mb-1">{__t('opis-przeznaczenia-rz3bd8')}</label>
-              <input
+              <input aria-label={__t('opis-przeznaczenia-rz3bd8')}
                 type="text"
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
@@ -529,7 +529,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <button
                   type="submit"
                   disabled={creating}
-                  className="px-4 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   {creating ? 'Tworzenie…' : __t('utworz-klatke-jdkm6c')}
                 </button>
@@ -540,7 +540,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-lg bg-danger/10 border border-danger/30 text-xs text-danger flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-danger/10 border border-danger/30 text-xs text-ink flex items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline cursor-pointer">
             {__t('zamknij-0pdbt5')}</button>
@@ -548,7 +548,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       )}
 
       {notice && (
-        <div className="p-3.5 rounded-lg bg-ok/10 border border-ok/30 text-xs text-ok flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-ok/10 border border-ok/30 text-xs text-ink flex items-center justify-between gap-3">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice(null)} className="underline cursor-pointer">
             OK
@@ -659,7 +659,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   <button
                     type="button"
                     onClick={() => void handleDestroySandbox(activeSandbox.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-danger/40 text-danger hover:bg-danger/10 text-xs cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-danger/40 text-ink hover:bg-danger/10 text-xs cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{__t('usun-klatke-irn7ja')}</span>
@@ -745,7 +745,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   <div className="md:col-span-4">
                     <label className="block text-xs font-medium mb-1">
                       {__t('program-binarka-bez-sciezki-r7g6yh')}</label>
-                    <input
+                    <input aria-label={__t('program-binarka-bez-sciezki-r7g6yh')}
                       type="text"
                       required
                       value={programInput}
@@ -757,7 +757,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   <div className="md:col-span-8">
                     <label className="block text-xs font-medium mb-1">
                       {__t('tablica-argumentow-bvl9e4')}{' '}<code className="font-mono">argv[]</code> {__t('1-argument-w-kazdym-wierszu-sibsg9')}{' '}</label>
-                    <textarea
+                    <textarea aria-label={__t('tablica-argumentow-bvl9e4')}
                       rows={3}
                       value={argsInputText}
                       onChange={(e) => setArgsInputText(e.target.value)}
@@ -773,7 +773,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   <div className="md:col-span-8">
                     <label className="block text-xs font-medium mb-1">
                       {__t('kod-javascript-izolowany-kontekst-cr928v')}{' '}<code className="font-mono">vm.createContext</code> {__t('bez-i-o-i-sieci-6doc02')}{' '}</label>
-                    <textarea
+                    <textarea aria-label={__t('kod-javascript-izolowany-kontekst-cr928v')}
                       rows={6}
                       required
                       value={vmCodeInput}
@@ -799,7 +799,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <div>
                   <label className="block text-xs font-medium mb-1">
                     {__t('polecenie-powloki-weryfikowane-przez-guard-qnsx4v')}{' '}<code className="font-mono">..</code> {__t('oraz-narzedzi-sieciowych-w-trybie-k57omb')}{' '}</label>
-                  <textarea
+                  <textarea aria-label={__t('polecenie-powloki-weryfikowane-przez-guard-qnsx4v')}
                     rows={3}
                     required
                     value={shellCommandInput}
@@ -812,7 +812,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex items-center gap-2 text-xs">
                   <label className="text-muted-ink">{__t('limit-czasu-ms-fx6ljz')}</label>
-                  <input
+                  <input aria-label={__t('limit-czasu-ms-fx6ljz')}
                     type="number"
                     min={100}
                     max={120000}
@@ -826,7 +826,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <button
                   type="submit"
                   disabled={running || !activeSandbox}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />
                   <span>{running ? __t('wykonywanie-w-klatce-ui9ijn') : __t('uruchom-w-izolowanym-sandboxie-sw392j')}</span>
@@ -864,7 +864,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               >
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('sciezka-wzgledna-w-klatce-pzd2cn')}</label>
-                  <input
+                  <input aria-label={__t('sciezka-wzgledna-w-klatce-pzd2cn')}
                     type="text"
                     required
                     value={writeFilePath}
@@ -875,7 +875,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1">{__t('zawartosc-pliku-4i1rhy')}</label>
-                  <textarea
+                  <textarea aria-label={__t('zawartosc-pliku-4i1rhy')}
                     rows={4}
                     value={writeFileBody}
                     onChange={(e) => setWriteFileBody(e.target.value)}
@@ -977,6 +977,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 </div>
 
                 <select
+                  aria-label={__t('ui.statusFilter')}
                   value={execStatusFilter}
                   onChange={(e) => setExecStatusFilter(e.target.value)}
                   className="px-2.5 py-1 text-xs rounded border border-line bg-surface"
@@ -1053,7 +1054,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                             exit: {activeExecution.exitCode ?? '—'}
                           </span>
                           {activeExecution.envScrubbed && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ok/10 text-ok">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ok/10 text-ink">
                               <Lock className="w-3 h-3" />
                               env scrubbed
                             </span>
@@ -1084,7 +1085,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       </div>
 
                       {activeExecution.blockedReason && (
-                        <div className="p-3 rounded bg-warn/10 border border-warn/30 text-warn flex items-start gap-2">
+                        <div className="p-3 rounded bg-warn/10 border border-warn/30 text-ink flex items-start gap-2">
                           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                           <div>
                             <p className="font-semibold">{__t('zablokowano-przez-polityke-bezpieczenstwa-sandbo-uf2lcq')}</p>
@@ -1147,7 +1148,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                               <span>{copiedField === 'stderr' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}</span>
                             </button>
                           </div>
-                          <pre tabIndex={0} className="p-2.5 rounded bg-danger/60 border border-danger/30 text-danger font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+                          <pre tabIndex={0} className="p-2.5 rounded bg-danger/80 border border-danger/30 text-ink font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
                             {activeExecution.stderr}
                           </pre>
                         </div>

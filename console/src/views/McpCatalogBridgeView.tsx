@@ -831,7 +831,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             <button
               type="button"
               onClick={() => onNavigate('mcp-fleet')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-accent bg-accent-soft/70 text-accent hover:bg-accent-soft cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-accent bg-accent-soft/70 text-ink hover:bg-accent-soft cursor-pointer shrink-0"
             >
               {__t('flota-serwerow-mcp-fleet-overview-rge6g7')}</button>
             <button
@@ -849,12 +849,12 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
         </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
           {feedback}
         </div>
       )}
@@ -866,7 +866,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             <div className="p-4 border-b border-line space-y-3">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
+                <input aria-label={__t('odswiez-katalog-ty1t59')}
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -914,7 +914,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
               </div>
               <div className="flex items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
-                  <input
+                  <input aria-label={__t('sortowanie-narzedzi-v8d4jf')}
                     type="checkbox"
                     checked={onlyUsedTools}
                     onChange={(e) => setOnlyUsedTools(e.target.checked)}
@@ -1041,7 +1041,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         type="button"
                         disabled={healBusy}
                         onClick={() => void handleHealSelectedTool()}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-accent/50 text-accent hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-accent/50 text-ink hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Wrench className="w-3 h-3" />
                         <span>{healBusy ? 'Wzbogacanie…' : __t('wzbogac-docstring-when-params-recovery-shfvdn')}</span>
@@ -1095,7 +1095,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         <Sparkles className="w-3 h-3" />
                         {__t('wypelnij-wszystkie-pola-ze-schematu-rrjeor')}{' '}</button>
                       <label className="inline-flex items-center gap-1.5 text-xs text-muted-ink cursor-pointer">
-                        <input
+                        <input aria-label={__t('argumenty-wywolania-json-7nwtex')}
                           type="checkbox"
                           checked={bypassGate}
                           onChange={(e) => setBypassGate(e.target.checked)}
@@ -1116,7 +1116,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       type="button"
                       disabled={runBusy}
                       onClick={() => void handleRunTool()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
                       <span>{runBusy ? __t('wykonywanie-nx9y64') : __t('uruchom-0-heofss', { 0: selectedTool.name })}</span>
@@ -1140,7 +1140,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             <button
                               type="button"
                               onClick={() => onNavigate('approvals', runResult.approvalRequiredId ?? undefined)}
-                              className="px-2.5 py-1 text-xs rounded border border-warn/60 text-warn hover:bg-warn-soft whitespace-nowrap shrink-0 cursor-pointer"
+                              className="px-2.5 py-1 text-xs rounded border border-warn/60 text-ink hover:bg-warn-soft whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               {__t('otworz-wniosek-nakqx2')}{' '}{runResult.approvalRequiredId} {__t('w-bramce-zgod-76xb3s')}{' '}</button>
                           )}
@@ -1363,7 +1363,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 <div>
                   <label htmlFor="bridge-name" className="block text-xs text-ink mb-1">
                     {__t('nazwa-serwera-beqp7x')}</label>
-                  <input
+                  <input aria-label={__t('nazwa-serwera-beqp7x')}
                     id="bridge-name"
                     required
                     value={bridgeName}
@@ -1406,7 +1406,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   <div>
                     <label htmlFor="bridge-args" className="block text-xs text-ink mb-1">
                       {__t('argumenty-cli-umwtvv')}</label>
-                    <input
+                    <input aria-label={__t('argumenty-cli-umwtvv')}
                       id="bridge-args"
                       value={bridgeArgsText}
                       onChange={(e) => setBridgeArgsText(e.target.value)}
@@ -1419,7 +1419,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 <div>
                   <label htmlFor="bridge-url" className="block text-xs text-ink mb-1">
                     {__t('adres-url-endpointu-mcp-https-rayzrb')}</label>
-                  <input
+                  <input aria-label={__t('adres-url-endpointu-mcp-https-rayzrb')}
                     id="bridge-url"
                     required
                     type="url"
@@ -1435,7 +1435,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 <div>
                   <label htmlFor="bridge-secret" className="block text-xs text-ink mb-1">
                     {__t('nazwa-sekretu-ze-skarbca-opcjonalnie-touiky')}</label>
-                  <input
+                  <input aria-label={__t('nazwa-sekretu-ze-skarbca-opcjonalnie-touiky')}
                     id="bridge-secret"
                     value={bridgeSecretName}
                     onChange={(e) => setBridgeSecretName(e.target.value)}
@@ -1447,7 +1447,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   <div>
                     <label htmlFor="bridge-envvar" className="block text-xs text-ink mb-1">
                       {__t('nazwa-zmiennej-env-dla-sekretu-qne0f5')}</label>
-                    <input
+                    <input aria-label={__t('nazwa-zmiennej-env-dla-sekretu-qne0f5')}
                       id="bridge-envvar"
                       value={bridgeEnvVarName}
                       onChange={(e) => setBridgeEnvVarName(e.target.value)}
@@ -1477,7 +1477,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 <button
                   type="submit"
                   disabled={bridgeBusy === 'add'}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{bridgeBusy === 'add' ? __t('laczenie-optji7') : __t('dodaj-i-synchronizuj-9z5jtg')}</span>
@@ -1566,7 +1566,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(selectedBridge.id)}
-                        className="p-1.5 rounded-md border border-line text-danger hover:bg-danger-soft cursor-pointer"
+                        className="p-1.5 rounded-md border border-line text-ink hover:bg-danger-soft cursor-pointer"
                         aria-label={__t('usun-serwer-c5g6sk')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1591,7 +1591,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         type="button"
                         disabled={bridgeBusy === selectedBridge.id}
                         onClick={() => void handleRepinBridge(selectedBridge.id)}
-                        className="px-3.5 py-2 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="px-3.5 py-2 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {bridgeBusy === selectedBridge.id ? __t('zatwierdzanie-zfin3m') : __t('zatwierdz-nowe-hashe-re-pin-qq3bkf')}
                       </button>
@@ -1683,7 +1683,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 <div className="pt-3 border-t border-line space-y-2.5">
                   <p className="text-xs font-medium text-ink">
                     {__t('wywolanie-narzedzia-przez-mostek-z-cwvq18')}</p>
-                  <input
+                  <input aria-label={__t('usun-serwer-c5g6sk')}
                     type="text"
                     value={bridgeToolName}
                     onChange={(e) => setBridgeToolName(e.target.value)}
@@ -1704,7 +1704,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       selectedBridge.pinStatus === 'drift_detected'
                     }
                     onClick={() => void handleCallBridgedTool()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>
@@ -1903,7 +1903,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   <label htmlFor="mcp-resource-uri" className="block text-xs font-medium text-ink">
                     {__t('odczytaj-zasob-po-uri-resources-lsrhw2')}</label>
                   <div className="flex gap-2">
-                    <input
+                    <input aria-label={__t('odczytaj-zasob-po-uri-resources-lsrhw2')}
                       id="mcp-resource-uri"
                       type="text"
                       value={resourceUriInput}
@@ -1915,7 +1915,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       type="button"
                       disabled={resourceReadBusy || !resourceUriInput.trim()}
                       onClick={() => void handleReadResource()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <FileCode2 className="w-3.5 h-3.5" />
                       <span>{resourceReadBusy ? __t('odczyt-iexxis') : 'Czytaj URI'}</span>
@@ -1973,7 +1973,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 <div className="space-y-2">
                   <label htmlFor="mcp-prompt-select" className="block text-xs font-medium text-ink">
                     {__t('wybierz-prompt-mcp-us9mtv')}</label>
-                  <select
+                  <select aria-label={__t('wybierz-prompt-mcp-us9mtv')}
                     id="mcp-prompt-select"
                     value={selectedPromptName}
                     onChange={(e) => {
@@ -2030,7 +2030,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       type="button"
                       disabled={promptRenderBusy}
                       onClick={() => void handleRenderPrompt()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
                       <span>{promptRenderBusy ? 'Renderowanie…' : `Renderuj prompt ${selectedPrompt.name}`}</span>
@@ -2082,7 +2082,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             <div className="flex items-center gap-2">
               <label htmlFor="catalog-ureg-target-agent" className="text-xs font-medium text-ink">
                 {__t('docelowy-agent-pull-fbsf6o')}</label>
-              <select
+              <select aria-label={__t('docelowy-agent-pull-fbsf6o')}
                 id="catalog-ureg-target-agent"
                 value={uregTargetAgentId}
                 onChange={(e) => setUregTargetAgentId(e.target.value)}
@@ -2120,10 +2120,10 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-accent/15 text-accent">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-accent/15 text-ink">
                         {item.slug}
                       </span>
-                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-ok/15 text-ok">
+                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-ok/15 text-ink">
                         v{item.semver} ({item.latestVersionId})
                       </span>
                       <span
@@ -2144,7 +2144,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         type="button"
                         disabled={uregBusySlug === item.slug}
                         onClick={() => void handleUregVerify(item.slug, 'gold_standard')}
-                        className="px-2.5 py-1 text-xs font-medium rounded border border-warn/40 bg-warn/10 text-warn hover:bg-warn/20 disabled:opacity-50 cursor-pointer"
+                        className="px-2.5 py-1 text-xs font-medium rounded border border-warn/40 bg-warn/10 text-ink hover:bg-warn/20 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         Verify Gold Standard
                       </button>
@@ -2152,7 +2152,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         type="button"
                         disabled={uregBusySlug === item.slug}
                         onClick={() => void handleUregPull(item.slug)}
-                        className="px-3 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                        className="px-3 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         {uregBusySlug === item.slug ? 'Pulling…' : `Pull + DAG → ${uregTargetAgentId}`}
                       </button>
@@ -2188,7 +2188,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       <span className="text-xs font-semibold text-ink">
                         {pack.title}
                       </span>
-                      <span className="text-micro font-mono px-1.5 py-0.5 rounded bg-accent/15 text-accent">
+                      <span className="text-micro font-mono px-1.5 py-0.5 rounded bg-accent/15 text-ink">
                         {pack.resolvedTransitiveSkillSlugs.length} {__t('skilli-dag-nb1qul')}{' '}</span>
                     </div>
                     <p className="text-xs text-muted-ink">{pack.description}</p>
