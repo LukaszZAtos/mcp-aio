@@ -18,6 +18,7 @@
 @source '../src/components/Container.tsx';
 @source '../src/components/CopyButton.tsx';
 @source '../src/components/CountUp.tsx';
+@source '../src/components/Fold.tsx';
 @source '../src/components/Logo.tsx';
 @source '../src/components/Reveal.tsx';
 @source '../src/components/SectionHeading.tsx';
@@ -106,12 +107,12 @@
   }
 }
 
-/* A phone gets the same rhythm, scaled down so a section still fits twice. */
+/* A phone gets the same rhythm, one step down, so a section still fits twice. */
 @media (max-width: 767px) {
   :root {
-    --rhythm-short: 64px;
-    --rhythm-mid: 96px;
-    --rhythm-tall: 128px;
+    --rhythm-short: 32px;
+    --rhythm-mid: 56px;
+    --rhythm-tall: 80px;
   }
 }
 

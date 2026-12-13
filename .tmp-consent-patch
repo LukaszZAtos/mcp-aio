@@ -1,1 +1,0 @@
-                  <text x="676" y={y + 40} textAnchor="end" fill="var(--color-proof)" fontFamily={DIAGRAM_FONT} fontSize="34" style={fadeStyle(drawn, 5)}>
