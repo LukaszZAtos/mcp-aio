@@ -3,7 +3,8 @@
 The marketing page for **MCP-AIO**, the MCP server and console in the
 [mcp-aio](https://github.com/LukaszZAtos/mcp-aio) repository: memory, skills,
 files, a sandbox, goals, an orchestrator, RAG, Docker and Cloudflare hosting,
-inference and a console — 357 tools in 47 groups.
+inference and a console — 88 tools in 22 groups from one MCP server, and a
+console catalogue of 357 tools in 47 groups.
 
 ```sh
 bun install
@@ -18,7 +19,7 @@ bun run build       # dist/client (assets) + dist/agent_env/index.js (Worker)
 
 | Route | What it is |
 | --- | --- |
-| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 45 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the questions list and the closing call to action |
+| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the questions list and the closing call to action |
 | anything else | 404 |
 
 Section links use hashes: `/#savings`, `/#charts`, `/#tools`, `/#compare`,
@@ -34,6 +35,9 @@ ten top-level links still fit at 1024 px.
   the classes a section uses. `docs/design.md` explains the face pairing, the
   rhythm assigned to each section, the closed palette and the timing. A section
   adds no size, colour or spacing of its own.
+- The tool registry: `console/agent-env-mcp-server/src/tools/env.ts`. All 88 tools
+  live there, in twenty-two groups, and the console catalogue adds the interface
+  and keeps its own count of 357 tools in 47 groups over the same registry.
 - The numbers the page quotes: `src/facts.ts`. `scripts/check-facts.mjs` compares
   the version with `console/package.json`, the counts with
   `console/agent-env-mcp-server/src/tools/env.ts` (tools and groups) and the
