@@ -36,8 +36,9 @@ Polish in English: 0 words, 0 letters, 38 of 38 routes clean
 ```
 
 - Table: [`widths.md`](widths.md) — route, width, language, overflow, culprit.
-- Screenshots: [`shots/`](shots) — 304 files, `<route>-<lang>-<width>.png`.
-- Text and attributes per case: [`english-text/`](english-text).
+- Screenshots: `docs/proof-i18n/shots/` — 304 files, `<route>-<lang>-<width>.png`.
+  The folder is git-ignored and uploaded as the CI artifact instead.
+- Text and attributes per case: `docs/proof-i18n/english-text/`.
 - Numbers only: [`widths-observed.json`](widths-observed.json).
 - CI: the `Console widths` job on an image with Chromium, which uploads the
   screenshots as the `console-widths-shots` artifact.

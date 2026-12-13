@@ -58,13 +58,13 @@ performance 95, accessibility 100, best practices 100 and SEO 100.
 
 | Figure | File | Data |
 | --- | --- | --- |
-| How the agent works | `diagrams/AgentLoop.tsx` | the loop a session follows |
-| One connection, 47 groups | `diagrams/OneServer.tsx` | 7 profiles, 357 tools |
-| Consent and trail | `diagrams/ConsentTrace.tsx` | request, policy, action, receipt |
-| Schema weight per profile | `charts/Bars.tsx` | 86 403 / 7 908 / 840 tokens |
-| Groups by tools per group | `charts/Bars.tsx` | 8 / 27 / 9 / 2 / 1 = 47 |
-| Keys in each catalogue | `charts/Bars.tsx` | 3 022 pl, 3 022 en |
-| Suites, one dot each | `charts/Bars.tsx` | 83 |
+| How the agent works | `src/components/diagrams/AgentLoop.tsx` | the loop a session follows |
+| One connection, 47 groups | `src/components/diagrams/OneServer.tsx` | 7 profiles, 357 tools |
+| Consent and trail | `src/components/diagrams/ConsentTrace.tsx` | request, policy, action, receipt |
+| Schema weight per profile | `src/components/charts/Bars.tsx` | 86 403 / 7 908 / 840 tokens |
+| Groups by tools per group | `src/components/charts/Bars.tsx` | 8 / 27 / 9 / 2 / 1 = 47 |
+| Keys in each catalogue | `src/components/charts/Bars.tsx` | 3 022 pl, 3 022 en |
+| Suites, one dot each | `src/components/charts/Bars.tsx` | 83 |
 
 Smallest text inside a figure at 375 px: 12.0 px. The hero loads 640 px on a
 phone and 1280 px at 1440. Lighthouse run 49141192192 on `06c1622`:

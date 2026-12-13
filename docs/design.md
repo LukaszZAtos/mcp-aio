@@ -155,13 +155,13 @@ under `prefers-reduced-motion: reduce`. The hook is
 
 | Figure | Component | Data | Source |
 | --- | --- | --- | --- |
-| How the agent works | `diagrams/AgentLoop.tsx` | the loop a session follows | `src/facts.ts`, `docs/` |
-| One connection, 47 groups | `diagrams/OneServer.tsx` | 7 profiles, 357 tools, 47 groups | `src/profile-data.ts`, `src/facts.ts` |
-| Consent and trail | `diagrams/ConsentTrace.tsx` | request, policy, action, receipt | consent gate, receipts |
-| Schema weight per profile | `charts/Bars.tsx` (`log`) | 86 403 / 7 908 / 840 tokens | `src/facts.ts`, `tools/list` at 852fd7f |
-| Groups by tools per group | `charts/Bars.tsx` | 8 / 27 / 9 / 2 / 1 = 47 | `src/chart-data.ts` |
-| Keys in each catalogue | `charts/Bars.tsx` | 3 022 pl, 3 022 en | `console/src/i18n/pl.ts`, `en.ts` |
-| Suites, one dot each | `charts/Bars.tsx` (`SuiteMatrix`) | 83 | console suite count |
+| How the agent works | `src/components/diagrams/AgentLoop.tsx` | the loop a session follows | `src/facts.ts`, `docs/` |
+| One connection, 47 groups | `src/components/diagrams/OneServer.tsx` | 7 profiles, 357 tools, 47 groups | `src/profile-data.ts`, `src/facts.ts` |
+| Consent and trail | `src/components/diagrams/ConsentTrace.tsx` | request, policy, action, receipt | consent gate, receipts |
+| Schema weight per profile | `src/components/charts/Bars.tsx` (`log`) | 86 403 / 7 908 / 840 tokens | `src/facts.ts`, `tools/list` at 852fd7f |
+| Groups by tools per group | `src/components/charts/Bars.tsx` | 8 / 27 / 9 / 2 / 1 = 47 | `src/chart-data.ts` |
+| Keys in each catalogue | `src/components/charts/Bars.tsx` | 3 022 pl, 3 022 en | `console/src/lib/locales/pl.ts`, `console/src/lib/locales/en.ts` |
+| Suites, one dot each | `src/components/charts/Bars.tsx` (`SuiteMatrix`) | 83 | console suite count |
 
 Under each chart sits the same numbers as a table, with the file and commit they
 came from. There is no chart library; `Bars` is about 120 lines.
