@@ -1,22 +1,22 @@
 {
-  "name": "retro-terminal",
+  "name": "agent-env-site",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build && node scripts/postbuild.mjs",
+    "build": "node scripts/copy-images.mjs && node scripts/product-version.mjs && vite build && node scripts/postbuild.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "check:facts": "node scripts/check-facts.mjs"
+    "check:facts": "node scripts/check-facts.mjs",
+    "check:repo": "node scripts/check-facts.mjs --against-repo"
   },
   "dependencies": {
     "hono": "^4.13.0",
     "lucide-react": "^1.60.0",
     "motion": "^14.4.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "react-router": "^8.5.0"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.64.0",
