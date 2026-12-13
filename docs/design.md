@@ -17,6 +17,7 @@ glance and the long technical paragraphs stay comfortable at 17–18 px.
 | Jost | display, H1, H2, H3 | 400, 500, 600 | Google Fonts |
 | Source Serif 4 | body text | 400, 600 | Google Fonts, optical size 8–60 |
 | JetBrains Mono | code, labels, data | 400, 500 | Google Fonts |
+| Jost Fallback, Serif Fallback, Mono Fallback | the same three roles when a webfont does not arrive | — | `@font-face` in `src/styles.css`, `size-adjust` and ascent/descent set to the real faces |
 
 ## Type scale
 
@@ -42,7 +43,8 @@ but 32, 44 or 56 px. A card title is not a new size: it is body text at weight
 Every section opens the same way, from `SectionHeading`: a mono 13 px uppercase
 label with one 32 px rule in front of it, the thesis as the section's only H2,
 and one sentence of at most 90 characters. No section writes an intro paragraph
-before its content.
+before its content. The page has one H1, the footer column titles are H2, and no
+level is skipped on `/` or on the 404.
 
 ## Rhythm and layouts
 
@@ -91,7 +93,8 @@ Closed. A colour that is not on this list is not used.
 | strong line | `--color-line-strong` | `rgb(255 214 170 / 0.18)` | card edges |
 
 Two section backgrounds for the whole page: `band-page` and `band-panel`,
-alternating. There is no gradient anywhere on the page.
+alternating. There is no gradient anywhere on the page. `theme-color` is
+`#050b0d`, the page colour, so a phone browser paints the same tone.
 
 ## Grid
 
@@ -109,6 +112,36 @@ direct child spans all twelve columns and a section narrows one with
 - Numbers count from zero once, 800 ms.
 - All of it is off under `prefers-reduced-motion: reduce`.
 - No animation loops. No parallax.
+
+## Keyboard and reading
+
+The first Tab stop is `Skip to content`, which jumps to `#main`. Focus is 2 px of
+`--color-brand-text` with a 2 px offset on every focusable element, so 60 Tab
+stops on the home page all show a ring. The mobile menu closes on Escape and
+returns focus to its button. The folds (`src/components/Fold.tsx`) and the
+release list use `<details>`, which the browser already gives a summary, a focus
+ring and no trap.
+
+Every figure is an SVG with `role="img"` and `aria-labelledby` pointing at its
+`<title>` and `<desc>`, so a reader hears the name and the sentence, not the
+shapes.
+
+## States
+
+| State | What happens |
+| --- | --- |
+| A URL that does not exist | `src/pages/NotFound.tsx` keeps the title, the two buttons and adds three section links |
+| JavaScript is off | the `noscript` block in `index.html` carries the promise, the four numbers and four links that work |
+| A webfont does not arrive | the fallback `@font-face` faces keep the widths and heights, so nothing restacks |
+| A screenshot does not load | `Shot` keeps the box (`aspect-ratio` from `width` and `height`) and shows `screenshot not loaded` |
+
+## Head and sharing
+
+`index.html` carries the canonical link, the Open Graph and Twitter tags, and
+the preload of the hero WebP with `imagesrcset`. The sharing card is
+`/og-image.png`, 1200 × 630 and 79 kB, written from the hero capture by
+`scripts/og-image.mjs` during the build. `scripts/site-files.mjs` writes
+`robots.txt` and `sitemap.xml` from the same URL.
 
 ## Figures, charts and images
 
@@ -136,12 +169,28 @@ came from. There is no chart library; `Bars` is about 120 lines.
 Screenshots come from the console in the same repository, copied to
 `public/images/` by `scripts/copy-images.mjs`. `scripts/responsive-images.mjs`
 writes WebP steps at 640, 960, 1280 and 1920 px during `bun run build`, and
-`Shot` renders them as `srcset` + `sizes`, with the PNG as the fallback and the
-file's own width and height on the `<img>` so the space is reserved before it
-loads. The hero capture is preloaded with `imagesrcset` and
+`Shot` renders them as `srcset` + `sizes`. The capture PNGs are build inputs:
+`scripts/postbuild.mjs` drops them from `dist`, so the page and the upload carry
+WebP only. The hero capture is preloaded with `imagesrcset` and
 `fetchpriority="high"`; every other figure is `loading="lazy"` and
 `decoding="async"`.
 
 On a phone, three long tables (themes, keys, five releases) sit behind one
 closed summary each, from `src/components/Fold.tsx`; from 640 px up they render
 as before, with no wrapper.
+
+## Size, as a gate
+
+`scripts/check-budget.mjs` runs at the end of `bun run build`, so a build that
+passes is a build that fits. HTML, CSS and JS together may take 180 kB gzip; one
+image may take 250 kB; all images together 1.2 MB. Today: 113.3 kB gzip and
+744.6 kB in 11 images. `lighthouserc.json` holds performance 95, accessibility
+100, best practices 100 and SEO 100 for `/` and for `/no-such-page`.
+
+## What is next, if someone picks this up
+
+- There are no new 2x screenshots in the Retro terminal theme, because the
+  console sources are not in this workspace. The shots are the captures the
+  repository already carries.
+- The page is one route plus the 404. A second page needs a second URL in
+  `lighthouserc.json` and in `scripts/site-files.mjs`.
