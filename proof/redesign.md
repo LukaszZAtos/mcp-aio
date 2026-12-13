@@ -37,4 +37,9 @@ text and the card padding that follows a 24 px gutter. No copy changed.
 | Images on the live page | 3 of 3 loaded (2880, 1280, 1280 px), none hidden |
 | axe (WCAG 2.1 A/AA + best practice) | 0 violations |
 | `prefers-reduced-motion` | entrance 0.01 ms, 0 looping animations, content visible |
-| Lighthouse CI | `.github/workflows/lighthouse.yml`, Performance 95, A11y 100, Best practices 100, SEO 100 |
+| Lighthouse CI | run 13 (commit `fa2bc88`): Performance 95, Accessibility 100, Best practices 100, SEO 100 — pass, exactly at the threshold |
+
+Lighthouse is at the floor for Performance: FCP 1.1 s, LCP 1.2 s, TBT 0 ms,
+CLS 0.007. The audits that give back the most are `render-blocking-resources`,
+`unused-javascript` and `uses-responsive-images` (one 2880 px capture served at
+1440), which belong to the image and loading work in a later step.
