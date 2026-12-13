@@ -136,16 +136,16 @@ export function McpFleetAuditExportModal({
       aria-label="Eksport Raportu Audytowego Floty MCP (PDF & Markdown)"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-5xl rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-6">
+      <div className="w-full max-w-5xl rounded-lg bg-white border border-slate-200 shadow-2xl overflow-hidden my-6">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <FileDown className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <FileDown className="w-4 h-4 text-blue-600" />
+              <h2 className="text-sm font-semibold text-slate-900">
                 Eksport Raportu Audytowego Floty MCP (PDF 1.4 & Markdown)
               </h2>
-              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">
+              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
                 JSON-RPC 2.0 Traces + Server Health & Analytics
               </span>
             </div>
@@ -158,17 +158,17 @@ export function McpFleetAuditExportModal({
             type="button"
             onClick={onClose}
             aria-label="Zamknij okno eksportu raportu floty MCP"
-            className="p-1.5 rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer"
+            className="p-1.5 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scope & Compilation Controls */}
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] flex flex-wrap items-center justify-between gap-3">
+        <div className="p-4 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-              <Server className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <label className="flex items-center gap-2 text-xs text-slate-700">
+              <Server className="w-3.5 h-3.5 text-blue-600" />
               <span className="font-medium">Zakres serwerów MCP:</span>
               <select
                 value={selectedServerId}
@@ -177,7 +177,7 @@ export function McpFleetAuditExportModal({
                   setSelectedServerId(next)
                   void handleCompileAuditReport(next)
                 }}
-                className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 font-mono"
+                className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300 font-mono"
               >
                 <option value="all">Cała flota MCP ({availableServers.length} serwerów)</option>
                 {availableServers.map((srv) => (
@@ -188,22 +188,22 @@ export function McpFleetAuditExportModal({
               </select>
             </label>
 
-            <label className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={includeRawJsonRpcTraces}
                 onChange={(e) => setIncludeRawJsonRpcTraces(e.target.checked)}
-                className="rounded border-slate-300 dark:border-slate-700"
+                className="rounded border-slate-300"
               />
               <span>Dołącz surowe ramki JSON-RPC 2.0</span>
             </label>
 
-            <label className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+            <label className="flex items-center gap-1.5 text-xs text-slate-700">
               <span>Limit ramek RPC:</span>
               <select
                 value={maxJsonRpcFrames}
                 onChange={(e) => setMaxJsonRpcFrames(Number.parseInt(e.target.value, 10) || 16)}
-                className="px-2 py-1 text-xs rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 font-mono"
+                className="px-2 py-1 text-xs rounded bg-slate-50 border border-slate-300 font-mono"
               >
                 <option value={8}>8 ramek</option>
                 <option value={16}>16 ramek</option>
@@ -215,7 +215,7 @@ export function McpFleetAuditExportModal({
               type="button"
               disabled={compiling}
               onClick={() => void handleCompileAuditReport()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-800 hover:bg-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${compiling ? 'animate-spin' : ''}`} />
               {compiling ? 'Kompilacja raportu…' : 'Przelicz Raport'}
@@ -236,16 +236,16 @@ export function McpFleetAuditExportModal({
               <button
                 type="button"
                 onClick={() => downloadMarkdownText(report.markdownContent, report.markdownFileName)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-slate-300 hover:bg-slate-100 text-slate-800 cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <FileText className="w-3.5 h-3.5 text-emerald-600" />
                 Pobierz Markdown (.md)
               </button>
 
               <button
                 type="button"
                 onClick={() => void handleCopyMarkdown()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
                 Kopiuj
@@ -255,14 +255,14 @@ export function McpFleetAuditExportModal({
         </div>
 
         {error && (
-          <div className="m-4 p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+          <div className="m-4 p-3 rounded-md bg-red-50 border border-red-300 text-xs text-red-700">
             {error}
           </div>
         )}
 
         {copiedBanner && (
-          <div className="mx-4 mt-3 p-2.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+          <div className="mx-4 mt-3 p-2.5 rounded-md bg-emerald-50 border border-emerald-300 text-xs text-emerald-800 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             <span>{copiedBanner}</span>
           </div>
         )}
@@ -271,7 +271,7 @@ export function McpFleetAuditExportModal({
         <div className="p-5 space-y-4 max-h-[72vh] overflow-y-auto">
           {compiling && !report ? (
             <div className="py-12 text-center space-y-2">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 dark:text-blue-400" />
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600" />
               <p className="text-xs text-slate-500">
                 Kompilowanie surowych śladów JSON-RPC 2.0 i metryk zdrowia serwerów MCP do dokumentu PDF 1.4…
               </p>
@@ -279,13 +279,13 @@ export function McpFleetAuditExportModal({
           ) : report ? (
             <>
               {/* Cryptographic Verification Strip */}
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span className="font-semibold text-slate-900">
                     Raport Audytowy: {report.reportId}
                   </span>
-                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                     SHA-256: {report.reportSha256.slice(0, 24)}…
                   </span>
                 </div>
@@ -298,14 +298,14 @@ export function McpFleetAuditExportModal({
               </div>
 
               {/* Preview Tabs */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
                 <button
                   type="button"
                   onClick={() => setActivePreviewTab('summary')}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
                     activePreviewTab === 'summary'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      : 'bg-slate-100 text-slate-700'
                   }`}
                 >
                   <Server className="w-3.5 h-3.5" />
@@ -317,7 +317,7 @@ export function McpFleetAuditExportModal({
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
                     activePreviewTab === 'jsonrpc'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      : 'bg-slate-100 text-slate-700'
                   }`}
                 >
                   <Terminal className="w-3.5 h-3.5" />
@@ -329,7 +329,7 @@ export function McpFleetAuditExportModal({
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
                     activePreviewTab === 'markdown'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      : 'bg-slate-100 text-slate-700'
                   }`}
                 >
                   <FileCode2 className="w-3.5 h-3.5" />
@@ -339,10 +339,10 @@ export function McpFleetAuditExportModal({
 
               {activePreviewTab === 'summary' && (
                 <div className="space-y-4">
-                  <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+                  <div className="overflow-x-auto rounded-lg border border-slate-200">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] text-[11px] text-slate-500">
+                        <tr className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-500">
                           <th className="py-2 px-3">Serwer MCP</th>
                           <th className="py-2 px-3 font-mono">Transport</th>
                           <th className="py-2 px-3 font-mono">Zdrowie / Heartbeat</th>
@@ -352,11 +352,11 @@ export function McpFleetAuditExportModal({
                           <th className="py-2 px-3 font-mono text-right">Śr. / p95 Latencja</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      <tbody className="divide-y divide-slate-200">
                         {report.serverHealthMetrics.map((srv) => (
                           <tr key={srv.serverId}>
                             <td className="py-2 px-3">
-                              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                              <div className="font-semibold text-slate-900">
                                 {srv.serverName}
                               </div>
                               <div className="text-[11px] font-mono text-slate-500">
@@ -368,10 +368,10 @@ export function McpFleetAuditExportModal({
                               <span
                                 className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
                                   srv.healthStatus === 'healthy'
-                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    ? 'bg-emerald-500/15 text-emerald-700'
                                     : srv.healthStatus === 'degraded'
-                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                      : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                      ? 'bg-amber-500/15 text-amber-700'
+                                      : 'bg-red-500/15 text-red-700'
                                 }`}
                               >
                                 {srv.healthStatus}
@@ -383,15 +383,15 @@ export function McpFleetAuditExportModal({
                             <td className="py-2 px-3 font-mono tabular-nums text-right font-semibold">
                               {srv.totalInvocations}
                             </td>
-                            <td className="py-2 px-3 font-mono tabular-nums text-right text-blue-600 dark:text-blue-400">
+                            <td className="py-2 px-3 font-mono tabular-nums text-right text-blue-600">
                               {srv.invocationsPerMin}/min
                             </td>
                             <td className="py-2 px-3 font-mono tabular-nums text-right">
                               <span
                                 className={
                                   srv.errorRatePct > 10
-                                    ? 'text-red-600 dark:text-red-400 font-semibold'
-                                    : 'text-slate-700 dark:text-slate-300'
+                                    ? 'text-red-600 font-semibold'
+                                    : 'text-slate-700'
                                 }
                               >
                                 {srv.errorCalls} ({srv.errorRatePct}%)
@@ -407,7 +407,7 @@ export function McpFleetAuditExportModal({
                   </div>
 
                   {history.length > 0 && (
-                    <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-2">
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                         Ostatnie Pokwitowania Eksportu Audytu Floty MCP ({history.length})
                       </div>
@@ -415,15 +415,15 @@ export function McpFleetAuditExportModal({
                         {history.slice(0, 4).map((item) => (
                           <div
                             key={item.reportId}
-                            className="p-2 rounded bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px] font-mono"
+                            className="p-2 rounded bg-white border border-slate-200 flex items-center justify-between gap-2 text-[11px] font-mono"
                           >
                             <div className="truncate">
-                              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                              <span className="font-semibold text-slate-800">
                                 {item.reportId}
                               </span>{' '}
                               · <span className="text-slate-500">{item.scopeServerName}</span>
                             </div>
-                            <span className="text-emerald-600 dark:text-emerald-400 shrink-0">
+                            <span className="text-emerald-600 shrink-0">
                               {item.jsonRpcFramesCompiledCount} RPC · {item.reportSha256.slice(0, 10)}…
                             </span>
                           </div>
@@ -439,20 +439,20 @@ export function McpFleetAuditExportModal({
                   {report.rawJsonRpcTraces.frames.map((frame) => (
                     <div
                       key={frame.frameId}
-                      className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-2"
+                      className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex flex-wrap items-center gap-2 font-mono">
                           <span
                             className={`px-1.5 py-0.5 text-[10px] font-bold rounded uppercase ${
                               frame.status === 'ok'
-                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                ? 'bg-emerald-500/15 text-emerald-700'
+                                : 'bg-red-500/15 text-red-700'
                             }`}
                           >
                             {frame.status}
                           </span>
-                          <span className="font-semibold text-blue-600 dark:text-blue-400">
+                          <span className="font-semibold text-blue-600">
                             {frame.toolName}
                           </span>
                           <span className="text-slate-500">({frame.serverId})</span>
@@ -471,7 +471,7 @@ export function McpFleetAuditExportModal({
                           <div className="text-[10px] uppercase text-blue-400 mb-1">
                             JSON-RPC 2.0 Request (tools/call)
                           </div>
-                          <pre className="whitespace-pre-wrap break-all">
+                          <pre tabIndex={0} className="whitespace-pre-wrap break-all">
                             {JSON.stringify(frame.rawRequestJsonRpc, null, 2)}
                           </pre>
                         </div>
@@ -479,7 +479,7 @@ export function McpFleetAuditExportModal({
                           <div className="text-[10px] uppercase text-emerald-400 mb-1">
                             JSON-RPC 2.0 Response
                           </div>
-                          <pre className="whitespace-pre-wrap break-all">
+                          <pre tabIndex={0} className="whitespace-pre-wrap break-all">
                             {JSON.stringify(frame.rawResponseJsonRpc, null, 2)}
                           </pre>
                         </div>
@@ -491,7 +491,7 @@ export function McpFleetAuditExportModal({
 
               {activePreviewTab === 'markdown' && (
                 <div className="p-3.5 rounded-lg bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto max-h-[420px]">
-                  <pre className="whitespace-pre-wrap">{report.markdownContent}</pre>
+                  <pre tabIndex={0} className="whitespace-pre-wrap">{report.markdownContent}</pre>
                 </div>
               )}
             </>

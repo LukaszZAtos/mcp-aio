@@ -163,10 +163,10 @@ interface AgentControlCenterViewProps {
 
 const STATUS_RING: Record<AgentState, string> = {
   idle: 'var(--color-ph-dim, currentColor)',
-  working: '#34d399',
-  waiting: '#fbbf24',
-  blocked: '#a78bfa',
-  error: '#f87171',
+  working: 'var(--chart-3)',
+  waiting: 'var(--chart-4)',
+  blocked: 'var(--chart-2)',
+  error: 'var(--error)',
 }
 
 function stateClass(state: AgentState): string {

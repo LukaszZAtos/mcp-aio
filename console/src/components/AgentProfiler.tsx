@@ -51,9 +51,9 @@ const SUGGESTION_KIND_LABEL: Record<ProfilerSuggestionKind, string> = {
 }
 
 const SEVERITY_STYLE: Record<ProfilerSeverity, { label: string; textClass: string }> = {
-  high: { label: 'WYSOKI PRIORYTET', textClass: 'text-red-600 dark:text-red-400' },
-  medium: { label: 'ŚREDNI PRIORYTET', textClass: 'text-amber-600 dark:text-amber-400' },
-  low: { label: 'NISKI PRIORYTET', textClass: 'text-slate-600 dark:text-slate-400' },
+  high: { label: 'WYSOKI PRIORYTET', textClass: 'text-red-600' },
+  medium: { label: 'ŚREDNI PRIORYTET', textClass: 'text-amber-600' },
+  low: { label: 'NISKI PRIORYTET', textClass: 'text-slate-600' },
 }
 
 const ESTIMATOR_MODEL_OPTIONS = [
@@ -237,10 +237,10 @@ export function AgentProfiler({
   }
 
   function renderPatternIcon(kind: ProfilerPattern['kind']) {
-    if (kind === 'duplicate_call') return <Repeat className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-    if (kind === 'repeated_sequence') return <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-    if (kind === 'retry_loop') return <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
-    return <Cpu className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+    if (kind === 'duplicate_call') return <Repeat className="w-4 h-4 text-amber-600 shrink-0" />
+    if (kind === 'repeated_sequence') return <Layers className="w-4 h-4 text-blue-600 shrink-0" />
+    if (kind === 'retry_loop') return <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+    return <Cpu className="w-4 h-4 text-violet-600 shrink-0" />
   }
 
   const summary = report?.summary
@@ -248,14 +248,14 @@ export function AgentProfiler({
   return (
     <div className="space-y-6">
       {/* Control Header */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+      <div className="bg-white border border-slate-200 rounded-lg p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <Activity className="w-4 h-4 text-blue-600 shrink-0" />
               <h2 className="text-sm font-semibold">Agent Profiler — analiza wzorców wykonania w czasie rzeczywistym</h2>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-slate-600">
               Obserwuje ślady wywołań MCP w Dojo, wykrywa zduplikowane operacje, pętle ponowień i powtarzalne sekwencje narzędzi oraz proponuje refaktoryzację skilli.
             </p>
           </div>
@@ -268,7 +268,7 @@ export function AgentProfiler({
               id="profiler-scope"
               value={scopedRunId}
               onChange={(e) => setScopedRunId(e.target.value)}
-              className="px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 max-w-xs"
+              className="px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300 max-w-xs"
             >
               <option value="">Wszystkie uruchomienia Dojo</option>
               {(report?.recentRuns ?? []).map((run) => (
@@ -296,7 +296,7 @@ export function AgentProfiler({
               type="button"
               onClick={() => void loadReport()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Odśwież analizę
@@ -305,7 +305,7 @@ export function AgentProfiler({
         </div>
 
         {report && (
-          <p className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <p className="mt-3 pt-3 border-t border-slate-200 text-[11px] font-mono tabular-nums text-slate-500">
             Zaktualizowano: {formatTimestamp(report.generatedAt)} · Przebiegi: {report.summary.runsAnalyzed} · Sesje: {report.summary.sessionsAnalyzed} · Wywołania narzędzi: {report.summary.totalToolCalls}
             {report.summary.activeRunsCount > 0
               ? ` · Aktywne przebiegi na żywo: ${report.summary.activeRunsCount} (auto-odświeżanie co 2.5s)`
@@ -315,13 +315,13 @@ export function AgentProfiler({
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
           {error}
         </div>
       )}
 
       {notice && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-3">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -331,60 +331,60 @@ export function AgentProfiler({
 
       {/* 4-Column KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-lg p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
             Wykryte redundancje
           </p>
-          <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+          <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900">
             {summary ? summary.redundantCalls : '—'}
           </p>
-          <p className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs font-mono tabular-nums text-slate-500">
             z {summary?.totalToolCalls ?? 0} wywołań · {summary?.retryLoopsCount ?? 0} pętli błędów
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-lg p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
             Oszczędzalne tokeny
           </p>
-          <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+          <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-amber-600">
             {summary ? summary.wastedTokens.toLocaleString('pl-PL') : '—'}
           </p>
-          <p className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs font-mono tabular-nums text-slate-500">
             czas nadmiarowy: {summary ? `${summary.wastedDurationMs.toLocaleString('pl-PL')} ms` : '—'}
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-lg p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
             Powtarzalne sekwencje
           </p>
-          <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+          <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-blue-600">
             {summary ? summary.repeatedSequencesCount : '—'}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-slate-500">
             kandydaci do wydzielenia jako SKILL.md
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-lg p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
             Wskaźnik efektywności
           </p>
           <p
             className={`mt-2 text-2xl font-semibold font-mono tabular-nums ${
               summary?.efficiencyScore === null || summary?.efficiencyScore === undefined
-                ? 'text-slate-500 dark:text-slate-400'
+                ? 'text-slate-500'
                 : summary.efficiencyScore >= 85
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-emerald-600'
                   : summary.efficiencyScore >= 65
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-red-600 dark:text-red-400'
+                    ? 'text-amber-600'
+                    : 'text-red-600'
             }`}
           >
             {summary?.efficiencyScore !== null && summary?.efficiencyScore !== undefined ? `${summary.efficiencyScore}%` : 'Brak danych'}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-slate-500">
             udział niepowtarzalnych operacji MCP
           </p>
         </div>
@@ -393,21 +393,21 @@ export function AgentProfiler({
       {/* Main Two-Column Workbench: Detected Patterns (Left) & Refactoring Proposals (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Detected Execution Patterns */}
-        <section className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <section className="lg:col-span-6 bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Wykryte wzorce i redundancje ({report?.patterns.length ?? 0})
             </h3>
-            <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] font-mono tabular-nums text-slate-500">
               realne ślady MCP
             </span>
           </div>
 
           {loading && !report ? (
-            <div className="p-6 text-xs text-slate-500 dark:text-slate-400">Analizuję ślady wykonania…</div>
+            <div className="p-6 text-xs text-slate-500">Analizuję ślady wykonania…</div>
           ) : !report || report.patterns.length === 0 ? (
-            <div className="p-6 space-y-2 text-xs text-slate-500 dark:text-slate-400">
-              <p className="font-medium text-slate-700 dark:text-slate-300">
+            <div className="p-6 space-y-2 text-xs text-slate-500">
+              <p className="font-medium text-slate-700">
                 Brak wykrytych redundancji w wybranym zakresie.
               </p>
               <p>
@@ -415,7 +415,7 @@ export function AgentProfiler({
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="divide-y divide-slate-200">
               {report.patterns.map((pattern) => {
                 const sev = SEVERITY_STYLE[pattern.severity]
                 return (
@@ -424,31 +424,31 @@ export function AgentProfiler({
                       <div className="flex items-start gap-2.5 min-w-0">
                         <div className="mt-0.5">{renderPatternIcon(pattern.kind)}</div>
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 break-words">
+                          <p className="text-xs font-semibold text-slate-900 break-words">
                             {pattern.title}
                           </p>
-                          <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                          <p className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
                             {PATTERN_KIND_LABEL[pattern.kind]} · <span className={sev.textClass}>{sev.label}</span> · wystąpienia: {pattern.occurrences}
                           </p>
                         </div>
                       </div>
                       <div className="text-right shrink-0 font-mono tabular-nums text-[11px]">
-                        <p className="font-semibold text-amber-600 dark:text-amber-400">
+                        <p className="font-semibold text-amber-600">
                           -{pattern.wastedTokens} tok
                         </p>
-                        <p className="text-slate-500 dark:text-slate-400">{pattern.wastedDurationMs} ms</p>
+                        <p className="text-slate-500">{pattern.wastedDurationMs} ms</p>
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       {pattern.description}
                     </p>
 
-                    <div className="p-2.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-300 break-all">
+                    <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 font-mono text-[11px] text-slate-700 break-all">
                       {pattern.evidenceSample}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                       <span className="font-mono tabular-nums">
                         Narzędzia: {pattern.tools.join(', ')} · Sesje: {pattern.affectedSessionIds.length}
                       </span>
@@ -456,7 +456,7 @@ export function AgentProfiler({
                         <button
                           type="button"
                           onClick={() => onSelectRun(pattern.affectedRunIds[0])}
-                          className="inline-flex items-center gap-1 font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline cursor-pointer"
                         >
                           Otwórz przebieg w Dojo <ArrowUpRight className="w-3 h-3" />
                         </button>
@@ -470,21 +470,21 @@ export function AgentProfiler({
         </section>
 
         {/* Actionable Optimization & Skill Refactoring Proposals */}
-        <section className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <Wrench className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+        <section className="lg:col-span-6 bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Wrench className="w-3.5 h-3.5 text-blue-600" />
               Propozycje optymalizacji i refaktoryzacji ({report?.suggestions.length ?? 0})
             </h3>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">1-klik wdrożenie</span>
+            <span className="text-[11px] text-slate-500">1-klik wdrożenie</span>
           </div>
 
           {!report || report.suggestions.length === 0 ? (
-            <div className="p-6 text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-6 text-xs text-slate-500">
               Brak oczekujących rekomendacji refaktoryzacji dla aktualnego zakresu analizy.
             </div>
           ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="divide-y divide-slate-200">
               {report.suggestions.map((suggestion) => {
                 const sev = SEVERITY_STYLE[suggestion.impact]
                 const isExpanded = expandedSuggestionId === suggestion.id
@@ -494,19 +494,19 @@ export function AgentProfiler({
                   <div key={suggestion.id} className="p-4 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">
-                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 break-words">
+                        <p className="text-xs font-semibold text-slate-900 break-words">
                           {suggestion.title}
                         </p>
-                        <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] font-mono tabular-nums text-slate-500">
                           {SUGGESTION_KIND_LABEL[suggestion.kind]} · <span className={sev.textClass}>{sev.label}</span> · cel: {suggestion.targetName}
                         </p>
                       </div>
-                      <span className="text-[11px] font-mono tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0 flex items-center gap-1">
+                      <span className="text-[11px] font-mono tabular-nums text-emerald-600 shrink-0 flex items-center gap-1">
                         <Zap className="w-3 h-3" /> ~{suggestion.estimatedTokenSavings} tok
                       </span>
                     </div>
 
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       {suggestion.rationale}
                     </p>
 
@@ -514,14 +514,14 @@ export function AgentProfiler({
                       <button
                         type="button"
                         onClick={() => setExpandedSuggestionId(isExpanded ? null : suggestion.id)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-blue-600 cursor-pointer"
                       >
                         {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                         {isExpanded ? 'Ukryj podgląd proponowanej treści' : 'Podgląd proponowanej treści SKILL.md / reguły'}
                       </button>
 
                       {isExpanded && (
-                        <pre className="mt-2 p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
+                        <pre tabIndex={0} className="mt-2 p-3 rounded-md bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-800 whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
                           {suggestion.proposedContent}
                         </pre>
                       )}
@@ -529,7 +529,7 @@ export function AgentProfiler({
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                       {applied ? (
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-emerald-700 dark:text-emerald-300">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-emerald-700">
                           <span className="inline-flex items-center gap-1.5 font-medium">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Zastosowano ({applied.versionId ?? 'zapisano w pamięci'})
@@ -539,7 +539,7 @@ export function AgentProfiler({
                             onClick={() =>
                               onNavigate(applied.appliedKind === 'skill' ? 'skills' : 'graph', applied.target)
                             }
-                            className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1 text-blue-600 hover:underline cursor-pointer"
                           >
                             {applied.appliedKind === 'skill' ? 'Otwórz w Skillach' : 'Otwórz w Pamięci'}
                             <ArrowUpRight className="w-3 h-3" />
@@ -582,16 +582,16 @@ export function AgentProfiler({
             aria-modal="true"
             aria-labelledby="cost-estimator-title"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-5xl max-h-[90vh] overflow-y-auto bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl flex flex-col"
+            className="w-full max-w-5xl max-h-[90vh] overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-xl flex flex-col"
           >
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 sticky top-0 bg-white dark:bg-[#111827] z-10">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 sticky top-0 bg-white z-10">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Calculator className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <Calculator className="w-4 h-4 text-blue-600 shrink-0" />
                 <div>
                   <h2 id="cost-estimator-title" className="text-sm font-semibold">
                     Estymator tokenów i kosztów zadania AI (przed uruchomieniem)
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Prognoza oparta na rozmiarze kontekstu skilla, schematów MCP, trójkątnej akumulacji tur oraz historycznej redundancji Dojo
                   </p>
                 </div>
@@ -600,7 +600,7 @@ export function AgentProfiler({
                 type="button"
                 onClick={() => setEstimatorOpen(false)}
                 aria-label="Zamknij estymator kosztów"
-                className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -609,7 +609,7 @@ export function AgentProfiler({
             <div className="p-6 space-y-6">
               <form onSubmit={handleRunCostEstimate} className="space-y-4">
                 <div>
-                  <label htmlFor="est-prompt" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="est-prompt" className="block text-xs font-medium text-slate-700 mb-1">
                     Proponowane zadanie złożone (prompt wejściowy)
                   </label>
                   <textarea
@@ -617,20 +617,20 @@ export function AgentProfiler({
                     rows={3}
                     value={estPrompt}
                     onChange={(e) => setEstPrompt(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
-                    <label htmlFor="est-skill" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label htmlFor="est-skill" className="block text-xs font-medium text-slate-700 mb-1">
                       Przypięty skill (SKILL.md)
                     </label>
                     <select
                       id="est-skill"
                       value={estSkillSlug}
                       onChange={(e) => setEstSkillSlug(e.target.value)}
-                      className="w-full px-2.5 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-2.5 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
                     >
                       <option value="">(Brak skilla)</option>
                       {estSkills.map((sk) => (
@@ -642,14 +642,14 @@ export function AgentProfiler({
                   </div>
 
                   <div>
-                    <label htmlFor="est-model" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label htmlFor="est-model" className="block text-xs font-medium text-slate-700 mb-1">
                       Docelowy model AI
                     </label>
                     <select
                       id="est-model"
                       value={estModel}
                       onChange={(e) => setEstModel(e.target.value)}
-                      className="w-full px-2.5 py-2 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-2.5 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                     >
                       {ESTIMATOR_MODEL_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -660,7 +660,7 @@ export function AgentProfiler({
                   </div>
 
                   <div>
-                    <label htmlFor="est-steps" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label htmlFor="est-steps" className="block text-xs font-medium text-slate-700 mb-1">
                       Limit kroków (maxSteps)
                     </label>
                     <input
@@ -670,12 +670,12 @@ export function AgentProfiler({
                       max={30}
                       value={estMaxSteps}
                       onChange={(e) => setEstMaxSteps(Number.parseInt(e.target.value, 10) || 8)}
-                      className="w-full px-2.5 py-2 text-xs font-mono tabular-nums rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-2.5 py-2 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="est-budget" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label htmlFor="est-budget" className="block text-xs font-medium text-slate-700 mb-1">
                       Budżet tokenów zadania
                     </label>
                     <input
@@ -686,14 +686,14 @@ export function AgentProfiler({
                       step={2000}
                       value={estMaxBudget}
                       onChange={(e) => setEstMaxBudget(Number.parseInt(e.target.value, 10) || 32000)}
-                      className="w-full px-2.5 py-2 text-xs font-mono tabular-nums rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-2.5 py-2 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
                     />
                   </div>
                 </div>
 
                 {estToolGroups.length > 0 && (
                   <div>
-                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                    <p className="text-xs font-medium text-slate-700 mb-1.5">
                       Aktywne grupy narzędzi MCP (każdy schemat JSON zwiększa bazowy kontekst wejściowy co turę):
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -706,8 +706,8 @@ export function AgentProfiler({
                             onClick={() => toggleEstimatorGroup(grp.group)}
                             className={`px-2.5 py-1 text-[11px] font-mono rounded border transition-colors cursor-pointer ${
                               active
-                                ? 'bg-blue-600/15 border-blue-500 text-blue-700 dark:text-blue-300'
-                                : 'bg-slate-50 dark:bg-[#0B0F17] border-slate-300 dark:border-slate-700 text-slate-500'
+                                ? 'bg-blue-600/15 border-blue-500 text-blue-700'
+                                : 'bg-slate-50 border-slate-300 text-slate-500'
                             }`}
                           >
                             {grp.group} ({grp.tools.length})
@@ -731,15 +731,15 @@ export function AgentProfiler({
               </form>
 
               {estError && (
-                <div role="alert" className="p-3 rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                <div role="alert" className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
                   {estError}
                 </div>
               )}
 
               {estResult && (
-                <div className="space-y-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <div className="space-y-5 pt-4 border-t border-slate-200">
                   {/* Context & Historical Calibration Line */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-600">
                     <span>
                       Kontekst stały/turę: {estResult.staticContextBreakdown.perTurnBaseInputTokens.toLocaleString('pl-PL')} tok (prompt {estResult.staticContextBreakdown.promptTokens} + skill {estResult.staticContextBreakdown.skillTokens} + schematy MCP {estResult.staticContextBreakdown.systemAndSchemaTokens})
                     </span>
@@ -754,29 +754,29 @@ export function AgentProfiler({
                       {
                         title: 'Wariant oczekiwany (p50)',
                         tier: estResult.expected,
-                        accent: 'text-emerald-600 dark:text-emerald-400',
+                        accent: 'text-emerald-600',
                       },
                       {
                         title: 'Wariant konserwatywny (p90)',
                         tier: estResult.conservativeP90,
-                        accent: 'text-amber-600 dark:text-amber-400',
+                        accent: 'text-amber-600',
                       },
                       {
                         title: 'Sufit budżetowy (maxSteps)',
                         tier: estResult.worstCaseCeiling,
-                        accent: 'text-slate-900 dark:text-slate-100',
+                        accent: 'text-slate-900',
                       },
                     ].map(({ title, tier, accent }) => (
                       <div
                         key={title}
-                        className="p-4 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-2 text-xs"
+                        className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-2 text-xs"
                       >
-                        <p className="font-sans font-semibold text-slate-800 dark:text-slate-200">{title}</p>
+                        <p className="font-sans font-semibold text-slate-800">{title}</p>
                         <p className={`text-2xl font-semibold ${accent}`}>{formatUsd(tier.estimatedCostUsd)}</p>
-                        <p className="text-slate-600 dark:text-slate-300">
+                        <p className="text-slate-600">
                           Łącznie: <strong>{tier.totalTokens.toLocaleString('pl-PL')}</strong> tok · {tier.steps} kr. · ~{(tier.estimatedDurationMs / 1000).toFixed(1)} s
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] text-slate-500">
                           Wejście: {tier.inputTokens.toLocaleString('pl-PL')} · Wyjście: {tier.outputTokens.toLocaleString('pl-PL')} · Narzędzia: {tier.toolResultTokens.toLocaleString('pl-PL')} · Narzut powtórzeń: {tier.redundancyOverheadTokens.toLocaleString('pl-PL')}
                         </p>
                       </div>
@@ -784,17 +784,17 @@ export function AgentProfiler({
                   </div>
 
                   {/* Budget Fit Bar */}
-                  <div className="p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                  <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                      <span className="font-medium text-slate-800">
                         Ocena dopasowania do budżetu ({estResult.budgetAssessment.maxTokenBudget.toLocaleString('pl-PL')} tok):{' '}
                         <strong
                           className={
                             estResult.budgetAssessment.fitsP90
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                              ? 'text-emerald-600'
                               : estResult.budgetAssessment.fitsExpected
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-red-600 dark:text-red-400'
+                                ? 'text-amber-600'
+                                : 'text-red-600'
                           }
                         >
                           {estResult.budgetAssessment.fitsP90
@@ -804,11 +804,11 @@ export function AgentProfiler({
                               : 'Przekracza zadeklarowany budżet tokenów'}
                         </strong>
                       </span>
-                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="font-mono tabular-nums text-slate-500">
                         Wykorzystanie p50: {estResult.budgetAssessment.utilizationExpectedPct}%
                       </span>
                     </div>
-                    <div className="h-2 rounded bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 rounded bg-slate-200 overflow-hidden">
                       <div
                         className={`h-full transition-all ${
                           estResult.budgetAssessment.fitsP90
@@ -826,7 +826,7 @@ export function AgentProfiler({
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
                       <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-sans">
+                        <tr className="border-b border-slate-200 text-slate-500 font-sans">
                           <th className="py-2 pr-4 font-medium">Porównanie modeli AI</th>
                           <th className="py-2 px-4 font-medium text-right">Stawka Input / 1M</th>
                           <th className="py-2 px-4 font-medium text-right">Stawka Output / 1M</th>
@@ -834,20 +834,20 @@ export function AgentProfiler({
                           <th className="py-2 pl-4 font-medium text-right">Koszt konserwatywny (p90)</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      <tbody className="divide-y divide-slate-200">
                         {estResult.modelComparison.map((row) => {
                           const isCurrent = row.model === estResult.selectedPricing.model
                           return (
                             <tr
                               key={row.model}
-                              className={isCurrent ? 'bg-blue-50/60 dark:bg-blue-950/30 font-semibold' : ''}
+                              className={isCurrent ? 'bg-blue-50/60 font-semibold' : ''}
                             >
                               <td className="py-2 pr-4 font-sans">
                                 {row.label} {isCurrent ? '(wybrany)' : ''}
                               </td>
                               <td className="py-2 px-4 text-right">${row.inputUsdPer1M.toFixed(2)}</td>
                               <td className="py-2 px-4 text-right">${row.outputUsdPer1M.toFixed(2)}</td>
-                              <td className="py-2 px-4 text-right text-emerald-600 dark:text-emerald-400">
+                              <td className="py-2 px-4 text-right text-emerald-600">
                                 {formatUsd(row.expectedCostUsd)}
                               </td>
                               <td className="py-2 pl-4 text-right">{formatUsd(row.p90CostUsd)}</td>
@@ -861,10 +861,10 @@ export function AgentProfiler({
                   {/* Optimization Hints */}
                   {estResult.optimizationHints.length > 0 && (
                     <div className="space-y-1.5 text-xs">
-                      <p className="font-semibold text-slate-800 dark:text-slate-200">
+                      <p className="font-semibold text-slate-800">
                         Rekomendacje redukcji kosztu przed uruchomieniem:
                       </p>
-                      <ul className="list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-400">
+                      <ul className="list-disc pl-5 space-y-1 text-slate-600">
                         {estResult.optimizationHints.map((hint, idx) => (
                           <li key={idx}>{hint}</li>
                         ))}

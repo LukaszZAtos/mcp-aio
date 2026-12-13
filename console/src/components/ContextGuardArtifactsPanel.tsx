@@ -16,10 +16,10 @@ interface ContextGuardArtifactsPanelProps {
 }
 
 const EVENT_KIND_LABEL: Record<ContextGuardEventKind, { label: string; className: string }> = {
-  spill: { label: 'Przelanie do artefaktu', className: 'text-blue-600 dark:text-blue-400' },
-  loop_break: { label: 'Przerwana pętla', className: 'text-red-600 dark:text-red-400' },
-  cache_hit: { label: 'Cache odczytu', className: 'text-emerald-600 dark:text-emerald-400' },
-  duplicate_read_warning: { label: 'Powtórzony odczyt', className: 'text-amber-600 dark:text-amber-400' },
+  spill: { label: 'Przelanie do artefaktu', className: 'text-blue-600' },
+  loop_break: { label: 'Przerwana pętla', className: 'text-red-600' },
+  cache_hit: { label: 'Cache odczytu', className: 'text-emerald-600' },
+  duplicate_read_warning: { label: 'Powtórzony odczyt', className: 'text-amber-600' },
 }
 
 export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifactsPanelProps) {
@@ -191,52 +191,52 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300"
+          className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700"
         >
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
           {feedback}
         </div>
       )}
 
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Oszczędzone tokeny kontekstu</p>
-          <p className="mt-1.5 text-2xl font-semibold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+        <div className="p-4 rounded-lg bg-white border border-slate-200">
+          <p className="text-xs text-slate-500">Oszczędzone tokeny kontekstu</p>
+          <p className="mt-1.5 text-2xl font-semibold text-slate-900 font-mono tabular-nums">
             ~{(stats?.totalSavedEstimatedTokens ?? 0).toLocaleString('pl-PL')}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
             {(stats?.totalSavedChars ?? 0).toLocaleString('pl-PL')} znaków poza oknem LLM
           </p>
         </div>
-        <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Artefakty na dysku (SHA-256)</p>
-          <p className="mt-1.5 text-2xl font-semibold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+        <div className="p-4 rounded-lg bg-white border border-slate-200">
+          <p className="text-xs text-slate-500">Artefakty na dysku (SHA-256)</p>
+          <p className="mt-1.5 text-2xl font-semibold text-slate-900 font-mono tabular-nums">
             {stats?.totalArtifacts ?? 0}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
             {((stats?.totalBytesStored ?? 0) / 1024).toFixed(1)} KB · {telemetry?.spillsTriggered ?? 0} przelań w tej sesji serwera
           </p>
         </div>
-        <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Przerwane pętle błędów</p>
-          <p className="mt-1.5 text-2xl font-semibold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+        <div className="p-4 rounded-lg bg-white border border-slate-200">
+          <p className="text-xs text-slate-500">Przerwane pętle błędów</p>
+          <p className="mt-1.5 text-2xl font-semibold text-slate-900 font-mono tabular-nums">
             {telemetry?.loopBreaksTriggered ?? 0}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
             Próg: {status?.config.loopBreakerThreshold ?? 3} identyczne błędy z rzędu
           </p>
         </div>
-        <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Trafienia cache odczytów</p>
-          <p className="mt-1.5 text-2xl font-semibold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+        <div className="p-4 rounded-lg bg-white border border-slate-200">
+          <p className="text-xs text-slate-500">Trafienia cache odczytów</p>
+          <p className="mt-1.5 text-2xl font-semibold text-slate-900 font-mono tabular-nums">
             {telemetry?.readCacheHits ?? 0}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
             {telemetry?.duplicateReadWarnings ?? 0} ostrzeżeń duplikacji · {telemetry?.activeSessions ?? 0} sesji
           </p>
         </div>
@@ -244,13 +244,13 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
 
       {/* Guard Policy Controls */}
       {draftConfig && (
-        <section className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-4">
+        <section className="p-4 rounded-lg bg-white border border-slate-200 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-sm font-semibold text-slate-900">
                 Polityka Strażnika Kontekstu i Ochrony Pętli
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Działa automatycznie dla wszystkich narzędzi MCP (w tym <span className="font-mono">gateway</span> i <span className="font-mono">bridge_*</span>). Zredagowane wyniki przekraczające próg trafiają do niezmiennych artefaktów z paginacją i wyszukiwaniem.
               </p>
             </div>
@@ -259,7 +259,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 type="button"
                 disabled={resetting}
                 onClick={() => void handleResetTelemetry()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{resetting ? 'Resetowanie…' : 'Resetuj stan sesji'}</span>
@@ -276,9 +276,9 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-200">
             <div className="space-y-2 text-xs">
-              <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-200">
+              <label className="flex items-center gap-2 cursor-pointer text-slate-700">
                 <input
                   type="checkbox"
                   checked={draftConfig.enabled}
@@ -286,7 +286,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 />
                 <span>Strażnik Kontekstu aktywny</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-200">
+              <label className="flex items-center gap-2 cursor-pointer text-slate-700">
                 <input
                   type="checkbox"
                   checked={draftConfig.spillEnabled}
@@ -294,7 +294,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 />
                 <span>Auto-Spill dużych wyników</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-200">
+              <label className="flex items-center gap-2 cursor-pointer text-slate-700">
                 <input
                   type="checkbox"
                   checked={draftConfig.loopBreakerEnabled}
@@ -302,7 +302,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 />
                 <span>Loop Breaker (blokada pętli)</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-200">
+              <label className="flex items-center gap-2 cursor-pointer text-slate-700">
                 <input
                   type="checkbox"
                   checked={draftConfig.readCacheEnabled}
@@ -313,7 +313,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             </div>
 
             <div>
-              <label htmlFor="guard-max-inline" className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="guard-max-inline" className="block text-xs text-slate-600 mb-1">
                 Próg Auto-Spill (znaki inline)
               </label>
               <input
@@ -326,15 +326,15 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 onChange={(e) =>
                   setDraftConfig({ ...draftConfig, maxInlineOutputChars: Number(e.target.value) || 24000 })
                 }
-                className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
               />
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] text-slate-500">
                 Nadpisywalny per połączenie: <span className="font-mono">?maxOutputChars=6000</span>
               </p>
             </div>
 
             <div>
-              <label htmlFor="guard-loop-threshold" className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="guard-loop-threshold" className="block text-xs text-slate-600 mb-1">
                 Próg Loop Breaker (kolejne błędy)
               </label>
               <input
@@ -346,15 +346,15 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 onChange={(e) =>
                   setDraftConfig({ ...draftConfig, loopBreakerThreshold: Number(e.target.value) || 3 })
                 }
-                className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
               />
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] text-slate-500">
                 Bramka Zgód (<span className="font-mono">APPROVAL_REQUIRED</span>) nie zwiększa licznika.
               </p>
             </div>
 
             <div>
-              <label htmlFor="guard-cache-ttl" className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="guard-cache-ttl" className="block text-xs text-slate-600 mb-1">
                 TTL cache odczytów (ms)
               </label>
               <input
@@ -367,9 +367,9 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 onChange={(e) =>
                   setDraftConfig({ ...draftConfig, readCacheTtlMs: Number(e.target.value) || 30000 })
                 }
-                className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
               />
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] text-slate-500">
                 Każde narzędzie zapisujące natychmiast czyści cache sesji.
               </p>
             </div>
@@ -380,15 +380,15 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
       {/* Main Split: Artifacts + Events (Left) | Artifact Inspector & Grep (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 space-y-6">
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+          <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-slate-900">
                 Przelane artefakty ({artifacts.length})
               </h3>
               <button
                 type="button"
                 onClick={() => void loadAll()}
-                className="p-1.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                 aria-label="Odśwież artefakty"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -396,14 +396,14 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             </div>
 
             {artifacts.length === 0 ? (
-              <div className="p-6 text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
-                <p className="font-medium text-slate-700 dark:text-slate-300">Brak przelanych artefaktów</p>
+              <div className="p-6 text-xs text-slate-500 space-y-1.5">
+                <p className="font-medium text-slate-700">Brak przelanych artefaktów</p>
                 <p>
                   Gdy dowolne narzędzie MCP zwróci odpowiedź dłuższą niż próg inline, pełna zredagowana treść pojawi się tutaj wraz z oszczędnością tokenów.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[380px] overflow-y-auto">
+              <div className="divide-y divide-slate-200 max-h-[380px] overflow-y-auto">
                 {artifacts.map((art) => {
                   const isSelected = art.id === selectedId
                   return (
@@ -411,8 +411,8 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       key={art.id}
                       className={`px-4 py-3 flex items-start justify-between gap-3 transition-colors ${
                         isSelected
-                          ? 'bg-blue-50/70 dark:bg-blue-950/30'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          ? 'bg-blue-50/70'
+                          : 'hover:bg-slate-50'
                       }`}
                     >
                       <button
@@ -421,16 +421,16 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                         className="text-left min-w-0 flex-1 cursor-pointer"
                       >
                         <div className="flex items-center gap-2 text-xs font-mono">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">{art.id}</span>
+                          <span className="font-semibold text-slate-900 truncate">{art.id}</span>
                           <span className="text-slate-400" aria-hidden="true">·</span>
-                          <span className="text-blue-600 dark:text-blue-400 truncate">{art.tool}</span>
+                          <span className="text-blue-600 truncate">{art.tool}</span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 tabular-nums">
                           <span>{art.totalLines.toLocaleString('pl-PL')} linii</span>
                           <span aria-hidden="true">·</span>
                           <span>{art.totalChars.toLocaleString('pl-PL')} zn.</span>
                           <span aria-hidden="true">·</span>
-                          <span className="text-emerald-600 dark:text-emerald-400">
+                          <span className="text-emerald-600">
                             −~{art.savedEstimatedTokens.toLocaleString('pl-PL')} tok.
                           </span>
                           <span aria-hidden="true">·</span>
@@ -440,7 +440,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       <button
                         type="button"
                         onClick={() => void handleDeleteArtifact(art.id)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer shrink-0"
+                        className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
                         aria-label={`Usuń artefakt ${art.id}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -452,18 +452,18 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             )}
           </section>
 
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+          <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200">
+              <h3 className="text-xs font-semibold text-slate-900">
                 Ostatnie interwencje Strażnika ({status?.recentEvents.length ?? 0})
               </h3>
             </div>
             {!status || status.recentEvents.length === 0 ? (
-              <p className="p-4 text-xs text-slate-500 dark:text-slate-400">
+              <p className="p-4 text-xs text-slate-500">
                 Brak zarejestrowanych interwencji od uruchomienia serwera.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-64 overflow-y-auto">
+              <div className="divide-y divide-slate-200 max-h-64 overflow-y-auto">
                 {status.recentEvents.map((ev) => {
                   const meta = EVENT_KIND_LABEL[ev.kind]
                   return (
@@ -471,11 +471,11 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span className={`font-medium ${meta.className}`}>{meta.label}</span>
                         <span className="text-slate-400" aria-hidden="true">·</span>
-                        <span className="font-mono text-slate-700 dark:text-slate-200">{ev.tool}</span>
+                        <span className="font-mono text-slate-700">{ev.tool}</span>
                         <span className="text-slate-400" aria-hidden="true">·</span>
-                        <span className="text-slate-500 dark:text-slate-400 tabular-nums">{formatTimestamp(ev.createdAt)}</span>
+                        <span className="text-slate-500 tabular-nums">{formatTimestamp(ev.createdAt)}</span>
                       </div>
-                      <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{ev.detail}</p>
+                      <p className="text-slate-600 leading-relaxed">{ev.detail}</p>
                     </div>
                   )
                 })}
@@ -485,10 +485,10 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
         </div>
 
         {/* Right: Artifact Inspector */}
-        <section className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
           {!selectedId || !slice ? (
-            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
-              <p className="font-medium text-slate-700 dark:text-slate-300">
+            <div className="py-12 text-center text-xs text-slate-500 space-y-2">
+              <p className="font-medium text-slate-700">
                 Wybierz artefakt z listy po lewej stronie
               </p>
               <p>
@@ -497,13 +497,13 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200">
                 <div className="min-w-0">
-                  <h3 className="text-sm font-semibold font-mono text-slate-900 dark:text-slate-100">
+                  <h3 className="text-sm font-semibold font-mono text-slate-900">
                     {slice.artifact.id}
                   </h3>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    <span className="font-mono text-slate-700 dark:text-slate-300">{slice.artifact.tool}</span>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
+                    <span className="font-mono text-slate-700">{slice.artifact.tool}</span>
                     <span aria-hidden="true">·</span>
                     <span>{slice.totalLines.toLocaleString('pl-PL')} linii</span>
                     <span aria-hidden="true">·</span>
@@ -515,7 +515,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 <button
                   type="button"
                   onClick={() => void handleCopy(slice.artifact.id, `agentenv://artifacts/${slice.artifact.id}`)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {copiedId === slice.artifact.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedId === slice.artifact.id ? 'Skopiowano URI' : 'Kopiuj URI MCP'}</span>
@@ -534,10 +534,10 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       if (e.key === 'Enter') void handleGrep()
                     }}
                     placeholder="Szukaj w artefakcie (artifact_grep)…"
-                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer whitespace-nowrap">
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer whitespace-nowrap">
                   <input
                     type="checkbox"
                     checked={grepRegex}
@@ -560,7 +560,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       setGrepResult(null)
                       setGrepPattern('')
                     }}
-                    className="px-2.5 py-1.5 text-xs text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                    className="px-2.5 py-1.5 text-xs text-slate-600 hover:underline cursor-pointer"
                   >
                     Wyczyść
                   </button>
@@ -568,14 +568,14 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
               </div>
 
               {grepResult && (
-                <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-                  <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                <div className="space-y-2 pt-2 border-t border-slate-200">
+                  <p className="text-xs text-slate-600 tabular-nums">
                     Znaleziono <span className="font-semibold">{grepResult.totalMatches}</span> dopasowań dla{' '}
                     <span className="font-mono">{grepResult.pattern}</span>
                     {grepResult.truncated ? ' (pokazano pierwsze 40)' : ''}
                   </p>
                   {grepResult.matches.length === 0 ? (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Brak dopasowań.</p>
+                    <p className="text-xs text-slate-500">Brak dopasowań.</p>
                   ) : (
                     <div className="max-h-56 overflow-y-auto rounded-md bg-slate-950 text-slate-100 p-3 font-mono text-[11px] space-y-2">
                       {grepResult.matches.map((m) => (
@@ -597,7 +597,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
 
               {/* Paginated Line Viewer */}
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
                   <span>
                     Linie {slice.offsetLine}–{slice.offsetLine + Math.max(0, slice.returnedLines - 1)} z {slice.totalLines}
                   </span>
@@ -606,7 +606,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       type="button"
                       disabled={sliceLoading || offsetLine <= 1}
                       onClick={() => void loadArtifactSlice(selectedId, Math.max(1, offsetLine - 120))}
-                      className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100 disabled:opacity-40 cursor-pointer whitespace-nowrap"
                     >
                       Poprzednie 120
                     </button>
@@ -616,13 +616,13 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       onClick={() => {
                         if (slice.nextOffsetLine) void loadArtifactSlice(selectedId, slice.nextOffsetLine)
                       }}
-                      className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100 disabled:opacity-40 cursor-pointer whitespace-nowrap"
                     >
                       Następne 120
                     </button>
                   </div>
                 </div>
-                <pre className="p-3.5 rounded-md bg-slate-950 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-[420px] whitespace-pre-wrap break-words leading-relaxed">
+                <pre tabIndex={0} className="p-3.5 rounded-md bg-slate-950 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-[420px] whitespace-pre-wrap break-words leading-relaxed">
                   {sliceLoading ? 'Wczytywanie wycinka artefaktu…' : slice.content}
                 </pre>
               </div>

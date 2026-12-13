@@ -104,7 +104,7 @@ const KNOWN_NAMESPACES: Record<
   architect: {
     label: 'Agent Architect (architect/*)',
     agentRole: 'Architektura Systemu & Kontrakty API',
-    color: '#2563EB',
+    color: 'var(--chart-1)',
     description: 'Wzorce projektowe, kontrakty REST/MCP, decyzje o schematach i strukturze komponentów.',
   },
   'security-auditor': {
@@ -122,7 +122,7 @@ const KNOWN_NAMESPACES: Record<
   'mcp-dogfood': {
     label: 'MCP Self-Evolution (mcp-dogfood/*)',
     agentRole: 'Autonomiczny Dogfooding & Telemetria Śladów',
-    color: '#059669',
+    color: 'var(--chart-3)',
     description: 'Wnioski z autodiagnostyki MCP-AIO, ewolucja skilli v1→v2 i dyrektywy optymalizacji promptów.',
   },
   'shared-core': {

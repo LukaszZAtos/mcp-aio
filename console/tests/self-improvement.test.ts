@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer as createHttpServer } from 'node:http'
-import { appendFile, chmod, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -13366,6 +13366,7 @@ async function runTests(): Promise<void> {
     await runStoreMigrationSuite(tempRoot)
     await runStoreQuarantineSuite(tempRoot)
     await runDocsContractSuite(tempRoot)
+    await runThemeSuite()
     await runIrreversibleRegistrySuite(tempRoot)
     await runHardenedSandboxSuite(tempRoot)
     await runAuditBundleSuite(tempRoot)
@@ -13378,7 +13379,7 @@ async function runTests(): Promise<void> {
     await agentControlSuites.runAgentControlRestSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlViewSuite(tempRoot)
 
-    process.stdout.write('ALL 80 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 81 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -21992,4 +21993,130 @@ async function runBlockerSuite(tempRoot: string): Promise<void> {
       'no agent-facing string in the MCP server sources contains Polish diacritics',
     )
   }
+}
+
+/**
+ * 81. Console themes: one token set per theme, WCAG contrast for every pair,
+ * no `dark:` variant anywhere, and a saved choice applied before first paint.
+ */
+const THEME_TOKENS = [
+  'bg',
+  'surface',
+  'border',
+  'text',
+  'muted',
+  'accent',
+  'accent-2',
+  'success',
+  'warn',
+  'error',
+  'code',
+] as const
+
+function relativeLuminance(hex: string): number {
+  const value = hex.replace('#', '')
+  const channels = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16) / 255)
+  const linear = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x)
+  return (light! + 0.05) / (dark! + 0.05)
+}
+
+/** A failing pair, or null when the tokens clear every threshold. */
+function firstContrastFailure(tokens: Record<string, string>): string | null {
+  const pairs: Array<[string, string, number]> = [
+    ['text', 'bg', 4.5],
+    ['text', 'surface', 4.5],
+    ['muted', 'surface', 4.5],
+    ['accent', 'bg', 4.5],
+    ['accent', 'surface', 3],
+    ['accent-2', 'bg', 4.5],
+    ['success', 'bg', 4.5],
+    ['warn', 'bg', 4.5],
+    ['error', 'bg', 4.5],
+    ['code', 'bg', 4.5],
+  ]
+  for (const [fg, bg, minimum] of pairs) {
+    const ratio = contrastRatio(tokens[fg]!, tokens[bg]!)
+    if (ratio < minimum) {
+      return `${fg} on ${bg}: ${ratio.toFixed(2)} < ${minimum}`
+    }
+  }
+  return null
+}
+
+function parseThemeTokens(css: string): Map<string, Record<string, string>> {
+  const themes = new Map<string, Record<string, string>>()
+  const block = /(?::root,\s*)?\[data-theme='([a-z-]+)'\]\s*\{([^}]*)\}/g
+  let match: RegExpExecArray | null
+  while ((match = block.exec(css)) !== null) {
+    const [, id, body] = match
+    const tokens: Record<string, string> = {}
+    const variable = /--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g
+    let entry: RegExpExecArray | null
+    while ((entry = variable.exec(body!)) !== null) {
+      tokens[entry[1]!] = entry[2]!
+    }
+    themes.set(id!, tokens)
+  }
+  return themes
+}
+
+async function sourceFiles(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const files: string[] = []
+  for (const entry of entries) {
+    const full = join(directory, entry.name)
+    if (entry.isDirectory()) files.push(...(await sourceFiles(full)))
+    else if (/\.(tsx?|css)$/.test(entry.name)) files.push(full)
+  }
+  return files
+}
+
+async function runThemeSuite(): Promise<void> {
+  const css = await readFile(join(process.cwd(), 'src', 'index.css'), 'utf8')
+  const themeModule = await readFile(join(process.cwd(), 'src', 'lib', 'theme.ts'), 'utf8')
+  const boot = await readFile(join(process.cwd(), 'public', 'theme-boot.js'), 'utf8')
+  const html = await readFile(join(process.cwd(), 'index.html'), 'utf8')
+
+  const declared = [...themeModule.matchAll(/id: '([a-z-]+)'/g)].map((m) => m[1]!)
+  const parsed = parseThemeTokens(css)
+  assert.deepEqual([...parsed.keys()].sort(), [...declared].sort(), 'every declared theme has one token block, and no block is orphaned')
+  assert.equal(declared[0], 'phosphor', 'phosphor stays the first and default theme')
+  assert.equal(declared.length, 8, 'eight themes')
+
+  for (const id of declared) {
+    const tokens = parsed.get(id)!
+    for (const token of THEME_TOKENS) {
+      assert.match(tokens[token] ?? '', /^#[0-9a-f]{6}$/i, `${id} defines --${token}`)
+    }
+    const failure = firstContrastFailure(tokens)
+    assert.equal(failure, null, `${id} clears every contrast threshold (${failure ?? 'ok'})`)
+  }
+
+  // The checker itself must catch a bad palette, not only pass good ones.
+  const broken = { ...(parsed.get('paper') as Record<string, string>), muted: '#a8a8a8' }
+  assert.ok(firstContrastFailure(broken)?.startsWith('muted on surface'), 'a muted token below 4.5:1 fails the suite')
+
+  for (const chart of [1, 2, 3, 4, 5, 6]) {
+    assert.ok(css.includes(`--chart-${chart}:`), `--chart-${chart} exists so charts follow the theme`)
+  }
+
+  const files = await sourceFiles(join(process.cwd(), 'src'))
+  const offenders: string[] = []
+  for (const file of files) {
+    const text = await readFile(file, 'utf8')
+    if (/(^|\s)dark:[^\s"'`]+/.test(text)) offenders.push(`${file.replace(process.cwd() + '/', '')} (dark:)`)
+    if (/(bg|text|border|fill|stroke)-\[#[0-9a-fA-F]{3,8}\]/.test(text)) offenders.push(`${file.replace(process.cwd() + '/', '')} (literal colour class)`)
+  }
+  assert.deepEqual(offenders, [], 'no view carries a dark: variant or a literal colour class')
+
+  assert.ok(html.includes('data-theme="phosphor"'), 'the document starts on the default theme')
+  assert.ok(boot.includes("localStorage.getItem('theme.name')"), 'the boot script reads the saved theme before first paint')
+  assert.ok(boot.includes('dataset.theme = theme'), 'the boot script sets the theme before React mounts')
+
+  process.stdout.write('ok   8 themes, every contrast pair on or above its threshold, no dark: variant, saved before paint\n')
 }

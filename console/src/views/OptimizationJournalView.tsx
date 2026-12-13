@@ -319,17 +319,17 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+              <h2 className="text-base font-bold text-slate-900 tracking-tight">
                 Dziennik Optymalizacji, Agent Pattern Analyzer &amp; Insight Engine
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 Wykrywanie nieefektywnych sekwencji wywołań narzędzi w Dojo, automatyczna generacja Macro-Tooli MCP oraz analiza przed/po opóźnień i kosztów tokenowych.
               </p>
             </div>
@@ -349,7 +349,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             type="button"
             onClick={() => void handleAnalyzeTraces()}
             disabled={analyzing}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <Zap className="w-3.5 h-3.5" />
             <span>{analyzing ? 'Analiza...' : 'Agent Insight Engine'}</span>
@@ -357,7 +357,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           <button
             type="button"
             onClick={() => void loadData()}
-            className="p-2 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+            className="p-2 rounded-md border border-slate-300 hover:bg-slate-100 text-slate-600 cursor-pointer shrink-0"
             title="Odśwież dane"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -366,28 +366,28 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       </div>
 
       {feedback && (
-        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-md text-xs text-emerald-800 dark:text-emerald-200 flex items-center justify-between">
+        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-800 flex items-center justify-between">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="text-emerald-600 hover:text-emerald-800 font-bold cursor-pointer">×</button>
         </div>
       )}
 
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-md text-xs text-red-800 dark:text-red-200 flex items-center justify-between">
+        <div className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-800 flex items-center justify-between">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="text-red-600 hover:text-red-800 font-bold cursor-pointer">×</button>
         </div>
       )}
 
       {/* Sub-tab Navigation */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         <button
           type="button"
           onClick={() => setSubTab('patterns')}
           className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             subTab === 'patterns'
               ? 'bg-indigo-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           Agent Pattern Analyzer &amp; Macro-Tools ({patterns.length} wzorców · {macros.length} aktywnych)
@@ -398,7 +398,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             subTab === 'journal'
               ? 'bg-indigo-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           Dziennik Refaktoryzacji Przed/Po ({optimizations.length})
@@ -409,7 +409,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             subTab === 'insights'
               ? 'bg-indigo-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           Agent Insight Engine ({findings.length})
@@ -420,7 +420,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             subTab === 'roi'
               ? 'bg-indigo-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           FinOps ROI &amp; Cross-Agent Cache ({roiReport?.monthlyProjection.roiMultiplier ?? 0}x ROI · Uzasadnienie Zakupu)
@@ -430,10 +430,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       {subTab === 'patterns' && (
         <div className="space-y-6">
           {/* Telemetry summary strip */}
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+          <div className="bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
             <div className="pt-2 sm:pt-0 sm:px-3 first:pl-0">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block">Przeskanowane ślady Dojo</span>
-              <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+              <span className="text-xs text-slate-500 block">Przeskanowane ślady Dojo</span>
+              <span className="text-lg font-bold font-mono tabular-nums text-slate-900">
                 {patternReport?.totalTracesScanned ?? 0}
               </span>
               <span className="text-[11px] text-slate-500 block">
@@ -441,22 +441,22 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block">Wykryte nieefektywne sekwencje</span>
-              <span className="text-lg font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
+              <span className="text-xs text-slate-500 block">Wykryte nieefektywne sekwencje</span>
+              <span className="text-lg font-bold font-mono tabular-nums text-indigo-600">
                 {patterns.length}
               </span>
               <span className="text-[11px] text-slate-500 block">Powtarzalne łańcuchy 2–3 narzędzi</span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block">Aktywne Macro-Toole MCP</span>
-              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span className="text-xs text-slate-500 block">Aktywne Macro-Toole MCP</span>
+              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600">
                 {macros.length}
               </span>
               <span className="text-[11px] text-slate-500 block">Gotowe do wywołania w 1 turze</span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block">Łączny potencjał redukcji latencji</span>
-              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span className="text-xs text-slate-500 block">Łączny potencjał redukcji latencji</span>
+              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600">
                 -{patternReport?.totalEstimatedLatencySavingsMs ?? 0} ms
               </span>
               <span className="text-[11px] text-slate-500 block">Eliminacja pośrednich tur LLM</span>
@@ -465,10 +465,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left: Recurring Inefficient Tool Sequences Table */}
-            <div className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col">
-              <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col">
+              <div className="p-4 border-b border-slate-200 flex items-center justify-between">
                 <div>
-                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-xs font-semibold text-slate-900">
                     Wykryte Nieefektywne Sekwencje Wywołań w Dojo
                   </h3>
                   <p className="text-[11px] text-slate-500">
@@ -482,7 +482,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
               <div className="overflow-x-auto flex-1">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                  <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3">Sekwencja Narzędzi / Proponowane Makro</th>
                       <th className="px-4 py-3 text-right">Wystąpienia</th>
@@ -490,7 +490,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                       <th className="px-4 py-3 text-right">Zysk Latencji</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-200">
                     {patterns.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
@@ -506,16 +506,16 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             onClick={() => setSelectedPatternId(pat.id)}
                             className={`cursor-pointer transition-colors ${
                               isSelected
-                                ? 'bg-indigo-50/70 dark:bg-indigo-950/30'
-                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                                ? 'bg-indigo-50/70'
+                                : 'hover:bg-slate-50'
                             }`}
                           >
                             <td className="px-4 py-3">
-                              <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                              <div className="font-mono font-semibold text-slate-900">
                                 {pat.sequence.join(' → ')}
                               </div>
                               <div className="text-[11px] text-slate-500 mt-0.5">
-                                <span className="font-mono text-indigo-600 dark:text-indigo-400">
+                                <span className="font-mono text-indigo-600">
                                   {pat.proposedMacro.macroName}
                                 </span>
                                 <span aria-hidden="true"> · </span>
@@ -524,7 +524,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                                 </span>
                               </div>
                             </td>
-                            <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                            <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">
                               {pat.occurrences}×
                               <span className="block text-[10px] text-slate-400">
                                 {pat.affectedSessionIds.length} sesji
@@ -534,12 +534,12 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                               <span className="text-slate-400 line-through mr-1.5">
                                 {pat.avgSequentialLatencyMs}ms
                               </span>
-                              <span className="font-semibold text-slate-900 dark:text-slate-100">
+                              <span className="font-semibold text-slate-900">
                                 {pat.estimatedMacroLatencyMs}ms
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right font-mono tabular-nums">
-                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                              <span className="text-emerald-600 font-semibold">
                                 -{pat.latencyReductionPct}% (-{pat.latencyReductionMs}ms)
                               </span>
                               <span className="block text-[10px] text-slate-400">
@@ -556,17 +556,17 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             </div>
 
             {/* Right: Proposed Macro-Tool Inspector & 1-Click Promotion */}
-            <div className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 flex flex-col space-y-4">
+            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 flex flex-col space-y-4">
               {selectedPattern ? (
                 <>
-                  <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                  <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
                     <div>
-                      <div className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">
+                      <div className="text-[11px] font-mono text-indigo-600">
                         <span>{selectedPattern.proposedMacro.macroName}</span>
                         <span aria-hidden="true"> · </span>
                         <span>{selectedPattern.sequence.length} kroki w 1 wywołaniu</span>
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                      <h3 className="text-sm font-bold text-slate-900 mt-0.5">
                         {selectedPattern.proposedMacro.title}
                       </h3>
                     </div>
@@ -587,53 +587,53 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     </button>
                   </div>
 
-                  <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+                  <div className="text-xs text-slate-600 space-y-2">
                     <p>{selectedPattern.proposedMacro.description}</p>
-                    <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-md">
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 block mb-0.5">
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+                      <span className="font-semibold text-slate-800 block mb-0.5">
                         Diagnoza wąskiego gardła latencji:
                       </span>
-                      <span className="text-slate-600 dark:text-slate-400">
+                      <span className="text-slate-600">
                         {selectedPattern.inefficiencyReason}
                       </span>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2.5 text-xs font-mono tabular-nums">
-                    <div className="p-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-md">
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-md">
                       <span className="text-[11px] font-sans text-slate-500 block">Przed (Sekwencja)</span>
-                      <span className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                      <span className="text-sm font-bold text-slate-700">
                         {selectedPattern.avgSequentialLatencyMs} ms
                       </span>
                     </div>
-                    <div className="p-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-md">
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-md">
                       <span className="text-[11px] font-sans text-slate-500 block">Po (Macro-Tool)</span>
-                      <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="text-sm font-bold text-emerald-600">
                         {selectedPattern.estimatedMacroLatencyMs} ms
                       </span>
                     </div>
-                    <div className="p-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-md">
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-md">
                       <span className="text-[11px] font-sans text-slate-500 block">Zysk tokenów</span>
-                      <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
+                      <span className="text-sm font-bold text-indigo-600">
                         -{selectedPattern.estimatedTokenSavingsPerCall} tok
                       </span>
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
+                    <span className="text-xs font-semibold text-slate-800 block">
                       Skonsolidowany potok wykonawczy Macro-Toola:
                     </span>
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
+                    <div className="divide-y divide-slate-200 border border-slate-200 rounded-md overflow-hidden">
                       {selectedPattern.proposedMacro.steps.map((step) => (
-                        <div key={step.stepIndex} className="p-2.5 bg-slate-50/50 dark:bg-slate-900/40 text-xs flex items-start justify-between gap-2">
+                        <div key={step.stepIndex} className="p-2.5 bg-slate-50/50 text-xs flex items-start justify-between gap-2">
                           <div>
-                            <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                            <span className="font-mono font-semibold text-indigo-600">
                               {step.stepIndex}. {step.toolName}
                             </span>
                             <p className="text-[11px] text-slate-500 mt-0.5">{step.description}</p>
                           </div>
-                          <code className="font-mono text-[10px] text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded shrink-0">
+                          <code className="font-mono text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
                             {JSON.stringify(step.argsTemplate)}
                           </code>
                         </div>
@@ -650,10 +650,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           </div>
 
           {/* Active Registered Macro-Tools & Single-Turn Execution Tester */}
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-bold text-slate-900">
                   Zarejestrowane Macro-Toole MCP i Konsola Wykonawcza 1-Turn
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -663,7 +663,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <button
                 type="button"
                 onClick={() => onNavigate('mcp-catalog')}
-                className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-indigo-600 hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
                 Otwórz Katalog Narzędzi MCP →
               </button>
@@ -677,7 +677,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-6 overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                    <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                       <tr>
                         <th className="px-3 py-2.5">Macro-Tool</th>
                         <th className="px-3 py-2.5">Łańcuch</th>
@@ -686,7 +686,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                         <th className="px-3 py-2.5 text-right">Akcje</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-200">
                       {macros.map((m) => {
                         const isSel = m.id === selectedMacro?.id
                         return (
@@ -694,19 +694,19 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             key={m.id}
                             onClick={() => setSelectedMacroId(m.id)}
                             className={`cursor-pointer transition-colors ${
-                              isSel ? 'bg-indigo-50/70 dark:bg-indigo-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              isSel ? 'bg-indigo-50/70' : 'hover:bg-slate-50'
                             }`}
                           >
-                            <td className="px-3 py-2.5 font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                            <td className="px-3 py-2.5 font-mono font-semibold text-indigo-600">
                               {m.macroName}
                             </td>
-                            <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                            <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">
                               {m.sequence.join(' → ')}
                             </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-600 font-semibold">
                               -{m.latencyReductionPct}%
                             </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700">
                               {m.invocationsCount}
                             </td>
                             <td className="px-3 py-2.5 text-right">
@@ -729,15 +729,15 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   </table>
                 </div>
 
-                <div className="lg:col-span-6 border border-slate-200 dark:border-slate-800 rounded-md p-4 space-y-3 bg-slate-50/40 dark:bg-slate-900/30">
+                <div className="lg:col-span-6 border border-slate-200 rounded-md p-4 space-y-3 bg-slate-50/40">
                   {selectedMacro ? (
                     <>
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <span className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                          <span className="font-mono text-xs font-bold text-indigo-600">
                             {selectedMacro.macroName}
                           </span>
-                          <p className="text-xs text-slate-600 dark:text-slate-300">{selectedMacro.title}</p>
+                          <p className="text-xs text-slate-600">{selectedMacro.title}</p>
                         </div>
                         <button
                           type="button"
@@ -756,7 +756,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                           {selectedMacro.parameters.map((param) => (
                             <label key={param.name} className="block text-xs">
-                              <span className="text-slate-600 dark:text-slate-400 font-mono block mb-1">
+                              <span className="text-slate-600 font-mono block mb-1">
                                 {param.name} ({param.type})
                               </span>
                               <input
@@ -765,7 +765,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                                 onChange={(e) =>
                                   setMacroArgsDraft((prev) => ({ ...prev, [param.name]: e.target.value }))
                                 }
-                                className="w-full px-2.5 py-1.5 bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 rounded text-xs font-mono text-slate-900 dark:text-slate-100"
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded text-xs font-mono text-slate-900"
                               />
                             </label>
                           ))}
@@ -773,9 +773,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                       )}
 
                       {lastMacroOutcome && lastMacroOutcome.macroId === selectedMacro.id && (
-                        <div className="pt-2 space-y-2 border-t border-slate-200 dark:border-slate-800">
+                        <div className="pt-2 space-y-2 border-t border-slate-200">
                           <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                            <span className="text-emerald-600 font-semibold">
                               Status: {lastMacroOutcome.status} · Czas całkowity: {lastMacroOutcome.totalDurationMs} ms
                             </span>
                             <span className="text-slate-500">
@@ -794,7 +794,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                                   </span>
                                   <span>{sr.durationMs} ms</span>
                                 </div>
-                                <pre className="text-[10px] text-slate-400 truncate mt-0.5">
+                                <pre tabIndex={0} className="text-[10px] text-slate-400 truncate mt-0.5">
                                   {sr.outputExcerpt || '(brak wyjścia tekstowego)'}
                                 </pre>
                               </div>
@@ -814,9 +814,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       {subTab === 'journal' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left: Optimization Records Table */}
-          <div className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-3">
+              <h3 className="text-xs font-semibold text-slate-900">
                 Historia Zmian i Metryki Przed/Po
               </h3>
               <div className="relative">
@@ -826,14 +826,14 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   placeholder="Filtruj skill lub tytuł..."
                   value={skillFilter}
                   onChange={(e) => setSkillFilter(e.target.value)}
-                  className="pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 rounded-md text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-indigo-500 w-48 sm:w-60"
+                  className="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-indigo-500 w-48 sm:w-60"
                 />
               </div>
             </div>
 
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-3">Skill / Kategoria</th>
                     <th className="px-4 py-3">Opis i Wersje</th>
@@ -841,7 +841,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     <th className="px-4 py-3 text-right">Delta Kosztu</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-200">
                   {filteredOptimizations.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
@@ -859,12 +859,12 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                           onClick={() => setSelectedOptId(item.id)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-indigo-50/70 dark:bg-indigo-950/30'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              ? 'bg-indigo-50/70'
+                              : 'hover:bg-slate-50'
                           }`}
                         >
                           <td className="px-4 py-3">
-                            <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400 block">
+                            <span className="font-mono font-semibold text-indigo-600 block">
                               {item.skillSlug}
                             </span>
                             <span className="text-[11px] text-slate-500 font-mono">
@@ -872,7 +872,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             </span>
                           </td>
                           <td className="px-4 py-3">
-                            <p className="font-medium text-slate-900 dark:text-slate-100 truncate max-w-xs">{item.title}</p>
+                            <p className="font-medium text-slate-900 truncate max-w-xs">{item.title}</p>
                             <span className="font-mono text-[11px] text-slate-500">
                               {item.skillVersionBefore} → {item.skillVersionAfter}
                             </span>
@@ -880,7 +880,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                           <td className="px-4 py-3 text-right font-mono tabular-nums">
                             <span
                               className={`inline-flex items-center gap-0.5 font-semibold ${
-                                latDelta <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                                latDelta <= 0 ? 'text-emerald-600' : 'text-red-600'
                               }`}
                             >
                               {latDelta <= 0 ? <ArrowDownRight className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
@@ -893,7 +893,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                           <td className="px-4 py-3 text-right font-mono tabular-nums">
                             <span
                               className={`inline-flex items-center gap-0.5 font-semibold ${
-                                costDelta <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                                costDelta <= 0 ? 'text-emerald-600' : 'text-red-600'
                               }`}
                             >
                               {costDelta <= 0 ? <ArrowDownRight className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
@@ -913,39 +913,39 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           </div>
 
           {/* Right: Detailed Diff & Before/After Comparison Inspector */}
-          <div className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 flex flex-col space-y-4">
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 flex flex-col space-y-4">
             {selectedOpt ? (
               <>
-                <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
                   <div>
-                    <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 block">
+                    <span className="text-[11px] font-mono text-indigo-600 block">
                       {selectedOpt.skillSlug} · {selectedOpt.category}
                     </span>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{selectedOpt.title}</h3>
+                    <h3 className="text-sm font-bold text-slate-900">{selectedOpt.title}</h3>
                   </div>
                   <span className="font-mono tabular-nums text-[11px] text-slate-500 whitespace-nowrap">
                     {formatTimestamp(selectedOpt.createdAt)}
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{selectedOpt.description}</p>
+                <p className="text-xs text-slate-600 leading-relaxed">{selectedOpt.description}</p>
 
                 {/* Metric Cards Before / After */}
                 <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-md border border-slate-200 dark:border-slate-800">
+                  <div className="p-3 bg-slate-50 rounded-md border border-slate-200">
                     <span className="text-[11px] text-slate-500 block">Opóźnienie (Latency)</span>
                     <div className="flex items-baseline justify-between mt-1 font-mono tabular-nums">
                       <span className="text-xs text-slate-400 line-through">
                         {selectedOpt.beforeAfterComparison.latencyBeforeMs} ms
                       </span>
-                      <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <span className="text-sm font-bold text-slate-900">
                         {selectedOpt.beforeAfterComparison.latencyAfterMs} ms
                       </span>
                     </div>
                     <span
                       className={`text-[11px] font-mono tabular-nums font-semibold block mt-1 ${
                         selectedOpt.beforeAfterComparison.latencyDeltaPct <= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-emerald-600'
                           : 'text-red-600'
                       }`}
                     >
@@ -953,20 +953,20 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     </span>
                   </div>
 
-                  <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-md border border-slate-200 dark:border-slate-800">
+                  <div className="p-3 bg-slate-50 rounded-md border border-slate-200">
                     <span className="text-[11px] text-slate-500 block">Koszt Tokenowy</span>
                     <div className="flex items-baseline justify-between mt-1 font-mono tabular-nums">
                       <span className="text-xs text-slate-400 line-through">
                         {selectedOpt.beforeAfterComparison.costBeforeTokens} tok
                       </span>
-                      <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <span className="text-sm font-bold text-slate-900">
                         {selectedOpt.beforeAfterComparison.costAfterTokens} tok
                       </span>
                     </div>
                     <span
                       className={`text-[11px] font-mono tabular-nums font-semibold block mt-1 ${
                         selectedOpt.beforeAfterComparison.costDeltaPct <= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-emerald-600'
                           : 'text-red-600'
                       }`}
                     >
@@ -978,13 +978,13 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 {/* Visual Diff Markdown Inspector */}
                 <div className="space-y-1.5 flex-1 flex flex-col">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                       <FileCode2 className="w-3.5 h-3.5 text-indigo-500" />
                       Wizualny Diff ({selectedOpt.skillVersionBefore} → {selectedOpt.skillVersionAfter})
                     </span>
                     <span className="text-[11px] font-mono text-slate-500">Autor: {selectedOpt.author}</span>
                   </div>
-                  <pre className="p-3 bg-slate-950 text-emerald-400 font-mono text-[11px] rounded-md overflow-x-auto flex-1 max-h-64 whitespace-pre-wrap leading-relaxed">
+                  <pre tabIndex={0} className="p-3 bg-slate-950 text-emerald-400 font-mono text-[11px] rounded-md overflow-x-auto flex-1 max-h-64 whitespace-pre-wrap leading-relaxed">
                     {selectedOpt.diffMarkdown}
                   </pre>
                 </div>
@@ -1001,9 +1001,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       {subTab === 'insights' && (
         /* Agent Insight Engine Tab */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-slate-900">
                 Wykryte Wzorce i Zalecenia Insight Engine
               </h3>
               <span className="font-mono tabular-nums text-xs text-slate-500">{findings.length} zaleceń</span>
@@ -1011,7 +1011,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-3">Zalecenie / Kategoria</th>
                     <th className="px-4 py-3">Wzorzec w Śladach</th>
@@ -1019,7 +1019,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     <th className="px-4 py-3 text-right">Pewność</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-200">
                   {findings.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
@@ -1035,27 +1035,27 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                           onClick={() => setSelectedFindingId(finding.id)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-indigo-50/70 dark:bg-indigo-950/30'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              ? 'bg-indigo-50/70'
+                              : 'hover:bg-slate-50'
                           }`}
                         >
                           <td className="px-4 py-3">
-                            <p className="font-semibold text-slate-900 dark:text-slate-100">{finding.title}</p>
+                            <p className="font-semibold text-slate-900">{finding.title}</p>
                             <span className="text-[11px] text-slate-500 font-mono">
                               {finding.category}
                             </span>
                           </td>
                           <td className="px-4 py-3">
-                            <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 block truncate max-w-xs">
+                            <span className="font-mono text-[11px] text-slate-600 block truncate max-w-xs">
                               {finding.tracePattern}
                             </span>
                             <span className="text-[10px] text-slate-400">Skill: {finding.skillSlug ?? 'ogólny'}</span>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
+                          <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-600 font-semibold">
                             -{finding.estimatedTokenSavingsPerRun} tok
                             <span className="block text-[10px] text-slate-400">-{finding.estimatedLatencySavingsMs}ms</span>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-indigo-600 dark:text-indigo-400">
+                          <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-indigo-600">
                             {finding.confidenceScore}%
                           </td>
                         </tr>
@@ -1067,54 +1067,54 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 flex flex-col space-y-4">
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 flex flex-col space-y-4">
             {selectedFinding ? (
               <>
-                <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
                   <div>
-                    <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 block">
+                    <span className="text-[11px] font-mono text-indigo-600 block">
                       Zalecenie Insight Engine · Pewność {selectedFinding.confidenceScore}%
                     </span>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{selectedFinding.title}</h3>
+                    <h3 className="text-sm font-bold text-slate-900">{selectedFinding.title}</h3>
                   </div>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   <div>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Obserwacja ze śladów Dojo:</span>
-                    <p className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-md text-slate-600 dark:text-slate-300 leading-relaxed border border-slate-200 dark:border-slate-800">
+                    <span className="font-semibold text-slate-700 block mb-1">Obserwacja ze śladów Dojo:</span>
+                    <p className="p-3 bg-slate-50 rounded-md text-slate-600 leading-relaxed border border-slate-200">
                       {selectedFinding.observation}
                     </p>
                   </div>
 
                   <div>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Rekomendowana Refaktoryzacja:</span>
-                    <p className="p-3 bg-indigo-50/50 dark:bg-indigo-950/20 rounded-md text-indigo-900 dark:text-indigo-200 leading-relaxed border border-indigo-200 dark:border-indigo-800/60">
+                    <span className="font-semibold text-slate-700 block mb-1">Rekomendowana Refaktoryzacja:</span>
+                    <p className="p-3 bg-indigo-50/50 rounded-md text-indigo-900 leading-relaxed border border-indigo-200">
                       {selectedFinding.recommendedRefactoring}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 pt-2 font-mono tabular-nums">
-                    <div className="p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-md border border-slate-200 dark:border-slate-800">
+                    <div className="p-2.5 bg-slate-50 rounded-md border border-slate-200">
                       <span className="text-[11px] font-sans text-slate-500 block">Szac. Zysk Tokenów</span>
-                      <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="text-sm font-bold text-emerald-600">
                         -{selectedFinding.estimatedTokenSavingsPerRun} tok / run
                       </span>
                     </div>
-                    <div className="p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-md border border-slate-200 dark:border-slate-800">
+                    <div className="p-2.5 bg-slate-50 rounded-md border border-slate-200">
                       <span className="text-[11px] font-sans text-slate-500 block">Szac. Zysk Opóźnienia</span>
-                      <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="text-sm font-bold text-emerald-600">
                         -{selectedFinding.estimatedLatencySavingsMs} ms
                       </span>
                     </div>
                   </div>
 
                   <div className="space-y-1.5 pt-2">
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                       <FileCode2 className="w-3.5 h-3.5 text-indigo-500" />
                       Sugerowany Patch (SKILL.md)
                     </span>
-                    <pre className="p-3 bg-slate-950 text-emerald-400 font-mono text-[11px] rounded-md overflow-x-auto max-h-48 whitespace-pre-wrap leading-relaxed">
+                    <pre tabIndex={0} className="p-3 bg-slate-950 text-emerald-400 font-mono text-[11px] rounded-md overflow-x-auto max-h-48 whitespace-pre-wrap leading-relaxed">
                       {selectedFinding.suggestedDiffMarkdown}
                     </pre>
                   </div>
@@ -1132,10 +1132,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       {subTab === 'roi' && roiReport && (
         <div className="space-y-6">
           {/* Top Executive ROI KPI Strip */}
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+          <div className="bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
             <div className="pt-2 sm:pt-0 sm:px-3 first:pl-0">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block">Miesięczna Wartość Brutto</span>
-              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span className="text-xs text-slate-500 block">Miesięczna Wartość Brutto</span>
+              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600">
                 ${roiReport.monthlyProjection.monthlyGrossValueUsd.toLocaleString('en-US')} / mies.
               </span>
               <span className="text-[11px] text-slate-500 font-mono tabular-nums block">
@@ -1143,8 +1143,8 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block">Mnożnik Zwrotu (ROI Multiple)</span>
-              <span className="text-lg font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
+              <span className="text-xs text-slate-500 block">Mnożnik Zwrotu (ROI Multiple)</span>
+              <span className="text-lg font-bold font-mono tabular-nums text-indigo-600">
                 {roiReport.monthlyProjection.roiMultiplier}x ROI
               </span>
               <span className="text-[11px] text-slate-500 font-mono tabular-nums block">
@@ -1152,8 +1152,8 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block">Oszczędność Czasu Inżynierów</span>
-              <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+              <span className="text-xs text-slate-500 block">Oszczędność Czasu Inżynierów</span>
+              <span className="text-lg font-bold font-mono tabular-nums text-slate-900">
                 {roiReport.monthlyProjection.projectedMonthlyEngineeringHoursSaved} h / mies.
               </span>
               <span className="text-[11px] text-slate-500 font-mono tabular-nums block">
@@ -1161,8 +1161,8 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400 block">Redukcja Tokenów &amp; Cross-Agent Cache</span>
-              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span className="text-xs text-slate-500 block">Redukcja Tokenów &amp; Cross-Agent Cache</span>
+              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600">
                 {(roiReport.monthlyProjection.projectedMonthlyTokenSavings / 1_000_000).toFixed(2)}M tok / mies.
               </span>
               <span className="text-[11px] text-slate-500 font-mono tabular-nums block">
@@ -1172,10 +1172,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           </div>
 
           {/* Interactive Team & Financial Parameters Calculator */}
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
-                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-xs font-semibold text-slate-900">
                   Kalkulator Uzasadnienia Zakupu (FinOps Procurement &amp; Team ROI Model)
                 </h3>
                 <p className="text-[11px] text-slate-500">
@@ -1194,7 +1194,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 <button
                   type="button"
                   onClick={handleCopyJustificationMemo}
-                  className="px-3.5 py-1.5 rounded-md text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-3.5 py-1.5 rounded-md text-xs font-semibold border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {copiedMemo ? 'Skopiowano Memo Markdown!' : 'Kopiuj Memo dla CTO (Markdown)'}
                 </button>
@@ -1212,7 +1212,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   max={500}
                   value={roiSeatsDraft}
                   onChange={(e) => setRoiSeatsDraft(Math.max(1, Number.parseInt(e.target.value || '1', 10)))}
-                  className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 font-mono tabular-nums text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 font-mono tabular-nums text-slate-900"
                 />
               </div>
               <div>
@@ -1225,7 +1225,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   max={500}
                   value={roiHourlyRateDraft}
                   onChange={(e) => setRoiHourlyRateDraft(Math.max(15, Number.parseInt(e.target.value || '15', 10)))}
-                  className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 font-mono tabular-nums text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 font-mono tabular-nums text-slate-900"
                 />
               </div>
               <div>
@@ -1238,17 +1238,17 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   max={50000}
                   value={roiLicenseDraft}
                   onChange={(e) => setRoiLicenseDraft(Math.max(10, Number.parseInt(e.target.value || '10', 10)))}
-                  className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 font-mono tabular-nums text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 font-mono tabular-nums text-slate-900"
                 />
               </div>
             </div>
           </div>
 
           {/* 5 Audited Value Pillars Table */}
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
               <div>
-                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-xs font-semibold text-slate-900">
                   5 Filarów Wartości MCP-AIO (Dowody z Telemetrii Środowiska)
                 </h3>
                 <p className="text-[11px] text-slate-500">
@@ -1261,7 +1261,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-2.5">Filar Wartości i Mechanizm</th>
                     <th className="px-4 py-2.5 text-right">Zdarzenia</th>
@@ -1270,27 +1270,27 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     <th className="px-4 py-2.5 text-right">Projekcja USD / mies.</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-200">
                   {roiReport.pillars.map((pillar) => (
-                    <tr key={pillar.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <tr key={pillar.id} className="hover:bg-slate-50">
                       <td className="px-4 py-3">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                        <span className="font-semibold text-slate-900 block">
                           {pillar.title}
                         </span>
                         <span className="text-[11px] text-slate-500 block mt-0.5">
                           {pillar.evidenceSummary}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">
                         {pillar.observedEventsCount}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-600 font-semibold">
                         -{pillar.tokensSaved.toLocaleString('en-US')} tok
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">
                         -{(pillar.latencySavedMs / 1000).toFixed(1)} s · {pillar.engineeringHoursSaved} h
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-indigo-600 dark:text-indigo-400">
+                      <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-indigo-600">
                         ${pillar.monthlyProjectedUsd.toLocaleString('en-US')}
                       </td>
                     </tr>
@@ -1302,10 +1302,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
           {/* Cross-Agent Semantic Tool Cache & Executive Procurement Memo */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
                 <div>
-                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-xs font-semibold text-slate-900">
                     Cross-Agent Semantic Tool Cache (Współdzielone Wyniki 0-Token)
                   </h3>
                   <p className="text-[11px] text-slate-500">
@@ -1329,29 +1329,29 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                    <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                       <tr>
                         <th className="px-3 py-2">Narzędzie &amp; Skrót SHA-256</th>
                         <th className="px-3 py-2">Producent → Konsumenci</th>
                         <th className="px-3 py-2 text-right">Trafienia / Zysk</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-200">
                       {roiReport.cacheEntries.map((entry) => (
                         <tr key={entry.id}>
                           <td className="px-3 py-2.5">
-                            <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 block">
+                            <span className="font-mono font-semibold text-slate-900 block">
                               {entry.toolName}
                             </span>
                             <span className="font-mono text-[10px] text-slate-500 block truncate max-w-[200px]">
                               #{entry.canonicalArgsHash} · {entry.argsPreview}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 text-[11px] text-slate-600 dark:text-slate-300">
+                          <td className="px-3 py-2.5 text-[11px] text-slate-600">
                             {entry.producerAgent} →{' '}
                             {entry.consumers.length > 0 ? entry.consumers.join(', ') : 'oczekuje'}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
+                          <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-600 font-semibold">
                             {entry.hitCount}× · -{entry.totalSavedTokens} tok
                           </td>
                         </tr>
@@ -1362,10 +1362,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               )}
             </div>
 
-            <div className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div>
-                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-xs font-semibold text-slate-900">
                     Gotowy Dokument Uzasadnienia Zakupu (Executive Procurement Memo)
                   </h3>
                   <p className="text-[11px] text-slate-500">
@@ -1373,7 +1373,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   </p>
                 </div>
               </div>
-              <pre className="p-3.5 bg-slate-950 text-slate-200 font-mono text-[11px] rounded-md overflow-x-auto max-h-72 whitespace-pre-wrap leading-relaxed">
+              <pre tabIndex={0} className="p-3.5 bg-slate-950 text-slate-200 font-mono text-[11px] rounded-md overflow-x-auto max-h-72 whitespace-pre-wrap leading-relaxed">
                 {roiReport.justificationMarkdown}
               </pre>
             </div>

@@ -130,10 +130,10 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
 
     const gridGroup = g
       .append('g')
-      .attr('class', 'd3-grid text-slate-200 dark:text-slate-800')
+      .attr('class', 'd3-grid text-slate-200')
       .call(yAxisGrid);
     gridGroup.select('.domain').remove();
-    gridGroup.selectAll('line').attr('stroke', 'currentColor').attr('stroke-dasharray', '2,3');
+    gridGroup.selectAll('line').style('stroke', 'currentColor').attr('stroke-dasharray', '2,3');
 
     // Y Axis
     const yAxis = d3
@@ -149,12 +149,12 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
 
     const yAxisGroup = g
       .append('g')
-      .attr('class', 'text-slate-400 dark:text-slate-500')
+      .attr('class', 'text-slate-400')
       .call(yAxis);
     yAxisGroup.select('.domain').remove();
     yAxisGroup
       .selectAll('text')
-      .attr('fill', 'currentColor')
+      .style('fill', 'currentColor')
       .style('font-family', 'var(--font-mono, ui-monospace, monospace)')
       .style('font-size', '10px');
 
@@ -171,25 +171,25 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
     const xAxisGroup = g
       .append('g')
       .attr('transform', `translate(0,${innerHeight})`)
-      .attr('class', 'text-slate-400 dark:text-slate-500')
+      .attr('class', 'text-slate-400')
       .call(xAxis);
-    xAxisGroup.select('.domain').attr('stroke', 'currentColor').attr('stroke-opacity', 0.25);
+    xAxisGroup.select('.domain').style('stroke', 'currentColor').attr('stroke-opacity', 0.25);
     xAxisGroup
       .selectAll('text')
-      .attr('fill', 'currentColor')
+      .style('fill', 'currentColor')
       .style('font-family', 'var(--font-mono, ui-monospace, monospace)')
       .style('font-size', '10px');
 
     // Reference line (e.g. 95% SLO)
     if (referenceLine && referenceLine.value >= yScale.domain()[0] && referenceLine.value <= yScale.domain()[1]) {
       const refY = yScale(referenceLine.value);
-      const refColor = referenceLine.color ?? '#94a3b8';
+      const refColor = referenceLine.color ?? 'var(--muted)';
       g.append('line')
         .attr('x1', 0)
         .attr('x2', innerWidth)
         .attr('y1', refY)
         .attr('y2', refY)
-        .attr('stroke', refColor)
+        .style('stroke', refColor)
         .attr('stroke-width', 1)
         .attr('stroke-dasharray', '4,4')
         .attr('stroke-opacity', 0.8);
@@ -198,7 +198,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
         .attr('x', innerWidth - 4)
         .attr('y', Math.max(10, refY - 5))
         .attr('text-anchor', 'end')
-        .attr('fill', refColor)
+        .style('fill', refColor)
         .style('font-family', 'var(--font-mono, ui-monospace, monospace)')
         .style('font-size', '10px')
         .text(referenceLine.label);
@@ -234,7 +234,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
 
         g.append('path')
           .datum(points)
-          .attr('fill', `url(#${gradId})`)
+          .style('fill', `url(#${gradId})`)
           .attr('d', areaGen);
       }
 
@@ -247,8 +247,8 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
 
       g.append('path')
         .datum(points)
-        .attr('fill', 'none')
-        .attr('stroke', s.color)
+        .style('fill', 'none')
+        .style('stroke', s.color)
         .attr('stroke-width', idx === 0 ? 2 : 1.6)
         .attr('stroke-dasharray', s.dashed ? '4,3' : null)
         .attr('stroke-linejoin', 'round')
@@ -271,8 +271,8 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
           .attr('cx', (d) => xScale(d.dateObj))
           .attr('cy', (d) => yScale(d.value as number))
           .attr('r', idx === 0 ? 3.2 : 2.6)
-          .attr('fill', s.color)
-          .attr('stroke', '#ffffff')
+          .style('fill', s.color)
+          .style('stroke', 'var(--text)')
           .attr('stroke-width', 1.2)
           .attr('class', 'dark:stroke-slate-950');
       }
@@ -284,7 +284,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
       .append('line')
       .attr('y1', 0)
       .attr('y2', innerHeight)
-      .attr('stroke', '#94a3b8')
+      .style('stroke', 'var(--muted)')
       .attr('stroke-width', 1)
       .attr('stroke-dasharray', '3,3');
 
@@ -292,8 +292,8 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
       focusGroup
         .append('circle')
         .attr('r', 4)
-        .attr('fill', s.color)
-        .attr('stroke', '#ffffff')
+        .style('fill', s.color)
+        .style('stroke', 'var(--text)')
         .attr('stroke-width', 1.5)
         .attr('class', 'dark:stroke-slate-950'),
     );
@@ -303,7 +303,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
     g.append('rect')
       .attr('width', innerWidth)
       .attr('height', innerHeight)
-      .attr('fill', 'transparent')
+      .style('fill', 'transparent')
       .style('cursor', 'crosshair')
       .on('mouseenter', () => {
         focusGroup.style('display', null);
@@ -357,31 +357,31 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
 
       {!hasAnyPoints && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="text-xs text-slate-400 dark:text-slate-500">{emptyLabel}</span>
+          <span className="text-xs text-slate-400">{emptyLabel}</span>
         </div>
       )}
 
       {hover && (
         <div
-          className="pointer-events-none absolute top-2 z-20 min-w-[164px] rounded-md border border-slate-200 bg-white/95 px-2.5 py-2 shadow-sm backdrop-blur-xs dark:border-slate-700 dark:bg-slate-900/95"
+          className="pointer-events-none absolute top-2 z-20 min-w-[164px] rounded-md border border-slate-200 bg-white/95 px-2.5 py-2 shadow-sm backdrop-blur-xs"
           style={{
             left: hover.xPx > width * 0.62 ? Math.max(8, hover.xPx - 180) : Math.min(width - 176, hover.xPx + 12),
           }}
         >
-          <div className="mb-1 border-b border-slate-100 pb-1 font-mono text-[11px] font-medium tabular-nums text-slate-600 dark:border-slate-800 dark:text-slate-300">
+          <div className="mb-1 border-b border-slate-100 pb-1 font-mono text-[11px] font-medium tabular-nums text-slate-600">
             {hover.date}
           </div>
           <div className="space-y-1">
             {hover.values.map((item) => (
               <div key={item.id} className="flex items-center justify-between gap-3 text-[11px]">
-                <span className="flex items-center gap-1.5 truncate text-slate-600 dark:text-slate-300">
+                <span className="flex items-center gap-1.5 truncate text-slate-600">
                   <span
                     className="inline-block h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: item.color }}
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                <span className="font-mono font-semibold tabular-nums text-slate-900">
                   {item.value === null ? '—' : formatValue(item.value)}
                 </span>
               </div>

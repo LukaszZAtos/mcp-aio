@@ -260,16 +260,16 @@ export function AgentPersonaModelerPanel({
   return (
     <div className="space-y-5">
       {/* Top Banner & Summary Metrics */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              <UserCheck className="w-4 h-4 text-blue-600" />
+              <h2 className="text-base font-semibold text-slate-900">
                 Agent Persona Modeler (Szablony Behawioralne YAML &amp; Auto-Iniekcja System-Promptu w Dojo)
               </h2>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-3xl">
+            <p className="text-xs text-slate-600 max-w-3xl">
               Definiuj wysokopoziomowe archetypy zachowania agentów (np. <strong>Conservative Debugger</strong>,{' '}
               <strong>Creative Prototyper</strong>, <strong>Zero-Trust Security Sentinel</strong>) za pomocą deklaratywnych
               szablonów YAML. System kompiluje je do deterministycznych modyfikatorów <code>systemInstruction</code> i
@@ -281,7 +281,7 @@ export function AgentPersonaModelerPanel({
             <button
               type="button"
               onClick={handleNewArchetypeDraft}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0B0F17] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Nowy archetyp YAML
@@ -290,7 +290,7 @@ export function AgentPersonaModelerPanel({
               type="button"
               onClick={() => void loadPersonas()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Odśwież
@@ -299,13 +299,13 @@ export function AgentPersonaModelerPanel({
         </div>
 
         {/* Summary KPI Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-          <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200">
+          <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+            <div className="text-[11px] text-slate-500">
               Aktywny domyślny modyfikator Dojo (Auto-Inject)
             </div>
-            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <div className="text-xs font-semibold text-slate-900 mt-1 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>
                 {report?.activeDefaultPersona
                   ? `${report.activeDefaultPersona.name} (${report.activeDefaultPersona.slug})`
@@ -314,20 +314,20 @@ export function AgentPersonaModelerPanel({
             </div>
           </div>
 
-          <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+            <div className="text-[11px] text-slate-500">
               Zarejestrowane archetypy YAML
             </div>
-            <div className="text-sm font-mono font-semibold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
+            <div className="text-sm font-mono font-semibold text-slate-900 mt-1 tabular-nums">
               {report?.archetypes.length ?? 0} archetypów ({report?.autoInjectEnabledCount ?? 0} auto-inject)
             </div>
           </div>
 
-          <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+            <div className="text-[11px] text-slate-500">
               Łączna liczba wstrzyknięć do sesji Dojo
             </div>
-            <div className="text-sm font-mono font-semibold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
+            <div className="text-sm font-mono font-semibold text-blue-600 mt-1 tabular-nums">
               {report?.totalInjectionsCount ?? 0} sesji agentowych
             </div>
           </div>
@@ -337,7 +337,7 @@ export function AgentPersonaModelerPanel({
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-4"
+          className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-4"
         >
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
@@ -347,7 +347,7 @@ export function AgentPersonaModelerPanel({
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-4">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -359,9 +359,9 @@ export function AgentPersonaModelerPanel({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left column: Behavioral Archetypes Catalog */}
         <div className="lg:col-span-4 space-y-3">
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
+          <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Archetypy Behawioralne ({report?.archetypes.length ?? 0})
               </h3>
               <span className="text-[11px] font-mono text-slate-500">YAML v1</span>
@@ -375,8 +375,8 @@ export function AgentPersonaModelerPanel({
                     key={persona.id}
                     className={`p-3.5 rounded-lg border transition-colors ${
                       isSelected
-                        ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-500'
-                        : 'bg-slate-50/70 dark:bg-[#0B0F17] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'bg-blue-50/70 border-blue-500'
+                        : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -386,20 +386,20 @@ export function AgentPersonaModelerPanel({
                         className="text-left flex-1 cursor-pointer"
                       >
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          <span className="text-xs font-semibold text-slate-900">
                             {persona.name}
                           </span>
                           {persona.autoInjectInDojo && (
-                            <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                            <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
                               AUTO-INJECT DOJO
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">
                           {persona.slug} · ryzyko: {persona.parsedSpec.riskTolerance} · wstrzyknięć:{' '}
                           {persona.injectionsCount}
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 line-clamp-2">
+                        <p className="text-xs text-slate-600 mt-1.5 line-clamp-2">
                           {persona.summary}
                         </p>
                       </button>
@@ -409,14 +409,14 @@ export function AgentPersonaModelerPanel({
                           type="button"
                           onClick={() => void handleDeletePersona(persona)}
                           title="Usuń niestandardowy archetyp"
-                          className="p-1 text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                          className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-200/80 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-200/80">
                       <button
                         type="button"
                         onClick={() => void handleToggleAutoInject(persona, !persona.autoInjectInDojo)}
@@ -424,7 +424,7 @@ export function AgentPersonaModelerPanel({
                         className={`px-2.5 py-1 text-[11px] font-medium rounded border cursor-pointer ${
                           persona.autoInjectInDojo
                             ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-500'
-                            : 'bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                         }`}
                       >
                         {persona.autoInjectInDojo ? 'Domyślny w Dojo (Aktywny)' : 'Ustaw jako Auto-Inject w Dojo'}
@@ -452,15 +452,15 @@ export function AgentPersonaModelerPanel({
         <div className="lg:col-span-8 space-y-4">
           <form
             onSubmit={handleSavePersonaYaml}
-            className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
+            className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <FileCode2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                  <FileCode2 className="w-4 h-4 text-blue-600" />
                   <span>Edytor Szablonu YAML Archetypu Behawioralnego</span>
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Obsługiwane klucze: <code>archetype_name</code>, <code>slug</code>, <code>category</code>,{' '}
                   <code>role_directive</code>, <code>tone</code>, <code>risk_tolerance</code>,{' '}
                   <code>verification_policy</code>, <code>core_directives</code>, <code>forbidden_behaviors</code>,{' '}
@@ -473,7 +473,7 @@ export function AgentPersonaModelerPanel({
                   type="button"
                   onClick={() => void handleCompilePreview()}
                   disabled={previewBusy}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
                 >
                   <Code2 className="w-3.5 h-3.5" />
                   Waliduj i odśwież podgląd promptu
@@ -493,16 +493,16 @@ export function AgentPersonaModelerPanel({
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="persona-yaml-editor"
-                  className="text-xs font-medium text-slate-700 dark:text-slate-300"
+                  className="text-xs font-medium text-slate-700"
                 >
                   Definicja YAML ({selectedPersona?.name ?? 'Nowy archetyp'})
                 </label>
-                <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={autoInjectDraft}
                     onChange={(e) => setAutoInjectDraft(e.target.checked)}
-                    className="rounded border-slate-300 dark:border-slate-700"
+                    className="rounded border-slate-300"
                   />
                   <span>Automatycznie wstrzykuj jako domyślny system-prompt dla nowych sesji Dojo</span>
                 </label>
@@ -522,19 +522,19 @@ export function AgentPersonaModelerPanel({
 
             {/* Live Compiled System-Prompt Modifier Output */}
             {livePreview && (
-              <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
                       className={`px-2 py-0.5 text-[11px] font-mono font-semibold rounded ${
                         livePreview.valid
-                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
-                          : 'bg-red-100 dark:bg-red-950/70 text-red-800 dark:text-red-300'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-red-100 text-red-800'
                       }`}
                     >
                       {livePreview.valid ? 'YAML ZWERYFIKOWANY' : 'BŁĄD WALIDACJI YAML'}
                     </span>
-                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="text-xs font-semibold text-slate-900">
                       Skompilowany Modyfikator System-Promptu (wstrzykiwany do Dojo Runner)
                     </span>
                   </div>
@@ -548,7 +548,7 @@ export function AgentPersonaModelerPanel({
                       onClick={() =>
                         void handleCopy('compiled-prompt', livePreview.compiledSystemPromptModifier)
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                     >
                       {copiedKey === 'compiled-prompt' ? (
                         <>
@@ -566,18 +566,18 @@ export function AgentPersonaModelerPanel({
                 </div>
 
                 {!livePreview.valid && livePreview.errors.length > 0 && (
-                  <div className="p-2.5 rounded bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 space-y-1">
+                  <div className="p-2.5 rounded bg-red-50 border border-red-200 text-xs text-red-700 space-y-1">
                     {livePreview.errors.map((err, idx) => (
                       <div key={idx}>• {err}</div>
                     ))}
                   </div>
                 )}
 
-                <pre className="p-3 rounded bg-slate-900 text-emerald-200 font-mono text-xs whitespace-pre-wrap overflow-x-auto border border-slate-800">
+                <pre tabIndex={0} className="p-3 rounded bg-slate-900 text-emerald-200 font-mono text-xs whitespace-pre-wrap overflow-x-auto border border-slate-800">
                   {livePreview.compiledSystemPromptModifier}
                 </pre>
 
-                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
                   <span>
                     Rekomendowane grupy narzędzi:{' '}
                     <strong className="font-mono">
@@ -601,9 +601,9 @@ export function AgentPersonaModelerPanel({
           </form>
 
           {/* Recent Dojo System-Prompt Injection Audit Ledger */}
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3">
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Rejestr Wstrzyknięć System-Promptu do Sesji Dojo ({report?.recentInjectionReceipts.length ?? 0})
               </h3>
               <span className="text-[11px] text-slate-500">Dowody wykonania (Run ID &amp; SHA-256)</span>
@@ -619,12 +619,12 @@ export function AgentPersonaModelerPanel({
                 {(report?.recentInjectionReceipts ?? []).slice(0, 6).map((rec) => (
                   <div
                     key={rec.id}
-                    className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    className="p-3 rounded-md bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">{rec.personaName}</span>
-                        <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300">
+                        <span className="font-semibold text-slate-900">{rec.personaName}</span>
+                        <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-blue-100 text-blue-800">
                           {rec.injectionMode === 'auto_default' ? 'AUTO-DEFAULT' : 'EXPLICIT'}
                         </span>
                         <span className="font-mono text-[11px] text-slate-500">Run: {rec.runId}</span>

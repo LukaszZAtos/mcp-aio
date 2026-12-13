@@ -116,10 +116,10 @@ export function AgentDependencyGraph({
 
     const defs = svg.append('defs')
     const markers: Array<{ id: string; color: string }> = [
-      { id: 'dep-arrow-normal', color: '#64748b' },
-      { id: 'dep-arrow-contract', color: '#2563eb' },
-      { id: 'dep-arrow-bottleneck', color: '#d97706' },
-      { id: 'dep-arrow-cycle', color: '#dc2626' },
+      { id: 'dep-arrow-normal', color: 'var(--muted)' },
+      { id: 'dep-arrow-contract', color: 'var(--chart-1)' },
+      { id: 'dep-arrow-bottleneck', color: 'var(--chart-4)' },
+      { id: 'dep-arrow-cycle', color: 'var(--chart-5)' },
     ]
     for (const m of markers) {
       defs
@@ -133,7 +133,7 @@ export function AgentDependencyGraph({
         .attr('orient', 'auto')
         .append('path')
         .attr('d', 'M0,-5L10,0L0,5')
-        .attr('fill', m.color)
+        .style('fill', m.color)
     }
 
     const rootG = svg.append('g').attr('class', 'dep-zoom-layer')
@@ -182,12 +182,12 @@ export function AgentDependencyGraph({
       }
 
       const stroke = edge.inCycle
-        ? '#dc2626'
+        ? 'var(--chart-5)'
         : edge.kind === 'active_blocker' || edge.isBottleneckEdge
-          ? '#d97706'
+          ? 'var(--chart-4)'
           : edge.kind === 'contract_flow'
-            ? '#2563eb'
-            : '#64748b'
+            ? 'var(--chart-1)'
+            : 'var(--muted)'
 
       const markerId = edge.inCycle
         ? 'url(#dep-arrow-cycle)'
@@ -200,8 +200,8 @@ export function AgentDependencyGraph({
       edgesG
         .append('path')
         .attr('d', pathD)
-        .attr('fill', 'none')
-        .attr('stroke', stroke)
+        .style('fill', 'none')
+        .style('stroke', stroke)
         .attr('stroke-width', edge.inCycle ? 2.4 : edge.isBottleneckEdge ? 2 : 1.5)
         .attr('stroke-dasharray', edge.inCycle ? '6,4' : edge.kind === 'contract_flow' ? '4,3' : '')
         .attr('marker-end', markerId)
@@ -214,7 +214,7 @@ export function AgentDependencyGraph({
         .attr('text-anchor', 'middle')
         .attr('font-size', '10px')
         .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace')
-        .attr('fill', stroke)
+        .style('fill', stroke)
         .text(edge.inCycle ? `CYKL: ${edge.label}` : edge.label)
     }
 
@@ -240,20 +240,20 @@ export function AgentDependencyGraph({
         })
 
       const strokeColor = node.inCycle
-        ? '#dc2626'
+        ? 'var(--chart-5)'
         : node.isBottleneck
-          ? '#d97706'
+          ? 'var(--chart-4)'
           : isSelected
-            ? '#2563eb'
+            ? 'var(--chart-1)'
             : node.ws.isCollaborativeWorkflow
-              ? '#0ea5e9'
-              : '#475569'
+              ? 'var(--chart-1)'
+              : 'var(--muted)'
 
       const fillColor = node.inCycle
-        ? '#450a0a'
+        ? 'var(--surface-2)'
         : node.ws.governorAction === 'paused_by_governor'
-          ? '#1e293b'
-          : '#0f172a'
+          ? 'var(--surface)'
+          : 'var(--surface)'
 
       if (isSelected || node.inCycle || node.isBottleneck) {
         g.append('rect')
@@ -262,8 +262,8 @@ export function AgentDependencyGraph({
           .attr('width', NODE_W + 8)
           .attr('height', NODE_H + 8)
           .attr('rx', 10)
-          .attr('fill', 'none')
-          .attr('stroke', strokeColor)
+          .style('fill', 'none')
+          .style('stroke', strokeColor)
           .attr('stroke-width', isSelected ? 2 : 1.5)
           .attr('stroke-dasharray', node.inCycle ? '5,3' : '')
           .attr('opacity', 0.85)
@@ -273,8 +273,8 @@ export function AgentDependencyGraph({
         .attr('width', NODE_W)
         .attr('height', NODE_H)
         .attr('rx', 8)
-        .attr('fill', fillColor)
-        .attr('stroke', strokeColor)
+        .style('fill', fillColor)
+        .style('stroke', strokeColor)
         .attr('stroke-width', 1.5)
 
       // Top metadata line (status + flag — text, no hue-only)
@@ -291,19 +291,19 @@ export function AgentDependencyGraph({
                 : node.ws.priority.toUpperCase()
 
       const flagColor = node.inCycle
-        ? '#fca5a5'
+        ? 'var(--error)'
         : node.isBottleneck
-          ? '#fcd34d'
+          ? 'var(--warn)'
           : node.ws.isCollaborativeWorkflow
-            ? '#7dd3fc'
-            : '#cbd5e1'
+            ? 'var(--chart-1)'
+            : 'var(--muted)'
 
       g.append('text')
         .attr('x', 10)
         .attr('y', 18)
         .attr('font-size', '10px')
         .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace')
-        .attr('fill', flagColor)
+        .style('fill', flagColor)
         .text(`Fala ${node.wave + 1} · ${flagText}`)
 
       g.append('text')
@@ -312,7 +312,7 @@ export function AgentDependencyGraph({
         .attr('text-anchor', 'end')
         .attr('font-size', '10px')
         .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace')
-        .attr('fill', node.ws.status === 'done' ? '#6ee7b7' : node.ws.status === 'blocked' ? '#fca5a5' : '#94a3b8')
+        .style('fill', node.ws.status === 'done' ? 'var(--success)' : node.ws.status === 'blocked' ? 'var(--error)' : 'var(--muted)')
         .text(node.ws.status)
 
       g.append('text')
@@ -320,7 +320,7 @@ export function AgentDependencyGraph({
         .attr('y', 39)
         .attr('font-size', '12px')
         .attr('font-weight', '600')
-        .attr('fill', '#f8fafc')
+        .style('fill', 'var(--text)')
         .text(node.ws.agentName.length > 23 ? `${node.ws.agentName.slice(0, 22)}…` : node.ws.agentName)
 
       g.append('text')
@@ -328,7 +328,7 @@ export function AgentDependencyGraph({
         .attr('y', 55)
         .attr('font-size', '10.5px')
         .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace')
-        .attr('fill', '#94a3b8')
+        .style('fill', 'var(--muted)')
         .text(`@${node.ws.agentId}`)
 
       const kb = (node.memoryBytes / 1024).toFixed(1)
@@ -337,7 +337,7 @@ export function AgentDependencyGraph({
         .attr('y', 74)
         .attr('font-size', '10px')
         .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace')
-        .attr('fill', '#cbd5e1')
+        .style('fill', 'var(--muted)')
         .text(`Tok: ${node.tokensUsed.toLocaleString('pl-PL')} · Mem: ${kb} KB`)
     }
   }, [analysis.edges, layout, selectedWsId])
@@ -351,8 +351,8 @@ export function AgentDependencyGraph({
     <div className="space-y-4">
       {/* Cycle & Bottleneck Alert Banners */}
       {analysis.hasCycles && (
-        <div className="p-3.5 rounded-md border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-red-800 dark:text-red-300">
+        <div className="p-3.5 rounded-md border border-red-300 bg-red-50 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-red-800">
             <AlertOctagon className="w-4 h-4 shrink-0" />
             <span>Wykryto {analysis.cycles.length} zależność cykliczną — grozi zakleszczeniem (deadlock) agentów!</span>
           </div>
@@ -363,7 +363,7 @@ export function AgentDependencyGraph({
               return (
                 <div
                   key={idx}
-                  className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-red-700 dark:text-red-200 bg-white/70 dark:bg-[#0B0F17]/60 px-2.5 py-1.5 rounded border border-red-200 dark:border-red-900"
+                  className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-red-700 bg-white/70 px-2.5 py-1.5 rounded border border-red-200"
                 >
                   <span>{cycle.description}</span>
                   {breakFrom && breakTo && (
@@ -385,7 +385,7 @@ export function AgentDependencyGraph({
       )}
 
       {!analysis.hasCycles && analysis.bottlenecks.length === 0 && (
-        <div className="p-3 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300">
+        <div className="p-3 rounded-md border border-emerald-200 bg-emerald-50/50 flex items-center gap-2 text-xs text-emerald-700">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>Graf zależności jest acykliczny (DAG) i nie wykazuje zatorów między agentami.</span>
         </div>
@@ -393,7 +393,7 @@ export function AgentDependencyGraph({
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* D3 Graph Canvas */}
-        <div className="xl:col-span-8 border border-slate-200 dark:border-slate-800 rounded-lg bg-[#0B0F17] overflow-hidden">
+        <div className="xl:col-span-8 border border-slate-200 rounded-lg bg-[var(--bg)] overflow-hidden">
           <div className="px-3.5 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <GitBranch className="w-3.5 h-3.5 text-blue-400" />
@@ -419,13 +419,13 @@ export function AgentDependencyGraph({
         {/* Side Bottleneck & Dependency Editor Inspector */}
         <div className="xl:col-span-4 space-y-3">
           {/* Bottlenecks List */}
-          <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-2">
+          <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2">
             <h4 className="text-xs font-semibold flex items-center gap-1.5">
               <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
               Wykryte wąskie gardła ({analysis.bottlenecks.length})
             </h4>
             {analysis.bottlenecks.length === 0 ? (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-slate-500">
                 Brak aktywnych wąskich gardeł w przepływie zadań.
               </p>
             ) : (
@@ -437,8 +437,8 @@ export function AgentDependencyGraph({
                     onClick={() => setSelectedWsId(bn.workstreamId)}
                     className={`w-full text-left p-2.5 rounded border text-[11px] space-y-1 cursor-pointer ${
                       bn.severity === 'high'
-                        ? 'border-amber-400/60 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
-                        : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827]'
+                        ? 'border-amber-400/60 bg-amber-50/80 text-amber-900'
+                        : 'border-slate-300 bg-white'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 font-mono">
@@ -454,7 +454,7 @@ export function AgentDependencyGraph({
 
           {/* Selected Workstream Dependency Controls */}
           {selectedWs && (
-            <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-2.5">
+            <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h4 className="text-xs font-semibold truncate">{selectedWs.agentName}</h4>
@@ -465,14 +465,14 @@ export function AgentDependencyGraph({
                 <button
                   type="button"
                   onClick={() => onOpenWorkstreamEdit(selectedWs)}
-                  className="px-2 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                  className="px-2 py-1 text-[11px] rounded border border-slate-300 hover:bg-slate-100 cursor-pointer shrink-0"
                 >
                   Edytuj
                 </button>
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 block">
+                <span className="text-[11px] font-medium text-slate-600 block">
                   Wymaga wcześniejszego zakończenia (upstream):
                 </span>
                 {selectedWs.dependsOnWorkstreams.length === 0 ? (
@@ -484,7 +484,7 @@ export function AgentDependencyGraph({
                       return (
                         <div
                           key={depId}
-                          className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-[11px] font-mono"
+                          className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-white border border-slate-200 text-[11px] font-mono"
                         >
                           <span className="truncate">
                             ← {up ? `${up.agentName} (@${up.agentId})` : depId}
@@ -493,7 +493,7 @@ export function AgentDependencyGraph({
                             type="button"
                             disabled={busyKey === `dep:${selectedWs.id}:${depId}`}
                             onClick={() => void onToggleDependency(selectedWs, depId, false)}
-                            className="text-red-600 dark:text-red-400 hover:underline cursor-pointer shrink-0"
+                            className="text-red-600 hover:underline cursor-pointer shrink-0"
                           >
                             Usuń
                           </button>
@@ -510,7 +510,7 @@ export function AgentDependencyGraph({
                     aria-label="Dodaj zależność upstream"
                     value={addUpstreamId}
                     onChange={(e) => setAddUpstreamId(e.target.value)}
-                    className="flex-1 min-w-0 px-2 py-1 text-[11px] rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                    className="flex-1 min-w-0 px-2 py-1 text-[11px] rounded bg-white border border-slate-300"
                   >
                     <option value="">Wybierz agenta upstream…</option>
                     {availableUpstreams.map((up) => (
@@ -537,7 +537,7 @@ export function AgentDependencyGraph({
               )}
 
               {analysis.edges.some((e) => e.fromWorkstreamId === selectedWs.id && e.kind === 'active_blocker') && (
-                <p className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                <p className="text-[11px] text-amber-600 flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3 shrink-0" />
                   Ten agent wstrzymuje otwartą prośbę o dostęp lub bloker.
                 </p>

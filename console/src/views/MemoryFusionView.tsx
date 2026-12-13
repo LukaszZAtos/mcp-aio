@@ -271,7 +271,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .attr('orient', 'auto')
       .append('path')
       .attr('d', 'M0,-4L8,0L0,4')
-      .attr('fill', '#10B981')
+      .style('fill', 'var(--chart-3)')
 
     const rootG = svg.append('g').attr('class', 'fusion-canvas-root')
 
@@ -290,9 +290,9 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .attr('cy', (z) => z.cy)
       .attr('rx', (z) => z.rx)
       .attr('ry', (z) => z.ry)
-      .attr('fill', (z) => z.meta.color)
+      .style('fill', (z) => z.meta.color)
       .attr('fill-opacity', 0.08)
-      .attr('stroke', (z) => z.meta.color)
+      .style('stroke', (z) => z.meta.color)
       .attr('stroke-width', 1.5)
       .attr('stroke-dasharray', '5,4')
 
@@ -301,8 +301,8 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .attr('x', (z) => z.cx)
       .attr('y', (z) => z.cy - z.ry + 18)
       .attr('text-anchor', 'middle')
-      .attr('fill', 'var(--ph)')
-      .attr('stroke', '#000')
+      .style('fill', 'var(--ph)')
+      .style('stroke', '#000')
       .attr('stroke-width', 3)
       .style('paint-order', 'stroke')
       .style('font-size', '12px')
@@ -342,8 +342,8 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .selectAll<SVGLineElement, SimLink>('line')
       .data(simLinks)
       .join('line')
-      .attr('stroke', (l) =>
-        l.isCrossPollinationBridge ? '#10B981' : l.isCrossNamespace ? '#3B82F6' : '#64748B',
+      .style('stroke', (l) =>
+        l.isCrossPollinationBridge ? 'var(--chart-3)' : l.isCrossNamespace ? 'var(--chart-1)' : 'var(--muted)',
       )
       .attr('stroke-opacity', (l) => (l.isCrossNamespace ? 0.85 : 0.4))
       .attr('stroke-width', (l) => (l.isCrossPollinationBridge ? 2.4 : l.isCrossNamespace ? 1.6 : 1.1))
@@ -408,14 +408,14 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
     nodeGroup
       .append('circle')
       .attr('r', (d) => (d.kind === 'skill' ? 11 : d.isCrossPollinated ? 12 : 9.5))
-      .attr('fill', (d) => {
+      .style('fill', (d) => {
         const z = zoneById.get(d.namespace)
-        return z?.meta.color ?? '#2563EB'
+        return z?.meta.color ?? 'var(--chart-1)'
       })
-      .attr('stroke', (d) => {
-        if (d.id === selectedNodeIdRef.current) return '#F59E0B'
-        if (d.isCrossPollinated) return '#10B981'
-        return '#F8FAFC'
+      .style('stroke', (d) => {
+        if (d.id === selectedNodeIdRef.current) return 'var(--warn)'
+        if (d.isCrossPollinated) return 'var(--chart-3)'
+        return 'var(--text)'
       })
       .attr('stroke-width', (d) => (d.id === selectedNodeIdRef.current ? 3 : d.isCrossPollinated ? 2.4 : 1.5))
 
@@ -423,8 +423,8 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .append('text')
       .attr('dy', 21)
       .attr('text-anchor', 'middle')
-      .attr('fill', 'var(--ph)')
-      .attr('stroke', '#000')
+      .style('fill', 'var(--ph)')
+      .style('stroke', '#000')
       .attr('stroke-width', 3)
       .style('paint-order', 'stroke')
       .style('font-size', '11px')
@@ -506,10 +506,10 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
     sel
       .attr('aria-pressed', (d) => (d.id === selectedNodeId ? 'true' : 'false'))
       .select('circle')
-      .attr('stroke', (d) => {
-        if (d.id === selectedNodeId) return '#F59E0B'
-        if (d.isCrossPollinated) return '#10B981'
-        return '#F8FAFC'
+      .style('stroke', (d) => {
+        if (d.id === selectedNodeId) return 'var(--warn)'
+        if (d.isCrossPollinated) return 'var(--chart-3)'
+        return 'var(--text)'
       })
       .attr('stroke-width', (d) => (d.id === selectedNodeId ? 3 : d.isCrossPollinated ? 2.4 : 1.5))
   }, [selectedNodeId])
@@ -517,16 +517,16 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 max-w-3xl">
             <div className="flex items-center gap-2">
-              <GitMerge className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <GitMerge className="w-4 h-4 text-emerald-600 shrink-0" />
               <h2 className="text-sm font-semibold">
                 Memory Fusion — Między-agentowy Graf Wiedzy i Zapylanie Przestrzeni Nazw (D3.js)
               </h2>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               Wizualizacja współdzielonej pamięci wielu wyspecjalizowanych agentów (<code className="font-mono">architect/*</code>,{' '}
               <code className="font-mono">security-auditor/*</code>, <code className="font-mono">dojo-runner/*</code>,{' '}
               <code className="font-mono">mcp-dogfood/*</code>, <code className="font-mono">shared-core/*</code>). Przeciągnij i upuść dowolny węzeł pamięci na strefę innego agenta na płótnie D3, aby wykonać{' '}
@@ -547,7 +547,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
             <button
               type="button"
               onClick={() => onNavigate('graph')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
             >
               <Network className="w-3.5 h-3.5" />
               Graf Pamięci
@@ -556,7 +556,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               type="button"
               onClick={() => void loadFusionGraph()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Odśwież
@@ -566,31 +566,31 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
         {/* KPI Summary Row */}
         {data && (
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-slate-200">
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Przestrzenie agentów</p>
+              <p className="text-[11px] text-slate-500">Przestrzenie agentów</p>
               <p className="text-lg font-bold font-mono tabular-nums">{data.totals.namespacesCount}</p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Węzły pamięci / skilli</p>
+              <p className="text-[11px] text-slate-500">Węzły pamięci / skilli</p>
               <p className="text-lg font-bold font-mono tabular-nums">
                 {data.totals.totalMemoryNodes} / {data.totals.totalSkillNodes}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Mosty między-agentowe</p>
-              <p className="text-lg font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+              <p className="text-[11px] text-slate-500">Mosty między-agentowe</p>
+              <p className="text-lg font-bold font-mono tabular-nums text-blue-600">
                 {data.totals.crossNamespaceBridgesCount}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Zdarzenia Cross-Pollination</p>
-              <p className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <p className="text-[11px] text-slate-500">Zdarzenia Cross-Pollination</p>
+              <p className="text-lg font-bold font-mono tabular-nums text-emerald-600">
                 {data.totals.totalCrossPollinationsCount}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Szac. oszczędność kontekstu</p>
+              <p className="text-[11px] text-slate-500">Szac. oszczędność kontekstu</p>
               <p className="text-lg font-bold font-mono tabular-nums">
                 -{data.totals.estimatedTokensSavedByFusion.toLocaleString('pl-PL')} tok
               </p>
@@ -600,20 +600,20 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
           {error}
         </div>
       )}
       {feedback && (
-        <div role="status" className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
+        <div role="status" className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-300 text-xs text-emerald-800">
           {feedback}
         </div>
       )}
 
       {/* Filter & Fusion Mode Toolbar */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+      <div className="bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
         <div className="md:col-span-4 space-y-1">
-          <label htmlFor="fusion-search" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+          <label htmlFor="fusion-search" className="block text-[11px] font-medium text-slate-600">
             Filtruj węzły pamięci lub skille
           </label>
           <div className="relative">
@@ -624,20 +624,20 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Klucz, tag, treść lub przestrzeń…"
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
             />
           </div>
         </div>
 
         <div className="md:col-span-3 space-y-1">
-          <label htmlFor="fusion-ns-filter" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+          <label htmlFor="fusion-ns-filter" className="block text-[11px] font-medium text-slate-600">
             Przestrzeń agenta
           </label>
           <select
             id="fusion-ns-filter"
             value={namespaceFilter}
             onChange={(e) => setNamespaceFilter(e.target.value)}
-            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
           >
             <option value="all">Wszystkie przestrzenie ({data?.namespaces.length ?? 0})</option>
             {data?.namespaces.map((ns) => (
@@ -649,14 +649,14 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         </div>
 
         <div className="md:col-span-5 space-y-1">
-          <label htmlFor="fusion-mode-select" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+          <label htmlFor="fusion-mode-select" className="block text-[11px] font-medium text-slate-600">
             Tryb operacji po upuszczeniu węzła (Drag &amp; Drop)
           </label>
           <select
             id="fusion-mode-select"
             value={fusionMode}
             onChange={(e) => setFusionMode(e.target.value as FusionMode)}
-            className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+            className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
           >
             {Object.entries(FUSION_MODE_LABELS).map(([k, lbl]) => (
               <option key={k} value={k}>
@@ -669,12 +669,12 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
       {/* Main Split: D3 Interactive Drag-and-Drop Canvas + Cross-Pollination Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
+        <section className="lg:col-span-8 bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-slate-800">
               Płótno Fuzji Pamięci (D3 Force Simulation)
             </span>
-            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="font-mono text-[11px] text-slate-500">
               {dragHoverNs
                 ? `Upuść "${dragHoverNs.nodeKey}" w strefie ${dragHoverNs.nsId}/* aby zapylić!`
                 : 'Przeciągnij okrągły węzeł pamięci do sąsiedniej strefy agenta'}
@@ -683,18 +683,18 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
           {loading && !data ? (
             <div className="p-6">
-              <div className="h-[520px] rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+              <div className="h-[520px] rounded bg-slate-100 animate-pulse" />
             </div>
           ) : visibleNodes.length === 0 ? (
-            <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-10 text-center text-xs text-slate-500">
               Brak węzłów pamięci pasujących do aktualnego filtra.
             </div>
           ) : (
-            <div className="relative bg-slate-50 dark:bg-[#0B0F17]">
+            <div className="relative bg-slate-50">
               <svg
                 ref={svgRef}
                 viewBox="0 0 920 580"
-                className="w-full h-[540px] select-none text-slate-700 dark:text-slate-300"
+                className="w-full h-[540px] select-none text-slate-700"
                 role="img"
                 aria-label="Interaktywny graf D3 współdzielonej pamięci między agentami z obsługą drag and drop"
               />
@@ -707,7 +707,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
           )}
 
           {/* Legend */}
-          <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="px-4 py-2.5 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
             <span>Zielona przerywana linia: most cross-pollination</span>
             <span aria-hidden="true">·</span>
             <span>Niebieska linia: relacja między przestrzeniami</span>
@@ -718,33 +718,33 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
         {/* Right Inspector & Accessible Keyboard Cross-Pollination Panel */}
         <aside className="lg:col-span-4 space-y-5">
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
             {selectedNode ? (
               <>
-                <div className="pb-3 border-b border-slate-200 dark:border-slate-800 space-y-1">
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="pb-3 border-b border-slate-200 space-y-1">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
                     {selectedNode.kind === 'skill' ? 'Skill powiązany' : 'Węzeł pamięci'} · {selectedNode.namespace}/*
                   </p>
-                  <h3 className="text-xs font-mono font-semibold text-slate-900 dark:text-slate-100 break-all">
+                  <h3 className="text-xs font-mono font-semibold text-slate-900 break-all">
                     {selectedNode.key}
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  <p className="text-[11px] text-slate-500 font-mono tabular-nums">
                     Autor: {selectedNode.author} · Powiązania: {selectedNode.degree} · {formatTimestamp(selectedNode.updatedAt)}
                   </p>
                 </div>
 
                 {selectedNode.isCrossPollinated && (
-                  <div className="p-2.5 rounded bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
+                  <div className="p-2.5 rounded bg-emerald-50 border border-emerald-300 text-xs text-emerald-800">
                     Wiedza zapylona między-agentowo
                     {selectedNode.pollinatedFromNamespace ? ` ze strefy ${selectedNode.pollinatedFromNamespace}/*` : ''}.
                   </div>
                 )}
 
-                <div className="p-3 rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs font-mono whitespace-pre-wrap break-words max-h-44 overflow-y-auto">
+                <div className="p-3 rounded bg-slate-50 border border-slate-200 text-xs font-mono whitespace-pre-wrap break-words max-h-44 overflow-y-auto">
                   {selectedNode.valuePreview}
                 </div>
 
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                <p className="text-[11px] text-slate-500 font-mono">
                   Tagi: {Array.isArray(selectedNode.tags) && selectedNode.tags.length > 0 ? selectedNode.tags.join(', ') : 'brak'}
                 </p>
 
@@ -754,21 +754,21 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                       e.preventDefault()
                       void executeCrossPollination(selectedNode.key, targetNsSelect)
                     }}
-                    className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3"
+                    className="pt-3 border-t border-slate-200 space-y-3"
                   >
                     <p className="text-xs font-semibold flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
                       Zapyl wiedzę do przestrzeni innego agenta
                     </p>
                     <div className="space-y-1">
-                      <label htmlFor="target-ns-select" className="block text-[11px] text-slate-600 dark:text-slate-400">
+                      <label htmlFor="target-ns-select" className="block text-[11px] text-slate-600">
                         Docelowa przestrzeń nazw
                       </label>
                       <select
                         id="target-ns-select"
                         value={targetNsSelect}
                         onChange={(e) => setTargetNsSelect(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                       >
                         {data.namespaces
                           .filter((ns) => ns.id !== selectedNode.namespace)
@@ -780,7 +780,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="fusion-custom-note" className="block text-[11px] text-slate-600 dark:text-slate-400">
+                      <label htmlFor="fusion-custom-note" className="block text-[11px] text-slate-600">
                         Notatka adaptacyjna dla agenta docelowego (opcjonalnie)
                       </label>
                       <textarea
@@ -789,7 +789,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                         value={customNote}
                         onChange={(e) => setCustomNote(e.target.value)}
                         placeholder="Np. Stosuj tę regułę podczas walidacji parametrów w Dojo Runner…"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                       />
                     </div>
                     <button
@@ -804,7 +804,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                 )}
               </>
             ) : (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 Kliknij dowolny węzeł na wykresie D3, aby podejrzeć jego treść lub przenieść go do przestrzeni innego agenta.
               </p>
             )}
@@ -812,8 +812,8 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
           {/* Namespace Directory */}
           {data && (
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                 Przestrzenie Agentów ({data.namespaces.length})
               </h3>
               <div className="space-y-2">
@@ -824,8 +824,8 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                     onClick={() => setNamespaceFilter((prev) => (prev === ns.id ? 'all' : ns.id))}
                     className={`w-full text-left p-2.5 rounded border text-xs transition-colors cursor-pointer ${
                       namespaceFilter === ns.id
-                        ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/30'
-                        : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                        ? 'border-blue-500 bg-blue-50/60'
+                        : 'border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -841,7 +841,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                         {ns.memoriesCount} mem · +{ns.crossPollinatedInCount}/-{ns.crossPollinatedOutCount}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{ns.agentRole}</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">{ns.agentRole}</p>
                   </button>
                 ))}
               </div>
@@ -852,20 +852,20 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
       {/* Cross-Pollination Audit History */}
       {data && (
-        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
               Historia Zapylania Wiedzy (Cross-Pollination Audit Log · {data.fusionHistory.length})
             </h3>
           </div>
           {data.fusionHistory.length === 0 ? (
-            <div className="p-6 text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-6 text-xs text-slate-500">
               Brak zarejestrowanych transferów między przestrzeniami agentów.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0B0F17] border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                   <tr>
                     <th className="py-2.5 px-4 font-medium">Czas</th>
                     <th className="py-2.5 px-3 font-medium">Kierunek transferu</th>
@@ -875,31 +875,31 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                     <th className="py-2.5 px-4 font-medium">Notatka</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-200">
                   {data.fusionHistory.map((ev) => (
-                    <tr key={ev.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                    <tr key={ev.id} className="hover:bg-slate-50">
                       <td className="py-2.5 px-4 font-mono tabular-nums whitespace-nowrap text-slate-500">
                         {formatTimestamp(ev.createdAt)}
                       </td>
                       <td className="py-2.5 px-3 font-mono whitespace-nowrap">
                         <span className="font-medium">{ev.sourceNamespace}</span>
-                        <ArrowRight className="w-3 h-3 inline mx-1.5 text-emerald-600 dark:text-emerald-400" />
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">{ev.targetNamespace}</span>
+                        <ArrowRight className="w-3 h-3 inline mx-1.5 text-emerald-600" />
+                        <span className="font-semibold text-emerald-700">{ev.targetNamespace}</span>
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] break-all">
                         <button
                           type="button"
                           onClick={() => setSelectedNodeId(`memory:${ev.targetKey}`)}
-                          className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer text-left"
+                          className="text-blue-600 hover:underline cursor-pointer text-left"
                         >
                           {ev.targetKey}
                         </button>
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] whitespace-nowrap">{ev.fusionMode}</td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                      <td className="py-2.5 px-3 font-mono tabular-nums text-right text-emerald-600 whitespace-nowrap">
                         -{ev.estimatedTokenSavings} tok
                       </td>
-                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300 max-w-sm break-words">
+                      <td className="py-2.5 px-4 text-slate-600 max-w-sm break-words">
                         {ev.note}
                       </td>
                     </tr>

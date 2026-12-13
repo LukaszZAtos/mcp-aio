@@ -51,17 +51,17 @@ const MODE_BADGE_MAP: Record<
   'js-vm': {
     label: 'Izolowana maszyna JS-VM',
     className:
-      'text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30',
+      'text-emerald-700 border-emerald-300 bg-emerald-50',
   },
   'program-args': {
     label: 'ExecFile (program + argv[])',
     className:
-      'text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30',
+      'text-blue-700 border-blue-300 bg-blue-50',
   },
   'guarded-shell': {
     label: 'Guarded Shell (lista blokad)',
     className:
-      'text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30',
+      'text-amber-700 border-amber-300 bg-amber-50',
   },
 }
 
@@ -275,23 +275,23 @@ export function SkillBuilderModal({
       aria-modal="true"
       aria-labelledby="skill-builder-modal-title"
     >
-      <div className="w-full max-w-6xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-6xl bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-900/60">
+        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+            <div className="w-8 h-8 rounded-lg bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-blue-600">
               <FlaskConical className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 id="skill-builder-modal-title" className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h2 id="skill-builder-modal-title" className="text-sm font-semibold text-slate-900">
                   Interaktywny Skill Builder — Testowanie i Walidacja Parametrów MCP w Żywej Piaskownicy
                 </h2>
-                <span className="px-2 py-0.5 text-[10px] font-mono rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                <span className="px-2 py-0.5 text-[10px] font-mono rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700">
                   LIVE SANDBOX HARNESS
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 Przeprowadź agenta przez definicję kontraktu parametrów narzędzia MCP, uruchom próbę wykonawczą oraz sondę negatywnej izolacji i zapisz certyfikowany <code className="font-mono">SKILL.md</code>.
               </p>
             </div>
@@ -301,7 +301,7 @@ export function SkillBuilderModal({
               type="button"
               onClick={() => void loadOverview()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Odśwież piaskownice</span>
@@ -310,7 +310,7 @@ export function SkillBuilderModal({
               type="button"
               onClick={onClose}
               aria-label="Zamknij kreator Skill Builder"
-              className="p-1.5 rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer"
+              className="p-1.5 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -318,7 +318,7 @@ export function SkillBuilderModal({
         </div>
 
         {/* Guided 4-Step Progress Strip */}
-        <div className="px-5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B0F17] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {[
               { step: 1 as const, label: '1. Szablon narzędzia MCP i Piaskownica' },
@@ -340,8 +340,8 @@ export function SkillBuilderModal({
                     isCurrent
                       ? 'bg-blue-600 text-white border-blue-600'
                       : isDone
-                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                        : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
                   {isDone && !isCurrent && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
@@ -351,10 +351,10 @@ export function SkillBuilderModal({
             })}
           </div>
           {activeSandbox && (
-            <div className="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-2 text-[11px] font-mono text-slate-500">
               <Terminal className="w-3.5 h-3.5 text-blue-500" />
               <span>
-                Komórka: <strong className="text-slate-800 dark:text-slate-200">{activeSandbox.name}</strong> ({activeSandbox.id}) · {activeSandbox.isolationLevel}
+                Komórka: <strong className="text-slate-800">{activeSandbox.name}</strong> ({activeSandbox.id}) · {activeSandbox.isolationLevel}
               </span>
             </div>
           )}
@@ -363,13 +363,13 @@ export function SkillBuilderModal({
         {/* Body */}
         <div className="p-5 overflow-y-auto space-y-5 flex-1">
           {error && (
-            <div className="p-3 rounded-md border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+            <div className="p-3 rounded-md border border-red-300 bg-red-50 text-xs text-red-700 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
           {notice && (
-            <div className="p-3 rounded-md border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+            <div className="p-3 rounded-md border border-emerald-300 bg-emerald-50 text-xs text-emerald-700 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{notice}</span>
             </div>
@@ -378,9 +378,9 @@ export function SkillBuilderModal({
           {/* Top Grid: Sandbox & Tool Template Selector + Skill Metadata */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Templates */}
-            <div className="lg:col-span-7 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 bg-slate-50/40 dark:bg-slate-900/30">
+            <div className="lg:col-span-7 border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50/40">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-blue-500" />
                   <span>Wzorce narzędzi MCP do walidacji w piaskownicy</span>
                 </h3>
@@ -402,19 +402,19 @@ export function SkillBuilderModal({
                       }}
                       className={`text-left p-3 rounded-lg border transition-colors cursor-pointer space-y-1.5 ${
                         selected
-                          ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/30 ring-1 ring-blue-500/40'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                          ? 'border-blue-500 bg-blue-50/60 ring-1 ring-blue-500/40'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        <span className="text-xs font-semibold text-slate-900 truncate">
                           {tpl.title}
                         </span>
-                        <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-mono text-blue-600 dark:text-blue-400 shrink-0">
+                        <code className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono text-blue-600 shrink-0">
                           {tpl.toolName}
                         </code>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                      <p className="text-[11px] text-slate-500 line-clamp-2">
                         {tpl.description}
                       </p>
                       <div className="flex items-center justify-between gap-2 pt-1">
@@ -432,22 +432,22 @@ export function SkillBuilderModal({
             </div>
 
             {/* Target Sandbox Cell & Skill Metadata */}
-            <div className="lg:col-span-5 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 bg-slate-50/40 dark:bg-slate-900/30">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+            <div className="lg:col-span-5 border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50/40">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                 <Cpu className="w-3.5 h-3.5 text-emerald-500" />
                 <span>Żywa komórka piaskownicy i metadane Skilla</span>
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label htmlFor="sb-cell-select" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  <label htmlFor="sb-cell-select" className="block text-[11px] font-medium text-slate-600">
                     Instancja piaskownicy (SandboxStore)
                   </label>
                   <select
                     id="sb-cell-select"
                     value={selectedSandboxId}
                     onChange={(e) => setSelectedSandboxId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 font-mono"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300 font-mono"
                   >
                     {(overview?.availableSandboxes ?? []).map((sb) => (
                       <option key={sb.id} value={sb.id}>
@@ -458,7 +458,7 @@ export function SkillBuilderModal({
                 </div>
 
                 <div className="space-y-1">
-                  <label htmlFor="sb-mode-select" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  <label htmlFor="sb-mode-select" className="block text-[11px] font-medium text-slate-600">
                     Tryb wykonania harnessu
                   </label>
                   <select
@@ -467,7 +467,7 @@ export function SkillBuilderModal({
                     onChange={(e) =>
                       setExecutionMode(e.target.value as 'js-vm' | 'program-args' | 'guarded-shell')
                     }
-                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 font-mono"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300 font-mono"
                   >
                     <option value="js-vm">js-vm (Izolowany kontekst V8)</option>
                     <option value="program-args">program-args (execFile bez powłoki)</option>
@@ -478,7 +478,7 @@ export function SkillBuilderModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label htmlFor="sb-skill-slug" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  <label htmlFor="sb-skill-slug" className="block text-[11px] font-medium text-slate-600">
                     Docelowy identyfikator (Skill Slug)
                   </label>
                   <input
@@ -486,11 +486,11 @@ export function SkillBuilderModal({
                     type="text"
                     value={skillSlug}
                     onChange={(e) => setSkillSlug(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 font-mono"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300 font-mono"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="sb-tool-name" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  <label htmlFor="sb-tool-name" className="block text-[11px] font-medium text-slate-600">
                     Docelowe narzędzie MCP
                   </label>
                   <input
@@ -498,13 +498,13 @@ export function SkillBuilderModal({
                     type="text"
                     value={toolName}
                     onChange={(e) => setToolName(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 font-mono"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300 font-mono"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="sb-skill-title" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                <label htmlFor="sb-skill-title" className="block text-[11px] font-medium text-slate-600">
                   Tytuł umiejętności (SKILL.md)
                 </label>
                 <input
@@ -512,11 +512,11 @@ export function SkillBuilderModal({
                   type="text"
                   value={skillTitle}
                   onChange={(e) => setSkillTitle(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 pt-1 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-700 pt-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={runNegativeProbe}
@@ -530,13 +530,13 @@ export function SkillBuilderModal({
           </div>
 
           {/* Parameter Schema & Test Harness Table */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2">
+          <div className="border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-xs font-semibold text-slate-900">
                   Kontrakt parametrów narzędzia MCP i wartości testowe dla piaskownicy
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-slate-500">
                   Każdy parametr przechodzi walidację typu, zakresu liczbowego, znaków powłoki oraz zakazu wyjścia poza katalog piaskownicy (<code className="font-mono">..</code>).
                 </p>
               </div>
@@ -544,7 +544,7 @@ export function SkillBuilderModal({
                 <button
                   type="button"
                   onClick={injectInvalidTestScenario}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-amber-400/60 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-amber-400/60 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 cursor-pointer"
                 >
                   <ShieldAlert className="w-3.5 h-3.5" />
                   <span>Symuluj próbę Path Traversal</span>
@@ -552,14 +552,14 @@ export function SkillBuilderModal({
                 <button
                   type="button"
                   onClick={restoreValidTestScenario}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                 >
                   <span>Przywróć poprawne dane</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleAddParameter}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-slate-900 text-white cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Dodaj parametr</span>
@@ -569,7 +569,7 @@ export function SkillBuilderModal({
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/50 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                   <tr>
                     <th className="px-3 py-2">Nazwa parametru</th>
                     <th className="px-3 py-2">Typ i ograniczenia</th>
@@ -579,7 +579,7 @@ export function SkillBuilderModal({
                     <th className="px-3 py-2 text-right">Akcja</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-200">
                   {parameters.map((param, idx) => {
                     const paramOutcome = validationResult?.paramValidations.find(
                       (v) => v.paramName === param.name,
@@ -592,7 +592,7 @@ export function SkillBuilderModal({
                             value={param.name}
                             onChange={(e) => handleUpdateParameter(idx, { name: e.target.value })}
                             aria-label={`Nazwa parametru ${idx + 1}`}
-                            className="w-36 px-2 py-1 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                            className="w-36 px-2 py-1 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                           />
                           <label className="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer">
                             <input
@@ -613,7 +613,7 @@ export function SkillBuilderModal({
                               })
                             }
                             aria-label={`Typ parametru ${param.name}`}
-                            className="w-48 px-2 py-1 text-xs rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                            className="w-48 px-2 py-1 text-xs rounded bg-slate-50 border border-slate-300"
                           >
                             {Object.entries(PARAM_TYPE_LABELS).map(([k, label]) => (
                               <option key={k} value={k}>
@@ -621,13 +621,13 @@ export function SkillBuilderModal({
                               </option>
                             ))}
                           </select>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs">
+                          <p className="text-[11px] text-slate-500 max-w-xs">
                             {param.description}
                           </p>
                         </td>
 
                         <td className="px-3 py-2.5 space-y-1 text-[11px]">
-                          <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer">
+                          <label className="flex items-center gap-1.5 text-slate-600 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={param.disallowPathTraversal !== false}
@@ -637,7 +637,7 @@ export function SkillBuilderModal({
                             />
                             <span>Blokuj Path Traversal (..)</span>
                           </label>
-                          <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer">
+                          <label className="flex items-center gap-1.5 text-slate-600 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={Boolean(param.disallowShellMetachars)}
@@ -661,7 +661,7 @@ export function SkillBuilderModal({
                             }
                             placeholder={param.defaultValue ?? 'Wprowadź argument testowy…'}
                             aria-label={`Wartość testowa dla ${param.name}`}
-                            className="w-full min-w-[210px] px-2.5 py-1.5 text-xs font-mono rounded bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                            className="w-full min-w-[210px] px-2.5 py-1.5 text-xs font-mono rounded bg-white border border-slate-300"
                           />
                         </td>
 
@@ -670,25 +670,25 @@ export function SkillBuilderModal({
                             <span className="text-[11px] text-slate-400">Oczekuje na uruchomienie</span>
                           ) : paramOutcome.passed ? (
                             <div className="space-y-0.5">
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>PASS</span>
                               </span>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <p className="text-[11px] text-slate-500">
                                 {paramOutcome.message}
                               </p>
                             </div>
                           ) : (
                             <div className="space-y-1">
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600">
                                 <XCircle className="w-3.5 h-3.5" />
                                 <span>ODRZUCONO</span>
                               </span>
-                              <p className="text-[11px] text-red-600 dark:text-red-300">
+                              <p className="text-[11px] text-red-600">
                                 {paramOutcome.message}
                               </p>
                               {paramOutcome.remediationHint && (
-                                <p className="text-[10px] font-mono text-amber-600 dark:text-amber-400">
+                                <p className="text-[10px] font-mono text-amber-600">
                                   Wskazówka: {paramOutcome.remediationHint}
                                 </p>
                               )}
@@ -715,8 +715,8 @@ export function SkillBuilderModal({
             </div>
 
             {/* Action bar inside parameter table */}
-            <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-slate-500">
                 Uruchomienie testu wykonuje rzeczywistą próbę w <code className="font-mono">SandboxStore</code> i wystawia kryptograficzny skrót walidacji.
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -752,7 +752,7 @@ export function SkillBuilderModal({
           {validationResult && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               {/* Left: Live Sandbox Probe & Security Boundary Checks */}
-              <div className="lg:col-span-6 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 bg-white dark:bg-[#0B0F17]">
+              <div className="lg:col-span-6 border border-slate-200 rounded-lg p-4 space-y-3 bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {validationResult.status === 'passed' ? (
@@ -760,22 +760,22 @@ export function SkillBuilderModal({
                     ) : (
                       <ShieldAlert className="w-4 h-4 text-red-500" />
                     )}
-                    <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    <h4 className="text-xs font-semibold text-slate-900">
                       Raport wykonania w żywej piaskownicy ({validationResult.sandboxName})
                     </h4>
                   </div>
                   <span
                     className={`px-2 py-0.5 text-[10px] font-mono rounded border ${
                       validationResult.status === 'passed'
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
+                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700'
+                        : 'border-red-500/40 bg-red-500/10 text-red-700'
                     }`}
                   >
                     STATUS: {validationResult.status.toUpperCase()}
                   </span>
                 </div>
 
-                <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 font-mono text-[11px] space-y-1">
+                <div className="p-2.5 rounded border border-slate-200 bg-slate-50 font-mono text-[11px] space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-slate-500">
                     <span>Komenda: {validationResult.liveSandboxProbe.commandSummary}</span>
                     <span>
@@ -784,12 +784,12 @@ export function SkillBuilderModal({
                     </span>
                   </div>
                   {validationResult.liveSandboxProbe.stdoutPreview && (
-                    <pre className="text-emerald-700 dark:text-emerald-300 whitespace-pre-wrap break-all max-h-36 overflow-y-auto pt-1">
+                    <pre tabIndex={0} className="text-emerald-700 whitespace-pre-wrap break-all max-h-36 overflow-y-auto pt-1">
                       {validationResult.liveSandboxProbe.stdoutPreview}
                     </pre>
                   )}
                   {validationResult.liveSandboxProbe.stderrPreview && (
-                    <pre className="text-red-600 dark:text-red-400 whitespace-pre-wrap break-all max-h-28 overflow-y-auto pt-1">
+                    <pre tabIndex={0} className="text-red-600 whitespace-pre-wrap break-all max-h-28 overflow-y-auto pt-1">
                       {validationResult.liveSandboxProbe.stderrPreview}
                     </pre>
                   )}
@@ -802,7 +802,7 @@ export function SkillBuilderModal({
                   {validationResult.securityBoundaryChecks.map((chk) => (
                     <div
                       key={chk.checkId}
-                      className="p-2 rounded border border-slate-200 dark:border-slate-800 flex items-start gap-2 text-xs"
+                      className="p-2 rounded border border-slate-200 flex items-start gap-2 text-xs"
                     >
                       {chk.passed ? (
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
@@ -810,20 +810,20 @@ export function SkillBuilderModal({
                         <XCircle className="w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5" />
                       )}
                       <div>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        <span className="font-semibold text-slate-800">
                           {chk.label}:
                         </span>{' '}
-                        <span className="text-slate-600 dark:text-slate-400">{chk.detail}</span>
+                        <span className="text-slate-600">{chk.detail}</span>
                       </div>
                     </div>
                   ))}
                   <div className="p-2 rounded border border-blue-500/30 bg-blue-500/5 flex items-start gap-2 text-xs">
                     <Lock className="w-3.5 h-3.5 text-blue-500 shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-slate-800">
                         Sonda negatywna ({validationResult.liveSandboxProbe.negativeEscapeProbeStatus}):
                       </span>{' '}
-                      <span className="text-slate-600 dark:text-slate-400">
+                      <span className="text-slate-600">
                         {validationResult.liveSandboxProbe.negativeEscapeProbeDetail}
                       </span>
                     </div>
@@ -832,11 +832,11 @@ export function SkillBuilderModal({
               </div>
 
               {/* Right: Synthesized SKILL.md & SHA-256 Receipt */}
-              <div className="lg:col-span-6 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 bg-white dark:bg-[#0B0F17]">
+              <div className="lg:col-span-6 border border-slate-200 rounded-lg p-4 space-y-3 bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <FileCheck2 className="w-4 h-4 text-blue-500" />
-                    <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    <h4 className="text-xs font-semibold text-slate-900">
                       Wygenerowana specyfikacja <code className="font-mono">SKILL.md</code> z certyfikatem
                     </h4>
                   </div>
@@ -845,12 +845,12 @@ export function SkillBuilderModal({
                   </span>
                 </div>
 
-                <pre className="p-3 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 text-[11px] font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-60 overflow-y-auto">
+                <pre tabIndex={0} className="p-3 rounded border border-slate-200 bg-slate-50 text-[11px] font-mono text-slate-700 whitespace-pre-wrap max-h-60 overflow-y-auto">
                   {validationResult.synthesizedSkillMarkdown}
                 </pre>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] text-slate-500">
                     {validationResult.committedToSkillStore
                       ? `Zapisano w SkillStore jako wersja ${validationResult.committedSkillVersionId}`
                       : 'Gotowy do publikacji w repozytorium umiejętności agentów'}
@@ -873,8 +873,8 @@ export function SkillBuilderModal({
 
           {/* Recent Sandbox Validation Receipts */}
           {overview && overview.recentValidations.length > 0 && (
-            <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-2 bg-slate-50/40 dark:bg-slate-900/30">
-              <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="border border-slate-200 rounded-lg p-3.5 space-y-2 bg-slate-50/40">
+              <h4 className="text-xs font-semibold text-slate-700">
                 Ostatnie sesje walidacji w piaskownicy ({overview.recentValidations.length})
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -883,15 +883,15 @@ export function SkillBuilderModal({
                     key={rec.sessionId}
                     type="button"
                     onClick={() => setValidationResult(rec)}
-                    className="text-left p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800/50 text-xs space-y-1 cursor-pointer"
+                    className="text-left p-2.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-xs space-y-1 cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono font-semibold truncate">{rec.skillSlug}</span>
                       <span
                         className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
                           rec.status === 'passed'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                            ? 'bg-emerald-500/15 text-emerald-700'
+                            : 'bg-red-500/15 text-red-700'
                         }`}
                       >
                         {rec.status}

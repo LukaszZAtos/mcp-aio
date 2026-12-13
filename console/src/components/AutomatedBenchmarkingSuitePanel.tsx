@@ -123,17 +123,17 @@ export function AutomatedBenchmarkingSuitePanel({
     null
 
   return (
-    <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden space-y-0">
+    <section className="bg-white border border-slate-200 rounded-lg overflow-hidden space-y-0">
       {/* Header Bar */}
-      <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Gauge className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <Gauge className="w-4 h-4 text-blue-600" />
+            <h2 className="text-sm font-semibold text-slate-900">
               Automated Benchmarking Suite — Standaryzowane Zbiory Ewaluacyjne AI (Accuracy & Token Efficiency)
             </h2>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             Uruchamia standaryzowane zbiory testowe przeciwko zarejestrowanym agentom w celu punktacji dokładności wykonania (Accuracy %) oraz oszczędności tokenów względem linii bazowej.
           </p>
         </div>
@@ -143,7 +143,7 @@ export function AutomatedBenchmarkingSuitePanel({
             type="button"
             disabled={loading}
             onClick={() => void loadBenchmarkOverview()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Odśwież wyniki</span>
@@ -166,7 +166,7 @@ export function AutomatedBenchmarkingSuitePanel({
       </div>
 
       {error && (
-        <div className="mx-4 mt-4 p-3 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+        <div className="mx-4 mt-4 p-3 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-600">
           {error}
         </div>
       )}
@@ -175,12 +175,12 @@ export function AutomatedBenchmarkingSuitePanel({
         <div className="p-4 space-y-5">
           {/* 4 KPI Summary Metrics */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="p-3.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-3.5 rounded-md border border-slate-200 bg-slate-50/60">
+              <div className="text-xs text-slate-500">
                 Średnia Dokładność Floty (Accuracy)
               </div>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                <span className="text-xl font-bold font-mono tabular-nums text-emerald-600">
                   {overview.summary.fleetAvgAccuracyPct}%
                 </span>
                 <span className="text-[11px] font-mono text-slate-500">
@@ -189,12 +189,12 @@ export function AutomatedBenchmarkingSuitePanel({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-3.5 rounded-md border border-slate-200 bg-slate-50/60">
+              <div className="text-xs text-slate-500">
                 Wydajność Tokenowa (Token Efficiency)
               </div>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-xl font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+                <span className="text-xl font-bold font-mono tabular-nums text-blue-600">
                   {overview.summary.fleetAvgTokenEfficiencyPct}%
                 </span>
                 <span className="text-[11px] font-mono text-slate-500">
@@ -203,12 +203,12 @@ export function AutomatedBenchmarkingSuitePanel({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-3.5 rounded-md border border-slate-200 bg-slate-50/60">
+              <div className="text-xs text-slate-500">
                 Złożony Indeks Benchmarku
               </div>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                <span className="text-xl font-bold font-mono tabular-nums text-slate-900">
                   {overview.summary.fleetCompositeScore} / 100
                 </span>
                 <span className="text-[11px] font-mono text-slate-500">
@@ -217,15 +217,15 @@ export function AutomatedBenchmarkingSuitePanel({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-3.5 rounded-md border border-slate-200 bg-slate-50/60">
+              <div className="text-xs text-slate-500">
                 Lider Rankingu Dokładności i Tokenów
               </div>
               <div className="mt-1 flex items-baseline justify-between gap-2">
-                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                <span className="text-sm font-semibold text-slate-900 truncate">
                   {overview.summary.topRankedAgentName}
                 </span>
-                <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
+                <span className="text-[11px] font-mono text-emerald-600 shrink-0">
                   {overview.summary.topRankedAgentId}
                 </span>
               </div>
@@ -233,12 +233,12 @@ export function AutomatedBenchmarkingSuitePanel({
           </div>
 
           {/* Benchmark Configuration Bar & Dataset Selector */}
-          <div className="p-3.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0B0F17] space-y-3">
+          <div className="p-3.5 rounded-md border border-slate-200 bg-slate-50/50 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
                 <label
                   htmlFor="benchmark-dataset-select"
-                  className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+                  className="block text-[11px] font-medium text-slate-600 mb-1"
                 >
                   Standaryzowany Zbiór Ewaluacyjny AI
                 </label>
@@ -246,7 +246,7 @@ export function AutomatedBenchmarkingSuitePanel({
                   id="benchmark-dataset-select"
                   value={selectedDatasetId}
                   onChange={(e) => setSelectedDatasetId(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
                 >
                   {overview.datasets.map((ds) => (
                     <option key={ds.datasetId} value={ds.datasetId}>
@@ -259,7 +259,7 @@ export function AutomatedBenchmarkingSuitePanel({
               <div>
                 <label
                   htmlFor="benchmark-agent-select"
-                  className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+                  className="block text-[11px] font-medium text-slate-600 mb-1"
                 >
                   Zakres Testowanych Agentów
                 </label>
@@ -267,7 +267,7 @@ export function AutomatedBenchmarkingSuitePanel({
                   id="benchmark-agent-select"
                   value={selectedAgentFilter}
                   onChange={(e) => setSelectedAgentFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
                 >
                   <option value="all">
                     Wszyscy zarejestrowani agenci ({overview.agentLeaderboard.length} agentów)
@@ -281,12 +281,12 @@ export function AutomatedBenchmarkingSuitePanel({
               </div>
 
               <div className="flex items-end">
-                <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer pb-1.5">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer pb-1.5">
                   <input
                     type="checkbox"
                     checked={injectCurrentSkill}
                     onChange={(e) => setInjectCurrentSkill(e.target.checked)}
-                    className="rounded border-slate-300 dark:border-slate-700"
+                    className="rounded border-slate-300"
                   />
                   <span>
                     Wstrzyknij aktywny skill ({selectedSkillSlug ?? 'brak'}) do kontekstu ewaluacji
@@ -296,9 +296,9 @@ export function AutomatedBenchmarkingSuitePanel({
             </div>
 
             {activeDataset && (
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+              <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
                 <div>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="font-semibold text-slate-900">
                     {activeDataset.name}
                   </span>{' '}
                   · {activeDataset.description}
@@ -315,11 +315,11 @@ export function AutomatedBenchmarkingSuitePanel({
           {/* 2-Column Split: Registered Agents Leaderboard & Case-by-Case Execution Inspector */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Left Column: Agent Accuracy & Token Efficiency Leaderboard */}
-            <div className="lg:col-span-7 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
-              <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] flex items-center justify-between">
+            <div className="lg:col-span-7 border border-slate-200 rounded-md overflow-hidden">
+              <div className="px-3.5 py-2.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Award className="w-3.5 h-3.5 text-amber-500" />
-                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-xs font-semibold text-slate-900">
                     Karta Wyników Zarejestrowanych Agentów (Najnowszy Przebieg: {latestRun?.datasetName})
                   </h3>
                 </div>
@@ -333,7 +333,7 @@ export function AutomatedBenchmarkingSuitePanel({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 bg-slate-50/40 dark:bg-[#0B0F17]/60">
+                    <tr className="border-b border-slate-200 text-[11px] text-slate-500 bg-slate-50/40">
                       <th className="py-2 px-3">Zarejestrowany Agent</th>
                       <th className="py-2 px-3 font-mono text-right">Przypadki</th>
                       <th className="py-2 px-3 font-mono text-right">Accuracy (%)</th>
@@ -342,7 +342,7 @@ export function AutomatedBenchmarkingSuitePanel({
                       <th className="py-2 px-3 font-mono text-right">Wynik Złożony</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-200">
                     {(latestRun?.agentScorecards ?? []).map((card) => {
                       const isSelected = card.agentId === inspectedScorecard?.agentId
                       return (
@@ -351,12 +351,12 @@ export function AutomatedBenchmarkingSuitePanel({
                           onClick={() => setInspectedAgentId(card.agentId)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-blue-50/80 dark:bg-blue-950/30'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              ? 'bg-blue-50/80'
+                              : 'hover:bg-slate-50'
                           }`}
                         >
                           <td className="py-2.5 px-3">
-                            <div className="font-semibold text-slate-900 dark:text-slate-100">
+                            <div className="font-semibold text-slate-900">
                               {card.agentName}
                             </div>
                             <div className="text-[11px] font-mono text-slate-500">
@@ -368,41 +368,41 @@ export function AutomatedBenchmarkingSuitePanel({
                           </td>
                           <td className="py-2.5 px-3 font-mono tabular-nums text-right">
                             <div className="inline-flex items-center gap-2">
-                              <div className="w-12 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                              <div className="w-12 h-1.5 rounded-full bg-slate-200 overflow-hidden">
                                 <div
                                   className={`h-full bg-emerald-500 ${getBarWidthClass(
                                     card.accuracyScorePct,
                                   )}`}
                                 />
                               </div>
-                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                              <span className="font-semibold text-emerald-600">
                                 {card.accuracyScorePct}%
                               </span>
                             </div>
                           </td>
                           <td className="py-2.5 px-3 font-mono tabular-nums text-right">
                             <div className="inline-flex items-center gap-2">
-                              <div className="w-12 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                              <div className="w-12 h-1.5 rounded-full bg-slate-200 overflow-hidden">
                                 <div
                                   className={`h-full bg-blue-500 ${getBarWidthClass(
                                     card.tokenEfficiencyScorePct,
                                   )}`}
                                 />
                               </div>
-                              <span className="font-semibold text-blue-600 dark:text-blue-400">
+                              <span className="font-semibold text-blue-600">
                                 {card.tokenEfficiencyScorePct}%
                               </span>
                             </div>
                           </td>
                           <td className="py-2.5 px-3 font-mono tabular-nums text-right">
-                            <span className="text-slate-900 dark:text-slate-100 font-semibold">
+                            <span className="text-slate-900 font-semibold">
                               {card.totalTokensUsed}
                             </span>{' '}
-                            <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                            <span className="text-[11px] text-emerald-600">
                               (-{card.tokensSavedVsBaseline})
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 font-mono tabular-nums text-right font-bold text-slate-900 dark:text-slate-100">
+                          <td className="py-2.5 px-3 font-mono tabular-nums text-right font-bold text-slate-900">
                             {card.compositeBenchmarkScore}
                           </td>
                         </tr>
@@ -414,11 +414,11 @@ export function AutomatedBenchmarkingSuitePanel({
             </div>
 
             {/* Right Column: Per-Agent Standardized Test Cases Breakdown */}
-            <div className="lg:col-span-5 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden flex flex-col">
-              <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] flex items-center justify-between">
+            <div className="lg:col-span-5 border border-slate-200 rounded-md overflow-hidden flex flex-col">
+              <div className="px-3.5 py-2.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <BarChart3 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <BarChart3 className="w-3.5 h-3.5 text-blue-600" />
+                  <h3 className="text-xs font-semibold text-slate-900">
                     Dowody Przypadków Testowych: {inspectedScorecard?.agentName ?? '—'}
                   </h3>
                 </div>
@@ -431,7 +431,7 @@ export function AutomatedBenchmarkingSuitePanel({
 
               {inspectedScorecard ? (
                 <div className="p-3.5 space-y-2.5 flex-1">
-                  <div className="text-[11px] font-mono text-slate-500 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                  <div className="text-[11px] font-mono text-slate-500 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
                     <span>
                       Zamontowane skille: {inspectedScorecard.mountedSkillSlugs.join(', ') || 'brak'}
                     </span>
@@ -444,18 +444,18 @@ export function AutomatedBenchmarkingSuitePanel({
                   {inspectedScorecard.caseExecutions.map((ce) => (
                     <div
                       key={ce.caseId}
-                      className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0B0F17] space-y-1.5 text-xs"
+                      className="p-2.5 rounded border border-slate-200 bg-slate-50/50 space-y-1.5 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           <span>{ce.caseTitle}</span>
                         </div>
-                        <span className="font-mono tabular-nums text-[11px] text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <span className="font-mono tabular-nums text-[11px] text-emerald-600 shrink-0">
                           Acc: {ce.accuracyScorePct}% · -{ce.tokenSavingsPct}% tok
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                      <p className="text-[11px] text-slate-600">
                         {ce.verificationEvidence}
                       </p>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-500">
@@ -477,9 +477,9 @@ export function AutomatedBenchmarkingSuitePanel({
 
           {/* Historical Benchmark Runs Footer Log */}
           {overview.runHistory.length > 0 && (
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+            <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 <span>
                   Ostatni przebieg: {overview.runHistory[0]!.benchmarkRunId} ({overview.runHistory[0]!.datasetName}) ·{' '}
                   {formatTimestamp(overview.runHistory[0]!.completedAt)}

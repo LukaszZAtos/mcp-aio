@@ -145,10 +145,10 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold">Lokalny Silnik Baz Danych SQLite</h2>
-          <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs font-mono tabular-nums text-slate-500 mt-0.5">
             Izolowane bazy: {databases.length} · Parametryzowane zapytania (Node SQLite) · Zapisy agenta objęte Bramką Zgód
           </p>
         </div>
@@ -158,7 +158,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
             void loadDatabases()
             if (selectedDb) void loadSchema(selectedDb)
           }}
-          className="p-2 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          className="p-2 rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
           aria-label="Odśwież bazy SQLite"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -166,12 +166,12 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
           {feedback}
         </div>
       )}
@@ -179,27 +179,27 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Sidebar: Databases & Schema Explorer */}
         <div className="lg:col-span-4 space-y-6">
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+          <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200">
               <h3 className="text-sm font-semibold">Bazy danych</h3>
             </div>
             {loading ? (
               <div className="p-4 space-y-2">
                 {[1, 2].map((i) => (
-                  <div key={i} className="h-10 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+                  <div key={i} className="h-10 rounded bg-slate-100 animate-pulse" />
                 ))}
               </div>
             ) : databases.length === 0 ? (
-              <p className="p-5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="p-5 text-xs text-slate-500">
                 Brak baz SQLite. Utwórz pierwszą bazę (np. <code className="font-mono">default</code> lub <code className="font-mono">analytics</code>).
               </p>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              <div className="divide-y divide-slate-200">
                 {databases.map((db) => (
                   <div
                     key={db.name}
                     className={`px-5 py-3 flex items-center justify-between gap-2 ${
-                      selectedDb === db.name ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      selectedDb === db.name ? 'bg-blue-50/70' : 'hover:bg-slate-50'
                     }`}
                   >
                     <button
@@ -208,7 +208,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                       className="flex-1 text-left min-w-0 cursor-pointer"
                     >
                       <p className="text-xs font-mono font-semibold truncate">{db.name}.sqlite</p>
-                      <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] font-mono tabular-nums text-slate-500">
                         {db.tablesCount} tabel · {formatBytes(db.bytes)} · {formatTimestamp(db.updatedAt)}
                       </p>
                     </button>
@@ -235,14 +235,14 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
               </div>
             )}
 
-            <form onSubmit={(e) => void handleCreateDb(e)} className="p-4 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+            <form onSubmit={(e) => void handleCreateDb(e)} className="p-4 border-t border-slate-200 flex gap-2">
               <input
                 type="text"
                 required
                 value={newDbName}
                 onChange={(e) => setNewDbName(e.target.value)}
                 placeholder="Nowa baza (np. default)"
-                className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
               />
               <button
                 type="submit"
@@ -255,18 +255,18 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
           </section>
 
           {/* Schema Explorer */}
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+          <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200">
               <h3 className="text-sm font-semibold">Schemat tabel ({schema?.tables.length ?? 0})</h3>
             </div>
             {!selectedDb ? (
-              <p className="p-5 text-xs text-slate-500 dark:text-slate-400">Wybierz bazę danych z listy powyżej.</p>
+              <p className="p-5 text-xs text-slate-500">Wybierz bazę danych z listy powyżej.</p>
             ) : schemaLoading ? (
               <div className="p-4 space-y-2">
-                <div className="h-10 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+                <div className="h-10 rounded bg-slate-100 animate-pulse" />
               </div>
             ) : !schema || schema.tables.length === 0 ? (
-              <div className="p-5 space-y-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="p-5 space-y-2 text-xs text-slate-500">
                 <p>Baza <code className="font-mono">{selectedDb}</code> nie ma jeszcze żadnych tabel.</p>
                 <button
                   type="button"
@@ -276,13 +276,13 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                       'CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)',
                     )
                   }}
-                  className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="text-blue-600 hover:underline cursor-pointer"
                 >
                   Wstaw przykładowy CREATE TABLE
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-96 overflow-y-auto">
+              <div className="divide-y divide-slate-200 max-h-96 overflow-y-auto">
                 {schema.tables.map((t) => (
                   <div key={t.name} className="p-4 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
@@ -293,16 +293,16 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                           setSqlText(`SELECT * FROM "${t.name.replace(/"/g, '""')}" LIMIT 50`)
                           setParamsJson('[]')
                         }}
-                        className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-blue-600 hover:underline cursor-pointer"
                       >
                         <Table2 className="w-3.5 h-3.5" />
                         <span>{t.name}</span>
                       </button>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="text-[11px] font-mono tabular-nums text-slate-500">
                         {t.rowCount ?? '—'} wierszy
                       </span>
                     </div>
-                    <div className="space-y-0.5 pl-5 text-[11px] font-mono text-slate-600 dark:text-slate-400">
+                    <div className="space-y-0.5 pl-5 text-[11px] font-mono text-slate-600">
                       {t.columns.map((col) => (
                         <div key={col.name} className="flex items-center justify-between gap-2">
                           <span>
@@ -320,9 +320,9 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
         </div>
 
         {/* Right: SQL Query / Execute Workbench */}
-        <section className="lg:col-span-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+        <section className="lg:col-span-8 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
           {!selectedDb ? (
-            <div className="py-12 text-center space-y-2 text-slate-500 dark:text-slate-400">
+            <div className="py-12 text-center space-y-2 text-slate-500">
               <Database className="w-6 h-6 mx-auto" />
               <p className="text-xs">Wybierz lub utwórz bazę SQLite po lewej stronie, aby uruchamiać zapytania SQL.</p>
             </div>
@@ -331,16 +331,16 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold font-mono">{selectedDb}.sqlite</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Używaj symboli <code className="font-mono">?</code> dla bezpiecznego wiązania parametrów
                   </p>
                 </div>
-                <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100 dark:bg-[#0B0F17]">
+                <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100">
                   <button
                     type="button"
                     onClick={() => setMode('query')}
                     className={`px-3 py-1 text-xs rounded cursor-pointer ${
-                      mode === 'query' ? 'bg-white dark:bg-[#111827] font-medium shadow-sm' : 'text-slate-500'
+                      mode === 'query' ? 'bg-white font-medium shadow-sm' : 'text-slate-500'
                     }`}
                   >
                     Odczyt (SELECT)
@@ -349,7 +349,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                     type="button"
                     onClick={() => setMode('execute')}
                     className={`px-3 py-1 text-xs rounded cursor-pointer ${
-                      mode === 'execute' ? 'bg-white dark:bg-[#111827] font-medium shadow-sm' : 'text-slate-500'
+                      mode === 'execute' ? 'bg-white font-medium shadow-sm' : 'text-slate-500'
                     }`}
                   >
                     Zapis / DDL
@@ -362,12 +362,12 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                   rows={5}
                   value={sqlText}
                   onChange={(e) => setSqlText(e.target.value)}
-                  className="w-full px-3 py-2.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-3 py-2.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                   placeholder="SELECT * FROM tabela WHERE id = ?"
                 />
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex-1 min-w-[200px]">
-                    <label htmlFor="sql-params" className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                    <label htmlFor="sql-params" className="block text-[11px] text-slate-500 mb-1">
                       Parametry pozycyjne (tablica JSON)
                     </label>
                     <input
@@ -375,7 +375,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                       type="text"
                       value={paramsJson}
                       onChange={(e) => setParamsJson(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                     />
                   </div>
                   <button
@@ -391,24 +391,24 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
               </div>
 
               {execResult && (
-                <div className="p-3.5 rounded-md bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
+                <div className="p-3.5 rounded-md bg-emerald-50 border border-emerald-200 text-xs font-mono tabular-nums text-emerald-800">
                   Zakończono zapis · Zmodyfikowane wiersze: {execResult.changes} · Ostatnie ID: {execResult.lastInsertRowid} · Czas: {execResult.durationMs} ms
                 </div>
               )}
 
               {queryResult && (
                 <div className="space-y-2">
-                  <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  <p className="text-xs font-mono tabular-nums text-slate-500">
                     Zwrócono: {queryResult.rows.length} z {queryResult.rowCount} wierszy · Czas: {queryResult.durationMs} ms
                     {queryResult.truncated ? ' · ucięto do limitu' : ''}
                   </p>
                   {queryResult.rows.length === 0 ? (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 py-4">Zapytanie nie zwróciło żadnych wierszy.</p>
+                    <p className="text-xs text-slate-500 py-4">Zapytanie nie zwróciło żadnych wierszy.</p>
                   ) : (
-                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-md max-h-[380px]">
+                    <div className="overflow-x-auto border border-slate-200 rounded-md max-h-[380px]">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] text-slate-500 dark:text-slate-400">
+                          <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
                             {queryResult.columns.map((col) => (
                               <th key={col} className="py-2 px-3 font-mono font-medium whitespace-nowrap">
                                 {col}
@@ -416,9 +416,9 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                             ))}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200 dark:divide-slate-800 font-mono tabular-nums">
+                        <tbody className="divide-y divide-slate-200 font-mono tabular-nums">
                           {queryResult.rows.map((row, idx) => (
-                            <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                            <tr key={idx} className="hover:bg-slate-50">
                               {queryResult.columns.map((col) => (
                                 <td key={col} className="py-2 px-3 max-w-xs truncate">
                                   {row[col] === null || row[col] === undefined ? 'NULL' : String(row[col])}

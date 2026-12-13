@@ -1554,3 +1554,34 @@ restart. The files are in `console/docs/proof-distribution/`: `live.json` (the
 five checks and the restart), `npm-package.txt` (pack, install and probe output),
 `docker-lint.txt` (hadolint on the Dockerfile) and `verify-docs.txt` (the
 documentation contract on the same tree).
+
+## 25. Themes (0.1.30)
+
+Eight themes share one token set. `phosphor` is the default and keeps the exact
+colours the console had; paper, graphite, sand, nord, contrast, solarized and
+pastel are added next to it. Open `Motyw` at the bottom of the sidebar, pick a
+card in Ustawienia, and the whole console changes: every route, the login screen
+and the error screens. The choice is saved in `localStorage` (`theme.name`) and
+`public/theme-boot.js` applies it before the first paint, so no screen flashes
+the default palette.
+
+A theme is only colour: `--bg`, `--surface`, `--surface-2`, `--border`,
+`--border-strong`, `--text`, `--muted`, `--accent`, `--accent-2`, `--success`,
+`--warn`, `--error`, `--code`. The utility palette and the six chart series map
+onto those names, so views name no colour and carry no `dark:` variant. Suite 81
+reads the CSS, checks that every theme defines every token, computes the WCAG
+contrast of each pair and fails below 4.5:1 (3:1 for the accent on a surface),
+and fails on any `dark:` variant or literal colour class in `src/`. The table in
+`docs/themes.md` lists the measured ratios.
+
+Full guide: `docs/themes.md` — the token list, the contrast figures and the four
+steps that add a theme.
+
+### Live proof (0.1.30)
+
+The console ran on a fresh `AGENT_ENV_HOME`, restarted once, and every theme was
+selected in Ustawienia in turn. For each theme the run recorded the axe result
+on Przegląd (0 violations) and the page width on Przegląd, Przestrzeń i Zadania
+and Mapa Ciepła D3 at 1440 px (no horizontal scroll); pastel was also checked at
+375 px with no horizontal scroll. Screenshots for every theme and route are in
+`console/docs/proof-themes/`, and `theme-cycle.json` holds the measured result.

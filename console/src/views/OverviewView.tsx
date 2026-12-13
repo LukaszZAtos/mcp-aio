@@ -97,19 +97,19 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       <div className="space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-24 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 animate-pulse" />
+            <div key={n} className="h-24 rounded-lg bg-white border border-slate-200 animate-pulse" />
           ))}
         </div>
-        <div className="h-64 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 animate-pulse" />
+        <div className="h-64 rounded-lg bg-white border border-slate-200 animate-pulse" />
       </div>
     )
   }
 
   if (error && !data) {
     return (
-      <div role="alert" className="p-6 rounded-lg bg-white dark:bg-[#111827] border border-red-300 dark:border-red-900/70">
-        <h2 className="text-base font-semibold text-red-700 dark:text-red-400 mb-1">Nie udało się pobrać stanu środowiska</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">{error}</p>
+      <div role="alert" className="p-6 rounded-lg bg-white border border-red-300">
+        <h2 className="text-base font-semibold text-red-700 mb-1">Nie udało się pobrać stanu środowiska</h2>
+        <p className="text-sm text-slate-600 mb-4">{error}</p>
         <button
           type="button"
           onClick={onRefresh}
@@ -188,13 +188,13 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       {data.demo && (
         <div
           data-testid="overview-demo-badge"
-          className="p-4 rounded-lg bg-violet-50/80 dark:bg-violet-950/30 border border-violet-300 dark:border-violet-800/80 flex flex-wrap items-center justify-between gap-3"
+          className="p-4 rounded-lg bg-violet-50/80 border border-violet-300 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-start gap-3">
-            <FlaskConical className="w-5 h-5 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
+            <FlaskConical className="w-5 h-5 text-violet-600 shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold">Dane demo — nie Twoja historia pracy</p>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-slate-600">
                 Ta instancja pracuje na przykładach bootstrapu (marker <span className="font-mono">_seed_</span>). Wyłącz{' '}
                 <span className="font-mono">AGENT_ENV_DEMO</span> i uruchom konsolę na świeżym{' '}
                 <span className="font-mono">AGENT_ENV_HOME</span>, aby zacząć od pustego stanu z krokami dalej.
@@ -206,14 +206,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
       {/* Pending approvals or missing Gemini key operational callouts */}
       {data.counts.pendingApprovals > 0 && (
-        <div className="p-4 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/80 flex flex-wrap items-center justify-between gap-4">
+        <div className="p-4 rounded-lg bg-amber-50/80 border border-amber-300 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
             <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <p className="text-sm font-semibold text-slate-900">
                 Oczekujące wnioski w Bramce Zgód: <span className="font-mono tabular-nums">{data.counts.pendingApprovals}</span>
               </p>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-slate-600">
                 Operacje wysokiego ryzyka zostały wstrzymane do momentu weryfikacji parametrów przez operatora.
               </p>
             </div>
@@ -229,12 +229,12 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       )}
 
       {!(data.aiConfigured ?? data.geminiConfigured) && (
-        <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4">
+        <div className="p-4 rounded-lg bg-white border border-slate-300 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold">Runner AI nie ma jeszcze skonfigurowanego dostawcy modeli</p>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-slate-600">
                 Wszystkie {data.totalTools} narzędzia MCP, wersjonowanie skilli, graf pamięci oraz protokoły HTTP/stdio działają aktywnie. Podłącz OpenRouter, Nous Research, UnoRouter, Mistral, OpenAI, Anthropic lub ustaw klucz Gemini w ustawieniach środowiska.
               </p>
             </div>
@@ -251,11 +251,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
       {/* Analytical KPI Strip — each answers a concrete operational question */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Zarejestrowane narzędzia MCP</p>
+        <div className="p-4 rounded-lg bg-white border border-slate-200">
+          <p className="text-xs text-slate-500 mb-1">Zarejestrowane narzędzia MCP</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.totalTools}</span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <span className="text-xs text-slate-500 font-mono tabular-nums">
               {data.toolGroups.length} grup
             </span>
           </div>
@@ -263,64 +263,64 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <button
               type="button"
               onClick={() => onNavigate('inference')}
-              className="mt-2 inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline truncate max-w-full cursor-pointer"
+              className="mt-2 inline-flex items-center gap-1 text-xs text-blue-600 hover:underline truncate max-w-full cursor-pointer"
               title={`Aktywny model AI: ${data.activeInferenceProvider.name} (${data.activeInferenceProvider.defaultModel})`}
             >
               AI: {data.activeInferenceProvider.name} · {data.activeInferenceProvider.defaultModel}
             </button>
           ) : (
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+            <p className="text-xs text-slate-500 mt-2">
               Wspólny rejestr dla stdio, /mcp oraz Dojo
             </p>
           )}
         </div>
 
-        <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Biblioteka skilli i skuteczność evali</p>
+        <div className="p-4 rounded-lg bg-white border border-slate-200">
+          <p className="text-xs text-slate-500 mb-1">Biblioteka skilli i skuteczność evali</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.skills}</span>
-            <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+            <span className="text-xs font-mono tabular-nums text-slate-600">
               {data.counts.evalPassRate !== null ? `${data.counts.evalPassRate}% zaliczonych` : `${data.counts.evalSuites} zestawów`}
             </span>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('skills')}
-            className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline cursor-pointer"
           >
             Porównaj wersje i benchmarki <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Ślady sesji i błędy wykonania</p>
+        <div className="p-4 rounded-lg bg-white border border-slate-200">
+          <p className="text-xs text-slate-500 mb-1">Ślady sesji i błędy wykonania</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.traces.events}</span>
-            <span className={`text-xs font-mono tabular-nums ${data.counts.traces.errors > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+            <span className={`text-xs font-mono tabular-nums ${data.counts.traces.errors > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
               {data.counts.traces.errors} błędów · {data.counts.reflections} refleksji
             </span>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('reflections')}
-            className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline cursor-pointer"
           >
             Analizuj ślady i post-mortem <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Graf wiedzy i pamięć trwała</p>
+        <div className="p-4 rounded-lg bg-white border border-slate-200">
+          <p className="text-xs text-slate-500 mb-1">Graf wiedzy i pamięć trwała</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.memories}</span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <span className="text-xs text-slate-500 font-mono tabular-nums">
               {data.counts.graphEdges} krawędzi relacji
             </span>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('graph')}
-            className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline cursor-pointer"
           >
             Eksploruj graf proweniencji <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -331,12 +331,12 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       {execSummary && (
         <section
           aria-label="Podsumowanie Wykonawcze Agentów"
-          className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-5"
+          className="bg-white border border-slate-200 rounded-lg p-5 space-y-5"
         >
-          <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400">
-                <span className="uppercase tracking-wider font-semibold text-blue-600 dark:text-blue-400">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500">
+                <span className="uppercase tracking-wider font-semibold text-blue-600">
                   Agent Executive Summary
                 </span>
                 <span aria-hidden="true">·</span>
@@ -346,10 +346,10 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   Gotowość zespołu: {execSummary.teamSummary.teamReadinessScorePct}%
                 </span>
               </div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="text-base font-semibold text-slate-900">
                 Podsumowanie Wykonawcze Agentów: Top 3 Zwycięstwa Efektywnościowe i 3 Szanse Rozwoju Skilli
               </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-slate-600">
                 Synteza potwierdzonych śladami redukcji tokenów/opóźnień oraz priorytetowych luk kompetencyjnych bieżącego zespołu agentów.
               </p>
             </div>
@@ -358,14 +358,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               <button
                 type="button"
                 onClick={() => onNavigate('optimization-journal')}
-                className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
               >
                 Otwórz Dziennik Optymalizacji →
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('skill-matrix')}
-                className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
               >
                 Macierz Kompetencji Zespołu →
               </button>
@@ -373,28 +373,28 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           </div>
 
           {/* Executive Summary KPI Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-slate-50 border border-slate-200 text-xs">
             <div>
               <span className="text-[11px] text-slate-500 block">Średnia redukcja tokenów</span>
-              <span className="text-base font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span className="text-base font-bold font-mono tabular-nums text-emerald-600">
                 -{execSummary.teamSummary.avgTokenReductionPct}%
               </span>
             </div>
             <div>
               <span className="text-[11px] text-slate-500 block">Średnia redukcja latencji</span>
-              <span className="text-base font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span className="text-base font-bold font-mono tabular-nums text-emerald-600">
                 -{execSummary.teamSummary.avgLatencyReductionPct}%
               </span>
             </div>
             <div>
               <span className="text-[11px] text-slate-500 block">Wzrost skuteczności (Success Lift)</span>
-              <span className="text-base font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+              <span className="text-base font-bold font-mono tabular-nums text-blue-600">
                 +{execSummary.teamSummary.avgSuccessRateLiftPct}%
               </span>
             </div>
             <div>
               <span className="text-[11px] text-slate-500 block">Oszczędność zespołu / 100 uruchomień</span>
-              <span className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+              <span className="text-base font-bold font-mono tabular-nums text-slate-900">
                 {execSummary.teamSummary.estimatedTeamTokensSavedPer100Runs.toLocaleString('pl-PL')} tok
               </span>
             </div>
@@ -405,7 +405,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             {/* Column 1: Top 3 Efficiency Wins */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
                   Top 3 Zwycięstwa Efektywnościowe ({execSummary.topEfficiencyWins.length})
                 </h3>
                 <span className="text-[11px] font-mono text-slate-500">
@@ -413,44 +413,44 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md">
+              <div className="divide-y divide-slate-200 border border-slate-200 rounded-md">
                 {execSummary.topEfficiencyWins.map((win) => (
                   <div key={win.id} className="p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-500">
+                          <span className="font-bold text-emerald-600">
                             #{win.rank}
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span className="text-slate-800 dark:text-slate-200 font-semibold">
+                          <span className="text-slate-800 font-semibold">
                             {win.skillSlug}
                           </span>
                           <span>({win.versionTransition})</span>
                           <span aria-hidden="true">·</span>
                           <span>{win.evidenceTraceCount} śladów dowodowych</span>
                         </div>
-                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        <p className="text-sm font-semibold text-slate-900">
                           {win.title}
                         </p>
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                    <p className="text-xs text-slate-600">
                       {win.summary}
                     </p>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono tabular-nums">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <span className="text-emerald-600 font-semibold">
                           Tokeny: -{win.tokenSavingsPct}% (-{win.tokensSavedPerRun.toLocaleString('pl-PL')} tok/run)
                         </span>
                         <span aria-hidden="true" className="text-slate-400">·</span>
-                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <span className="text-emerald-600 font-semibold">
                           Czas: -{win.latencyReductionPct}% (-{win.latencySavedMs} ms)
                         </span>
                         <span aria-hidden="true" className="text-slate-400">·</span>
-                        <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                        <span className="text-blue-600 font-semibold">
                           Skuteczność: +{win.successRateLiftPct}%
                         </span>
                       </div>
@@ -458,7 +458,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                       <button
                         type="button"
                         onClick={() => onNavigate('optimization-journal')}
-                        className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        className="text-blue-600 hover:underline cursor-pointer"
                       >
                         Dowody →
                       </button>
@@ -471,7 +471,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             {/* Column 2: 3 Immediate Skill Improvement Opportunities */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-700">
                   3 Natychmiastowe Szanse Rozwoju Skilli ({execSummary.immediateSkillOpportunities.length})
                 </h3>
                 <span className="text-[11px] font-mono text-slate-500">
@@ -479,7 +479,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md">
+              <div className="divide-y divide-slate-200 border border-slate-200 rounded-md">
                 {execSummary.immediateSkillOpportunities.map((opp) => (
                   <div key={opp.id} className="p-4 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
@@ -487,41 +487,41 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                         <span
                           className={`font-bold uppercase ${
                             opp.priority === 'critical'
-                              ? 'text-red-600 dark:text-red-400'
+                              ? 'text-red-600'
                               : opp.priority === 'high'
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-blue-600 dark:text-blue-400'
+                                ? 'text-amber-600'
+                                : 'text-blue-600'
                           }`}
                         >
                           [{opp.priority.toUpperCase()} #{opp.rank}]
                         </span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        <span className="font-semibold text-slate-800">
                           skill: {opp.skillSlug}
                         </span>
                         <span aria-hidden="true" className="text-slate-400">·</span>
-                        <span className="text-slate-500 dark:text-slate-400">
+                        <span className="text-slate-500">
                           pewność: {Math.round(opp.confidenceScore * 100)}%
                         </span>
                       </div>
-                      <span className="text-emerald-600 dark:text-emerald-400 tabular-nums font-semibold">
+                      <span className="text-emerald-600 tabular-nums font-semibold">
                         potencjał: -{opp.estimatedTokenSavingsPerRun.toLocaleString('pl-PL')} tok / -{opp.estimatedLatencySavingsMs} ms
                       </span>
                     </div>
 
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <p className="text-sm font-semibold text-slate-900">
                       {opp.title}
                     </p>
 
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                      <strong className="text-slate-700 dark:text-slate-300">Obserwacja:</strong> {opp.observation}
+                    <p className="text-xs text-slate-600">
+                      <strong className="text-slate-700">Obserwacja:</strong> {opp.observation}
                     </p>
 
-                    <p className="text-xs text-slate-700 dark:text-slate-300">
+                    <p className="text-xs text-slate-700">
                       <strong>Rekomendacja:</strong> {opp.recommendedAction}
                     </p>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate max-w-xs">
+                      <span className="text-[11px] font-mono text-slate-500 truncate max-w-xs">
                         Agenci: {opp.targetAgents.join(', ')}
                       </span>
 
@@ -556,11 +556,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 space-y-6">
           {/* Recent Agent Runs */}
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+          <section className="bg-white border border-slate-200 rounded-lg">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-sm font-semibold">Ostatnie procesy Poligonu (Agent Runs)</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Kliknij wiersz, aby otworzyć pełny dziennik kroków, dowody i kontrolę procesu
                 </p>
               </div>
@@ -574,25 +574,25 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             </div>
 
             {data.recentRuns.length === 0 ? (
-              <div className="p-6 text-sm text-slate-500 dark:text-slate-400">
+              <div className="p-6 text-sm text-slate-500">
                 Brak zarejestrowanych uruchomień w Poligonie. Przejdź do sekcji Poligon i Zadania, aby uruchomić pierwszy scenariusz lub przetestować dowolne narzędzie MCP.
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              <div className="divide-y divide-slate-200">
                 {data.recentRuns.map((run) => (
                   <button
                     key={run.id}
                     type="button"
                     onClick={() => onNavigate('dojo', run.id)}
-                    className="w-full px-5 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-4 cursor-pointer"
+                    className="w-full px-5 py-3.5 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-4 cursor-pointer"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{run.title}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums truncate">
+                      <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums truncate">
                         {run.id} · stan: {run.status} · kroki: {run.stepsUsed}/{run.maxSteps} · tokeny: {run.tokensUsed}
                       </p>
                     </div>
-                    <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums whitespace-nowrap shrink-0">
+                    <span className="text-xs text-slate-500 font-mono tabular-nums whitespace-nowrap shrink-0">
                       {formatRelativeSeconds(run.updatedAt)}
                     </span>
                   </button>
@@ -602,38 +602,38 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           </section>
 
           {/* Recent Reflections & Shared Tasks */}
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+          <section className="bg-white border border-slate-200 rounded-lg">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-sm font-semibold">Ostatnie wnioski z refleksji (Lessons Learned)</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Rozdzielona waga, pewność i status weryfikacji dowodowej
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('reflections')}
-                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Wszystkie raporty
               </button>
             </div>
 
             {data.recentReflections.length === 0 ? (
-              <div className="p-6 text-sm text-slate-500 dark:text-slate-400">
+              <div className="p-6 text-sm text-slate-500">
                 Brak raportów refleksji. Wybierz zakończoną sesję w zakładce Refleksja i Ślady, aby wygenerować analizę.
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              <div className="divide-y divide-slate-200">
                 {data.recentReflections.map((rep) => (
                   <button
                     key={rep.id}
                     type="button"
                     onClick={() => onNavigate('reflections', rep.id)}
-                    className="w-full px-5 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                    className="w-full px-5 py-3.5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
                   >
                     <p className="text-sm font-medium">{rep.title}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    <p className="text-xs text-slate-500 mt-1">
                       <span>Waga: {rep.severity}</span>
                       <span aria-hidden="true"> · </span>
                       <span>Pewność: {rep.confidence}</span>
@@ -651,33 +651,33 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
         {/* Right column: MCP Triple-Transport Integration & Honest Runtime Diagnostics */}
         <div className="lg:col-span-5 space-y-6">
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Terminal className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <Terminal className="w-4 h-4 text-blue-600 shrink-0" />
                 <h2 className="text-sm font-semibold">Konfiguracja klientów MCP (HTTP + stdio)</h2>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopy('http-url', scopedHttpUrl)}
-                className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {copiedKey === 'http-url' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedKey === 'http-url' ? 'Skopiowano URL' : 'Kopiuj URL'}
               </button>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-slate-600">
               Dobierz profil narzędzi, aby ograniczyć narzut schematów w oknie kontekstu i zachować jedną trwałą sesję dla Bramki Zgód, dzierżaw ścieżek oraz śladów.
             </p>
 
             {/* Profile & Persistent Session Selector */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Profil narzędzi MCP</span>
+                <span className="text-xs font-medium text-slate-700">Profil narzędzi MCP</span>
                 <select
                   value={selectedProfileId}
                   onChange={(e) => setSelectedProfileId(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
                   {(profilesData?.profiles ?? []).length > 0 ? (
                     profilesData!.profiles.map((prof) => (
@@ -692,7 +692,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               </label>
 
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span className="text-xs font-medium text-slate-700">
                   Stałe ID sesji (opcjonalne)
                 </span>
                 <input
@@ -701,22 +701,22 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   onChange={(e) => setCustomSessionId(e.target.value)}
                   placeholder="np. cursor-agent-1"
                   maxLength={64}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
                 />
               </label>
             </div>
 
             {activeProfile && (
-              <div className="py-2.5 border-y border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+              <div className="py-2.5 border-y border-slate-200 space-y-1 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                  <span className="font-mono tabular-nums text-slate-700">
                     Narzędzia: {activeProfile.toolCount} · Narzut schematu: ~{activeProfile.estimatedSchemaTokensPerTurn.toLocaleString('pl-PL')} tok/turę
                   </span>
                   <span
                     className={`font-medium ${
                       activeProfile.cursorCompatible
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-amber-700 dark:text-amber-400'
+                        ? 'text-emerald-700'
+                        : 'text-amber-700'
                     }`}
                   >
                     {activeProfile.cursorCompatible
@@ -724,11 +724,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                       : `Powyżej limitu ${profilesData?.cursorToolLimit ?? 40} narzędzi`}
                   </span>
                 </div>
-                <p className="text-slate-500 dark:text-slate-400">
+                <p className="text-slate-500">
                   {activeProfile.description} Grupy: <span className="font-mono">{activeProfile.groups.join(', ')}</span>
                 </p>
                 {customSessionId.trim().length > 0 && !validSessionId && (
-                  <p className="text-amber-700 dark:text-amber-400">
+                  <p className="text-amber-700">
                     ID sesji musi mieć 3–64 znaki (litery, cyfry, <code className="font-mono">._:-</code> bez <code className="font-mono">..</code>).
                   </p>
                 )}
@@ -737,101 +737,101 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span className="text-xs font-medium text-slate-700">
                   1. Zdalny Streamable HTTP (/mcp)
                 </span>
                 <button
                   type="button"
                   onClick={() => handleCopy('http', httpConfigSnippet)}
-                  className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline cursor-pointer"
                 >
                   {copiedKey === 'http' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedKey === 'http' ? 'Skopiowano' : 'Kopiuj JSON'}
                 </button>
               </div>
-              <pre className="p-3 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed">
+              <pre tabIndex={0} className="p-3 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed">
                 {httpConfigSnippet}
               </pre>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span className="text-xs font-medium text-slate-700">
                   2. Lokalny proces CLI (stdio)
                 </span>
                 <button
                   type="button"
                   onClick={() => handleCopy('stdio', stdioConfigSnippet)}
-                  className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline cursor-pointer"
                 >
                   {copiedKey === 'stdio' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedKey === 'stdio' ? 'Skopiowano' : 'Kopiuj konfigurację'}
                 </button>
               </div>
-              <pre className="p-3 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto max-h-40 leading-relaxed">
+              <pre tabIndex={0} className="p-3 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto max-h-40 leading-relaxed">
                 {stdioConfigSnippet}
               </pre>
             </div>
           </section>
 
           {/* Honest Runtime Capabilities & Daemon Probe */}
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Wrench className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                <Wrench className="w-4 h-4 text-slate-600 shrink-0" />
                 <h2 className="text-sm font-semibold">Diagnostyka narzędzi systemowych</h2>
               </div>
               <button
                 type="button"
                 onClick={runDiagnostics}
                 disabled={diagLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${diagLoading ? 'animate-spin' : ''}`} />
                 {diagLoading ? 'Sprawdzanie…' : 'Sprawdź środowisko'}
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-slate-600">
               Rzeczywista weryfikacja binarek maszyny dla <code className="font-mono">sandbox_exec</code>, <code className="font-mono">browser_open</code> oraz <code className="font-mono">app_deploy</code> (bez symulacji brakujących demonów).
             </p>
 
             {diagError && (
-              <p className="text-xs text-red-600 dark:text-red-400">{diagError}</p>
+              <p className="text-xs text-red-600">{diagError}</p>
             )}
 
             {diagData && (
-              <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
+              <div className="space-y-2.5 pt-2 border-t border-slate-200 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Platforma / Node</span>
+                  <span className="text-slate-500">Platforma / Node</span>
                   <span className="font-mono tabular-nums">
                     {diagData.toolchain.platform.os} {diagData.toolchain.platform.arch} · {diagData.toolchain.platform.node}
                   </span>
                 </div>
                 <div className="flex items-start justify-between gap-4">
-                  <span className="text-slate-500 dark:text-slate-400 shrink-0">Silnik Docker (app_*)</span>
-                  <span className={`font-mono text-right ${diagData.docker.available ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                  <span className="text-slate-500 shrink-0">Silnik Docker (app_*)</span>
+                  <span className={`font-mono text-right ${diagData.docker.available ? 'text-emerald-600' : 'text-amber-600'}`}>
                     {diagData.docker.available
                       ? `Dostępny (${diagData.docker.serverVersion ?? 'aktywny'})`
                       : `Brak połączenia z demonem (${diagData.docker.error?.slice(0, 60) ?? 'niedostępny'})`}
                   </span>
                 </div>
                 <div className="flex items-start justify-between gap-4">
-                  <span className="text-slate-500 dark:text-slate-400 shrink-0">Przeglądarka headless</span>
-                  <span className={`font-mono text-right ${diagData.toolchain.browser.available ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                  <span className="text-slate-500 shrink-0">Przeglądarka headless</span>
+                  <span className={`font-mono text-right ${diagData.toolchain.browser.available ? 'text-emerald-600' : 'text-amber-600'}`}>
                     {diagData.toolchain.browser.available
                       ? `Gotowa (${diagData.toolchain.browser.version ?? diagData.toolchain.browser.command})`
                       : 'Niezainstalowana (użyj web_fetch dla stron statycznych)'}
                   </span>
                 </div>
                 <div className="pt-1">
-                  <p className="text-slate-500 dark:text-slate-400 mb-1">Wykryte narzędzia CLI:</p>
-                  <p className="font-mono text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <p className="text-slate-500 mb-1">Wykryte narzędzia CLI:</p>
+                  <p className="font-mono text-slate-700 leading-relaxed">
                     {diagData.toolchain.tools
                       .filter((t) => t.available)
                       .map((t) => (
                         <span key={t.name} className="inline-flex items-center gap-1 mr-3">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 inline" />
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600 inline" />
                           {t.name}
                         </span>
                       ))}

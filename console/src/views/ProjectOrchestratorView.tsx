@@ -176,12 +176,12 @@ const STATUS_LABEL: Record<WorkstreamStatus, string> = {
 }
 
 const STATUS_CLASS: Record<WorkstreamStatus, string> = {
-  idle: 'text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/60',
-  running: 'text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40',
-  awaiting_handoff: 'text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40',
-  paused: 'text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900',
-  blocked: 'text-red-700 dark:text-red-300 border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40',
-  done: 'text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40',
+  idle: 'text-slate-600 border-slate-300 bg-slate-100/70',
+  running: 'text-blue-700 border-blue-300 bg-blue-50',
+  awaiting_handoff: 'text-amber-700 border-amber-300 bg-amber-50',
+  paused: 'text-slate-500 border-slate-300 bg-slate-50',
+  blocked: 'text-red-700 border-red-300 bg-red-50',
+  done: 'text-emerald-700 border-emerald-300 bg-emerald-50',
 }
 
 const PRIORITY_LABEL: Record<WorkstreamPriority, string> = {
@@ -194,15 +194,15 @@ const PRIORITY_LABEL: Record<WorkstreamPriority, string> = {
 const PRESSURE_BADGE: Record<ResourcePressureLevel, { label: string; className: string }> = {
   nominal: {
     label: 'Nominalne obciążenie',
-    className: 'text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30',
+    className: 'text-emerald-700 border-emerald-300 bg-emerald-50',
   },
   elevated: {
     label: 'Podwyższone zużycie',
-    className: 'text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30',
+    className: 'text-amber-700 border-amber-300 bg-amber-50',
   },
   constrained: {
     label: 'Przekroczono rezerwę — throttling',
-    className: 'text-red-700 dark:text-red-300 border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30',
+    className: 'text-red-700 border-red-300 bg-red-50',
   },
 }
 
@@ -1063,7 +1063,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
   }
 
   if (loading) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">Ładowanie Orkiestratora Projektów MCP…</p>
+    return <p className="text-sm text-slate-500">Ładowanie Orkiestratora Projektów MCP…</p>
   }
 
   const unresolvedCount = selectedProject ? selectedProject.messages.filter((m) => !m.resolved).length : 0
@@ -1071,16 +1071,16 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
   return (
     <div className="space-y-6">
       {/* Header + Presets & Project Selector */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+      <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 max-w-3xl">
             <div className="flex items-center gap-2">
-              <Compass className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <Compass className="w-4 h-4 text-blue-600" />
               <h2 className="text-sm font-semibold">
                 Orkiestrator Projektów &amp; Kontrola Blokad Zapisu MCP (Multi-Agent Control Plane)
               </h2>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               Podziel projekt na odizolowane strumienie pracy (Workstreamy) z wyłącznymi prawami zapisu (<code className="font-mono">ownedPaths</code>). Serwer MCP na poziomie runtime (<code className="font-mono">fs_write / fs_edit / fs_delete</code>) blokuje próby nadpisania cudzych plików i wymusza współpracę przez kontrakty interfejsów oraz handoffy.
             </p>
           </div>
@@ -1089,7 +1089,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
             <button
               type="button"
               onClick={() => void loadData()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Odśwież
@@ -1106,15 +1106,15 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         </div>
 
         {/* Mission Presets Strip */}
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Szablony startowe:</span>
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-200">
+          <span className="text-[11px] font-medium text-slate-500">Szablony startowe:</span>
           {MISSION_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               disabled={busyKey === `preset:${preset.id}`}
               onClick={() => void handleCreatePreset(preset)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
             >
               <Sparkles className="w-3 h-3 text-blue-500" />
               {preset.label}
@@ -1125,10 +1125,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         {showNewProject && (
           <form
             onSubmit={(e) => void handleCreateCustomProject(e)}
-            className="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-3"
+            className="pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-3"
           >
             <div className="md:col-span-4 space-y-1">
-              <label htmlFor="orch-proj-name" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+              <label htmlFor="orch-proj-name" className="block text-[11px] font-medium text-slate-600">
                 Nazwa projektu / misji
               </label>
               <input
@@ -1138,11 +1138,11 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 value={newProjName}
                 onChange={(e) => setNewProjName(e.target.value)}
                 placeholder="np. Refaktoryzacja modułu płatności"
-                className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
               />
             </div>
             <div className="md:col-span-6 space-y-1">
-              <label htmlFor="orch-proj-goal" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+              <label htmlFor="orch-proj-goal" className="block text-[11px] font-medium text-slate-600">
                 Główny cel projektu
               </label>
               <input
@@ -1152,11 +1152,11 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 value={newProjGoal}
                 onChange={(e) => setNewProjGoal(e.target.value)}
                 placeholder="Co zespół agentów ma wspólnie dostarczyć"
-                className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
               />
             </div>
             <div className="md:col-span-2 flex flex-col justify-end gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={newProjEnforce}
@@ -1176,13 +1176,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         )}
 
         {error && (
-          <div className="p-3 rounded-md border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+          <div className="p-3 rounded-md border border-red-300 bg-red-50 text-xs text-red-700 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
         {notice && (
-          <div className="p-3 rounded-md border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+          <div className="p-3 rounded-md border border-emerald-300 bg-emerald-50 text-xs text-emerald-700 flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             <span>{notice}</span>
           </div>
@@ -1212,23 +1212,23 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       />
 
       {projects.length === 0 ? (
-        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-8 text-center space-y-3">
+        <section className="bg-white border border-slate-200 rounded-lg p-8 text-center space-y-3">
           <Users className="w-8 h-8 text-slate-400 mx-auto" />
           <h3 className="text-sm font-semibold">Brak aktywnych projektów orkiestracji</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
             Wybierz jeden z szablonów startowych powyżej (np. Fullstack Feature Squad), aby automatycznie podzielić repozytorium między wyspecjalizowanych agentów MCP z ochroną przed kolizją plików.
           </p>
         </section>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left column: Projects list */}
-          <aside className="lg:col-span-3 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+          <aside className="lg:col-span-3 bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                 Misje ({projects.length})
               </h3>
             </div>
-            <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[540px] overflow-y-auto">
+            <div className="divide-y divide-slate-200 max-h-[540px] overflow-y-auto">
               {projects.map((p) => {
                 const active = p.id === selectedProject?.id
                 return (
@@ -1237,25 +1237,25 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     type="button"
                     onClick={() => setSelectedProjectId(p.id)}
                     className={`w-full text-left p-3.5 space-y-1 transition-colors cursor-pointer ${
-                      active ? 'bg-blue-600/10 ring-1 ring-inset ring-blue-500/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                      active ? 'bg-blue-600/10 ring-1 ring-inset ring-blue-500/40' : 'hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold truncate">{p.name}</span>
                       <span className="text-[10px] font-mono text-slate-500">{MISSION_STATUS_LABEL[p.status]}</span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{p.goal}</p>
+                    <p className="text-[11px] text-slate-500 line-clamp-2">{p.goal}</p>
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-mono text-slate-500 tabular-nums">
                       <span>{p.workstreams.length} agentów</span>
                       <span>· {p.contracts.length} kontraktów</span>
                       {p.dependencyAnalysis?.hasCycles && (
-                        <span className="text-red-600 dark:text-red-400">· cykl zależności</span>
+                        <span className="text-red-600">· cykl zależności</span>
                       )}
                       {p.overlaps.length > 0 && (
-                        <span className="text-amber-600 dark:text-amber-400">· {p.overlaps.length} kolizji ścieżek</span>
+                        <span className="text-amber-600">· {p.overlaps.length} kolizji ścieżek</span>
                       )}
                       {p.leaseViolations.length > 0 && (
-                        <span className="text-red-600 dark:text-red-400">· {p.leaseViolations.length} blokad</span>
+                        <span className="text-red-600">· {p.leaseViolations.length} blokad</span>
                       )}
                     </div>
                   </button>
@@ -1268,14 +1268,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
           {selectedProject && (
             <div className="lg:col-span-9 space-y-6">
               {/* Project Status & Lease Guard Controls */}
-              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+              <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-semibold">{selectedProject.name}</h3>
                       <span className="text-[11px] font-mono text-slate-500">({selectedProject.id})</span>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">{selectedProject.goal}</p>
+                    <p className="text-xs text-slate-600">{selectedProject.goal}</p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -1283,7 +1283,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       aria-label="Status misji projektowej"
                       value={selectedProject.status}
                       onChange={(e) => void handlePatchProject({ status: e.target.value as ProjectMissionStatus })}
-                      className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                     >
                       <option value="planning">Planowanie</option>
                       <option value="active">Aktywna (Blokady aktywne)</option>
@@ -1296,8 +1296,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       onClick={() => void handlePatchProject({ autoEnforceLeases: !selectedProject.autoEnforceLeases })}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
                         selectedProject.autoEnforceLeases
-                          ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
-                          : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                          : 'border-slate-300 text-slate-600'
                       }`}
                     >
                       {selectedProject.autoEnforceLeases ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
@@ -1313,8 +1313,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       }
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
                         selectedProject.requirePeerReviewSignOff
-                          ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300'
-                          : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          ? 'border-blue-300 bg-blue-50 text-blue-700'
+                          : 'border-slate-300 text-slate-600'
                       }`}
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
@@ -1326,9 +1326,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <button
                       type="button"
                       onClick={() => onNavigate('dojo-scheduler', selectedProject.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
                     >
-                      <CalendarClock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <CalendarClock className="w-3.5 h-3.5 text-blue-600" />
                       Harmonogram Dojo
                     </button>
 
@@ -1336,7 +1336,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       type="button"
                       disabled={busyKey === `sched-trigger:${selectedProject.id}`}
                       onClick={() => void handleTriggerProjectScheduled()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                     >
                       <Zap className="w-3.5 h-3.5 text-amber-500" />
                       Wyzwól cykliczne
@@ -1346,7 +1346,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       type="button"
                       onClick={() => void handleDeleteProject()}
                       title="Usuń projekt"
-                      className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-500 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                      className="p-1.5 rounded-md border border-slate-300 text-slate-500 hover:text-red-600 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1355,9 +1355,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                 {/* Overlap Conflict Radar */}
                 {selectedProject.overlaps.length > 0 ? (
-                  <div className="p-3.5 rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 space-y-2">
+                  <div className="p-3.5 rounded-md border border-amber-300 bg-amber-50/70 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-800">
                         <ShieldAlert className="w-4 h-4" />
                         Wykryto {selectedProject.overlaps.length} nakładających się wzorców ścieżek między agentami!
                       </div>
@@ -1371,7 +1371,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         Auto-izoluj ścieżki
                       </button>
                     </div>
-                    <ul className="space-y-1 text-[11px] font-mono text-amber-900 dark:text-amber-200">
+                    <ul className="space-y-1 text-[11px] font-mono text-amber-900">
                       {selectedProject.overlaps.map((ov, i) => (
                         <li key={i}>
                           • {ov.workstreamAAgent} ({ov.patternA}) ↔ {ov.workstreamBAgent} ({ov.patternB})
@@ -1380,7 +1380,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     </ul>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-300">
+                  <div className="p-3 rounded-md border border-emerald-200 bg-emerald-50/50 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-700">
                     <span className="inline-flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4" />
                       Matryca ścieżek jest rozłączna — agenci nie wchodzą sobie w drogę podczas zapisu.
@@ -1397,12 +1397,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
               </section>
 
               {/* Global Resource Governor Panel */}
-              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+              <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Gauge className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <Gauge className="w-4 h-4 text-blue-600" />
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                         Global Resource Governor — Pamięć Agentów &amp; Budżet Tokenów
                       </h3>
                       {selectedGovernorSnapshot && (
@@ -1414,7 +1414,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                    <p className="text-xs text-slate-600">
                       Monitoruje zużycie tokenów i pamięci MCP w czasie rzeczywistym. Gdy obciążenie przekroczy próg rezerwy, automatycznie obniża priorytet lub wstrzymuje zadania niskiego priorytetu, chroniąc krytyczne sesje kooperacyjne.
                     </p>
                   </div>
@@ -1431,8 +1431,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     }
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer shrink-0 ${
                       selectedProject.resourceBudget.autoThrottleNonCritical
-                        ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300'
-                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        ? 'border-blue-300 bg-blue-50 text-blue-700'
+                        : 'border-slate-300 text-slate-600'
                     }`}
                   >
                     <Zap className="w-3.5 h-3.5" />
@@ -1444,10 +1444,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                 {selectedGovernorSnapshot && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-                    <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="p-3 rounded-md border border-slate-200 bg-slate-50/70 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
                         <span>Zużycie tokenów projektu</span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                        <span className="font-mono tabular-nums font-semibold text-slate-700">
                           {selectedGovernorSnapshot.tokenUtilizationPct}%
                         </span>
                       </div>
@@ -1455,7 +1455,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         {selectedGovernorSnapshot.totalTokensUsed.toLocaleString('pl-PL')} /{' '}
                         {selectedGovernorSnapshot.budget.maxTokenBudget.toLocaleString('pl-PL')}
                       </div>
-                      <div className="h-1.5 w-full rounded bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div className="h-1.5 w-full rounded bg-slate-200 overflow-hidden">
                         <div
                           className={`h-full transition-all ${
                             selectedGovernorSnapshot.tokenUtilizationPct >= selectedGovernorSnapshot.triggerThresholdPct
@@ -1469,10 +1469,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="p-3 rounded-md border border-slate-200 bg-slate-50/70 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
                         <span>Pamięć MCP (UTF-8 / wpisy)</span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                        <span className="font-mono tabular-nums font-semibold text-slate-700">
                           {selectedGovernorSnapshot.memoryBytesUtilizationPct}%
                         </span>
                       </div>
@@ -1486,10 +1486,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="p-3 rounded-md border border-slate-200 bg-slate-50/70 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
                         <span>Rezerwa Collaborative</span>
-                        <span className="font-mono tabular-nums font-semibold text-blue-600 dark:text-blue-400">
+                        <span className="font-mono tabular-nums font-semibold text-blue-600">
                           {selectedGovernorSnapshot.budget.reservePctForCollaborative}%
                         </span>
                       </div>
@@ -1502,10 +1502,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="p-3 rounded-md border border-slate-200 bg-slate-50/70 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
                         <span>Aktywne zadania / Dojo</span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                        <span className="font-mono tabular-nums font-semibold text-slate-700">
                           {selectedGovernorSnapshot.activeDojoRunsCount} aktywnych
                         </span>
                       </div>
@@ -1523,7 +1523,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 {/* Governor Policy & Budget Controls */}
                 <form
                   onSubmit={(e) => void handleSaveGovernorBudgetForm(e)}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800 items-end"
+                  className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-200 items-end"
                 >
                   <div className="md:col-span-3 space-y-1">
                     <label htmlFor="gov-throttle-mode" className="block text-[11px] font-medium">
@@ -1536,7 +1536,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       onChange={(e) =>
                         void handleUpdateGovernor({ throttleMode: e.target.value as GovernorThrottleMode })
                       }
-                      className="w-full px-2.5 py-1.5 text-xs rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-2.5 py-1.5 text-xs rounded bg-slate-50 border border-slate-300"
                     >
                       <option value="lower_priority_first">Obniżaj priorytet najpierw (normal → low → pause)</option>
                       <option value="pause_immediately">Wstrzymuj natychmiast (pause_immediately)</option>
@@ -1553,7 +1553,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       step={1000}
                       value={govMaxTokens}
                       onChange={(e) => setGovMaxTokens(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-slate-50 border border-slate-300"
                     />
                   </div>
                   <div className="md:col-span-2 space-y-1">
@@ -1566,7 +1566,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       min={1}
                       value={govMaxMemKb}
                       onChange={(e) => setGovMaxMemKb(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-slate-50 border border-slate-300"
                     />
                   </div>
                   <div className="md:col-span-2 space-y-1">
@@ -1580,14 +1580,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       max={80}
                       value={govReservePct}
                       onChange={(e) => setGovReservePct(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-slate-50 border border-slate-300"
                     />
                   </div>
                   <div className="md:col-span-3 flex flex-wrap items-center gap-1.5">
                     <button
                       type="submit"
                       disabled={busyKey === 'gov-update'}
-                      className="px-2.5 py-1.5 text-xs font-medium rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                      className="px-2.5 py-1.5 text-xs font-medium rounded border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                     >
                       Zapisz limity
                     </button>
@@ -1616,9 +1616,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                 {/* Per-workstream real-time telemetry table */}
                 {selectedGovernorSnapshot && selectedGovernorSnapshot.workstreams.length > 0 && (
-                  <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-md">
+                  <div className="overflow-x-auto border border-slate-200 rounded-md">
                     <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-50 dark:bg-[#0B0F17] text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                      <thead className="bg-slate-50 text-[11px] text-slate-500 border-b border-slate-200">
                         <tr>
                           <th className="py-2 px-3 font-medium">Agent / Workstream</th>
                           <th className="py-2 px-3 font-medium">Priorytet</th>
@@ -1628,11 +1628,11 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <th className="py-2 px-3 font-medium">Stan Governor</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      <tbody className="divide-y divide-slate-200">
                         {selectedGovernorSnapshot.workstreams.map((item) => {
                           const wsObj = selectedProject.workstreams.find((w) => w.id === item.workstreamId)
                           return (
-                            <tr key={item.workstreamId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                            <tr key={item.workstreamId} className="hover:bg-slate-50/70">
                               <td className="py-2 px-3">
                                 <div className="font-medium">{item.agentName}</div>
                                 <div className="text-[11px] font-mono text-slate-500">
@@ -1648,7 +1648,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                     onChange={(e) =>
                                       void handleWorkstreamPriorityChange(wsObj, e.target.value as WorkstreamPriority)
                                     }
-                                    className="px-2 py-1 text-[11px] rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 cursor-pointer"
+                                    className="px-2 py-1 text-[11px] rounded bg-slate-50 border border-slate-300 cursor-pointer"
                                   >
                                     {Object.entries(PRIORITY_LABEL).map(([val, lbl]) => (
                                       <option key={val} value={val}>
@@ -1668,8 +1668,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                     onClick={() => void handleToggleWorkstreamCollab(wsObj)}
                                     className={`px-2 py-1 text-[11px] font-medium rounded border cursor-pointer ${
                                       wsObj.isCollaborativeWorkflow
-                                        ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300'
-                                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                        ? 'border-blue-300 bg-blue-50 text-blue-700'
+                                        : 'border-slate-300 text-slate-600'
                                     }`}
                                   >
                                     {wsObj.isCollaborativeWorkflow ? 'Chroniony Collab' : 'Standardowy'}
@@ -1691,11 +1691,11 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               </td>
                               <td className="py-2 px-3 text-[11px]">
                                 {item.governorAction === 'paused_by_governor' ? (
-                                  <span className="text-red-600 dark:text-red-400 font-medium">
+                                  <span className="text-red-600 font-medium">
                                     Wstrzymany przez Governor
                                   </span>
                                 ) : item.governorAction === 'throttled_low_priority' ? (
-                                  <span className="text-amber-600 dark:text-amber-400 font-medium">
+                                  <span className="text-amber-600 font-medium">
                                     Obniżony priorytet (low)
                                   </span>
                                 ) : (
@@ -1711,15 +1711,15 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 )}
 
                 {selectedGovernorSnapshot && selectedGovernorSnapshot.recentEvents.length > 0 && (
-                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
+                  <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                    <span className="text-[11px] font-medium text-slate-500 block">
                       Ostatnie zdarzenia Global Resource Governor:
                     </span>
                     <div className="space-y-1 max-h-28 overflow-y-auto">
                       {selectedGovernorSnapshot.recentEvents.slice(0, 5).map((ev) => (
                         <div
                           key={ev.id}
-                          className="text-[11px] font-mono text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-[#0B0F17] px-2.5 py-1 rounded border border-slate-200 dark:border-slate-800"
+                          className="text-[11px] font-mono text-slate-600 flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-2.5 py-1 rounded border border-slate-200"
                         >
                           <span className="truncate max-w-2xl" title={ev.reason}>
                             [{ev.action}] {ev.targetAgentId ? `@${ev.targetAgentId} · ` : ''}
@@ -1734,16 +1734,16 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
               </section>
 
               {/* Agent Dependency Graph Visualization */}
-              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+              <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <GitBranch className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <GitBranch className="w-4 h-4 text-blue-600" />
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                         Agent Dependency Graph — Zależności, Cykle i Wąskie Gardła
                       </h3>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                    <p className="text-xs text-slate-600">
                       Wizualizuje jawne zależności pomiędzy workstreamami, przepływy kontraktów interfejsów oraz aktywne blokery. Automatycznie wykrywa cykle grożące zakleszczeniem oraz wąskie gardła wstrzymujące inne zadania.
                     </p>
                   </div>
@@ -1753,8 +1753,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <span
                       className={
                         selectedProject.dependencyAnalysis.hasCycles
-                          ? 'text-red-600 dark:text-red-400 font-semibold'
-                          : 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-red-600 font-semibold'
+                          : 'text-emerald-600'
                       }
                     >
                       · {selectedProject.dependencyAnalysis.hasCycles ? 'WYKRYTO CYKL' : 'Acykliczny DAG'}
@@ -1773,18 +1773,18 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
               </section>
 
               {/* Agent Workstreams Matrix */}
-              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+              <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <FolderLock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <FolderLock className="w-4 h-4 text-blue-600" />
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                       Przydział Agentów &amp; Wyłączne Ścieżki Pracy ({selectedProject.workstreams.length})
                     </h3>
                   </div>
                   <button
                     type="button"
                     onClick={openNewWorkstreamForm}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Dodaj agenta / workstream
@@ -1794,7 +1794,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 {showWsForm && (
                   <form
                     onSubmit={(e) => void handleSaveWorkstream(e)}
-                    className="p-4 rounded-md border border-blue-300 dark:border-blue-800 bg-slate-50 dark:bg-[#0B0F17] space-y-3"
+                    className="p-4 rounded-md border border-blue-300 bg-slate-50 space-y-3"
                   >
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-semibold">
@@ -1819,7 +1819,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           required
                           value={wsAgentId}
                           onChange={(e) => setWsAgentId(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white border border-slate-300"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1831,7 +1831,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           type="text"
                           value={wsAgentName}
                           onChange={(e) => setWsAgentName(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-slate-300"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1844,7 +1844,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           value={wsRole}
                           onChange={(e) => setWsRole(e.target.value)}
                           placeholder="np. Backend / API"
-                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-slate-300"
                         />
                       </div>
                     </div>
@@ -1860,7 +1860,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           value={wsOwnedRaw}
                           onChange={(e) => setWsOwnedRaw(e.target.value)}
                           placeholder="src/server/**, server.ts"
-                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white border border-slate-300"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1873,7 +1873,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           value={wsReadOnlyRaw}
                           onChange={(e) => setWsReadOnlyRaw(e.target.value)}
                           placeholder="src/types.ts, tests/**"
-                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white border border-slate-300"
                         />
                       </div>
                     </div>
@@ -1888,7 +1888,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           type="text"
                           value={wsGoal}
                           onChange={(e) => setWsGoal(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-slate-300"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1899,7 +1899,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           id="ws-skill"
                           value={wsSkillSlug}
                           onChange={(e) => setWsSkillSlug(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-slate-300"
                         >
                           <option value="">(brak — ogólny agent)</option>
                           {skills.map((sk) => (
@@ -1920,7 +1920,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           id="ws-priority"
                           value={wsPriority}
                           onChange={(e) => setWsPriority(e.target.value as WorkstreamPriority)}
-                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-slate-300"
                         >
                           <option value="critical">Krytyczny (nie wstrzymywany)</option>
                           <option value="high">Wysoki</option>
@@ -1951,7 +1951,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 return (
                                   <label
                                     key={peer.id}
-                                    className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-mono rounded border border-slate-300 bg-white cursor-pointer"
                                   >
                                     <input
                                       type="checkbox"
@@ -1992,7 +1992,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     return (
                     <article
                       key={ws.id}
-                      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] p-4 flex flex-col justify-between gap-3"
+                      className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3"
                     >
                       <div className="space-y-2.5">
                         <div className="flex items-start justify-between gap-2">
@@ -2004,17 +2004,17 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 <span
                                   className={`px-1.5 py-0.5 text-[10px] font-mono rounded border ${
                                     wsReview.status === 'approved'
-                                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
+                                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 font-semibold'
                                       : wsReview.status === 'rejected'
-                                        ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
-                                        : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                        ? 'border-red-500/40 bg-red-500/10 text-red-700'
+                                        : 'border-amber-500/40 bg-amber-500/10 text-amber-700'
                                   }`}
                                 >
                                   Peer Review: {wsReview.status.toUpperCase()} ({wsReview.logicQualityScorePct}%)
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="text-[11px] text-slate-500">
                               {ws.role} · priorytet: {PRIORITY_LABEL[ws.priority]}
                               {ws.isCollaborativeWorkflow ? ' · Chroniony Collab' : ''}
                             </p>
@@ -2036,7 +2036,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
 
                         {ws.governorAction !== 'none' && (
-                          <div className="p-2 rounded border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                          <div className="p-2 rounded border border-amber-300 bg-amber-50/70 text-[11px] text-amber-800 flex items-center gap-1.5">
                             <Cpu className="w-3.5 h-3.5 shrink-0" />
                             <span>
                               {ws.governorNote ??
@@ -2048,17 +2048,17 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         )}
 
                         {usage && (
-                          <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                          <div className="text-[11px] font-mono tabular-nums text-slate-500">
                             Zasoby: {usage.tokensUsed.toLocaleString('pl-PL')} tok ·{' '}
                             {(usage.memoryBytes / 1024).toFixed(1)} KB ({usage.memoryEntries} wpisów pamięci)
                           </div>
                         )}
 
-                        <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{ws.goal}</p>
+                        <p className="text-xs text-slate-700 leading-relaxed">{ws.goal}</p>
 
                         <div className="space-y-1.5 text-[11px]">
                           <div>
-                            <span className="font-medium text-emerald-700 dark:text-emerald-400 block mb-1">
+                            <span className="font-medium text-emerald-700 block mb-1">
                               Wyłączny zapis (ownedPaths):
                             </span>
                             {ws.ownedPaths.length > 0 ? (
@@ -2066,7 +2066,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 {ws.ownedPaths.map((p) => (
                                   <code
                                     key={p}
-                                    className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono"
+                                    className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 font-mono"
                                   >
                                     {p}
                                   </code>
@@ -2084,7 +2084,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 {ws.readOnlyPaths.map((p) => (
                                   <code
                                     key={p}
-                                    className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono"
+                                    className="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600 font-mono"
                                   >
                                     {p}
                                   </code>
@@ -2095,16 +2095,16 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
 
                         {(ws.progressNote || ws.boundSessionId || ws.lastRunId) && (
-                          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px] space-y-1">
+                          <div className="pt-2 border-t border-slate-200 text-[11px] space-y-1">
                             {ws.progressNote && (
-                              <p className="text-slate-600 dark:text-slate-400">Postęp: {ws.progressNote}</p>
+                              <p className="text-slate-600">Postęp: {ws.progressNote}</p>
                             )}
                             <div className="flex flex-wrap items-center gap-3 font-mono text-slate-500">
                               {ws.boundSessionId && (
                                 <button
                                   type="button"
                                   onClick={() => onNavigate('timeline', ws.boundSessionId!)}
-                                  className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-blue-600 hover:underline cursor-pointer"
                                 >
                                   <History className="w-3 h-3" />
                                   Sesja: {ws.boundSessionId.slice(0, 16)}…
@@ -2114,7 +2114,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 <button
                                   type="button"
                                   onClick={() => onNavigate('dojo', ws.lastRunId!)}
-                                  className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-emerald-600 hover:underline cursor-pointer"
                                 >
                                   <Play className="w-3 h-3" />
                                   Otwórz Run ({ws.lastRunId.slice(0, 12)})
@@ -2125,7 +2125,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         )}
                       </div>
 
-                      <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                      <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
@@ -2139,14 +2139,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <button
                             type="button"
                             onClick={() => handleSendWorkstreamDraftToDojo(ws)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                           >
                             Szkic
                           </button>
                           <button
                             type="button"
                             onClick={() => prefillPeerReviewFormForWorkstream(ws)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-blue-300 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-blue-300 bg-blue-50/70 text-blue-700 hover:bg-blue-100 cursor-pointer"
                           >
                             <ShieldCheck className="w-3 h-3" />
                             Plan Peer Review
@@ -2154,7 +2154,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <button
                             type="button"
                             onClick={() => void handleCopyAgentBrief(ws)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                           >
                             {copiedId === ws.id ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                             {copiedId === ws.id ? 'Skopiowano' : 'Brief MCP'}
@@ -2165,14 +2165,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <button
                             type="button"
                             onClick={() => openEditWorkstreamForm(ws)}
-                            className="text-slate-600 dark:text-slate-400 hover:underline cursor-pointer"
+                            className="text-slate-600 hover:underline cursor-pointer"
                           >
                             Edytuj
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleRemoveWorkstream(ws)}
-                            className="text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                            className="text-red-600 hover:underline cursor-pointer"
                           >
                             Usuń
                           </button>
@@ -2185,15 +2185,15 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
               </section>
 
               {/* Collaboration Hub: Peer Reviews, Contracts, Handoff Bus, Blocked Collisions */}
-              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                <div className="px-5 pt-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+              <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div className="px-5 pt-3 border-b border-slate-200 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => setCollabTab('peer_reviews')}
                     className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                       collabTab === 'peer_reviews'
-                        ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                        : 'border-transparent text-slate-600 dark:text-slate-400'
+                        ? 'border-blue-500 text-blue-600'
+                        : 'border-transparent text-slate-600'
                     }`}
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
@@ -2204,8 +2204,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     onClick={() => setCollabTab('contracts')}
                     className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                       collabTab === 'contracts'
-                        ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                        : 'border-transparent text-slate-600 dark:text-slate-400'
+                        ? 'border-blue-500 text-blue-600'
+                        : 'border-transparent text-slate-600'
                     }`}
                   >
                     <FileCode2 className="w-3.5 h-3.5" />
@@ -2216,8 +2216,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     onClick={() => setCollabTab('messages')}
                     className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                       collabTab === 'messages'
-                        ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                        : 'border-transparent text-slate-600 dark:text-slate-400'
+                        ? 'border-blue-500 text-blue-600'
+                        : 'border-transparent text-slate-600'
                     }`}
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
@@ -2229,8 +2229,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     onClick={() => setCollabTab('collisions')}
                     className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                       collabTab === 'collisions'
-                        ? 'border-red-500 text-red-600 dark:text-red-400'
-                        : 'border-transparent text-slate-600 dark:text-slate-400'
+                        ? 'border-red-500 text-red-600'
+                        : 'border-transparent text-slate-600'
                     }`}
                   >
                     <ShieldAlert className="w-3.5 h-3.5" />
@@ -2243,14 +2243,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                       <form
                         onSubmit={(e) => void handleSubmitTaskPlanReview(e)}
-                        className="lg:col-span-5 space-y-3 bg-slate-50/70 dark:bg-[#0B0F17] p-4 rounded-lg border border-slate-200 dark:border-slate-800"
+                        className="lg:col-span-5 space-y-3 bg-slate-50/70 p-4 rounded-lg border border-slate-200"
                       >
                         <div className="space-y-1">
                           <h4 className="text-xs font-semibold flex items-center gap-1.5">
-                            <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                            <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
                             Zgłoś Plan Zadań Workstreamu do Peer Review
                           </h4>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[11px] text-slate-500">
                             Przed wykonaniem operacji w Poligonie Dojo inni agenci z zespołu weryfikują logikę kroków oraz brak kolizji ścieżek i kontraktów (`orchestrator_submit_task_plan`).
                           </p>
                         </div>
@@ -2271,7 +2271,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 setPrTargetPathsRaw(ws.ownedPaths.join(', '))
                               }
                             }}
-                            className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-slate-300"
                           >
                             {selectedProject.workstreams.map((w) => (
                               <option key={w.id} value={w.id}>
@@ -2292,7 +2292,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               value={prPlanTitle}
                               onChange={(e) => setPrPlanTitle(e.target.value)}
                               placeholder="np. Wdrożenie endpointów REST i schematu SQLite"
-                              className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-slate-300"
                             />
                           </div>
                           <div className="space-y-1">
@@ -2306,7 +2306,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               max={5}
                               value={prRequiredApprovals}
                               onChange={(e) => setPrRequiredApprovals(Math.max(1, Number(e.target.value) || 1))}
-                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white border border-slate-300"
                             />
                           </div>
                         </div>
@@ -2321,7 +2321,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             value={prPlanSummary}
                             onChange={(e) => setPrPlanSummary(e.target.value)}
                             placeholder="Cel wykonania w Dojo oraz sposób weryfikacji rezultatu..."
-                            className="w-full px-2.5 py-1.5 text-xs rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-slate-300"
                           />
                         </div>
 
@@ -2335,7 +2335,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             value={prTargetPathsRaw}
                             onChange={(e) => setPrTargetPathsRaw(e.target.value)}
                             placeholder="np. server.ts, src/server/routes.ts"
-                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-white border border-slate-300"
                           />
                         </div>
 
@@ -2348,7 +2348,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             rows={4}
                             value={prStepsRaw}
                             onChange={(e) => setPrStepsRaw(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-[11px] font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-[11px] font-mono rounded bg-white border border-slate-300"
                           />
                         </div>
 
@@ -2365,12 +2365,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                       <div className="lg:col-span-7 space-y-3">
                         {(selectedProject.peerReviews ?? []).length === 0 ? (
-                          <div className="p-6 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2">
+                          <div className="p-6 rounded-lg border border-dashed border-slate-300 text-center space-y-2">
                             <ShieldCheck className="w-6 h-6 text-slate-400 mx-auto" />
-                            <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                            <p className="text-xs font-medium text-slate-700">
                               Brak zgłoszonych planów zadań do Peer Review w tym projekcie
                             </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                            <p className="text-[11px] text-slate-500 max-w-md mx-auto">
                               Wybierz workstream po lewej stronie lub kliknij „Plan Peer Review” na karcie agenta, aby przesłać plan kroków przed uruchomieniem sesji w Dojo.
                             </p>
                           </div>
@@ -2389,12 +2389,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             return (
                               <div
                                 key={rev.id}
-                                className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-3 text-xs"
+                                className="p-4 rounded-lg border border-slate-200 bg-slate-50/70 space-y-3 text-xs"
                               >
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                   <div>
                                     <div className="flex flex-wrap items-center gap-2">
-                                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                                      <span className="font-semibold text-slate-900">
                                         {rev.planTitle}
                                       </span>
                                       <span className="text-[11px] font-mono text-slate-500">
@@ -2403,22 +2403,22 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                       <span
                                         className={`px-2 py-0.5 text-[10px] font-mono rounded border ${
                                           rev.status === 'approved'
-                                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold'
+                                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 font-semibold'
                                             : rev.status === 'rejected'
-                                              ? 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-300'
+                                              ? 'border-red-500/40 bg-red-500/15 text-red-700'
                                               : rev.status === 'changes_requested'
-                                                ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                                : 'border-blue-500/40 bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                                ? 'border-amber-500/40 bg-amber-500/15 text-amber-700'
+                                                : 'border-blue-500/40 bg-blue-500/15 text-blue-700'
                                         }`}
                                       >
                                         {rev.status.toUpperCase()} ({approvedCount}/{rev.requiredApprovalsCount} podpisów)
                                       </span>
                                     </div>
-                                    <p className="text-slate-600 dark:text-slate-400 mt-1">{rev.planSummary}</p>
+                                    <p className="text-slate-600 mt-1">{rev.planSummary}</p>
                                   </div>
 
                                   <div className="text-right font-mono text-[11px]">
-                                    <div className="font-semibold text-blue-600 dark:text-blue-400">
+                                    <div className="font-semibold text-blue-600">
                                       Jakość logiki: {rev.logicQualityScorePct}%
                                     </div>
                                     <div className="text-[10px] text-slate-500">
@@ -2428,7 +2428,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 </div>
 
                                 {rev.approvalReceiptSha256 && (
-                                  <div className="p-2 rounded bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2">
+                                  <div className="p-2 rounded bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-800 flex items-center justify-between gap-2">
                                     <span>
                                       ✓ Odblokowano wykonanie w Dojo · Approval Receipt SHA-256:{' '}
                                       {rev.approvalReceiptSha256.slice(0, 24)}…
@@ -2439,42 +2439,42 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                                 {/* Detected Dojo Conflicts */}
                                 {rev.detectedConflicts.length > 0 ? (
-                                  <div className="p-3 rounded border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 space-y-1.5">
-                                    <div className="font-semibold text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                                  <div className="p-3 rounded border border-amber-300 bg-amber-50/70 space-y-1.5">
+                                    <div className="font-semibold text-[11px] text-amber-800 flex items-center gap-1.5">
                                       <ShieldAlert className="w-3.5 h-3.5" />
                                       Detektor Konfliktów Dojo przed wykonaniem ({rev.detectedConflicts.length}):
                                     </div>
                                     {rev.detectedConflicts.map((c) => (
                                       <div key={c.id} className="text-[11px] space-y-0.5 pl-2 border-l-2 border-amber-500">
-                                        <div className="font-mono font-semibold text-amber-900 dark:text-amber-200">
+                                        <div className="font-mono font-semibold text-amber-900">
                                           [{c.severity.toUpperCase()} · {c.kind}] {c.targetPathOrResource}
                                         </div>
-                                        <p className="text-slate-700 dark:text-slate-300">{c.description}</p>
-                                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                                        <p className="text-slate-700">{c.description}</p>
+                                        <p className="text-[10px] text-slate-500">
                                           Rekomendacja: {c.remediationHint}
                                         </p>
                                       </div>
                                     ))}
                                   </div>
                                 ) : (
-                                  <div className="p-2 rounded border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11px] text-emerald-700 dark:text-emerald-300">
+                                  <div className="p-2 rounded border border-emerald-200 bg-emerald-50/40 text-[11px] text-emerald-700">
                                     ✓ Brak kolizji ścieżek zapisu ani konfliktów równoległych planów w Poligonie Dojo.
                                   </div>
                                 )}
 
                                 {/* Proposed Steps */}
                                 <div className="space-y-1">
-                                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                  <span className="text-[11px] font-semibold text-slate-600">
                                     Proponowane kroki wykonawcze ({rev.proposedSteps.length}):
                                   </span>
                                   <div className="space-y-1">
                                     {rev.proposedSteps.map((st) => (
                                       <div
                                         key={st.stepNumber}
-                                        className="p-2 rounded bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                                        className="p-2 rounded bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]"
                                       >
                                         <div>
-                                          <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
+                                          <span className="font-mono font-semibold text-blue-600">
                                             #{st.stepNumber} [{st.toolName}
                                             {st.targetPath ? ` → ${st.targetPath}` : ''}]
                                           </span>{' '}
@@ -2490,14 +2490,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                                 {/* Recorded Peer Sign-Offs */}
                                 {rev.signOffs.length > 0 && (
-                                  <div className="space-y-1 pt-2 border-t border-slate-200 dark:border-slate-800">
-                                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                  <div className="space-y-1 pt-2 border-t border-slate-200">
+                                    <span className="text-[11px] font-semibold text-slate-600">
                                       Podpisy Peer Review ({rev.signOffs.length}):
                                     </span>
                                     {rev.signOffs.map((sig) => (
                                       <div
                                         key={sig.id}
-                                        className="p-2 rounded bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-[11px] space-y-0.5"
+                                        className="p-2 rounded bg-white border border-slate-200 text-[11px] space-y-0.5"
                                       >
                                         <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
                                           <span className="font-semibold">
@@ -2505,10 +2505,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                             <span
                                               className={
                                                 sig.decision === 'approved'
-                                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                                  ? 'text-emerald-600'
                                                   : sig.decision === 'rejected'
-                                                    ? 'text-red-600 dark:text-red-400'
-                                                    : 'text-amber-600 dark:text-amber-400'
+                                                    ? 'text-red-600'
+                                                    : 'text-amber-600'
                                               }
                                             >
                                               {sig.decision.toUpperCase()}
@@ -2519,14 +2519,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                             sig: {sig.signatureSha256.slice(0, 14)}…
                                           </span>
                                         </div>
-                                        <p className="text-slate-600 dark:text-slate-300">{sig.comments}</p>
+                                        <p className="text-slate-600">{sig.comments}</p>
                                       </div>
                                     ))}
                                   </div>
                                 )}
 
                                 {/* Peer Reviewer Sign-Off Action Bar */}
-                                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                                <div className="pt-2 border-t border-slate-200 space-y-2">
                                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                                     <div className="sm:col-span-4">
                                       <select
@@ -2538,7 +2538,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                             [rev.id]: e.target.value,
                                           }))
                                         }
-                                        className="w-full px-2 py-1 text-[11px] font-mono rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                                        className="w-full px-2 py-1 text-[11px] font-mono rounded bg-white border border-slate-300"
                                       >
                                         {peerCandidates.map((p) => (
                                           <option key={p.id} value={p.agentId}>
@@ -2560,13 +2560,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                           }))
                                         }
                                         placeholder="Komentarz weryfikacyjny recenzenta (np. brak kolizji ścieżek, zatwierdzam logikę)…"
-                                        className="w-full px-2.5 py-1 text-[11px] rounded bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                                        className="w-full px-2.5 py-1 text-[11px] rounded bg-white border border-slate-300"
                                       />
                                     </div>
                                   </div>
 
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
                                       <input
                                         type="checkbox"
                                         checked={prAutoResolveByReviewId[rev.id] ?? true}
@@ -2593,7 +2593,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                         type="button"
                                         disabled={busyKey === `signoff:${rev.id}`}
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'changes_requested')}
-                                        className="px-2.5 py-1 text-[11px] rounded border border-amber-400 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 disabled:opacity-50 cursor-pointer"
+                                        className="px-2.5 py-1 text-[11px] rounded border border-amber-400 text-amber-700 hover:bg-amber-500/10 disabled:opacity-50 cursor-pointer"
                                       >
                                         Wymagaj zmian
                                       </button>
@@ -2601,7 +2601,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                         type="button"
                                         disabled={busyKey === `signoff:${rev.id}`}
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'rejected')}
-                                        className="px-2.5 py-1 text-[11px] rounded border border-red-400 dark:border-red-700 text-red-700 dark:text-red-300 hover:bg-red-500/10 disabled:opacity-50 cursor-pointer"
+                                        className="px-2.5 py-1 text-[11px] rounded border border-red-400 text-red-700 hover:bg-red-500/10 disabled:opacity-50 cursor-pointer"
                                       >
                                         Odrzuć
                                       </button>
@@ -2631,7 +2631,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             value={ctrName}
                             onChange={(e) => setCtrName(e.target.value)}
                             placeholder="np. OrdersAPI v1 Schema"
-                            className="w-full px-2.5 py-1.5 text-xs rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs rounded bg-slate-50 border border-slate-300"
                           />
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -2643,7 +2643,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               id="ctr-kind"
                               value={ctrKind}
                               onChange={(e) => setCtrKind(e.target.value as SharedContractKind)}
-                              className="w-full px-2 py-1.5 text-xs rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2 py-1.5 text-xs rounded bg-slate-50 border border-slate-300"
                             >
                               <option value="api_schema">API Schema</option>
                               <option value="types_interface">Types Interface</option>
@@ -2660,7 +2660,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               id="ctr-status"
                               value={ctrStatus}
                               onChange={(e) => setCtrStatus(e.target.value as SharedContractStatus)}
-                              className="w-full px-2 py-1.5 text-xs rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2 py-1.5 text-xs rounded bg-slate-50 border border-slate-300"
                             >
                               <option value="draft">Draft</option>
                               <option value="published">Published</option>
@@ -2679,7 +2679,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               type="text"
                               value={ctrOwner}
                               onChange={(e) => setCtrOwner(e.target.value)}
-                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                             />
                           </div>
                           <div className="space-y-1">
@@ -2691,7 +2691,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               type="text"
                               value={ctrConsumersRaw}
                               onChange={(e) => setCtrConsumersRaw(e.target.value)}
-                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                             />
                           </div>
                         </div>
@@ -2706,7 +2706,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             value={ctrSummary}
                             onChange={(e) => setCtrSummary(e.target.value)}
                             placeholder="POST /api/orders -> { id: string, status: 'queued' }..."
-                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                           />
                         </div>
                         <button
@@ -2728,12 +2728,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           selectedProject.contracts.map((c) => (
                             <div
                               key={c.id}
-                              className="p-3.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-1.5 text-xs"
+                              className="p-3.5 rounded-md border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                   <span className="font-semibold">{c.name}</span>
-                                  <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400">
+                                  <span className="text-[11px] font-mono text-blue-600">
                                     v{c.version} · {c.kind}
                                   </span>
                                 </div>
@@ -2741,7 +2741,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                   {c.status} · {c.ownerAgentId} ➔ {c.consumerAgentIds.join(', ')}
                                 </span>
                               </div>
-                              <pre className="p-2 rounded bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-[11px] font-mono whitespace-pre-wrap break-words">
+                              <pre tabIndex={0} className="p-2 rounded bg-white border border-slate-200 text-[11px] font-mono whitespace-pre-wrap break-words">
                                 {c.summary}
                               </pre>
                               {c.memoryKey && (
@@ -2768,7 +2768,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               type="text"
                               value={msgFrom}
                               onChange={(e) => setMsgFrom(e.target.value)}
-                              className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                             />
                           </div>
                           <div className="space-y-1">
@@ -2780,7 +2780,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               type="text"
                               value={msgTo}
                               onChange={(e) => setMsgTo(e.target.value)}
-                              className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                             />
                           </div>
                           <div className="space-y-1">
@@ -2791,7 +2791,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               id="msg-kind"
                               value={msgKind}
                               onChange={(e) => setMsgKind(e.target.value as OrchestratorMessageKind)}
-                              className="w-full px-2 py-1.5 text-xs rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2 py-1.5 text-xs rounded bg-slate-50 border border-slate-300"
                             >
                               <option value="directive">Directive</option>
                               <option value="handoff">Handoff</option>
@@ -2811,7 +2811,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             value={msgPathsRaw}
                             onChange={(e) => setMsgPathsRaw(e.target.value)}
                             placeholder="np. src/types.ts"
-                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                           />
                         </div>
                         <div className="space-y-1">
@@ -2824,7 +2824,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             required
                             value={msgContent}
                             onChange={(e) => setMsgContent(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-xs rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs rounded bg-slate-50 border border-slate-300"
                           />
                         </div>
                         <button
@@ -2842,8 +2842,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             key={m.id}
                             className={`p-3 rounded-md border text-xs space-y-1.5 ${
                               m.resolved
-                                ? 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0B0F17]/60'
-                                : 'border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20'
+                                ? 'border-slate-200 bg-slate-50/50'
+                                : 'border-amber-300 bg-amber-50/50'
                             }`}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
@@ -2852,7 +2852,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               </span>
                               <span className="text-slate-500">{formatTimestamp(m.ts)}</span>
                             </div>
-                            <p className="text-slate-800 dark:text-slate-200">{m.content}</p>
+                            <p className="text-slate-800">{m.content}</p>
                             {m.relatedPaths.length > 0 && (
                               <p className="text-[11px] font-mono text-slate-500">
                                 Ścieżki: {m.relatedPaths.join(', ')}
@@ -2864,7 +2864,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                   type="button"
                                   disabled={busyKey === `resolve:${m.id}`}
                                   onClick={() => void handleResolveMessage(m.id, false)}
-                                  className="px-2.5 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                  className="px-2.5 py-1 text-[11px] rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                                 >
                                   Oznacz jako obsłużone
                                 </button>
@@ -2881,7 +2881,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               </div>
                             )}
                             {m.resolvedNote && (
-                              <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                              <p className="text-[11px] text-emerald-700">
                                 ✓ {m.resolvedNote}
                               </p>
                             )}
@@ -2901,15 +2901,15 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         selectedProject.leaseViolations.map((col) => (
                           <div
                             key={col.id}
-                            className="p-3.5 rounded-md border border-red-200 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/20 text-xs space-y-1"
+                            className="p-3.5 rounded-md border border-red-200 bg-red-50/60 text-xs space-y-1"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-                              <span className="font-semibold text-red-700 dark:text-red-300">
+                              <span className="font-semibold text-red-700">
                                 ZABLOKOWANO: {col.actorAgent} → {col.tool}({col.targetPath})
                               </span>
                               <span className="text-slate-500">{formatTimestamp(col.ts)}</span>
                             </div>
-                            <p className="text-slate-700 dark:text-slate-300">{col.resolutionHint}</p>
+                            <p className="text-slate-700">{col.resolutionHint}</p>
                             <p className="text-[10px] font-mono text-slate-500">
                               Sesja sprawcy: {col.actorSessionId} · Właściciel blokady: {col.ownerAgentId}
                             </p>

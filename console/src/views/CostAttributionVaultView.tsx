@@ -309,16 +309,16 @@ export const AgentCostAttributionView: React.FC<{
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-sky-600">
             <Coins className="w-3.5 h-3.5" />
             <span>FinOps & Atrybucja Zasobów AI · Future Cost Predictor</span>
           </div>
-          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mt-1">
+          <h1 className="text-xl font-semibold text-slate-900 mt-1">
             Atrybucja Kosztów Agentów i Predyktor Przyszłych Kosztów (Cost Attribution & Predictor)
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl">
+          <p className="text-sm text-slate-600 mt-1 max-w-3xl">
             Mapowanie rzeczywistego zużycia tokenów (Prompt · Completion · Tool Result) do agentów i projektów oraz prognozowanie przyszłych kosztów inferencji na podstawie historycznych wzorców wykonań i zaplanowanych zadań Dojo z automatycznym progiem alertów budżetowych.
           </p>
         </div>
@@ -326,7 +326,7 @@ export const AgentCostAttributionView: React.FC<{
           <button
             type="button"
             onClick={() => setShowRecordForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20 text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-700 hover:bg-sky-500/20 text-xs font-medium transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{showRecordForm ? 'Ukryj formularz wpisu' : 'Zarejestruj atrybucję kosztu'}</span>
@@ -335,7 +335,7 @@ export const AgentCostAttributionView: React.FC<{
             type="button"
             onClick={() => void loadReport()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Odśwież</span>
@@ -348,16 +348,16 @@ export const AgentCostAttributionView: React.FC<{
         <div
           role="region"
           aria-label="Systemowe Powiadomienia Alertów Budżetowych"
-          className="border border-amber-500/50 bg-amber-500/10 dark:bg-amber-950/30 rounded p-4 space-y-3"
+          className="border border-amber-500/50 bg-amber-500/10 rounded p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 pb-2">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-amber-700 dark:text-amber-300 font-semibold">
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-amber-700 font-semibold">
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
               <span>
                 Systemowe Powiadomienia Budżetowe ({report.futureCostPredictor.activeAlerts.length} aktywne alerty prognozy kosztów)
               </span>
             </div>
-            <span className="text-xs font-mono tabular-nums text-amber-700/80 dark:text-amber-300/80">
+            <span className="text-xs font-mono tabular-nums text-amber-700/80">
               Horyzont predykcji: {report.futureCostPredictor.projectionHorizonDays} dni · Przekroczenia limitów: {report.futureCostPredictor.summary.projectsExceedingLimitCount}
             </span>
           </div>
@@ -367,8 +367,8 @@ export const AgentCostAttributionView: React.FC<{
                 key={alert.id}
                 className={`p-3 rounded border text-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
                   alert.severity === 'critical'
-                    ? 'border-rose-500/50 bg-rose-500/10 dark:bg-rose-950/40 text-rose-900 dark:text-rose-100'
-                    : 'border-amber-500/40 bg-white/80 dark:bg-slate-900/80 text-slate-900 dark:text-slate-100'
+                    ? 'border-rose-500/50 bg-rose-500/10 text-rose-900'
+                    : 'border-amber-500/40 bg-white/80 text-slate-900'
                 }`}
               >
                 <div className="space-y-1">
@@ -376,8 +376,8 @@ export const AgentCostAttributionView: React.FC<{
                     <span
                       className={`uppercase font-semibold ${
                         alert.severity === 'critical'
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-amber-600 dark:text-amber-400'
+                          ? 'text-rose-600'
+                          : 'text-amber-600'
                       }`}
                     >
                       [{alert.severity === 'critical' ? 'CRITICAL BUDGET OVERAGE' : 'BUDGET THRESHOLD WARNING'}]
@@ -388,19 +388,19 @@ export const AgentCostAttributionView: React.FC<{
                       · Prognoza: ${alert.projectedTotalCostUsd.toFixed(4)} / Limit: ${alert.definedLimitUsd.toFixed(2)} ({alert.projectedUtilizationPct}%)
                     </span>
                     {alert.overageUsd > 0 && (
-                      <span className="text-rose-600 dark:text-rose-400 font-semibold tabular-nums">
+                      <span className="text-rose-600 font-semibold tabular-nums">
                         · Nadwyżka: +${alert.overageUsd.toFixed(4)}
                       </span>
                     )}
                   </div>
                   <p className="text-xs leading-relaxed">{alert.message}</p>
-                  <div className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
+                  <div className="text-[11px] text-slate-600 font-mono">
                     Zadania wyzwalające: {alert.triggeringTasks.join(' · ') || 'Bieżące obciążenie Dojo'} · Rekomendacja: {alert.recommendedMitigation}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {alert.acknowledged ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono text-[11px]">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 font-mono text-[11px]">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Potwierdzono</span>
                     </span>
@@ -409,7 +409,7 @@ export const AgentCostAttributionView: React.FC<{
                       type="button"
                       onClick={() => void handleAcknowledgeAlert(alert.id)}
                       disabled={acknowledgingAlertId === alert.id}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-amber-500/50 bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 font-medium text-xs transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-amber-500/50 bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 font-medium text-xs transition-colors disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>
@@ -425,7 +425,7 @@ export const AgentCostAttributionView: React.FC<{
       )}
 
       {error && (
-        <div className="border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 px-4 py-3 rounded text-xs flex items-center justify-between">
+        <div className="border border-rose-500/40 bg-rose-500/10 text-rose-700 px-4 py-3 rounded text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -437,7 +437,7 @@ export const AgentCostAttributionView: React.FC<{
       )}
 
       {feedbackMsg && (
-        <div className="border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-4 py-2.5 rounded text-xs flex items-center justify-between">
+        <div className="border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 px-4 py-2.5 rounded text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{feedbackMsg}</span>
@@ -452,47 +452,47 @@ export const AgentCostAttributionView: React.FC<{
       {showRecordForm && (
         <form
           onSubmit={handleRecordAttribution}
-          className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded p-4 space-y-4"
+          className="border border-slate-200 bg-white rounded p-4 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <h2 className="text-sm font-semibold text-slate-900">
               Rejestracja wpisu księgi atrybucji kosztów (`POST /api/cost-attribution/record`)
             </h2>
             <span className="text-xs font-mono text-slate-500">Automatyczna wycena wg tabeli modeli</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Agent ID
               </label>
               <input
                 type="text"
                 value={recAgentId}
                 onChange={(e) => setRecAgentId(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Project ID
               </label>
               <input
                 type="text"
                 value={recProjectId}
                 onChange={(e) => setRecProjectId(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Model inferencji
               </label>
               <select
                 value={recModel}
                 onChange={(e) => setRecModel(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
               >
                 <option value="gemini-2.5-flash">gemini-2.5-flash ($0.30 / $2.50 / 1M)</option>
                 <option value="gemini-2.5-pro">gemini-2.5-pro ($1.25 / $10.00 / 1M)</option>
@@ -502,7 +502,7 @@ export const AgentCostAttributionView: React.FC<{
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Nazwa workflow / zadania
               </label>
               <input
@@ -510,14 +510,14 @@ export const AgentCostAttributionView: React.FC<{
                 value={recWorkflowName}
                 onChange={(e) => setRecWorkflowName(e.target.value)}
                 placeholder="np. Audyt kontraktów SHA-256 i testy Dojo"
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs"
                 required
               />
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Tokeny Prompt (Input)
               </label>
               <input
@@ -525,11 +525,11 @@ export const AgentCostAttributionView: React.FC<{
                 min={0}
                 value={recPromptTokens}
                 onChange={(e) => setRecPromptTokens(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono tabular-nums"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Tokeny Completion (Output)
               </label>
               <input
@@ -537,11 +537,11 @@ export const AgentCostAttributionView: React.FC<{
                 min={0}
                 value={recCompletionTokens}
                 onChange={(e) => setRecCompletionTokens(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono tabular-nums"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Tokeny Wyników Narzędzi MCP
               </label>
               <input
@@ -549,11 +549,11 @@ export const AgentCostAttributionView: React.FC<{
                 min={0}
                 value={recToolTokens}
                 onChange={(e) => setRecToolTokens(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono tabular-nums"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Uzasadnienie biznesowe / Notatka
               </label>
               <input
@@ -561,7 +561,7 @@ export const AgentCostAttributionView: React.FC<{
                 value={recNote}
                 onChange={(e) => setRecNote(e.target.value)}
                 placeholder="Zweryfikowany efekt operacyjny..."
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs"
               />
             </div>
           </div>
@@ -569,7 +569,7 @@ export const AgentCostAttributionView: React.FC<{
             <button
               type="button"
               onClick={() => setShowRecordForm(false)}
-              className="px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 text-xs"
+              className="px-3 py-1.5 rounded border border-slate-300 text-xs"
             >
               Anuluj
             </button>
@@ -585,49 +585,49 @@ export const AgentCostAttributionView: React.FC<{
       )}
 
       {loading && !report ? (
-        <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded p-8 text-center text-sm text-slate-500">
+        <div className="border border-slate-200 bg-white rounded p-8 text-center text-sm text-slate-500">
           Agregacja telemetrii kosztów inferencji z RunStore, TraceStore i OrchestratorStore…
         </div>
       ) : report ? (
         <>
           {/* Summary KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded p-3.5">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Łączny koszt inferencji (USD)</div>
-              <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+            <div className="border border-slate-200 bg-white rounded p-3.5">
+              <div className="text-xs text-slate-500">Łączny koszt inferencji (USD)</div>
+              <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900 mt-1">
                 ${report.summary.totalInferenceCostUsd.toFixed(4)}
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+              <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
                 Budżet: ${report.summary.totalAllocatedBudgetUsd.toFixed(2)} · Wykorzystanie: {report.summary.budgetUtilizationPct}%
               </div>
             </div>
 
-            <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded p-3.5">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Łączne zużycie tokenów</div>
-              <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+            <div className="border border-slate-200 bg-white rounded p-3.5">
+              <div className="text-xs text-slate-500">Łączne zużycie tokenów</div>
+              <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900 mt-1">
                 {report.summary.totalTokensConsumed.toLocaleString()}
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+              <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
                 In: {report.summary.totalPromptTokens.toLocaleString()} · Out: {report.summary.totalCompletionTokens.toLocaleString()} · Tool: {report.summary.totalToolResultTokens.toLocaleString()}
               </div>
             </div>
 
-            <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded p-3.5">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Śr. koszt za zweryfikowany wynik</div>
-              <div className="text-2xl font-semibold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-1">
+            <div className="border border-slate-200 bg-white rounded p-3.5">
+              <div className="text-xs text-slate-500">Śr. koszt za zweryfikowany wynik</div>
+              <div className="text-2xl font-semibold font-mono tabular-nums text-emerald-600 mt-1">
                 ${report.summary.avgCostPerVerifiedOutcomeUsd.toFixed(4)}
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+              <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
                 {report.summary.workflowsAnalyzedCount} przeanalizowanych workflow · {report.summary.activeAgentsCount} agentów
               </div>
             </div>
 
-            <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded p-3.5">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Główny konsument tokenów</div>
-              <div className="text-base font-semibold font-mono text-slate-900 dark:text-slate-100 mt-1 truncate">
+            <div className="border border-slate-200 bg-white rounded p-3.5">
+              <div className="text-xs text-slate-500">Główny konsument tokenów</div>
+              <div className="text-base font-semibold font-mono text-slate-900 mt-1 truncate">
                 {report.summary.topConsumingAgent?.agentId ?? '—'}
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums truncate">
+              <div className="text-xs text-slate-500 mt-1 font-mono tabular-nums truncate">
                 ${report.summary.topConsumingAgent?.costUsd.toFixed(4) ?? '0.0000'} · {report.summary.topConsumingAgent?.tokens.toLocaleString() ?? 0} tok · Projekt: {report.summary.topConsumingProject?.projectId ?? '—'}
               </div>
             </div>
@@ -635,22 +635,22 @@ export const AgentCostAttributionView: React.FC<{
 
           {/* Future Cost Predictor & Budget Alert Threshold Engine */}
           {report.futureCostPredictor && (
-            <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="border border-slate-200 bg-white rounded overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                  <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-sky-600">
                     <TrendingUp className="w-3.5 h-3.5" />
                     <span>Future Cost Predictor · Horyzont {report.futureCostPredictor.projectionHorizonDays} dni</span>
                   </div>
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                  <h2 className="text-sm font-semibold text-slate-900 mt-0.5">
                     Predyktor Przyszłych Kosztów i Alerty Budżetowe (Historical Patterns + Planned Dojo Tasks)
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Prognoza kosztów inferencji na podstawie historycznych wzorców wykonań (śr. tokeny/run, P95, narzut retry) oraz zaplanowanych zadań Dojo wraz z progiem powiadomień Budget Alert.
                   </p>
                 </div>
                 <div className="text-right font-mono tabular-nums text-xs">
-                  <div className="text-slate-900 dark:text-slate-100 font-semibold">
+                  <div className="text-slate-900 font-semibold">
                     Prognoza łączna: ${report.futureCostPredictor.summary.totalProjectedCostUsd.toFixed(4)} / Limity: ${report.futureCostPredictor.summary.totalDefinedLimitsUsd.toFixed(2)} ({report.futureCostPredictor.summary.overallProjectedUtilizationPct}%)
                   </div>
                   <div className="text-slate-500">
@@ -660,7 +660,7 @@ export const AgentCostAttributionView: React.FC<{
               </div>
 
               {/* Historical Calibration Strip */}
-              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+              <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-600">
                 <span>
                   Kalibracja historyczna: {report.futureCostPredictor.historicalCalibration.totalHistoricalRunsSampled} przebiegów · Śr. {report.futureCostPredictor.historicalCalibration.historicalAvgTokensPerRun.toLocaleString()} tok/run · P95 {report.futureCostPredictor.historicalCalibration.historicalP95TokensPerRun.toLocaleString()} tok/run · Narzut retry ×{report.futureCostPredictor.historicalCalibration.historicalRetryMultiplier.toFixed(2)}
                 </span>
@@ -669,9 +669,9 @@ export const AgentCostAttributionView: React.FC<{
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
+              <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
                 {/* Left 7 cols: Project Future Cost Projections & Planned Dojo Tasks */}
-                <div className="lg:col-span-7 divide-y divide-slate-200 dark:divide-slate-800">
+                <div className="lg:col-span-7 divide-y divide-slate-200">
                   {report.futureCostPredictor.projectProjections.map((proj) => {
                     const isSelected = selectedPredictorProjectId === proj.projectId
                     const barPct = Math.min(100, Math.round(proj.projectedUtilizationPct))
@@ -692,26 +692,26 @@ export const AgentCostAttributionView: React.FC<{
                         }}
                         className={`p-4 space-y-3 cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-sky-500/5 dark:bg-sky-500/10'
-                            : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
+                            ? 'bg-sky-500/5'
+                            : 'hover:bg-slate-50/70'
                         }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-mono text-xs text-sky-600 dark:text-sky-400 font-semibold">
+                              <span className="font-mono text-xs text-sky-600 font-semibold">
                                 {proj.projectId}
                               </span>
-                              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                              <span className="text-sm font-semibold text-slate-900">
                                 {proj.projectName}
                               </span>
                               <span
                                 className={`font-mono text-[11px] uppercase px-2 py-0.5 rounded border ${
                                   proj.status === 'budget_alert_triggered'
-                                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-600'
                                     : proj.status === 'approaching_threshold'
-                                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                                      : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-600'
+                                      : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600'
                                 }`}
                               >
                                 {proj.status === 'budget_alert_triggered'
@@ -721,12 +721,12 @@ export const AgentCostAttributionView: React.FC<{
                                     : 'W bezpiecznym budżecie'}
                               </span>
                             </div>
-                            <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-1">
+                            <div className="text-xs font-mono tabular-nums text-slate-500 mt-1">
                               Wzorzec historyczny ({proj.historicalExecutionPattern.sampleRunsCount} runów): śr. {proj.historicalExecutionPattern.avgTokensPerRun.toLocaleString()} tok/run (${proj.historicalExecutionPattern.avgCostPerRunUsd.toFixed(4)}) · Retry ×{proj.historicalExecutionPattern.retryOverheadMultiplier.toFixed(2)} · Model: {proj.historicalExecutionPattern.dominantModel}
                             </div>
                           </div>
                           <div className="text-right font-mono tabular-nums text-xs">
-                            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            <div className="text-sm font-semibold text-slate-900">
                               Prognoza: ${proj.projectedTotalCostUsd.toFixed(4)} / Limit: ${proj.definedProjectLimitUsd.toFixed(2)} ({proj.projectedUtilizationPct}%)
                             </div>
                             <div className="text-slate-500">
@@ -737,9 +737,9 @@ export const AgentCostAttributionView: React.FC<{
 
                         {/* Visual Projection Bar with Budget Alert Threshold marker */}
                         <div className="space-y-1">
-                          <div className="relative h-2.5 w-full rounded bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                          <div className="relative h-2.5 w-full rounded bg-slate-200 overflow-hidden">
                             <div
-                              className="absolute left-0 top-0 bottom-0 bg-sky-600 dark:bg-sky-500"
+                              className="absolute left-0 top-0 bottom-0 bg-sky-600"
                               style={{ width: `${currentPct}%` }}
                               title={`Bieżące wydatki: $${proj.currentSpendUsd.toFixed(4)}`}
                             />
@@ -758,7 +758,7 @@ export const AgentCostAttributionView: React.FC<{
                               title={`Prognozowany koszt zaplanowanych zadań Dojo: +$${proj.projectedAdditionalCostUsd.toFixed(4)}`}
                             />
                             <div
-                              className="absolute top-0 bottom-0 w-0.5 bg-amber-400 dark:bg-amber-300"
+                              className="absolute top-0 bottom-0 w-0.5 bg-amber-400"
                               style={{ left: `${Math.min(100, proj.alertThresholdPct)}%` }}
                               title={`Próg alertu budżetowego: ${proj.alertThresholdPct}% ($${proj.alertTriggerUsd.toFixed(4)})`}
                             />
@@ -784,17 +784,17 @@ export const AgentCostAttributionView: React.FC<{
                             {proj.plannedTasks.map((task) => (
                               <div
                                 key={task.id}
-                                className="flex flex-wrap items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded border border-slate-200 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-900/50"
+                                className="flex flex-wrap items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded border border-slate-200 bg-slate-50/60"
                               >
                                 <div className="min-w-0">
-                                  <span className="font-medium text-slate-900 dark:text-slate-100">
+                                  <span className="font-medium text-slate-900">
                                     {task.taskTitle}
                                   </span>
                                   <span className="font-mono text-[11px] text-slate-500 ml-2">
                                     {task.agentId} · {task.model} · {task.complexityTier} · {task.source}
                                   </span>
                                 </div>
-                                <div className="font-mono tabular-nums text-slate-700 dark:text-slate-300 shrink-0">
+                                <div className="font-mono tabular-nums text-slate-700 shrink-0">
                                   {task.plannedRunsCount}× ({task.projectedAdditionalTokens.toLocaleString()} tok) · +${task.projectedAdditionalCostUsd.toFixed(4)}
                                 </div>
                               </div>
@@ -809,11 +809,11 @@ export const AgentCostAttributionView: React.FC<{
                 {/* Right 5 cols: Interactive Planned Dojo Task Modeler & Budget Alert Threshold Configuration */}
                 <div className="lg:col-span-5 p-4 space-y-5">
                   <form onSubmit={handleAddPlannedDojoTask} className="space-y-3">
-                    <div className="border-b border-slate-200 dark:border-slate-800 pb-2">
-                      <div className="text-xs font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                    <div className="border-b border-slate-200 pb-2">
+                      <div className="text-xs font-mono uppercase tracking-wider text-sky-600">
                         Symulacja Obciążenia Dojo (`POST /api/cost-attribution/predictor/tasks`)
                       </div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                      <h3 className="text-sm font-semibold text-slate-900 mt-0.5">
                         Dodaj planowane zadanie Dojo do prognozy projektu
                       </h3>
                     </div>
@@ -825,7 +825,7 @@ export const AgentCostAttributionView: React.FC<{
                           type="text"
                           value={planProjectId}
                           onChange={(e) => setPlanProjectId(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                          className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
                           required
                         />
                       </div>
@@ -835,7 +835,7 @@ export const AgentCostAttributionView: React.FC<{
                           type="text"
                           value={planAgentId}
                           onChange={(e) => setPlanAgentId(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                          className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
                           required
                         />
                       </div>
@@ -850,7 +850,7 @@ export const AgentCostAttributionView: React.FC<{
                         value={planTaskTitle}
                         onChange={(e) => setPlanTaskTitle(e.target.value)}
                         placeholder="np. Pełny audyt regresji kontraktów MCP i testy obciążeniowe Dojo"
-                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs"
                         required
                       />
                     </div>
@@ -861,7 +861,7 @@ export const AgentCostAttributionView: React.FC<{
                         <select
                           value={planModel}
                           onChange={(e) => setPlanModel(e.target.value)}
-                          className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                          className="w-full px-2 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
                         >
                           <option value="gemini-2.5-flash">gemini-2.5-flash</option>
                           <option value="gemini-2.5-pro">gemini-2.5-pro</option>
@@ -877,7 +877,7 @@ export const AgentCostAttributionView: React.FC<{
                           max={200}
                           value={planRunsCount}
                           onChange={(e) => setPlanRunsCount(e.target.value)}
-                          className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono tabular-nums"
+                          className="w-full px-2 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono tabular-nums"
                         />
                       </div>
                       <div>
@@ -888,7 +888,7 @@ export const AgentCostAttributionView: React.FC<{
                           step={1000}
                           value={planTokensPerRun}
                           onChange={(e) => setPlanTokensPerRun(e.target.value)}
-                          className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono tabular-nums"
+                          className="w-full px-2 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono tabular-nums"
                         />
                       </div>
                       <div>
@@ -898,7 +898,7 @@ export const AgentCostAttributionView: React.FC<{
                           onChange={(e) =>
                             setPlanComplexity(e.target.value as 'standard' | 'intensive' | 'deep_audit')
                           }
-                          className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                          className="w-full px-2 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
                         >
                           <option value="standard">standard (1.0×)</option>
                           <option value="intensive">intensive (1.28×)</option>
@@ -920,13 +920,13 @@ export const AgentCostAttributionView: React.FC<{
 
                   <form
                     onSubmit={handleSaveAlertThreshold}
-                    className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3"
+                    className="pt-4 border-t border-slate-200 space-y-3"
                   >
                     <div>
-                      <div className="text-xs font-mono uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                      <div className="text-xs font-mono uppercase tracking-wider text-amber-600">
                         Próg Powiadomień Budget Alert (`PATCH /api/cost-attribution/predictor/thresholds`)
                       </div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                      <h3 className="text-sm font-semibold text-slate-900 mt-0.5">
                         Skonfiguruj limit projektu i próg wyzwalania alertu systemowego
                       </h3>
                     </div>
@@ -938,7 +938,7 @@ export const AgentCostAttributionView: React.FC<{
                           type="text"
                           value={alertConfigProjectId}
                           onChange={(e) => setAlertConfigProjectId(e.target.value)}
-                          className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                          className="w-full px-2 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
                           required
                         />
                       </div>
@@ -950,7 +950,7 @@ export const AgentCostAttributionView: React.FC<{
                           min="0.05"
                           value={alertDefinedLimitUsd}
                           onChange={(e) => setAlertDefinedLimitUsd(e.target.value)}
-                          className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono tabular-nums"
+                          className="w-full px-2 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono tabular-nums"
                           required
                         />
                       </div>
@@ -962,7 +962,7 @@ export const AgentCostAttributionView: React.FC<{
                           max="100"
                           value={alertThresholdPct}
                           onChange={(e) => setAlertThresholdPct(e.target.value)}
-                          className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono tabular-nums"
+                          className="w-full px-2 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono tabular-nums"
                           required
                         />
                       </div>
@@ -971,7 +971,7 @@ export const AgentCostAttributionView: React.FC<{
                     <button
                       type="submit"
                       disabled={savingAlertConfig}
-                      className="w-full py-1.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 text-xs font-medium transition-colors disabled:opacity-50"
+                      className="w-full py-1.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 text-xs font-medium transition-colors disabled:opacity-50"
                     >
                       {savingAlertConfig
                         ? 'Zapisywanie progu alertu…'
@@ -985,13 +985,13 @@ export const AgentCostAttributionView: React.FC<{
 
           {/* Master-Detail: Per-Agent Attribution Table + Selected Agent Inspector & Budget Editor */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="lg:col-span-7 border border-slate-200 bg-white rounded overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <h2 className="text-sm font-semibold text-slate-900">
                     Atrybucja Kosztów per Agent (Indywidualne Zużycie i ROI)
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Kliknij wiersz agenta, aby zbadać rozkład tokenów i zmodyfikować przydzielony budżet.
                   </p>
                 </div>
@@ -1002,7 +1002,7 @@ export const AgentCostAttributionView: React.FC<{
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-mono uppercase">
+                    <tr className="border-b border-slate-200 text-slate-500 font-mono uppercase">
                       <th className="py-2.5 px-3">Agent / Rola</th>
                       <th className="py-2.5 px-3 text-right">Tokeny</th>
                       <th className="py-2.5 px-3 text-right">Koszt USD</th>
@@ -1011,7 +1011,7 @@ export const AgentCostAttributionView: React.FC<{
                       <th className="py-2.5 px-3">Status Uzasadnienia</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-200">
                     {report.agentAttributions.map((agent) => {
                       const isSelected = selectedAgent?.agentId === agent.agentId
                       return (
@@ -1020,46 +1020,46 @@ export const AgentCostAttributionView: React.FC<{
                           onClick={() => handleSelectAgentForBudget(agent)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-sky-500/10 dark:bg-sky-500/15'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              ? 'bg-sky-500/10'
+                              : 'hover:bg-slate-50'
                           }`}
                         >
                           <td className="py-2.5 px-3">
-                            <div className="font-mono font-medium text-slate-900 dark:text-slate-100">
+                            <div className="font-mono font-medium text-slate-900">
                               {agent.agentId}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
+                            <div className="text-[11px] text-slate-500 truncate max-w-[200px]">
                               {agent.role} · {agent.dominantModel}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-800">
                             {agent.totalTokens.toLocaleString()}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-900">
                             ${agent.inferenceCostUsd.toFixed(4)}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono tabular-nums">
-                            <div className="text-slate-700 dark:text-slate-300">
+                            <div className="text-slate-700">
                               ${agent.allocatedBudgetUsd.toFixed(2)}
                             </div>
                             <div className="text-[11px] text-slate-500">
                               {agent.budgetUtilizationPct}%
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-600">
                             ${agent.costPerVerifiedOutcomeUsd.toFixed(4)}
                           </td>
                           <td className="py-2.5 px-3 font-mono text-[11px]">
                             {agent.roiJustificationStatus === 'over_budget_review' ? (
-                              <span className="text-amber-600 dark:text-amber-400">
+                              <span className="text-amber-600">
                                 Przekroczony budżet — rewizja
                               </span>
                             ) : agent.roiJustificationStatus === 'high_consumption_justified' ? (
-                              <span className="text-sky-600 dark:text-sky-400">
+                              <span className="text-sky-600">
                                 Wysoki pobór — uzasadniony
                               </span>
                             ) : (
-                              <span className="text-emerald-600 dark:text-emerald-400">
+                              <span className="text-emerald-600">
                                 Optymalne ROI
                               </span>
                             )}
@@ -1073,67 +1073,67 @@ export const AgentCostAttributionView: React.FC<{
             </div>
 
             {/* Right Inspector: Selected Agent Breakdown & Resource Budget Justification Editor */}
-            <div className="lg:col-span-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded p-4 space-y-4">
+            <div className="lg:col-span-5 border border-slate-200 bg-white rounded p-4 space-y-4">
               {selectedAgent ? (
                 <>
-                  <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+                  <div className="border-b border-slate-200 pb-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                      <span className="text-xs font-mono uppercase tracking-wider text-sky-600">
                         Profil Kosztowy Agenta
                       </span>
                       <span className="text-xs font-mono tabular-nums text-slate-500">
                         {selectedAgent.succeededRunsCount}/{selectedAgent.runsCount} zweryfikowanych przebiegów
                       </span>
                     </div>
-                    <h3 className="text-base font-semibold font-mono text-slate-900 dark:text-slate-100 mt-1">
+                    <h3 className="text-base font-semibold font-mono text-slate-900 mt-1">
                       {selectedAgent.agentName} ({selectedAgent.agentId})
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       {selectedAgent.role} · Model dominujący: <span className="font-mono">{selectedAgent.dominantModel}</span>
                     </p>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
-                    <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
+                    <div className="p-2.5 rounded border border-slate-200 bg-slate-50">
                       <div className="text-slate-500">Prompt</div>
-                      <div className="text-slate-900 dark:text-slate-100 font-semibold mt-0.5">
+                      <div className="text-slate-900 font-semibold mt-0.5">
                         {selectedAgent.promptTokens.toLocaleString()}
                       </div>
                     </div>
-                    <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
+                    <div className="p-2.5 rounded border border-slate-200 bg-slate-50">
                       <div className="text-slate-500">Completion</div>
-                      <div className="text-slate-900 dark:text-slate-100 font-semibold mt-0.5">
+                      <div className="text-slate-900 font-semibold mt-0.5">
                         {selectedAgent.completionTokens.toLocaleString()}
                       </div>
                     </div>
-                    <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
+                    <div className="p-2.5 rounded border border-slate-200 bg-slate-50">
                       <div className="text-slate-500">Tool Result</div>
-                      <div className="text-slate-900 dark:text-slate-100 font-semibold mt-0.5">
+                      <div className="text-slate-900 font-semibold mt-0.5">
                         {selectedAgent.toolResultTokens.toLocaleString()}
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                    <div className="text-xs font-medium text-slate-700 mb-1.5">
                       Uzasadnienie alokacji zasobów (Resource Justification)
                     </div>
-                    <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-xs text-slate-700 dark:text-slate-300">
+                    <div className="p-2.5 rounded border border-slate-200 bg-slate-50 text-xs text-slate-700">
                       {selectedAgent.allocationJustification}
                     </div>
                   </div>
 
                   <div>
-                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                    <div className="text-xs font-medium text-slate-700 mb-1.5">
                       Najbardziej zasobożerne workflow agenta
                     </div>
                     <div className="space-y-1.5">
                       {selectedAgent.topWorkflows.map((wf, idx) => (
                         <div
                           key={`${wf.workflowName}_${idx}`}
-                          className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded border border-slate-200 dark:border-slate-800/80"
+                          className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded border border-slate-200"
                         >
-                          <span className="truncate max-w-[230px] text-slate-800 dark:text-slate-200">
+                          <span className="truncate max-w-[230px] text-slate-800">
                             {wf.workflowName}
                           </span>
                           <span className="font-mono tabular-nums text-slate-500">
@@ -1146,9 +1146,9 @@ export const AgentCostAttributionView: React.FC<{
 
                   <form
                     onSubmit={handleSaveBudget}
-                    className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5"
+                    className="pt-3 border-t border-slate-200 space-y-2.5"
                   >
-                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="text-xs font-semibold text-slate-900">
                       Zarządzaj alokacją budżetu USD (`PATCH /api/cost-attribution/budgets`)
                     </div>
                     <div className="grid grid-cols-3 gap-2">
@@ -1157,7 +1157,7 @@ export const AgentCostAttributionView: React.FC<{
                         <select
                           value={budgetTargetType}
                           onChange={(e) => setBudgetTargetType(e.target.value as 'agent' | 'project')}
-                          className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                          className="w-full px-2 py-1 rounded border border-slate-300 bg-slate-50 text-xs"
                         >
                           <option value="agent">Agent</option>
                           <option value="project">Projekt</option>
@@ -1169,7 +1169,7 @@ export const AgentCostAttributionView: React.FC<{
                           type="text"
                           value={budgetTargetId}
                           onChange={(e) => setBudgetTargetId(e.target.value)}
-                          className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                          className="w-full px-2 py-1 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
                         />
                       </div>
                       <div>
@@ -1180,7 +1180,7 @@ export const AgentCostAttributionView: React.FC<{
                           min="0.01"
                           value={budgetAmountUsd}
                           onChange={(e) => setBudgetAmountUsd(e.target.value)}
-                          className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono tabular-nums"
+                          className="w-full px-2 py-1 rounded border border-slate-300 bg-slate-50 text-xs font-mono tabular-nums"
                         />
                       </div>
                     </div>
@@ -1193,7 +1193,7 @@ export const AgentCostAttributionView: React.FC<{
                         value={budgetJustification}
                         onChange={(e) => setBudgetJustification(e.target.value)}
                         placeholder="Uzasadnienie biznesowe przydziału budżetu..."
-                        className="w-full px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                        className="w-full px-2.5 py-1 rounded border border-slate-300 bg-slate-50 text-xs"
                       />
                     </div>
                     <button
@@ -1212,13 +1212,13 @@ export const AgentCostAttributionView: React.FC<{
           </div>
 
           {/* Per-Project Cost Attribution Matrix */}
-          <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="border border-slate-200 bg-white rounded overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h2 className="text-sm font-semibold text-slate-900">
                   Atrybucja Kosztów per Projekt i Strumień Roboczy Orkiestratora
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Rozkład zużycia tokenów i kosztów USD pomiędzy projektami oraz udział poszczególnych agentów.
                 </p>
               </div>
@@ -1226,25 +1226,25 @@ export const AgentCostAttributionView: React.FC<{
                 {report.projectAttributions.length} projektów
               </span>
             </div>
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="divide-y divide-slate-200">
               {report.projectAttributions.map((proj) => (
                 <div key={proj.projectId} className="p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs text-sky-600 dark:text-sky-400">
+                        <span className="font-mono text-xs text-sky-600">
                           {proj.projectId}
                         </span>
-                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="text-sm font-semibold text-slate-900">
                           {proj.projectName}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-xs text-slate-500 mt-0.5">
                         {proj.justificationSummary}
                       </p>
                     </div>
                     <div className="text-right font-mono tabular-nums text-xs">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <div className="text-sm font-semibold text-slate-900">
                         ${proj.inferenceCostUsd.toFixed(4)} / ${proj.allocatedBudgetUsd.toFixed(2)} ({proj.budgetUtilizationPct}%)
                       </div>
                       <div className="text-slate-500">
@@ -1252,12 +1252,12 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 pt-1">
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-slate-600 pt-1">
                     <span className="text-slate-500">Udział agentów:</span>
                     {proj.contributingAgents.map((ca) => (
                       <span
                         key={ca.agentId}
-                        className="px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900"
+                        className="px-2 py-0.5 rounded border border-slate-200 bg-slate-50"
                       >
                         {ca.agentId}: {ca.tokens.toLocaleString()} tok (${ca.costUsd.toFixed(4)} · {ca.sharePct}%)
                       </span>
@@ -1269,13 +1269,13 @@ export const AgentCostAttributionView: React.FC<{
           </div>
 
           {/* Workflow Token Consumption Ranking Table */}
-          <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="border border-slate-200 bg-white rounded overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h2 className="text-sm font-semibold text-slate-900">
                   Ranking Zużycia Tokenów przez Workflow i Przebiegi Dojo
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Identyfikacja najbardziej tokenochłonnych przepływów wraz z rekomendacją optymalizacji FinOps.
                 </p>
               </div>
@@ -1287,13 +1287,13 @@ export const AgentCostAttributionView: React.FC<{
                     value={workflowFilter}
                     onChange={(e) => setWorkflowFilter(e.target.value)}
                     placeholder="Filtruj workflow, agenta, model…"
-                    className="pl-8 pr-3 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                    className="pl-8 pr-3 py-1 rounded border border-slate-300 bg-slate-50 text-xs"
                   />
                 </div>
                 <select
                   value={workflowKindFilter}
                   onChange={(e) => setWorkflowKindFilter(e.target.value)}
-                  className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                  className="px-2.5 py-1 rounded border border-slate-300 bg-slate-50 text-xs"
                 >
                   <option value="all">Wszystkie typy</option>
                   <option value="dojo_run">Przebiegi Dojo (dojo_run)</option>
@@ -1306,7 +1306,7 @@ export const AgentCostAttributionView: React.FC<{
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-mono uppercase">
+                  <tr className="border-b border-slate-200 text-slate-500 font-mono uppercase">
                     <th className="py-2.5 px-3">Workflow / Przepływ</th>
                     <th className="py-2.5 px-3">Agent · Projekt</th>
                     <th className="py-2.5 px-3">Model</th>
@@ -1315,11 +1315,11 @@ export const AgentCostAttributionView: React.FC<{
                     <th className="py-2.5 px-3">Rekomendacja Optymalizacji</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800/70">
+                <tbody className="divide-y divide-slate-200">
                   {filteredWorkflows.map((wf) => (
-                    <tr key={wf.workflowId} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                    <tr key={wf.workflowId} className="hover:bg-slate-50">
                       <td className="py-2.5 px-3">
-                        <div className="font-medium text-slate-900 dark:text-slate-100">
+                        <div className="font-medium text-slate-900">
                           {wf.workflowName}
                         </div>
                         <div className="font-mono text-[11px] text-slate-500">
@@ -1327,22 +1327,22 @@ export const AgentCostAttributionView: React.FC<{
                         </div>
                       </td>
                       <td className="py-2.5 px-3 font-mono">
-                        <div className="text-slate-800 dark:text-slate-200">{wf.agentId}</div>
+                        <div className="text-slate-800">{wf.agentId}</div>
                         <div className="text-[11px] text-slate-500">{wf.projectId}</div>
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-slate-700 dark:text-slate-300">
+                      <td className="py-2.5 px-3 font-mono text-slate-700">
                         {wf.model}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono tabular-nums">
-                        <div className="text-slate-900 dark:text-slate-100 font-medium">
+                        <div className="text-slate-900 font-medium">
                           {wf.tokensConsumed.toLocaleString()}
                         </div>
                         <div className="text-[11px] text-slate-500">{wf.shareOfTotalPct}% całości</div>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-900">
                         ${wf.costUsd.toFixed(4)}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 max-w-xs">
+                      <td className="py-2.5 px-3 text-slate-600 max-w-xs">
                         {wf.optimizationRecommendation}
                       </td>
                     </tr>
@@ -1575,16 +1575,16 @@ export const KnowledgeVaultView: React.FC<{
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-600">
             <Lock className="w-3.5 h-3.5" />
             <span>Niezmienna Biblioteka Wiedzy SHA-256 (Append-Only Versioned Library)</span>
           </div>
-          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mt-1">
+          <h1 className="text-xl font-semibold text-slate-900 mt-1">
             Skarbiec Wiedzy Agentów (Immutable Knowledge Vault)
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl">
+          <p className="text-sm text-slate-600 mt-1 max-w-3xl">
             Trwała, wersjonowana biblioteka zweryfikowanych ustaleń bezpieczeństwa, kontraktów architektonicznych i protokołów domenowych. Każdy wpis jest pieczętowany łańcuchem skrótów SHA-256 (`contentSha256` + `previousVersionSha256`), dzięki czemu krytyczne odkrycia przetrwają pomiędzy przebiegami agentów i nie giną w pamięci ulotnej.
           </p>
         </div>
@@ -1598,7 +1598,7 @@ export const KnowledgeVaultView: React.FC<{
               setCommitContent('')
               setShowCommitForm((v) => !v)
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 text-xs font-medium transition-colors"
           >
             <GitCommit className="w-3.5 h-3.5" />
             <span>{showCommitForm ? 'Ukryj formularz Commit' : 'Zatwierdź wiedzę (Commit Chunk)'}</span>
@@ -1607,7 +1607,7 @@ export const KnowledgeVaultView: React.FC<{
             type="button"
             onClick={() => void handleVerifyIntegrity()}
             disabled={verifying}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium transition-colors"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
             <span>{verifying ? 'Weryfikacja…' : 'Weryfikuj łańcuch SHA-256'}</span>
@@ -1620,8 +1620,8 @@ export const KnowledgeVaultView: React.FC<{
         <div
           className={`border rounded px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums ${
             integrity.intact
-              ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300'
-              : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700'
+              : 'border-rose-500/40 bg-rose-500/10 text-rose-700'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -1640,7 +1640,7 @@ export const KnowledgeVaultView: React.FC<{
       )}
 
       {error && (
-        <div className="border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 px-4 py-3 rounded text-xs flex items-center justify-between">
+        <div className="border border-rose-500/40 bg-rose-500/10 text-rose-700 px-4 py-3 rounded text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -1652,7 +1652,7 @@ export const KnowledgeVaultView: React.FC<{
       )}
 
       {feedbackMsg && (
-        <div className="border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-4 py-2.5 rounded text-xs flex items-center justify-between">
+        <div className="border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 px-4 py-2.5 rounded text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{feedbackMsg}</span>
@@ -1667,10 +1667,10 @@ export const KnowledgeVaultView: React.FC<{
       {showCommitForm && (
         <form
           onSubmit={handleCommitChunk}
-          className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded p-4 space-y-3"
+          className="border border-slate-200 bg-white rounded p-4 space-y-3"
         >
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <h2 className="text-sm font-semibold text-slate-900">
               Zatwierdź zweryfikowany fragment wiedzy (`POST /api/knowledge-vault/commit`)
             </h2>
             <span className="text-xs font-mono text-slate-500">
@@ -1679,7 +1679,7 @@ export const KnowledgeVaultView: React.FC<{
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Slug (opcjonalny identyfikator)
               </label>
               <input
@@ -1687,11 +1687,11 @@ export const KnowledgeVaultView: React.FC<{
                 value={commitSlug}
                 onChange={(e) => setCommitSlug(e.target.value)}
                 placeholder="np. zero-trust-token-clamping"
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Tytuł ustalenia / protokołu
               </label>
               <input
@@ -1699,18 +1699,18 @@ export const KnowledgeVaultView: React.FC<{
                 value={commitTitle}
                 onChange={(e) => setCommitTitle(e.target.value)}
                 placeholder="np. Reguła klamrowania uprawnień tokenu MCP"
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Kategoria wiedzy
               </label>
               <select
                 value={commitCategory}
                 onChange={(e) => setCommitCategory(e.target.value as KnowledgeVaultCategory)}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs"
               >
                 <option value="verified_protocol">Zweryfikowany protokół</option>
                 <option value="security_finding">Ustalenie bezpieczeństwa</option>
@@ -1720,21 +1720,21 @@ export const KnowledgeVaultView: React.FC<{
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Agent weryfikujący
               </label>
               <input
                 type="text"
                 value={commitAgent}
                 onChange={(e) => setCommitAgent(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Krótkie podsumowanie (Summary)
               </label>
               <input
@@ -1742,22 +1742,22 @@ export const KnowledgeVaultView: React.FC<{
                 value={commitSummary}
                 onChange={(e) => setCommitSummary(e.target.value)}
                 placeholder="1-zdaniowa synteza dla szybkiego przeglądu…"
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Tagi (oddzielone przecinkami)
               </label>
               <input
                 type="text"
                 value={commitTags}
                 onChange={(e) => setCommitTags(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Referencje dowodowe (traceId, pliki)
               </label>
               <input
@@ -1765,13 +1765,13 @@ export const KnowledgeVaultView: React.FC<{
                 value={commitEvidence}
                 onChange={(e) => setCommitEvidence(e.target.value)}
                 placeholder="np. trc_01, server.ts"
-                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
               Treść kanoniczna (Markdown — zostanie zapieczętowana skrótem SHA-256)
             </label>
             <textarea
@@ -1779,7 +1779,7 @@ export const KnowledgeVaultView: React.FC<{
               value={commitContent}
               onChange={(e) => setCommitContent(e.target.value)}
               placeholder="# Zweryfikowane ustalenie..."
-              className="w-full px-3 py-2 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+              className="w-full px-3 py-2 rounded border border-slate-300 bg-slate-50 text-xs font-mono"
               required
             />
           </div>
@@ -1788,7 +1788,7 @@ export const KnowledgeVaultView: React.FC<{
             <button
               type="button"
               onClick={() => setShowCommitForm(false)}
-              className="px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 text-xs"
+              className="px-3 py-1.5 rounded border border-slate-300 text-xs"
             >
               Anuluj
             </button>
@@ -1812,7 +1812,7 @@ export const KnowledgeVaultView: React.FC<{
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Przeszukaj Skarbiec Wiedzy po tytule, slugu, treści, tagach lub agencie…"
-            className="w-full pl-9 pr-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] text-xs"
+            className="w-full pl-9 pr-3 py-1.5 rounded border border-slate-300 bg-white text-xs"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -1820,7 +1820,7 @@ export const KnowledgeVaultView: React.FC<{
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] text-xs"
+            className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
           >
             <option value="all">Wszystkie kategorie ({entries.length})</option>
             <option value="security_finding">Ustalenia bezpieczeństwa</option>
@@ -1835,9 +1835,9 @@ export const KnowledgeVaultView: React.FC<{
       {/* Master-Detail: Vault Entries List + Immutable Version History Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left List */}
-        <div className="lg:col-span-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        <div className="lg:col-span-5 border border-slate-200 bg-white rounded overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">
               Wpisy w Skarbcu Wiedzy ({entries.length})
             </h2>
             <span className="text-xs font-mono text-slate-500">Append-Only · SHA-256</span>
@@ -1849,7 +1849,7 @@ export const KnowledgeVaultView: React.FC<{
               Brak wpisów spełniających kryteria filtra.
             </div>
           ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="divide-y divide-slate-200">
               {entries.map((entry) => {
                 const isSelected = selectedEntry?.slug === entry.slug
                 const latest = entry.versions[entry.versions.length - 1]!
@@ -1860,22 +1860,22 @@ export const KnowledgeVaultView: React.FC<{
                     onClick={() => handleSelectEntry(entry)}
                     className={`w-full text-left p-3.5 transition-colors ${
                       isSelected
-                        ? 'bg-emerald-500/10 dark:bg-emerald-500/15'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                        ? 'bg-emerald-500/10'
+                        : 'hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-mono">
-                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                      <span className="text-emerald-600 font-semibold">
                         {entry.latestVersionId} · {VAULT_CATEGORY_LABELS[entry.category]}
                       </span>
                       <span className="text-slate-500 tabular-nums">
                         {entry.versions.length} {entry.versions.length === 1 ? 'wersja' : 'wersje'}
                       </span>
                     </div>
-                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
+                    <div className="text-sm font-semibold text-slate-900 mt-1">
                       {entry.title}
                     </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">
+                    <div className="text-xs text-slate-600 mt-1 line-clamp-2">
                       {latest.summary}
                     </div>
                     <div className="text-[11px] font-mono text-slate-500 mt-2 truncate tabular-nums">
@@ -1889,12 +1889,12 @@ export const KnowledgeVaultView: React.FC<{
         </div>
 
         {/* Right Detail Inspector */}
-        <div className="lg:col-span-7 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded p-4 space-y-4">
+        <div className="lg:col-span-7 border border-slate-200 bg-white rounded p-4 space-y-4">
           {selectedEntry && activeVersionRecord ? (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
                 <div>
-                  <div className="flex items-center gap-2 text-xs font-mono text-emerald-600 dark:text-emerald-400">
+                  <div className="flex items-center gap-2 text-xs font-mono text-emerald-600">
                     <span>{selectedEntry.slug}</span>
                     <span>·</span>
                     <span>{VAULT_CATEGORY_LABELS[selectedEntry.category]}</span>
@@ -1905,14 +1905,14 @@ export const KnowledgeVaultView: React.FC<{
                       </>
                     )}
                   </div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mt-1">
+                  <h2 className="text-base font-semibold text-slate-900 mt-1">
                     {selectedEntry.title}
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => handlePrepareAppendVersion(selectedEntry)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-xs font-mono"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 text-xs font-mono"
                 >
                   <GitCommit className="w-3.5 h-3.5" />
                   <span>Dołącz wersję v{selectedEntry.latestVersion + 1}</span>
@@ -1920,7 +1920,7 @@ export const KnowledgeVaultView: React.FC<{
               </div>
 
               {/* Immutable Version Chain Selector */}
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded border border-slate-200 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded border border-slate-200">
                 <div className="flex items-center gap-1.5 text-xs font-mono">
                   <History className="w-3.5 h-3.5 text-slate-400" />
                   <span className="text-slate-500">Historia niezmiennych wersji:</span>
@@ -1932,7 +1932,7 @@ export const KnowledgeVaultView: React.FC<{
                       className={`px-2 py-0.5 rounded font-mono text-xs transition-colors ${
                         activeVersionRecord.version === v.version
                           ? 'bg-emerald-600 text-white font-semibold'
-                          : 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                          : 'border border-slate-300 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
                       {v.versionId}
@@ -1941,7 +1941,7 @@ export const KnowledgeVaultView: React.FC<{
                 </div>
                 <span className="text-[11px] font-mono text-slate-500 tabular-nums">
                   Zatwierdzono: {new Date(activeVersionRecord.committedAt).toLocaleString()} przez{' '}
-                  <strong className="text-slate-700 dark:text-slate-200">
+                  <strong className="text-slate-700">
                     {activeVersionRecord.verifiedByAgent}
                   </strong>
                 </span>
@@ -1949,22 +1949,22 @@ export const KnowledgeVaultView: React.FC<{
 
               {/* Cryptographic Provenance Metadata */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono">
-                <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
+                <div className="p-2.5 rounded border border-slate-200 bg-slate-50">
                   <div className="text-[11px] text-slate-500">Pieczęć SHA-256 wersji ({activeVersionRecord.versionId})</div>
-                  <div className="text-slate-900 dark:text-slate-100 break-all mt-0.5 tabular-nums">
+                  <div className="text-slate-900 break-all mt-0.5 tabular-nums">
                     {activeVersionRecord.contentSha256}
                   </div>
                 </div>
-                <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40">
+                <div className="p-2.5 rounded border border-slate-200 bg-slate-50">
                   <div className="text-[11px] text-slate-500">Poprzedni skrót łańcucha (previousVersionSha256)</div>
-                  <div className="text-slate-700 dark:text-slate-300 break-all mt-0.5 tabular-nums">
+                  <div className="text-slate-700 break-all mt-0.5 tabular-nums">
                     {activeVersionRecord.previousVersionSha256 ?? 'GENESIS (v1 — pierwszy wpis w łańcuchu)'}
                   </div>
                 </div>
               </div>
 
               {/* Provenance & Evidence References */}
-              <div className="text-xs font-mono text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="text-xs font-mono text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>Run: {activeVersionRecord.sourceRunId ?? '—'}</span>
                 <span>·</span>
                 <span>Sesja: {activeVersionRecord.sourceSessionId ?? '—'}</span>
@@ -1984,10 +1984,10 @@ export const KnowledgeVaultView: React.FC<{
 
               {/* Canonical Content View */}
               <div>
-                <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <div className="text-xs font-medium text-slate-700 mb-1">
                   Treść kanoniczna wersji {activeVersionRecord.versionId}
                 </div>
-                <pre className="p-3.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 text-xs font-mono whitespace-pre-wrap overflow-x-auto max-h-[360px]">
+                <pre tabIndex={0} className="p-3.5 rounded border border-slate-200 bg-slate-950 text-slate-100 text-xs font-mono whitespace-pre-wrap overflow-x-auto max-h-[360px]">
                   {activeVersionRecord.content}
                 </pre>
               </div>
@@ -1999,13 +1999,13 @@ export const KnowledgeVaultView: React.FC<{
       </div>
 
       {/* Ephemeral Memory Promotion Panel */}
-      <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] rounded overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div className="border border-slate-200 bg-white rounded overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-semibold text-slate-900">
               Promocja z Pamięci Ulotnej do Niezmiennego Skarbca (`POST /api/knowledge-vault/promote-memory`)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500">
               Wybierz klucz z roboczej pamięci `MemoryStore`, aby zapieczętować go w wersjonowanym Skarbcu Wiedzy i uchronić przed nadpisaniem w kolejnych sesjach.
             </p>
           </div>
@@ -2018,17 +2018,17 @@ export const KnowledgeVaultView: React.FC<{
             Brak kluczy w pamięci roboczej `MemoryStore`.
           </div>
         ) : (
-          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+          <div className="divide-y divide-slate-200">
             {memoryCandidates.slice(0, 8).map((cand) => (
               <div
                 key={cand.key}
                 className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="font-mono font-semibold text-slate-900">
                     {cand.key}
                   </div>
-                  <div className="text-slate-600 dark:text-slate-400 truncate max-w-2xl">
+                  <div className="text-slate-600 truncate max-w-2xl">
                     {cand.excerpt}
                   </div>
                 </div>
@@ -2036,7 +2036,7 @@ export const KnowledgeVaultView: React.FC<{
                   type="button"
                   onClick={() => void handlePromoteMemory(cand.key)}
                   disabled={promotingKey === cand.key}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-mono text-xs shrink-0 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 font-mono text-xs shrink-0 disabled:opacity-50"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   <span>

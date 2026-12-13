@@ -28,17 +28,17 @@ interface AgentInteractionLogViewProps {
 }
 
 const KIND_LABELS: Record<InteractionLogKind, { label: string; colorClass: string }> = {
-  task_partition: { label: 'Podział zadań', colorClass: 'text-blue-600 dark:text-blue-400' },
-  reasoning: { label: 'Dialog / Rozumowanie', colorClass: 'text-slate-900 dark:text-slate-100' },
-  handoff: { label: 'Handoff', colorClass: 'text-amber-700 dark:text-amber-400' },
-  contract_publish: { label: 'Kontrakt API', colorClass: 'text-emerald-700 dark:text-emerald-400' },
-  tool_call: { label: 'Wywołanie MCP', colorClass: 'text-indigo-700 dark:text-indigo-400' },
-  tool_result: { label: 'Wynik narzędzia', colorClass: 'text-slate-600 dark:text-slate-300' },
-  memory_share: { label: 'Pamięć współdzielona', colorClass: 'text-teal-700 dark:text-teal-400' },
-  approval_wait: { label: 'Bramka zgód', colorClass: 'text-amber-700 dark:text-amber-300' },
-  operator_note: { label: 'Dyrektywa operatora', colorClass: 'text-blue-700 dark:text-blue-300' },
-  synthesis: { label: 'Synteza końcowa', colorClass: 'text-emerald-700 dark:text-emerald-300' },
-  error: { label: 'Błąd / Bloker', colorClass: 'text-red-700 dark:text-red-400' },
+  task_partition: { label: 'Podział zadań', colorClass: 'text-blue-600' },
+  reasoning: { label: 'Dialog / Rozumowanie', colorClass: 'text-slate-900' },
+  handoff: { label: 'Handoff', colorClass: 'text-amber-700' },
+  contract_publish: { label: 'Kontrakt API', colorClass: 'text-emerald-700' },
+  tool_call: { label: 'Wywołanie MCP', colorClass: 'text-indigo-700' },
+  tool_result: { label: 'Wynik narzędzia', colorClass: 'text-slate-600' },
+  memory_share: { label: 'Pamięć współdzielona', colorClass: 'text-teal-700' },
+  approval_wait: { label: 'Bramka zgód', colorClass: 'text-amber-700' },
+  operator_note: { label: 'Dyrektywa operatora', colorClass: 'text-blue-700' },
+  synthesis: { label: 'Synteza końcowa', colorClass: 'text-emerald-700' },
+  error: { label: 'Błąd / Bloker', colorClass: 'text-red-700' },
 }
 
 export function AgentInteractionLogView({
@@ -128,16 +128,16 @@ export function AgentInteractionLogView({
   return (
     <div className="space-y-6">
       {/* Header & Filter Bar */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+      <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2">
-              <MessageSquareText className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <MessageSquareText className="w-4 h-4 text-blue-600 shrink-0" />
               <h2 className="text-sm font-semibold">
                 Log Interakcji Agentów — audyt dialogów wieloagentowych i podziału zadań
               </h2>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-slate-600">
               Przeglądaj ślady wymiany rozumowania, wywołań MCP, współdzielonej pamięci oraz podziału pracy między agentami. Filtruj po Collaboration ID z widoku Współpracy Agentów.
             </p>
           </div>
@@ -146,7 +146,7 @@ export function AgentInteractionLogView({
             <button
               type="button"
               onClick={() => onNavigate('collaboration')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
             >
               <Users className="w-3.5 h-3.5" />
               Współpraca Agentów
@@ -154,7 +154,7 @@ export function AgentInteractionLogView({
             <button
               type="button"
               onClick={() => void loadLogs()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Odśwież
@@ -163,11 +163,11 @@ export function AgentInteractionLogView({
         </div>
 
         {/* Multi-filter grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-200">
           <div className="lg:col-span-4">
             <label
               htmlFor="ilog-collab-select"
-              className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+              className="block text-[11px] font-medium text-slate-600 mb-1"
             >
               Collaboration ID (sesja Alpha ⇄ Beta)
             </label>
@@ -176,7 +176,7 @@ export function AgentInteractionLogView({
                 id="ilog-collab-select"
                 value={collaborationIdFilter}
                 onChange={(e) => setCollaborationIdFilter(e.target.value)}
-                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
               >
                 <option value="">Wszystkie sesje współpracy ({data?.collaborations.length ?? 0})</option>
                 {(data?.collaborations ?? []).map((c) => (
@@ -191,7 +191,7 @@ export function AgentInteractionLogView({
                 placeholder="col_..."
                 value={collaborationIdFilter}
                 onChange={(e) => setCollaborationIdFilter(e.target.value)}
-                className="w-28 px-2 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-28 px-2 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
               />
             </div>
           </div>
@@ -199,7 +199,7 @@ export function AgentInteractionLogView({
           <div className="lg:col-span-2">
             <label
               htmlFor="ilog-project-select"
-              className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+              className="block text-[11px] font-medium text-slate-600 mb-1"
             >
               Projekt Orkiestratora
             </label>
@@ -207,7 +207,7 @@ export function AgentInteractionLogView({
               id="ilog-project-select"
               value={projectIdFilter}
               onChange={(e) => setProjectIdFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
             >
               <option value="">Wszystkie projekty</option>
               {(data?.projects ?? []).map((p) => (
@@ -221,7 +221,7 @@ export function AgentInteractionLogView({
           <div className="lg:col-span-2">
             <label
               htmlFor="ilog-kind-select"
-              className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+              className="block text-[11px] font-medium text-slate-600 mb-1"
             >
               Typ zdarzenia
             </label>
@@ -229,7 +229,7 @@ export function AgentInteractionLogView({
               id="ilog-kind-select"
               value={kindFilter}
               onChange={(e) => setKindFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
             >
               <option value="">Wszystkie typy</option>
               {Object.entries(KIND_LABELS).map(([k, meta]) => (
@@ -243,7 +243,7 @@ export function AgentInteractionLogView({
           <div className="lg:col-span-2">
             <label
               htmlFor="ilog-speaker-input"
-              className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+              className="block text-[11px] font-medium text-slate-600 mb-1"
             >
               Agent / Nadawca
             </label>
@@ -253,14 +253,14 @@ export function AgentInteractionLogView({
               placeholder="np. Alpha, Beta, agent-backend"
               value={speakerFilter}
               onChange={(e) => setSpeakerFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
             />
           </div>
 
           <div className="lg:col-span-2 flex flex-col justify-end">
             <label
               htmlFor="ilog-search-input"
-              className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+              className="block text-[11px] font-medium text-slate-600 mb-1"
             >
               Szukaj w treści i kluczach
             </label>
@@ -273,7 +273,7 @@ export function AgentInteractionLogView({
                   placeholder="Narzędzie, ścieżka, klucz..."
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                 />
               </div>
               {hasActiveFilter && (
@@ -281,7 +281,7 @@ export function AgentInteractionLogView({
                   type="button"
                   onClick={resetFilters}
                   title="Wyczyść filtry"
-                  className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="p-1.5 rounded-md border border-slate-300 text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -294,7 +294,7 @@ export function AgentInteractionLogView({
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-3"
+          className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-3"
         >
           <span>{error}</span>
           <button type="button" onClick={() => void loadLogs()} className="underline cursor-pointer">
@@ -305,15 +305,15 @@ export function AgentInteractionLogView({
 
       {/* Selected Collaboration Context & Task Partitioning Audit Strip */}
       {data && (
-        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+        <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
-              <Split className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              <Split className="w-4 h-4 text-blue-600 shrink-0" />
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
                 Audyt podziału zadań i wymiany zasobów
               </h3>
             </div>
-            <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
+            <div className="text-xs font-mono tabular-nums text-slate-600">
               {data.summary.totalMatched} wpisów · {data.summary.totalTokens.toLocaleString()} tok. ·{' '}
               {data.summary.uniqueCollaborationsCount} sesji współpracy ·{' '}
               {data.summary.sharedMemoryKeys.length} kluczy pamięci
@@ -321,21 +321,21 @@ export function AgentInteractionLogView({
           </div>
 
           {selectedCollabMeta && (
-            <div className="p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1.5">
+            <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <div className="text-xs font-semibold text-slate-900">
                   {selectedCollabMeta.title}
                 </div>
-                <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                <div className="text-xs font-mono tabular-nums text-slate-600">
                   {selectedCollabMeta.id} · status: {selectedCollabMeta.status} · runda{' '}
                   {selectedCollabMeta.currentRound}/{selectedCollabMeta.maxRounds} ·{' '}
                   {selectedCollabMeta.tokensUsed.toLocaleString()}/
                   {selectedCollabMeta.maxTokenBudget.toLocaleString()} tok.
                 </div>
               </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400">
-                Alpha: <span className="font-medium text-slate-900 dark:text-slate-100">{selectedCollabMeta.agentAlphaName}</span> ({selectedCollabMeta.agentAlphaRole}) ⇄ Beta:{' '}
-                <span className="font-medium text-slate-900 dark:text-slate-100">{selectedCollabMeta.agentBetaName}</span> ({selectedCollabMeta.agentBetaRole})
+              <div className="text-xs text-slate-600">
+                Alpha: <span className="font-medium text-slate-900">{selectedCollabMeta.agentAlphaName}</span> ({selectedCollabMeta.agentAlphaRole}) ⇄ Beta:{' '}
+                <span className="font-medium text-slate-900">{selectedCollabMeta.agentBetaName}</span> ({selectedCollabMeta.agentBetaRole})
               </div>
             </div>
           )}
@@ -345,15 +345,15 @@ export function AgentInteractionLogView({
               {data.summary.agentBreakdown.map((ab) => (
                 <div
                   key={ab.agent}
-                  className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1"
+                  className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1"
                 >
-                  <div className="text-xs font-semibold truncate text-slate-900 dark:text-slate-100" title={ab.agent}>
+                  <div className="text-xs font-semibold truncate text-slate-900" title={ab.agent}>
                     {ab.agent}
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                  <div className="text-[11px] font-mono tabular-nums text-slate-600">
                     {ab.turns} tur · {ab.toolCalls} narzędzi · {ab.handoffs} podziałów/handoff
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                  <div className="text-[11px] font-mono tabular-nums text-slate-600">
                     {ab.memoryShares} zapisów pamięci · {ab.tokens.toLocaleString()} tok.
                     {ab.errors > 0 ? ` · ${ab.errors} błędów` : ''}
                   </div>
@@ -363,10 +363,10 @@ export function AgentInteractionLogView({
           )}
 
           {(data.summary.sharedMemoryKeys.length > 0 || data.summary.partitionPaths.length > 0) && (
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-[11px] text-slate-600 dark:text-slate-400 pt-1">
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-[11px] text-slate-600 pt-1">
               {data.summary.sharedMemoryKeys.length > 0 && (
                 <div className="min-w-0">
-                  <span className="font-medium text-slate-700 dark:text-slate-300">Współdzielone klucze pamięci: </span>
+                  <span className="font-medium text-slate-700">Współdzielone klucze pamięci: </span>
                   <span className="font-mono break-all">
                     {data.summary.sharedMemoryKeys.slice(0, 8).join(' · ')}
                   </span>
@@ -374,7 +374,7 @@ export function AgentInteractionLogView({
               )}
               {data.summary.partitionPaths.length > 0 && (
                 <div className="min-w-0">
-                  <span className="font-medium text-slate-700 dark:text-slate-300">Ścieżki podziału pracy: </span>
+                  <span className="font-medium text-slate-700">Ścieżki podziału pracy: </span>
                   <span className="font-mono break-all">
                     {data.summary.partitionPaths.slice(0, 8).join(' · ')}
                   </span>
@@ -387,8 +387,8 @@ export function AgentInteractionLogView({
 
       {/* Main Audit Split: Chronological Interaction Table + Selected Evidence Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <section className="xl:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <section className="xl:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold">Chronologia dialogów i przekazania zadań</span>
             {loading && <span className="text-xs text-slate-500">Ładowanie…</span>}
           </div>
@@ -396,12 +396,12 @@ export function AgentInteractionLogView({
           {!loading && (!data || data.entries.length === 0) ? (
             <div className="p-8 text-center space-y-2">
               <Filter className="w-5 h-5 text-slate-400 mx-auto" />
-              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              <p className="text-xs font-medium text-slate-700">
                 {hasActiveFilter
                   ? 'Brak wpisów interakcji spełniających wybrane kryteria filtra.'
                   : 'Brak zarejestrowanych dialogów wieloagentowych.'}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 {hasActiveFilter
                   ? 'Wyczyść filtr Collaboration ID lub zmień typ zdarzenia.'
                   : 'Uruchom sesję we Współpracy Agentów lub handoff w Orkiestratorze Projektów, aby zobaczyć audyt wymiany.'}
@@ -410,7 +410,7 @@ export function AgentInteractionLogView({
           ) : (
             <div className="overflow-x-auto max-h-[620px] overflow-y-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 dark:bg-[#0B0F17] border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="py-2.5 px-3 font-medium">Czas</th>
                     <th className="py-2.5 px-3 font-medium">Przepływ agentów</th>
@@ -419,11 +419,11 @@ export function AgentInteractionLogView({
                     <th className="py-2.5 px-3 font-medium text-right">Tokeny</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-200">
                   {(data?.entries ?? []).map((entry) => {
                     const kindMeta = KIND_LABELS[entry.kind] ?? {
                       label: entry.kind,
-                      colorClass: 'text-slate-700 dark:text-slate-300',
+                      colorClass: 'text-slate-700',
                     }
                     const isSelected = entry.id === selectedEntryId
                     return (
@@ -432,31 +432,31 @@ export function AgentInteractionLogView({
                         onClick={() => setSelectedEntryId(entry.id)}
                         className={`cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-blue-50/70 dark:bg-blue-950/30'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                            ? 'bg-blue-50/70'
+                            : 'hover:bg-slate-50'
                         }`}
                       >
-                        <td className="py-2.5 px-3 font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap align-top">
+                        <td className="py-2.5 px-3 font-mono tabular-nums text-[11px] text-slate-500 whitespace-nowrap align-top">
                           {formatTimestamp(entry.ts)}
                         </td>
                         <td className="py-2.5 px-3 align-top max-w-[200px]">
-                          <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                          <div className="font-medium text-slate-900 truncate">
                             {entry.fromAgent}
                             {entry.toAgent ? (
-                              <span className="text-slate-500 dark:text-slate-400 font-normal">
+                              <span className="text-slate-500 font-normal">
                                 {' '}
                                 → {entry.toAgent}
                               </span>
                             ) : null}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
                             {entry.content}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 align-top whitespace-nowrap">
                           <div className={`font-medium ${kindMeta.colorClass}`}>{kindMeta.label}</div>
                           {entry.tool && (
-                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            <div className="text-[11px] font-mono text-slate-500">
                               {entry.tool}
                             </div>
                           )}
@@ -469,7 +469,7 @@ export function AgentInteractionLogView({
                                 ev.stopPropagation()
                                 setCollaborationIdFilter(entry.collaborationId!)
                               }}
-                              className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                              className="text-blue-600 hover:underline cursor-pointer"
                               title="Filtruj po tym Collaboration ID"
                             >
                               {entry.collaborationId}
@@ -481,7 +481,7 @@ export function AgentInteractionLogView({
                                 ev.stopPropagation()
                                 setProjectIdFilter(entry.projectId!)
                               }}
-                              className="text-slate-700 dark:text-slate-300 hover:underline cursor-pointer"
+                              className="text-slate-700 hover:underline cursor-pointer"
                             >
                               {entry.projectId}
                             </button>
@@ -489,7 +489,7 @@ export function AgentInteractionLogView({
                             <span className="text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 align-top text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2.5 px-3 align-top text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                           {entry.tokens > 0 ? entry.tokens.toLocaleString() : '—'}
                         </td>
                       </tr>
@@ -502,21 +502,21 @@ export function AgentInteractionLogView({
         </section>
 
         {/* Right Detail Panel */}
-        <section className="xl:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+        <section className="xl:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
           {!selectedEntry ? (
-            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="py-12 text-center text-xs text-slate-500">
               Wybierz wpis z listy, aby zbadać pełny dialog, argumenty narzędzi MCP i artefakty podziału pracy.
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200">
                 <div className="space-y-1 min-w-0">
                   <div className={`text-xs font-semibold ${KIND_LABELS[selectedEntry.kind]?.colorClass ?? ''}`}>
                     {KIND_LABELS[selectedEntry.kind]?.label ?? selectedEntry.kind}
                     {selectedEntry.round !== null ? ` · Runda ${selectedEntry.round}` : ''}
                     {selectedEntry.turnIndex !== null ? ` · Tura #${selectedEntry.turnIndex}` : ''}
                   </div>
-                  <div className="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-1.5 flex-wrap">
+                  <div className="text-xs text-slate-700 flex items-center gap-1.5 flex-wrap">
                     <span className="font-medium">{selectedEntry.fromAgent}</span>
                     {selectedEntry.toAgent && (
                       <>
@@ -527,7 +527,7 @@ export function AgentInteractionLogView({
                   </div>
                 </div>
 
-                <div className="text-right font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-right font-mono tabular-nums text-[11px] text-slate-500">
                   <div>{formatTimestamp(selectedEntry.ts)}</div>
                   <div>
                     {selectedEntry.tokens > 0 ? `${selectedEntry.tokens.toLocaleString()} tok.` : '0 tok.'}
@@ -540,15 +540,15 @@ export function AgentInteractionLogView({
               <div className="space-y-2 text-[11px] font-mono">
                 {selectedEntry.collaborationId && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400">Collaboration ID:</span>
+                    <span className="text-slate-500">Collaboration ID:</span>
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-slate-900 dark:text-slate-100 truncate">
+                      <span className="text-slate-900 truncate">
                         {selectedEntry.collaborationId}
                       </span>
                       <button
                         type="button"
                         onClick={() => void handleCopy(selectedEntry.collaborationId!)}
-                        className="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                        className="text-slate-500 hover:text-slate-800 cursor-pointer"
                         title="Kopiuj Collaboration ID"
                       >
                         {copiedId === selectedEntry.collaborationId ? (
@@ -563,13 +563,13 @@ export function AgentInteractionLogView({
 
                 {selectedEntry.sessionId && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400">Sesja MCP:</span>
+                    <span className="text-slate-500">Sesja MCP:</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-slate-900 dark:text-slate-100">{selectedEntry.sessionId}</span>
+                      <span className="text-slate-900">{selectedEntry.sessionId}</span>
                       <button
                         type="button"
                         onClick={() => onNavigate('timeline', selectedEntry.sessionId!)}
-                        className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline font-sans cursor-pointer"
+                        className="inline-flex items-center gap-1 text-blue-600 hover:underline font-sans cursor-pointer"
                       >
                         <History className="w-3 h-3" />
                         Timeline
@@ -580,11 +580,11 @@ export function AgentInteractionLogView({
 
                 {selectedEntry.projectId && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400">Projekt Orkiestratora:</span>
+                    <span className="text-slate-500">Projekt Orkiestratora:</span>
                     <button
                       type="button"
                       onClick={() => onNavigate('orchestrator', selectedEntry.projectId!)}
-                      className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      className="text-blue-600 hover:underline cursor-pointer"
                     >
                       {selectedEntry.projectId}
                     </button>
@@ -594,10 +594,10 @@ export function AgentInteractionLogView({
 
               {/* Content */}
               <div className="space-y-1.5">
-                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   Treść komunikatu / dowód źródłowy
                 </div>
-                <pre className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs whitespace-pre-wrap break-words max-h-72 overflow-y-auto font-sans leading-relaxed text-slate-800 dark:text-slate-200">
+                <pre tabIndex={0} className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs whitespace-pre-wrap break-words max-h-72 overflow-y-auto font-sans leading-relaxed text-slate-800">
                   {selectedEntry.content}
                 </pre>
               </div>
@@ -605,10 +605,10 @@ export function AgentInteractionLogView({
               {/* Tool args */}
               {selectedEntry.argsSummary && (
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                     Parametry narzędzia ({selectedEntry.tool ?? 'MCP'})
                   </div>
-                  <pre className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-[11px] font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto text-slate-700 dark:text-slate-300">
+                  <pre tabIndex={0} className="p-3 rounded-md bg-slate-50 border border-slate-200 text-[11px] font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto text-slate-700">
                     {selectedEntry.argsSummary}
                   </pre>
                 </div>
@@ -616,19 +616,19 @@ export function AgentInteractionLogView({
 
               {/* Shared memory & partition paths */}
               {(selectedEntry.sharedMemoryKeys.length > 0 || selectedEntry.partitionPaths.length > 0) && (
-                <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
+                <div className="space-y-2 pt-2 border-t border-slate-200 text-xs">
                   {selectedEntry.sharedMemoryKeys.length > 0 && (
                     <div>
-                      <span className="font-medium text-slate-600 dark:text-slate-400">Klucze pamięci współdzielonej: </span>
-                      <span className="font-mono text-slate-900 dark:text-slate-100 break-all">
+                      <span className="font-medium text-slate-600">Klucze pamięci współdzielonej: </span>
+                      <span className="font-mono text-slate-900 break-all">
                         {selectedEntry.sharedMemoryKeys.join(', ')}
                       </span>
                     </div>
                   )}
                   {selectedEntry.partitionPaths.length > 0 && (
                     <div>
-                      <span className="font-medium text-slate-600 dark:text-slate-400">Ścieżki podziału pracy: </span>
-                      <span className="font-mono text-slate-900 dark:text-slate-100 break-all">
+                      <span className="font-medium text-slate-600">Ścieżki podziału pracy: </span>
+                      <span className="font-mono text-slate-900 break-all">
                         {selectedEntry.partitionPaths.join(', ')}
                       </span>
                     </div>

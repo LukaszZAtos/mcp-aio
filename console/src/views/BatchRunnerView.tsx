@@ -230,36 +230,36 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
 function batchStatusMeta(status: BatchStatus): { label: string; textClass: string } {
   switch (status) {
     case 'succeeded':
-      return { label: 'Zakończony', textClass: 'text-emerald-600 dark:text-emerald-400' }
+      return { label: 'Zakończony', textClass: 'text-emerald-600' }
     case 'running':
-      return { label: 'W toku', textClass: 'text-blue-600 dark:text-blue-400' }
+      return { label: 'W toku', textClass: 'text-blue-600' }
     case 'partial':
-      return { label: 'Częściowy', textClass: 'text-amber-600 dark:text-amber-400' }
+      return { label: 'Częściowy', textClass: 'text-amber-600' }
     case 'failed':
-      return { label: 'Błąd', textClass: 'text-red-600 dark:text-red-400' }
+      return { label: 'Błąd', textClass: 'text-red-600' }
     case 'cancelled':
-      return { label: 'Anulowany', textClass: 'text-slate-500 dark:text-slate-400' }
+      return { label: 'Anulowany', textClass: 'text-slate-500' }
     default:
-      return { label: 'W kolejce', textClass: 'text-slate-600 dark:text-slate-300' }
+      return { label: 'W kolejce', textClass: 'text-slate-600' }
   }
 }
 
 function taskStatusMeta(status: BatchTaskStatus): { label: string; textClass: string } {
   switch (status) {
     case 'succeeded':
-      return { label: 'Sukces', textClass: 'text-emerald-600 dark:text-emerald-400' }
+      return { label: 'Sukces', textClass: 'text-emerald-600' }
     case 'running':
-      return { label: 'W toku', textClass: 'text-blue-600 dark:text-blue-400' }
+      return { label: 'W toku', textClass: 'text-blue-600' }
     case 'awaiting_approval':
-      return { label: 'Czeka na zgodę', textClass: 'text-amber-600 dark:text-amber-400' }
+      return { label: 'Czeka na zgodę', textClass: 'text-amber-600' }
     case 'failed':
-      return { label: 'Błąd', textClass: 'text-red-600 dark:text-red-400' }
+      return { label: 'Błąd', textClass: 'text-red-600' }
     case 'blocked':
-      return { label: 'Zablokowane', textClass: 'text-orange-600 dark:text-orange-400' }
+      return { label: 'Zablokowane', textClass: 'text-orange-600' }
     case 'cancelled':
-      return { label: 'Anulowane', textClass: 'text-slate-500 dark:text-slate-400' }
+      return { label: 'Anulowane', textClass: 'text-slate-500' }
     default:
-      return { label: 'W kolejce', textClass: 'text-slate-600 dark:text-slate-300' }
+      return { label: 'W kolejce', textClass: 'text-slate-600' }
   }
 }
 
@@ -789,17 +789,17 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
       {/* Top Header & Mode Switch */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          <h2 className="text-lg font-semibold tracking-tight text-slate-900">
             Batch Runner (Równoległe kolejki DAG)
           </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-slate-500">
             Kolejkuj niezależne zadania agentów AI z grafem zależności, automatycznym przekazywaniem wyników i monitoringiem na żywo w Dojo.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-[#111827]"
+            className="inline-flex rounded-md border border-slate-200 bg-white p-0.5"
             role="tablist"
             aria-label="Tryb Batch Runnera"
           >
@@ -811,7 +811,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               className={`rounded px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 mode === 'monitor'
                   ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Monitor kolejek ({batches.length})
@@ -824,7 +824,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 mode === 'compose'
                   ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -838,7 +838,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               void loadAll()
               if (selectedBatchId) void loadBatchDetail(selectedBatchId)
             }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Odśwież
@@ -847,48 +847,48 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50/70 px-4 py-3 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+        <div className="rounded-lg border border-red-200 bg-red-50/70 px-4 py-3 text-xs text-red-700">
           {error}
         </div>
       )}
       {actionError && (
-        <div className="rounded-lg border border-red-200 bg-red-50/70 px-4 py-3 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+        <div className="rounded-lg border border-red-200 bg-red-50/70 px-4 py-3 text-xs text-red-700">
           {actionError}
         </div>
       )}
       {actionSuccess && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-700">
           {actionSuccess}
         </div>
       )}
 
       {/* Global Resource Governor & System Load Balancer */}
       {governor && (
-        <section className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#111827] space-y-3">
+        <section className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-semibold text-slate-900">
                   System Load Balancer &amp; Global Resource Governor
                 </h3>
                 <span className="text-slate-400">·</span>
                 <span
                   className={`font-mono tabular-nums font-semibold ${
                     governor.pressureLevel === 'nominal'
-                      ? 'text-emerald-600 dark:text-emerald-400'
+                      ? 'text-emerald-600'
                       : governor.pressureLevel === 'elevated'
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-red-600 dark:text-red-400'
+                        ? 'text-amber-600'
+                        : 'text-red-600'
                   }`}
                 >
                   Ciśnienie zasobów: {governor.pressureLevel.toUpperCase()}
                 </span>
                 <span className="text-slate-400">·</span>
-                <span className="font-mono tabular-nums font-semibold text-blue-600 dark:text-blue-400">
+                <span className="font-mono tabular-nums font-semibold text-blue-600">
                   Aktywny limit: ×{governor.effectiveConcurrencyLimit} (rekomendacja: ×{governor.recommendedConcurrency})
                 </span>
               </div>
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{governor.adaptationReason}</p>
+              <p className="mt-1 text-xs text-slate-600">{governor.adaptationReason}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -902,8 +902,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 }
                 className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
                   (governor.config.priorityBalancingEnabled ?? true)
-                    ? 'border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 bg-blue-50/50 dark:bg-blue-950/30'
-                    : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                    ? 'border-blue-300 text-blue-700 bg-blue-50/50'
+                    : 'border-slate-300 text-slate-600'
                 }`}
               >
                 Priorytet zadań: {(governor.config.priorityBalancingEnabled ?? true) ? 'CHRONIONY' : 'RÓWNY'}
@@ -918,8 +918,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 }
                 className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
                   governor.config.autoThrottleEnabled
-                    ? 'border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30'
-                    : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                    ? 'border-emerald-300 text-emerald-700 bg-emerald-50/50'
+                    : 'border-slate-300 text-slate-600'
                 }`}
               >
                 Auto-Throttling: {governor.config.autoThrottleEnabled ? 'WŁĄCZONY' : 'WYŁĄCZONY'}
@@ -927,41 +927,41 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               <button
                 type="button"
                 onClick={() => setShowGovernorSettings((v) => !v)}
-                className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap cursor-pointer"
+                className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 hover:bg-slate-50 text-slate-700 whitespace-nowrap cursor-pointer"
               >
                 {showGovernorSettings ? 'Ukryj progi' : 'Progi i limity'}
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs font-mono tabular-nums">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-200 text-xs font-mono tabular-nums">
             <div>
-              <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 block">Obciążenie CPU</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
+              <span className="text-[11px] font-sans text-slate-500 block">Obciążenie CPU</span>
+              <span className="font-semibold text-slate-900">
                 {governor.metrics.cpuLoadPct}% ({governor.metrics.cpuCores} rdzeni)
               </span>
             </div>
             <div>
-              <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 block">Pamięć procesu / sys</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
+              <span className="text-[11px] font-sans text-slate-500 block">Pamięć procesu / sys</span>
+              <span className="font-semibold text-slate-900">
                 {governor.metrics.memoryUsedMb} MB ({governor.metrics.memoryUtilizationPct}%)
               </span>
             </div>
             <div>
-              <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 block">Historyczne opóźnienie p95</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
+              <span className="text-[11px] font-sans text-slate-500 block">Historyczne opóźnienie p95</span>
+              <span className="font-semibold text-slate-900">
                 {governor.metrics.historicalP95LatencyMs} ms (cel ≤ {governor.config.targetP95LatencyMs} ms)
               </span>
             </div>
             <div>
-              <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 block">Skuteczność historyczna</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
+              <span className="text-[11px] font-sans text-slate-500 block">Skuteczność historyczna</span>
+              <span className="font-semibold text-slate-900">
                 {governor.metrics.historicalSuccessRatePct}% (cel ≥ {governor.config.minTargetSuccessRatePct ?? 85}%)
               </span>
             </div>
             <div>
-              <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 block">Aktywne procesy / batche</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
+              <span className="text-[11px] font-sans text-slate-500 block">Aktywne procesy / batche</span>
+              <span className="font-semibold text-slate-900">
                 {governor.metrics.activeRunsCount} run · {governor.metrics.activeBatchesCount} batch
               </span>
             </div>
@@ -969,9 +969,9 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
           {/* System Load Balancer Priority-Tier Concurrency Allocation Matrix */}
           {governor.loadBalancer && (
-            <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800">
+            <div className="pt-2.5 border-t border-slate-200">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
-                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                <span className="font-semibold text-slate-800">
                   Macierz przydziału slotów wg priorytetu zadań (System Load Balancer)
                 </span>
                 <span className="font-mono tabular-nums text-[11px] text-slate-500">
@@ -982,25 +982,25 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 {governor.loadBalancer.tierPolicies.map((tp) => (
                   <div
                     key={tp.tier}
-                    className="p-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40"
+                    className="p-2.5 rounded-md border border-slate-200 bg-slate-50/60"
                   >
                     <div className="flex items-center justify-between font-mono tabular-nums">
-                      <span className="font-semibold uppercase text-slate-900 dark:text-slate-100">
+                      <span className="font-semibold uppercase text-slate-900">
                         {tp.tier}
                       </span>
                       <span
                         className={`font-bold ${
                           tp.tier === 'critical'
-                            ? 'text-emerald-600 dark:text-emerald-400'
+                            ? 'text-emerald-600'
                             : tp.status === 'throttled' || tp.status === 'deferred'
-                              ? 'text-amber-600 dark:text-amber-400'
-                              : 'text-blue-600 dark:text-blue-400'
+                              ? 'text-amber-600'
+                              : 'text-blue-600'
                         }`}
                       >
                         Limit ×{tp.maxConcurrency} ({tp.status})
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                    <p className="mt-1 text-[11px] text-slate-500 leading-snug">
                       {tp.rationale}
                     </p>
                   </div>
@@ -1010,9 +1010,9 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
           )}
 
           {showGovernorSettings && (
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+            <div className="pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
               <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block font-medium text-slate-700 mb-1">
                   Maksymalny pułap współbieżności (Ceiling)
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -1025,7 +1025,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       className={`px-2.5 py-1 rounded font-mono tabular-nums border cursor-pointer ${
                         governor.config.maxConcurrencyCeiling === n
                           ? 'bg-blue-600 text-white border-blue-600'
-                          : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          : 'border-slate-300 text-slate-700'
                       }`}
                     >
                       ×{n}
@@ -1035,7 +1035,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block font-medium text-slate-700 mb-1">
                   Ręczne wymuszenie limitu (Override)
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -1046,7 +1046,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     className={`px-2.5 py-1 rounded text-xs border cursor-pointer ${
                       governor.config.manualOverrideLimit === null
                         ? 'bg-blue-600 text-white border-blue-600'
-                        : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                        : 'border-slate-300 text-slate-700'
                     }`}
                   >
                     Auto
@@ -1060,7 +1060,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       className={`px-2.5 py-1 rounded font-mono tabular-nums border cursor-pointer ${
                         governor.config.manualOverrideLimit === n
                           ? 'bg-blue-600 text-white border-blue-600'
-                          : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          : 'border-slate-300 text-slate-700'
                       }`}
                     >
                       ×{n}
@@ -1070,7 +1070,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block font-medium text-slate-700 mb-1">
                   Docelowe opóźnienie p95 narzędzi (ms)
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -1083,7 +1083,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       className={`px-2.5 py-1 rounded font-mono tabular-nums border cursor-pointer ${
                         governor.config.targetP95LatencyMs === ms
                           ? 'bg-blue-600 text-white border-blue-600'
-                          : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          : 'border-slate-300 text-slate-700'
                       }`}
                     >
                       {ms} ms
@@ -1093,7 +1093,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block font-medium text-slate-700 mb-1">
                   Min. próg skuteczności historycznej (%)
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -1106,7 +1106,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       className={`px-2.5 py-1 rounded font-mono tabular-nums border cursor-pointer ${
                         (governor.config.minTargetSuccessRatePct ?? 85) === pct
                           ? 'bg-blue-600 text-white border-blue-600'
-                          : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          : 'border-slate-300 text-slate-700'
                       }`}
                     >
                       {pct}%
@@ -1123,13 +1123,13 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
         /* ==================== COMPOSER MODE ==================== */
         <form onSubmit={handleCreateBatch} className="space-y-6">
           {/* Quick Templates Bar */}
-          <section className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">
+          <section className="rounded-lg border border-slate-200 bg-white p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-semibold text-slate-900">
                   Gotowe szablony DAG
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Załaduj sprawdzony schemat równoległy i dostosuj prompty, skille oraz dostawców AI przed uruchomieniem.
                 </p>
               </div>
@@ -1140,10 +1140,10 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   key={tpl.id}
                   type="button"
                   onClick={() => applyTemplate(tpl)}
-                  className="rounded-md border border-slate-200 bg-slate-50/60 p-3 text-left transition-colors hover:border-blue-500/70 dark:border-slate-800 dark:bg-slate-900/40 dark:hover:border-blue-500/70 cursor-pointer"
+                  className="rounded-md border border-slate-200 bg-slate-50/60 p-3 text-left transition-colors hover:border-blue-500/70 cursor-pointer"
                 >
-                  <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{tpl.label}</div>
-                  <div className="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">{tpl.summary}</div>
+                  <div className="text-xs font-semibold text-slate-900">{tpl.label}</div>
+                  <div className="mt-1 font-mono text-[11px] text-slate-500">{tpl.summary}</div>
                 </button>
               ))}
             </div>
@@ -1151,11 +1151,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
           {/* Batch Metadata + Live DAG Preview Split */}
           <section className="grid grid-cols-1 gap-4 xl:grid-cols-12 items-stretch">
-            <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4 dark:border-slate-800 dark:bg-[#111827] xl:col-span-5">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Konfiguracja kolejki</h3>
+            <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4 xl:col-span-5">
+              <h3 className="text-sm font-semibold text-slate-900">Konfiguracja kolejki</h3>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label className="mb-1 block text-xs font-medium text-slate-700">
                   Nazwa batcha
                 </label>
                 <input
@@ -1164,12 +1164,12 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   onChange={(e) => setDraftName(e.target.value)}
                   required
                   maxLength={140}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label className="mb-1 block text-xs font-medium text-slate-700">
                   Opis (opcjonalnie)
                 </label>
                 <textarea
@@ -1177,13 +1177,13 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   value={draftDescription}
                   onChange={(e) => setDraftDescription(e.target.value)}
                   maxLength={500}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
                     Maks. równoległość (1–6)
                   </label>
                   <input
@@ -1192,17 +1192,17 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     max={6}
                     value={draftConcurrency}
                     onChange={(e) => setDraftConcurrency(Math.max(1, Math.min(6, Number(e.target.value) || 1)))}
-                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs tabular-nums text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
                     Polityka błędów
                   </label>
                   <select
                     value={draftFailurePolicy}
                     onChange={(e) => setDraftFailurePolicy(e.target.value as BatchFailurePolicy)}
-                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                   >
                     <option value="skip_dependents">Pomiń zależne (kontynuuj gałęzie)</option>
                     <option value="fail_fast">Fail-fast (zatrzymaj cały batch)</option>
@@ -1210,41 +1210,41 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 </div>
               </div>
 
-              <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <div className="space-y-2 border-t border-slate-200 pt-3">
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draftPassContext}
                     onChange={(e) => setDraftPassContext(e.target.checked)}
-                    className="rounded border-slate-300 dark:border-slate-700"
+                    className="rounded border-slate-300"
                   />
                   <span>Automatycznie wstrzykuj wyniki ukończonych zależności do podrzędnych promptów</span>
                 </label>
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draftAutoStart}
                     onChange={(e) => setDraftAutoStart(e.target.checked)}
-                    className="rounded border-slate-300 dark:border-slate-700"
+                    className="rounded border-slate-300"
                   />
                   <span>Uruchom natychmiast po utworzeniu kolejki</span>
                 </label>
               </div>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white p-5 flex flex-col dark:border-slate-800 dark:bg-[#111827] xl:col-span-7">
+            <div className="rounded-lg border border-slate-200 bg-white p-5 flex flex-col xl:col-span-7">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-sm font-semibold text-slate-900">
                     Podgląd grafu zależności DAG
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {draftPlan.valid ? (
-                      <span className="text-emerald-600 dark:text-emerald-400">
+                      <span className="text-emerald-600">
                         Graf acykliczny poprawny · {draftTasks.length} zadań · {draftPlan.totalWaves} fal równoległych
                       </span>
                     ) : (
-                      <span className="text-red-600 dark:text-red-400">{draftPlan.error}</span>
+                      <span className="text-red-600">{draftPlan.error}</span>
                     )}
                   </p>
                 </div>
@@ -1261,29 +1261,29 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
           </section>
 
           {/* Task Definitions List */}
-          <section className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111827]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+          <section className="rounded-lg border border-slate-200 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-semibold text-slate-900">
                   Zadania w kolejce ({draftTasks.length}/24)
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-slate-500">
                   Zdefiniuj zadania niezależne i wskaż ich zależności. Możesz odwoływać się do wyników przez{' '}
-                  <code className="font-mono text-slate-700 dark:text-slate-300">{'{{task.<klucz>.output}}'}</code>.
+                  <code className="font-mono text-slate-700">{'{{task.<klucz>.output}}'}</code>.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={addDraftTask}
                 disabled={draftTasks.length >= 24}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Dodaj zadanie
               </button>
             </div>
 
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="divide-y divide-slate-200">
               {draftTasks.map((task, idx) => {
                 const wave = draftPlan.wavesByKey.get(task.key.trim())
                 const otherKeys = draftTasks
@@ -1293,11 +1293,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   <div key={`${idx}-${task.key}`} className="p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs">
-                        <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="font-mono font-semibold text-slate-900">
                           #{idx + 1}
                         </span>
                         <span className="text-slate-400">·</span>
-                        <span className="font-mono text-slate-500 dark:text-slate-400">
+                        <span className="font-mono text-slate-500">
                           {wave !== undefined ? `Fala ${wave + 1}` : 'Brak fali (sprawdź cykl)'}
                         </span>
                       </div>
@@ -1305,7 +1305,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         <button
                           type="button"
                           onClick={() => removeDraftTask(idx)}
-                          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-red-600 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           Usuń
@@ -1315,7 +1315,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                       <div className="md:col-span-2">
-                        <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
                           Klucz zadania (ID)
                         </label>
                         <input
@@ -1324,11 +1324,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           onChange={(e) => updateDraftTask(idx, { key: e.target.value })}
                           required
                           maxLength={40}
-                          className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                         />
                       </div>
                       <div className="md:col-span-4">
-                        <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
                           Tytuł zadania
                         </label>
                         <input
@@ -1337,17 +1337,17 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           onChange={(e) => updateDraftTask(idx, { title: e.target.value })}
                           required
                           maxLength={160}
-                          className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                         />
                       </div>
                       <div className="md:col-span-2">
-                        <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
                           Priorytet (Load Balancer)
                         </label>
                         <select
                           value={task.priority}
                           onChange={(e) => updateDraftTask(idx, { priority: e.target.value as TaskPriorityTier })}
-                          className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-500 focus:outline-none"
                         >
                           <option value="critical">CRITICAL (Chroniony)</option>
                           <option value="high">HIGH (Wysoki)</option>
@@ -1356,13 +1356,13 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         </select>
                       </div>
                       <div className="md:col-span-2">
-                        <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
                           Skill (opcjonalnie)
                         </label>
                         <select
                           value={task.skillSlug}
                           onChange={(e) => updateDraftTask(idx, { skillSlug: e.target.value })}
-                          className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                         >
                           <option value="">Brak</option>
                           {skills.map((s) => (
@@ -1373,13 +1373,13 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         </select>
                       </div>
                       <div className="md:col-span-2">
-                        <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
                           Dostawca AI
                         </label>
                         <select
                           value={task.providerId}
                           onChange={(e) => updateDraftTask(idx, { providerId: e.target.value })}
-                          className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                         >
                           <option value="">Domyślny</option>
                           {providers.map((p) => (
@@ -1393,7 +1393,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
                     <div>
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <label className="text-[11px] font-medium text-slate-600">
                           Instrukcja / Prompt dla agenta
                         </label>
                         {task.dependsOn.length > 0 && (
@@ -1408,7 +1408,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                                     prompt: `${task.prompt}\n{{task.${dep}.output}}`,
                                   })
                                 }
-                                className="rounded border border-slate-300 px-1.5 py-0.5 font-mono text-[10px] text-blue-600 hover:bg-blue-50 dark:border-slate-700 dark:text-blue-400 dark:hover:bg-slate-800 cursor-pointer"
+                                className="rounded border border-slate-300 px-1.5 py-0.5 font-mono text-[10px] text-blue-600 hover:bg-blue-50 cursor-pointer"
                               >
                                 +{dep}
                               </button>
@@ -1421,14 +1421,14 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         value={task.prompt}
                         onChange={(e) => updateDraftTask(idx, { prompt: e.target.value })}
                         required
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
                       />
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                       {/* Dependencies Selector */}
                       <div className="lg:col-span-5">
-                        <div className="mb-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <div className="mb-1.5 text-[11px] font-medium text-slate-600">
                           Zależy od ukończenia zadań (DAG)
                         </div>
                         {otherKeys.length === 0 ? (
@@ -1444,8 +1444,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                                   onClick={() => toggleDependency(idx, k)}
                                   className={`rounded border px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                                     checked
-                                      ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:border-blue-500 dark:text-blue-300'
-                                      : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:text-slate-400'
+                                      ? 'border-blue-600 bg-blue-600/10 text-blue-700'
+                                      : 'border-slate-200 text-slate-600 hover:border-slate-300'
                                   }`}
                                 >
                                   {checked ? '✓ ' : '+ '}
@@ -1459,7 +1459,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
                       {/* Tool Groups & Limits */}
                       <div className="lg:col-span-5">
-                        <div className="mb-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                        <div className="mb-1.5 text-[11px] font-medium text-slate-600">
                           Dozwolone grupy narzędzi MCP
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -1475,8 +1475,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                                 onClick={() => toggleToolGroup(idx, grp)}
                                 className={`rounded border px-2 py-0.5 font-mono text-[11px] transition-colors cursor-pointer ${
                                   active
-                                    ? 'border-slate-700 bg-slate-900 text-white dark:border-slate-300 dark:bg-slate-200 dark:text-slate-900'
-                                    : 'border-slate-200 text-slate-500 hover:border-slate-300 dark:border-slate-800 dark:text-slate-400'
+                                    ? 'border-slate-700 bg-slate-900 text-white'
+                                    : 'border-slate-200 text-slate-500 hover:border-slate-300'
                                 }`}
                               >
                                 {grp}
@@ -1488,7 +1488,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
                       <div className="lg:col-span-2 grid grid-cols-2 gap-2">
                         <div>
-                          <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                          <label className="mb-1 block text-[11px] font-medium text-slate-600">
                             Max kroków
                           </label>
                           <input
@@ -1499,11 +1499,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                             onChange={(e) =>
                               updateDraftTask(idx, { maxSteps: Math.max(1, Math.min(20, Number(e.target.value) || 6)) })
                             }
-                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-900"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                          <label className="mb-1 block text-[11px] font-medium text-slate-600">
                             Budżet tok.
                           </label>
                           <input
@@ -1517,7 +1517,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                                 maxTokenBudget: Math.max(500, Math.min(150000, Number(e.target.value) || 24000)),
                               })
                             }
-                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-900"
                           />
                         </div>
                       </div>
@@ -1527,8 +1527,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               })}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4">
+              <div className="text-xs text-slate-500">
                 {draftPlan.valid ? (
                   <span>
                     Gotowe do kolejkowania · <strong className="font-mono tabular-nums">{draftTasks.length}</strong> zadań w{' '}
@@ -1536,14 +1536,14 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     <strong className="font-mono tabular-nums">{draftConcurrency}</strong> równolegle).
                   </span>
                 ) : (
-                  <span className="text-red-600 dark:text-red-400">{draftPlan.error}</span>
+                  <span className="text-red-600">{draftPlan.error}</span>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setMode('monitor')}
-                  className="rounded-md border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                  className="rounded-md border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   Anuluj
                 </button>
@@ -1567,8 +1567,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
         /* ==================== MONITOR MODE ==================== */
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
           {/* Left Queue Sidebar */}
-          <aside className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111827] lg:col-span-4">
-            <div className="space-y-3 border-b border-slate-200 p-4 dark:border-slate-800">
+          <aside className="rounded-lg border border-slate-200 bg-white lg:col-span-4">
+            <div className="space-y-3 border-b border-slate-200 p-4">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
                 <input
@@ -1576,7 +1576,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Szukaj batcha lub zadania…"
-                  className="w-full rounded-md border border-slate-200 bg-slate-50/70 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100"
+                  className="w-full rounded-md border border-slate-200 bg-slate-50/70 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -1595,8 +1595,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     onClick={() => setStatusFilter(tab.id)}
                     className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                       statusFilter === tab.id
-                        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
                     {tab.label}
@@ -1608,13 +1608,13 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             {loading && batches.length === 0 ? (
               <div className="space-y-2 p-4">
                 {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-16 animate-pulse rounded bg-slate-100 dark:bg-slate-800/60" />
+                  <div key={i} className="h-16 animate-pulse rounded bg-slate-100" />
                 ))}
               </div>
             ) : filteredBatches.length === 0 ? (
               <div className="px-5 py-12 text-center space-y-3">
                 <Layers className="mx-auto h-6 w-6 text-slate-400" />
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   {batches.length === 0
                     ? 'Brak jeszcze zakolejkowanych batchy DAG.'
                     : 'Brak batchy pasujących do bieżących filtrów.'}
@@ -1631,7 +1631,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 )}
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 max-h-[680px] overflow-y-auto dark:divide-slate-800/70">
+              <div className="divide-y divide-slate-100 max-h-[680px] overflow-y-auto">
                 {filteredBatches.map((b) => {
                   const selected = selectedBatchId === b.id
                   const st = batchStatusMeta(b.status)
@@ -1645,16 +1645,16 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       className={`w-full px-4 py-3.5 text-left transition-colors cursor-pointer ${
                         selected
                           ? 'bg-blue-600/10'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          : 'hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="truncate text-xs font-semibold text-slate-900">
                           {b.name}
                         </span>
                         <span className={`shrink-0 text-[11px] font-medium ${st.textClass}`}>{st.label}</span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500">
                         <span>
                           {doneCount}/{b.tasks.length} zadań
                         </span>
@@ -1663,7 +1663,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         <span>·</span>
                         <span>×{b.concurrency}</span>
                       </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                         <div
                           className={`h-full transition-all ${
                             b.status === 'failed'
@@ -1690,11 +1690,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
           {/* Right Detail Workspace */}
           <div className="space-y-4 lg:col-span-8">
             {!activeBatch ? (
-              <div className="rounded-lg border border-slate-200 bg-white px-6 py-16 text-center dark:border-slate-800 dark:bg-[#111827]">
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+              <div className="rounded-lg border border-slate-200 bg-white px-6 py-16 text-center">
+                <p className="text-sm font-medium text-slate-700">
                   Wybierz batch z kolejki po lewej lub zbuduj nowy graf zadań
                 </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   Każde zadanie uruchamia pełny proces agenta w środowisku Dojo z politykami bezpieczeństwa, śladami i bramką zgód.
                 </p>
                 <button
@@ -1709,11 +1709,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             ) : (
               <>
                 {/* Batch Control Header */}
-                <section className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+                <section className="rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">
+                        <h3 className="truncate text-base font-semibold text-slate-900">
                           {activeBatch.name}
                         </h3>
                         <span className={`text-xs font-semibold ${batchStatusMeta(activeBatch.status).textClass}`}>
@@ -1721,9 +1721,9 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         </span>
                       </div>
                       {activeBatch.description && (
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{activeBatch.description}</p>
+                        <p className="mt-1 text-xs text-slate-500">{activeBatch.description}</p>
                       )}
-                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] tabular-nums text-slate-500">
                         <span>{activeBatch.id}</span>
                         <span>·</span>
                         <span>równoległość max {activeBatch.concurrency}</span>
@@ -1754,7 +1754,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           type="button"
                           disabled={busyAction}
                           onClick={() => void handleBatchControl('cancel', activeBatch.id)}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900/70 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
                         >
                           <Square className="h-3.5 w-3.5" />
                           Anuluj batch
@@ -1765,7 +1765,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           type="button"
                           disabled={busyAction}
                           onClick={() => void handleBatchControl('retry', activeBatch.id)}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-950/30 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50 cursor-pointer"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           Ponów nieudane
@@ -1774,7 +1774,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       <button
                         type="button"
                         onClick={() => cloneBatchToComposer(activeBatch)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                       >
                         <Copy className="h-3.5 w-3.5" />
                         Klonuj
@@ -1786,7 +1786,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           onClick={() => void handleBatchControl('delete', activeBatch.id)}
                           title="Usuń batch"
                           aria-label="Usuń batch"
-                          className="rounded-md border border-slate-200 p-1.5 text-slate-500 hover:text-red-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-red-400 cursor-pointer"
+                          className="rounded-md border border-slate-200 p-1.5 text-slate-500 hover:text-red-600 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1796,16 +1796,16 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
                   {/* 4-Column KPI Strip */}
                   {batchStats && (
-                    <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200 pt-4 sm:grid-cols-4 dark:border-slate-800">
+                    <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200 pt-4 sm:grid-cols-4">
                       <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Ukończone zadania</div>
-                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                        <div className="text-[11px] text-slate-500">Ukończone zadania</div>
+                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
                           {batchStats.succeeded}/{batchStats.total}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Równoległość / Governor</div>
-                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                        <div className="text-[11px] text-slate-500">Równoległość / Governor</div>
+                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
                           {batchStats.running}/{activeBatch.governorAppliedLimit ?? activeBatch.concurrency}
                           <span className="ml-1.5 text-xs font-normal text-slate-400">
                             · max ×{activeBatch.concurrency} · {activeBatch.totalWaves} fal
@@ -1813,14 +1813,14 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Zużyte tokeny</div>
-                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                        <div className="text-[11px] text-slate-500">Zużyte tokeny</div>
+                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
                           {new Intl.NumberFormat('pl-PL').format(activeBatch.totalTokensUsed)}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Czas wykonania</div>
-                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                        <div className="text-[11px] text-slate-500">Czas wykonania</div>
+                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
                           {formatDuration(activeBatch.startedAt, activeBatch.finishedAt)}
                         </div>
                       </div>
@@ -1829,13 +1829,13 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 </section>
 
                 {/* Interactive D3 Batch DAG Graph */}
-                <section className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+                <section className="rounded-lg border border-slate-200 bg-white p-5">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <h4 className="text-sm font-semibold text-slate-900">
                         Graf wykonania DAG (D3.js)
                       </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500">
                         Kliknij dowolny węzeł, aby podejrzeć jego kroki, wynik oraz przejść do szczegółów uruchomienia w Dojo.
                       </p>
                     </div>
@@ -1849,16 +1849,16 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 </section>
 
                 {/* Compact Task Queue Table */}
-                <section className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111827]">
-                  <div className="border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-                    <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <section className="rounded-lg border border-slate-200 bg-white">
+                  <div className="border-b border-slate-200 px-5 py-3">
+                    <h4 className="text-sm font-semibold text-slate-900">
                       Harmonogram i status zadań
                     </h4>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
-                        <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+                        <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-500">
                           <th className="px-5 py-2.5">Zadanie</th>
                           <th className="px-3 py-2.5">Fala</th>
                           <th className="px-3 py-2.5">Zależności</th>
@@ -1868,7 +1868,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           <th className="px-5 py-2.5 text-right">Dojo</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                      <tbody className="divide-y divide-slate-100">
                         {activeBatch.tasks.map((t) => {
                           const st = taskStatusMeta(t.status)
                           const isSelected = selectedTaskKey === t.key
@@ -1879,20 +1879,20 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                               className={`cursor-pointer transition-colors ${
                                 isSelected
                                   ? 'bg-blue-600/10'
-                                  : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
+                                  : 'hover:bg-slate-50/70'
                               }`}
                             >
                               <td className="px-5 py-2.5">
-                                <div className="font-medium text-slate-900 dark:text-slate-100">{t.title}</div>
+                                <div className="font-medium text-slate-900">{t.title}</div>
                                 <div className="font-mono text-[10px] text-slate-400">
                                   <span>{t.key}</span>
                                   <span aria-hidden="true"> · </span>
                                   <span
                                     className={
                                       t.priority === 'critical'
-                                        ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                                        ? 'text-emerald-600 font-semibold'
                                         : t.priority === 'high'
-                                          ? 'text-blue-600 dark:text-blue-400'
+                                          ? 'text-blue-600'
                                           : 'text-slate-400'
                                     }
                                   >
@@ -1900,17 +1900,17 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                                   </span>
                                 </div>
                               </td>
-                              <td className="px-3 py-2.5 font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-slate-600">
                                 F{t.wave + 1}
                               </td>
-                              <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                              <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500">
                                 {t.dependsOn.length > 0 ? t.dependsOn.join(', ') : '—'}
                               </td>
                               <td className={`px-3 py-2.5 font-medium ${st.textClass}`}>{st.label}</td>
-                              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700">
                                 {t.stepsUsed}/{t.maxSteps}
                               </td>
-                              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700">
                                 {t.tokensUsed}
                               </td>
                               <td className="px-5 py-2.5 text-right">
@@ -1921,7 +1921,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                                       e.stopPropagation()
                                       onNavigate('dojo', t.runId!)
                                     }}
-                                    className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 cursor-pointer"
+                                    className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-blue-600 hover:text-blue-500 cursor-pointer"
                                   >
                                     <span>Dojo</span>
                                     <ArrowUpRight className="h-3 w-3" />
@@ -1940,16 +1940,16 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
                 {/* Selected Task Live Inspector */}
                 {selectedTask && (
-                  <section className="rounded-lg border border-slate-200 bg-white p-5 space-y-4 dark:border-slate-800 dark:bg-[#111827]">
+                  <section className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          <h4 className="text-sm font-semibold text-slate-900">
                             {selectedTask.title}
                           </h4>
                           <span className="font-mono text-xs text-slate-400">({selectedTask.key})</span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500">
                           <span className={taskStatusMeta(selectedTask.status).textClass}>
                             {taskStatusMeta(selectedTask.status).label}
                           </span>
@@ -1984,20 +1984,20 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       )}
                     </div>
 
-                    <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+                    <div className="space-y-3 border-t border-slate-200 pt-3">
                       <div>
-                        <div className="mb-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">Prompt</div>
-                        <pre className="whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+                        <div className="mb-1 text-[11px] font-medium text-slate-500">Prompt</div>
+                        <pre tabIndex={0} className="whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-700">
                           {selectedTask.prompt}
                         </pre>
                       </div>
 
                       {selectedTask.error && (
                         <div>
-                          <div className="mb-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+                          <div className="mb-1 text-[11px] font-medium text-red-600">
                             Powód błędu / blokady
                           </div>
-                          <div className="rounded-md border border-red-200 bg-red-50/70 p-3 font-mono text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+                          <div className="rounded-md border border-red-200 bg-red-50/70 p-3 font-mono text-xs text-red-700">
                             {selectedTask.error}
                           </div>
                         </div>
@@ -2005,10 +2005,10 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
                       {selectedTask.outputExcerpt && (
                         <div>
-                          <div className="mb-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                          <div className="mb-1 text-[11px] font-medium text-emerald-600">
                             Wynik końcowy zadania
                           </div>
-                          <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-800 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200">
+                          <pre tabIndex={0} className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-800">
                             {selectedTask.outputExcerpt}
                           </pre>
                         </div>
@@ -2016,17 +2016,17 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
                       {selectedTaskRun && selectedTaskRun.steps.length > 0 && (
                         <div>
-                          <div className="mb-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          <div className="mb-1.5 text-[11px] font-medium text-slate-500">
                             Ostatnie kroki wykonania w Dojo ({selectedTaskRun.steps.length})
                           </div>
-                          <div className="divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                          <div className="divide-y divide-slate-100 rounded-md border border-slate-200">
                             {selectedTaskRun.steps.slice(-6).map((step) => (
                               <div key={step.index} className="flex items-start justify-between gap-3 px-3 py-2 text-xs">
                                 <div className="min-w-0">
                                   <span className="font-mono text-[10px] text-slate-400">#{step.index} </span>
-                                  <span className="font-medium text-slate-800 dark:text-slate-200">{step.title}</span>
+                                  <span className="font-medium text-slate-800">{step.title}</span>
                                   {step.tool && (
-                                    <span className="ml-1.5 font-mono text-[11px] text-blue-600 dark:text-blue-400">
+                                    <span className="ml-1.5 font-mono text-[11px] text-blue-600">
                                       {step.tool}
                                     </span>
                                   )}

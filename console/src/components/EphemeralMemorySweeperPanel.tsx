@@ -684,7 +684,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
 
                 <div className="space-y-1">
                   <div className="text-[11px] font-semibold text-slate-400">Podgląd zawartości węzła:</div>
-                  <pre className="max-h-36 overflow-auto rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[11px] text-slate-300 whitespace-pre-wrap">
+                  <pre tabIndex={0} className="max-h-36 overflow-auto rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[11px] text-slate-300 whitespace-pre-wrap">
                     {selectedNode.valueExcerpt}
                   </pre>
                 </div>

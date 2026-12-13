@@ -41,13 +41,13 @@ function proficiencyDotColor(level: SkillProficiencyLevel): string {
 function proficiencyTextColor(level: SkillProficiencyLevel): string {
   switch (level) {
     case 'expert':
-      return 'text-emerald-600 dark:text-emerald-400'
+      return 'text-emerald-600'
     case 'competent':
-      return 'text-blue-600 dark:text-blue-400'
+      return 'text-blue-600'
     case 'training':
-      return 'text-amber-600 dark:text-amber-400'
+      return 'text-amber-600'
     default:
-      return 'text-rose-600 dark:text-rose-400'
+      return 'text-rose-600'
   }
 }
 
@@ -234,16 +234,16 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
   return (
     <div className="space-y-6">
       {/* Top Header Banner */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
             <Grid className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            <h2 className="text-base font-bold text-slate-900 tracking-tight">
               Team Skill Matrix &amp; Detektor Luk Kompetencyjnych (Knowledge Gaps)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500">
               Mapowanie umiejętności przypisanych do poszczególnych agentów względem nadchodzących wymagań projektowych oraz jedno-klikowe wyzwalanie sesji treningowych (Auto-Assign Training).
             </p>
           </div>
@@ -268,7 +268,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <button
             type="button"
             onClick={() => setShowAddReqForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Dodaj wymaganie projektowe</span>
@@ -276,7 +276,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <button
             type="button"
             onClick={() => void loadMatrix()}
-            className="p-2 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+            className="p-2 rounded-md border border-slate-300 hover:bg-slate-100 text-slate-600 cursor-pointer shrink-0"
             title="Odśwież macierz"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -285,7 +285,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
       </div>
 
       {feedback && (
-        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-md text-xs text-emerald-800 dark:text-emerald-200 flex items-center justify-between">
+        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-800 flex items-center justify-between">
           <span>{feedback}</span>
           <button
             type="button"
@@ -298,7 +298,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
       )}
 
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-md text-xs text-red-800 dark:text-red-200 flex items-center justify-between">
+        <div className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-800 flex items-center justify-between">
           <span>{error}</span>
           <button
             type="button"
@@ -311,10 +311,10 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
       )}
 
       {/* KPI Summary Strip */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+      <div className="bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
         <div className="pt-2 sm:pt-0 sm:px-3 first:pl-0">
-          <span className="text-xs text-slate-500 dark:text-slate-400 block">Agenci i Zmapowane Skille</span>
-          <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+          <span className="text-xs text-slate-500 block">Agenci i Zmapowane Skille</span>
+          <span className="text-lg font-bold font-mono tabular-nums text-slate-900">
             {report?.summary.totalAgents ?? 0} agentów · {report?.summary.totalSkillsMapped ?? 0} skilli
           </span>
           <span className="text-[11px] text-slate-500 block">
@@ -322,8 +322,8 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           </span>
         </div>
         <div className="pt-2 sm:pt-0 sm:px-3">
-          <span className="text-xs text-slate-500 dark:text-slate-400 block">Pokrycie Wymagań Projektowych</span>
-          <span className="text-lg font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
+          <span className="text-xs text-slate-500 block">Pokrycie Wymagań Projektowych</span>
+          <span className="text-lg font-bold font-mono tabular-nums text-indigo-600">
             {report?.summary.teamCoveragePct ?? 0}%
           </span>
           <span className="text-[11px] text-slate-500 font-mono tabular-nums block">
@@ -331,12 +331,12 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           </span>
         </div>
         <div className="pt-2 sm:pt-0 sm:px-3">
-          <span className="text-xs text-slate-500 dark:text-slate-400 block">Luki Kompetencyjne (Knowledge Gaps)</span>
+          <span className="text-xs text-slate-500 block">Luki Kompetencyjne (Knowledge Gaps)</span>
           <span
             className={`text-lg font-bold font-mono tabular-nums ${
               (report?.summary.knowledgeGapsCount ?? 0) > 0
-                ? 'text-amber-600 dark:text-amber-400'
-                : 'text-emerald-600 dark:text-emerald-400'
+                ? 'text-amber-600'
+                : 'text-emerald-600'
             }`}
           >
             {report?.summary.knowledgeGapsCount ?? 0} luk
@@ -346,8 +346,8 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           </span>
         </div>
         <div className="pt-2 sm:pt-0 sm:px-3">
-          <span className="text-xs text-slate-500 dark:text-slate-400 block">Zrealizowane Auto-Szkolenia</span>
-          <span className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+          <span className="text-xs text-slate-500 block">Zrealizowane Auto-Szkolenia</span>
+          <span className="text-lg font-bold font-mono tabular-nums text-emerald-600">
             {report?.summary.completedTrainingsCount ?? 0} sesji
           </span>
           <span className="text-[11px] text-slate-500 block">
@@ -360,11 +360,11 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
       {showAddReqForm && (
         <form
           onSubmit={(e) => void handleAddRequirement(e)}
-          className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
+          className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-3">
             <div>
-              <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-xs font-semibold text-slate-900">
                 Rejestracja Nadchodzącego Wymagania Projektowego
               </h3>
               <p className="text-[11px] text-slate-500">
@@ -374,7 +374,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             <button
               type="button"
               onClick={() => setShowAddReqForm(false)}
-              className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+              className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
             >
               Zamknij
             </button>
@@ -388,7 +388,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 value={reqProjectTitle}
                 onChange={(e) => setReqProjectTitle(e.target.value)}
                 required
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-900"
               />
             </div>
             <div>
@@ -398,7 +398,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 value={reqTitle}
                 onChange={(e) => setReqTitle(e.target.value)}
                 required
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-900"
               />
             </div>
             <div>
@@ -408,7 +408,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 value={reqSkillSlug}
                 onChange={(e) => setReqSkillSlug(e.target.value)}
                 required
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 font-mono text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 font-mono text-slate-900"
               />
             </div>
             <div>
@@ -417,7 +417,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 type="text"
                 value={reqSkillName}
                 onChange={(e) => setReqSkillName(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-900"
               />
             </div>
             <div>
@@ -425,7 +425,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               <select
                 value={reqTargetAgentId}
                 onChange={(e) => setReqTargetAgentId(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-900"
               >
                 <option value="">Dowolny agent z zespołu</option>
                 {agents.map((a) => (
@@ -441,7 +441,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 <select
                   value={reqPriority}
                   onChange={(e) => setReqPriority(e.target.value as RequirementPriority)}
-                  className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-900"
                 >
                   <option value="critical">CRITICAL</option>
                   <option value="high">HIGH</option>
@@ -457,7 +457,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   max={100}
                   value={reqMinScore}
                   onChange={(e) => setReqMinScore(Number.parseInt(e.target.value || '85', 10))}
-                  className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 font-mono tabular-nums text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50 font-mono tabular-nums text-slate-900"
                 />
               </div>
             </div>
@@ -469,7 +469,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 type="text"
                 value={reqToolGroups}
                 onChange={(e) => setReqToolGroups(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 font-mono text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 font-mono text-slate-900"
               />
             </div>
             <div className="flex items-end justify-end">
@@ -486,10 +486,10 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
       )}
 
       {/* Incoming Project Requirements & Knowledge Gaps Table with Auto-Assign Training */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="text-xs font-semibold text-slate-900">
               Analiza Luk Kompetencyjnych wg Nadchodzących Wymagań Projektowych (Knowledge Gaps)
             </h3>
             <p className="text-[11px] text-slate-500">
@@ -503,7 +503,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+            <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
               <tr>
                 <th className="px-4 py-2.5">Projekt i Wymaganie</th>
                 <th className="px-4 py-2.5">Wymagany Skill &amp; Narzędzia</th>
@@ -512,7 +512,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 <th className="px-4 py-2.5 text-right">Akcja Treningowa</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-200">
               {knowledgeGaps.map((gap: SkillKnowledgeGap) => {
                 const busyKey = `${gap.recommendedAgentId}:${gap.requiredSkillSlug}`
                 const isBusy = trainingBusyKey === busyKey || trainingBusyKey === 'ALL_GAPS'
@@ -525,7 +525,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                         skillSlug: gap.requiredSkillSlug,
                       })
                     }
-                    className="hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
+                    className="hover:bg-slate-50 cursor-pointer transition-colors"
                   >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
@@ -538,7 +538,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                               : 'bg-emerald-500'
                           }`}
                         />
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="font-semibold text-slate-900">
                           {gap.projectTitle}
                         </span>
                       </div>
@@ -547,7 +547,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400 block">
+                      <span className="font-mono font-semibold text-indigo-600 block">
                         {gap.requiredSkillSlug}
                       </span>
                       <span className="text-[11px] text-slate-500 font-mono block">
@@ -555,7 +555,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-medium text-slate-900 dark:text-slate-100 block">
+                      <span className="font-medium text-slate-900 block">
                         {gap.recommendedAgentName}
                       </span>
                       <span className="text-[11px] text-slate-500 block">
@@ -566,8 +566,8 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                       <span
                         className={`font-bold ${
                           gap.isGap
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-emerald-600 dark:text-emerald-400'
+                            ? 'text-rose-600'
+                            : 'text-emerald-600'
                         }`}
                       >
                         {gap.currentProficiencyScore}%
@@ -598,7 +598,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                           <span>{isBusy ? 'Trenowanie...' : 'Auto-Assign Training'}</span>
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 whitespace-nowrap">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Wymaganie pokryte</span>
                         </span>
@@ -614,10 +614,10 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
 
       {/* Team Skill Matrix Grid (Agents x Skills) + Cell Detail Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col">
+          <div className="p-4 border-b border-slate-200 flex items-center justify-between">
             <div>
-              <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-xs font-semibold text-slate-900">
                 Macierz Kompetencji Zespołu Agentów (Agents × Skills Matrix)
               </h3>
               <p className="text-[11px] text-slate-500">
@@ -642,12 +642,12 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
 
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-2.5 min-w-[200px]">Agent Zespołu</th>
                   {skillsCatalog.map((sk) => (
                     <th key={sk.slug} className="px-3 py-2.5 min-w-[140px]">
-                      <span className="font-mono text-[11px] text-slate-800 dark:text-slate-200 block truncate max-w-[150px]">
+                      <span className="font-mono text-[11px] text-slate-800 block truncate max-w-[150px]">
                         {sk.slug}
                       </span>
                       <span className="text-[10px] font-normal text-slate-400 font-mono tabular-nums block">
@@ -657,13 +657,13 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-200">
                 {agents.map((agent) => (
                   <tr key={agent.agentId}>
-                    <td className="px-4 py-3 bg-slate-50/40 dark:bg-slate-900/30">
+                    <td className="px-4 py-3 bg-slate-50/40">
                       <div className="flex items-center gap-2">
                         <Users className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="font-semibold text-slate-900">
                           {agent.agentName}
                         </span>
                       </div>
@@ -683,10 +683,10 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                           onClick={() =>
                             setSelectedCell({ agentId: agent.agentId, skillSlug: sk.slug })
                           }
-                          className={`px-3 py-3 cursor-pointer transition-colors border-l border-slate-200 dark:border-slate-800 ${
+                          className={`px-3 py-3 cursor-pointer transition-colors border-l border-slate-200 ${
                             isSelected
-                              ? 'bg-indigo-50/80 dark:bg-indigo-950/40 ring-1 ring-inset ring-indigo-500'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              ? 'bg-indigo-50/80 ring-1 ring-inset ring-indigo-500'
+                              : 'hover:bg-slate-50'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">
@@ -696,7 +696,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                                 {proficiencyLabel(level)}
                               </span>
                             </span>
-                            <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
+                            <span className="font-mono tabular-nums font-bold text-slate-900">
                               {score}%
                             </span>
                           </div>
@@ -714,21 +714,21 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
         </div>
 
         {/* Right: Selected Matrix Cell Inspector & Direct Auto-Assign Training Control */}
-        <div className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 flex flex-col space-y-4">
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-5 flex flex-col space-y-4">
           {inspectedAgent && inspectedSkill ? (
             <>
-              <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
-                <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 block">
+              <div className="border-b border-slate-200 pb-3">
+                <span className="text-[11px] font-mono text-indigo-600 block">
                   Inspektor Komórki Macierzy (Agent × Skill)
                 </span>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                <h3 className="text-sm font-bold text-slate-900 mt-0.5">
                   {inspectedAgent.agentName} → {inspectedSkill.name}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">{inspectedSkill.description}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3 font-mono tabular-nums text-xs">
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-md border border-slate-200 dark:border-slate-800">
+                <div className="p-2.5 bg-slate-50 rounded-md border border-slate-200">
                   <span className="text-[11px] font-sans text-slate-500 block">Aktualna Biegłość</span>
                   <span
                     className={`text-sm font-bold ${proficiencyTextColor(
@@ -739,9 +739,9 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                     {proficiencyLabel(inspectedProficiency?.proficiencyLevel ?? 'untrained')})
                   </span>
                 </div>
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-md border border-slate-200 dark:border-slate-800">
+                <div className="p-2.5 bg-slate-50 rounded-md border border-slate-200">
                   <span className="text-[11px] font-sans text-slate-500 block">Wersja i Przebiegi</span>
-                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <span className="text-sm font-bold text-slate-900">
                     {inspectedProficiency?.assignedVersion ?? 'brak'} ·{' '}
                     {inspectedProficiency?.verifiedRunsCount ?? 0} runów
                   </span>
@@ -750,18 +750,18 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
 
               <div className="space-y-2 text-xs">
                 <div>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  <span className="font-semibold text-slate-700 block mb-1">
                     Wymagane grupy narzędzi MCP dla skilla:
                   </span>
-                  <p className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                  <p className="font-mono text-[11px] text-slate-600">
                     {inspectedSkill.requiredToolGroups.join(' · ')}
                   </p>
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  <span className="font-semibold text-slate-700 block mb-1">
                     Aktualne grupy narzędzi agenta ({inspectedAgent.agentId}):
                   </span>
-                  <p className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                  <p className="font-mono text-[11px] text-slate-600">
                     {inspectedAgent.primaryToolGroups.join(' · ')}
                   </p>
                 </div>
@@ -792,7 +792,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 <button
                   type="button"
                   onClick={() => onNavigate('training', inspectedSkill.slug)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>Otwórz historię w Sesjach Treningowych</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -808,10 +808,10 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
       </div>
 
       {/* Recent Auto-Assigned Training Sessions History */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div>
-            <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="text-xs font-semibold text-slate-900">
               Rejestr Automatycznie Przypisanych Sesji Treningowych (Auto-Assign Training Log)
             </h3>
             <p className="text-[11px] text-slate-500">
@@ -821,7 +821,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <button
             type="button"
             onClick={() => onNavigate('training')}
-            className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+            className="text-xs font-medium text-indigo-600 hover:underline cursor-pointer whitespace-nowrap shrink-0"
           >
             Przejdź do Sesji Treningowych →
           </button>
@@ -834,7 +834,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                 <tr>
                   <th className="px-3 py-2">Czas</th>
                   <th className="px-3 py-2">Agent</th>
@@ -843,22 +843,22 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   <th className="px-3 py-2 text-right">Przyrost Biegłości</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-200">
                 {recentTrainings.map((trn) => (
                   <tr key={trn.id}>
                     <td className="px-3 py-2.5 font-mono tabular-nums text-[11px] text-slate-500">
                       {formatTimestamp(trn.assignedAt)}
                     </td>
-                    <td className="px-3 py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                    <td className="px-3 py-2.5 font-medium text-slate-900">
                       {trn.agentName}
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-indigo-600 dark:text-indigo-400">
+                    <td className="px-3 py-2.5 font-mono text-indigo-600">
                       {trn.skillSlug}
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                    <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">
                       {trn.addedToolGroups.length > 0 ? `+${trn.addedToolGroups.join(', +')}` : 'pełne pokrycie'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-emerald-600">
                       {trn.previousScore}% → {trn.newScore}%
                     </td>
                   </tr>

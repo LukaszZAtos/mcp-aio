@@ -202,7 +202,7 @@ Every unknown path falls back to `dist/index.html`, so a refresh on a deep link 
 
 For the operator path — restarting the preview on port 3000 after the machine restarts, setting the operator passcode, minting the MCP token and running the three audit skills — read [docs/operator-runbook.md](docs/operator-runbook.md). Changes to this app are listed in [CHANGELOG.md](CHANGELOG.md).
 
-The console uses the CRT phosphor theme: VT323 type, a near-black glass and one phosphor colour (orange, amber or green). The active sidebar item is a solid phosphor block and panels take the same dotted rules as the site on `main`. Press `C`, or use the `Fosfor` button at the bottom of the sidebar, to change the phosphor; the choice is saved in `localStorage`.
+The console ships eight colour themes: `phosphor` (the default CRT terminal), paper, graphite, sand, nord, contrast, solarized and pastel. Open `Motyw` at the bottom of the sidebar to pick one in Ustawienia; the choice is saved in `localStorage` and applied before the first paint, on every route and on the login screen. A theme is only a set of colour tokens, mapped onto the utility palette and the chart series; no view carries a `dark:` variant. See [themes](docs/themes.md) for the token list, the contrast figures and the four steps that add a theme. Press `C` to cycle the three phosphor variants inside the phosphor theme.
 
 ---
 
@@ -363,7 +363,7 @@ npm run lint
 npm run build
 ```
 
-All 80 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 81 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 

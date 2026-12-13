@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@custom-variant dark (&:where(.dark, .dark *));
 
 /*
   Look comes from the `main` branch: one CRT tube, a near-black glass and a
@@ -46,6 +45,356 @@
   --glass-2: #061309;
 }
 
+/*
+  Themes. A theme is one set of colour tokens: background, surface, border,
+  text, muted text, accent, second accent, success, warning, error and code.
+  `phosphor` keeps the values the console has always used. The other seven
+  answer the same names, and the `--color-*` block further down maps the
+  utility palette (`bg-white`, `text-slate-400`, `border-slate-200`, ...) onto
+  them, so a view never names a theme and never needs a `dark:` variant.
+
+  `phosphor` is the default, and its three phosphor variants above still work.
+*/
+:root,
+[data-theme='phosphor'] {
+  color-scheme: dark;
+  --void: #000000;
+  --bg: #0b0f17;
+  --bg-deep: #080c14;
+  --surface: #111827;
+  --surface-2: #0d131f;
+  --border: #33200c;
+  --border-strong: #3d250e;
+  --text: #ffb03a;
+  --muted: #c98c2d;
+  --accent: #ff9f2e;
+  --accent-2: #ffb45c;
+  --success: #5cff86;
+  --warn: #ffc23d;
+  --error: #ff8a5c;
+  --code: #ffd28a;
+
+  /* Chart series and axes read these six, never a literal colour. */
+  --chart-1: var(--accent);
+  --chart-2: var(--accent-2);
+  --chart-3: var(--success);
+  --chart-4: var(--warn);
+  --chart-5: var(--error);
+  --chart-6: var(--code);
+
+  /* The view layer used these tints before the token set existed. */
+  --plate-1: #1a0f06;
+  --plate-2: #241608;
+  --plate-3: #2e1c0d;
+  --plate-4: #20130a;
+  --plate-5: #140c06;
+  --plate-6: #0b0603;
+  --plate-alpha: rgb(23 11 4 / 0.72);
+  --plate-30: rgb(20 12 6 / 0.3);
+  --plate-40: rgb(20 12 6 / 0.4);
+  --plate-50: rgb(20 12 6 / 0.5);
+  --plate-60: rgb(20 12 6 / 0.6);
+  --plate-70: rgb(23 11 4 / 0.7);
+  --plate-80: rgb(23 11 4 / 0.8);
+  --plate-85: rgb(23 11 4 / 0.85);
+  --plate-90: rgb(23 11 4 / 0.9);
+  --plate-95: rgb(23 11 4 / 0.95);
+}
+
+[data-theme='paper'] {
+  color-scheme: light;
+  --bg: #f6f5f1;
+  --bg-deep: #eceae3;
+  --surface: #ffffff;
+  --surface-2: #f1efe9;
+  --border: #d6d3c9;
+  --border-strong: #bdb9ac;
+  --text: #1b1a16;
+  --muted: #5b584f;
+  --accent: #a03d00;
+  --accent-2: #0b5f8a;
+  --success: #15522b;
+  --warn: #7a5300;
+  --error: #9c1c1c;
+  --code: #6b2fa0;
+}
+
+[data-theme='graphite'] {
+  color-scheme: dark;
+  --bg: #16181b;
+  --bg-deep: #101214;
+  --surface: #1f2226;
+  --surface-2: #25292e;
+  --border: #383d44;
+  --border-strong: #4c525b;
+  --text: #eceef1;
+  --muted: #a8b0b9;
+  --accent: #7cc4ff;
+  --accent-2: #c9a7ff;
+  --success: #6ee7a8;
+  --warn: #f3c96b;
+  --error: #ff8f8f;
+  --code: #ffc391;
+}
+
+[data-theme='sand'] {
+  color-scheme: light;
+  --bg: #f3ead9;
+  --bg-deep: #e8dcc5;
+  --surface: #fdf7ea;
+  --surface-2: #f7eedd;
+  --border: #d8c6a8;
+  --border-strong: #bfa986;
+  --text: #33291d;
+  --muted: #65543f;
+  --accent: #8a4a10;
+  --accent-2: #0f6357;
+  --success: #1f5a2b;
+  --warn: #7a5300;
+  --error: #942a2a;
+  --code: #5d3a8a;
+}
+
+[data-theme='nord'] {
+  color-scheme: dark;
+  --bg: #2e3440;
+  --bg-deep: #272c36;
+  --surface: #3b4252;
+  --surface-2: #434c5e;
+  --border: #4c566a;
+  --border-strong: #5f6b83;
+  --text: #eceff4;
+  --muted: #cfd7e4;
+  --accent: #8fd0e1;
+  --accent-2: #c6a5c9;
+  --success: #b2d59a;
+  --warn: #f0d391;
+  --error: #f2b3b8;
+  --code: #dbe3ef;
+}
+
+[data-theme='contrast'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-deep: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --border: #ffffff;
+  --border-strong: #ffffff;
+  --text: #ffffff;
+  --muted: #e8e8e8;
+  --accent: #ffe600;
+  --accent-2: #00e5ff;
+  --success: #00ff88;
+  --warn: #ffb000;
+  --error: #ff6060;
+  --code: #ffffff;
+}
+
+[data-theme='solarized'] {
+  color-scheme: light;
+  --bg: #fdf6e3;
+  --bg-deep: #f5edd6;
+  --surface: #eee8d5;
+  --surface-2: #e6dfc8;
+  --border: #93a1a1;
+  --border-strong: #7d8c8c;
+  --text: #073642;
+  --muted: #42575b;
+  --accent: #00607f;
+  --accent-2: #6b3fa0;
+  --success: #365c00;
+  --warn: #7a5200;
+  --error: #a83232;
+  --code: #7a3fa0;
+}
+
+[data-theme='pastel'] {
+  color-scheme: light;
+  --bg: #fdf3f7;
+  --bg-deep: #f6e6ee;
+  --surface: #fffdfe;
+  --surface-2: #faeef5;
+  --border: #e3c9dc;
+  --border-strong: #caa9c0;
+  --text: #42253f;
+  --muted: #70576c;
+  --accent: #8a2f7a;
+  --accent-2: #1f6f8b;
+  --success: #1e5c3c;
+  --warn: #7a5800;
+  --error: #a32b45;
+  --code: #6a3b96;
+}
+
+/* Every theme other than phosphor answers the CRT names from its tokens. */
+:root[data-theme]:not([data-theme='phosphor']) {
+  --void: var(--bg-deep);
+  --ph: var(--accent);
+  --ph-dim: color-mix(in srgb, var(--accent) 80%, var(--text));
+  --ph-faint: color-mix(in srgb, var(--accent) 35%, var(--border));
+  --ph-muted: var(--muted);
+  --ph-ink: var(--bg);
+  --glass: var(--bg);
+  --glass-2: var(--surface);
+  --ph-glow: color-mix(in srgb, var(--accent) 35%, transparent);
+  --ph-glow-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --plate-1: color-mix(in srgb, var(--surface) 88%, var(--text));
+  --plate-2: color-mix(in srgb, var(--surface) 82%, var(--text));
+  --plate-3: color-mix(in srgb, var(--surface) 76%, var(--text));
+  --plate-4: color-mix(in srgb, var(--surface) 90%, var(--text));
+  --plate-5: var(--surface-2);
+  --plate-6: var(--bg-deep);
+  --plate-alpha: color-mix(in srgb, var(--surface) 72%, transparent);
+  --plate-30: color-mix(in srgb, var(--surface) 30%, transparent);
+  --plate-40: color-mix(in srgb, var(--surface) 40%, transparent);
+  --plate-50: color-mix(in srgb, var(--surface) 50%, transparent);
+  --plate-60: color-mix(in srgb, var(--surface) 60%, transparent);
+  --plate-70: color-mix(in srgb, var(--surface) 70%, transparent);
+  --plate-80: color-mix(in srgb, var(--surface) 80%, transparent);
+  --plate-85: color-mix(in srgb, var(--surface) 85%, transparent);
+  --plate-90: color-mix(in srgb, var(--surface) 90%, transparent);
+  --plate-95: color-mix(in srgb, var(--surface) 95%, transparent);
+}
+
+/*
+  The utility palette follows the theme. `@theme` keeps the phosphor values as
+  the default; every other theme answers the same names from its tokens, with
+  shades mixed between them. No view names a colour that is not a token.
+*/
+:root[data-theme]:not([data-theme='phosphor']) {
+  --color-void: var(--bg-deep);
+  --color-white: var(--surface);
+
+  --color-slate-50: var(--bg);
+  --color-slate-100: var(--surface-2);
+  --color-slate-200: var(--border);
+  --color-slate-300: var(--border-strong);
+  --color-slate-400: var(--muted);
+  --color-slate-500: var(--muted);
+  --color-slate-600: color-mix(in srgb, var(--muted) 72%, var(--text));
+  --color-slate-700: color-mix(in srgb, var(--muted) 45%, var(--text));
+  --color-slate-800: var(--text);
+  --color-slate-900: var(--text);
+  --color-slate-950: var(--text);
+
+  --color-blue-50: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --color-blue-100: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  --color-blue-200: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --color-blue-300: color-mix(in srgb, var(--accent) 55%, var(--surface));
+  --color-blue-400: var(--accent);
+  --color-blue-500: var(--accent);
+  --color-blue-600: var(--accent);
+  --color-blue-700: color-mix(in srgb, var(--accent) 82%, var(--text));
+  --color-blue-800: color-mix(in srgb, var(--accent) 65%, var(--text));
+  --color-blue-900: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  --color-blue-950: color-mix(in srgb, var(--accent) 20%, var(--surface));
+
+  --color-indigo-400: var(--accent-2);
+  --color-indigo-500: var(--accent-2);
+  --color-indigo-600: var(--accent-2);
+  --color-indigo-900: color-mix(in srgb, var(--accent-2) 30%, var(--surface));
+  --color-indigo-950: color-mix(in srgb, var(--accent-2) 20%, var(--surface));
+  --color-sky-400: var(--accent);
+  --color-sky-500: var(--accent);
+  --color-violet-400: var(--accent-2);
+  --color-violet-500: var(--accent-2);
+  --color-purple-400: var(--accent-2);
+  --color-purple-500: var(--accent-2);
+  --color-teal-400: var(--success);
+  --color-rose-400: var(--error);
+  --color-rose-500: var(--error);
+
+  --color-emerald-50: color-mix(in srgb, var(--success) 10%, var(--surface));
+  --color-emerald-100: color-mix(in srgb, var(--success) 16%, var(--surface));
+  --color-emerald-200: color-mix(in srgb, var(--success) 24%, var(--surface));
+  --color-emerald-300: color-mix(in srgb, var(--success) 55%, var(--surface));
+  --color-emerald-400: var(--success);
+  --color-emerald-500: var(--success);
+  --color-emerald-600: var(--success);
+  --color-emerald-700: color-mix(in srgb, var(--success) 82%, var(--text));
+  --color-emerald-800: color-mix(in srgb, var(--success) 60%, var(--text));
+  --color-emerald-900: color-mix(in srgb, var(--success) 28%, var(--surface));
+  --color-emerald-950: color-mix(in srgb, var(--success) 18%, var(--surface));
+  --color-green-400: var(--success);
+  --color-green-500: var(--success);
+  --color-green-600: var(--success);
+
+  --color-amber-50: color-mix(in srgb, var(--warn) 10%, var(--surface));
+  --color-amber-100: color-mix(in srgb, var(--warn) 16%, var(--surface));
+  --color-amber-200: color-mix(in srgb, var(--warn) 24%, var(--surface));
+  --color-amber-300: color-mix(in srgb, var(--warn) 60%, var(--surface));
+  --color-amber-400: var(--warn);
+  --color-amber-500: var(--warn);
+  --color-amber-600: var(--warn);
+  --color-amber-700: color-mix(in srgb, var(--warn) 82%, var(--text));
+  --color-amber-800: color-mix(in srgb, var(--warn) 62%, var(--text));
+  --color-amber-900: color-mix(in srgb, var(--warn) 28%, var(--surface));
+  --color-amber-950: color-mix(in srgb, var(--warn) 18%, var(--surface));
+  --color-yellow-400: var(--warn);
+  --color-yellow-500: var(--warn);
+
+  --color-red-50: color-mix(in srgb, var(--error) 10%, var(--surface));
+  --color-red-100: color-mix(in srgb, var(--error) 16%, var(--surface));
+  --color-red-200: color-mix(in srgb, var(--error) 24%, var(--surface));
+  --color-red-300: color-mix(in srgb, var(--error) 55%, var(--surface));
+  --color-red-400: var(--error);
+  --color-red-500: var(--error);
+  --color-red-600: var(--error);
+  --color-red-700: color-mix(in srgb, var(--error) 82%, var(--text));
+  --color-red-800: color-mix(in srgb, var(--error) 62%, var(--text));
+  --color-red-900: color-mix(in srgb, var(--error) 28%, var(--surface));
+  --color-red-950: color-mix(in srgb, var(--error) 18%, var(--surface));
+}
+
+/*
+  Scanlines and the vignette belong to the tube. Flat themes drop them: on a
+  light background they are a texture over the letters, not an effect.
+*/
+:root[data-theme]:not([data-theme='phosphor']) .screen-lines,
+:root[data-theme]:not([data-theme='phosphor']) .tube-scanlines,
+:root[data-theme]:not([data-theme='phosphor']) .tube-vignette {
+  display: none;
+}
+
+/*
+  A status word on its own tint (a badge like `bg-emerald-600/20
+  text-emerald-900`) needs a little more separation than the tint gives on the
+  darker and the cream themes. The non-phosphor themes pull the shade towards
+  the text colour, which darkens it on light themes and lightens it on dark
+  ones, so it clears 4.5:1 on either plate. Phosphor keeps its exact green.
+*/
+:root[data-theme]:not([data-theme='phosphor']) .text-emerald-700,
+:root[data-theme]:not([data-theme='phosphor']) .text-emerald-800,
+:root[data-theme]:not([data-theme='phosphor']) .text-emerald-900,
+:root[data-theme]:not([data-theme='phosphor']) .text-emerald-950 {
+  color: color-mix(in srgb, var(--success) 40%, var(--text));
+}
+
+/*
+  Narrow screens: a segmented control with seven nowrap labels is wider than a
+  phone. The control keeps its single row and scrolls inside its own box, so
+  the page itself never scrolls sideways.
+*/
+@media (max-width: 640px) {
+  .inline-flex.p-0\.5.rounded-md.bg-slate-100,
+  .inline-flex.p-0\.5.rounded-md.bg-slate-100.border {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/* A colour glow belongs to the tube; flat themes drop it and keep the colour. */
+:root[data-theme]:not([data-theme='phosphor']) .phosphor,
+:root[data-theme]:not([data-theme='phosphor']) h1,
+:root[data-theme]:not([data-theme='phosphor']) h2,
+:root[data-theme]:not([data-theme='phosphor']) h3,
+:root[data-theme]:not([data-theme='phosphor']) h4 {
+  text-shadow: none;
+}
+
 @theme inline {
   --font-mono: 'VT323', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --font-sans: 'VT323', ui-monospace, 'SFMono-Regular', Menlo, monospace;
@@ -58,7 +407,7 @@
   --color-ph-ink: var(--ph-ink);
   --color-glass: var(--glass);
   --color-glass-2: var(--glass-2);
-  --color-void: #000000;
+  --color-void: var(--void);
 
   --text-micro: 16px;
   --text-micro--line-height: 1.1;
@@ -239,13 +588,12 @@
 
 @layer base {
   html {
-    background: #000;
-    color-scheme: dark;
+    background: var(--bg);
   }
   body {
     margin: 0;
-    background: #000;
-    color: var(--ph);
+    background: var(--bg);
+    color: var(--text);
     font-family: var(--font-mono);
     font-size: 20px;
     letter-spacing: 0.01em;
@@ -281,9 +629,9 @@
 /* The tube: curved glass, vignette, scanlines and a slow bright band. */
 .tube {
   position: relative;
-  background: radial-gradient(120% 95% at 50% 45%, var(--glass-2) 0%, var(--glass) 55%, #020100 100%);
+  background: radial-gradient(120% 95% at 50% 45%, var(--glass-2) 0%, var(--glass) 55%, var(--bg-deep) 100%);
   border-radius: var(--radius-tube) / calc(var(--radius-tube) * 1.25);
-  box-shadow: 0 0 0 2px #050302, 0 0 60px 8px var(--ph-glow-soft), inset 0 0 120px rgb(0 0 0 / 0.85);
+  box-shadow: 0 0 0 2px var(--border), 0 0 60px 8px var(--ph-glow-soft), inset 0 0 120px rgb(0 0 0 / 0.35);
   overflow: hidden;
   isolation: isolate;
 }
@@ -381,9 +729,9 @@ summary,
 }
 
 /*
-  Compatibility layer. The views still say `bg-[#111827]`, `border-slate-800`
-  and so on; these rules answer those names with the phosphor glass, so the
-  look matches `main` without editing 40 view files.
+  Compatibility layer. The views still name the old slate plates and borders;
+  these rules answer those names with the theme tokens, so the look matches
+  the chosen theme without editing 40 view files.
 */
 @layer utilities {
   /* Surfaces. */
@@ -401,29 +749,29 @@ summary,
   }
   .bg-slate-100,
   .dark .dark\:bg-slate-100 {
-    background-color: #1a0f06;
+    background-color: var(--plate-1);
   }
   .bg-slate-200,
   .dark .dark\:bg-slate-200 {
-    background-color: #241608;
+    background-color: var(--plate-2);
   }
   .bg-slate-700,
   .dark .dark\:bg-slate-700 {
-    background-color: #2e1c0d;
+    background-color: var(--plate-3);
   }
   .bg-slate-800,
   .dark .dark\:bg-slate-800,
   .dark .dark\:bg-slate-800\/70,
   .dark .dark\:bg-slate-800\/50 {
-    background-color: #20130a;
+    background-color: var(--plate-4);
   }
   .bg-slate-900,
   .dark .dark\:bg-slate-900 {
-    background-color: #140c06;
+    background-color: var(--plate-5);
   }
   .bg-slate-950,
   .dark .dark\:bg-slate-950 {
-    background-color: #0b0603;
+    background-color: var(--plate-6);
   }
 
   /* Borders and dividers stay faint, so panels read as one glass. */
@@ -431,25 +779,25 @@ summary,
   .dark .dark\:border-slate-100,
   .border-slate-200,
   .dark .dark\:border-slate-200 {
-    border-color: #2a1a0d;
+    border-color: var(--border);
   }
   .border-slate-300,
   .dark .dark\:border-slate-300,
   .border-slate-700,
   .dark .dark\:border-slate-700 {
-    border-color: #3d250e;
+    border-color: var(--border-strong);
   }
   .border-slate-800,
   .dark .dark\:border-slate-800,
   .border-slate-900,
   .dark .dark\:border-slate-900 {
-    border-color: #33200c;
+    border-color: var(--border);
   }
   .divide-slate-200 > :not(:last-child),
   .dark .dark\:divide-slate-200 > :not(:last-child),
   .divide-slate-800 > :not(:last-child),
   .dark .dark\:divide-slate-800 > :not(:last-child) {
-    border-color: #33200c;
+    border-color: var(--border);
   }
 
   /*
@@ -521,7 +869,7 @@ summary,
   .text-teal-800,
   .text-teal-900,
   .text-teal-950 {
-    color: #5cff86;
+    color: var(--success);
   }
   .text-amber-200,
   .dark .dark\:text-amber-200,
@@ -541,7 +889,7 @@ summary,
   .text-yellow-800,
   .text-yellow-900,
   .text-yellow-950 {
-    color: #ffc23d;
+    color: var(--warn);
   }
   .text-red-200,
   .dark .dark\:text-red-200,
@@ -559,7 +907,7 @@ summary,
   .text-rose-800,
   .text-rose-900,
   .text-rose-950 {
-    color: #ff8a5c;
+    color: var(--error);
   }
   .text-blue-200,
   .dark .dark\:text-blue-200,
@@ -595,7 +943,7 @@ summary,
   .text-cyan-700,
   .text-cyan-800,
   .text-cyan-900 {
-    color: #ffb45c;
+    color: var(--accent-2);
   }
 
   /*
@@ -606,17 +954,17 @@ summary,
   [class*="bg-slate-800/"],
   [class*="bg-slate-900/"],
   [class*="bg-slate-950/"] {
-    background-color: rgb(23 11 4 / 0.72);
+    background-color: var(--plate-alpha);
   }
-  .bg-slate-800\/30, .dark .dark\:bg-slate-800\/30, .bg-slate-900\/30, .dark .dark\:bg-slate-900\/30 { background-color: rgb(20 12 6 / 0.3); }
-  .bg-slate-800\/40, .dark .dark\:bg-slate-800\/40, .bg-slate-900\/40, .dark .dark\:bg-slate-900\/40 { background-color: rgb(20 12 6 / 0.4); }
-  .bg-slate-800\/50, .dark .dark\:bg-slate-800\/50, .bg-slate-900\/50, .dark .dark\:bg-slate-900\/50 { background-color: rgb(20 12 6 / 0.5); }
-  .bg-slate-800\/60, .dark .dark\:bg-slate-800\/60, .bg-slate-900\/60, .dark .dark\:bg-slate-900\/60 { background-color: rgb(20 12 6 / 0.6); }
-  .bg-slate-800\/80, .dark .dark\:bg-slate-800\/80, .bg-slate-900\/70, .dark .dark\:bg-slate-900\/70 { background-color: rgb(23 11 4 / 0.7); }
-  .bg-slate-800\/90, .dark .dark\:bg-slate-800\/90, .bg-slate-900\/80, .dark .dark\:bg-slate-900\/80 { background-color: rgb(23 11 4 / 0.8); }
-  .bg-slate-900\/85, .dark .dark\:bg-slate-900\/85 { background-color: rgb(23 11 4 / 0.85); }
-  .bg-slate-900\/90, .dark .dark\:bg-slate-900\/90 { background-color: rgb(23 11 4 / 0.9); }
-  .bg-slate-900\/95, .dark .dark\:bg-slate-900\/95 { background-color: rgb(23 11 4 / 0.95); }
+  .bg-slate-800\/30, .dark .dark\:bg-slate-800\/30, .bg-slate-900\/30, .dark .dark\:bg-slate-900\/30 { background-color: var(--plate-30); }
+  .bg-slate-800\/40, .dark .dark\:bg-slate-800\/40, .bg-slate-900\/40, .dark .dark\:bg-slate-900\/40 { background-color: var(--plate-40); }
+  .bg-slate-800\/50, .dark .dark\:bg-slate-800\/50, .bg-slate-900\/50, .dark .dark\:bg-slate-900\/50 { background-color: var(--plate-50); }
+  .bg-slate-800\/60, .dark .dark\:bg-slate-800\/60, .bg-slate-900\/60, .dark .dark\:bg-slate-900\/60 { background-color: var(--plate-60); }
+  .bg-slate-800\/80, .dark .dark\:bg-slate-800\/80, .bg-slate-900\/70, .dark .dark\:bg-slate-900\/70 { background-color: var(--plate-70); }
+  .bg-slate-800\/90, .dark .dark\:bg-slate-800\/90, .bg-slate-900\/80, .dark .dark\:bg-slate-900\/80 { background-color: var(--plate-80); }
+  .bg-slate-900\/85, .dark .dark\:bg-slate-900\/85 { background-color: var(--plate-85); }
+  .bg-slate-900\/90, .dark .dark\:bg-slate-900\/90 { background-color: var(--plate-90); }
+  .bg-slate-900\/95, .dark .dark\:bg-slate-900\/95 { background-color: var(--plate-95); }
 
   /* SVG text: the same shades answer with phosphor instead of a surface tone. */
   .fill-slate-200,
@@ -626,13 +974,13 @@ summary,
     fill: var(--ph);
   }
   .fill-slate-900\/45 {
-    fill: rgb(20 12 6 / 0.45);
+    fill: var(--plate-40);
   }
   .fill-slate-900\/60 {
-    fill: rgb(20 12 6 / 0.6);
+    fill: var(--plate-60);
   }
   .fill-slate-900\/90 {
-    fill: rgb(20 12 6 / 0.9);
+    fill: var(--plate-90);
   }
 
   /* Secondary buttons tint their plate dark, so white must read as phosphor. */
@@ -668,6 +1016,27 @@ summary,
     background: var(--ph);
     color: var(--ph-ink);
     text-shadow: none;
+  }
+
+  /*
+    Notifications and a few panels were written against Tailwind's zinc scale,
+    which this palette never defined, so zinc stayed a hard dark grey in every
+    theme. They answer with the surface and border tokens instead.
+  */
+  .bg-zinc-950,
+  .bg-zinc-950\/90,
+  .bg-zinc-950\/95,
+  .bg-zinc-900,
+  .bg-zinc-900\/90,
+  .bg-zinc-900\/95 {
+    background-color: var(--surface);
+  }
+  .border-zinc-700,
+  .border-zinc-800 {
+    border-color: var(--border);
+  }
+  .divide-zinc-800 > :not(:last-child) {
+    border-color: var(--border);
   }
 
   /* Panels and cards get the tube edge instead of a soft shadow. */

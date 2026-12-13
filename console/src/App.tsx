@@ -27,6 +27,7 @@ import {
   Menu,
   MessageSquareText,
   Network,
+  Palette,
   Play,
   RefreshCw,
   ShieldCheck,
@@ -37,6 +38,9 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { SettingsModal } from './components/SettingsModal'
+import { applyTheme, readTheme, saveTheme, type ThemeId, themeName } from './lib/theme'
 
 import { AuthGate } from './components/AuthGate'
 import {
@@ -159,6 +163,8 @@ export default function App() {
   const [dojoPrefillDraft, setDojoPrefillDraft] = useState<DojoRunPrefillDraft | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [phosphor, setPhosphor] = useState<Phosphor>(() => readPhosphor())
+  const [theme, setTheme] = useState<ThemeId>(() => readTheme())
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [overviewLoading, setOverviewLoading] = useState(false)
@@ -180,6 +186,11 @@ export default function App() {
       // A private window can refuse storage; the session keeps the phosphor anyway.
     }
   }, [phosphor])
+
+  useEffect(() => {
+    applyTheme(theme)
+    saveTheme(theme)
+  }, [theme])
 
   function cyclePhosphor() {
     setPhosphor((current) => PHOSPHORS[(PHOSPHORS.indexOf(current) + 1) % PHOSPHORS.length]!)
@@ -448,12 +459,26 @@ export default function App() {
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            title="Ustawienia konsoli"
+            aria-haspopup="dialog"
+            className="flex w-full cursor-pointer items-center justify-between gap-2 border-2 border-ph px-2 py-1.5 uppercase text-ph hover:bg-ph hover:text-ph-ink hover:[text-shadow:none]"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Motyw: {themeName(theme)}</span>
+            </span>
+            <span aria-hidden="true">›</span>
+          </button>
+
           <div className="flex items-center justify-between gap-2 border-t border-ph-faint pt-2">
             <button
               type="button"
               onClick={cyclePhosphor}
               title="Zmień fosfor (C)"
-              className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-ph px-2 py-1.5 uppercase text-ph hover:bg-ph hover:text-ph-ink hover:[text-shadow:none]"
+              className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-2 py-1.5 uppercase text-ph-dim hover:border-ph hover:text-ph"
             >
               <span aria-hidden="true">◉</span>
               <span>Fosfor: {phosphor}</span>
@@ -521,7 +546,7 @@ export default function App() {
             a card, a table or an alert. */}
         <div ref={setSyncBannerSlot} />
 
-        <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
+        <main id="main" key={theme} className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
           {section === 'overview' && (
             <OverviewView
               data={overview}
@@ -673,6 +698,13 @@ export default function App() {
             />
           )}
         </main>
+
+        <SettingsModal
+          open={settingsOpen}
+          theme={theme}
+          onSelect={setTheme}
+          onClose={() => setSettingsOpen(false)}
+        />
 
         {/* System-Level Resource Notification Service Toast Overlay (80% Token & Memory Budget Polling + Direct Task Pause) */}
         <ResourceNotificationToasts

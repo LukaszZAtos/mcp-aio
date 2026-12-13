@@ -394,14 +394,14 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
   return (
     <div className="space-y-6">
       {/* Header & Security Boundary Summary */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+      <div className="bg-white border border-slate-200 rounded-lg p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <FolderLock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <FolderLock className="w-5 h-5 text-blue-600" />
               <h2 className="text-base font-semibold">Bezpieczne Sandboxy Wykonawcze (Isolated Execution Cells)</h2>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-3xl">
+            <p className="text-xs text-slate-600 max-w-3xl">
               Izolowane klatki wykonawcze z separacją programu od tablicy argumentów (<code className="font-mono">shell: false</code>),
               silnikiem <code className="font-mono">node:vm</code> Zero-I/O, automatycznym czyszczeniem sekretów ze zmiennych środowiskowych
               oraz blokadą wyjścia poza katalog klatki (<code className="font-mono">..</code>).
@@ -423,7 +423,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 void loadSandboxesList()
                 if (activeSandbox) void loadSandboxDetail(activeSandbox.id)
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-slate-300 hover:bg-slate-100 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Odśwież</span>
@@ -435,7 +435,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
         {showCreateForm && (
           <form
             onSubmit={(e) => void handleCreateSandbox(e)}
-            className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4"
+            className="mt-4 pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-4"
           >
             <div>
               <label className="block text-xs font-medium mb-1">Nazwa klatki</label>
@@ -445,7 +445,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="np. Analiza artefaktów HTTP"
-                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
               />
             </div>
 
@@ -454,7 +454,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <select
                 value={newProfile}
                 onChange={(e) => setNewProfile(e.target.value as SandboxSecurityProfile)}
-                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
               >
                 <option value="strict">strict (allowlista binarek + blokada ścieżek spoza klatki)</option>
                 <option value="standard">standard (ochrona guard + chroot cwd)</option>
@@ -466,7 +466,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <select
                 value={newNetworkPolicy}
                 onChange={(e) => setNewNetworkPolicy(e.target.value as SandboxNetworkPolicy)}
-                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
               >
                 <option value="isolated">isolated (blokada curl/wget/nc/ssh + blackhole proxy)</option>
                 <option value="loopback-only">loopback-only (dozwolone narzędzia lokalne)</option>
@@ -481,7 +481,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 max={2048}
                 value={newMaxMemoryMb}
                 onChange={(e) => setNewMaxMemoryMb(Number(e.target.value) || 256)}
-                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white font-mono"
               />
             </div>
 
@@ -494,7 +494,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 step={500}
                 value={newMaxTimeoutMs}
                 onChange={(e) => setNewMaxTimeoutMs(Number(e.target.value) || 15000)}
-                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white font-mono"
               />
             </div>
 
@@ -505,12 +505,12 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder="Opcjonalny opis zakresu testów"
-                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
               />
             </div>
 
             <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-1">
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={newScrubEnv}
@@ -523,7 +523,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(false)}
-                  className="px-3 py-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 cursor-pointer"
+                  className="px-3 py-1.5 text-xs rounded border border-slate-300 cursor-pointer"
                 >
                   Anuluj
                 </button>
@@ -541,7 +541,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-700 flex items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline cursor-pointer">
             Zamknij
@@ -550,7 +550,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       )}
 
       {notice && (
-        <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 flex items-center justify-between gap-3">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice(null)} className="underline cursor-pointer">
             OK
@@ -561,9 +561,9 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Sandbox Instances List */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
+          <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Klatki Wykonawcze ({sandboxes.length})
               </h3>
             </div>
@@ -583,8 +583,8 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       onClick={() => setSelectedSandboxId(sbx.id)}
                       className={`w-full text-left p-3 rounded-md border transition-colors cursor-pointer ${
                         active
-                          ? 'border-blue-600 bg-blue-600/5 dark:bg-blue-500/10'
-                          : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                          ? 'border-blue-600 bg-blue-600/5'
+                          : 'border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -592,17 +592,17 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         <span
                           className={`text-[11px] font-mono px-1.5 py-0.5 rounded ${
                             sbx.profile === 'strict'
-                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                              : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                              ? 'bg-emerald-500/10 text-emerald-700'
+                              : 'bg-amber-500/10 text-amber-700'
                           }`}
                         >
                           {sbx.profile}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                      <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
                         {sbx.description}
                       </p>
-                      <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                      <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
                         <span>Sieć: {sbx.networkPolicy}</span>
                         <span>
                           Wykonań: {sbx.executionCount}
@@ -618,10 +618,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
           {/* Active Sandbox Security Contract Card */}
           {activeSandbox && (
-            <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-2.5 text-xs">
+            <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-semibold flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   Kontrakt Izolacji Klatki
                 </span>
                 <span className="font-mono text-[11px] text-slate-500">{activeSandbox.id}</span>
@@ -630,7 +630,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <dl className="space-y-1.5 text-[11px]">
                 <div className="flex justify-between gap-2">
                   <dt className="text-slate-500">Czyszczenie ENV hosta:</dt>
-                  <dd className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
+                  <dd className="font-mono font-medium text-emerald-600">
                     {activeSandbox.scrubHostEnv ? 'TAK (Strict Scrub)' : 'Tylko redakcja sekretów'}
                   </dd>
                 </div>
@@ -642,17 +642,17 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 </div>
                 <div>
                   <dt className="text-slate-500 mb-0.5">Dozwolone binarki ({activeSandbox.allowedBinaries.length}):</dt>
-                  <dd className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-900 p-2 rounded break-words">
+                  <dd className="font-mono text-[11px] text-slate-700 bg-slate-100 p-2 rounded break-words">
                     {allowedBinariesText || 'Brak'}
                   </dd>
                 </div>
               </dl>
 
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => void handleResetSandbox()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-slate-300 hover:bg-slate-100 text-[11px] cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Wyczyść pliki klatki</span>
@@ -662,7 +662,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   <button
                     type="button"
                     onClick={() => void handleDestroySandbox(activeSandbox.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-[11px] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-red-500/40 text-red-600 hover:bg-red-500/10 text-[11px] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Usuń klatkę</span>
@@ -676,26 +676,26 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
         {/* Right Workbench: Runner, Quarantine Files, Audit Ledger */}
         <div className="lg:col-span-8 space-y-6">
           {/* 1. Isolated Runner */}
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <Terminal className="w-4 h-4 text-blue-600" />
                   <span>Uruchomienie w Klatce: {activeSandbox?.name ?? '—'}</span>
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Wybierz tryb wykonania: separacja programu od argumentów, bezstanowy kontekst V8 VM lub chroniona powłoka.
                 </p>
               </div>
 
-              <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-700 overflow-hidden text-xs">
+              <div className="inline-flex rounded-md border border-slate-300 overflow-hidden text-xs">
                 <button
                   type="button"
                   onClick={() => setExecMode('program-args')}
                   className={`px-3 py-1.5 font-medium cursor-pointer ${
                     execMode === 'program-args'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                      : 'bg-white text-slate-700'
                   }`}
                 >
                   Program + Argumenty (argv)
@@ -703,10 +703,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <button
                   type="button"
                   onClick={() => setExecMode('js-vm')}
-                  className={`px-3 py-1.5 font-medium border-l border-slate-300 dark:border-slate-700 cursor-pointer ${
+                  className={`px-3 py-1.5 font-medium border-l border-slate-300 cursor-pointer ${
                     execMode === 'js-vm'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                      : 'bg-white text-slate-700'
                   }`}
                 >
                   Silnik JS (node:vm)
@@ -714,10 +714,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <button
                   type="button"
                   onClick={() => setExecMode('guarded-shell')}
-                  className={`px-3 py-1.5 font-medium border-l border-slate-300 dark:border-slate-700 cursor-pointer ${
+                  className={`px-3 py-1.5 font-medium border-l border-slate-300 cursor-pointer ${
                     execMode === 'guarded-shell'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                      : 'bg-white text-slate-700'
                   }`}
                 >
                   Guarded Shell
@@ -737,7 +737,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       setArgsInputText(preset.args.join('\n'))
                     }}
                     title={preset.description}
-                    className="px-2.5 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="px-2.5 py-1 text-[11px] rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                   >
                     {preset.label}
                   </button>
@@ -758,7 +758,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       value={programInput}
                       onChange={(e) => setProgramInput(e.target.value)}
                       placeholder="node, python3, sha256sum, env…"
-                      className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 bg-white"
                     />
                   </div>
                   <div className="md:col-span-8">
@@ -770,7 +770,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       value={argsInputText}
                       onChange={(e) => setArgsInputText(e.target.value)}
                       placeholder="-e&#10;console.log(process.cwd())"
-                      className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 bg-white"
                     />
                   </div>
                 </div>
@@ -787,7 +787,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       required
                       value={vmCodeInput}
                       onChange={(e) => setVmCodeInput(e.target.value)}
-                      className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 bg-white"
                     />
                   </div>
                   <div className="md:col-span-4">
@@ -798,7 +798,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       rows={6}
                       value={vmContextJson}
                       onChange={(e) => setVmContextJson(e.target.value)}
-                      className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 bg-white"
                     />
                   </div>
                 </div>
@@ -814,7 +814,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     required
                     value={shellCommandInput}
                     onChange={(e) => setShellCommandInput(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 bg-white"
                   />
                 </div>
               )}
@@ -829,7 +829,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     step={500}
                     value={timeoutInputMs}
                     onChange={(e) => setTimeoutInputMs(Number(e.target.value) || 10000)}
-                    className="w-28 px-2.5 py-1 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    className="w-28 px-2.5 py-1 text-xs font-mono rounded border border-slate-300 bg-white"
                   />
                 </div>
 
@@ -846,14 +846,14 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
           </div>
 
           {/* 2. Quarantine Files Inspector */}
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-2">
-                  <Box className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <Box className="w-4 h-4 text-blue-600" />
                   <span>System Plików Klatki ({files.length})</span>
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Każdy plik posiada weryfikowany skrót SHA-256 i podgląd tekstowy bez wykonywania aktywnej zawartości.
                 </p>
               </div>
@@ -861,7 +861,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <button
                 type="button"
                 onClick={() => setShowWriteFileForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 hover:bg-slate-100 text-xs cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Zapisz plik w klatce</span>
@@ -871,7 +871,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
             {showWriteFileForm && (
               <form
                 onSubmit={(e) => void handleWriteFile(e)}
-                className="p-3.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-3"
+                className="p-3.5 rounded-md border border-slate-200 bg-slate-50 space-y-3"
               >
                 <div>
                   <label className="block text-xs font-medium mb-1">Ścieżka względna w klatce</label>
@@ -881,7 +881,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     value={writeFilePath}
                     onChange={(e) => setWriteFilePath(e.target.value)}
                     placeholder="np. input/sample.json"
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
                   />
                 </div>
                 <div>
@@ -890,14 +890,14 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     rows={4}
                     value={writeFileBody}
                     onChange={(e) => setWriteFileBody(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
                   />
                 </div>
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowWriteFileForm(false)}
-                    className="px-3 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 cursor-pointer"
+                    className="px-3 py-1 text-xs rounded border border-slate-300 cursor-pointer"
                   >
                     Anuluj
                   </button>
@@ -927,7 +927,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         className={`w-full text-left px-3 py-2 rounded border text-xs flex items-center justify-between gap-2 cursor-pointer ${
                           selected
                             ? 'border-blue-600 bg-blue-600/10'
-                            : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                            : 'border-slate-200 hover:bg-slate-50'
                         }`}
                       >
                         <span className="flex items-center gap-2 min-w-0">
@@ -940,18 +940,18 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   })}
                 </div>
 
-                <div className="md:col-span-7 border border-slate-200 dark:border-slate-800 rounded-md p-3 bg-slate-50 dark:bg-slate-900/60">
+                <div className="md:col-span-7 border border-slate-200 rounded-md p-3 bg-slate-50">
                   {fileLoading ? (
                     <p className="text-xs text-slate-500">Odczytywanie pliku…</p>
                   ) : selectedFileContent ? (
                     <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800 text-[11px] font-mono">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 text-[11px] font-mono">
                         <span className="font-semibold">{selectedFileContent.path}</span>
                         <span className="text-slate-500" title={selectedFileContent.sha256}>
                           SHA-256: {selectedFileContent.sha256.slice(0, 16)}…
                         </span>
                       </div>
-                      <pre className="text-xs font-mono whitespace-pre-wrap break-words max-h-44 overflow-y-auto text-slate-800 dark:text-slate-200">
+                      <pre tabIndex={0} className="text-xs font-mono whitespace-pre-wrap break-words max-h-44 overflow-y-auto text-slate-800">
                         {selectedFileContent.content || '(plik pusty)'}
                       </pre>
                     </div>
@@ -966,14 +966,14 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
           </div>
 
           {/* 3. Execution Audit Ledger & Evidence Inspector */}
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-2">
-                  <Code2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <Code2 className="w-4 h-4 text-blue-600" />
                   <span>Rejestr Audytowy Wykonań ({filteredExecutions.length})</span>
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Pełny dowód wykonania: oddzielony program i argumenty, kod wyjścia, suma SHA-256 wyjścia i powód ewentualnej blokady.
                 </p>
               </div>
@@ -986,14 +986,14 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     value={execSearch}
                     onChange={(e) => setExecSearch(e.target.value)}
                     placeholder="Szukaj w komendach i wyjściu…"
-                    className="pl-8 pr-3 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    className="pl-8 pr-3 py-1 text-xs rounded border border-slate-300 bg-white"
                   />
                 </div>
 
                 <select
                   value={execStatusFilter}
                   onChange={(e) => setExecStatusFilter(e.target.value)}
-                  className="px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  className="px-2.5 py-1 text-xs rounded border border-slate-300 bg-white"
                 >
                   <option value="all">Wszystkie statusy</option>
                   <option value="succeeded">succeeded</option>
@@ -1022,7 +1022,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         className={`w-full text-left p-3 rounded-md border text-xs transition-colors cursor-pointer ${
                           selected
                             ? 'border-blue-600 bg-blue-600/10'
-                            : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                            : 'border-slate-200 hover:bg-slate-50'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -1030,10 +1030,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                           <span
                             className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-mono ${
                               ex.status === 'succeeded'
-                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                                ? 'bg-emerald-500/10 text-emerald-700'
                                 : ex.status === 'blocked'
-                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                  : 'bg-red-500/10 text-red-700 dark:text-red-400'
+                                  ? 'bg-amber-500/15 text-amber-700'
+                                  : 'bg-red-500/10 text-red-700'
                             }`}
                           >
                             {ex.status === 'succeeded' && <CheckCircle2 className="w-3 h-3" />}
@@ -1042,7 +1042,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                             {ex.status}
                           </span>
                         </div>
-                        <p className="font-mono text-[11px] text-slate-600 dark:text-slate-400 truncate mt-1">
+                        <p className="font-mono text-[11px] text-slate-600 truncate mt-1">
                           {ex.commandDisplay}
                         </p>
                         <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono text-slate-500">
@@ -1055,20 +1055,20 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 </div>
 
                 {/* Selected Execution Evidence Detail */}
-                <div className="md:col-span-7 border border-slate-200 dark:border-slate-800 rounded-md p-4 bg-slate-50 dark:bg-slate-900/60 space-y-3 text-xs">
+                <div className="md:col-span-7 border border-slate-200 rounded-md p-4 bg-slate-50 space-y-3 text-xs">
                   {activeExecution ? (
                     <>
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
                         <div>
                           <span className="font-mono font-semibold">{activeExecution.id}</span>
                           <span className="text-slate-500 ml-2">({formatTimestamp(activeExecution.createdAt)})</span>
                         </div>
                         <div className="flex items-center gap-2 font-mono text-[11px]">
-                          <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800">
+                          <span className="px-2 py-0.5 rounded bg-slate-200">
                             exit: {activeExecution.exitCode ?? '—'}
                           </span>
                           {activeExecution.envScrubbed && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700">
                               <Lock className="w-3 h-3" />
                               env scrubbed
                             </span>
@@ -1099,7 +1099,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       </div>
 
                       {activeExecution.blockedReason && (
-                        <div className="p-3 rounded bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                        <div className="p-3 rounded bg-amber-500/10 border border-amber-500/30 text-amber-800 flex items-start gap-2">
                           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                           <div>
                             <p className="font-semibold">Zablokowano przez politykę bezpieczeństwa sandboxa</p>
@@ -1117,13 +1117,13 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                             <button
                               type="button"
                               onClick={() => copyText('ret', activeExecution.returnValue ?? '')}
-                              className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] text-blue-600 cursor-pointer"
                             >
                               {copiedField === 'ret' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedField === 'ret' ? 'Skopiowano' : 'Kopiuj'}</span>
                             </button>
                           </div>
-                          <pre className="p-2.5 rounded bg-slate-900 text-emerald-300 font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+                          <pre tabIndex={0} className="p-2.5 rounded bg-slate-900 text-emerald-300 font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
                             {activeExecution.returnValue}
                           </pre>
                         </div>
@@ -1138,14 +1138,14 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                             <button
                               type="button"
                               onClick={() => copyText('stdout', activeExecution.stdout)}
-                              className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] text-blue-600 cursor-pointer"
                             >
                               {copiedField === 'stdout' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedField === 'stdout' ? 'Skopiowano' : 'Kopiuj'}</span>
                             </button>
                           )}
                         </div>
-                        <pre className="p-2.5 rounded bg-slate-900 text-slate-100 font-mono text-xs whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
+                        <pre tabIndex={0} className="p-2.5 rounded bg-slate-900 text-slate-100 font-mono text-xs whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
                           {activeExecution.stdout || '(brak danych na stdout)'}
                         </pre>
                       </div>
@@ -1159,13 +1159,13 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                             <button
                               type="button"
                               onClick={() => copyText('stderr', activeExecution.stderr)}
-                              className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] text-blue-600 cursor-pointer"
                             >
                               {copiedField === 'stderr' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedField === 'stderr' ? 'Skopiowano' : 'Kopiuj'}</span>
                             </button>
                           </div>
-                          <pre className="p-2.5 rounded bg-red-950/60 border border-red-500/30 text-red-200 font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+                          <pre tabIndex={0} className="p-2.5 rounded bg-red-950/60 border border-red-500/30 text-red-200 font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
                             {activeExecution.stderr}
                           </pre>
                         </div>

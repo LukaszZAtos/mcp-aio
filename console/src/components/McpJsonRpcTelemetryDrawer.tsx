@@ -174,13 +174,13 @@ export function McpJsonRpcTelemetryDrawer({
       aria-modal="true"
       aria-label="Szuflada Telemetrii JSON-RPC 2.0 na Żywo"
     >
-      <div className="w-full max-w-4xl h-full bg-white dark:bg-[#0B0F17] border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden shadow-2xl">
+      <div className="w-full max-w-4xl h-full bg-white border-l border-slate-200 flex flex-col overflow-hidden shadow-2xl">
         {/* Drawer Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#111827] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Terminal className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Terminal className="w-4 h-4 text-blue-600 shrink-0" />
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="text-sm font-semibold text-slate-900">
                 Live JSON-RPC 2.0 Telemetry Drawer — Surowe Wejścia i Wyjścia Narzędzia MCP
               </h2>
               <p className="text-[11px] text-slate-500 font-mono">
@@ -196,8 +196,8 @@ export function McpJsonRpcTelemetryDrawer({
               onClick={() => setLiveStreamEnabled((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border cursor-pointer whitespace-nowrap ${
                 liveStreamEnabled
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700'
+                  : 'border-slate-300 text-slate-600'
               }`}
             >
               {liveStreamEnabled ? (
@@ -212,7 +212,7 @@ export function McpJsonRpcTelemetryDrawer({
               type="button"
               disabled={loading}
               onClick={() => void loadJsonRpcTelemetry(false)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Odśwież</span>
@@ -222,7 +222,7 @@ export function McpJsonRpcTelemetryDrawer({
               type="button"
               onClick={onClose}
               aria-label="Zamknij szufladę telemetrii JSON-RPC"
-              className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer"
+              className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -232,12 +232,12 @@ export function McpJsonRpcTelemetryDrawer({
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* Tool Picker + Live JSON-RPC Dispatch Probe */}
-          <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#111827] space-y-3">
+          <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/60 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
               <div className="md:col-span-5">
                 <label
                   htmlFor="jsonrpc-drawer-tool-select"
-                  className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+                  className="block text-[11px] font-medium text-slate-600 mb-1"
                 >
                   Śledzone Narzędzie MCP we Flocie
                 </label>
@@ -248,7 +248,7 @@ export function McpJsonRpcTelemetryDrawer({
                     const found = availableTools.find((t) => t.toolName === e.target.value)
                     onSelectTool(e.target.value, found?.serverId)
                   }}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
                 >
                   {availableTools.map((t) => (
                     <option key={`${t.serverId}:${t.toolName}`} value={t.toolName}>
@@ -259,12 +259,12 @@ export function McpJsonRpcTelemetryDrawer({
               </div>
 
               <div className="md:col-span-4 flex items-center gap-3 pb-1">
-                <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={simulateErrorToggle}
                     onChange={(e) => setSimulateErrorToggle(e.target.checked)}
-                    className="rounded border-slate-300 dark:border-slate-700"
+                    className="rounded border-slate-300"
                   />
                   <span>Symuluj błąd JSON-RPC (-32602)</span>
                 </label>
@@ -295,13 +295,13 @@ export function McpJsonRpcTelemetryDrawer({
                 rows={2}
                 value={customArgsText}
                 onChange={(e) => setCustomArgsText(e.target.value)}
-                className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
               />
             </div>
           </div>
 
           {error && (
-            <div className="p-3 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+            <div className="p-3 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-600">
               {error}
             </div>
           )}
@@ -309,27 +309,27 @@ export function McpJsonRpcTelemetryDrawer({
           {/* Telemetry Metrics Strip */}
           {telemetry && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
-              <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#111827]">
+              <div className="p-2.5 rounded border border-slate-200 bg-slate-50/50">
                 <div className="text-[10px] text-slate-500">Przechwycone Ramki</div>
-                <div className="text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                <div className="text-sm font-bold tabular-nums text-slate-900">
                   {telemetry.totalTracedFramesCount} ({telemetry.okFramesCount} OK / {telemetry.errorFramesCount} Err)
                 </div>
               </div>
-              <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#111827]">
+              <div className="p-2.5 rounded border border-slate-200 bg-slate-50/50">
                 <div className="text-[10px] text-slate-500">Średnie Opóźnienie RTT</div>
-                <div className="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                <div className="text-sm font-bold tabular-nums text-emerald-600">
                   {telemetry.avgLatencyMs} ms (p95: {telemetry.p95LatencyMs} ms)
                 </div>
               </div>
-              <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#111827]">
+              <div className="p-2.5 rounded border border-slate-200 bg-slate-50/50">
                 <div className="text-[10px] text-slate-500">Średni Rozmiar Payloadu</div>
-                <div className="text-sm font-bold tabular-nums text-blue-600 dark:text-blue-400">
+                <div className="text-sm font-bold tabular-nums text-blue-600">
                   {telemetry.avgPayloadBytes} B
                 </div>
               </div>
-              <div className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#111827]">
+              <div className="p-2.5 rounded border border-slate-200 bg-slate-50/50">
                 <div className="text-[10px] text-slate-500">Serwer Docelowy</div>
-                <div className="text-xs font-semibold truncate text-slate-900 dark:text-slate-100">
+                <div className="text-xs font-semibold truncate text-slate-900">
                   {telemetry.serverName}
                 </div>
               </div>
@@ -340,15 +340,15 @@ export function McpJsonRpcTelemetryDrawer({
           {telemetry && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               {/* Left: Captured JSON-RPC Frames Stream */}
-              <div className="lg:col-span-4 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
-                <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111827] flex items-center justify-between text-xs font-semibold">
+              <div className="lg:col-span-4 border border-slate-200 rounded-md overflow-hidden">
+                <div className="px-3 py-2 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs font-semibold">
                   <span className="inline-flex items-center gap-1.5">
                     <Radio className="w-3.5 h-3.5 text-emerald-500" />
                     <span>Strumień Ramek ({telemetry.frames.length})</span>
                   </span>
                 </div>
 
-                <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[440px] overflow-y-auto">
+                <div className="divide-y divide-slate-200 max-h-[440px] overflow-y-auto">
                   {telemetry.frames.map((frame) => {
                     const isSelected = frame.frameId === activeFrame?.frameId
                     return (
@@ -358,19 +358,19 @@ export function McpJsonRpcTelemetryDrawer({
                         onClick={() => setSelectedFrameId(frame.frameId)}
                         className={`w-full text-left p-2.5 space-y-1 transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-blue-50/90 dark:bg-blue-950/35'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                            ? 'bg-blue-50/90'
+                            : 'hover:bg-slate-50'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 text-xs font-mono">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          <span className="font-semibold text-slate-900 truncate">
                             {frame.jsonRpcId}
                           </span>
                           <span
                             className={`text-[10px] font-semibold ${
                               frame.status === 'ok'
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-red-600 dark:text-red-400'
+                                ? 'text-emerald-600'
+                                : 'text-red-600'
                             }`}
                           >
                             {frame.status === 'ok' ? '200 OK' : 'RPC ERR'} · {frame.latencyMs} ms
@@ -394,9 +394,9 @@ export function McpJsonRpcTelemetryDrawer({
                 {activeFrame ? (
                   <>
                     {/* Raw Request JSON-RPC 2.0 */}
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden bg-slate-50/40 dark:bg-[#111827]">
-                      <div className="px-3.5 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs font-mono font-semibold text-blue-600 dark:text-blue-400">
+                    <div className="border border-slate-200 rounded-md overflow-hidden bg-slate-50/40">
+                      <div className="px-3.5 py-2 border-b border-slate-200 flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-xs font-mono font-semibold text-blue-600">
                           <Code2 className="w-3.5 h-3.5" />
                           <span>
                             JSON-RPC 2.0 Request (tools/call → {activeFrame.toolName}) · {activeFrame.requestBytes} B
@@ -407,7 +407,7 @@ export function McpJsonRpcTelemetryDrawer({
                           onClick={() =>
                             void handleCopyJson('request', activeFrame.rawRequestJsonRpc)
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                         >
                           {copiedTarget === 'request' ? (
                             <>
@@ -422,15 +422,15 @@ export function McpJsonRpcTelemetryDrawer({
                           )}
                         </button>
                       </div>
-                      <pre className="p-3.5 text-[11px] font-mono text-slate-800 dark:text-slate-200 overflow-x-auto max-h-[210px]">
+                      <pre tabIndex={0} className="p-3.5 text-[11px] font-mono text-slate-800 overflow-x-auto max-h-[210px]">
                         {JSON.stringify(activeFrame.rawRequestJsonRpc, null, 2)}
                       </pre>
                     </div>
 
                     {/* Raw Response JSON-RPC 2.0 */}
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden bg-slate-50/40 dark:bg-[#111827]">
-                      <div className="px-3.5 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                    <div className="border border-slate-200 rounded-md overflow-hidden bg-slate-50/40">
+                      <div className="px-3.5 py-2 border-b border-slate-200 flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-xs font-mono font-semibold text-emerald-600">
                           <Activity className="w-3.5 h-3.5" />
                           <span>
                             JSON-RPC 2.0 Response (id: {activeFrame.jsonRpcId}) · {activeFrame.responseBytes} B ·{' '}
@@ -442,7 +442,7 @@ export function McpJsonRpcTelemetryDrawer({
                           onClick={() =>
                             void handleCopyJson('response', activeFrame.rawResponseJsonRpc)
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                         >
                           {copiedTarget === 'response' ? (
                             <>
@@ -457,13 +457,13 @@ export function McpJsonRpcTelemetryDrawer({
                           )}
                         </button>
                       </div>
-                      <pre className="p-3.5 text-[11px] font-mono text-slate-800 dark:text-slate-200 overflow-x-auto max-h-[230px]">
+                      <pre tabIndex={0} className="p-3.5 text-[11px] font-mono text-slate-800 overflow-x-auto max-h-[230px]">
                         {JSON.stringify(activeFrame.rawResponseJsonRpc, null, 2)}
                       </pre>
                     </div>
                   </>
                 ) : (
-                  <div className="p-6 text-xs text-slate-500 border border-slate-200 dark:border-slate-800 rounded-md">
+                  <div className="p-6 text-xs text-slate-500 border border-slate-200 rounded-md">
                     Brak ramek JSON-RPC dla wybranego narzędzia. Kliknij „Wyślij Sondę JSON-RPC”, aby przechwycić wywołanie.
                   </div>
                 )}

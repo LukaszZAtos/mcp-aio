@@ -267,17 +267,17 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <div className="bg-white border border-slate-200 rounded-lg max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4 shrink-0">
+        <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Terminal className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <Terminal className="w-4 h-4 text-blue-600 shrink-0" />
               <h2 id="technical-evidence-modal-title" className="text-sm font-semibold break-words">
                 Inspektor Dowodu Technicznego: {subject.title}
               </h2>
             </div>
-            <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 break-all">
+            <p className="text-xs font-mono tabular-nums text-slate-500 break-all">
               Sesja: {subject.sessionId}
               {effectiveTrace?.id || subject.traceId ? ` · Ślad: ${effectiveTrace?.id ?? subject.traceId}` : ''}
               {subject.stepIndex !== undefined && subject.stepIndex !== null ? ` · Krok #${subject.stepIndex}` : ''}
@@ -293,9 +293,9 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                   onOpenTimeline(subject.sessionId)
                   onClose()
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
               >
-                <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <History className="w-3.5 h-3.5 text-blue-600" />
                 Oś czasu sesji
               </button>
             )}
@@ -303,7 +303,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
               ref={closeButtonRef}
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              className="p-1.5 rounded-md border border-slate-300 text-slate-500 hover:text-slate-900 cursor-pointer"
               aria-label="Zamknij inspektor dowodu"
             >
               <X className="w-4 h-4" />
@@ -315,7 +315,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
         <div className="p-5 overflow-y-auto space-y-5 text-xs">
           {/* Metadata Summary Grid with Full Copyable Identifiers */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-500">Identyfikator śladu / sesji</span>
                 <button
@@ -326,33 +326,33 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                       `${effectiveTrace?.id ?? subject.traceId ?? 'step'} (${subject.sessionId})`,
                     )
                   }
-                  className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline cursor-pointer"
                 >
                   {copiedField === 'ids' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                   {copiedField === 'ids' ? 'Skopiowano' : 'Kopiuj'}
                 </button>
               </div>
-              <p className="font-mono font-semibold break-all text-slate-900 dark:text-slate-100">
+              <p className="font-mono font-semibold break-all text-slate-900">
                 {effectiveTrace?.id ?? subject.traceId ?? `Krok #${subject.stepIndex ?? 1}`}
               </p>
               <p className="font-mono text-[11px] text-slate-500 break-all">{subject.sessionId}</p>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1">
               <span className="text-slate-500 block">Narzędzie / Komponent</span>
-              <p className="font-mono font-semibold break-all text-slate-900 dark:text-slate-100">{effectiveTool}</p>
+              <p className="font-mono font-semibold break-all text-slate-900">{effectiveTool}</p>
               <p className="font-mono text-[11px] text-slate-500">
                 Agent: {effectiveTrace?.agent ?? 'mcp-runner'}
               </p>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1">
               <span className="text-slate-500 block">Status weryfikacji śladu</span>
               <p
                 className={`font-mono font-semibold ${
                   effectiveStatus === 'error'
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-emerald-600 dark:text-emerald-400'
+                    ? 'text-red-600'
+                    : 'text-emerald-600'
                 }`}
               >
                 {effectiveStatus === 'error' ? 'ERROR (błąd wykonania)' : `${effectiveStatus} (potwierdzony ślad)`}
@@ -362,9 +362,9 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
               </p>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1">
               <span className="text-slate-500 block">Czas trwania i koszt wyjścia</span>
-              <p className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+              <p className="font-mono tabular-nums font-semibold text-slate-900">
                 {effectiveDurationMs !== null && effectiveDurationMs !== undefined ? `${effectiveDurationMs} ms` : '—'} ·{' '}
                 {effectiveTokens !== null && effectiveTokens !== undefined ? `${effectiveTokens} tok` : '—'}
               </p>
@@ -380,13 +380,13 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
           </div>
 
           {loadingTrace && (
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-slate-500">
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-slate-500">
               Pobieranie pełnego rekordu śladu z rejestru <code className="font-mono">.agent-env/traces</code>…
             </div>
           )}
 
           {traceError && (
-            <div className="p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 flex items-center gap-2">
+            <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-800 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{traceError}</span>
             </div>
@@ -396,19 +396,19 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
           {effectiveArgs && (
             <section className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-semibold text-slate-700 dark:text-slate-300">
+                <h3 className="font-semibold text-slate-700">
                   Pełne argumenty wywołania (<code className="font-mono">args</code>)
                 </h3>
                 <button
                   type="button"
                   onClick={() => void handleCopy('args', effectiveArgs)}
-                  className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-blue-600 hover:underline cursor-pointer"
                 >
                   {copiedField === 'args' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedField === 'args' ? 'Skopiowano argumenty' : 'Kopiuj argumenty'}
                 </button>
               </div>
-              <pre className="p-3.5 rounded-md bg-slate-900 text-blue-200 font-mono text-xs overflow-x-auto max-h-48 whitespace-pre-wrap break-all select-text">
+              <pre tabIndex={0} className="p-3.5 rounded-md bg-slate-900 text-blue-200 font-mono text-xs overflow-x-auto max-h-48 whitespace-pre-wrap break-all select-text">
                 {effectiveArgs}
               </pre>
             </section>
@@ -418,19 +418,19 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
           {effectiveError && (
             <section className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-semibold text-red-600 dark:text-red-400">
+                <h3 className="font-semibold text-red-600">
                   Zarejestrowany błąd wykonania (<code className="font-mono">error</code>)
                 </h3>
                 <button
                   type="button"
                   onClick={() => void handleCopy('error', effectiveError)}
-                  className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-blue-600 hover:underline cursor-pointer"
                 >
                   {copiedField === 'error' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedField === 'error' ? 'Skopiowano błąd' : 'Kopiuj komunikat błędu'}
                 </button>
               </div>
-              <pre className="p-3.5 rounded-md bg-red-950/60 border border-red-800/60 text-red-200 font-mono text-xs overflow-x-auto max-h-56 whitespace-pre-wrap break-words select-text">
+              <pre tabIndex={0} className="p-3.5 rounded-md bg-red-950/60 border border-red-800/60 text-red-200 font-mono text-xs overflow-x-auto max-h-56 whitespace-pre-wrap break-words select-text">
                 {effectiveError}
               </pre>
             </section>
@@ -440,19 +440,19 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
           {effectiveOutput && effectiveOutput !== effectiveError && (
             <section className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-semibold text-slate-700 dark:text-slate-300">
+                <h3 className="font-semibold text-slate-700">
                   Surowy materiał dowodowy z kroku / śladu ({effectiveOutput.length.toLocaleString('pl-PL')} zn.)
                 </h3>
                 <button
                   type="button"
                   onClick={() => void handleCopy('output', effectiveOutput)}
-                  className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-blue-600 hover:underline cursor-pointer"
                 >
                   {copiedField === 'output' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedField === 'output' ? 'Skopiowano treść' : 'Kopiuj treść dowodu'}
                 </button>
               </div>
-              <pre className="p-3.5 rounded-md bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto max-h-64 whitespace-pre-wrap break-words select-text">
+              <pre tabIndex={0} className="p-3.5 rounded-md bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto max-h-64 whitespace-pre-wrap break-words select-text">
                 {effectiveOutput}
               </pre>
             </section>
@@ -460,11 +460,11 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
 
           {/* Spilled SHA-256 Artifact Inspector (when long outputs were spilled to art_<hex> or session has artifacts) */}
           {(availableArtifacts.length > 0 || selectedArtifactId) && (
-            <section className="p-4 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-3">
+            <section className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <FileCode2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <h3 className="font-semibold text-slate-800 dark:text-slate-200">
+                  <FileCode2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <h3 className="font-semibold text-slate-800">
                     Pełny odczyt przelanego artefaktu SHA-256 (Strażnik Kontekstu)
                   </h3>
                 </div>
@@ -478,7 +478,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                       setArtifactOffsetLine(1)
                       setGrepResult(null)
                     }}
-                    className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                    className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
                   >
                     <option value="">(Wybierz artefakt z sesji)</option>
                     {availableArtifacts.map((a) => (
@@ -491,7 +491,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
               </div>
 
               {artifactError && (
-                <div className="p-2.5 rounded bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300">
+                <div className="p-2.5 rounded bg-red-50 border border-red-200 text-red-700">
                   {artifactError}
                 </div>
               )}
@@ -500,9 +500,9 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                 <p className="text-slate-500">Odczytywanie pełnych linii artefaktu {selectedArtifactId}…</p>
               ) : artifactSlice ? (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-600">
                     <span>
-                      ID: <strong className="text-slate-900 dark:text-slate-100">{artifactSlice.artifact.id}</strong> ·
+                      ID: <strong className="text-slate-900">{artifactSlice.artifact.id}</strong> ·
                       SHA-256: {artifactSlice.artifact.sha256.slice(0, 16)}… · Linie: {artifactSlice.offsetLine}–
                       {artifactSlice.offsetLine + artifactSlice.returnedLines - 1} z {artifactSlice.totalLines} (
                       {artifactSlice.artifact.totalChars.toLocaleString('pl-PL')} zn.)
@@ -512,7 +512,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                         type="button"
                         disabled={artifactSlice.offsetLine <= 1}
                         onClick={() => setArtifactOffsetLine((prev) => Math.max(1, prev - 150))}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 disabled:opacity-40 cursor-pointer"
                       >
                         <ChevronLeft className="w-3 h-3" /> Poprzednie
                       </button>
@@ -524,14 +524,14 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                             artifactSlice.nextOffsetLine ?? artifactSlice.offsetLine + artifactSlice.returnedLines,
                           )
                         }
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 disabled:opacity-40 cursor-pointer"
                       >
                         Następne <ChevronRight className="w-3 h-3" />
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleCopy('artifact', artifactSlice.content)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-blue-600 dark:text-blue-400 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 text-blue-600 cursor-pointer"
                       >
                         {copiedField === 'artifact' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         {copiedField === 'artifact' ? 'Skopiowano' : 'Kopiuj zakres'}
@@ -548,7 +548,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                         value={grepPattern}
                         onChange={(e) => setGrepPattern(e.target.value)}
                         placeholder="Przeszukaj pełną zawartość artefaktu (artifact_grep)…"
-                        className="w-full pl-8 pr-3 py-1 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                        className="w-full pl-8 pr-3 py-1 text-xs rounded-md bg-white border border-slate-300"
                       />
                     </div>
                     <button
@@ -571,7 +571,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
 
                   {grepResult ? (
                     <div className="space-y-2">
-                      <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                      <p className="text-[11px] font-mono text-emerald-700">
                         Wyniki wyszukiwania wzorca &quot;{grepResult.pattern}&quot;: {grepResult.totalMatches} trafień
                       </p>
                       <div className="max-h-60 overflow-y-auto divide-y divide-slate-800 rounded-md bg-slate-900 text-slate-100 p-3 font-mono text-xs">
@@ -588,7 +588,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                       </div>
                     </div>
                   ) : (
-                    <pre className="p-3.5 rounded-md bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto max-h-72 whitespace-pre-wrap break-words select-text">
+                    <pre tabIndex={0} className="p-3.5 rounded-md bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto max-h-72 whitespace-pre-wrap break-words select-text">
                       {artifactSlice.content}
                     </pre>
                   )}

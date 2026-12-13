@@ -256,14 +256,14 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex flex-wrap p-1 rounded-lg bg-slate-200/70 dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+        <div className="inline-flex flex-wrap p-1 rounded-lg bg-slate-200/70 border border-slate-200">
           <button
             type="button"
             onClick={() => setSubTab('reflections')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'reflections'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white text-slate-900'
+                : 'text-slate-600'
             }`}
           >
             Raporty refleksji i reguły ({reports.length})
@@ -273,8 +273,8 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             onClick={() => setSubTab('traces')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'traces'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white text-slate-900'
+                : 'text-slate-600'
             }`}
           >
             Rejestr śladów i budżet kontekstu ({traces.length})
@@ -284,8 +284,8 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             onClick={() => setSubTab('optimizer')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'optimizer'
-                ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white text-emerald-700'
+                : 'text-slate-600'
             }`}
           >
             <Wand2 className="w-3.5 h-3.5" />
@@ -299,7 +299,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               aria-label="Wybierz sesję do wygenerowania refleksji"
               value={sessionFilter || analysis.sessions[0]!.sessionId}
               onChange={(e) => setSessionFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+              className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
             >
               {analysis.sessions.map((s) => (
                 <option key={s.sessionId} value={s.sessionId}>
@@ -311,7 +311,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               aria-label="Wybierz tryb analizy refleksyjnej"
               value={generationMode}
               onChange={(e) => setGenerationMode(e.target.value as 'auto' | 'deterministic')}
-              className="px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+              className="px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
             >
               <option value="auto">Tryb: AI + fallback deterministyczny</option>
               <option value="deterministic">Tryb: Analizator deterministyczny (bez LLM)</option>
@@ -321,7 +321,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 aria-label="Wybierz dostawcę AI do refleksji"
                 value={selectedProviderId}
                 onChange={(e) => setSelectedProviderId(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                className="px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
               >
                 <option value="">AI: domyślny dostawca</option>
                 {inferenceProviders.map((p) => (
@@ -346,12 +346,12 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
           {feedback}
         </div>
       )}
@@ -359,8 +359,8 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
       {subTab === 'reflections' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Reports list with search, severity & verification status filters */}
-          <aside className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+          <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="p-4 border-b border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">
                   Analizy po sesjach ({filteredReports.length}/{reports.length})
@@ -373,7 +373,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   value={reportSearch}
                   onChange={(e) => setReportSearch(e.target.value)}
                   placeholder="Szukaj po tytule, ID lub sesji…"
-                  className="w-full pl-8 pr-3 py-1 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full pl-8 pr-3 py-1 text-xs rounded-md bg-slate-50 border border-slate-300"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -381,7 +381,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   aria-label="Filtruj według wagi (severity)"
                   value={severityFilter}
                   onChange={(e) => setSeverityFilter(e.target.value as 'all' | ReflectionReport['severity'])}
-                  className="px-2 py-1 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="px-2 py-1 text-xs rounded-md bg-slate-50 border border-slate-300"
                 >
                   <option value="all">Waga: wszystkie</option>
                   <option value="critical">critical</option>
@@ -395,7 +395,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   onChange={(e) =>
                     setVerificationFilter(e.target.value as 'all' | ReflectionReport['verificationStatus'])
                   }
-                  className="px-2 py-1 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="px-2 py-1 text-xs rounded-md bg-slate-50 border border-slate-300"
                 >
                   <option value="all">Status: wszystkie</option>
                   <option value="observation_only">observation_only</option>
@@ -408,11 +408,11 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             {loading ? (
               <div className="p-4 space-y-2">
                 {[1, 2].map((n) => (
-                  <div key={n} className="h-16 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+                  <div key={n} className="h-16 rounded bg-slate-100 animate-pulse" />
                 ))}
               </div>
             ) : reports.length === 0 ? (
-              <div className="p-5 text-xs text-slate-500 dark:text-slate-400 space-y-2.5">
+              <div className="p-5 text-xs text-slate-500 space-y-2.5">
                 <p>Brak wygenerowanych raportów refleksji. Wybierz sesję u góry i uruchom analizę śladów.</p>
                 {analysis && analysis.sessions.length > 0 && (
                   <button
@@ -426,7 +426,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 )}
               </div>
             ) : filteredReports.length === 0 ? (
-              <div className="p-5 text-xs text-slate-500 dark:text-slate-400 space-y-2">
+              <div className="p-5 text-xs text-slate-500 space-y-2">
                 <p>Brak raportów pasujących do wybranych filtrów wagi i statusu weryfikacji.</p>
                 <button
                   type="button"
@@ -435,13 +435,13 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     setSeverityFilter('all')
                     setVerificationFilter('all')
                   }}
-                  className="text-blue-600 dark:text-blue-400 underline cursor-pointer"
+                  className="text-blue-600 underline cursor-pointer"
                 >
                   Wyczyść filtry raportów
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[600px] overflow-y-auto">
+              <div className="divide-y divide-slate-200 max-h-[600px] overflow-y-auto">
                 {filteredReports.map((rep) => (
                   <button
                     key={rep.id}
@@ -449,15 +449,15 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     onClick={() => setSelectedReportId(rep.id)}
                     className={`w-full px-4 py-3.5 text-left transition-colors cursor-pointer ${
                       selectedReport?.id === rep.id
-                        ? 'bg-blue-50/70 dark:bg-blue-950/30'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                        ? 'bg-blue-50/70'
+                        : 'hover:bg-slate-50'
                     }`}
                   >
                     <p className="text-xs font-semibold line-clamp-2">{rep.title}</p>
-                    <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-1">
+                    <p className="text-[11px] font-mono tabular-nums text-slate-500 mt-1">
                       waga: {rep.severity} · pewność: {rep.confidence} · status: {rep.verificationStatus}
                     </p>
-                    <p className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500 mt-0.5 truncate">
+                    <p className="text-[11px] font-mono tabular-nums text-slate-400 mt-0.5 truncate">
                       {rep.id} · sesja: {rep.sessionId} · dowody: {rep.evidence.length}
                     </p>
                   </button>
@@ -467,18 +467,18 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
           </aside>
 
           {/* Selected Report Detail: Explicitly separated Evidence vs Observations vs AI Hypothesis vs Proposals */}
-          <div className="lg:col-span-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-lg p-5">
             {!selectedReport ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-slate-500">
                 Wybierz raport refleksji, aby przejrzeć materiał dowodowy i kandydatów na reguły.
               </p>
             ) : (
               <div className="space-y-5">
-                <div className="pb-4 border-b border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="pb-4 border-b border-slate-200 space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <h2 className="text-base font-semibold break-words">{selectedReport.title}</h2>
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-slate-500">
                         <span className="break-all">Raport: {selectedReport.id}</span>
                         <button
                           type="button"
@@ -488,7 +488,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                               setTimeout(() => setCopiedIdKey(null), 1500)
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 text-[11px] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 text-[11px] hover:bg-slate-100 cursor-pointer"
                         >
                           {copiedIdKey === 'reportId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                           {copiedIdKey === 'reportId' ? 'Skopiowano' : 'Kopiuj ID'}
@@ -504,9 +504,9 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       <button
                         type="button"
                         onClick={() => onNavigate('timeline', selectedReport.sessionId)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
                       >
-                        <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <History className="w-3.5 h-3.5 text-blue-600" />
                         Oś czasu sesji
                       </button>
                       <button
@@ -515,9 +515,9 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                           setSessionFilter(selectedReport.sessionId)
                           setSubTab('traces')
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
                       >
-                        <Search className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <Search className="w-3.5 h-3.5 text-blue-600" />
                         Pokaż wszystkie ślady sesji
                       </button>
                     </div>
@@ -525,19 +525,19 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
                   {/* Separated Severity, Confidence, and Verification Status (never collapsed into one badge) */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
-                    <div className="p-2.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                    <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
                       <span className="text-slate-500 block">Waga (Severity)</span>
                       <span className="font-mono font-semibold">{selectedReport.severity}</span>
                     </div>
-                    <div className="p-2.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                    <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
                       <span className="text-slate-500 block">Pewność (Confidence)</span>
                       <span className="font-mono font-semibold">{selectedReport.confidence}</span>
                     </div>
-                    <div className="p-2.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                    <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
                       <span className="text-slate-500 block">Status weryfikacji</span>
                       <span className="font-mono font-semibold">{selectedReport.verificationStatus}</span>
                     </div>
-                    <div className="p-2.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                    <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-slate-500">Sesja źródłowa</span>
                         <button
@@ -548,7 +548,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                               setTimeout(() => setCopiedIdKey(null), 1500)
                             }
                           }}
-                          className="inline-flex items-center gap-0.5 text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-0.5 text-[11px] text-blue-600 hover:underline cursor-pointer"
                         >
                           {copiedIdKey === 'reportSessionId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                           {copiedIdKey === 'reportSessionId' ? 'OK' : 'Kopiuj'}
@@ -561,16 +561,16 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
                 {/* 1. Raw Trace Evidence */}
                 <section className="space-y-2">
-                  <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <h3 className="text-xs font-semibold text-slate-700">
                     1. Surowy materiał dowodowy ze śladów ({selectedReport.evidence.length})
                   </h3>
                   {selectedReport.evidence.length === 0 ? (
-                    <div className="p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                    <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
                       <FileWarning className="w-4 h-4 shrink-0" />
                       <span>Brak przypiętego dowodu ze śladu narzędziowego — wpis ma status wyłącznie obserwacji.</span>
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-md text-xs font-mono">
+                    <div className="divide-y divide-slate-200 border border-slate-200 rounded-md text-xs font-mono">
                       {selectedReport.evidence.map((ev) => {
                         const matchedTrace = traces.find((t) => t.id === ev.traceId) ?? null
                         const artIds = extractArtifactIdsFromText(ev.rawExcerpt, matchedTrace?.args, matchedTrace?.error)
@@ -579,12 +579,12 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                             <div className="flex flex-wrap items-center justify-between gap-2 text-slate-500">
                               <span>
                                 {ev.traceId} · narzędzie:{' '}
-                                <strong className="text-slate-900 dark:text-slate-100">{ev.tool}</strong> · status:{' '}
+                                <strong className="text-slate-900">{ev.tool}</strong> · status:{' '}
                                 <span
                                   className={
                                     ev.status === 'error'
-                                      ? 'text-red-600 dark:text-red-400 font-semibold'
-                                      : 'text-emerald-600 dark:text-emerald-400'
+                                      ? 'text-red-600 font-semibold'
+                                      : 'text-emerald-600'
                                   }
                                 >
                                   {ev.status}
@@ -613,13 +613,13 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                                       artifactId: artIds[0] ?? null,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 font-sans text-xs text-blue-600 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-300 font-sans text-xs text-blue-600 hover:bg-slate-100 cursor-pointer"
                                 >
                                   <Eye className="w-3 h-3" /> Pełny dowód
                                 </button>
                               </div>
                             </div>
-                            <pre className="p-2 rounded bg-slate-900 text-slate-200 whitespace-pre-wrap break-all select-text">
+                            <pre tabIndex={0} className="p-2 rounded bg-slate-900 text-slate-200 whitespace-pre-wrap break-all select-text">
                               {ev.rawExcerpt}
                             </pre>
                           </div>
@@ -631,27 +631,27 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
                 {/* 2. Factual Observations vs 3. Root-Cause Hypothesis */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <section className="p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1.5">
+                  <section className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-1.5">
                     <h3 className="text-xs font-semibold">2. Obserwacje (fakty z wykonania)</h3>
-                    <ul className="list-disc pl-4 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+                    <ul className="list-disc pl-4 text-xs text-slate-700 space-y-1">
                       {selectedReport.observations.map((obs, idx) => (
                         <li key={idx}>{obs}</li>
                       ))}
                     </ul>
                   </section>
 
-                  <section className="p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1.5">
+                  <section className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-1.5">
                     <h3 className="text-xs font-semibold">
                       3. Hipoteza przyczyny źródłowej (interpretacja: {selectedReport.generatedBy})
                     </h3>
-                    <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                    <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
                       {selectedReport.rootCauseHypothesis}
                     </p>
                   </section>
                 </div>
 
                 {/* 4. Candidate Skill Patches & Memory Rules */}
-                <section className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <section className="space-y-3 pt-2 border-t border-slate-200">
                   <h3 className="text-xs font-semibold">4. Propozycje ulepszeń wymagające akceptacji operatora</h3>
                   {selectedReport.proposals.length === 0 ? (
                     <p className="text-xs text-slate-500">Brak kandydujących zmian do zastosowania.</p>
@@ -661,7 +661,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       return (
                         <div
                           key={prop.id}
-                          className="p-4 rounded-md border border-slate-200 dark:border-slate-800 space-y-2.5"
+                          className="p-4 rounded-md border border-slate-200 space-y-2.5"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
@@ -685,7 +685,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                                   type="button"
                                   disabled={busy}
                                   onClick={() => handleProposalDecision(selectedReport.id, prop.id, 'reject')}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                                 >
                                   <XCircle className="w-3.5 h-3.5" /> Odrzuć
                                 </button>
@@ -694,14 +694,14 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                               <button
                                 type="button"
                                 onClick={() => onNavigate('skills')}
-                                className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                                className="text-xs text-blue-600 hover:underline cursor-pointer"
                               >
                                 Zweryfikuj w benchmarkach →
                               </button>
                             ) : null}
                           </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-400">{prop.rationale}</p>
-                          <pre className="p-3 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto max-h-56 whitespace-pre-wrap">
+                          <p className="text-xs text-slate-600">{prop.rationale}</p>
+                          <pre tabIndex={0} className="p-3 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto max-h-56 whitespace-pre-wrap">
                             {prop.proposedContent}
                           </pre>
                         </div>
@@ -718,7 +718,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
           {/* Context Budget & Latency Summary */}
           {analysis && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+              <div className="p-4 rounded-lg bg-white border border-slate-200">
                 <p className="text-xs text-slate-500">Wywołania / Błędy</p>
                 <p className="text-xl font-bold font-mono tabular-nums mt-1">
                   {analysis.totals.calls} / {analysis.totals.errors}
@@ -727,7 +727,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   Odsetek błędów: {(analysis.totals.errorRate * 100).toFixed(1)}%
                 </p>
               </div>
-              <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+              <div className="p-4 rounded-lg bg-white border border-slate-200">
                 <p className="text-xs text-slate-500">Szacowany koszt wyjść</p>
                 <p className="text-xl font-bold font-mono tabular-nums mt-1">
                   {analysis.totals.tokens.toLocaleString('pl-PL')} tok
@@ -736,7 +736,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   Średnio {analysis.totals.averageTokens} tok / wywołanie
                 </p>
               </div>
-              <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+              <div className="p-4 rounded-lg bg-white border border-slate-200">
                 <p className="text-xs text-slate-500">Opóźnienia p50 / p95</p>
                 <p className="text-xl font-bold font-mono tabular-nums mt-1">
                   {analysis.totals.p50Ms} / {analysis.totals.p95Ms} ms
@@ -745,7 +745,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   Maksymalny czas: {analysis.totals.maxMs} ms
                 </p>
               </div>
-              <div className="p-4 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+              <div className="p-4 rounded-lg bg-white border border-slate-200">
                 <p className="text-xs text-slate-500">Wykryte duplikaty argumentów</p>
                 <p className="text-xl font-bold font-mono tabular-nums mt-1">{analysis.duplicates.length}</p>
                 <p className="text-xs text-slate-500 font-mono tabular-nums mt-1">
@@ -756,8 +756,8 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
           )}
 
           {/* Filterable & Sortable Traces Table with Dedicated Evidence Inspector */}
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3">
+          <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2 pointer-events-none" />
                 <input
@@ -765,14 +765,14 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   value={traceSearch}
                   onChange={(e) => setTraceSearch(e.target.value)}
                   placeholder="Szukaj po ID śladu, nazwie narzędzia, błędzie lub argumentach…"
-                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                 />
               </div>
               <select
                 aria-label="Filtruj według sesji"
                 value={sessionFilter}
                 onChange={(e) => setSessionFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
               >
                 <option value="">Wszystkie sesje</option>
                 {analysis?.sessions.map((s) => (
@@ -787,8 +787,8 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     onClick={() => setStatusFilter(st)}
                     className={`px-2.5 py-1 text-xs rounded-md cursor-pointer ${
                       statusFilter === st
-                        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 font-medium'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'bg-slate-900 text-white font-medium'
+                        : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
                     {st}
@@ -799,13 +799,13 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
             <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 dark:bg-[#0B0F17] border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500">
                   <tr>
                     <th className="py-2.5 px-4 font-medium">
                       <button
                         type="button"
                         onClick={() => toggleTraceSort('ts')}
-                        className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
                       >
                         <span>Czas</span>
                         <ArrowUpDown className="w-3 h-3" />
@@ -817,7 +817,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       <button
                         type="button"
                         onClick={() => toggleTraceSort('durationMs')}
-                        className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
                       >
                         <span>Czas (ms)</span>
                         <ArrowUpDown className="w-3 h-3" />
@@ -827,7 +827,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       <button
                         type="button"
                         onClick={() => toggleTraceSort('tokens')}
-                        className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
                       >
                         <span>Tokeny</span>
                         <ArrowUpDown className="w-3 h-3" />
@@ -837,7 +837,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     <th className="py-2.5 px-4 font-medium text-right">Dowód</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800 font-mono">
+                <tbody className="divide-y divide-slate-200 font-mono">
                   {filteredTraces.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-8 px-4 text-center font-sans text-slate-500 space-y-2">
@@ -850,7 +850,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                               setSessionFilter('')
                               setStatusFilter('all')
                             }}
-                            className="text-blue-600 dark:text-blue-400 underline cursor-pointer"
+                            className="text-blue-600 underline cursor-pointer"
                           >
                             Wyczyść filtry śladów
                           </button>
@@ -859,23 +859,23 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     </tr>
                   ) : (
                     filteredTraces.map((ev) => (
-                      <tr key={ev.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 align-top">
+                      <tr key={ev.id} className="hover:bg-slate-50 align-top">
                         <td className="py-2.5 px-4 tabular-nums whitespace-nowrap text-slate-500">
                           <span className="block">{ev.ts.slice(11, 19)}</span>
                           <span className="text-[11px] text-slate-400">{ev.id}</span>
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">{ev.tool ?? ev.kind}</span>
+                          <span className="font-semibold text-slate-900">{ev.tool ?? ev.kind}</span>
                           <span className="block text-[11px] text-slate-500">{ev.sessionId} · {ev.agent}</span>
                         </td>
-                        <td className={`py-2.5 px-3 whitespace-nowrap ${ev.status === 'error' ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                        <td className={`py-2.5 px-3 whitespace-nowrap ${ev.status === 'error' ? 'text-red-600 font-semibold' : 'text-emerald-600'}`}>
                           {ev.status}
                         </td>
                         <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{ev.durationMs ?? '—'}</td>
                         <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{ev.tokens ?? '—'}</td>
-                        <td className="py-2.5 px-4 max-w-md break-all text-slate-600 dark:text-slate-300">
+                        <td className="py-2.5 px-4 max-w-md break-all text-slate-600">
                           {ev.error ? (
-                            <span className="text-red-600 dark:text-red-400 line-clamp-2">{ev.error}</span>
+                            <span className="text-red-600 line-clamp-2">{ev.error}</span>
                           ) : (
                             <span className="line-clamp-2">{ev.args || '—'}</span>
                           )}
@@ -898,7 +898,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                                 errorText: ev.error ?? null,
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs text-blue-600 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 text-xs text-blue-600 hover:bg-slate-100 cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" /> Inspekcja
                           </button>
@@ -914,21 +914,21 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
       ) : (
         <div className="space-y-6">
           {/* Trace Auto-Optimizer Overview Banner */}
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Zap className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <Zap className="w-4 h-4 text-emerald-600" />
                 <h2 className="text-sm font-semibold">
                   Analizator Śladów &amp; Optymalizator Przyszłych Promptów MCP
                 </h2>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 Każde wywołanie narzędzia MCP (<code className="font-mono">installToolTracing</code>) automatycznie rejestruje czas trwania, tokeny, błędy oraz argumenty w <code className="font-mono">.agent-env/traces</code>. Silnik <code className="font-mono">TracePromptOptimizer</code> analizuje te dane, wykrywa duplikaty, pętle retry i nadmiarowe grupy narzędzi, a następnie przepisuje przyszłe prompty z pre-iniekcją kotwic pamięci i przycięciem schematu.
               </p>
             </div>
 
             {optimizerReport && (
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-slate-200">
                 <div>
                   <p className="text-[11px] text-slate-500">Zebrane zdarzenia śladów</p>
                   <p className="text-lg font-bold font-mono tabular-nums">
@@ -937,25 +937,25 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 </div>
                 <div>
                   <p className="text-[11px] text-slate-500">Duplikaty / Pętle błędów</p>
-                  <p className="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                  <p className="text-lg font-bold font-mono tabular-nums text-amber-600">
                     {optimizerReport.telemetrySummary.duplicateCallsDetected} / {optimizerReport.telemetrySummary.retryLoopsDetected}
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-slate-500">Zmarnowane tokeny w śladach</p>
-                  <p className="text-lg font-bold font-mono tabular-nums text-red-600 dark:text-red-400">
+                  <p className="text-lg font-bold font-mono tabular-nums text-red-600">
                     {optimizerReport.telemetrySummary.totalWastedTokensInTraces.toLocaleString('pl-PL')} tok
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-slate-500">Średnia redukcja tokenów</p>
-                  <p className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                  <p className="text-lg font-bold font-mono tabular-nums text-emerald-600">
                     -{optimizerReport.telemetrySummary.avgProjectedTokenReductionPct}%
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-slate-500">Przyspieszenie wykonania</p>
-                  <p className="text-lg font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+                  <p className="text-lg font-bold font-mono tabular-nums text-blue-600">
                     -{optimizerReport.telemetrySummary.avgProjectedSpeedupPct}% czasu
                   </p>
                 </div>
@@ -967,14 +967,14 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <form
               onSubmit={(e) => void handleOptimizePrompt(e)}
-              className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
+              className="lg:col-span-6 bg-white border border-slate-200 rounded-lg p-5 space-y-4"
             >
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                 Optymalizuj przyszły prompt na bazie zebranych śladów
               </h3>
 
               <div className="space-y-1">
-                <label htmlFor="opt-prompt-input" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                <label htmlFor="opt-prompt-input" className="block text-[11px] font-medium text-slate-600">
                   Surowy prompt zadania
                 </label>
                 <textarea
@@ -982,13 +982,13 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   rows={4}
                   value={optPromptInput}
                   onChange={(e) => setOptPromptInput(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label htmlFor="opt-max-steps" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  <label htmlFor="opt-max-steps" className="block text-[11px] font-medium text-slate-600">
                     Początkowy limit kroków
                   </label>
                   <input
@@ -998,11 +998,11 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     max={30}
                     value={optMaxSteps}
                     onChange={(e) => setOptMaxSteps(Number.parseInt(e.target.value, 10) || 8)}
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="opt-save-slug" className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  <label htmlFor="opt-save-slug" className="block text-[11px] font-medium text-slate-600">
                     Zapisz jako szablon MCP Prompt (opcjonalnie)
                   </label>
                   <input
@@ -1011,7 +1011,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     value={optSaveSlug}
                     onChange={(e) => setOptSaveSlug(e.target.value)}
                     placeholder="np. fast-workspace-audit"
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
               </div>
@@ -1027,9 +1027,9 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             </form>
 
             {/* Optimized Prompt Output */}
-            <section className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3">
+            <section className="lg:col-span-6 bg-white border border-slate-200 rounded-lg p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                   Wynikowy Prompt Zoptymalizowany
                 </h3>
                 {optResult && (
@@ -1041,7 +1041,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         window.setTimeout(() => setCopiedOptPrompt(false), 1800)
                       }
                     }}
-                    className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline cursor-pointer"
                   >
                     {copiedOptPrompt ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedOptPrompt ? 'Skopiowano' : 'Kopiuj prompt'}
@@ -1051,7 +1051,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
               {optResult ? (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2 p-3 rounded-md bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs font-mono tabular-nums">
+                  <div className="grid grid-cols-3 gap-2 p-3 rounded-md bg-emerald-50/70 border border-emerald-200 text-xs font-mono tabular-nums">
                     <div>
                       <span className="text-[10px] text-slate-500 block">Tokeny (Przed ➔ Po)</span>
                       <strong>
@@ -1071,11 +1071,11 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       </strong>
                     </div>
                   </div>
-                  <pre className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
+                  <pre tabIndex={0} className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
                     {optResult.optimization.optimizedPrompt}
                   </pre>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-slate-500">
                       {optResult.optimization.qualityGainSummary}
                     </p>
                     <button
@@ -1099,7 +1099,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Kliknij „Przeanalizuj ślady i zoptymalizuj prompt”, aby automatycznie dobrać pasującego skilla wektorowo, wstrzyknąć kotwice z pamięci MCP, przyciąć nieużywane schematy narzędzi i zastosować wyuczone reguły przyspieszania.
                 </p>
               )}
@@ -1108,16 +1108,16 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
           {/* Top Slow or Noisy Tools Telemetry Table */}
           {optimizerReport && optimizerReport.topSlowOrNoisyTools.length > 0 && (
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                   Najbardziej kosztowne lub zawodne narzędzia ze śladów ({optimizerReport.topSlowOrNoisyTools.length})
                 </h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-slate-200 text-slate-500">
                       <th className="py-2.5 px-4 font-medium">Narzędzie</th>
                       <th className="py-2.5 px-4 font-medium">Wywołania</th>
                       <th className="py-2.5 px-4 font-medium">Błędy</th>
@@ -1126,23 +1126,23 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       <th className="py-2.5 px-4 font-medium">Rekomendacja optymalizatora</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-200">
                     {optimizerReport.topSlowOrNoisyTools.map((tool) => (
-                      <tr key={tool.tool} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="py-2.5 px-4 font-mono font-semibold text-slate-900 dark:text-slate-100">
+                      <tr key={tool.tool} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-4 font-mono font-semibold text-slate-900">
                           {tool.tool}
                         </td>
                         <td className="py-2.5 px-4 font-mono tabular-nums">{tool.calls}</td>
                         <td
                           className={`py-2.5 px-4 font-mono tabular-nums ${
-                            tool.errors > 0 ? 'text-red-600 dark:text-red-400 font-semibold' : ''
+                            tool.errors > 0 ? 'text-red-600 font-semibold' : ''
                           }`}
                         >
                           {tool.errors}
                         </td>
                         <td className="py-2.5 px-4 font-mono tabular-nums">{tool.avgTokens} tok</td>
                         <td className="py-2.5 px-4 font-mono tabular-nums">{tool.p95Ms} ms</td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{tool.recommendation}</td>
+                        <td className="py-2.5 px-4 text-slate-600">{tool.recommendation}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1153,23 +1153,23 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
           {/* Learned Directives Table */}
           {optimizerReport && (
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                   Wyuczone Dyrektywy Optymalizacji na Podstawie Zebranych Śladów ({optimizerReport.learnedDirectives.length})
                 </h3>
               </div>
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              <div className="divide-y divide-slate-200">
                 {optimizerReport.learnedDirectives.map((dir) => (
                   <div key={dir.id} className="p-4 space-y-1.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">{dir.title}</span>
-                      <span className="font-mono tabular-nums text-[11px] text-emerald-600 dark:text-emerald-400">
+                      <span className="font-semibold text-slate-900">{dir.title}</span>
+                      <span className="font-mono tabular-nums text-[11px] text-emerald-600">
                         -{dir.estimatedTokenSavingsPerRun} tok/run · -{dir.estimatedLatencySavingsMs} ms · Dowody: {dir.evidenceTracesCount} śladów · Pewność: {dir.confidencePct}%
                       </span>
                     </div>
-                    <p className="text-slate-700 dark:text-slate-300">{dir.ruleText}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{dir.rationale}</p>
+                    <p className="text-slate-700">{dir.ruleText}</p>
+                    <p className="text-[11px] text-slate-500">{dir.rationale}</p>
                   </div>
                 ))}
               </div>
@@ -1178,21 +1178,21 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
           {/* Historical Optimizations Log */}
           {optimizerReport && optimizerReport.recentOptimizations.length > 0 && (
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                   Historia Zoptymalizowanych Promptów ({optimizerReport.recentOptimizations.length})
                 </h3>
               </div>
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              <div className="divide-y divide-slate-200">
                 {optimizerReport.recentOptimizations.map((entry) => (
                   <div key={entry.id} className="p-4 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-medium text-slate-900 dark:text-slate-100 line-clamp-1">
+                        <p className="font-medium text-slate-900 line-clamp-1">
                           {entry.originalPrompt}
                         </p>
-                        <p className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="font-mono tabular-nums text-[11px] text-slate-500">
                           {formatTimestamp(entry.createdAt)} · {entry.estimatedTokensBefore} ➔ {entry.estimatedTokensAfter} tok (-{entry.tokenSavingsPct}%) · maxSteps: {entry.recommendedMaxSteps} · skill: {entry.recommendedSkillSlug ?? 'auto'}
                         </p>
                       </div>
@@ -1209,7 +1209,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                             sourceLabel: `Historia Optymalizatora (-${entry.tokenSavingsPct}% tok)`,
                           })
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-blue-300 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-blue-300 text-blue-600 hover:bg-blue-50 cursor-pointer shrink-0"
                       >
                         <Play className="w-3 h-3" />
                         Użyj w Poligonie
@@ -1219,7 +1219,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       <summary className="cursor-pointer text-[11px] text-slate-500 hover:underline">
                         Podgląd przepisanej instrukcji ({entry.appliedDirectiveIds.length} dyrektyw, {entry.injectedMemoryKeys.length} kotwic pamięci)
                       </summary>
-                      <pre className="mt-2 p-3 rounded bg-slate-900 text-slate-100 text-[11px] font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
+                      <pre tabIndex={0} className="mt-2 p-3 rounded bg-slate-900 text-slate-100 text-[11px] font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
                         {entry.optimizedPrompt}
                       </pre>
                     </details>

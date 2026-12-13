@@ -438,14 +438,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex p-1 rounded-lg bg-slate-200/70 dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+        <div className="inline-flex p-1 rounded-lg bg-slate-200/70 border border-slate-200">
           <button
             type="button"
             onClick={() => setSubTab('workflows')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'workflows'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white text-slate-900'
+                : 'text-slate-600'
             }`}
           >
             <Workflow className="w-3.5 h-3.5" />
@@ -456,8 +456,8 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
             onClick={() => setSubTab('rag')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'rag'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white text-slate-900'
+                : 'text-slate-600'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -479,7 +479,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Odśwież
           </button>
@@ -487,12 +487,12 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
           {feedback}
         </div>
       )}
@@ -502,7 +502,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           {showBuilder && (
             <form
               onSubmit={handleSaveWorkflow}
-              className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
+              className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
             >
               <datalist id="wf-mcp-tools-datalist">
                 {catalogTools.map((t) => (
@@ -520,14 +520,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       ? `Edycja Workflow (${editingWorkflowId})`
                       : 'Kreator wieloetapowego Workflow (MCP + AI + Pod-agenci)'}
                   </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     Katalog narzędzi zawiera <span className="font-mono tabular-nums">{catalogTools.length}</span> pozycji (w tym zamontowane narzędzia <code className="font-mono">bridge_*</code>).
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setWfSteps((prev) => [...prev, emptyStep(prev.length + 1)])}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Dodaj krok
                 </button>
@@ -540,7 +540,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     value={wfName}
                     onChange={(e) => setWfName(e.target.value)}
                     placeholder="np. RAG + Synteza Mistral + Zapis pamięci"
-                    className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
                 <div>
@@ -550,7 +550,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     value={wfDesc}
                     onChange={(e) => setWfDesc(e.target.value)}
                     placeholder="Krótki opis celu pipeline-u"
-                    className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
               </div>
@@ -559,7 +559,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 {wfSteps.map((step, idx) => (
                   <div
                     key={idx}
-                    className="p-3.5 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-3"
+                    className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-3"
                   >
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
                       <div>
@@ -570,7 +570,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           onChange={(e) =>
                             setWfSteps((prev) => prev.map((it, i) => (i === idx ? { ...it, id: e.target.value } : it)))
                           }
-                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
                         />
                       </div>
                       <div>
@@ -581,7 +581,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           onChange={(e) =>
                             setWfSteps((prev) => prev.map((it, i) => (i === idx ? { ...it, title: e.target.value } : it)))
                           }
-                          className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
                         />
                       </div>
                       <div>
@@ -593,7 +593,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                               prev.map((it, i) => (i === idx ? { ...it, kind: e.target.value as WorkflowStepKind } : it)),
                             )
                           }
-                          className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                          className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
                         >
                           <option value="mcp_tool">Wywołanie narzędzia MCP</option>
                           <option value="ai_prompt">Prompt AI (dowolny dostawca)</option>
@@ -617,7 +617,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           <button
                             type="button"
                             onClick={() => setWfSteps((prev) => prev.filter((_, i) => i !== idx))}
-                            className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded cursor-pointer"
+                            className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer"
                             aria-label="Usuń krok"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -638,7 +638,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                               setWfSteps((prev) => prev.map((it, i) => (i === idx ? { ...it, toolName: e.target.value } : it)))
                             }
                             placeholder="np. rag_search, git_status, memory_set, bridge_*"
-                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
                           />
                         </div>
                         <div>
@@ -651,7 +651,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                 prev.map((it, i) => (i === idx ? { ...it, toolArgsJson: e.target.value } : it)),
                               )
                             }
-                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
                           />
                         </div>
                       </div>
@@ -667,7 +667,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                   prev.map((it, i) => (i === idx ? { ...it, providerId: e.target.value } : it)),
                                 )
                               }
-                              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
                             >
                               <option value="">Domyślny aktywny dostawca</option>
                               {providers.map((p) => (
@@ -686,13 +686,13 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                 setWfSteps((prev) => prev.map((it, i) => (i === idx ? { ...it, model: e.target.value } : it)))
                               }
                               placeholder="domyślny model dostawcy"
-                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
                             />
                           </div>
                         </div>
 
                         {step.kind === 'agent_run' && (
-                          <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                          <div className="space-y-3 pt-2 border-t border-slate-200">
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                               <div>
                                 <label className="block text-[11px] font-medium mb-1">Skill pod-agenta (opcjonalnie)</label>
@@ -703,7 +703,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                       prev.map((it, i) => (i === idx ? { ...it, skillSlug: e.target.value } : it)),
                                     )
                                   }
-                                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
                                 >
                                   <option value="">(Brak przypiętego skilla)</option>
                                   {skills.map((sk) => (
@@ -727,7 +727,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                       ),
                                     )
                                   }
-                                  className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                                  className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-white border border-slate-300"
                                 />
                               </div>
                               <label className="inline-flex items-center gap-2 text-xs pb-1.5 cursor-pointer">
@@ -746,7 +746,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
 
                             {toolGroups.length > 0 && (
                               <div>
-                                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1.5">
+                                <p className="text-[11px] font-medium text-slate-600 mb-1.5">
                                   Dozwolone grupy narzędzi pod-agenta ({step.allowedToolGroups.length || 'domyślne wszystkie'}):
                                 </p>
                                 <div className="flex flex-wrap gap-1.5">
@@ -759,8 +759,8 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                         onClick={() => toggleStepGroup(idx, grp.group)}
                                         className={`px-2 py-1 text-[11px] font-mono rounded border transition-colors cursor-pointer ${
                                           active
-                                            ? 'bg-blue-600/15 border-blue-500 text-blue-700 dark:text-blue-300'
-                                            : 'bg-white dark:bg-[#111827] border-slate-300 dark:border-slate-700 text-slate-500'
+                                            ? 'bg-blue-600/15 border-blue-500 text-blue-700'
+                                            : 'bg-white border-slate-300 text-slate-500'
                                         }`}
                                       >
                                         {grp.group} ({grp.tools.length})
@@ -781,7 +781,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             onChange={(e) =>
                               setWfSteps((prev) => prev.map((it, i) => (i === idx ? { ...it, prompt: e.target.value } : it)))
                             }
-                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
                           />
                         </div>
                       </div>
@@ -797,7 +797,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     setShowBuilder(false)
                     setEditingWorkflowId(null)
                   }}
-                  className="px-3.5 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs rounded-md border border-slate-300 cursor-pointer"
                 >
                   Anuluj
                 </button>
@@ -824,22 +824,22 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <aside className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+            <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200">
                 <h2 className="text-sm font-semibold">Zapisane Workflow ({workflows.length})</h2>
               </div>
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              <div className="divide-y divide-slate-200">
                 {workflows.map((wf) => (
                   <button
                     key={wf.id}
                     type="button"
                     onClick={() => setSelectedWorkflowId(wf.id)}
                     className={`w-full px-4 py-3 text-left transition-colors cursor-pointer ${
-                      wf.id === selectedWorkflowId ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      wf.id === selectedWorkflowId ? 'bg-blue-50/70' : 'hover:bg-slate-50'
                     }`}
                   >
                     <p className="text-xs font-semibold">{wf.name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">{wf.description}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{wf.description}</p>
                     <p className="text-[11px] font-mono text-slate-500 mt-1">
                       {wf.id} · {wf.steps.length} kroków
                     </p>
@@ -850,11 +850,11 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
 
             <div className="lg:col-span-8 space-y-5">
               {selectedWorkflow && (
-                <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200">
                     <div>
                       <h3 className="text-base font-semibold">{selectedWorkflow.name}</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{selectedWorkflow.description}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{selectedWorkflow.description}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -869,14 +869,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       <button
                         type="button"
                         onClick={() => openEditBuilder(selectedWorkflow)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" /> Edytuj
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDeleteWorkflow(selectedWorkflow.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-red-300 text-red-600 hover:bg-red-50 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> Usuń
                       </button>
@@ -889,29 +889,29 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       rows={3}
                       value={runInputsRaw}
                       onChange={(e) => setRunInputsRaw(e.target.value)}
-                      className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Kroki pipeline-u:</p>
+                    <p className="text-xs font-semibold text-slate-700">Kroki pipeline-u:</p>
                     {selectedWorkflow.steps.map((st, idx) => (
                       <div
                         key={st.id}
-                        className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2"
+                        className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2"
                       >
                         <div className="space-y-0.5">
                           <div>
                             <span className="font-mono tabular-nums text-slate-500 mr-2">#{idx + 1} [{st.id}]</span>
                             <span className="font-semibold">{st.title}</span>
-                            <span className="ml-2 font-mono text-[11px] text-blue-600 dark:text-blue-400">
+                            <span className="ml-2 font-mono text-[11px] text-blue-600">
                               {st.kind === 'mcp_tool'
                                 ? `MCP: ${st.toolName}`
                                 : `${st.kind}${st.model ? ` (${st.model})` : ''}`}
                             </span>
                           </div>
                           {st.kind === 'agent_run' && (
-                            <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                            <p className="text-[11px] font-mono tabular-nums text-slate-500">
                               {[
                                 st.skillSlug ? `skill: ${st.skillSlug}` : null,
                                 `maxSteps: ${st.maxSteps ?? 6}`,
@@ -933,14 +933,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               )}
 
               {/* Execution History & Step Trace */}
-              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+              <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">Historia wykonań ({runs.length})</h3>
                   {runs.length > 0 && (
                     <select
                       value={selectedRun?.id ?? ''}
                       onChange={(e) => setSelectedRun(runs.find((r) => r.id === e.target.value) ?? null)}
-                      className="px-2.5 py-1 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                      className="px-2.5 py-1 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                     >
                       {runs.map((r) => (
                         <option key={r.id} value={r.id}>
@@ -952,7 +952,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 </div>
 
                 {!selectedRun ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Brak zarejestrowanych uruchomień workflow. Kliknij „Uruchom pipeline”, aby wykonać wybrany scenariusz.
                   </p>
                 ) : (
@@ -963,7 +963,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     {selectedRun.stepResults.map((sr) => (
                       <div
                         key={sr.stepId}
-                        className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1.5"
+                        className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="font-semibold">
@@ -972,9 +972,9 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           <span
                             className={`font-mono ${
                               sr.status === 'ok'
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-emerald-600'
                                 : sr.status === 'error'
-                                  ? 'text-red-600 dark:text-red-400'
+                                  ? 'text-red-600'
                                   : 'text-slate-500'
                             }`}
                           >
@@ -985,14 +985,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           <button
                             type="button"
                             onClick={() => onNavigate('dojo', sr.runId!)}
-                            className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                            className="text-xs text-blue-600 hover:underline cursor-pointer"
                           >
                             Otwórz uruchomienie agenta {sr.runId} w Poligonie →
                           </button>
                         )}
-                        {sr.error && <p className="text-xs text-red-600 dark:text-red-400 font-mono">{sr.error}</p>}
+                        {sr.error && <p className="text-xs text-red-600 font-mono">{sr.error}</p>}
                         {sr.output && (
-                          <pre className="p-2.5 rounded bg-slate-900 text-slate-100 text-[11px] font-mono overflow-auto max-h-48 whitespace-pre-wrap break-words">
+                          <pre tabIndex={0} className="p-2.5 rounded bg-slate-900 text-slate-100 text-[11px] font-mono overflow-auto max-h-48 whitespace-pre-wrap break-words">
                             {sr.output}
                           </pre>
                         )}
@@ -1010,13 +1010,13 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           <div className="lg:col-span-5 space-y-5">
             <form
               onSubmit={handleIndexWorkspace}
-              className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3"
+              className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
             >
               <div className="flex items-center gap-2">
-                <FolderSearch className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <FolderSearch className="w-4 h-4 text-blue-600" />
                 <h2 className="text-sm font-semibold">Indeksuj pliki projektu do RAG</h2>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 Automatycznie pomija <code className="font-mono">.env</code>, klucze prywatne, <code className="font-mono">node_modules</code>, <code className="font-mono">.git</code> oraz binaria.
               </p>
               <div className="grid grid-cols-2 gap-3">
@@ -1027,7 +1027,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     value={indexPath}
                     onChange={(e) => setIndexPath(e.target.value)}
                     placeholder="np. src lub ."
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
                 <div>
@@ -1036,12 +1036,12 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     type="text"
                     value={indexCollection}
                     onChange={(e) => setIndexCollection(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <label className="text-xs text-slate-600 dark:text-slate-400">
+                <label className="text-xs text-slate-600">
                   Limit plików:
                   <input
                     type="number"
@@ -1049,7 +1049,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     max={200}
                     value={indexMaxFiles}
                     onChange={(e) => setIndexMaxFiles(Number.parseInt(e.target.value, 10) || 60)}
-                    className="ml-2 w-20 px-2 py-1 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="ml-2 w-20 px-2 py-1 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                   />
                 </label>
                 <button
@@ -1064,7 +1064,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
 
             <form
               onSubmit={handleIngestText}
-              className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3"
+              className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
             >
               <h2 className="text-sm font-semibold">Dodaj własny dokument / specyfikację</h2>
               <div className="grid grid-cols-2 gap-3">
@@ -1076,7 +1076,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     value={ingestTitle}
                     onChange={(e) => setIngestTitle(e.target.value)}
                     placeholder="np. Architektura API v2"
-                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
                 <div>
@@ -1085,7 +1085,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     type="text"
                     value={ingestCollection}
                     onChange={(e) => setIngestCollection(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
               </div>
@@ -1095,7 +1095,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 value={ingestContent}
                 onChange={(e) => setIngestContent(e.target.value)}
                 placeholder="Wklej treść dokumentacji, procedury lub fragment kodu…"
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
               />
               <button
                 type="submit"
@@ -1110,10 +1110,10 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           <div className="lg:col-span-7 space-y-5">
             <form
               onSubmit={handleRagSearch}
-              className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3"
+              className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
             >
               <div className="flex items-center gap-2">
-                <Search className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <Search className="w-4 h-4 text-blue-600" />
                 <h2 className="text-sm font-semibold">Wyszukiwanie hybrydowe (BM25 + semantyka trigramowa)</h2>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1122,12 +1122,12 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   value={ragQuery}
                   onChange={(e) => setRagQuery(e.target.value)}
                   placeholder="Zadaj pytanie lub podaj słowa kluczowe z kodu / dokumentacji…"
-                  className="flex-1 min-w-[200px] px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="flex-1 min-w-[200px] px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
                 />
                 <select
                   value={ragSearchCol}
                   onChange={(e) => setRagSearchCol(e.target.value)}
-                  className="px-2.5 py-2 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="px-2.5 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                 >
                   <option value="">Wszystkie kolekcje</option>
                   {collections.map((c) => (
@@ -1153,17 +1153,17 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     ragHits.map((hit) => (
                       <div
                         key={`${hit.docId}-${hit.chunkIndex}`}
-                        className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1.5"
+                        className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                          <span className="font-semibold text-blue-600 dark:text-blue-400">
+                          <span className="font-semibold text-blue-600">
                             {hit.sourcePath ?? hit.title} (L{hit.startLine}–{hit.endLine})
                           </span>
                           <span className="text-slate-500">
                             kolekcja: {hit.collection} · score: {hit.score}
                           </span>
                         </div>
-                        <pre className="p-2.5 rounded bg-slate-900 text-slate-100 text-[11px] font-mono overflow-auto max-h-40 whitespace-pre-wrap break-words">
+                        <pre tabIndex={0} className="p-2.5 rounded bg-slate-900 text-slate-100 text-[11px] font-mono overflow-auto max-h-40 whitespace-pre-wrap break-words">
                           {hit.excerpt}
                         </pre>
                       </div>
@@ -1173,8 +1173,8 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               )}
             </form>
 
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Zaindeksowane dokumenty ({documents.length})</h3>
                 <span className="text-xs font-mono text-slate-500">{collections.length} kolekcji</span>
               </div>
@@ -1183,7 +1183,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   Indeks RAG jest pusty. Zaindeksuj katalog <code className="font-mono">src</code> po lewej stronie lub dodaj własny dokument.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-80 overflow-y-auto">
+                <div className="divide-y divide-slate-200 max-h-80 overflow-y-auto">
                   {documents.map((doc) => (
                     <div key={doc.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
                       <div className="min-w-0">
@@ -1195,7 +1195,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       <button
                         type="button"
                         onClick={() => void handleDeleteDoc(doc.id)}
-                        className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded shrink-0 cursor-pointer"
+                        className="p-1.5 text-red-600 hover:bg-red-50 rounded shrink-0 cursor-pointer"
                         aria-label="Usuń dokument"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

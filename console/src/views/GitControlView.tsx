@@ -125,18 +125,18 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold">Git i Kontrola Wersji Repozytorium</h2>
           {status?.isRepo ? (
-            <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs font-mono tabular-nums text-slate-500 mt-0.5">
               Gałąź: {status.branch ?? 'detached'} · Staged: {status.staged.length} · Zmienione: {status.unstaged.length} · Nowe: {status.untracked.length} · Stan:{' '}
-              <span className={status.clean ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
+              <span className={status.clean ? 'text-emerald-600' : 'text-amber-600'}>
                 {status.clean ? 'czysty' : 'niezatwierdzone zmiany'}
               </span>
             </p>
           ) : (
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Katalog roboczy nie jest jeszcze repozytorium Git.
             </p>
           )}
@@ -155,7 +155,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
           <button
             type="button"
             onClick={() => void loadGit()}
-            className="p-2 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="p-2 rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
             aria-label="Odśwież status Git"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -164,26 +164,26 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
           {feedback}
         </div>
       )}
 
       {loading ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 h-64 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
-          <div className="lg:col-span-7 h-64 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
+          <div className="lg:col-span-5 h-64 rounded-lg bg-slate-100 animate-pulse" />
+          <div className="lg:col-span-7 h-64 rounded-lg bg-slate-100 animate-pulse" />
         </div>
       ) : !status?.isRepo ? (
-        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-8 text-center space-y-3">
+        <section className="bg-white border border-slate-200 rounded-lg p-8 text-center space-y-3">
           <GitBranch className="w-6 h-6 mx-auto text-slate-400" />
           <p className="text-sm font-medium">Brak repozytorium Git w przestrzeni roboczej</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
             Zainicjalizuj repozytorium, aby agenci mogli korzystać z narzędzi <code className="font-mono">git_status</code>,{' '}
             <code className="font-mono">git_diff</code>, <code className="font-mono">git_branch</code> oraz{' '}
             <code className="font-mono">git_commit</code> pod nadzorem Bramki Zgód.
@@ -194,21 +194,21 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left: Changed Files + Commit Form + Branches */}
             <div className="lg:col-span-5 space-y-6">
-              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
                   <h3 className="text-sm font-semibold">Zmiany robocze</h3>
                   <button
                     type="button"
                     onClick={() => setDiffPath(null)}
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="text-xs text-blue-600 hover:underline cursor-pointer"
                   >
                     Pełny diff
                   </button>
                 </div>
                 {status.clean ? (
-                  <p className="p-5 text-xs text-slate-500 dark:text-slate-400">Brak zmodyfikowanych plików w katalogu roboczym.</p>
+                  <p className="p-5 text-xs text-slate-500">Brak zmodyfikowanych plików w katalogu roboczym.</p>
                 ) : (
-                  <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-60 overflow-y-auto text-xs">
+                  <div className="divide-y divide-slate-200 max-h-60 overflow-y-auto text-xs">
                     {status.staged.map((f) => (
                       <button
                         key={`s-${f.path}`}
@@ -217,10 +217,10 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                           setDiffPath(f.path)
                           setDiffStaged(true)
                         }}
-                        className="w-full px-5 py-2 text-left flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
+                        className="w-full px-5 py-2 text-left flex items-center justify-between hover:bg-slate-50 cursor-pointer"
                       >
                         <span className="font-mono truncate">{f.path}</span>
-                        <span className="font-mono text-emerald-600 dark:text-emerald-400 shrink-0">staged ({f.indexStatus})</span>
+                        <span className="font-mono text-emerald-600 shrink-0">staged ({f.indexStatus})</span>
                       </button>
                     ))}
                     {status.unstaged.map((f) => (
@@ -231,14 +231,14 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                           setDiffPath(f.path)
                           setDiffStaged(false)
                         }}
-                        className="w-full px-5 py-2 text-left flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
+                        className="w-full px-5 py-2 text-left flex items-center justify-between hover:bg-slate-50 cursor-pointer"
                       >
                         <span className="font-mono truncate">{f.path}</span>
-                        <span className="font-mono text-amber-600 dark:text-amber-400 shrink-0">modified ({f.worktreeStatus})</span>
+                        <span className="font-mono text-amber-600 shrink-0">modified ({f.worktreeStatus})</span>
                       </button>
                     ))}
                     {status.untracked.map((path) => (
-                      <div key={`n-${path}`} className="px-5 py-2 flex items-center justify-between text-slate-500 dark:text-slate-400">
+                      <div key={`n-${path}`} className="px-5 py-2 flex items-center justify-between text-slate-500">
                         <span className="font-mono truncate">{path}</span>
                         <span className="font-mono shrink-0">untracked</span>
                       </div>
@@ -246,8 +246,8 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                   </div>
                 )}
 
-                <form onSubmit={(e) => void handleCommit(e)} className="p-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
-                  <label htmlFor="git-commit-msg" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                <form onSubmit={(e) => void handleCommit(e)} className="p-5 border-t border-slate-200 space-y-3">
+                  <label htmlFor="git-commit-msg" className="block text-xs font-medium text-slate-700">
                     Zatwierdź zmiany (Commit)
                   </label>
                   <input
@@ -256,10 +256,10 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                     value={commitMessage}
                     onChange={(e) => setCommitMessage(e.target.value)}
                     placeholder="np. feat: dodanie integracji narzędzi MCP"
-                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
                       <input type="checkbox" checked={stageAll} onChange={(e) => setStageAll(e.target.checked)} />
                       <span>Dodaj wszystkie zmiany (git add -A)</span>
                     </label>
@@ -276,23 +276,23 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
               </section>
 
               {/* Branch Management */}
-              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3">
+              <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
                 <h3 className="text-sm font-semibold">Gałęzie lokalne ({data?.branches.length ?? 0})</h3>
                 <div className="space-y-1.5 max-h-44 overflow-y-auto">
                   {(data?.branches ?? []).map((br) => (
                     <div key={br.name} className="flex items-center justify-between gap-2 text-xs py-1">
                       <div className="min-w-0">
-                        <span className={`font-mono ${br.current ? 'font-semibold text-blue-600 dark:text-blue-400' : ''}`}>
+                        <span className={`font-mono ${br.current ? 'font-semibold text-blue-600' : ''}`}>
                           {br.name}
                         </span>
-                        <span className="text-slate-500 dark:text-slate-400 font-mono ml-2">{br.commit}</span>
+                        <span className="text-slate-500 font-mono ml-2">{br.commit}</span>
                       </div>
                       {!br.current && (
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => void handleBranchAction('checkout', br.name)}
-                          className="px-2.5 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          className="px-2.5 py-1 text-[11px] rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                         >
                           Przełącz
                         </button>
@@ -300,19 +300,19 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                     </div>
                   ))}
                 </div>
-                <div className="flex gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex gap-2 pt-2 border-t border-slate-200">
                   <input
                     type="text"
                     value={newBranchName}
                     onChange={(e) => setNewBranchName(e.target.value)}
                     placeholder="Nowa gałąź (np. feat/agent-tools)"
-                    className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                   />
                   <button
                     type="button"
                     disabled={busy || !newBranchName.trim()}
                     onClick={() => void handleBranchAction('create', newBranchName)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Utwórz</span>
@@ -322,20 +322,20 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
             </div>
 
             {/* Right: Diff Viewer */}
-            <section className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold">Podgląd różnic (git diff)</h3>
-                  <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                  <p className="text-xs font-mono text-slate-500">
                     Zakres: {diffPath ?? 'całe repozytorium'} · tryb: {diffStaged ? 'staged (--cached)' : 'worktree'}
                   </p>
                 </div>
-                <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100 dark:bg-[#0B0F17]">
+                <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100">
                   <button
                     type="button"
                     onClick={() => setDiffStaged(false)}
                     className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
-                      !diffStaged ? 'bg-white dark:bg-[#111827] font-medium shadow-sm' : 'text-slate-500'
+                      !diffStaged ? 'bg-white font-medium shadow-sm' : 'text-slate-500'
                     }`}
                   >
                     Worktree
@@ -344,14 +344,14 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                     type="button"
                     onClick={() => setDiffStaged(true)}
                     className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
-                      diffStaged ? 'bg-white dark:bg-[#111827] font-medium shadow-sm' : 'text-slate-500'
+                      diffStaged ? 'bg-white font-medium shadow-sm' : 'text-slate-500'
                     }`}
                   >
                     Staged
                   </button>
                 </div>
               </div>
-              <div className="p-4 bg-[#0B0F17] text-slate-100 font-mono text-[11px] overflow-x-auto max-h-[520px] overflow-y-auto">
+              <div className="p-4 bg-[var(--bg)] text-slate-100 font-mono text-[11px] overflow-x-auto max-h-[520px] overflow-y-auto">
                 {diffLoading ? (
                   <p className="text-slate-400">Ładowanie różnic…</p>
                 ) : !diffText.trim() ? (
@@ -379,30 +379,30 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
           </div>
 
           {/* Commit History Table */}
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+          <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200">
               <h3 className="text-sm font-semibold">Historia ostatnich commitów</h3>
             </div>
             {(data?.commits.length ?? 0) === 0 ? (
-              <p className="p-5 text-xs text-slate-500 dark:text-slate-400">Repozytorium nie zawiera jeszcze żadnych commitów.</p>
+              <p className="p-5 text-xs text-slate-500">Repozytorium nie zawiera jeszcze żadnych commitów.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-slate-200 text-slate-500">
                       <th className="py-2.5 px-5 font-medium">SHA</th>
                       <th className="py-2.5 px-4 font-medium">Komunikat</th>
                       <th className="py-2.5 px-4 font-medium">Autor</th>
                       <th className="py-2.5 px-5 font-medium text-right">Data</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-200">
                     {data!.commits.map((c) => (
-                      <tr key={c.hash} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                        <td className="py-2.5 px-5 font-mono text-blue-600 dark:text-blue-400">{c.shortHash}</td>
+                      <tr key={c.hash} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-5 font-mono text-blue-600">{c.shortHash}</td>
                         <td className="py-2.5 px-4">{c.subject}</td>
-                        <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">{c.authorName}</td>
-                        <td className="py-2.5 px-5 font-mono tabular-nums text-right text-slate-500 dark:text-slate-400">
+                        <td className="py-2.5 px-4 text-slate-500">{c.authorName}</td>
+                        <td className="py-2.5 px-5 font-mono tabular-nums text-right text-slate-500">
                           {formatTimestamp(c.date)}
                         </td>
                       </tr>

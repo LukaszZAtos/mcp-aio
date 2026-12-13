@@ -86,7 +86,7 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
     domainKey: 'security-audit',
     label: 'Bezpieczeństwo, Audyt & Guardrails',
     shortLabel: 'Bezpieczeństwo & Audyt',
-    color: '#ef4444',
+    color: 'var(--chart-5)',
     description: 'Skille weryfikacji uprawnień, polityk RBAC, izolacji sandboxów i ślady audytowe.',
     keywords: [
       'security',
@@ -110,7 +110,7 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
     domainKey: 'mcp-tools-bridge',
     label: 'Mosty MCP, Narzędzia & Integracje',
     shortLabel: 'Mosty MCP & Narzędzia',
-    color: '#3b82f6',
+    color: 'var(--chart-1)',
     description: 'Skille wywołań narzędzi MCP, mostów JSON-RPC 2.0, katalogów wtyczek i telemetrii transportu.',
     keywords: [
       'mcp',
@@ -133,7 +133,7 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
     domainKey: 'memory-rag-graph',
     label: 'Pamięć Grafowa, RAG & Indeksowanie',
     shortLabel: 'Pamięć Grafowa & RAG',
-    color: '#10b981',
+    color: 'var(--chart-3)',
     description: 'Skille zarządzania pamięcią trwałą, grafem wiedzy, odzyskiwaniem cache i wyszukiwaniem hybrydowym.',
     keywords: [
       'memory',
@@ -158,7 +158,7 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
     domainKey: 'orchestration-swarm',
     label: 'Orkiestracja, Swarm & Przepływy',
     shortLabel: 'Orkiestracja & Swarm',
-    color: '#06b6d4',
+    color: 'var(--chart-2)',
     description: 'Skille koordynacji wieloagentowej, delegowania zadań, routingu DAG i negocjacji Swarm.',
     keywords: [
       'swarm',
@@ -181,7 +181,7 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
     domainKey: 'evals-self-improvement',
     label: 'Ewaluacje, Refleksja & Samodoskonalenie',
     shortLabel: 'Ewaluacje & Refleksja',
-    color: '#8b5cf6',
+    color: 'var(--chart-2)',
     description: 'Skille samodoskonalenia, benchmarków jakości, analizy błędów wykonania i pętli refleksji.',
     keywords: [
       'eval',
@@ -1270,12 +1270,12 @@ export function D3FactSkillGraph({
     if (defs.empty()) {
       defs = svg.insert('defs', ':first-child')
       const markerDefs: Array<{ id: string; color: string }> = [
-        { id: 'arrow-default', color: '#475569' },
-        { id: 'arrow-selected', color: '#60a5fa' },
-        { id: 'arrow-search', color: '#f59e0b' },
-        { id: 'arrow-indirect', color: '#10b981' },
-        { id: 'arrow-hover', color: '#38bdf8' },
-        { id: 'arrow-path-highlight', color: '#fbbf24' },
+        { id: 'arrow-default', color: 'var(--muted)' },
+        { id: 'arrow-selected', color: 'var(--chart-1)' },
+        { id: 'arrow-search', color: 'var(--chart-4)' },
+        { id: 'arrow-indirect', color: 'var(--chart-3)' },
+        { id: 'arrow-hover', color: 'var(--chart-2)' },
+        { id: 'arrow-path-highlight', color: 'var(--chart-4)' },
       ]
       for (const m of markerDefs) {
         defs
@@ -1289,7 +1289,7 @@ export function D3FactSkillGraph({
           .attr('orient', 'auto')
           .append('path')
           .attr('d', 'M0,-4.5L9,0L0,4.5')
-          .attr('fill', m.color)
+          .style('fill', m.color)
       }
     }
 
@@ -1434,7 +1434,7 @@ export function D3FactSkillGraph({
       dragGuideX = dragGuideGroup
         .append('line')
         .attr('class', 'd3-drag-guide-x')
-        .attr('stroke', '#38bdf8')
+        .style('stroke', 'var(--chart-2)')
         .attr('stroke-width', 1)
         .attr('stroke-dasharray', '3 3')
         .attr('opacity', 0)
@@ -1444,7 +1444,7 @@ export function D3FactSkillGraph({
       dragGuideY = dragGuideGroup
         .append('line')
         .attr('class', 'd3-drag-guide-y')
-        .attr('stroke', '#38bdf8')
+        .style('stroke', 'var(--chart-2)')
         .attr('stroke-width', 1)
         .attr('stroke-dasharray', '3 3')
         .attr('opacity', 0)
@@ -1503,7 +1503,7 @@ export function D3FactSkillGraph({
         (enter) =>
           enter
             .append('path')
-            .attr('fill', 'none')
+            .style('fill', 'none')
             .attr('stroke-opacity', 0)
             .call((enterSel) => {
               enterSel
@@ -1541,19 +1541,19 @@ export function D3FactSkillGraph({
         if (isSel || isHit || d.indirect) return 'd3-edge-path d3-edge-flow-active'
         return 'd3-edge-path d3-edge-line'
       })
-      .attr('stroke', (d) => {
+      .style('stroke', (d) => {
         const s = getRef(d.source)
         const t = getRef(d.target)
-        if (selectedRef && (s === selectedRef || t === selectedRef)) return '#60a5fa'
+        if (selectedRef && (s === selectedRef || t === selectedRef)) return 'var(--chart-1)'
         if (
           activeAnimatedPathHighlight.edgeIds.has(d.id) ||
           (searchActive && (matchedEdgeIdSet.has(d.id) || matchedRefSet.has(s) || matchedRefSet.has(t)))
         ) {
-          return '#f59e0b'
+          return 'var(--chart-4)'
         }
         if (d.isHierarchicalClusterLink && d.clusterColor) return d.clusterColor
-        if (d.indirect) return '#10b981'
-        return '#475569'
+        if (d.indirect) return 'var(--chart-3)'
+        return 'var(--muted)'
       })
       .attr('stroke-width', (d) => {
         const s = getRef(d.source)
@@ -1595,8 +1595,8 @@ export function D3FactSkillGraph({
           enter
             .append('path')
             .attr('class', 'd3-path-highlight-glow')
-            .attr('fill', 'none')
-            .attr('stroke', (d) => d.clusterColor ?? '#f59e0b')
+            .style('fill', 'none')
+            .style('stroke', (d) => d.clusterColor ?? 'var(--chart-4)')
             .attr('stroke-width', 6.5)
             .attr('stroke-opacity', 0)
             .call((enterSel) => {
@@ -1604,7 +1604,7 @@ export function D3FactSkillGraph({
             }),
         (update) =>
           update
-            .attr('stroke', (d) => d.clusterColor ?? '#f59e0b')
+            .style('stroke', (d) => d.clusterColor ?? 'var(--chart-4)')
             .attr('stroke-opacity', 0.22),
         (exit) =>
           exit.transition('glow-exit').duration(200).attr('stroke-opacity', 0).remove(),
@@ -1618,9 +1618,9 @@ export function D3FactSkillGraph({
           enter
             .append('path')
             .attr('class', 'd3-animated-path-highlight')
-            .attr('fill', 'none')
-            .attr('stroke', (d) =>
-              activeFilterTags.length > 0 ? '#38bdf8' : d.clusterColor ?? '#fbbf24',
+            .style('fill', 'none')
+            .style('stroke', (d) =>
+              activeFilterTags.length > 0 ? 'var(--chart-2)' : d.clusterColor ?? 'var(--chart-4)',
             )
             .attr('stroke-width', 2.65)
             .attr('marker-end', 'url(#arrow-path-highlight)')
@@ -1630,8 +1630,8 @@ export function D3FactSkillGraph({
             }),
         (update) =>
           update
-            .attr('stroke', (d) =>
-              activeFilterTags.length > 0 ? '#38bdf8' : d.clusterColor ?? '#fbbf24',
+            .style('stroke', (d) =>
+              activeFilterTags.length > 0 ? 'var(--chart-2)' : d.clusterColor ?? 'var(--chart-4)',
             )
             .attr('stroke-opacity', 0.96),
         (exit) =>
@@ -1644,8 +1644,8 @@ export function D3FactSkillGraph({
       .join('circle')
       .attr('class', 'd3-path-highlight-particle')
       .attr('r', 3.3)
-      .attr('fill', activeFilterTags.length > 0 ? '#7dd3fc' : '#fef08a')
-      .attr('stroke', '#0f172a')
+      .style('fill', activeFilterTags.length > 0 ? 'var(--chart-1)' : 'var(--warn)')
+      .style('stroke', 'var(--surface)')
       .attr('stroke-width', 1)
 
     // 3. Animated signal particles traveling along edges during force-simulation ticks
@@ -1660,18 +1660,18 @@ export function D3FactSkillGraph({
         const isSel = Boolean(selectedRef && (s === selectedRef || t === selectedRef))
         return isSel ? 2.8 : 2.1
       })
-      .attr('fill', (d) => {
+      .style('fill', (d) => {
         const s = getRef(d.source)
         const t = getRef(d.target)
-        if (selectedRef && (s === selectedRef || t === selectedRef)) return '#38bdf8'
+        if (selectedRef && (s === selectedRef || t === selectedRef)) return 'var(--chart-2)'
         if (
           activeAnimatedPathHighlight.edgeIds.has(d.id) ||
           (searchActive && (matchedEdgeIdSet.has(d.id) || matchedRefSet.has(s) || matchedRefSet.has(t)))
         ) {
-          return '#fbbf24'
+          return 'var(--chart-4)'
         }
-        if (d.indirect) return '#34d399'
-        return '#94a3b8'
+        if (d.indirect) return 'var(--chart-3)'
+        return 'var(--muted)'
       })
       .attr('opacity', (d) => {
         const s = getRef(d.source)
@@ -1692,12 +1692,12 @@ export function D3FactSkillGraph({
       .attr('text-anchor', 'middle')
       .attr('font-size', '9px')
       .attr('font-family', 'JetBrains Mono, monospace')
-      .attr('fill', (d) => {
+      .style('fill', (d) => {
         const s = getRef(d.source)
         const t = getRef(d.target)
-        if (selectedRef && (s === selectedRef || t === selectedRef)) return '#93c5fd'
-        if (activeAnimatedPathHighlight.edgeIds.has(d.id)) return '#fde68a'
-        return '#94a3b8'
+        if (selectedRef && (s === selectedRef || t === selectedRef)) return 'var(--chart-1)'
+        if (activeAnimatedPathHighlight.edgeIds.has(d.id)) return 'var(--chart-4)'
+        return 'var(--muted)'
       })
       .attr('opacity', (d) => {
         const s = getRef(d.source)
@@ -1779,12 +1779,12 @@ export function D3FactSkillGraph({
       const color =
         mode === 'semantic-clusters' && d.clusterColor
           ? d.clusterColor
-          : (kindColors[d.kind] ?? '#94a3b8')
+          : (kindColors[d.kind] ?? 'var(--muted)')
       const pulseStroke =
         isSelected || isSpotlightCenter
-          ? '#38bdf8'
+          ? 'var(--chart-2)'
           : isHit || isTimelineStep
-            ? '#f59e0b'
+            ? 'var(--chart-4)'
             : color
 
       // 0. Enter transition burst halo ring when node enters after timeline/tag filtering
@@ -1792,8 +1792,8 @@ export function D3FactSkillGraph({
         g.append('circle')
           .attr('class', 'd3-node-enter-halo')
           .attr('r', 17)
-          .attr('fill', 'none')
-          .attr('stroke', '#38bdf8')
+          .style('fill', 'none')
+          .style('stroke', 'var(--chart-2)')
           .attr('stroke-width', 2)
       }
 
@@ -1820,8 +1820,8 @@ export function D3FactSkillGraph({
             .attr('height', baseSize)
             .attr('rx', 4)
             .attr('transform', 'rotate(45)')
-            .attr('fill', 'none')
-            .attr('stroke', pulseStroke)
+            .style('fill', 'none')
+            .style('stroke', pulseStroke)
             .attr('stroke-width', shouldPulsePrimary ? 1.8 : 1.2)
 
           if (shouldPulsePrimary) {
@@ -1833,8 +1833,8 @@ export function D3FactSkillGraph({
               .attr('height', baseSize)
               .attr('rx', 4)
               .attr('transform', 'rotate(45)')
-              .attr('fill', 'none')
-              .attr('stroke', pulseStroke)
+              .style('fill', 'none')
+              .style('stroke', pulseStroke)
               .attr('stroke-width', 1.3)
           }
         } else {
@@ -1842,16 +1842,16 @@ export function D3FactSkillGraph({
           g.append('circle')
             .attr('class', pulseClass)
             .attr('r', baseRadius)
-            .attr('fill', 'none')
-            .attr('stroke', pulseStroke)
+            .style('fill', 'none')
+            .style('stroke', pulseStroke)
             .attr('stroke-width', shouldPulsePrimary ? 1.9 : 1.25)
 
           if (shouldPulsePrimary) {
             g.append('circle')
               .attr('class', 'd3-node-pulse-ring-delayed')
               .attr('r', baseRadius)
-              .attr('fill', 'none')
-              .attr('stroke', pulseStroke)
+              .style('fill', 'none')
+              .style('stroke', pulseStroke)
               .attr('stroke-width', 1.35)
           }
         }
@@ -1861,8 +1861,8 @@ export function D3FactSkillGraph({
       g.append('circle')
         .attr('class', 'd3-kinetic-velocity-ring')
         .attr('r', 15)
-        .attr('fill', 'none')
-        .attr('stroke', '#38bdf8')
+        .style('fill', 'none')
+        .style('stroke', 'var(--chart-2)')
         .attr('stroke-width', 1.2)
         .attr('opacity', 0)
 
@@ -1870,8 +1870,8 @@ export function D3FactSkillGraph({
       g.append('circle')
         .attr('class', 'd3-node-pinned-ring')
         .attr('r', isSelected ? 20 : 17)
-        .attr('fill', 'none')
-        .attr('stroke', '#34d399')
+        .style('fill', 'none')
+        .style('stroke', 'var(--chart-3)')
         .attr('stroke-width', 1.7)
         .attr('opacity', d.pinned ? 0.9 : 0)
 
@@ -1880,8 +1880,8 @@ export function D3FactSkillGraph({
         g.append('circle')
           .attr('class', 'd3-node-match-halo pointer-events-none')
           .attr('r', isSelected ? 18 : 15)
-          .attr('fill', 'none')
-          .attr('stroke', isSpotlightCenter ? '#38bdf8' : '#f59e0b')
+          .style('fill', 'none')
+          .style('stroke', isSpotlightCenter ? 'var(--chart-2)' : 'var(--chart-4)')
           .attr('stroke-width', 1.8)
           .attr('stroke-dasharray', '3 2')
       }
@@ -1890,13 +1890,13 @@ export function D3FactSkillGraph({
       g.append('circle')
         .attr('class', 'd3-node-hover-ring pointer-events-none')
         .attr('r', isSelected ? 19 : 16)
-        .attr('fill', 'none')
-        .attr('stroke', '#38bdf8')
+        .style('fill', 'none')
+        .style('stroke', 'var(--chart-2)')
         .attr('stroke-width', 2)
         .attr('opacity', 0)
 
       // 6. Core shape (rotated rounded square for Skill, circle for Memory & other entities)
-      const strokeColor = isSelected ? '#ffffff' : isHit ? '#fde68a' : '#0b0f17'
+      const strokeColor = isSelected ? 'var(--text)' : isHit ? 'var(--chart-4)' : 'var(--bg)'
       const strokeWidth = isSelected ? 2.5 : 1.6
       const coreBreathClass =
         pulseMode !== 'off' && (isSelected || isHit || isTimelineStep || isHub)
@@ -1913,16 +1913,16 @@ export function D3FactSkillGraph({
           .attr('height', size)
           .attr('rx', 3.5)
           .attr('transform', 'rotate(45)')
-          .attr('fill', kindColors[d.kind] ?? color)
-          .attr('stroke', mode === 'semantic-clusters' && d.clusterColor ? d.clusterColor : strokeColor)
+          .style('fill', kindColors[d.kind] ?? color)
+          .style('stroke', mode === 'semantic-clusters' && d.clusterColor ? d.clusterColor : strokeColor)
           .attr('stroke-width', mode === 'semantic-clusters' ? 2.2 : strokeWidth)
       } else {
         const r = isSelected ? 11.5 : isHit ? 9.5 : d.kind === 'memory' ? 8.5 : 7.5
         g.append('circle')
           .attr('class', coreBreathClass)
           .attr('r', r)
-          .attr('fill', kindColors[d.kind] ?? color)
-          .attr('stroke', mode === 'semantic-clusters' && d.clusterColor ? d.clusterColor : strokeColor)
+          .style('fill', kindColors[d.kind] ?? color)
+          .style('stroke', mode === 'semantic-clusters' && d.clusterColor ? d.clusterColor : strokeColor)
           .attr('stroke-width', mode === 'semantic-clusters' ? 2.1 : strokeWidth)
       }
 
@@ -1933,10 +1933,10 @@ export function D3FactSkillGraph({
         .attr('text-anchor', 'middle')
         .attr('font-size', '10px')
         .attr('font-family', 'JetBrains Mono, monospace')
-        .attr('fill', () => {
-          if (d.ref === selectedRef) return '#f8fafc'
-          if ((searchActive && matchedRefSet.has(d.ref)) || isPathNode) return '#fde68a'
-          return '#cbd5e1'
+        .style('fill', () => {
+          if (d.ref === selectedRef) return 'var(--text)'
+          if ((searchActive && matchedRefSet.has(d.ref)) || isPathNode) return 'var(--chart-4)'
+          return 'var(--muted)'
         })
         .text(d.label.length > 22 ? `${d.label.slice(0, 21)}…` : d.label)
     })
@@ -1983,11 +1983,11 @@ export function D3FactSkillGraph({
           ? 'd3-cluster-hull-envelope d3-cluster-hull-active'
           : 'd3-cluster-hull-envelope',
       )
-      .attr('fill', (c) => c.color)
+      .style('fill', (c) => c.color)
       .attr('fill-opacity', (c) =>
         selectedClusterId === c.id ? 0.16 : selectedClusterId ? 0.04 : 0.09,
       )
-      .attr('stroke', (c) => c.color)
+      .style('stroke', (c) => c.color)
       .attr('stroke-width', (c) => (selectedClusterId === c.id ? 2.2 : 1.3))
       .attr('stroke-opacity', (c) =>
         selectedClusterId === c.id ? 0.88 : selectedClusterId ? 0.25 : 0.55,
@@ -1999,7 +1999,7 @@ export function D3FactSkillGraph({
 
     clusterHullSelection
       .select<SVGTextElement>('text.d3-cluster-hull-label')
-      .attr('fill', (c) => c.color)
+      .style('fill', (c) => c.color)
       .attr('opacity', (c) => (selectedClusterId && selectedClusterId !== c.id ? 0.35 : 0.95))
       .text(
         (c) =>
@@ -2147,13 +2147,13 @@ export function D3FactSkillGraph({
             if (s === d.ref || t === d.ref || l.indirect) return 'd3-edge-path d3-edge-flow-active'
             return 'd3-edge-path d3-edge-line'
           })
-          .attr('stroke', (l) => {
+          .style('stroke', (l) => {
             const s = getRef(l.source)
             const t = getRef(l.target)
-            if (s === d.ref || t === d.ref) return '#38bdf8'
-            if (selectedRef && (s === selectedRef || t === selectedRef)) return '#60a5fa'
-            if (l.indirect) return '#10b981'
-            return '#475569'
+            if (s === d.ref || t === d.ref) return 'var(--chart-2)'
+            if (selectedRef && (s === selectedRef || t === selectedRef)) return 'var(--chart-1)'
+            if (l.indirect) return 'var(--chart-3)'
+            return 'var(--muted)'
           })
           .attr('stroke-width', (l) => {
             const s = getRef(l.source)
@@ -2219,19 +2219,19 @@ export function D3FactSkillGraph({
             if (isSel || isHit || l.indirect) return 'd3-edge-path d3-edge-flow-active'
             return 'd3-edge-path d3-edge-line'
           })
-          .attr('stroke', (l) => {
+          .style('stroke', (l) => {
             const s = getRef(l.source)
             const t = getRef(l.target)
-            if (selectedRef && (s === selectedRef || t === selectedRef)) return '#60a5fa'
+            if (selectedRef && (s === selectedRef || t === selectedRef)) return 'var(--chart-1)'
             if (
               activeAnimatedPathHighlight.edgeIds.has(l.id) ||
               (searchActive && (matchedEdgeIdSet.has(l.id) || matchedRefSet.has(s) || matchedRefSet.has(t)))
             ) {
-              return '#f59e0b'
+              return 'var(--chart-4)'
             }
             if (l.isHierarchicalClusterLink && l.clusterColor) return l.clusterColor
-            if (l.indirect) return '#10b981'
-            return '#475569'
+            if (l.indirect) return 'var(--chart-3)'
+            return 'var(--muted)'
           })
           .attr('stroke-width', (l) => {
             const s = getRef(l.source)
@@ -2294,7 +2294,7 @@ export function D3FactSkillGraph({
 
         const g = d3.select(this)
         g.raise().classed('d3-node-dragging', true)
-        g.select('.d3-node-hover-ring').attr('opacity', 1).attr('stroke', '#34d399')
+        g.select('.d3-node-hover-ring').attr('opacity', 1).style('stroke', 'var(--chart-3)')
 
         const neighborItems = neighborsByRef.get(d.ref) ?? []
         const isClusterActive =
@@ -2389,7 +2389,7 @@ export function D3FactSkillGraph({
         }
         const g = d3.select(this)
         g.classed('d3-node-dragging', false)
-        g.select('.d3-node-hover-ring').attr('stroke', '#38bdf8').attr('opacity', 0)
+        g.select('.d3-node-hover-ring').style('stroke', 'var(--chart-2)').attr('opacity', 0)
 
         dragGuideX.attr('opacity', 0)
         dragGuideY.attr('opacity', 0)

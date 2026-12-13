@@ -3,6 +3,38 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.30 - 2026-12-13
+
+### Eight themes, one token set
+
+- **Themes.** Ustawienia has eight choices: `phosphor` (the default CRT look,
+  unchanged), `paper` (light and minimal), `graphite` (dark grey, blue accent),
+  `sand` (warm), `nord` (cold blue-grey), `contrast` (black and white with vivid
+  signals), `solarized` (Solarized Light) and `pastel` (soft rose and violet).
+  The picker is `Motyw` at the bottom of the sidebar; the choice is saved in
+  `localStorage` and `public/theme-boot.js` applies it before the first paint, so
+  no screen flashes. It covers every route, the login screen and the error
+  screens.
+- **No dark: variants.** `console/src` no longer contains one; the 8,254
+  variant classes are gone, 1,217 literal background classes became
+  `var(--bg)`/`var(--surface)`, and 155 chart colours read the theme tokens.
+  Suite 81 fails when a `dark:` variant or a literal colour class comes back.
+- **Contrast is a test.** Suite 81 reads the token blocks in `src/index.css`,
+  checks all eleven tokens in each theme, and computes the WCAG ratio for text
+  on background, muted text on surface, and accent, second accent, success,
+  warning, error and code on background. The lowest measured values are 10.52
+  (phosphor text), 6.14 (phosphor muted) and 5.73 (sand accent); the table in
+  `docs/themes.md` has every theme. A deliberately dimmed fixture proves the
+  checker fails, not only passes.
+- **Charts.** Six series tokens (`--chart-1` … `--chart-6`) alias the theme
+  colours. D3 reads them at draw time and the view re-mounts when the theme
+  changes, so axes, labels and bars change with the theme; the heat map's
+  interpolated ramp reads resolved colours, because d3 cannot parse `var()`.
+- **Proof.** Every theme was switched live on the running console and
+  photographed on Przegląd, Przestrzeń i Zadania and Mapa Ciepła D3 at 1440 px,
+  with no horizontal scroll and zero axe violations on Przegląd;
+  `pastel` was also checked at 375 px. Files: `console/docs/proof-themes/`.
+
 ## 0.1.29 - 2026-12-13
 
 ### Distribution: a tarball, an image and an action

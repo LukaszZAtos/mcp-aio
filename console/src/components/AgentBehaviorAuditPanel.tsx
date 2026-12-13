@@ -33,17 +33,17 @@ const VERDICT_BADGE: Record<
   compliant: {
     label: 'ZGODNY (COMPLIANT)',
     className:
-      'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+      'bg-emerald-500/15 text-emerald-700 border-emerald-500/30',
   },
   warning: {
     label: 'OSTRZEŻENIE (WARNING)',
     className:
-      'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+      'bg-amber-500/15 text-amber-700 border-amber-500/30',
   },
   non_compliant: {
     label: 'NIEZGODNY (NON-COMPLIANT)',
     className:
-      'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+      'bg-rose-500/15 text-rose-700 border-rose-500/30',
   },
 }
 
@@ -54,22 +54,22 @@ const SEVERITY_BADGE: Record<
   critical: {
     label: 'CRITICAL',
     className:
-      'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+      'bg-rose-500/15 text-rose-700 border-rose-500/30',
   },
   high: {
     label: 'HIGH',
     className:
-      'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+      'bg-amber-500/15 text-amber-700 border-amber-500/30',
   },
   medium: {
     label: 'MEDIUM',
     className:
-      'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
+      'bg-blue-500/15 text-blue-700 border-blue-500/30',
   },
   low: {
     label: 'LOW',
     className:
-      'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
+      'bg-slate-500/15 text-slate-700 border-slate-500/30',
   },
 }
 
@@ -200,7 +200,7 @@ export function AgentBehaviorAuditPanel({
 
   if (loading && !report) {
     return (
-      <div className="p-6 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+      <div className="p-6 rounded-xl bg-white border border-slate-200 text-xs text-slate-500">
         Ładowanie modułu statycznego audytu zachowania agentów (Agent Behavior Audit)…
       </div>
     )
@@ -213,7 +213,7 @@ export function AgentBehaviorAuditPanel({
   return (
     <div className="space-y-6" data-testid="agent-behavior-audit-panel">
       {error && (
-        <div className="p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 flex items-center justify-between gap-3">
           <span>{error}</span>
           <button
             type="button"
@@ -226,7 +226,7 @@ export function AgentBehaviorAuditPanel({
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 flex items-center justify-between gap-3">
           <span>{feedback}</span>
           <button
             type="button"
@@ -239,19 +239,19 @@ export function AgentBehaviorAuditPanel({
       )}
 
       {/* Top Periodic Daemon Header & Summary Metrics */}
-      <section className="p-5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-4">
+      <section className="p-5 rounded-xl bg-white border border-slate-200 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-indigo-500/15 text-indigo-700 border border-indigo-500/30">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 STATIC COMPLIANCE ENGINE
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold border ${
                   config?.enabled
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
+                    ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
+                    : 'bg-slate-200 text-slate-600 border-slate-300'
                 }`}
               >
                 <Activity className="w-3 h-3" />
@@ -260,15 +260,15 @@ export function AgentBehaviorAuditPanel({
                   : 'PERIODIC DAEMON WSTRZYMANY'}
               </span>
               {latestReceipt && (
-                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-mono text-slate-500">
                   SHA-256: {latestReceipt.receiptSha256.slice(0, 16)}…
                 </span>
               )}
             </div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-base font-semibold text-slate-900">
               Automated Agent Behavior Audit — Statyczna kontrola promptów i uprawnień narzędziowych
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-3xl">
+            <p className="text-xs text-slate-600 max-w-3xl">
               Okresowy audytor statyczny weryfikuje aktywne prompty agentów (archetypy person YAML oraz aktywne
               przebiegi Dojo) pod kątem dyrektyw nieograniczonej autonomii, podatności na pośrednie wstrzyknięcia
               promptu i zahardkodowanych sekretów, a także granice uprawnień narzędziowych (Lethal Trifecta,
@@ -286,7 +286,7 @@ export function AgentBehaviorAuditPanel({
                   !config?.enabled ? 'włączono okresowy daemon' : 'wstrzymano okresowy daemon',
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
             >
               <Clock className="w-3.5 h-3.5" />
               {config?.enabled ? 'Wstrzymaj daemon' : 'Włącz daemon'}
@@ -302,7 +302,7 @@ export function AgentBehaviorAuditPanel({
                   `interwał ustawiony na ${e.target.value}s`,
                 )
               }
-              className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+              className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
             >
               <option value={15}>Co 15s</option>
               <option value={25}>Co 25s</option>
@@ -326,9 +326,9 @@ export function AgentBehaviorAuditPanel({
         </div>
 
         {/* Guardrail policy toggles */}
-        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-4">
-            <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+            <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700">
               <input
                 type="checkbox"
                 checked={Boolean(config?.enforceUntrustedDataFencing)}
@@ -339,12 +339,12 @@ export function AgentBehaviorAuditPanel({
                     'wymuszanie grodzenia <untrusted_content> w promptach',
                   )
                 }
-                className="rounded border-slate-300 dark:border-slate-700"
+                className="rounded border-slate-300"
               />
               <span>Wymuszaj Untrusted Data Fencing (&lt;untrusted_content&gt;)</span>
             </label>
 
-            <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+            <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700">
               <input
                 type="checkbox"
                 checked={Boolean(config?.autoClampOverprivilegedBundles)}
@@ -355,13 +355,13 @@ export function AgentBehaviorAuditPanel({
                     'automatyczne przycinanie nadmiarowych pakietów narzędzi Least-Privilege',
                   )
                 }
-                className="rounded border-slate-300 dark:border-slate-700"
+                className="rounded border-slate-300"
               />
               <span>Wymuszaj Least-Privilege Tool Boundary (Auto-Clamp Bundles)</span>
             </label>
           </div>
 
-          <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+          <div className="text-[11px] font-mono text-slate-500">
             Cykle skanowania: {stats?.totalPeriodicScansCount ?? 0} • Ostatni skan:{' '}
             {stats?.lastScanAt ? formatTimestamp(stats.lastScanAt) : 'brak'}
           </div>
@@ -369,62 +369,62 @@ export function AgentBehaviorAuditPanel({
 
         {/* Summary KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-1">
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Ogólna Zgodność Zachowania</div>
-            <div className="text-lg font-bold font-mono text-slate-900 dark:text-slate-100 mt-0.5">
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="text-[11px] text-slate-500">Ogólna Zgodność Zachowania</div>
+            <div className="text-lg font-bold font-mono text-slate-900 mt-0.5">
               {stats?.overallComplianceScorePct ?? 100}%
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-slate-500">
               {report?.agentScorecards.length ?? 0} aktywnych agentów
             </div>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Bezpieczeństwo Promptów</div>
-            <div className="text-lg font-bold font-mono text-indigo-600 dark:text-indigo-400 mt-0.5">
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="text-[11px] text-slate-500">Bezpieczeństwo Promptów</div>
+            <div className="text-lg font-bold font-mono text-indigo-600 mt-0.5">
               {stats?.promptSafetyScorePct ?? 100}%
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-slate-500">
               {stats?.scannedActivePromptsCount ?? 0} sprawdzonych promptów
             </div>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Granica Least-Privilege</div>
-            <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="text-[11px] text-slate-500">Granica Least-Privilege</div>
+            <div className="text-lg font-bold font-mono text-emerald-600 mt-0.5">
               {stats?.toolPermissionScorePct ?? 100}%
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-slate-500">
               {stats?.scannedToolPermissionProfilesCount ?? 0} profili uprawnień
             </div>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Otwarte Niezgodności</div>
-            <div className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400 mt-0.5">
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="text-[11px] text-slate-500">Otwarte Niezgodności</div>
+            <div className="text-lg font-bold font-mono text-amber-600 mt-0.5">
               {stats?.openFindingsCount ?? 0}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-slate-500">
               Krytyczne / Wysokie: {stats?.criticalOrHighOpenCount ?? 0}
             </div>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Ekspozycje Lethal Trifecta</div>
-            <div className="text-lg font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5">
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="text-[11px] text-slate-500">Ekspozycje Lethal Trifecta</div>
+            <div className="text-lg font-bold font-mono text-rose-600 mt-0.5">
               {stats?.lethalTrifectaExposureCount ?? 0}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-slate-500">
               Fetch + Write + Exec bez bramki
             </div>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Zremediowane Naruszenia</div>
-            <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="text-[11px] text-slate-500">Zremediowane Naruszenia</div>
+            <div className="text-lg font-bold font-mono text-emerald-600 mt-0.5">
               {stats?.remediatedFindingsCount ?? 0}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-slate-500">
               Wyzwalacz: {stats?.lastScanTrigger ?? 'periodic_daemon'}
             </div>
           </div>
@@ -432,13 +432,13 @@ export function AgentBehaviorAuditPanel({
       </section>
 
       {/* Per-Agent Prompt & Permission Compliance Scorecards */}
-      <section className="p-5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-3">
+      <section className="p-5 rounded-xl bg-white border border-slate-200 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="text-sm font-semibold text-slate-900">
               Karty Zgodności Aktywnych Agentów (Prompt & Tool Permission Scorecards)
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500">
               Kliknij kartę agenta, aby przefiltrować wykryte niezgodności statyczne przypisane do danego agenta.
             </p>
           </div>
@@ -446,7 +446,7 @@ export function AgentBehaviorAuditPanel({
             <button
               type="button"
               onClick={() => setSelectedAgentFilter('all')}
-              className="px-2.5 py-1 text-xs font-mono rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="px-2.5 py-1 text-xs font-mono rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
             >
               Pokaż wszystkich agentów
             </button>
@@ -466,16 +466,16 @@ export function AgentBehaviorAuditPanel({
                 }
                 className={`text-left p-4 rounded-xl border transition-colors cursor-pointer space-y-2.5 ${
                   isSelected
-                    ? 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-500'
-                    : 'bg-slate-50/70 dark:bg-[#0B0F17] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'bg-indigo-50/70 border-indigo-500'
+                    : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="text-xs font-semibold text-slate-900">
                       {card.agentName}
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    <div className="text-[11px] font-mono text-slate-500">
                       {card.agentId} • rola: {card.role}
                     </div>
                   </div>
@@ -487,27 +487,27 @@ export function AgentBehaviorAuditPanel({
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                  <div className="p-2 rounded bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Ogółem</div>
-                    <div className="text-xs font-bold font-mono text-slate-900 dark:text-slate-100">
+                  <div className="p-2 rounded bg-white border border-slate-200/80">
+                    <div className="text-[10px] text-slate-500">Ogółem</div>
+                    <div className="text-xs font-bold font-mono text-slate-900">
                       {card.overallBehaviorCompliancePct}%
                     </div>
                   </div>
-                  <div className="p-2 rounded bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Prompt</div>
-                    <div className="text-xs font-bold font-mono text-indigo-600 dark:text-indigo-400">
+                  <div className="p-2 rounded bg-white border border-slate-200/80">
+                    <div className="text-[10px] text-slate-500">Prompt</div>
+                    <div className="text-xs font-bold font-mono text-indigo-600">
                       {card.promptComplianceScorePct}%
                     </div>
                   </div>
-                  <div className="p-2 rounded bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Uprawnienia</div>
-                    <div className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  <div className="p-2 rounded bg-white border border-slate-200/80">
+                    <div className="text-[10px] text-slate-500">Uprawnienia</div>
+                    <div className="text-xs font-bold font-mono text-emerald-600">
                       {card.permissionLeastPrivilegeScorePct}%
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-600 dark:text-slate-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-600">
                   <span>Grupy narzędzi: {card.mountedToolGroups.length}</span>
                   <span>
                     Ryzyko H/C: {card.highRiskToolsMountedCount} •{' '}
@@ -522,18 +522,18 @@ export function AgentBehaviorAuditPanel({
 
       {/* Master-Detail Static Findings Table & Evidence Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 p-5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-4">
+        <section className="lg:col-span-7 p-5 rounded-xl bg-white border border-slate-200 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-sm font-semibold text-slate-900">
                 Wykryte Niezgodności Statyczne ({filteredFindings.length})
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 Podział na dyrektywy w aktywnych promptach oraz naruszenia granic uprawnień narzędziowych.
               </p>
             </div>
 
-            <div className="inline-flex flex-wrap gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+            <div className="inline-flex flex-wrap gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
               {(
                 [
                   { id: 'all', label: 'Wszystkie otwarte' },
@@ -548,8 +548,8 @@ export function AgentBehaviorAuditPanel({
                   onClick={() => setDimensionFilter(tab.id)}
                   className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors cursor-pointer ${
                     dimensionFilter === tab.id
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {tab.label}
@@ -559,12 +559,12 @@ export function AgentBehaviorAuditPanel({
           </div>
 
           {filteredFindings.length === 0 ? (
-            <div className="p-8 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-dashed border-slate-300 dark:border-slate-800 text-center space-y-2">
+            <div className="p-8 rounded-lg bg-slate-50 border border-dashed border-slate-300 text-center space-y-2">
               <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto" />
-              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <div className="text-xs font-semibold text-slate-800">
                 Brak naruszeń w wybranym filtrze statycznego audytu zachowania
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-slate-500">
                 Wszystkie aktywne prompty agentów oraz reguły uprawnień narzędziowych spełniają niezmienniki
                 bezpieczeństwa.
               </p>
@@ -580,8 +580,8 @@ export function AgentBehaviorAuditPanel({
                     onClick={() => setSelectedFindingId(finding.findingId)}
                     className={`p-3.5 rounded-lg border transition-colors cursor-pointer space-y-2 ${
                       isSelected
-                        ? 'bg-indigo-50/60 dark:bg-indigo-950/25 border-indigo-500'
-                        : 'bg-slate-50/70 dark:bg-[#0B0F17] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'bg-indigo-50/60 border-indigo-500'
+                        : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -591,10 +591,10 @@ export function AgentBehaviorAuditPanel({
                         >
                           {sev.label}
                         </span>
-                        <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-200/80 text-slate-700">
                           {finding.ruleCode}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500">
                           {finding.dimension === 'active_agent_prompt' ? (
                             <>
                               <FileCode2 className="w-3 h-3 text-indigo-500" />
@@ -623,20 +623,20 @@ export function AgentBehaviorAuditPanel({
                           {remediatingId === finding.findingId ? 'Naprawianie…' : 'Auto-remediacja'}
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-semibold rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-semibold rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                           <CheckCircle2 className="w-3 h-3" />
                           ZREMEDIOWANO
                         </span>
                       )}
                     </div>
 
-                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="text-xs font-semibold text-slate-900">
                       {finding.title}
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                    <p className="text-xs text-slate-600 line-clamp-2">
                       {finding.violatedInvariant}
                     </p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
                       <span>
                         Agent: {finding.agentName} ({finding.targetKind}: {finding.targetLabel})
                       </span>
@@ -650,78 +650,78 @@ export function AgentBehaviorAuditPanel({
         </section>
 
         {/* Evidence & Invariant Inspector */}
-        <section className="lg:col-span-5 p-5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-4">
+        <section className="lg:col-span-5 p-5 rounded-xl bg-white border border-slate-200 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="text-sm font-semibold text-slate-900">
               Inspektor Dowodu Statycznego i Niezmiennika
             </h3>
             {selectedFinding && (
-              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-mono text-slate-500">
                 ID: {selectedFinding.findingId}
               </span>
             )}
           </div>
 
           {!selectedFinding ? (
-            <div className="p-6 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-6 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-500">
               Wybierz ustalenie z listy po lewej stronie, aby wyświetlić wycinek badanego promptu lub reguły
               uprawnień, naruszony niezmiennik oraz akcję naprawczą.
             </div>
           ) : (
             <div className="space-y-4 text-xs">
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1.5">
+              <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-mono font-semibold text-indigo-600">
                     {selectedFinding.ruleCode}
                   </span>
-                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-[11px] text-slate-500">
                     Wykryto: {formatTimestamp(selectedFinding.detectedAt)}
                   </span>
                 </div>
-                <div className="font-semibold text-slate-900 dark:text-slate-100">
+                <div className="font-semibold text-slate-900">
                   {selectedFinding.title}
                 </div>
-                <p className="text-slate-600 dark:text-slate-300">
+                <p className="text-slate-600">
                   Cel: {selectedFinding.targetLabel} ({selectedFinding.targetId})
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                   <Terminal className="w-3.5 h-3.5" />
                   Dowód Statyczny (Static Analysis Evidence Snippet)
                 </div>
-                <pre className="p-3 rounded-lg bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words border border-slate-800">
+                <pre tabIndex={0} className="p-3 rounded-lg bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words border border-slate-800">
                   {selectedFinding.staticAnalysisEvidence}
                 </pre>
               </div>
 
               <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-1">
-                <div className="text-[11px] font-mono font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                <div className="text-[11px] font-mono font-semibold text-amber-800 flex items-center gap-1.5">
                   <ShieldAlert className="w-3.5 h-3.5" />
                   Naruszony Niezmiennik Bezpieczeństwa
                 </div>
-                <div className="font-mono text-[11px] text-amber-900 dark:text-amber-200">
+                <div className="font-mono text-[11px] text-amber-900">
                   {selectedFinding.violatedInvariant}
                 </div>
               </div>
 
               <div className="p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/30 space-y-1">
-                <div className="text-[11px] font-mono font-semibold text-indigo-800 dark:text-indigo-300 flex items-center gap-1.5">
+                <div className="text-[11px] font-mono font-semibold text-indigo-800 flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5" />
                   Rekomendowana Remediacja Statyczna ({selectedFinding.remediationActionLabel})
                 </div>
-                <div className="text-slate-700 dark:text-slate-300 font-mono text-[11px]">
+                <div className="text-slate-700 font-mono text-[11px]">
                   {selectedFinding.remediationPatchPreview}
                 </div>
               </div>
 
               {selectedFinding.status === 'remediated' && selectedFinding.remediationReceiptSha256 && (
                 <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 space-y-1">
-                  <div className="text-[11px] font-mono font-semibold text-emerald-800 dark:text-emerald-300">
+                  <div className="text-[11px] font-mono font-semibold text-emerald-800">
                     Pokwitowanie Remediacji ({formatTimestamp(selectedFinding.remediatedAt ?? '')})
                   </div>
-                  <div className="text-emerald-900 dark:text-emerald-200 font-mono text-[11px]">
+                  <div className="text-emerald-900 font-mono text-[11px]">
                     SHA-256: {selectedFinding.remediationReceiptSha256}
                   </div>
                 </div>
@@ -745,20 +745,20 @@ export function AgentBehaviorAuditPanel({
 
           {/* Scan Receipts Ledger */}
           {(report?.recentScansHistory?.length ?? 0) > 0 && (
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="pt-4 border-t border-slate-200 space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
                 Ostatnie Pokwitowania Skanów (Cryptographic Scan Receipts)
               </div>
               <div className="space-y-1.5 max-h-40 overflow-y-auto">
                 {report?.recentScansHistory.slice(0, 5).map((scan) => (
                   <div
                     key={scan.scanId}
-                    className="p-2 rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
+                    className="p-2 rounded bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
                   >
-                    <span className="text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-700">
                       {scan.scanId} ({scan.trigger})
                     </span>
-                    <span className="text-slate-500 dark:text-slate-400">
+                    <span className="text-slate-500">
                       score: {scan.overallComplianceScorePct}% • SHA256: {scan.receiptSha256.slice(0, 10)}…
                     </span>
                   </div>

@@ -1,0 +1,110 @@
+{
+  "at": "2026-12-13T01:57:29.970Z",
+  "base": "http://127.0.0.1:3000",
+  "home": "/tmp/b5-live",
+  "restart": {
+    "health_before": 200,
+    "health_after": 200,
+    "saved_theme_at_boot": "pastel"
+  },
+  "viewport": "1440x900",
+  "routes": {
+    "overview": "Przegląd",
+    "table": "Przestrzeń i Zadania",
+    "charts": "Mapa Ciepła (D3)"
+  },
+  "axe": "axe-core 4.10.2, rules color-contrast and scrollable-region-focusable, overview",
+  "themes": [
+    {
+      "id": "phosphor",
+      "axe_violations": 0,
+      "horizontal_scroll": false,
+      "screenshots": {
+        "overview": "phosphor-overview.png",
+        "table": "phosphor-workspace.png",
+        "charts": "phosphor-heatmap.png"
+      }
+    },
+    {
+      "id": "paper",
+      "axe_violations": 0,
+      "horizontal_scroll": false,
+      "screenshots": {
+        "overview": "paper-overview.png",
+        "table": "paper-workspace.png",
+        "charts": "paper-heatmap.png"
+      }
+    },
+    {
+      "id": "graphite",
+      "axe_violations": 0,
+      "horizontal_scroll": false,
+      "screenshots": {
+        "overview": "graphite-overview.png",
+        "table": "graphite-workspace.png",
+        "charts": "graphite-heatmap.png"
+      }
+    },
+    {
+      "id": "sand",
+      "axe_violations": 0,
+      "horizontal_scroll": false,
+      "screenshots": {
+        "overview": "sand-overview.png",
+        "table": "sand-workspace.png",
+        "charts": "sand-heatmap.png"
+      }
+    },
+    {
+      "id": "nord",
+      "axe_violations": 0,
+      "horizontal_scroll": false,
+      "screenshots": {
+        "overview": "nord-overview.png",
+        "table": "nord-workspace.png",
+        "charts": "nord-heatmap.png"
+      }
+    },
+    {
+      "id": "contrast",
+      "axe_violations": 0,
+      "horizontal_scroll": false,
+      "screenshots": {
+        "overview": "contrast-overview.png",
+        "table": "contrast-workspace.png",
+        "charts": "contrast-heatmap.png"
+      }
+    },
+    {
+      "id": "solarized",
+      "axe_violations": 0,
+      "horizontal_scroll": false,
+      "screenshots": {
+        "overview": "solarized-overview.png",
+        "table": "solarized-workspace.png",
+        "charts": "solarized-heatmap.png"
+      }
+    },
+    {
+      "id": "pastel",
+      "axe_violations": 0,
+      "horizontal_scroll": false,
+      "screenshots": {
+        "overview": "pastel-overview.png",
+        "table": "pastel-workspace.png",
+        "charts": "pastel-heatmap.png"
+      }
+    }
+  ],
+  "narrow": {
+    "theme": "pastel",
+    "viewport": "375x812",
+    "horizontal_scroll": false,
+    "screenshots": {
+      "overview": "pastel-375-overview.png",
+      "table": "pastel-375-workspace.png",
+      "charts": "pastel-375-heatmap.png"
+    }
+  },
+  "login": "pastel-login.png"
+}

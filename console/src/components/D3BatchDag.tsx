@@ -40,19 +40,19 @@ function statusStyle(status: BatchTaskStatus): {
 } {
   switch (status) {
     case 'succeeded':
-      return { stroke: '#10b981', badgeText: '#10b981', accent: '#10b981', label: 'Sukces' }
+      return { stroke: 'var(--chart-3)', badgeText: 'var(--chart-3)', accent: 'var(--chart-3)', label: 'Sukces' }
     case 'running':
-      return { stroke: '#3b82f6', badgeText: '#3b82f6', accent: '#3b82f6', label: 'W toku' }
+      return { stroke: 'var(--chart-1)', badgeText: 'var(--chart-1)', accent: 'var(--chart-1)', label: 'W toku' }
     case 'awaiting_approval':
-      return { stroke: '#f59e0b', badgeText: '#f59e0b', accent: '#f59e0b', label: 'Czeka na zgodę' }
+      return { stroke: 'var(--chart-4)', badgeText: 'var(--chart-4)', accent: 'var(--chart-4)', label: 'Czeka na zgodę' }
     case 'failed':
-      return { stroke: '#ef4444', badgeText: '#ef4444', accent: '#ef4444', label: 'Błąd' }
+      return { stroke: 'var(--chart-5)', badgeText: 'var(--chart-5)', accent: 'var(--chart-5)', label: 'Błąd' }
     case 'blocked':
-      return { stroke: '#f97316', badgeText: '#f97316', accent: '#f97316', label: 'Zablokowane' }
+      return { stroke: 'var(--chart-4)', badgeText: 'var(--chart-4)', accent: 'var(--chart-4)', label: 'Zablokowane' }
     case 'cancelled':
-      return { stroke: '#64748b', badgeText: '#64748b', accent: '#64748b', label: 'Anulowane' }
+      return { stroke: 'var(--muted)', badgeText: 'var(--muted)', accent: 'var(--muted)', label: 'Anulowane' }
     default:
-      return { stroke: '#94a3b8', badgeText: '#64748b', accent: '#94a3b8', label: 'W kolejce' }
+      return { stroke: 'var(--muted)', badgeText: 'var(--muted)', accent: 'var(--muted)', label: 'W kolejce' }
   }
 }
 
@@ -183,17 +183,17 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
   return (
     <div
       ref={containerRef}
-      className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-[#0B0F17]"
+      className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70"
       style={{ height }}
     >
       {/* Zoom controls */}
-      <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border border-slate-200 bg-white/95 p-0.5 dark:border-slate-800 dark:bg-[#111827]/95">
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border border-slate-200 bg-white/95 p-0.5">
         <button
           type="button"
           onClick={() => handleZoomBy(1.2)}
           title="Powiększ DAG"
           aria-label="Powiększ DAG"
-          className="rounded p-1 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+          className="rounded p-1 text-slate-600 hover:bg-slate-100 cursor-pointer"
         >
           <ZoomIn className="h-3.5 w-3.5" />
         </button>
@@ -202,7 +202,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
           onClick={() => handleZoomBy(0.82)}
           title="Pomniejsz DAG"
           aria-label="Pomniejsz DAG"
-          className="rounded p-1 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+          className="rounded p-1 text-slate-600 hover:bg-slate-100 cursor-pointer"
         >
           <ZoomOut className="h-3.5 w-3.5" />
         </button>
@@ -211,14 +211,14 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
           onClick={handleResetZoom}
           title="Dopasuj widok"
           aria-label="Dopasuj widok"
-          className="rounded p-1 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+          className="rounded p-1 text-slate-600 hover:bg-slate-100 cursor-pointer"
         >
           <Maximize2 className="h-3.5 w-3.5" />
         </button>
       </div>
 
       {tasks.length === 0 ? (
-        <div className="flex h-full items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex h-full items-center justify-center text-xs text-slate-500">
           Dodaj zadania, aby wyświetlić graf zależności DAG.
         </div>
       ) : (
@@ -240,7 +240,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
               markerHeight="6"
               orient="auto-start-reverse"
             >
-              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#64748b" />
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" style={{ fill: 'var(--muted)' }} />
             </marker>
             <marker
               id="dag-arrow-active"
@@ -251,7 +251,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
               markerHeight="6"
               orient="auto-start-reverse"
             >
-              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#3b82f6" />
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" style={{ fill: 'var(--chart-1)' }} />
             </marker>
             <marker
               id="dag-arrow-ok"
@@ -262,7 +262,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
               markerHeight="6"
               orient="auto-start-reverse"
             >
-              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#10b981" />
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" style={{ fill: 'var(--chart-3)' }} />
             </marker>
           </defs>
 
@@ -273,7 +273,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                 <text
                   x={0}
                   y={10}
-                  className="fill-slate-500 dark:fill-slate-400"
+                  className="fill-slate-500"
                   style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '10px', fontWeight: 600 }}
                 >
                   Fala {col.wave + 1} · {col.count} {col.count === 1 ? 'zadanie' : 'równoległe'}
@@ -299,7 +299,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
               const dimmed = focus !== null && !highlighted
               const isOk = edge.fromStatus === 'succeeded'
 
-              const strokeColor = highlighted ? '#3b82f6' : isOk ? '#10b981' : '#64748b'
+              const strokeColor = highlighted ? 'var(--chart-1)' : isOk ? 'var(--chart-3)' : 'var(--muted)'
               const marker = highlighted
                 ? 'url(#dag-arrow-active)'
                 : isOk
@@ -348,8 +348,8 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                     height={NODE_H}
                     rx={8}
                     ry={8}
-                    className="fill-white dark:fill-[#111827]"
-                    stroke={isSelected ? '#2563eb' : st.stroke}
+                    className="fill-white"
+                    style={{ stroke: isSelected ? 'var(--chart-1)' : st.stroke }}
                     strokeWidth={isSelected ? 2.2 : 1.25}
                   />
                   {/* Top status indicator hairline */}
@@ -366,7 +366,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                   <text
                     x={12}
                     y={21}
-                    className="fill-slate-500 dark:fill-slate-400"
+                    className="fill-slate-500"
                     style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '10px' }}
                   >
                     {node.key}
@@ -384,7 +384,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                   <text
                     x={12}
                     y={42}
-                    className="fill-slate-900 dark:fill-slate-100"
+                    className="fill-slate-900"
                     style={{ fontSize: '12px', fontWeight: 600 }}
                   >
                     {titleClip}
@@ -393,7 +393,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                   <text
                     x={12}
                     y={60}
-                    className="fill-slate-500 dark:fill-slate-400"
+                    className="fill-slate-500"
                     style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '10px' }}
                   >
                     {metaLine || (node.dependsOn.length > 0 ? `zależy od: ${node.dependsOn.length}` : 'zadanie startowe')}

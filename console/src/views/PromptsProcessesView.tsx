@@ -204,14 +204,14 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex p-1 rounded-lg bg-slate-200/70 dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+        <div className="inline-flex p-1 rounded-lg bg-slate-200/70 border border-slate-200">
           <button
             type="button"
             onClick={() => setSubTab('prompts')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'prompts'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white text-slate-900'
+                : 'text-slate-600'
             }`}
           >
             <FileCode2 className="w-3.5 h-3.5" />
@@ -222,8 +222,8 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
             onClick={() => setSubTab('processes')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'processes'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white text-slate-900'
+                : 'text-slate-600'
             }`}
           >
             <Terminal className="w-3.5 h-3.5" />
@@ -245,7 +245,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
           <button
             type="button"
             onClick={() => void loadData()}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Odśwież
           </button>
@@ -253,12 +253,12 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
           {feedback}
         </div>
       )}
@@ -268,7 +268,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
           {showPromptForm && (
             <form
               onSubmit={handleSavePrompt}
-              className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3"
+              className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
             >
               <h2 className="text-sm font-semibold">Nowy szablon promptu MCP (zmienne {'{{nazwa}}'} wykrywane automatycznie)</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -280,7 +280,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     value={newSlug}
                     onChange={(e) => setNewSlug(e.target.value)}
                     placeholder="np. security-audit"
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
                 <div>
@@ -291,7 +291,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     placeholder="Audyt bezpieczeństwa"
-                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
                 <div>
@@ -300,7 +300,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     type="text"
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
               </div>
@@ -310,7 +310,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   type="text"
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                 />
               </div>
               <div>
@@ -320,14 +320,14 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   required
                   value={newTemplate}
                   onChange={(e) => setNewTemplate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowPromptForm(false)}
-                  className="px-3.5 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs rounded-md border border-slate-300 cursor-pointer"
                 >
                   Anuluj
                 </button>
@@ -343,11 +343,11 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <aside className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+            <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200">
                 <h2 className="text-sm font-semibold">Biblioteka szablonów ({prompts.length})</h2>
               </div>
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              <div className="divide-y divide-slate-200">
                 {prompts.map((p) => (
                   <button
                     key={p.slug}
@@ -358,7 +358,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                       setRenderedOutput(null)
                     }}
                     className={`w-full px-4 py-3 text-left transition-colors cursor-pointer ${
-                      p.slug === selectedSlug ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      p.slug === selectedSlug ? 'bg-blue-50/70' : 'hover:bg-slate-50'
                     }`}
                   >
                     <p className="text-xs font-semibold">{p.title}</p>
@@ -374,12 +374,12 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               {selectedPrompt && (
                 <form
                   onSubmit={handleRenderPrompt}
-                  className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
+                  className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
                 >
-                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200">
                     <div>
                       <h3 className="text-base font-semibold">{selectedPrompt.title}</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{selectedPrompt.description}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{selectedPrompt.description}</p>
                       <p className="text-[11px] font-mono text-slate-500 mt-1">
                         URI: agentenv://prompts/{selectedPrompt.slug}
                       </p>
@@ -388,14 +388,14 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                       <button
                         type="button"
                         onClick={() => void handleDeletePrompt(selectedPrompt.slug)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-red-300 text-red-600 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> Usuń
                       </button>
                     )}
                   </div>
 
-                  <pre className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 text-xs font-mono whitespace-pre-wrap">
+                  <pre tabIndex={0} className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono whitespace-pre-wrap">
                     {selectedPrompt.template}
                   </pre>
 
@@ -412,7 +412,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                             value={renderArgs[arg.name] ?? ''}
                             onChange={(e) => setRenderArgs((prev) => ({ ...prev, [arg.name]: e.target.value }))}
                             placeholder={arg.defaultValue ?? ''}
-                            className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                            className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                           />
                         </div>
                       ))}
@@ -435,7 +435,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                             setTimeout(() => setCopiedRendered(false), 1800)
                           }
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-700 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md border border-slate-300 cursor-pointer"
                       >
                         {copiedRendered ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         {copiedRendered ? 'Skopiowano' : 'Kopiuj wynik'}
@@ -444,7 +444,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   </div>
 
                   {renderedOutput && (
-                    <pre className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap">
+                    <pre tabIndex={0} className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap">
                       {renderedOutput}
                     </pre>
                   )}
@@ -452,15 +452,15 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               )}
 
               {/* Exposed MCP Native Resources Catalog */}
-              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+              <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-200">
                   <h3 className="text-sm font-semibold">Natywne zasoby MCP (resources/list · {resources.length})</h3>
                 </div>
-                <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
+                <div className="divide-y divide-slate-200 max-h-64 overflow-y-auto text-xs">
                   {resources.map((r) => (
                     <div key={r.uri} className="px-4 py-2 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-mono text-blue-600 dark:text-blue-400 truncate">{r.uri}</p>
+                        <p className="font-mono text-blue-600 truncate">{r.uri}</p>
                         <p className="text-[11px] text-slate-500 truncate">{r.title}</p>
                       </div>
                       <span className="font-mono text-[11px] text-slate-500 shrink-0">{r.mimeType}</span>
@@ -477,7 +477,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
           <div className="lg:col-span-5 space-y-5">
             <form
               onSubmit={handleStartProcess}
-              className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3"
+              className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
             >
               <h2 className="text-sm font-semibold">Uruchom proces w tle (dev server / watcher / skrypt)</h2>
               <div>
@@ -487,7 +487,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   value={procName}
                   onChange={(e) => setProcName(e.target.value)}
                   placeholder="np. Lokalny serwer testowy"
-                  className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                 />
               </div>
               <div>
@@ -498,7 +498,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   value={procCommand}
                   onChange={(e) => setProcCommand(e.target.value)}
                   placeholder="np. node -e 'setInterval(() => console.log(Date.now()), 2000)'"
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -507,7 +507,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   <select
                     value={procWorkdir}
                     onChange={(e) => setProcWorkdir(e.target.value as 'sandbox' | 'workspace')}
-                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
                   >
                     <option value="sandbox">sandbox (piaskownica)</option>
                     <option value="workspace">workspace (repozytorium)</option>
@@ -519,7 +519,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     type="text"
                     value={procCwd}
                     onChange={(e) => setProcCwd(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
                   />
                 </div>
               </div>
@@ -533,20 +533,20 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               </button>
             </form>
 
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+            <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200">
                 <h3 className="text-sm font-semibold">Lista procesów ({processes.length})</h3>
               </div>
               {processes.length === 0 ? (
                 <div className="p-5 text-xs text-slate-500">Brak uruchomionych procesów w tle.</div>
               ) : (
-                <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                <div className="divide-y divide-slate-200">
                   {processes.map((proc) => (
                     <div
                       key={proc.id}
                       onClick={() => setSelectedProcId(proc.id)}
                       className={`px-4 py-3 cursor-pointer flex items-center justify-between gap-2 ${
-                        proc.id === selectedProcId ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                        proc.id === selectedProcId ? 'bg-blue-50/70' : 'hover:bg-slate-50'
                       }`}
                     >
                       <div className="min-w-0">
@@ -574,14 +574,14 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
             </section>
           </div>
 
-          <section className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3">
+          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">Strumień logów (stdout / stderr)</h3>
               {selectedProcId && (
                 <button
                   type="button"
                   onClick={() => void loadProcessLogs(selectedProcId)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> Odśwież logi
                 </button>
@@ -599,7 +599,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                       {p.exitCode !== null ? ` · exit=${p.exitCode}` : ''}
                     </p>
                   ))}
-                <pre className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-auto max-h-[420px] whitespace-pre-wrap break-words">
+                <pre tabIndex={0} className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-auto max-h-[420px] whitespace-pre-wrap break-words">
                   {procLogs.length > 0 ? procLogs.join('\n') : '(Brak zapisanych linii wyjścia)'}
                 </pre>
               </>

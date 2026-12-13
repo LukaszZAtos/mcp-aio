@@ -324,14 +324,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+      <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-base font-semibold flex items-center gap-2">
-              <GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <GraduationCap className="w-4 h-4 text-blue-600" />
               Sesje Treningowe Agentów &amp; Punkty Kontrolne Ewolucji (<code className="font-mono text-xs">skill-evolution-checkpoints</code>)
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-3xl">
+            <p className="text-xs text-slate-600 max-w-3xl">
               Śledź historię dostrajania parametrów uruchomieniowych (<code className="font-mono">maxSteps</code>, <code className="font-mono">maxTokenBudget</code>, <code className="font-mono">maxDurationMs</code>, <code className="font-mono">allowedToolGroups</code>, wersje <code className="font-mono">SKILL.md</code>) po nieudanych przebiegach w Poligonie (Dojo) oraz analizuj ich wpływ na skuteczność ewaluacji i redukcję zużycia tokenów.
             </p>
           </div>
@@ -340,7 +340,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <button
               type="button"
               onClick={() => void loadSessions()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Odśwież
             </button>
@@ -356,9 +356,9 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
         {/* Summary KPI Strip */}
         {data && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+              <span className="text-[11px] text-slate-500 block">
                 Sesje Treningowe / Skille
               </span>
               <span className="text-lg font-bold font-mono tabular-nums">
@@ -369,11 +369,11 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+              <span className="text-[11px] text-slate-500 block">
                 Średni przyrost skuteczności (Dojo &amp; Eval)
               </span>
-              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600 flex items-center gap-1">
                 <TrendingUp className="w-4 h-4" /> +{data.totals.avgSuccessRateLiftPct}%
               </span>
               <span className="text-[11px] font-mono text-slate-500 block">
@@ -381,11 +381,11 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+              <span className="text-[11px] text-slate-500 block">
                 Średnia redukcja kosztu tokenów
               </span>
-              <span className="text-lg font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400 flex items-center gap-1">
+              <span className="text-lg font-bold font-mono tabular-nums text-blue-600 flex items-center gap-1">
                 <TrendingDown className="w-4 h-4" /> -{data.totals.avgTokenReductionPct}%
               </span>
               <span className="text-[11px] font-mono text-slate-500 block">
@@ -393,8 +393,8 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+              <span className="text-[11px] text-slate-500 block">
                 Zastosowane korekty parametrów
               </span>
               <span className="text-lg font-bold font-mono tabular-nums">
@@ -409,7 +409,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
       </section>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-4">
+        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-4">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -418,7 +418,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-4">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -430,17 +430,17 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
       {showCreateForm && (
         <form
           onSubmit={handleCreateCheckpoint}
-          className="bg-white dark:bg-[#111827] border border-blue-300 dark:border-blue-800 rounded-lg p-5 space-y-4"
+          className="bg-white border border-blue-300 rounded-lg p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <Sliders className="w-4 h-4 text-blue-600" />
               Rejestracja nowego punktu kontrolnego (<code className="font-mono text-xs">skill-evolution-checkpoint</code>)
             </h3>
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
             >
               Zamknij
             </button>
@@ -457,7 +457,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 required
                 value={formSkillSlug}
                 onChange={(e) => setFormSkillSlug(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
               />
             </div>
 
@@ -472,7 +472,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
                 placeholder="np. Redukcja maxSteps z 8 do 5 po pętli workspace_walk"
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
               />
             </div>
 
@@ -486,7 +486,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 onChange={(e) =>
                   setFormFailureCategory(e.target.value as SkillEvolutionCheckpoint['failureCategory'])
                 }
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
               >
                 <option value="budget_steps_exceeded">Przekroczony limit kroków (maxSteps)</option>
                 <option value="budget_tokens_exceeded">Przekroczony budżet tokenów</option>
@@ -511,7 +511,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 value={formSymptom}
                 onChange={(e) => setFormSymptom(e.target.value)}
                 placeholder="Opisz przekroczenie budżetu, błąd narzędzia lub pętlę powtórzeń…"
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
               />
             </div>
             <div>
@@ -525,12 +525,12 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 value={formRootCause}
                 onChange={(e) => setFormRootCause(e.target.value)}
                 placeholder="Dlaczego zmiana parametrów agenta eliminuje ten problem?"
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-3 pt-2 border-t border-slate-200">
             <div>
               <label htmlFor="ckpt-steps-before" className="block text-[11px] font-mono text-slate-500 mb-1">
                 maxSteps (PRZED → PO)
@@ -541,7 +541,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formBeforeMaxSteps}
                   onChange={(e) => setFormBeforeMaxSteps(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
                 <span>→</span>
                 <input
@@ -549,7 +549,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formAfterMaxSteps}
                   onChange={(e) => setFormAfterMaxSteps(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
               </div>
             </div>
@@ -564,7 +564,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formBeforeBudget}
                   onChange={(e) => setFormBeforeBudget(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
                 <span>→</span>
                 <input
@@ -572,7 +572,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formAfterBudget}
                   onChange={(e) => setFormAfterBudget(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
               </div>
             </div>
@@ -587,7 +587,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formBeforeDuration}
                   onChange={(e) => setFormBeforeDuration(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
                 <span>→</span>
                 <input
@@ -595,7 +595,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formAfterDuration}
                   onChange={(e) => setFormAfterDuration(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
               </div>
             </div>
@@ -610,7 +610,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="text"
                   value={formFromVersion}
                   onChange={(e) => setFormFromVersion(e.target.value)}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
                 <span>→</span>
                 <input
@@ -618,7 +618,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="text"
                   value={formToVersion}
                   onChange={(e) => setFormToVersion(e.target.value)}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
               </div>
             </div>
@@ -633,7 +633,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formSuccessBefore}
                   onChange={(e) => setFormSuccessBefore(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
                 <span>→</span>
                 <input
@@ -641,7 +641,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formSuccessAfter}
                   onChange={(e) => setFormSuccessAfter(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
               </div>
             </div>
@@ -656,7 +656,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formTokensBefore}
                   onChange={(e) => setFormTokensBefore(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
                 <span>→</span>
                 <input
@@ -664,7 +664,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   type="number"
                   value={formTokensAfter}
                   onChange={(e) => setFormTokensAfter(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                  className="w-full px-2 py-1.5 text-xs font-mono rounded bg-slate-50 border border-slate-300"
                 />
               </div>
             </div>
@@ -680,7 +680,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 type="text"
                 value={formBeforeTools}
                 onChange={(e) => setFormBeforeTools(e.target.value)}
-                className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
               />
             </div>
             <div>
@@ -692,7 +692,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 type="text"
                 value={formAfterTools}
                 onChange={(e) => setFormAfterTools(e.target.value)}
-                className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
               />
             </div>
           </div>
@@ -701,7 +701,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="px-4 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="px-4 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
             >
               Anuluj
             </button>
@@ -719,8 +719,8 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
       {/* Main Workbench: Left Session List + Right Checkpoint Trajectory & Diff Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Training Sessions by Skill */}
-        <section className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <section className="lg:col-span-4 bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between">
             <h3 className="text-sm font-semibold">
               Ścieżki Treningowe Skilli ({data?.sessions.length ?? 0})
             </h3>
@@ -730,7 +730,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
           {loading ? (
             <div className="p-4 space-y-3">
               {[1, 2].map((n) => (
-                <div key={n} className="h-24 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+                <div key={n} className="h-24 rounded bg-slate-100 animate-pulse" />
               ))}
             </div>
           ) : (data?.sessions.length ?? 0) === 0 ? (
@@ -738,7 +738,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               Brak zarejestrowanych sesji treningowych.
             </div>
           ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="divide-y divide-slate-200">
               {(data?.sessions ?? []).map((sess) => {
                 const active = selectedSession?.skillSlug === sess.skillSlug
                 return (
@@ -749,7 +749,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     className={`w-full p-4 text-left space-y-2.5 transition-colors cursor-pointer ${
                       active
                         ? 'bg-blue-600/10 border-l-4 border-l-blue-600'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                        : 'hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -761,7 +761,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                           skill:{sess.skillSlug} · {sess.initialVersion} → {sess.latestVersion}
                         </span>
                       </div>
-                      <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+                      <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-emerald-500/15 text-emerald-700 shrink-0">
                         +{sess.netSuccessRateLiftPct}% skuteczności
                       </span>
                     </div>
@@ -771,17 +771,17 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       <div className="flex items-center justify-between text-[11px] font-mono">
                         <span className="text-slate-500">
                           Skuteczność: {sess.initialSuccessRatePct}% →{' '}
-                          <strong className="text-emerald-600 dark:text-emerald-400">
+                          <strong className="text-emerald-600">
                             {sess.currentSuccessRatePct}%
                           </strong>
                         </span>
-                        <span className="text-blue-600 dark:text-blue-400">
+                        <span className="text-blue-600">
                           -{sess.avgTokenReductionPct}% tok
                         </span>
                       </div>
-                      <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex">
+                      <div className="h-2 rounded-full bg-slate-200 overflow-hidden flex">
                         <div
-                          className="bg-slate-400 dark:bg-slate-600 h-full"
+                          className="bg-slate-400 h-full"
                           style={{ width: `${Math.min(100, sess.initialSuccessRatePct)}%` }}
                           title={`Bazowa skuteczność: ${sess.initialSuccessRatePct}%`}
                         />
@@ -814,14 +814,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
         {/* Right Column: Trajectory Chart + Selected Skill-Evolution-Checkpoint Inspector */}
         <div className="lg:col-span-8 space-y-6">
           {selectedSession && (
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+            <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <Sparkles className="w-4 h-4 text-blue-600" />
                     Trajektoria Ewolucji Skilla: <span className="font-mono">{selectedSession.skillSlug}</span>
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Oś lewa (zielona): wskaźnik sukcesu uruchomień Dojo (%). Oś prawa (niebieska): średnie zużycie tokenów na przebieg.
                   </p>
                 </div>
@@ -829,7 +829,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   <button
                     type="button"
                     onClick={() => onNavigate('skills', selectedSession.skillSlug)}
-                    className="px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="px-2.5 py-1 text-xs rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                   >
                     Otwórz w Rejestrze Skilli
                   </button>
@@ -845,7 +845,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
               {/* D3 Trajectory SVG */}
               {d3Trajectory && (
-                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] p-3">
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                   <svg
                     viewBox={`0 0 ${d3Trajectory.width} ${d3Trajectory.height}`}
                     className="w-full h-52 overflow-visible select-none"
@@ -862,14 +862,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                             y1={0}
                             y2={0}
                             stroke="currentColor"
-                            className="text-slate-200 dark:text-slate-800"
+                            className="text-slate-200"
                             strokeDasharray="3 3"
                           />
                           <text
                             x={-8}
                             y={4}
                             textAnchor="end"
-                            className="fill-emerald-600 dark:fill-emerald-400 text-[10px] font-mono"
+                            className="fill-emerald-600 text-[10px] font-mono"
                           >
                             {t.value}%
                           </text>
@@ -883,7 +883,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                           x={d3Trajectory.innerWidth + 8}
                           y={t.y + 4}
                           textAnchor="start"
-                          className="fill-blue-600 dark:fill-blue-400 text-[10px] font-mono"
+                          className="fill-blue-600 text-[10px] font-mono"
                         >
                           {Math.round(t.value)}t
                         </text>
@@ -893,14 +893,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       <path
                         d={d3Trajectory.tokenPath}
                         fill="none"
-                        stroke="#3b82f6"
+                        style={{ stroke: 'var(--chart-1)' }}
                         strokeWidth={2}
                         strokeDasharray="4 3"
                       />
                       <path
                         d={d3Trajectory.successPath}
                         fill="none"
-                        stroke="#10b981"
+                        style={{ stroke: 'var(--chart-3)' }}
                         strokeWidth={2.5}
                       />
 
@@ -921,23 +921,21 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                               cx={node.x}
                               cy={node.yTokens}
                               r={isSelected ? 5 : 3.5}
-                              fill="#3b82f6"
-                              stroke="#0B0F17"
+                              style={{ fill: 'var(--chart-1)', stroke: 'var(--bg)' }}
                               strokeWidth={1.5}
                             />
                             <circle
                               cx={node.x}
                               cy={node.ySuccess}
                               r={isSelected ? 6 : 4}
-                              fill="#10b981"
-                              stroke="#0B0F17"
+                              style={{ fill: 'var(--chart-3)', stroke: 'var(--bg)' }}
                               strokeWidth={1.5}
                             />
                             <text
                               x={node.x}
                               y={d3Trajectory.innerHeight + 18}
                               textAnchor="middle"
-                              className="fill-slate-600 dark:fill-slate-300 text-[10px] font-mono font-semibold"
+                              className="fill-slate-600 text-[10px] font-mono font-semibold"
                             >
                               {node.checkpointNumber === 0
                                 ? `Bazowy (${node.version})`
@@ -966,7 +964,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono border transition-colors cursor-pointer ${
                         active
                           ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-slate-50 dark:bg-[#0B0F17] border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          : 'bg-slate-50 border-slate-300 hover:bg-slate-100'
                       }`}
                     >
                       <GitCommit className="w-3.5 h-3.5" />
@@ -974,7 +972,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       <span>
                         {ckpt.fromSkillVersion}→{ckpt.toSkillVersion}
                       </span>
-                      <span className={active ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}>
+                      <span className={active ? 'text-white' : 'text-emerald-600'}>
                         (+{ckpt.successRateLiftPct}%)
                       </span>
                     </button>
@@ -986,14 +984,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
           {/* Selected Skill-Evolution-Checkpoint Deep Dive */}
           {selectedCheckpoint && (
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                    <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-blue-500/15 text-blue-600">
                       {selectedCheckpoint.id}
                     </span>
-                    <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-slate-100 text-slate-600">
                       {FAILURE_CATEGORY_LABELS[selectedCheckpoint.failureCategory]}
                     </span>
                     <span className="text-xs font-mono text-slate-500">
@@ -1008,7 +1006,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     <button
                       type="button"
                       onClick={() => onNavigate('reflections', selectedCheckpoint.reflectionId!)}
-                      className="px-2.5 py-1 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-mono rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                     >
                       Refleksja: {selectedCheckpoint.reflectionId}
                     </button>
@@ -1017,7 +1015,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     <button
                       type="button"
                       onClick={() => onNavigate('workspace', selectedCheckpoint.snapshotId!)}
-                      className="px-2.5 py-1 text-xs font-mono rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-mono rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
                     >
                       Snapshot: {selectedCheckpoint.snapshotId}
                     </button>
@@ -1028,9 +1026,9 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               {/* Failed Dojo Run -> Tweaks -> Recovered Dojo Run Comparison Cards */}
               <div className="grid grid-cols-1 md:grid-cols-11 gap-3 items-stretch">
                 {/* Failed Dojo Run */}
-                <div className="md:col-span-5 p-3.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/40 dark:bg-red-950/20 space-y-2">
+                <div className="md:col-span-5 p-3.5 rounded-lg border border-red-200 bg-red-50/40 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 dark:text-red-400">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700">
                       <AlertTriangle className="w-3.5 h-3.5" />
                       Stan PRZED ({selectedCheckpoint.failedRunStatus.toUpperCase()})
                     </span>
@@ -1038,10 +1036,10 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       {selectedCheckpoint.fromSkillVersion} · {selectedCheckpoint.failedRunId ?? 'run-before'}
                     </span>
                   </div>
-                  <p className="text-[11px] font-mono text-red-700 dark:text-red-300 bg-red-100/70 dark:bg-red-950/50 p-2 rounded">
+                  <p className="text-[11px] font-mono text-red-700 bg-red-100/70 p-2 rounded">
                     Skuteczność: {selectedCheckpoint.metricsBefore.successRatePct}% · Błędy narzędzi: {selectedCheckpoint.metricsBefore.toolErrorsCount}
                   </p>
-                  <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-600 dark:text-slate-400 pt-1">
+                  <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-600 pt-1">
                     <span>maxSteps: {selectedCheckpoint.beforeParams.maxSteps}</span>
                     <span>Śr. tokeny: {selectedCheckpoint.metricsBefore.avgTokensUsed}</span>
                     <span>Czas: {(selectedCheckpoint.metricsBefore.avgDurationMs / 1000).toFixed(1)}s</span>
@@ -1049,7 +1047,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 </div>
 
                 {/* Arrow Transition */}
-                <div className="md:col-span-1 flex flex-col items-center justify-center py-2 text-blue-600 dark:text-blue-400">
+                <div className="md:col-span-1 flex flex-col items-center justify-center py-2 text-blue-600">
                   <ArrowRight className="w-5 h-5" />
                   <span className="text-[10px] font-mono font-semibold mt-1">
                     {selectedCheckpoint.parameterTweaks.length} korekt
@@ -1057,9 +1055,9 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 </div>
 
                 {/* Recovered Dojo Run */}
-                <div className="md:col-span-5 p-3.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-2">
+                <div className="md:col-span-5 p-3.5 rounded-lg border border-emerald-200 bg-emerald-50/40 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Stan PO ({selectedCheckpoint.recoveryRunStatus.toUpperCase()})
                     </span>
@@ -1067,11 +1065,11 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       {selectedCheckpoint.toSkillVersion} · {selectedCheckpoint.recoveryRunId ?? 'run-after'}
                     </span>
                   </div>
-                  <div className="p-2 rounded bg-emerald-100/70 dark:bg-emerald-950/50 text-[11px] font-mono text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+                  <div className="p-2 rounded bg-emerald-100/70 text-[11px] font-mono text-emerald-800 flex items-center justify-between">
                     <span>Skuteczność: {selectedCheckpoint.metricsAfter.successRatePct}% (+{selectedCheckpoint.successRateLiftPct}%)</span>
                     <span>Tokeny: -{selectedCheckpoint.tokenReductionPct}%</span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-600 dark:text-slate-400 pt-1">
+                  <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-600 pt-1">
                     <span>maxSteps: {selectedCheckpoint.afterParams.maxSteps}</span>
                     <span>Śr. tokeny: {selectedCheckpoint.metricsAfter.avgTokensUsed}</span>
                     <span>Czas: {(selectedCheckpoint.metricsAfter.avgDurationMs / 1000).toFixed(1)}s</span>
@@ -1081,19 +1079,19 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
               {/* Failure Symptom & Root Cause Analysis */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-amber-600 dark:text-amber-400 font-semibold">
+                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-amber-600 font-semibold">
                     Diagnoza niepowodzenia (Failure Symptom)
                   </span>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-700 leading-relaxed">
                     {selectedCheckpoint.failureSymptom}
                   </p>
                 </div>
-                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 space-y-1">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400 font-semibold">
+                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-blue-600 font-semibold">
                     Przyczyna źródłowa i mechanizm naprawy (Root Cause)
                   </span>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-700 leading-relaxed">
                     {selectedCheckpoint.rootCauseAnalysis}
                   </p>
                 </div>
@@ -1103,7 +1101,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                    <Sliders className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <Sliders className="w-3.5 h-3.5 text-blue-600" />
                     Dostrojone parametry agenta ({selectedCheckpoint.parameterTweaks.length})
                   </h4>
                   <span className="text-[11px] font-mono text-slate-500">
@@ -1111,10 +1109,10 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   </span>
                 </div>
 
-                <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
+                <div className="overflow-x-auto border border-slate-200 rounded-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F17] text-[11px] font-mono text-slate-500">
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-mono text-slate-500">
                         <th className="py-2.5 px-3">Parametr Agenta</th>
                         <th className="py-2.5 px-3">Wartość PRZED</th>
                         <th className="py-2.5 px-3">Wartość PO</th>
@@ -1122,27 +1120,27 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                         <th className="py-2.5 px-3">Uzasadnienie inżynieryjne</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-200">
                       {selectedCheckpoint.parameterTweaks.map((tweak) => (
-                        <tr key={tweak.param} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <tr key={tweak.param} className="hover:bg-slate-50/70">
                           <td className="py-2.5 px-3 align-top">
-                            <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 block">
+                            <span className="font-mono font-semibold text-slate-900 block">
                               {tweak.param}
                             </span>
                             <span className="text-[11px] text-slate-500 block">
                               {tweak.label}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-red-600 dark:text-red-400 align-top">
+                          <td className="py-2.5 px-3 font-mono text-red-600 align-top">
                             {tweak.beforeValue}
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-emerald-600 dark:text-emerald-400 font-semibold align-top">
+                          <td className="py-2.5 px-3 font-mono text-emerald-600 font-semibold align-top">
                             {tweak.afterValue}
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-blue-600 dark:text-blue-400 align-top">
+                          <td className="py-2.5 px-3 font-mono text-blue-600 align-top">
                             {tweak.deltaSummary}
                           </td>
-                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 align-top max-w-md">
+                          <td className="py-2.5 px-3 text-slate-600 align-top max-w-md">
                             {tweak.rationale}
                           </td>
                         </tr>
@@ -1153,14 +1151,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               </div>
 
               {/* SKILL.md Diff View between fromSkillVersion and toSkillVersion */}
-              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="space-y-2 pt-2 border-t border-slate-200">
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setShowSkillDiff((v) => !v)}
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer"
                   >
-                    <FileDiff className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <FileDiff className="w-4 h-4 text-blue-600" />
                     <span>
                       Diff instrukcji SKILL.md ({selectedCheckpoint.fromSkillVersion} → {selectedCheckpoint.toSkillVersion})
                     </span>
@@ -1174,14 +1172,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   <button
                     type="button"
                     onClick={() => setShowSkillDiff((v) => !v)}
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="text-xs text-blue-600 hover:underline cursor-pointer"
                   >
                     {showSkillDiff ? 'Zwiń diff' : 'Rozwiń diff'}
                   </button>
                 </div>
 
                 {showSkillDiff && (
-                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 overflow-hidden">
+                  <div className="rounded-lg border border-slate-200 bg-slate-950 text-slate-100 overflow-hidden">
                     {loadingDiff ? (
                       <p className="p-4 text-xs font-mono text-slate-400">Ładowanie porównania wersji SKILL.md…</p>
                     ) : skillDiff && (skillDiff.addedLines > 0 || skillDiff.removedLines > 0) ? (
