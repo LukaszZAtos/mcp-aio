@@ -26,7 +26,7 @@ export function CopyButton({ text, label = 'Copy', className }: { text: string; 
       type="button"
       onClick={copy}
       className={cx(
-        'inline-flex items-center gap-1.5 rounded-[8px] bg-white/6 px-2 py-1 font-mono text-[11.5px] text-[#a9bab6] ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10 hover:text-fg active:scale-[0.98]',
+        'inline-flex items-center gap-1.5 rounded-[8px] bg-page px-2 py-1 t-mono text-muted ring-1 ring-inset ring-line-strong transition-colors hover:bg-page hover:text-fg active:scale-[0.98]',
         className,
       )}
     >

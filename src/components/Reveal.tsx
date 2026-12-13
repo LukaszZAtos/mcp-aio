@@ -4,11 +4,12 @@ import { cx } from '../lib/cx'
 
 type Phase = 'idle' | 'hidden' | 'shown'
 
-/**
- * Fades children up when they first scroll into view. Anything already on
- * screen at mount is shown at once, so a deep link, a print or a screenshot
- * never leaves a section blank. Off under reduced motion.
- */
+/*
+  Enters once, on the first time it reaches the viewport: 400 ms, up 16 px.
+  `delay` is a step, and callers pass steps of 120 ms. Anything already on
+  screen at mount is shown at once, so a deep link, a print or a screenshot
+  never leaves a section blank. Off under reduced motion.
+*/
 export function Reveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
   const ref = useRef<HTMLDivElement>(null)
   const [phase, setPhase] = useState<Phase>('idle')
@@ -41,7 +42,7 @@ export function Reveal({ children, className, delay = 0 }: { children: ReactNode
   return (
     <div
       ref={ref}
-      className={cx('min-w-0', phase === 'hidden' && 'opacity-0', phase === 'shown' && 'animate-rise', className)}
+      className={cx('min-w-0', phase === 'hidden' && 'opacity-0', phase === 'shown' && 'enter', className)}
       style={{ animationDelay: `${delay}ms` }}
     >
       {children}

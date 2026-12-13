@@ -3,7 +3,7 @@ import { cx } from '../lib/cx'
 
 /*
   Decorative and explanatory SVG drawn in code, in the page palette. No images,
-  no generated art: every path is here and inherits the phosphor colours.
+  no generated art, no gradient: every path is here and uses a palette variable.
 */
 
 const SHAPES: Record<string, string> = {
@@ -38,13 +38,13 @@ function shapeFor(group: string): string {
   return 'cube'
 }
 
-/** A large, faint motif for a section corner. Decoration only. */
+/** A large, faint motif for a section corner. Decoration only, never moving. */
 export function SectionMark({ shape, className }: { shape: keyof typeof SHAPES; className?: string }) {
   return (
     <svg
       aria-hidden
       viewBox="0 0 24 24"
-      className={cx('pointer-events-none absolute hidden animate-drift text-brand/[0.07] sm:block', className)}
+      className={cx('pointer-events-none absolute hidden text-brand/10 sm:block', className)}
       fill="none"
       stroke="currentColor"
       strokeWidth="0.5"
@@ -85,8 +85,7 @@ export function FeatureGlyph({ kind, className }: { kind: 'time' | 'money' | 're
 /** The flow: one agent, one server, every tool behind it. */
 export function FlowDiagram() {
   return (
-    <figure className="depth relative min-w-0 overflow-hidden rounded-card bg-surface/60 p-4 sm:p-6">
-      <div aria-hidden className="grid-lines absolute inset-0 opacity-60" />
+    <figure className="depth relative min-w-0 overflow-hidden rounded-card bg-panel p-5 sm:p-6">
       <div className="relative grid items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
         <Node kicker="caller" title="agent" lines={['one MCP host', 'any model']} />
         <Arrow />
@@ -94,7 +93,7 @@ export function FlowDiagram() {
         <Arrow />
         <Node kicker="behind it" title="tools" lines={['memory · files · git', 'sandbox · audit · apps']} />
       </div>
-      <figcaption className="relative mt-4 text-[13px] leading-relaxed text-faint">
+      <figcaption className="t-body-sm relative mt-6 text-faint">
         One process answers the host. Every tool is registered once and reached through the same filtered door: secrets, paths and consent apply to all of them.
       </figcaption>
     </figure>
@@ -103,13 +102,14 @@ export function FlowDiagram() {
 
 function Node({ kicker, title, lines, accent }: { kicker: string; title: string; lines: string[]; accent?: boolean }) {
   return (
-    <div className={cx('relative rounded-[14px] px-4 py-3 ring-1 ring-inset', accent ? 'bg-brand/10 ring-brand/30' : 'bg-[#02080a] ring-white/8')}>
-      <p className="font-mono text-[10.5px] tracking-[0.04em] text-faint">{kicker}</p>
-      <p className={cx('mt-0.5 text-[17px] font-medium', accent ? 'text-brand-text' : 'text-fg')}>{title}</p>
+    <div className={cx('relative rounded-card px-5 py-4 ring-1 ring-inset', accent ? 'bg-brand/10 ring-brand/40' : 'bg-page ring-line')}>
+      <p className="t-mono text-faint">{kicker}</p>
+      <p className={cx('t-body font-semibold', accent ? 'text-brand-text' : 'text-fg')}>{title}</p>
       {lines.map((l) => (
-        <p key={l} className="font-mono text-[11.5px] leading-relaxed text-[#a9bab6]">{l}</p>
+        <p key={l} className="t-mono text-muted">
+          {l}
+        </p>
       ))}
-      {accent && <span aria-hidden className="absolute -top-1 -right-1 size-2 animate-twinkle rounded-full bg-brand" />}
     </div>
   )
 }
@@ -117,30 +117,10 @@ function Node({ kicker, title, lines, accent }: { kicker: string; title: string;
 function Arrow() {
   return (
     <div aria-hidden className="flex items-center justify-center py-1">
-      <svg viewBox="0 0 44 12" className="h-3 w-9 rotate-90 text-brand/70 sm:rotate-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M0 6h34" strokeDasharray="4 4" className="animate-flow" />
+      <svg viewBox="0 0 44 12" className="h-3 w-9 rotate-90 text-brand/60 sm:rotate-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M0 6h34" strokeDasharray="4 4" />
         <path d="M31 2.5 36 6l-5 3.5" />
-        <circle cx="0" cy="6" r="2" fill="#ff9f2e" stroke="none" className="animate-travel" />
       </svg>
     </div>
-  )
-}
-
-/** A phosphor scan: thin lines and a travelling glow, used as a section divider. */
-export function PhosphorScan({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 600 40" preserveAspectRatio="none" className={cx('block h-10 w-full', className)} fill="none">
-      <defs>
-        <linearGradient id="scan" x1="0" x2="1">
-          <stop offset="0" stopColor="#ff9f2e" stopOpacity="0" />
-          <stop offset="0.5" stopColor="#ff9f2e" stopOpacity="0.9" />
-          <stop offset="1" stopColor="#ff9f2e" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {[8, 16, 24, 32].map((y, i) => (
-        <path key={y} d={`M0 ${y}H600`} stroke="#ff9f2e" strokeOpacity={0.1 + i * 0.02} strokeWidth="1" />
-      ))}
-      <rect x="0" y="19" width="90" height="2" fill="url(#scan)" className="animate-scan" />
-    </svg>
   )
 }

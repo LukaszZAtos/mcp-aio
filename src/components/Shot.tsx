@@ -34,13 +34,13 @@ export function Shot({
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
         fetchPriority={eager ? 'high' : undefined}
-        className="block h-auto w-full rounded-card-sm ring-1 ring-inset ring-white/10"
+        className="block h-auto w-full rounded-card-sm ring-1 ring-inset ring-line-strong"
         onError={(e) => {
           const figure = e.currentTarget.closest('figure')
           if (figure) figure.style.display = 'none'
         }}
       />
-      <figcaption className="mt-2.5 text-[13px] leading-relaxed text-faint">{caption}</figcaption>
+      <figcaption className="mt-2.5 t-body-sm text-faint">{caption}</figcaption>
     </figure>
   )
 }

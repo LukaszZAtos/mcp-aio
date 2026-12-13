@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
 /*
-  A number that counts from zero when it first scrolls into view. Under
+  A number that counts from zero when it first scrolls into view, once. Under
   `prefers-reduced-motion: reduce` it shows the final value at once, with no
   frame loop and no observer.
 */
-export function CountUp({ value, suffix = '', className, duration = 900 }: { value: number; suffix?: string; className?: string; duration?: number }) {
+export function CountUp({ value, suffix = '', className, duration = 800 }: { value: number; suffix?: string; className?: string; duration?: number }) {
   const ref = useRef<HTMLSpanElement>(null)
   const [shown, setShown] = useState(0)
 
