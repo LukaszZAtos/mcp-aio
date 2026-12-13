@@ -207,7 +207,7 @@ modal was Polish end to end, so it is migrated too (40 keys).
 The Product metrics dump also confirmed the server fix: the notes now read
 "No task with outcome: success.", "No task with both a success and a receipt; the
 -20% target needs a baseline." and "benchmark 3.9 (observation outside MCP)",
-because `product/metrics.ts` takes a language and the console sends
+because `console/agent-env-mcp-server/src/product/metrics.ts` takes a language and the console sends
 `Accept-Language`.
 
 What this proof does not cover: jsdom has no layout engine, so these dumps show
