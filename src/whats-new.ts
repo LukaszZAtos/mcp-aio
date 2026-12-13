@@ -14,8 +14,88 @@ export const WHATS_NEW_LINK = { label: "What's new", href: '/#whats-new' }
 export const WHATS_NEW = {
   eyebrow: `Releases · v${FACTS.version}`,
   title: 'What changed, version by version',
-  sub: `The page follows the repository. These are the notes for ${FACTS.version} back to 0.1.20, all shipped on 12 December 2026, in the words of the changelog the console keeps.`,
+  sub: `The page follows the repository. These are the notes for ${FACTS.version} back to 0.1.20, shipped on 12 and 13 December 2026, in the words of the changelog the console keeps.`,
   releases: [
+    {
+      version: '0.1.41',
+      title: 'The demo workspace seed answers in the request language',
+      body: 'The seed prose moved to the seed layer with hand-written English for every row, and the console API resolves ?lang and then Accept-Language, so an English request gets English seeds.',
+    },
+    {
+      version: '0.1.40',
+      title: 'The server answers in the language of the request',
+      body: 'The runner errors, the persona and approval steps, the Dojo snapshot label, the eval evidence and the reflection report are catalog keys now, and ?lang=en or an English Accept-Language header gives English from the server side too.',
+    },
+    {
+      version: '0.1.39',
+      title: 'English batch 5: approvals, value booster, catalogue bridge, workspace tasks',
+      body: 'Approvals and policies, the MCP value booster, the catalogue bridge and workspace tasks read 538 strings from the catalog.',
+    },
+    {
+      version: '0.1.38',
+      title: 'English batch 4: the four biggest remaining routes',
+      body: 'The project orchestrator, cost attribution and the knowledge vault, the batch runner and the MCP fleet overview read their words from the catalog, with the panels those routes render.',
+    },
+    {
+      version: '0.1.37',
+      title: 'English batch 3: the Dojo run arena, and a way to see the screen',
+      body: 'Dojo runs read all 380 of their strings from the catalog, and scripts/i18n-render.mts renders a real route in a DOM and writes the text the user would read.',
+    },
+    {
+      version: '0.1.36',
+      title: 'English batch 2: the agent coordination hub',
+      body: 'The coordination hub reads all 340 of its strings from the catalog: role packs, skill packs, the Blackboard, RFC voting, semantic locks, swarm help and the sync checkpoints.',
+    },
+    {
+      version: '0.1.35',
+      title: 'English batch 1: six views leave the backlog',
+      body: 'Product metrics, Git, SQLite, prompts and processes, Arena schedule and Cloudflare Pages take 263 strings from the catalog, and scripts/i18n-extract.mts rewrites the literals from the TypeScript AST.',
+    },
+    {
+      version: '0.1.34',
+      title: 'The console speaks Polish and English through one layer',
+      body: 'One t() layer with plural and Intl helpers serves every word, and Settings, a sidebar row and the login screen switch the language without a reload.',
+    },
+    {
+      version: '0.1.33',
+      title: 'Every route fits 375, 414, 600 and 730 px',
+      body: 'All 38 routes were opened at four narrow widths, and each one keeps its scroll width at or below the window with zero inner horizontal scrollers.',
+    },
+    {
+      version: '0.1.32',
+      title: 'No sideways scroll on a narrow window',
+      body: 'The heat matrix scales with a viewBox and the wide toolbars wrap, so no route is wider than the window at 730 px.',
+    },
+    {
+      version: '0.1.31',
+      title: 'Theme colours are now a hard guard',
+      body: 'Suite 82 fails with file, line and rule on a dark: variant, a palette shade, an arbitrary colour class or a hard-coded chart colour.',
+    },
+    {
+      version: '0.1.30',
+      title: 'Eight themes, one token set',
+      body: 'A theme is a set of colour tokens and nothing else, saved before the first paint; suite 81 fails when any contrast pair drops below its threshold.',
+    },
+    {
+      version: '0.1.29',
+      title: 'Distribution: a tarball, an image and an action',
+      body: 'The server ships as an npm archive of 263 files, a ghcr.io image built in CI, and a composite action that installs it and runs an MCP handshake.',
+    },
+    {
+      version: '0.1.28',
+      title: 'A documentation contract for the whole repository',
+      body: 'verify:docs reads all 37 Markdown files, and a cited path that does not exist, a dead anchor or a stale count fails with the file, the line and the path.',
+    },
+    {
+      version: '0.1.27',
+      title: 'Store records survive damage',
+      body: 'A torn line no longer fails a store: the damaged record goes to quarantine and the readable records still load.',
+    },
+    {
+      version: '0.1.26',
+      title: 'Agent Control Center: one place for every agent',
+      body: 'agents.json holds the registry, the command inbox and the swarms, agent_create mints one token per agent, and a console view shows the fleet with its stats.',
+    },
     {
       version: '0.1.25',
       title: 'One language in every tool answer',
@@ -24,7 +104,7 @@ export const WHATS_NEW = {
     {
       version: '0.1.24',
       title: 'Honest empty states, one error shape, limits in the schema',
-      body: 'An empty result answers ok: true with one next step, a refusal names the field it needs, and every length or item limit appears in the tool schema, with no gaps across all 338 tools.',
+      body: 'An empty result answers ok: true with one next step, a refusal names the field it needs, and every length or item limit appears in the tool schema, with no gaps across the tools.',
     },
     {
       version: '0.1.23',
@@ -50,12 +130,12 @@ export const WHATS_NEW = {
   guarantee: {
     title: 'The tools answer in one voice',
     items: [
-      { title: 'One language', body: 'Every tool name, description, schema field and report the agent reads is English. Suite 76i scans the server for Polish text, so a change that brings it back fails CI.' },
+      { title: 'One language', body: 'Every tool name, description, schema field and report the agent reads is English. Suite 83 counts Polish letters in the console source every run, so a change that brings them back fails CI.' },
       { title: 'One error shape', body: 'A refusal is { ok: false, code, message, hint }: a stable code, a plain sentence and a hint with the next step. A raw SDK error is no longer the answer.' },
       { title: 'An empty state is not an error', body: 'No test run, no failures, no claims: those answer ok: true with an empty list and the step to take next. Only a real failure is an error.' },
       { title: 'Limits before the call', body: 'Minimum length, item count and required fields sit in the schema the client receives, so a bad call is visible before it is sent.' },
     ],
-    honest: 'The console UI keeps its Polish labels. Only the text an agent reads is English.',
+    honest: 'The console UI keeps its Polish default and switches to English. Only the text an agent reads is English in both languages.',
     source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
   },
 }

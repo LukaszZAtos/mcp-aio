@@ -177,7 +177,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
 export const CHARTS = {
   eyebrow: 'The numbers, drawn',
   title: 'Every bar comes from the registry',
-  sub: `${FACTS.tools} tools are not spread evenly. One group holds 131 of them, three hold a single tool, and a client profile decides how much of the catalogue a session pays for before it reads the task. Nothing below is drawn by hand: the bars are generated from the registry and from measurements taken in the repository.`,
+  sub: `${FACTS.tools} tools are not spread evenly. One group holds 131 of them, three hold a single tool, and a client profile decides how much of the catalogue a session pays for before it reads the task. The registry counts 360 entries because three tools sit in two groups; ${FACTS.tools} is the number of distinct tools. Nothing below is drawn by hand: the bars are generated from the registry and from measurements taken in the repository.`,
 }
 
 /*
@@ -298,8 +298,8 @@ export type ConsoleShot = { file: string; alt: string; caption: string }
 export const CONSOLE_SHOTS: ConsoleShot[] = [
   {
     file: 'console-overview.png',
-    alt: 'Console overview: a warning that no model provider is configured, the MCP tool count and group count, 5 session traces with 0 errors, and the efficiency audit summary.',
-    caption: 'Overview: the tool and group count, 5 fresh traces, 0 errors, and the top wins and gaps of the efficiency audit.',
+    alt: 'Console overview in the phosphor theme: 360 registered MCP tools in 47 groups, 6 session traces with 0 errors, the agent executive summary and the efficiency audit panel.',
+    caption: 'Overview in the phosphor theme: 360 catalogue entries in 47 groups, fresh traces with 0 errors and the agent executive summary.',
   },
   {
     file: 'console-tools.png',
@@ -447,8 +447,129 @@ export const CONSOLE = {
     { name: 'Apps', body: 'Docker engine state and every hosted app with URL, logs and controls.' },
     { name: 'Pages', body: 'Every Pages project, its deployments and a rollback.' },
     { name: 'Tokens', body: 'Who holds a token, what it may do and when it was last used.' },
+    { name: 'Agent Control Center', body: 'The agent registry, a token per agent, the command inbox, the swarm board and the stats of the fleet.' },
   ],
-  scopes: ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read', 'apps:read', 'apps:write', 'dns:read', 'dns:write', 'admin'],
+  scopes: ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read', 'apps:read', 'apps:write', 'dns:read', 'dns:write', 'agents:read', 'agents:write', 'agents:command', 'admin'],
+}
+
+/*
+  The Agent Control Center, from 0.1.26. The tool names are in the registry's
+  `agents` group; the proof line is the fleet of the live MCP run committed in
+  console/docs/proof-agent-control/mcp-proof.json.
+*/
+export const AGENTS = {
+  eyebrow: 'Agent control',
+  title: 'The whole fleet on one desk',
+  sub: '0.1.26 put every agent in one store. The registry keeps a history per agent, the token is minted once and stored as a hash, commands move through an inbox, and swarms write the same board the console shows.',
+  tools: [
+    { name: 'agent_create', body: 'Registers an agent with a stable agt_ id, mints its token once and writes the first history entry.' },
+    { name: 'agent_list', body: 'The fleet with name, role, model, profile, allowed groups, state and last activity.' },
+    { name: 'agent_get', body: 'One agent, its limits, its token prefix and the append-only change history.' },
+    { name: 'agent_update', body: 'Name, role, model, profile, allowed groups and limits, with before and after in the history.' },
+    { name: 'agent_disable', body: 'Takes one agent out of service without deleting its records.' },
+    { name: 'agent_enable', body: 'Puts a disabled agent back in service.' },
+    { name: 'agent_rotate_token', body: 'Mints a new token, shows it once and revokes the old one.' },
+    { name: 'agent_revoke_token', body: 'Revokes the agent token; the hash stays in the registry for the audit.' },
+    { name: 'agent_activity', body: 'Calls, errors, tokens and cost per agent, read from the trace log and the cost ledger.' },
+    { name: 'agent_stats', body: 'Success rate, median latency, the top five tools, a 14-day timeline and one state per agent.' },
+    { name: 'agent_state', body: 'One state per agent: idle, working, waiting, blocked or error.' },
+    { name: 'agent_command_send', body: 'Puts a command in an agent inbox with a priority.' },
+    { name: 'agent_inbox', body: 'The commands an agent reads in its own MCP session.' },
+    { name: 'agent_command_ack', body: 'The agent takes a command: queued or sent becomes ack.' },
+    { name: 'agent_command_result', body: 'The agent closes a command as done or failed, with the result attached.' },
+    { name: 'swarm_create', body: 'A swarm of agents on one task, in parallel, in sequence or with a lead who decides.' },
+    { name: 'swarm_list', body: 'Every swarm with its mode, task, members and progress.' },
+    { name: 'swarm_run', body: 'Splits the task by mode and shows who did what.' },
+    { name: 'swarm_status', body: 'The current state of one swarm and its members.' },
+  ],
+  flow: ['queued', 'sent', 'ack', 'done', 'failed'],
+  proof: {
+    label: 'mcp-proof.json',
+    href: `${REPO}/tree/main/console/docs/proof-agent-control`,
+    body: 'A live MCP run created Atlas-9ehn and Forge-9ehn, sent one command, acknowledged it, closed it, ran a two-agent swarm and read the fleet. 3 calls, 0 errors, 0 Polish letters in the answers.',
+  },
+  scopes: ['agents:read', 'agents:write', 'agents:command'],
+}
+
+/*
+  Eight themes. The accent hex values and the four contrast pairs come from
+  console/src/index.css and console/docs/themes.md; suite 81 computes the same
+  pairs on every run and fails below the threshold.
+*/
+export const THEMES = {
+  eyebrow: 'Eight themes',
+  title: 'A theme is a set of colours, not a coat of paint',
+  sub: 'The console ships eight themes. No view names a colour and no view carries a dark: variant, so the charts, the login screen and the error screens follow the palette. Suite 81 reads the tokens and computes every contrast pair.',
+  required: 'text on background 4.5:1 · muted text on surface 4.5:1 · accent on background 4.5:1 · accent on surface 3:1',
+  items: [
+    { id: 'phosphor', name: 'Phosphor', look: 'Retro terminal: black glass, orange phosphor, scanlines', accent: '#ff9f2e', contrast: [10.52, 6.14, 9.36, 8.66], fallback: true },
+    { id: 'paper', name: 'Paper', look: 'Light and minimal: white cards, ink text', accent: '#a03d00', contrast: [15.96, 7.11, 6.09, 6.64], fallback: false },
+    { id: 'graphite', name: 'Graphite', look: 'Dark grey with a cool blue accent', accent: '#7cc4ff', contrast: [15.3, 7.28, 9.48, 8.51], fallback: false },
+    { id: 'sand', name: 'Sand', look: 'Warm beige and brown, easy in daylight', accent: '#8a4a10', contrast: [11.91, 6.8, 5.73, 6.41], fallback: false },
+    { id: 'nord', name: 'Nord', look: 'Cold blue-grey in the northern style', accent: '#8fd0e1', contrast: [10.84, 6.94, 7.3, 5.88], fallback: false },
+    { id: 'contrast', name: 'Contrast', look: 'Black and white with vivid signals, for weak eyesight', accent: '#ffe600', contrast: [21.0, 16.16, 16.57, 15.62], fallback: false },
+    { id: 'solarized', name: 'Solarized', look: 'Solarized Light: cream paper, teal ink', accent: '#00607f', contrast: [12.05, 6.24, 6.53, 5.75], fallback: false },
+    { id: 'pastel', name: 'Pastel', look: 'Soft rose and violet, muted contrast', accent: '#8a2f7a', contrast: [12.33, 6.34, 6.99, 7.49], fallback: false },
+  ],
+  note: 'Suite 82 then scans every line under console/src and fails on a dark: variant, a palette shade, an arbitrary colour class or a hard-coded chart colour. One exception exists: the preview swatches that must show another theme before it is chosen.',
+  source: { label: 'console/docs/themes.md', href: `${REPO}/blob/main/console/docs/themes.md` },
+}
+
+/*
+  Polish and English. The key count is the pair of catalogs, the routes and the
+  migrated screens are counted in console/docs/i18n.md, and the 5 155 letters
+  across 46 files are the backlog file at 0.1.41.
+*/
+export const LANGUAGES = {
+  eyebrow: 'Languages',
+  title: 'Polish by default, English on request',
+  sub: 'One catalog of 2 696 keys in each language serves the console. The switch is saved before the first paint and re-renders without a reload: the shell, the modals and every migrated view follow it, and the text the server returns follows the same choice.',
+  stats: [
+    { value: '2 696', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts is typed against it, so one side cannot gain a key alone.' },
+    { value: '38', label: 'console routes', note: 'All of them were measured at 375, 414, 600 and 730 px in 0.1.33.' },
+    { value: '20', label: 'screens migrated', note: 'Product metrics, Git, SQLite, prompts and processes, Arena, Pages, coordination, Dojo, orchestrator, cost, vault, batch runner, fleet, approvals, value booster, catalogue, workspace tasks.' },
+    { value: '5 155', label: 'Polish letters left', note: 'Across 46 files on 13 December. The backlog file records the number per file and the suite lets it fall, never rise.' },
+  ],
+  points: [
+    { title: 'No reload', body: 'Settings → Język, a sidebar row and the login screen switch the language. App keeps it in state, sets it before the tree renders and re-renders every view.' },
+    { title: 'Server text follows too', body: 'console/src/server/i18n-server.ts resolves ?lang, then Accept-Language, then Polish, and product metrics, the AI engine and the seeded demo records answer in that language.' },
+    { title: 'Plurals and dates by Intl', body: 'plural() picks the form with Intl.PluralRules, and formatNumber, formatDate and formatRelative use pl-PL or en-GB, so a table footer and a chart axis agree.' },
+    { title: 'What is still Polish', body: 'With English selected, a view that has not moved to the catalog still reads Polish. The backlog file is the work list, and it can only shrink.' },
+  ],
+  source: { label: 'console/docs/i18n.md', href: `${REPO}/blob/main/console/docs/i18n.md` },
+  backlog: { label: 'docs/i18n-backlog.json', href: `${REPO}/blob/main/console/docs/i18n-backlog.json` },
+}
+
+/*
+  Distribution, from 0.1.29 and docs/distribution.md: the npm archive, the
+  container image and the composite action. The numbers are the ones CI printed.
+*/
+export const DISTRIBUTION = {
+  eyebrow: 'Distribution',
+  title: 'One server, three ways to install it',
+  sub: 'The repository builds an npm archive, a container image and a composite GitHub Action. Each one is proved in CI, and docs/distribution.md states what is built, what is checked and what only the owner can do.',
+  tracks: [
+    {
+      name: 'npm archive',
+      command: 'npm pack  →  agent-env-mcp-server-0.2.0.tgz',
+      body: '263 files, 534 kB packed and 2.2 MB unpacked: dist with JavaScript, source maps and types, README, CHANGELOG, LICENSE, mcp.example.json and docs. No node_modules, no proof screenshots, no state, no .env.',
+      points: ['npm publish --dry-run passes', 'A global install answers --version, --help and a real MCP handshake', 'Not on npm yet: the publish needs the owner account'],
+    },
+    {
+      name: 'Container image',
+      command: 'docker pull ghcr.io/lukaszzatos/mcp-aio',
+      body: 'A multi-stage Dockerfile on node:22-alpine, runtime dependencies only, the unprivileged node user, /data as the AGENT_ENV_HOME volume and the dashboard on 0.0.0.0:4319 with a healthcheck on GET /api/health.',
+      points: ['Built and probed in CI on a real Docker runner', '65.7 MiB, health returned {status: ok}, MCP probe answered', 'Pushed on main only, tagged with the commit SHA and latest'],
+    },
+    {
+      name: 'GitHub Action',
+      command: 'uses: LukaszZAtos/mcp-aio/.github/actions/agent-env@main',
+      body: 'The composite action installs the server from a version or a local tarball, starts the dashboard with the token it is given, waits for /api/health and runs an MCP handshake.',
+      points: ['Inputs: version, tarball, home, token, port', 'Outputs: version, url, home', 'A CI job uses it exactly as a user would'],
+    },
+  ],
+  note: 'Four items need the owner: the npm publish, the MCP registry entry, the ghcr package visibility and the macOS and Windows runners.',
+  source: { label: 'docs/distribution.md', href: `${REPO}/blob/main/docs/distribution.md` },
 }
 
 export const VERIFY = {
@@ -538,6 +659,7 @@ export const FOOTER = {
   blurb: 'An MCP server and console that give a coding agent memory, skills, files, a sandbox, goals, hosting and an audit trail, with a view for the human watching it.',
   columns: [
     { title: 'Product', links: [{ label: 'Why it pays', href: '/#savings' }, { label: 'Numbers', href: '/#charts' }, { label: `All ${FACTS.tools} tools`, href: '/#tools' }, { label: 'Profiles', href: '/#compare' }, { label: 'Security', href: '/#security' }, { label: 'Console', href: '/#console' }, { label: 'Install', href: '/#install' }, { label: 'Questions', href: '/#faq' }] },
+    { title: 'Inside', links: [{ label: 'Agent control', href: '/#agents' }, { label: 'Themes', href: '/#themes' }, { label: 'Languages', href: '/#languages' }, { label: 'Distribution', href: '/#distribution' }] },
     { title: 'Docs', links: [{ label: 'Console README', href: TOOL_REF }, { label: 'Architecture', href: `${REPO}/blob/main/docs/all-in-one-plan.md` }, { label: 'Changelog', href: `${REPO}/blob/main/console/CHANGELOG.md` }, { label: 'Troubleshooting', href: TOOL_REF }] },
     { title: 'Repository', links: [{ label: 'mcp-aio on GitHub', href: REPO }, { label: 'Issues', href: ISSUES }, { label: 'MIT licence', href: `${REPO}/blob/main/LICENSE` }] },
   ],
