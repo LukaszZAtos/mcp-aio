@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Check,
   Copy,
@@ -66,7 +67,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
       setSelectedProcId((prev) => prev ?? procRes.processes[0]?.id ?? null)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać szablonów promptów i procesów.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-szablonow-xdqnz0'))
     }
   }, [])
 
@@ -109,12 +110,12 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
       )
       setRenderedOutput(res.rendered)
       if (res.missingRequired.length > 0) {
-        setFeedback(`Wyrenderowano z brakującymi polami wymaganymi: ${res.missingRequired.join(', ')}.`)
+        setFeedback(__t('wyrenderowano-z-brakujacymi-polami-wymaganymi-tzq46s', { 0: res.missingRequired.join(', ') }))
       } else {
-        setFeedback('Wyrenderowano gotowy prompt.')
+        setFeedback(__t('wyrenderowano-gotowy-prompt-pv036o'))
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wyrenderować promptu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wyrenderowac-promptu-6o4s7w'))
     }
   }
 
@@ -139,10 +140,10 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
       setNewSlug('')
       setNewTitle('')
       setNewDesc('')
-      setFeedback(`Zapisano szablon promptu "${res.prompt.slug}" (dostępny także przez MCP prompts/get).`)
+      setFeedback(__t('zapisano-szablon-promptu-0-dostepny-mrcbnh', { 0: res.prompt.slug }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać promptu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-promptu-ehzyu1'))
     } finally {
       setSavingPrompt(false)
     }
@@ -153,10 +154,10 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
     try {
       await apiRequest(`/api/prompts/${encodeURIComponent(slug)}`, { method: 'DELETE' })
       if (selectedSlug === slug) setSelectedSlug(null)
-      setFeedback(`Usunięto szablon "${slug}".`)
+      setFeedback(__t('usunieto-szablon-0-61s8l2', { 0: slug }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć szablonu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-szablonu-hla8jq'))
     }
   }
 
@@ -183,7 +184,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
       await loadData()
       setTimeout(() => void loadProcessLogs(res.process.id), 350)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić procesu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-procesu-ryfqeh'))
     } finally {
       setStartingProc(false)
     }
@@ -197,7 +198,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
       await loadData()
       await loadProcessLogs(id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zatrzymać procesu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zatrzymac-procesu-9nu3g1'))
     }
   }
 
@@ -215,7 +216,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
             }`}
           >
             <FileCode2 className="w-3.5 h-3.5" />
-            Szablony Promptów i Zasoby MCP ({prompts.length})
+            {__t('szablony-promptow-i-zasoby-mcp-rtl9o8')}{prompts.length})
           </button>
           <button
             type="button"
@@ -239,7 +240,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              {showPromptForm ? 'Zamknij formularz' : 'Nowy szablon promptu'}
+              {showPromptForm ? __t('zamknij-formularz-u5j0zn') : __t('nowy-szablon-promptu-351jfs')}
             </button>
           )}
           <button
@@ -247,8 +248,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
             onClick={() => void loadData()}
             className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" /> Odśwież
-          </button>
+            <RefreshCw className="w-3.5 h-3.5" /> {__t('odswiez-rx68qi')}{' '}</button>
         </div>
       </div>
 
@@ -270,7 +270,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               onSubmit={handleSavePrompt}
               className="bg-surface border border-line rounded-lg p-5 space-y-3"
             >
-              <h2 className="text-sm font-semibold">Nowy szablon promptu MCP (zmienne {'{{nazwa}}'} wykrywane automatycznie)</h2>
+              <h2 className="text-sm font-semibold">{__t('nowy-szablon-promptu-mcp-zmienne-x0htvu')}{' '}{__t('nazwa-rn9dmq')} wykrywane automatycznie)</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium mb-1">Slug</label>
@@ -284,13 +284,13 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Tytuł</label>
+                  <label className="block text-xs font-medium mb-1">{__t('tytul-tkhwux')}</label>
                   <input
                     type="text"
                     required
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="Audyt bezpieczeństwa"
+                    placeholder={__t('audyt-bezpieczenstwa-obytoq')}
                     className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
@@ -305,7 +305,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Opis</label>
+                <label className="block text-xs font-medium mb-1">{__t('opis-jjirfi')}</label>
                 <input
                   type="text"
                   value={newDesc}
@@ -314,7 +314,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Treść szablonu</label>
+                <label className="block text-xs font-medium mb-1">{__t('tresc-szablonu-ldtx0q')}</label>
                 <textarea
                   rows={4}
                   required
@@ -329,14 +329,13 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   onClick={() => setShowPromptForm(false)}
                   className="px-3.5 py-1.5 text-xs rounded-md border border-line cursor-pointer"
                 >
-                  Anuluj
-                </button>
+                  {__t('anuluj-kr93jw')}</button>
                 <button
                   type="submit"
                   disabled={savingPrompt}
                   className="px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
-                  {savingPrompt ? 'Zapisywanie…' : 'Zapisz szablon'}
+                  {savingPrompt ? 'Zapisywanie…' : __t('zapisz-szablon-4h4mod')}
                 </button>
               </div>
             </form>
@@ -345,7 +344,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-4 py-3 border-b border-line">
-                <h2 className="text-sm font-semibold">Biblioteka szablonów ({prompts.length})</h2>
+                <h2 className="text-sm font-semibold">{__t('biblioteka-szablonow-xhz5xk')}{prompts.length})</h2>
               </div>
               <div className="divide-y divide-line">
                 {prompts.map((p) => (
@@ -390,8 +389,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                         onClick={() => void handleDeletePrompt(selectedPrompt.slug)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-danger text-danger cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" /> Usuń
-                      </button>
+                        <Trash2 className="w-3.5 h-3.5" /> {__t('usun-t27asg')}{' '}</button>
                     )}
                   </div>
 
@@ -438,7 +436,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md border border-line cursor-pointer"
                       >
                         {copiedRendered ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        {copiedRendered ? 'Skopiowano' : 'Kopiuj wynik'}
+                        {copiedRendered ? 'Skopiowano' : __t('kopiuj-wynik-so4nzh')}
                       </button>
                     )}
                   </div>
@@ -479,9 +477,9 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               onSubmit={handleStartProcess}
               className="bg-surface border border-line rounded-lg p-5 space-y-3"
             >
-              <h2 className="text-sm font-semibold">Uruchom proces w tle (dev server / watcher / skrypt)</h2>
+              <h2 className="text-sm font-semibold">{__t('uruchom-proces-w-tle-dev-ye4qd0')}</h2>
               <div>
-                <label className="block text-xs font-medium mb-1">Nazwa procesu (opcjonalnie)</label>
+                <label className="block text-xs font-medium mb-1">{__t('nazwa-procesu-opcjonalnie-opxcko')}</label>
                 <input
                   type="text"
                   value={procName}
@@ -503,14 +501,14 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Zakres katalogu</label>
+                  <label className="block text-xs font-medium mb-1">{__t('zakres-katalogu-ky746x')}</label>
                   <select
                     value={procWorkdir}
                     onChange={(e) => setProcWorkdir(e.target.value as 'sandbox' | 'workspace')}
                     className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   >
                     <option value="sandbox">sandbox (piaskownica)</option>
-                    <option value="workspace">workspace (repozytorium)</option>
+                    <option value="workspace">{__t('workspace-repozytorium-fvhzmg')}</option>
                   </select>
                 </div>
                 <div>
@@ -535,10 +533,10 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
 
             <section className="bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-4 py-3 border-b border-line">
-                <h3 className="text-sm font-semibold">Lista procesów ({processes.length})</h3>
+                <h3 className="text-sm font-semibold">{__t('lista-procesow-tu8keu')}{processes.length})</h3>
               </div>
               {processes.length === 0 ? (
-                <div className="p-5 text-xs text-muted-ink">Brak uruchomionych procesów w tle.</div>
+                <div className="p-5 text-xs text-muted-ink">{__t('brak-uruchomionych-procesow-w-tle-bdvwfc')}</div>
               ) : (
                 <div className="divide-y divide-line">
                   {processes.map((proc) => (
@@ -552,8 +550,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                       <div className="min-w-0">
                         <p className="text-xs font-semibold truncate">{proc.name}</p>
                         <p className="text-[11px] font-mono text-muted-ink truncate">
-                          {proc.id} · PID {proc.pid ?? '—'} · {proc.status} · {proc.logLinesCount} linii
-                        </p>
+                          {proc.id} · PID {proc.pid ?? '—'} · {proc.status} · {proc.logLinesCount} {__t('linii-mrcf8e')}{' '}</p>
                       </div>
                       {proc.status === 'running' && (
                         <button
@@ -576,19 +573,18 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
 
           <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">Strumień logów (stdout / stderr)</h3>
+              <h3 className="text-sm font-semibold">{__t('strumien-logow-stdout-stderr-iftkk9')}</h3>
               {selectedProcId && (
                 <button
                   type="button"
                   onClick={() => void loadProcessLogs(selectedProcId)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-line cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" /> Odśwież logi
-                </button>
+                  <RefreshCw className="w-3.5 h-3.5" /> {__t('odswiez-logi-xg18xj')}{' '}</button>
               )}
             </div>
             {!selectedProcId ? (
-              <p className="text-xs text-muted-ink">Wybierz proces z listy po lewej stronie, aby podejrzeć jego wyjście.</p>
+              <p className="text-xs text-muted-ink">{__t('wybierz-proces-z-listy-po-h5dkmt')}</p>
             ) : (
               <>
                 {processes
@@ -600,7 +596,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     </p>
                   ))}
                 <pre tabIndex={0} className="p-3.5 rounded-md bg-raised text-ink text-xs font-mono overflow-auto max-h-[420px] whitespace-pre-wrap break-words">
-                  {procLogs.length > 0 ? procLogs.join('\n') : '(Brak zapisanych linii wyjścia)'}
+                  {procLogs.length > 0 ? procLogs.join('\n') : __t('brak-zapisanych-linii-wyjscia-50lypt')}
                 </pre>
               </>
             )}

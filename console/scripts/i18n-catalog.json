@@ -1,0 +1,1130 @@
+[
+ {
+  "key": "0-przekroczen-1-krytycznych-ni8b3c",
+  "pl": "{0} przekroczeń ({1} krytycznych)"
+ },
+ {
+  "key": "aby-zobaczyc-linki-historie-i-4thwvf",
+  "pl": "), aby zobaczyć linki, historię i logi."
+ },
+ {
+  "key": "aes-256-gcm-i-automatycznie-w8hvqt",
+  "pl": "(AES-256-GCM) i automatycznie redagowane ze śladów oraz logów. Alternatywnie możesz ustawić zmienne serwera"
+ },
+ {
+  "key": "agenty-przez-mcp-b7x40o",
+  "pl": "Agenty (przez MCP"
+ },
+ {
+  "key": "aktywna-co-15s-5q6k2a",
+  "pl": "AKTYWNA (co 15s)"
+ },
+ {
+  "key": "aktywne-ui-d9jaho",
+  "pl": "aktywne UI"
+ },
+ {
+  "key": "aktywne-zadania-pvj1ay",
+  "pl": "Aktywne zadania:"
+ },
+ {
+  "key": "alerty-slo-ostatnie-ca24c6",
+  "pl": "Alerty SLO · ostatnie"
+ },
+ {
+  "key": "anuluj-kr93jw",
+  "pl": "Anuluj"
+ },
+ {
+  "key": "audyt-bezpieczenstwa-obytoq",
+  "pl": "Audyt bezpieczeństwa"
+ },
+ {
+  "key": "bazy-danych-dm9hg6",
+  "pl": "Bazy danych"
+ },
+ {
+  "key": "biblioteka-szablonow-xhz5xk",
+  "pl": "Biblioteka szablonów ("
+ },
+ {
+  "key": "blad-nm8izw",
+  "pl": "Błąd"
+ },
+ {
+  "key": "blad-oceny-harmonogramu-k1ek1g",
+  "pl": "Błąd oceny harmonogramu."
+ },
+ {
+  "key": "blad-wykonania-polecenia-sql-8fp4kb",
+  "pl": "Błąd wykonania polecenia SQL."
+ },
+ {
+  "key": "brak-baz-sqlite-utworz-pierwsza-jllkfg",
+  "pl": "Brak baz SQLite. Utwórz pierwszą bazę (np."
+ },
+ {
+  "key": "brak-danych-4bkj8y",
+  "pl": "brak danych"
+ },
+ {
+  "key": "brak-projektow-cloudflare-pages-pasujacych-4vcpr7",
+  "pl": "Brak projektów Cloudflare Pages pasujących do filtra. Uruchom pierwsze wdrożenie, aby utworzyć projekt automatycznie."
+ },
+ {
+  "key": "brak-przekroczen-uwg7kq",
+  "pl": "brak przekroczeń"
+ },
+ {
+  "key": "brak-repozytorium-git-w-przestrzeni-1b5ccf",
+  "pl": "Brak repozytorium Git w przestrzeni roboczej"
+ },
+ {
+  "key": "brak-roznic-w-wybranym-zakresie-bxbpdc",
+  "pl": "Brak różnic w wybranym zakresie."
+ },
+ {
+  "key": "brak-samodzielne-zadanie-dojo-g5sk1d",
+  "pl": "Brak (samodzielne zadanie Dojo)"
+ },
+ {
+  "key": "brak-skilla-qpm9bs",
+  "pl": "(brak skilla)"
+ },
+ {
+  "key": "brak-uruchomionych-procesow-w-tle-bdvwfc",
+  "pl": "Brak uruchomionych procesów w tle."
+ },
+ {
+  "key": "brak-vgti7p",
+  "pl": "brak"
+ },
+ {
+  "key": "brak-wykonanych-cykli-harmonogramu-dojo-dir50e",
+  "pl": "Brak wykonanych cykli harmonogramu Dojo."
+ },
+ {
+  "key": "brak-zadan-z-przekroczonym-terminem-t21jj9",
+  "pl": "Brak zadań z przekroczonym terminem nextRunAt w tym cyklu."
+ },
+ {
+  "key": "brak-zapisanych-linii-wyjscia-50lypt",
+  "pl": "(Brak zapisanych linii wyjścia)"
+ },
+ {
+  "key": "brak-zarejestrowanych-zadan-w-dojo-rr8nzt",
+  "pl": "Brak zarejestrowanych zadań w Dojo Task Scheduler."
+ },
+ {
+  "key": "brak-zdalnych-linii-logow-dla-7qwwpl",
+  "pl": "Brak zdalnych linii logów dla tego wdrożenia (Direct Upload rejestruje logi builda lokalnie powyżej)."
+ },
+ {
+  "key": "brak-zmodyfikowanych-plikow-w-katalogu-8sbmyh",
+  "pl": "Brak zmodyfikowanych plików w katalogu roboczym."
+ },
+ {
+  "key": "bramka-zgod-mcp-kbfvyd",
+  "pl": "Bramka Zgód MCP:"
+ },
+ {
+  "key": "budowanie-i-wysylanie-njmevr",
+  "pl": "Budowanie i wysyłanie…"
+ },
+ {
+  "key": "budzet-tokenow-yvnj6i",
+  "pl": "Budżet tokenów"
+ },
+ {
+  "key": "cale-repozytorium-2hyqyb",
+  "pl": "całe repozytorium"
+ },
+ {
+  "key": "cel-1-0-7vswou",
+  "pl": "Cel 1.0"
+ },
+ {
+  "key": "cel-ct8l4b",
+  "pl": "Cel ("
+ },
+ {
+  "key": "cel-cyklicznego-zadania-w-tle-zodi7b",
+  "pl": "Cel cyklicznego zadania w tle..."
+ },
+ {
+  "key": "co-0-min-93il8t",
+  "pl": "co {0} min"
+ },
+ {
+  "key": "co-15-minut-15-3he6dy",
+  "pl": "Co 15 minut (*/15 * * * *)"
+ },
+ {
+  "key": "co-godzine-0-qpn5eq",
+  "pl": "Co godzinę (0 * * * *)"
+ },
+ {
+  "key": "czas-ll12uv",
+  "pl": "· Czas:"
+ },
+ {
+  "key": "czas-xlq0t4",
+  "pl": "Czas"
+ },
+ {
+  "key": "data-hki9qd",
+  "pl": "Data"
+ },
+ {
+  "key": "dla-bezpiecznego-wiazania-parametrow-qj2sp9",
+  "pl": "dla bezpiecznego wiązania parametrów"
+ },
+ {
+  "key": "dni-mxs1fu",
+  "pl": "dni"
+ },
+ {
+  "key": "dodaj-wszystkie-zmiany-git-add-fujsp0",
+  "pl": "Dodaj wszystkie zmiany (git add -A)"
+ },
+ {
+  "key": "dodaj-zadanie-cykliczne-powyzej-lub-3qc95y",
+  "pl": "Dodaj zadanie cykliczne powyżej lub pozwól agentom zarejestrować je narzędziem MCP"
+ },
+ {
+  "key": "dziennik-cloudflare-pages-qev0ck",
+  "pl": "Dziennik Cloudflare Pages ("
+ },
+ {
+  "key": "galaz-hgvufw",
+  "pl": "Gałąź:"
+ },
+ {
+  "key": "galaz-main-produkcja-1jjjey",
+  "pl": "Gałąź (main = produkcja)"
+ },
+ {
+  "key": "galaz-produkcyjna-4wf3rw",
+  "pl": "Gałąź produkcyjna:"
+ },
+ {
+  "key": "galaz-status-ow6f3r",
+  "pl": "Gałąź / Status"
+ },
+ {
+  "key": "galaz-yuk918",
+  "pl": "gałąź:"
+ },
+ {
+  "key": "galezie-lokalne-lrehne",
+  "pl": "Gałęzie lokalne ("
+ },
+ {
+  "key": "git-i-kontrola-wersji-repozytorium-0phx2d",
+  "pl": "Git i Kontrola Wersji Repozytorium"
+ },
+ {
+  "key": "harmonogram-exili0",
+  "pl": "Harmonogram"
+ },
+ {
+  "key": "harmonogram-zadan-dojo-trwale-zadania-vrdbwv",
+  "pl": "Harmonogram Zadań Dojo — trwałe zadania tła i wykonanie offline Orkiestratora"
+ },
+ {
+  "key": "historia-ostatnich-commitow-eknbha",
+  "pl": "Historia ostatnich commitów"
+ },
+ {
+  "key": "historia-wdrozen-ga0lb3",
+  "pl": "Historia wdrożeń ("
+ },
+ {
+  "key": "historia-wywolan-w-tle-w-3ql01n",
+  "pl": "Historia wywołań w tle (w tym wyzwolenia offline Orkiestratora)"
+ },
+ {
+  "key": "id-srodowisko-etymww",
+  "pl": "ID / Środowisko"
+ },
+ {
+  "key": "instrukcja-prompt-zadania-dojo-gjdrkk",
+  "pl": "Instrukcja / Prompt zadania Dojo"
+ },
+ {
+  "key": "interwal-minuty-8tol94",
+  "pl": "Interwał (minuty)"
+ },
+ {
+  "key": "katalog-projektu-statyczny-b6cabk",
+  "pl": "Katalog projektu / statyczny"
+ },
+ {
+  "key": "katalog-roboczy-nie-jest-jeszcze-9krwed",
+  "pl": "Katalog roboczy nie jest jeszcze repozytorium Git."
+ },
+ {
+  "key": "katalog-wynikowy-opcjonalnie-ii8cdu",
+  "pl": "Katalog wynikowy (opcjonalnie)"
+ },
+ {
+  "key": "kazda-metryka-z-progiem-jest-2038jt",
+  "pl": "Każda metryka z progiem jest w normie albo nie ma jeszcze danych. Brak danych nie jest sukcesem — karta metryki pokazuje to osobno."
+ },
+ {
+  "key": "kierunek-af0rw5",
+  "pl": "Kierunek"
+ },
+ {
+  "key": "kopiuj-link-20kr99",
+  "pl": "Kopiuj link"
+ },
+ {
+  "key": "kopiuj-link-wdrozenia-iwnuoc",
+  "pl": "Kopiuj link wdrożenia"
+ },
+ {
+  "key": "kopiuj-wynik-so4nzh",
+  "pl": "Kopiuj wynik"
+ },
+ {
+  "key": "lacznie-5w6bwj",
+  "pl": "łącznie"
+ },
+ {
+  "key": "ladowanie-roznic-qsxa5n",
+  "pl": "Ładowanie różnic…"
+ },
+ {
+  "key": "ladowanie-yhi63s",
+  "pl": "Ładowanie…"
+ },
+ {
+  "key": "ledger-wynikow-c1-rcykab",
+  "pl": "Ledger wyników (C1)"
+ },
+ {
+  "key": "limit-krokow-2-30-l3vv0c",
+  "pl": "Limit kroków (2–30)"
+ },
+ {
+  "key": "linii-mrcf8e",
+  "pl": "linii"
+ },
+ {
+  "key": "linii-v69im5",
+  "pl": "linii):"
+ },
+ {
+  "key": "lista-procesow-tu8keu",
+  "pl": "Lista procesów ("
+ },
+ {
+  "key": "lista-projektow-pojawi-sie-po-kjagjs",
+  "pl": "Lista projektów pojawi się po skonfigurowaniu poświadczeń Cloudflare."
+ },
+ {
+  "key": "logi-srgcw8",
+  "pl": "Logi"
+ },
+ {
+  "key": "logi-wdrozenia-49f1ml",
+  "pl": "Logi wdrożenia"
+ },
+ {
+  "key": "lokalny-silnik-baz-danych-sqlite-x133kn",
+  "pl": "Lokalny Silnik Baz Danych SQLite"
+ },
+ {
+  "key": "lub-p4oqaw",
+  "pl": "lub"
+ },
+ {
+  "key": "metryki-produktu-po076u",
+  "pl": "Metryki produktu"
+ },
+ {
+  "key": "metryki-z-tabeli-3-8-jkzmw7",
+  "pl": "Metryki z tabeli 3.8, których to źródło jeszcze nie liczy (nie udają liczby):"
+ },
+ {
+  "key": "mniej-lepiej-9svppk",
+  "pl": "mniej = lepiej"
+ },
+ {
+  "key": "na-serwerze-gdy-klucze-beda-k6um36",
+  "pl": "na serwerze. Gdy klucze będą aktywne, narzędzia"
+ },
+ {
+  "key": "nastepne-pgi96n",
+  "pl": "Następne:"
+ },
+ {
+  "key": "nazwa-procesu-opcjonalnie-opxcko",
+  "pl": "Nazwa procesu (opcjonalnie)"
+ },
+ {
+  "key": "nazwa-projektu-pages-dn1w1m",
+  "pl": "Nazwa projektu Pages"
+ },
+ {
+  "key": "nazwa-rn9dmq",
+  "pl": "{{nazwa}}"
+ },
+ {
+  "key": "nazwa-zadania-laqumc",
+  "pl": "Nazwa zadania"
+ },
+ {
+  "key": "nie-ma-jeszcze-zadnych-tabel-s3bnlk",
+  "pl": "nie ma jeszcze żadnych tabel."
+ },
+ {
+  "key": "nie-udalo-sie-odczytac-schematu-ywovpk",
+  "pl": "Nie udało się odczytać schematu bazy SQLite."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-harmonogramu-p924iw",
+  "pl": "Nie udało się pobrać harmonogramu zadań Dojo."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-listy-w47hof",
+  "pl": "Nie udało się pobrać listy projektów Cloudflare Pages."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-logow-4cipgp",
+  "pl": "Nie udało się pobrać logów wdrożenia."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-metryk-wg8mpc",
+  "pl": "Nie udało się pobrać metryk produktu."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-roznic-esba79",
+  "pl": "Nie udało się pobrać różnic Git."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-statusu-02zqy6",
+  "pl": "Nie udało się pobrać statusu repozytorium Git."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-szablonow-xdqnz0",
+  "pl": "Nie udało się pobrać szablonów promptów i procesów."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-wdrozen-rvtynt",
+  "pl": "Nie udało się pobrać wdrożeń projektu {0}."
+ },
+ {
+  "key": "nie-udalo-sie-uruchomic-procesu-ryfqeh",
+  "pl": "Nie udało się uruchomić procesu."
+ },
+ {
+  "key": "nie-udalo-sie-uruchomic-zaplanowanego-wxjuca",
+  "pl": "Nie udało się uruchomić zaplanowanego zadania."
+ },
+ {
+  "key": "nie-udalo-sie-usunac-bazy-jfi6e3",
+  "pl": "Nie udało się usunąć bazy danych."
+ },
+ {
+  "key": "nie-udalo-sie-usunac-projektu-8svvn0",
+  "pl": "Nie udało się usunąć projektu."
+ },
+ {
+  "key": "nie-udalo-sie-usunac-szablonu-hla8jq",
+  "pl": "Nie udało się usunąć szablonu."
+ },
+ {
+  "key": "nie-udalo-sie-usunac-wdrozenia-4b2rev",
+  "pl": "Nie udało się usunąć wdrożenia."
+ },
+ {
+  "key": "nie-udalo-sie-usunac-zadania-nwfjrq",
+  "pl": "Nie udało się usunąć zadania."
+ },
+ {
+  "key": "nie-udalo-sie-utworzyc-bazy-ufy9br",
+  "pl": "Nie udało się utworzyć bazy danych."
+ },
+ {
+  "key": "nie-udalo-sie-utworzyc-commita-b1uc3c",
+  "pl": "Nie udało się utworzyć commita."
+ },
+ {
+  "key": "nie-udalo-sie-utworzyc-zadania-wyzdvs",
+  "pl": "Nie udało się utworzyć zadania harmonogramu."
+ },
+ {
+  "key": "nie-udalo-sie-wyrenderowac-promptu-6o4s7w",
+  "pl": "Nie udało się wyrenderować promptu."
+ },
+ {
+  "key": "nie-udalo-sie-zainicjalizowac-repozytorium-gpwa6o",
+  "pl": "Nie udało się zainicjalizować repozytorium."
+ },
+ {
+  "key": "nie-udalo-sie-zaladowac-listy-ve7sch",
+  "pl": "Nie udało się załadować listy baz SQLite."
+ },
+ {
+  "key": "nie-udalo-sie-zapisac-poswiadczen-iwh0jc",
+  "pl": "Nie udało się zapisać poświadczeń Cloudflare."
+ },
+ {
+  "key": "nie-udalo-sie-zapisac-promptu-ehzyu1",
+  "pl": "Nie udało się zapisać promptu."
+ },
+ {
+  "key": "nie-udalo-sie-zatrzymac-procesu-9nu3g1",
+  "pl": "Nie udało się zatrzymać procesu."
+ },
+ {
+  "key": "nie-udalo-sie-zmienic-stanu-espc3h",
+  "pl": "Nie udało się zmienić stanu zadania."
+ },
+ {
+  "key": "nie-xmgcs7",
+  "pl": "Nie"
+ },
+ {
+  "key": "niezatwierdzone-zmiany-j7cdvl",
+  "pl": "niezatwierdzone zmiany"
+ },
+ {
+  "key": "nowa-baza-np-default-skownu",
+  "pl": "Nowa baza (np. default)"
+ },
+ {
+  "key": "nowa-galaz-np-feat-agent-6sl40e",
+  "pl": "Nowa gałąź (np. feat/agent-tools)"
+ },
+ {
+  "key": "nowe-24myxp",
+  "pl": "· Nowe:"
+ },
+ {
+  "key": "nowe-wdrozenie-or9bjj",
+  "pl": "Nowe wdrożenie"
+ },
+ {
+  "key": "nowe-zadanie-cykliczne-dojo-jkh7t4",
+  "pl": "Nowe zadanie cykliczne Dojo"
+ },
+ {
+  "key": "nowy-szablon-promptu-351jfs",
+  "pl": "Nowy szablon promptu"
+ },
+ {
+  "key": "nowy-szablon-promptu-mcp-zmienne-x0htvu",
+  "pl": "Nowy szablon promptu MCP (zmienne"
+ },
+ {
+  "key": "np-feat-dodanie-integracji-narzedzi-1nzyoa",
+  "pl": "np. feat: dodanie integracji narzędzi MCP"
+ },
+ {
+  "key": "np-lub-apps-web-cfyqkb",
+  "pl": "np. . lub apps/web"
+ },
+ {
+  "key": "np-nocny-audyt-bezpieczenstwa-i-8k3v8h",
+  "pl": "np. Nocny audyt bezpieczeństwa i ewaluacja skilli"
+ },
+ {
+  "key": "obszar-zrodlowy-zt86bq",
+  "pl": "Obszar źródłowy"
+ },
+ {
+  "key": "odswiez-bazy-sqlite-qfbwam",
+  "pl": "Odśwież bazy SQLite"
+ },
+ {
+  "key": "odswiez-logi-xg18xj",
+  "pl": "Odśwież logi"
+ },
+ {
+  "key": "odswiez-rx68qi",
+  "pl": "Odśwież"
+ },
+ {
+  "key": "odswiez-status-git-bxce9s",
+  "pl": "Odśwież status Git"
+ },
+ {
+  "key": "operacja-na-galezi-nie-powiodla-fs741p",
+  "pl": "Operacja na gałęzi nie powiodła się."
+ },
+ {
+  "key": "opis-jjirfi",
+  "pl": "Opis"
+ },
+ {
+  "key": "oraz-operator-moga-rejestrowac-cykliczne-29bkl9",
+  "pl": ") oraz operator mogą rejestrować cykliczne zadania cron/interwałowe. Orkiestrator Projektów wyzwala je po stronie serwera nawet wtedy, gdy przeglądarka operatora jest offline."
+ },
+ {
+  "key": "oraz-u2s4pr",
+  "pl": "oraz"
+ },
+ {
+  "key": "orkiestrator-wyzwolil-0-zaleglych-naleznych-gat1ij",
+  "pl": "Orkiestrator wyzwolił {0} zaległych/należnych zadań Dojo."
+ },
+ {
+  "key": "ostatni-lokalny-log-budowania-av7wal",
+  "pl": "Ostatni lokalny log budowania ("
+ },
+ {
+  "key": "ostatni-stan-ssepnb",
+  "pl": "Ostatni stan"
+ },
+ {
+  "key": "ostatnich-zapisow-3fjaez",
+  "pl": "ostatnich zapisów"
+ },
+ {
+  "key": "ostatnie-0-ht233b",
+  "pl": " · ostatnie: {0}"
+ },
+ {
+  "key": "ostatnie-id-axvgvq",
+  "pl": "· Ostatnie ID:"
+ },
+ {
+  "key": "ostatnie-wdrozenia-zarejestrowane-w-mcp-smqhv4",
+  "pl": "Ostatnie wdrożenia zarejestrowane w MCP-AIO ("
+ },
+ {
+  "key": "ostrzezenie-api-cloudflare-xvyrxe",
+  "pl": "Ostrzeżenie API Cloudflare:"
+ },
+ {
+  "key": "otworz-o0dqqk",
+  "pl": "Otwórz"
+ },
+ {
+  "key": "paragony-kosztow-c6-l6pk75",
+  "pl": "Paragony kosztów (C6)"
+ },
+ {
+  "key": "parametry-zapytania-musza-byc-tablica-mnkg0o",
+  "pl": "Parametry zapytania muszą być tablicą JSON (np. [\"aktywny\", 10])."
+ },
+ {
+  "key": "parametryzowane-zapytania-node-sqlite-zapisy-eph9rn",
+  "pl": "· Parametryzowane zapytania (Node SQLite) · Zapisy agenta objęte Bramką Zgód"
+ },
+ {
+  "key": "pelny-diff-lp5mdg",
+  "pl": "Pełny diff"
+ },
+ {
+  "key": "petla-tla-serwera-n3mzff",
+  "pl": "Pętla tła serwera:"
+ },
+ {
+  "key": "piec-metryk-liczonych-z-plikow-33x190",
+  "pl": "Pięć metryk liczonych z plików, które już są: ślad, ledger C1, paragony C6, Bramka Zgód i skille. Żadna liczba nie jest wpisana ręcznie."
+ },
+ {
+  "key": "pierwszy-zapis-w-home-3x8vw8",
+  "pl": "· pierwszy zapis w home:"
+ },
+ {
+  "key": "pod-nadzorem-bramki-zgod-pkx788",
+  "pl": "pod nadzorem Bramki Zgód."
+ },
+ {
+  "key": "podaj-nazwe-projektu-cloudflare-pages-lfwnwz",
+  "pl": "Podaj nazwę projektu Cloudflare Pages (np. demo-app)."
+ },
+ {
+  "key": "podglad-roznic-git-diff-o8grn3",
+  "pl": "Podgląd różnic (git diff)"
+ },
+ {
+  "key": "polacz-konto-cloudflare-pages-aby-uuoluc",
+  "pl": "Połącz konto Cloudflare Pages, aby agenci mogli publikować aplikacje"
+ },
+ {
+  "key": "pomiar-8ndz6x",
+  "pl": "pomiar"
+ },
+ {
+  "key": "pomiar-bez-progu-v3oy43",
+  "pl": "pomiar bez progu"
+ },
+ {
+  "key": "pominieto-limit-governor-rtpfin",
+  "pl": "Pominięto (limit Governor)"
+ },
+ {
+  "key": "pominieto-wstrzymany-0olo2s",
+  "pl": "Pominięto (wstrzymany)"
+ },
+ {
+  "key": "poswiadczenia-cloudflare-zostaly-zaszyfrowane-w-965uw4",
+  "pl": "Poświadczenia Cloudflare zostały zaszyfrowane w skarbcu (AES-256-GCM) i zweryfikowane."
+ },
+ {
+  "key": "potwierdz-l52fep",
+  "pl": "Potwierdź"
+ },
+ {
+  "key": "potwierdz-usuniecie-5ag4nd",
+  "pl": "Potwierdź usunięcie"
+ },
+ {
+  "key": "powiazany-projekt-orkiestratora-opcjonalnie-rae29p",
+  "pl": "Powiązany Projekt Orkiestratora (opcjonalnie)"
+ },
+ {
+  "key": "powyzej-aby-zapisac-2kcjvk",
+  "pl": "powyżej, aby zapisać"
+ },
+ {
+  "key": "proby-qvyo9l",
+  "pl": "Próby"
+ },
+ {
+  "key": "projekt-orkiestratora-w9szb2",
+  "pl": "Projekt Orkiestratora:"
+ },
+ {
+  "key": "promocje-c3-l1uavt",
+  "pl": "Promocje (C3)"
+ },
+ {
+  "key": "przebieg-dojo-podsumowanie-etfj83",
+  "pl": "Przebieg Dojo / Podsumowanie"
+ },
+ {
+  "key": "przelacz-hrrakm",
+  "pl": "Przełącz"
+ },
+ {
+  "key": "przelaczono-na-galaz-0-vzkfis",
+  "pl": "Przełączono na gałąź \"{0}\"."
+ },
+ {
+  "key": "refleksje-ugruntowane-c2-x5v5kx",
+  "pl": "Refleksje ugruntowane (C2)"
+ },
+ {
+  "key": "rejestracja-trwalego-zadania-dojo-w-drvzt4",
+  "pl": "Rejestracja trwałego zadania Dojo w tle"
+ },
+ {
+  "key": "rekordy-jnwcsn",
+  "pl": "Rekordy"
+ },
+ {
+  "key": "repozytorium-nie-zawiera-jeszcze-zadnych-05toqr",
+  "pl": "Repozytorium nie zawiera jeszcze żadnych commitów."
+ },
+ {
+  "key": "select-from-tabela-where-id-5igqn8",
+  "pl": "SELECT * FROM tabela WHERE id = ?"
+ },
+ {
+  "key": "skad-liczby-pochodza-0gci77",
+  "pl": "Skąd liczby pochodzą"
+ },
+ {
+  "key": "skrypt-npm-gdy-build-aktywny-oxenjx",
+  "pl": "Skrypt npm (gdy build aktywny)"
+ },
+ {
+  "key": "slad-traces-qxr64b",
+  "pl": "Ślad (traces)"
+ },
+ {
+  "key": "sprawdz-nalezne-teraz-u011bx",
+  "pl": "Sprawdź należne teraz"
+ },
+ {
+  "key": "sprawdz-polaczenie-tqfkia",
+  "pl": "Sprawdź połączenie"
+ },
+ {
+  "key": "sprawdz-stan-przypisanego-workstreamu-przez-c5qppq",
+  "pl": "Sprawdź stan przypisanego workstreamu przez orchestrator_sync, zweryfikuj otwarte zadania oraz testy w piaskownicy i zapisz raport w pamięci."
+ },
+ {
+  "key": "stan-2um64k",
+  "pl": "· Stan:"
+ },
+ {
+  "key": "stana-sie-gotowe-dla-wszystkich-3b6fgb",
+  "pl": "staną się gotowe dla wszystkich agentów MCP."
+ },
+ {
+  "key": "status-03pd73",
+  "pl": "Status"
+ },
+ {
+  "key": "strumien-logow-stdout-stderr-iftkk9",
+  "pl": "Strumień logów (stdout / stderr)"
+ },
+ {
+  "key": "sukces-c1rt3f",
+  "pl": "Sukces"
+ },
+ {
+  "key": "szablony-promptow-i-zasoby-mcp-rtl9o8",
+  "pl": "Szablony Promptów i Zasoby MCP ("
+ },
+ {
+  "key": "szukaj-projektu-lub-domeny-jzycp2",
+  "pl": "Szukaj projektu lub domeny…"
+ },
+ {
+  "key": "ten-projekt-nie-ma-jeszcze-1zkse3",
+  "pl": "Ten projekt nie ma jeszcze żadnych wdrożeń na Cloudflare Pages."
+ },
+ {
+  "key": "tresc-szablonu-ldtx0q",
+  "pl": "Treść szablonu"
+ },
+ {
+  "key": "tryb-h2bm6b",
+  "pl": "· tryb:"
+ },
+ {
+  "key": "tytul-tkhwux",
+  "pl": "Tytuł"
+ },
+ {
+  "key": "uciete-wiersze-b9hi7d",
+  "pl": "Ucięte wiersze"
+ },
+ {
+  "key": "ucieto-do-limitu-5z5mla",
+  "pl": " · ucięto do limitu"
+ },
+ {
+  "key": "uprawnienie-account-cloudflare-pages-edit-cghz9d",
+  "pl": "(uprawnienie Account → Cloudflare Pages → Edit) oraz"
+ },
+ {
+  "key": "uruchom-build-przed-wysylka-8z9zl5",
+  "pl": "Uruchom build przed wysyłką"
+ },
+ {
+  "key": "uruchom-proces-w-tle-dev-ye4qd0",
+  "pl": "Uruchom proces w tle (dev server / watcher / skrypt)"
+ },
+ {
+  "key": "uruchom-uzlkvi",
+  "pl": "Uruchom"
+ },
+ {
+  "key": "usun-baze-0-duiigu",
+  "pl": "Usuń bazę {0}"
+ },
+ {
+  "key": "usun-projekt-k256rx",
+  "pl": "Usuń projekt"
+ },
+ {
+  "key": "usun-t27asg",
+  "pl": "Usuń"
+ },
+ {
+  "key": "usun-wdrozenie-0-d0q11j",
+  "pl": "Usuń wdrożenie {0}"
+ },
+ {
+  "key": "usun-zadanie-t29ubu",
+  "pl": "Usuń zadanie"
+ },
+ {
+  "key": "usunieto-baze-sqlite-0-qeyreb",
+  "pl": "Usunięto bazę SQLite \"{0}\"."
+ },
+ {
+  "key": "usunieto-projekt-cloudflare-pages-0-da4e9p",
+  "pl": "Usunięto projekt Cloudflare Pages \"{0}\"."
+ },
+ {
+  "key": "usunieto-szablon-0-61s8l2",
+  "pl": "Usunięto szablon \"{0}\"."
+ },
+ {
+  "key": "usunieto-wdrozenie-0-projektu-1-inrj0j",
+  "pl": "Usunięto wdrożenie {0} projektu \"{1}\"."
+ },
+ {
+  "key": "usunieto-zadanie-0-25bxtt",
+  "pl": "Usunięto zadanie \"{0}\"."
+ },
+ {
+  "key": "utworz-jh1f6q",
+  "pl": "Utwórz"
+ },
+ {
+  "key": "utworzono-commit-0-na-galezi-79pzsf",
+  "pl": "Utworzono commit {0} na gałęzi {1}."
+ },
+ {
+  "key": "utworzono-i-przelaczono-na-galaz-nrhm6w",
+  "pl": "Utworzono i przełączono na gałąź \"{0}\"."
+ },
+ {
+  "key": "utworzono-lokalna-baze-sqlite-0-m8gqd2",
+  "pl": "Utworzono lokalną bazę SQLite \"{0}\"."
+ },
+ {
+  "key": "uzyj-przycisku-lbtkuz",
+  "pl": "Użyj przycisku"
+ },
+ {
+  "key": "uzywaj-symboli-9wv5ms",
+  "pl": "Używaj symboli"
+ },
+ {
+  "key": "w-zaszyfrowanym-skarbcu-albo-skonfiguruj-vvpc7u",
+  "pl": "w zaszyfrowanym skarbcu, albo skonfiguruj zmienne środowiskowe"
+ },
+ {
+  "key": "wartosci-sa-szyfrowane-w-lokalnym-8zu160",
+  "pl": "Wartości są szyfrowane w lokalnym skarbcu"
+ },
+ {
+  "key": "wdroz-aplikacje-statyczna-lub-z-g2dalq",
+  "pl": "Wdróż aplikację statyczną lub z automatycznym buildem"
+ },
+ {
+  "key": "wdroz-na-cloudflare-pages-kgb9uv",
+  "pl": "Wdróż na Cloudflare Pages"
+ },
+ {
+  "key": "wdroz-nowa-wersje-ez8uiw",
+  "pl": "Wdróż nową wersję"
+ },
+ {
+  "key": "wdroz-qkd58j",
+  "pl": "Wdróż"
+ },
+ {
+  "key": "wdrozenie-na-cloudflare-pages-nie-1uiq5q",
+  "pl": "Wdrożenie na Cloudflare Pages nie powiodło się."
+ },
+ {
+  "key": "wdrozono-0-1-wyslano-2-etb01u",
+  "pl": "Wdrożono \"{0}\" ({1}, wysłano {2}/{3} plików){4}"
+ },
+ {
+  "key": "wiecej-lepiej-1chtqc",
+  "pl": "więcej = lepiej"
+ },
+ {
+  "key": "wierszy-9l9gju",
+  "pl": "wierszy"
+ },
+ {
+  "key": "wierszy-czas-hyvvfe",
+  "pl": "wierszy · Czas:"
+ },
+ {
+  "key": "wlasny-interwal-minutowy-094bab",
+  "pl": "Własny interwał minutowy"
+ },
+ {
+  "key": "workspace-glowne-repozytorium-a9tp8m",
+  "pl": "workspace (główne repozytorium)"
+ },
+ {
+  "key": "workspace-repozytorium-fvhzmg",
+  "pl": "workspace (repozytorium)"
+ },
+ {
+  "key": "wstaw-przykladowy-create-table-49tilr",
+  "pl": "Wstaw przykładowy CREATE TABLE"
+ },
+ {
+  "key": "wstrzymaj-harmonogram-kp85mf",
+  "pl": "Wstrzymaj harmonogram"
+ },
+ {
+  "key": "wstrzymana-b3vwhr",
+  "pl": "WSTRZYMANA"
+ },
+ {
+  "key": "wstrzymane-a0gjvs",
+  "pl": "(wstrzymane)"
+ },
+ {
+  "key": "wszystkie-zadania-i-projekty-qsl2sv",
+  "pl": "Wszystkie zadania i projekty"
+ },
+ {
+  "key": "wybierz-baze-danych-z-listy-b3o6i3",
+  "pl": "Wybierz bazę danych z listy powyżej."
+ },
+ {
+  "key": "wybierz-lub-utworz-baze-sqlite-1tt7uq",
+  "pl": "Wybierz lub utwórz bazę SQLite po lewej stronie, aby uruchamiać zapytania SQL."
+ },
+ {
+  "key": "wybierz-proces-z-listy-po-h5dkmt",
+  "pl": "Wybierz proces z listy po lewej stronie, aby podejrzeć jego wyjście."
+ },
+ {
+  "key": "wybierz-projekt-z-listy-po-us28l0",
+  "pl": "Wybierz projekt z listy po lewej stronie lub uruchom publikację przez agenta ("
+ },
+ {
+  "key": "wykonaj-select-e47l24",
+  "pl": "Wykonaj SELECT"
+ },
+ {
+  "key": "wykonaj-teraz-u6175k",
+  "pl": "Wykonaj teraz"
+ },
+ {
+  "key": "wykonaj-zapis-ux6q0n",
+  "pl": "Wykonaj zapis"
+ },
+ {
+  "key": "wylaczone-sua4ln",
+  "pl": "wyłączone"
+ },
+ {
+  "key": "wyliczono-htdy47",
+  "pl": "Wyliczono"
+ },
+ {
+  "key": "wymaga-vzfzob",
+  "pl": "— wymaga:"
+ },
+ {
+  "key": "wyrazenie-cron-5-pol-utc-7i3ck6",
+  "pl": "Wyrażenie cron (5 pól UTC)"
+ },
+ {
+  "key": "wyrenderowano-gotowy-prompt-pv036o",
+  "pl": "Wyrenderowano gotowy prompt."
+ },
+ {
+  "key": "wyrenderowano-z-brakujacymi-polami-wymaganymi-tzq46s",
+  "pl": "Wyrenderowano z brakującymi polami wymaganymi: {0}."
+ },
+ {
+  "key": "wznow-harmonogram-melzxb",
+  "pl": "Wznów harmonogram"
+ },
+ {
+  "key": "zadanie-autor-gikd6f",
+  "pl": "Zadanie / Autor"
+ },
+ {
+  "key": "zadanie-j2q0f1",
+  "pl": "Zadanie"
+ },
+ {
+  "key": "zainicjalizowano-repozytorium-git-na-galezi-bds6vx",
+  "pl": "Zainicjalizowano repozytorium Git na gałęzi \"{0}\"."
+ },
+ {
+  "key": "zainicjalizuj-repozytorium-aby-agenci-mogli-wo4plz",
+  "pl": "Zainicjalizuj repozytorium, aby agenci mogli korzystać z narzędzi"
+ },
+ {
+  "key": "zakonczono-zapis-zmodyfikowane-wiersze-uwqijn",
+  "pl": "Zakończono zapis · Zmodyfikowane wiersze:"
+ },
+ {
+  "key": "zakres-katalogu-ky746x",
+  "pl": "Zakres katalogu"
+ },
+ {
+  "key": "zakres-qyurj5",
+  "pl": "Zakres:"
+ },
+ {
+  "key": "zamknij-formularz-u5j0zn",
+  "pl": "Zamknij formularz"
+ },
+ {
+  "key": "zamknij-formularz-wdrozenia-uxgmlm",
+  "pl": "Zamknij formularz wdrożenia"
+ },
+ {
+  "key": "zamknij-logi-3hi8fq",
+  "pl": "Zamknij logi"
+ },
+ {
+  "key": "zapisano-szablon-promptu-0-dostepny-mrcbnh",
+  "pl": "Zapisano szablon promptu \"{0}\" (dostępny także przez MCP prompts/get)."
+ },
+ {
+  "key": "zapisz-szablon-4h4mod",
+  "pl": "Zapisz szablon"
+ },
+ {
+  "key": "zapisz-trwale-zadanie-dojo-9du69j",
+  "pl": "Zapisz trwałe zadanie Dojo"
+ },
+ {
+  "key": "zapisz-w-skarbcu-i-zweryfikuj-6tjdz3",
+  "pl": "Zapisz w skarbcu i zweryfikuj"
+ },
+ {
+  "key": "zapytanie-nie-zwrocilo-zadnych-wierszy-vohqrx",
+  "pl": "Zapytanie nie zwróciło żadnych wierszy."
+ },
+ {
+  "key": "zarejestrowane-cykliczne-zadania-dojo-7bjdg5",
+  "pl": "Zarejestrowane cykliczne zadania Dojo"
+ },
+ {
+  "key": "zarejestrowano-trwale-zadanie-dojo-0-hhjzv8",
+  "pl": "Zarejestrowano trwałe zadanie Dojo \"{0}\" ({1})."
+ },
+ {
+  "key": "zarzadzaj-wszystkimi-sekretami-w-dostep-n27rit",
+  "pl": "Zarządzaj wszystkimi sekretami w Dostęp i Sekrety →"
+ },
+ {
+  "key": "zatwierdz-zmiany-commit-etzykn",
+  "pl": "Zatwierdź zmiany (Commit)"
+ },
+ {
+  "key": "zgody-bramka-2d1o5x",
+  "pl": "Zgody (Bramka)"
+ },
+ {
+  "key": "zmiany-robocze-mg6yan",
+  "pl": "Zmiany robocze"
+ },
+ {
+  "key": "zmien-klucze-c3z6l4",
+  "pl": "Zmień klucze"
+ },
+ {
+  "key": "zmienione-7nq2cy",
+  "pl": "· Zmienione:"
+ },
+ {
+  "key": "zrodla-liczby-mi25dj",
+  "pl": "Źródła liczby"
+ },
+ {
+  "key": "zrodlo-b6s959",
+  "pl": "źródło:"
+ },
+ {
+  "key": "zrodlo-tryb-9mto58",
+  "pl": "Źródło / Tryb"
+ },
+ {
+  "key": "zrodlo-xcky0e",
+  "pl": "Źródło"
+ },
+ {
+  "key": "zwrocono-z0moo2",
+  "pl": "Zwrócono:"
+ }
+]

@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import { Database, Play, Plus, RefreshCw, Table2, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -41,7 +42,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
       setSelectedDb((prev) => (prev && list.some((d) => d.name === prev) ? prev : list[0]?.name ?? null))
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się załadować listy baz SQLite.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaladowac-listy-ve7sch'))
     } finally {
       setLoading(false)
     }
@@ -54,7 +55,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
       setSchema(res.schema)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się odczytać schematu bazy SQLite.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-odczytac-schematu-ywovpk'))
       setSchema(null)
     } finally {
       setSchemaLoading(false)
@@ -86,9 +87,9 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
       setNewDbName('')
       setSelectedDb(res.database.name)
       await loadDatabases()
-      setFeedback(`Utworzono lokalną bazę SQLite "${res.database.name}".`)
+      setFeedback(__t('utworzono-lokalna-baze-sqlite-0-m8gqd2', { 0: res.database.name }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć bazy danych.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-bazy-ufy9br'))
     }
   }
 
@@ -102,9 +103,9 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
       setQueryResult(null)
       setExecResult(null)
       await loadDatabases()
-      setFeedback(`Usunięto bazę SQLite "${name}".`)
+      setFeedback(__t('usunieto-baze-sqlite-0-qeyreb', { 0: name }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć bazy danych.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-bazy-jfi6e3'))
     }
   }
 
@@ -119,7 +120,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
       let params: unknown[] = []
       if (paramsJson.trim()) {
         const parsed = JSON.parse(paramsJson) as unknown
-        if (!Array.isArray(parsed)) throw new Error('Parametry zapytania muszą być tablicą JSON (np. ["aktywny", 10]).')
+        if (!Array.isArray(parsed)) throw new Error(__t('parametry-zapytania-musza-byc-tablica-mnkg0o'))
         params = parsed
       }
       if (mode === 'query') {
@@ -137,7 +138,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
         await Promise.all([loadSchema(selectedDb), loadDatabases()])
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wykonania polecenia SQL.')
+      setError(err instanceof Error ? err.message : __t('blad-wykonania-polecenia-sql-8fp4kb'))
     } finally {
       setRunning(false)
     }
@@ -147,10 +148,9 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
     <div className="space-y-6">
       <div className="bg-surface border border-line rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold">Lokalny Silnik Baz Danych SQLite</h2>
+          <h2 className="text-sm font-semibold">{__t('lokalny-silnik-baz-danych-sqlite-x133kn')}</h2>
           <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            Izolowane bazy: {databases.length} · Parametryzowane zapytania (Node SQLite) · Zapisy agenta objęte Bramką Zgód
-          </p>
+            Izolowane bazy: {databases.length} {__t('parametryzowane-zapytania-node-sqlite-zapisy-eph9rn')}{' '}</p>
         </div>
         <button
           type="button"
@@ -159,7 +159,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
             if (selectedDb) void loadSchema(selectedDb)
           }}
           className="p-2 rounded-md border border-line hover:bg-raised cursor-pointer"
-          aria-label="Odśwież bazy SQLite"
+          aria-label={__t('odswiez-bazy-sqlite-qfbwam')}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
         </button>
@@ -181,7 +181,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
         <div className="lg:col-span-4 space-y-6">
           <section className="bg-surface border border-line rounded-lg overflow-hidden">
             <div className="px-5 py-3.5 border-b border-line">
-              <h3 className="text-sm font-semibold">Bazy danych</h3>
+              <h3 className="text-sm font-semibold">{__t('bazy-danych-dm9hg6')}</h3>
             </div>
             {loading ? (
               <div className="p-4 space-y-2">
@@ -191,7 +191,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
               </div>
             ) : databases.length === 0 ? (
               <p className="p-5 text-xs text-muted-ink">
-                Brak baz SQLite. Utwórz pierwszą bazę (np. <code className="font-mono">default</code> lub <code className="font-mono">analytics</code>).
+                {__t('brak-baz-sqlite-utworz-pierwsza-jllkfg')}{' '}<code className="font-mono">default</code> {__t('lub-p4oqaw')}{' '}<code className="font-mono">analytics</code>).
               </p>
             ) : (
               <div className="divide-y divide-line">
@@ -218,14 +218,13 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                         onClick={() => void handleDeleteDb(db.name)}
                         className="px-2 py-1 text-[11px] rounded bg-danger text-on-accent hover:bg-danger cursor-pointer"
                       >
-                        Usuń
-                      </button>
+                        {__t('usun-t27asg')}</button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteDb(db.name)}
                         className="p-1.5 text-muted-ink hover:text-danger cursor-pointer"
-                        aria-label={`Usuń bazę ${db.name}`}
+                        aria-label={__t('usun-baze-0-duiigu', { 0: db.name })}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -241,7 +240,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                 required
                 value={newDbName}
                 onChange={(e) => setNewDbName(e.target.value)}
-                placeholder="Nowa baza (np. default)"
+                placeholder={__t('nowa-baza-np-default-skownu')}
                 className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
               />
               <button
@@ -249,7 +248,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Utwórz</span>
+                <span>{__t('utworz-jh1f6q')}</span>
               </button>
             </form>
           </section>
@@ -260,14 +259,14 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
               <h3 className="text-sm font-semibold">Schemat tabel ({schema?.tables.length ?? 0})</h3>
             </div>
             {!selectedDb ? (
-              <p className="p-5 text-xs text-muted-ink">Wybierz bazę danych z listy powyżej.</p>
+              <p className="p-5 text-xs text-muted-ink">{__t('wybierz-baze-danych-z-listy-b3o6i3')}</p>
             ) : schemaLoading ? (
               <div className="p-4 space-y-2">
                 <div className="h-10 rounded bg-raised animate-pulse" />
               </div>
             ) : !schema || schema.tables.length === 0 ? (
               <div className="p-5 space-y-2 text-xs text-muted-ink">
-                <p>Baza <code className="font-mono">{selectedDb}</code> nie ma jeszcze żadnych tabel.</p>
+                <p>Baza <code className="font-mono">{selectedDb}</code> {__t('nie-ma-jeszcze-zadnych-tabel-s3bnlk')}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -278,8 +277,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                   }}
                   className="text-accent hover:underline cursor-pointer"
                 >
-                  Wstaw przykładowy CREATE TABLE
-                </button>
+                  {__t('wstaw-przykladowy-create-table-49tilr')}</button>
               </div>
             ) : (
               <div className="divide-y divide-line max-h-96 overflow-y-auto">
@@ -299,8 +297,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                         <span>{t.name}</span>
                       </button>
                       <span className="text-[11px] font-mono tabular-nums text-muted-ink">
-                        {t.rowCount ?? '—'} wierszy
-                      </span>
+                        {t.rowCount ?? '—'} {__t('wierszy-9l9gju')}{' '}</span>
                     </div>
                     <div className="space-y-0.5 pl-5 text-[11px] font-mono text-ink">
                       {t.columns.map((col) => (
@@ -324,7 +321,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
           {!selectedDb ? (
             <div className="py-12 text-center space-y-2 text-muted-ink">
               <Database className="w-6 h-6 mx-auto" />
-              <p className="text-xs">Wybierz lub utwórz bazę SQLite po lewej stronie, aby uruchamiać zapytania SQL.</p>
+              <p className="text-xs">{__t('wybierz-lub-utworz-baze-sqlite-1tt7uq')}</p>
             </div>
           ) : (
             <>
@@ -332,8 +329,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                 <div>
                   <h3 className="text-sm font-semibold font-mono">{selectedDb}.sqlite</h3>
                   <p className="text-xs text-muted-ink">
-                    Używaj symboli <code className="font-mono">?</code> dla bezpiecznego wiązania parametrów
-                  </p>
+                    {__t('uzywaj-symboli-9wv5ms')}{' '}<code className="font-mono">?</code> {__t('dla-bezpiecznego-wiazania-parametrow-qj2sp9')}{' '}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised">
                   <button
@@ -363,7 +359,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                   value={sqlText}
                   onChange={(e) => setSqlText(e.target.value)}
                   className="w-full px-3 py-2.5 text-xs font-mono rounded-md bg-raised border border-line"
-                  placeholder="SELECT * FROM tabela WHERE id = ?"
+                  placeholder={__t('select-from-tabela-where-id-5igqn8')}
                 />
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex-1 min-w-[200px]">
@@ -385,25 +381,25 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                     className="self-end inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    <span>{running ? 'Wykonywanie…' : mode === 'query' ? 'Wykonaj SELECT' : 'Wykonaj zapis'}</span>
+                    <span>{running ? 'Wykonywanie…' : mode === 'query' ? __t('wykonaj-select-e47l24') : __t('wykonaj-zapis-ux6q0n')}</span>
                   </button>
                 </div>
               </div>
 
               {execResult && (
                 <div className="p-3.5 rounded-md bg-ok-soft border border-ok-soft text-xs font-mono tabular-nums text-ok">
-                  Zakończono zapis · Zmodyfikowane wiersze: {execResult.changes} · Ostatnie ID: {execResult.lastInsertRowid} · Czas: {execResult.durationMs} ms
+                  {__t('zakonczono-zapis-zmodyfikowane-wiersze-uwqijn')}{' '}{execResult.changes} {__t('ostatnie-id-axvgvq')}{' '}{execResult.lastInsertRowid} {__t('czas-ll12uv')}{' '}{execResult.durationMs} ms
                 </div>
               )}
 
               {queryResult && (
                 <div className="space-y-2">
                   <p className="text-xs font-mono tabular-nums text-muted-ink">
-                    Zwrócono: {queryResult.rows.length} z {queryResult.rowCount} wierszy · Czas: {queryResult.durationMs} ms
-                    {queryResult.truncated ? ' · ucięto do limitu' : ''}
+                    {__t('zwrocono-z0moo2')}{' '}{queryResult.rows.length} z {queryResult.rowCount} {__t('wierszy-czas-hyvvfe')}{' '}{queryResult.durationMs} ms
+                    {queryResult.truncated ? __t('ucieto-do-limitu-5z5mla') : ''}
                   </p>
                   {queryResult.rows.length === 0 ? (
-                    <p className="text-xs text-muted-ink py-4">Zapytanie nie zwróciło żadnych wierszy.</p>
+                    <p className="text-xs text-muted-ink py-4">{__t('zapytanie-nie-zwrocilo-zadnych-wierszy-vohqrx')}</p>
                   ) : (
                     <div className="overflow-x-auto border border-line rounded-md max-h-[380px]">
                       <table className="w-full text-left border-collapse text-xs">

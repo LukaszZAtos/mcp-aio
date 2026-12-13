@@ -3,6 +3,26 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.35 - 2026-12-13
+
+### English batch 1: six views leave the backlog
+
+- **Six views now read from the catalog**: Product metrics, Git, SQLite, Prompts and
+  processes, Arena schedule and Cloudflare Pages. 263 strings became keys with
+  English in `locales/en.ts`; each file carries zero Polish letters, and a live
+  walk of the six routes with English selected shows English labels, badges,
+  headers and empty states. Two notes on the Product metrics cards still arrive
+  in Polish from the MCP server payload; they are server-side text and are the
+  next step.
+- **Tooling.** `scripts/i18n-extract.mts` reads the TypeScript AST and rewrites a
+  Polish literal as `__t('key')` (JSX text, attributes, template literals with
+  slots). It skips ids, comparisons, `switch` values, lookups, property names and
+  type positions, and it carries earlier keys over. `scripts/i18n-build.mts`
+  merges the hand-written base keys with the extraction and refuses a gap or a
+  duplicate. Both are documented in `docs/i18n.md`.
+- **Guard.** Suite 83 now sees 527 keys, 0 gaps, 0 dead keys, 0 Polish words in
+  English. The backlog fell from 10 196 to 9 785 Polish letters across 64 files.
+
 ## 0.1.34 - 2026-12-13
 
 ### The console speaks Polish and English through one layer

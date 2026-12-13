@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   CalendarClock,
   Compass,
@@ -28,19 +29,19 @@ interface DojoSchedulerViewProps {
 }
 
 const CRON_PRESETS = [
-  { label: 'Co 15 minut (*/15 * * * *)', value: '*/15 * * * *' },
-  { label: 'Co godzinę (0 * * * *)', value: '0 * * * *' },
+  { label: __t('co-15-minut-15-3he6dy'), value: '*/15 * * * *' },
+  { label: __t('co-godzine-0-qpn5eq'), value: '0 * * * *' },
   { label: 'Codziennie 02:00 UTC (0 2 * * *)', value: '0 2 * * *' },
-  { label: 'Własny interwał minutowy', value: '' },
+  { label: __t('wlasny-interwal-minutowy-094bab'), value: '' },
 ]
 
 const STATUS_META: Record<DojoScheduleLastStatus, { label: string; colorClass: string }> = {
   idle: { label: 'Oczekuje', colorClass: 'text-ink' },
   running: { label: 'W toku', colorClass: 'text-accent' },
-  succeeded: { label: 'Sukces', colorClass: 'text-ok' },
-  failed: { label: 'Błąd', colorClass: 'text-danger' },
-  skipped_paused: { label: 'Pominięto (wstrzymany)', colorClass: 'text-warn' },
-  skipped_budget: { label: 'Pominięto (limit Governor)', colorClass: 'text-warn' },
+  succeeded: { label: __t('sukces-c1rt3f'), colorClass: 'text-ok' },
+  failed: { label: __t('blad-nm8izw'), colorClass: 'text-danger' },
+  skipped_paused: { label: __t('pominieto-wstrzymany-0olo2s'), colorClass: 'text-warn' },
+  skipped_budget: { label: __t('pominieto-limit-governor-rtpfin'), colorClass: 'text-warn' },
 }
 
 export function DojoSchedulerView({
@@ -63,7 +64,7 @@ export function DojoSchedulerView({
   const [cronExpr, setCronExpr] = useState('*/15 * * * *')
   const [intervalMinutes, setIntervalMinutes] = useState(30)
   const [prompt, setPrompt] = useState(
-    'Sprawdź stan przypisanego workstreamu przez orchestrator_sync, zweryfikuj otwarte zadania oraz testy w piaskownicy i zapisz raport w pamięci.',
+    __t('sprawdz-stan-przypisanego-workstreamu-przez-c5qppq'),
   )
   const [projectId, setProjectId] = useState(initialProjectId ?? '')
   const [workstreamId, setWorkstreamId] = useState('')
@@ -90,7 +91,7 @@ export function DojoSchedulerView({
       setData(res)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać harmonogramu zadań Dojo.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-harmonogramu-p924iw'))
     } finally {
       setLoading(false)
     }
@@ -129,13 +130,13 @@ export function DojoSchedulerView({
           enabled: true,
         },
       })
-      setFeedback(`Zarejestrowano trwałe zadanie Dojo "${res.task.name}" (${res.task.id}).`)
+      setFeedback(__t('zarejestrowano-trwale-zadanie-dojo-0-hhjzv8', { 0: res.task.name, 1: res.task.id }))
       setName('')
       setDescription('')
       setShowCreateForm(false)
       await loadScheduler()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć zadania harmonogramu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-zadania-wyzdvs'))
     } finally {
       setCreating(false)
     }
@@ -151,7 +152,7 @@ export function DojoSchedulerView({
       })
       await loadScheduler()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić stanu zadania.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zmienic-stanu-espc3h'))
     } finally {
       setBusyTaskId(null)
     }
@@ -169,7 +170,7 @@ export function DojoSchedulerView({
       setFeedback(res.execution.summary)
       await loadScheduler()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić zaplanowanego zadania.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-zaplanowanego-wxjuca'))
     } finally {
       setBusyTaskId(null)
     }
@@ -186,12 +187,12 @@ export function DojoSchedulerView({
       )
       setFeedback(
         res.triggered.length > 0
-          ? `Orkiestrator wyzwolił ${res.triggered.length} zaległych/należnych zadań Dojo.`
-          : 'Brak zadań z przekroczonym terminem nextRunAt w tym cyklu.',
+          ? __t('orkiestrator-wyzwolil-0-zaleglych-naleznych-gat1ij', { 0: res.triggered.length })
+          : __t('brak-zadan-z-przekroczonym-terminem-t21jj9'),
       )
       await loadScheduler()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd oceny harmonogramu.')
+      setError(err instanceof Error ? err.message : __t('blad-oceny-harmonogramu-k1ek1g'))
     } finally {
       setTickBusy(false)
     }
@@ -204,10 +205,10 @@ export function DojoSchedulerView({
       await apiRequest(`/api/dojo-scheduler/tasks/${encodeURIComponent(task.id)}`, {
         method: 'DELETE',
       })
-      setFeedback(`Usunięto zadanie "${task.name}".`)
+      setFeedback(__t('usunieto-zadanie-0-25bxtt', { 0: task.name }))
       await loadScheduler()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć zadania.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-zadania-nwfjrq'))
     } finally {
       setBusyTaskId(null)
     }
@@ -222,12 +223,10 @@ export function DojoSchedulerView({
             <div className="flex items-center gap-2">
               <CalendarClock className="w-4 h-4 text-accent shrink-0" />
               <h2 className="text-sm font-semibold">
-                Harmonogram Zadań Dojo — trwałe zadania tła i wykonanie offline Orkiestratora
-              </h2>
+                {__t('harmonogram-zadan-dojo-trwale-zadania-vrdbwv')}</h2>
             </div>
             <p className="text-xs text-ink">
-              Agenty (przez MCP <span className="font-mono">dojo_schedule_create</span>) oraz operator mogą rejestrować cykliczne zadania cron/interwałowe. Orkiestrator Projektów wyzwala je po stronie serwera nawet wtedy, gdy przeglądarka operatora jest offline.
-            </p>
+              {__t('agenty-przez-mcp-b7x40o')}{' '}<span className="font-mono">dojo_schedule_create</span>{__t('oraz-operator-moga-rejestrowac-cykliczne-29bkl9')}{' '}</p>
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -238,7 +237,7 @@ export function DojoSchedulerView({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 whitespace-nowrap cursor-pointer"
             >
               <TimerReset className="w-3.5 h-3.5" />
-              {tickBusy ? 'Sprawdzanie…' : 'Sprawdź należne teraz'}
+              {tickBusy ? 'Sprawdzanie…' : __t('sprawdz-nalezne-teraz-u011bx')}
             </button>
             <button
               type="button"
@@ -246,15 +245,14 @@ export function DojoSchedulerView({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              Odśwież
-            </button>
+              {__t('odswiez-rx68qi')}{' '}</button>
             <button
               type="button"
               onClick={() => setShowCreateForm((v) => !v)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              {showCreateForm ? 'Zamknij formularz' : 'Nowe zadanie cykliczne Dojo'}
+              {showCreateForm ? __t('zamknij-formularz-u5j0zn') : __t('nowe-zadanie-cykliczne-dojo-jkh7t4')}
             </button>
           </div>
         </div>
@@ -263,13 +261,13 @@ export function DojoSchedulerView({
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line text-xs">
           <div className="flex flex-wrap items-center gap-3 text-ink font-mono tabular-nums">
             <span>
-              Pętla tła serwera:{' '}
+              {__t('petla-tla-serwera-n3mzff')}{' '}
               <strong className={data?.schedulerLoopActive ? 'text-ok' : 'text-warn'}>
-                {data?.schedulerLoopActive ? 'AKTYWNA (co 15s)' : 'WSTRZYMANA'}
+                {data?.schedulerLoopActive ? __t('aktywna-co-15s-5q6k2a') : __t('wstrzymana-b3vwhr')}
               </strong>
             </span>
             <span>·</span>
-            <span>Aktywne zadania: {(data?.tasks ?? []).filter((t) => t.enabled).length}/{data?.tasks.length ?? 0}</span>
+            <span>{__t('aktywne-zadania-pvj1ay')}{' '}{(data?.tasks ?? []).filter((t) => t.enabled).length}/{data?.tasks.length ?? 0}</span>
             <span>·</span>
             <span className="inline-flex items-center gap-1">
               <WifiOff className="w-3.5 h-3.5" />
@@ -280,15 +278,14 @@ export function DojoSchedulerView({
 
           <div className="flex items-center gap-2">
             <label htmlFor="dsched-proj-filter" className="text-ink">
-              Projekt Orkiestratora:
-            </label>
+              {__t('projekt-orkiestratora-w9szb2')}</label>
             <select
               id="dsched-proj-filter"
               value={projectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
               className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
             >
-              <option value="">Wszystkie zadania i projekty</option>
+              <option value="">{__t('wszystkie-zadania-i-projekty-qsl2sv')}</option>
               {(data?.orchestratorProjects ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} ({p.status})
@@ -327,19 +324,17 @@ export function DojoSchedulerView({
           className="bg-surface border border-line rounded-lg p-5 space-y-4"
         >
           <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-            Rejestracja trwałego zadania Dojo w tle
-          </h3>
+            {__t('rejestracja-trwalego-zadania-dojo-w-drvzt4')}</h3>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-5">
               <label htmlFor="dsched-name" className="block text-xs font-medium mb-1">
-                Nazwa zadania
-              </label>
+                {__t('nazwa-zadania-laqumc')}</label>
               <input
                 id="dsched-name"
                 type="text"
                 required
-                placeholder="np. Nocny audyt bezpieczeństwa i ewaluacja skilli"
+                placeholder={__t('np-nocny-audyt-bezpieczenstwa-i-8k3v8h')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
@@ -371,8 +366,7 @@ export function DojoSchedulerView({
               {cronExpr || cronPreset !== '' ? (
                 <>
                   <label htmlFor="dsched-cron" className="block text-xs font-medium mb-1">
-                    Wyrażenie cron (5 pól UTC)
-                  </label>
+                    {__t('wyrazenie-cron-5-pol-utc-7i3ck6')}</label>
                   <input
                     id="dsched-cron"
                     type="text"
@@ -385,8 +379,7 @@ export function DojoSchedulerView({
               ) : (
                 <>
                   <label htmlFor="dsched-interval" className="block text-xs font-medium mb-1">
-                    Interwał (minuty)
-                  </label>
+                    {__t('interwal-minuty-8tol94')}</label>
                   <input
                     id="dsched-interval"
                     type="number"
@@ -402,8 +395,7 @@ export function DojoSchedulerView({
 
             <div className="md:col-span-4">
               <label htmlFor="dsched-project" className="block text-xs font-medium mb-1">
-                Powiązany Projekt Orkiestratora (opcjonalnie)
-              </label>
+                {__t('powiazany-projekt-orkiestratora-opcjonalnie-rae29p')}</label>
               <select
                 id="dsched-project"
                 value={projectId}
@@ -413,7 +405,7 @@ export function DojoSchedulerView({
                 }}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               >
-                <option value="">Brak (samodzielne zadanie Dojo)</option>
+                <option value="">{__t('brak-samodzielne-zadanie-dojo-g5sk1d')}</option>
                 {(data?.orchestratorProjects ?? []).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -469,7 +461,7 @@ export function DojoSchedulerView({
                 onChange={(e) => setSkillSlug(e.target.value)}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               >
-                <option value="">(brak skilla)</option>
+                <option value="">{__t('brak-skilla-qpm9bs')}</option>
                 {(data?.skills ?? []).map((s) => (
                   <option key={s.slug} value={s.slug}>
                     {s.name}
@@ -480,8 +472,7 @@ export function DojoSchedulerView({
 
             <div className="md:col-span-12">
               <label htmlFor="dsched-prompt" className="block text-xs font-medium mb-1">
-                Instrukcja / Prompt zadania Dojo
-              </label>
+                {__t('instrukcja-prompt-zadania-dojo-gjdrkk')}</label>
               <textarea
                 id="dsched-prompt"
                 required
@@ -494,8 +485,7 @@ export function DojoSchedulerView({
 
             <div className="md:col-span-3">
               <label htmlFor="dsched-steps" className="block text-xs font-medium mb-1">
-                Limit kroków (2–30)
-              </label>
+                {__t('limit-krokow-2-30-l3vv0c')}</label>
               <input
                 id="dsched-steps"
                 type="number"
@@ -509,8 +499,7 @@ export function DojoSchedulerView({
 
             <div className="md:col-span-3">
               <label htmlFor="dsched-tokens" className="block text-xs font-medium mb-1">
-                Budżet tokenów
-              </label>
+                {__t('budzet-tokenow-yvnj6i')}</label>
               <input
                 id="dsched-tokens"
                 type="number"
@@ -532,7 +521,7 @@ export function DojoSchedulerView({
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Cel cyklicznego zadania w tle..."
+                placeholder={__t('cel-cyklicznego-zadania-w-tle-zodi7b')}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
             </div>
@@ -544,14 +533,13 @@ export function DojoSchedulerView({
               onClick={() => setShowCreateForm(false)}
               className="px-3 py-2 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
             >
-              Anuluj
-            </button>
+              {__t('anuluj-kr93jw')}</button>
             <button
               type="submit"
               disabled={creating}
               className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
-              {creating ? 'Rejestrowanie…' : 'Zapisz trwałe zadanie Dojo'}
+              {creating ? 'Rejestrowanie…' : __t('zapisz-trwale-zadanie-dojo-9du69j')}
             </button>
           </div>
         </form>
@@ -560,18 +548,17 @@ export function DojoSchedulerView({
       {/* Registered Scheduled Tasks Table */}
       <section className="bg-surface border border-line rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold">Zarejestrowane cykliczne zadania Dojo</span>
-          {loading && <span className="text-xs text-muted-ink">Ładowanie…</span>}
+          <span className="text-xs font-semibold">{__t('zarejestrowane-cykliczne-zadania-dojo-7bjdg5')}</span>
+          {loading && <span className="text-xs text-muted-ink">{__t('ladowanie-yhi63s')}</span>}
         </div>
 
         {!loading && (!data || data.tasks.length === 0) ? (
           <div className="p-8 text-center space-y-2">
             <CalendarClock className="w-5 h-5 text-muted-ink mx-auto" />
             <p className="text-xs font-medium text-ink">
-              Brak zarejestrowanych zadań w Dojo Task Scheduler.
-            </p>
+              {__t('brak-zarejestrowanych-zadan-w-dojo-rr8nzt')}</p>
             <p className="text-xs text-muted-ink">
-              Dodaj zadanie cykliczne powyżej lub pozwól agentom zarejestrować je narzędziem MCP <span className="font-mono">dojo_schedule_create</span>.
+              {__t('dodaj-zadanie-cykliczne-powyzej-lub-3qc95y')}{' '}<span className="font-mono">dojo_schedule_create</span>.
             </p>
           </div>
         ) : (
@@ -579,10 +566,10 @@ export function DojoSchedulerView({
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-raised border-b border-line text-[11px] uppercase tracking-wider text-muted-ink">
                 <tr>
-                  <th className="py-2.5 px-3 font-medium">Zadanie / Autor</th>
-                  <th className="py-2.5 px-3 font-medium">Harmonogram</th>
+                  <th className="py-2.5 px-3 font-medium">{__t('zadanie-autor-gikd6f')}</th>
+                  <th className="py-2.5 px-3 font-medium">{__t('harmonogram-exili0')}</th>
                   <th className="py-2.5 px-3 font-medium">Orkiestrator / Workstream</th>
-                  <th className="py-2.5 px-3 font-medium">Ostatni stan</th>
+                  <th className="py-2.5 px-3 font-medium">{__t('ostatni-stan-ssepnb')}</th>
                   <th className="py-2.5 px-3 font-medium text-right">Wykonania</th>
                   <th className="py-2.5 px-3 font-medium text-right">Akcje</th>
                 </tr>
@@ -598,8 +585,7 @@ export function DojoSchedulerView({
                           {task.name}
                           {!task.enabled && (
                             <span className="ml-2 text-[11px] text-muted-ink">
-                              (wstrzymane)
-                            </span>
+                              {__t('wstrzymane-a0gjvs')}</span>
                           )}
                         </div>
                         <div className="text-[11px] font-mono text-muted-ink mt-0.5">
@@ -611,10 +597,10 @@ export function DojoSchedulerView({
                       </td>
                       <td className="py-3 px-3 align-top font-mono tabular-nums text-[11px] whitespace-nowrap">
                         <div className="text-ink">
-                          {task.cronExpr ? `cron: ${task.cronExpr}` : `co ${task.intervalMinutes} min`}
+                          {task.cronExpr ? `cron: ${task.cronExpr}` : __t('co-0-min-93il8t', { 0: task.intervalMinutes })}
                         </div>
                         <div className="text-muted-ink mt-0.5">
-                          Następne: {task.nextRunAt ? formatTimestamp(task.nextRunAt) : 'wyłączone'}
+                          {__t('nastepne-pgi96n')}{' '}{task.nextRunAt ? formatTimestamp(task.nextRunAt) : __t('wylaczone-sua4ln')}
                         </div>
                       </td>
                       <td className="py-3 px-3 align-top text-[11px]">
@@ -656,7 +642,7 @@ export function DojoSchedulerView({
                         )}
                       </td>
                       <td className="py-3 px-3 align-top text-right font-mono tabular-nums text-[11px] whitespace-nowrap">
-                        <div>{task.runCount} łącznie</div>
+                        <div>{task.runCount} {__t('lacznie-5w6bwj')}</div>
                         <div className="text-muted-ink">{task.offlineRunCount} offline</div>
                       </td>
                       <td className="py-3 px-3 align-top text-right whitespace-nowrap">
@@ -665,17 +651,16 @@ export function DojoSchedulerView({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleTriggerNow(task)}
-                            title="Wykonaj teraz"
+                            title={__t('wykonaj-teraz-u6175k')}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
                           >
                             <Zap className="w-3 h-3" />
-                            Uruchom
-                          </button>
+                            {__t('uruchom-uzlkvi')}{' '}</button>
                           <button
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleToggle(task)}
-                            title={task.enabled ? 'Wstrzymaj harmonogram' : 'Wznów harmonogram'}
+                            title={task.enabled ? __t('wstrzymaj-harmonogram-kp85mf') : __t('wznow-harmonogram-melzxb')}
                             className="p-1.5 rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
                           >
                             {task.enabled ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -684,7 +669,7 @@ export function DojoSchedulerView({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleDelete(task)}
-                            title="Usuń zadanie"
+                            title={__t('usun-zadanie-t29ubu')}
                             className="p-1.5 rounded border border-line text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -703,26 +688,24 @@ export function DojoSchedulerView({
       {/* Recent Execution Ledger */}
       <section className="bg-surface border border-line rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-line flex items-center justify-between">
-          <span className="text-xs font-semibold">Historia wywołań w tle (w tym wyzwolenia offline Orkiestratora)</span>
+          <span className="text-xs font-semibold">{__t('historia-wywolan-w-tle-w-3ql01n')}</span>
           <span className="text-[11px] font-mono tabular-nums text-muted-ink">
-            {data?.executions.length ?? 0} ostatnich zapisów
-          </span>
+            {data?.executions.length ?? 0} {__t('ostatnich-zapisow-3fjaez')}{' '}</span>
         </div>
 
         {!data || data.executions.length === 0 ? (
           <div className="p-6 text-center text-xs text-muted-ink">
-            Brak wykonanych cykli harmonogramu Dojo.
-          </div>
+            {__t('brak-wykonanych-cykli-harmonogramu-dojo-dir50e')}</div>
         ) : (
           <div className="overflow-x-auto max-h-80 overflow-y-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-raised border-b border-line text-[11px] uppercase tracking-wider text-muted-ink">
                 <tr>
-                  <th className="py-2 px-3 font-medium">Czas</th>
-                  <th className="py-2 px-3 font-medium">Zadanie</th>
-                  <th className="py-2 px-3 font-medium">Źródło / Tryb</th>
-                  <th className="py-2 px-3 font-medium">Status</th>
-                  <th className="py-2 px-3 font-medium">Przebieg Dojo / Podsumowanie</th>
+                  <th className="py-2 px-3 font-medium">{__t('czas-xlq0t4')}</th>
+                  <th className="py-2 px-3 font-medium">{__t('zadanie-j2q0f1')}</th>
+                  <th className="py-2 px-3 font-medium">{__t('zrodlo-tryb-9mto58')}</th>
+                  <th className="py-2 px-3 font-medium">{__t('status-03pd73')}</th>
+                  <th className="py-2 px-3 font-medium">{__t('przebieg-dojo-podsumowanie-etfj83')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -735,7 +718,7 @@ export function DojoSchedulerView({
                       {ex.taskName}
                     </td>
                     <td className="py-2 px-3 font-mono text-[11px] whitespace-nowrap text-ink">
-                      {ex.triggerSource} · {ex.offlineExecution ? 'offline (0 UI)' : 'aktywne UI'}
+                      {ex.triggerSource} · {ex.offlineExecution ? 'offline (0 UI)' : __t('aktywne-ui-d9jaho')}
                     </td>
                     <td className="py-2 px-3 text-[11px] whitespace-nowrap font-medium">
                       <span

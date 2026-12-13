@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import { GitBranch, GitCommitHorizontal, Plus, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -37,7 +38,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
       setData(res)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać statusu repozytorium Git.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-statusu-02zqy6'))
     } finally {
       setLoading(false)
     }
@@ -52,7 +53,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
       const res = await apiRequest<{ diff: string }>(`/api/git/diff?${params.toString()}`)
       setDiffText(res.diff)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać różnic Git.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-roznic-esba79'))
     } finally {
       setDiffLoading(false)
     }
@@ -75,9 +76,9 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
     try {
       const res = await apiRequest<{ branch: string }>('/api/git/init', { method: 'POST', body: { defaultBranch: 'main' } })
       await loadGit()
-      setFeedback(`Zainicjalizowano repozytorium Git na gałęzi "${res.branch}".`)
+      setFeedback(__t('zainicjalizowano-repozytorium-git-na-galezi-bds6vx', { 0: res.branch }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zainicjalizować repozytorium.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zainicjalizowac-repozytorium-gpwa6o'))
     } finally {
       setBusy(false)
     }
@@ -92,9 +93,9 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
       await apiRequest('/api/git/branch', { method: 'POST', body: { action, name: name.trim() } })
       setNewBranchName('')
       await loadGit()
-      setFeedback(action === 'create' ? `Utworzono i przełączono na gałąź "${name.trim()}".` : `Przełączono na gałąź "${name.trim()}".`)
+      setFeedback(action === 'create' ? __t('utworzono-i-przelaczono-na-galaz-nrhm6w', { 0: name.trim() }) : __t('przelaczono-na-galaz-0-vzkfis', { 0: name.trim() }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Operacja na gałęzi nie powiodła się.')
+      setError(err instanceof Error ? err.message : __t('operacja-na-galezi-nie-powiodla-fs741p'))
     } finally {
       setBusy(false)
     }
@@ -113,9 +114,9 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
       })
       setCommitMessage('')
       await loadGit()
-      setFeedback(`Utworzono commit ${res.shortHash} na gałęzi ${res.branch ?? 'HEAD'}.`)
+      setFeedback(__t('utworzono-commit-0-na-galezi-79pzsf', { 0: res.shortHash, 1: res.branch ?? 'HEAD' }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć commita.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-commita-b1uc3c'))
     } finally {
       setBusy(false)
     }
@@ -127,18 +128,17 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
     <div className="space-y-6">
       <div className="bg-surface border border-line rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold">Git i Kontrola Wersji Repozytorium</h2>
+          <h2 className="text-sm font-semibold">{__t('git-i-kontrola-wersji-repozytorium-0phx2d')}</h2>
           {status?.isRepo ? (
             <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-              Gałąź: {status.branch ?? 'detached'} · Staged: {status.staged.length} · Zmienione: {status.unstaged.length} · Nowe: {status.untracked.length} · Stan:{' '}
+              {__t('galaz-hgvufw')}{' '}{status.branch ?? 'detached'} · Staged: {status.staged.length} {__t('zmienione-7nq2cy')}{' '}{status.unstaged.length} {__t('nowe-24myxp')}{' '}{status.untracked.length} {__t('stan-2um64k')}{' '}
               <span className={status.clean ? 'text-ok' : 'text-warn'}>
-                {status.clean ? 'czysty' : 'niezatwierdzone zmiany'}
+                {status.clean ? 'czysty' : __t('niezatwierdzone-zmiany-j7cdvl')}
               </span>
             </p>
           ) : (
             <p className="text-xs text-muted-ink mt-0.5">
-              Katalog roboczy nie jest jeszcze repozytorium Git.
-            </p>
+              {__t('katalog-roboczy-nie-jest-jeszcze-9krwed')}</p>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -156,7 +156,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
             type="button"
             onClick={() => void loadGit()}
             className="p-2 rounded-md border border-line hover:bg-raised cursor-pointer"
-            aria-label="Odśwież status Git"
+            aria-label={__t('odswiez-status-git-bxce9s')}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -182,12 +182,11 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
       ) : !status?.isRepo ? (
         <section className="bg-surface border border-line rounded-lg p-8 text-center space-y-3">
           <GitBranch className="w-6 h-6 mx-auto text-muted-ink" />
-          <p className="text-sm font-medium">Brak repozytorium Git w przestrzeni roboczej</p>
+          <p className="text-sm font-medium">{__t('brak-repozytorium-git-w-przestrzeni-1b5ccf')}</p>
           <p className="text-xs text-muted-ink max-w-md mx-auto">
-            Zainicjalizuj repozytorium, aby agenci mogli korzystać z narzędzi <code className="font-mono">git_status</code>,{' '}
-            <code className="font-mono">git_diff</code>, <code className="font-mono">git_branch</code> oraz{' '}
-            <code className="font-mono">git_commit</code> pod nadzorem Bramki Zgód.
-          </p>
+            {__t('zainicjalizuj-repozytorium-aby-agenci-mogli-wo4plz')}{' '}<code className="font-mono">git_status</code>,{' '}
+            <code className="font-mono">git_diff</code>, <code className="font-mono">git_branch</code> {__t('oraz-u2s4pr')}{' '}
+            <code className="font-mono">git_commit</code> {__t('pod-nadzorem-bramki-zgod-pkx788')}{' '}</p>
         </section>
       ) : (
         <>
@@ -196,17 +195,16 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
             <div className="lg:col-span-5 space-y-6">
               <section className="bg-surface border border-line rounded-lg overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-line flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">Zmiany robocze</h3>
+                  <h3 className="text-sm font-semibold">{__t('zmiany-robocze-mg6yan')}</h3>
                   <button
                     type="button"
                     onClick={() => setDiffPath(null)}
                     className="text-xs text-accent hover:underline cursor-pointer"
                   >
-                    Pełny diff
-                  </button>
+                    {__t('pelny-diff-lp5mdg')}</button>
                 </div>
                 {status.clean ? (
-                  <p className="p-5 text-xs text-muted-ink">Brak zmodyfikowanych plików w katalogu roboczym.</p>
+                  <p className="p-5 text-xs text-muted-ink">{__t('brak-zmodyfikowanych-plikow-w-katalogu-8sbmyh')}</p>
                 ) : (
                   <div className="divide-y divide-line max-h-60 overflow-y-auto text-xs">
                     {status.staged.map((f) => (
@@ -248,20 +246,19 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
 
                 <form onSubmit={(e) => void handleCommit(e)} className="p-5 border-t border-line space-y-3">
                   <label htmlFor="git-commit-msg" className="block text-xs font-medium text-ink">
-                    Zatwierdź zmiany (Commit)
-                  </label>
+                    {__t('zatwierdz-zmiany-commit-etzykn')}</label>
                   <input
                     id="git-commit-msg"
                     required
                     value={commitMessage}
                     onChange={(e) => setCommitMessage(e.target.value)}
-                    placeholder="np. feat: dodanie integracji narzędzi MCP"
+                    placeholder={__t('np-feat-dodanie-integracji-narzedzi-1nzyoa')}
                     className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   />
                   <div className="flex items-center justify-between gap-2">
                     <label className="inline-flex items-center gap-1.5 text-xs text-muted-ink cursor-pointer">
                       <input type="checkbox" checked={stageAll} onChange={(e) => setStageAll(e.target.checked)} />
-                      <span>Dodaj wszystkie zmiany (git add -A)</span>
+                      <span>{__t('dodaj-wszystkie-zmiany-git-add-fujsp0')}</span>
                     </label>
                     <button
                       type="submit"
@@ -277,7 +274,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
 
               {/* Branch Management */}
               <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
-                <h3 className="text-sm font-semibold">Gałęzie lokalne ({data?.branches.length ?? 0})</h3>
+                <h3 className="text-sm font-semibold">{__t('galezie-lokalne-lrehne')}{data?.branches.length ?? 0})</h3>
                 <div className="space-y-1.5 max-h-44 overflow-y-auto">
                   {(data?.branches ?? []).map((br) => (
                     <div key={br.name} className="flex items-center justify-between gap-2 text-xs py-1">
@@ -294,8 +291,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                           onClick={() => void handleBranchAction('checkout', br.name)}
                           className="px-2.5 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer"
                         >
-                          Przełącz
-                        </button>
+                          {__t('przelacz-hrrakm')}</button>
                       )}
                     </div>
                   ))}
@@ -305,7 +301,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                     type="text"
                     value={newBranchName}
                     onChange={(e) => setNewBranchName(e.target.value)}
-                    placeholder="Nowa gałąź (np. feat/agent-tools)"
+                    placeholder={__t('nowa-galaz-np-feat-agent-6sl40e')}
                     className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                   />
                   <button
@@ -315,7 +311,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                     className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Utwórz</span>
+                    <span>{__t('utworz-jh1f6q')}</span>
                   </button>
                 </div>
               </section>
@@ -325,9 +321,9 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
             <section className="lg:col-span-7 bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-5 py-3.5 border-b border-line flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold">Podgląd różnic (git diff)</h3>
+                  <h3 className="text-sm font-semibold">{__t('podglad-roznic-git-diff-o8grn3')}</h3>
                   <p className="text-xs font-mono text-muted-ink">
-                    Zakres: {diffPath ?? 'całe repozytorium'} · tryb: {diffStaged ? 'staged (--cached)' : 'worktree'}
+                    {__t('zakres-qyurj5')}{' '}{diffPath ?? __t('cale-repozytorium-2hyqyb')} {__t('tryb-h2bm6b')}{' '}{diffStaged ? 'staged (--cached)' : 'worktree'}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised">
@@ -353,9 +349,9 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
               </div>
               <div className="p-4 bg-[var(--bg)] text-ink font-mono text-[11px] overflow-x-auto max-h-[520px] overflow-y-auto">
                 {diffLoading ? (
-                  <p className="text-muted-ink">Ładowanie różnic…</p>
+                  <p className="text-muted-ink">{__t('ladowanie-roznic-qsxa5n')}</p>
                 ) : !diffText.trim() ? (
-                  <p className="text-muted-ink">Brak różnic w wybranym zakresie.</p>
+                  <p className="text-muted-ink">{__t('brak-roznic-w-wybranym-zakresie-bxbpdc')}</p>
                 ) : (
                   diffText.split('\n').map((line, i) => (
                     <div
@@ -381,10 +377,10 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
           {/* Commit History Table */}
           <section className="bg-surface border border-line rounded-lg overflow-hidden">
             <div className="px-5 py-3.5 border-b border-line">
-              <h3 className="text-sm font-semibold">Historia ostatnich commitów</h3>
+              <h3 className="text-sm font-semibold">{__t('historia-ostatnich-commitow-eknbha')}</h3>
             </div>
             {(data?.commits.length ?? 0) === 0 ? (
-              <p className="p-5 text-xs text-muted-ink">Repozytorium nie zawiera jeszcze żadnych commitów.</p>
+              <p className="p-5 text-xs text-muted-ink">{__t('repozytorium-nie-zawiera-jeszcze-zadnych-05toqr')}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
@@ -393,7 +389,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                       <th className="py-2.5 px-5 font-medium">SHA</th>
                       <th className="py-2.5 px-4 font-medium">Komunikat</th>
                       <th className="py-2.5 px-4 font-medium">Autor</th>
-                      <th className="py-2.5 px-5 font-medium text-right">Data</th>
+                      <th className="py-2.5 px-5 font-medium text-right">{__t('data-hki9qd')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">

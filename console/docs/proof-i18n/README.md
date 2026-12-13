@@ -116,3 +116,37 @@ Two more gaps that belong to the same follow-up:
   either a language field on the request or an English renderer on the server.
 - `docs/i18n-backlog.json` is the work list. Each migrated view lowers its
   number in the same commit; suite 83 refuses to let a number grow.
+
+## Batch 1 - six views, 0.1.35
+
+Measured on the live instance with **English** selected, in a 1440 px browser
+and again at 375 px:
+
+| Route | Polish letters on screen | Horizontal overflow |
+| ----- | ------------------------ | ------------------- |
+| Product metrics | 2 server notes (not UI strings) | none (1430 of 1440) |
+| Git and repository | 0 | none (1430 of 1440) |
+| SQLite database | 0 | none (1440 of 1440) |
+| Prompts and processes | 0 | none (1430 of 1440) |
+| Arena schedule | 0 | none (1440 of 1440) |
+| Cloudflare Pages | 0 | none (1440 of 1440) |
+
+At 375 px the same six routes report no overflow and no Polish text.
+
+Scan of the source tree in the same build:
+
+```
+I18N keys pl=527 en=527 missing 0
+I18N dead keys=0
+I18N polish_words_in_english=0
+I18N backlog=9785 letters in 64 of 88 files
+```
+
+The two remaining Polish lines on Product metrics are produced by the MCP
+server (`metric.note` in the metrics payload, e.g. "Brak zadania z outcome:
+success."), not by `console/src`. They are tracked as the server-side part of
+the translation, below.
+
+Screenshots: `product-metrics-en-1440.png`, `git-en-1440.png`,
+`sqlite-en-1440.png`, `prompts-en-1440.png`, `arena-schedule-en-1440.png`,
+`cloudflare-en-1440.png`, `sqlite-en-375.png`.

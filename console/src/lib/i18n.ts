@@ -104,6 +104,13 @@ export function tr(key: string, params?: TParams): string {
 }
 
 /**
+ * The name the views use. `t` and `tr` are common loop and row variables in this
+ * code (`for (const t of tasks)`), so extracted calls import `__t` and can never
+ * shadow a local name.
+ */
+export const __t = tr
+
+/**
  * Plural by the rules of the language, not by `n === 1`. Polish needs `one`,
  * `few` and `many`; English needs `one` and `other`. The caller passes the base
  * key; the catalogs hold `${base}.one`, `.few`, `.many` and `.other`.
