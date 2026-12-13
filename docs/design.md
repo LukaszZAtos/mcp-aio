@@ -1,9 +1,10 @@
 # Design system
 
-The page is one page with 20 sections, built on one scale, one rhythm, one
+The page is one page with 14 sections, built on one scale, one rhythm, one
 palette, one grid and one kind of motion. Every value lives in
 `src/styles.css`; a section uses the classes there and adds no size, colour or
-spacing of its own.
+spacing of its own. The narrative order and the layout of each section live in
+`src/sections/layouts.ts`.
 
 ## Why this pair
 
@@ -27,6 +28,7 @@ glance and the long technical paragraphs stay comfortable at 17–18 px.
 | Body | 18 px | 1.55 | 0 | Source Serif 4 | `t-body` |
 | Body small | 17 px | 1.55 | 0 | Source Serif 4 | `t-body-sm` |
 | Mono | 15 px | 1.5 | 0.01em | JetBrains Mono | `t-mono` |
+| Section label | 13 px | 1.4 | 0.14em, uppercase | JetBrains Mono | `Eyebrow` |
 
 The sizes are variables: `--type-display`, `--type-h2`, `--type-h3`,
 `--type-body`, `--type-body-sm`, `--type-mono`, `--leading-display`,
@@ -35,35 +37,36 @@ steps come from the same variable at three widths, so an H2 is never any size
 but 32, 44 or 56 px. A card title is not a new size: it is body text at weight
 600.
 
-## Rhythm
+## One heading skeleton
+
+Every section opens the same way, from `SectionHeading`: a mono 13 px uppercase
+label with one 32 px rule in front of it, the thesis as the section's only H2,
+and one sentence of at most 90 characters. No section writes an intro paragraph
+before its content.
+
+## Rhythm and layouts
 
 Three section heights, above and below: `rhythm-short` 96 px, `rhythm-mid`
-160 px, `rhythm-tall` 240 px. On a phone (under 768 px) the same three steps
-scale to 64, 96 and 128 px, so a section still fits twice on the screen. No two
-neighbours share a step.
+160 px, `rhythm-tall` 240 px. On a phone (under 768 px) the same steps scale to
+64, 96 and 128 px. No two neighbours share a step, and no two neighbours share a
+layout.
 
-| # | Section | Rhythm | Why |
-| --- | --- | --- | --- |
-| 1 | Hero | tall | the opening statement needs air above and below |
-| 2 | Savings | short | four cards read as one block after the hero |
-| 3 | Charts | mid | the drawn numbers need room, not a break |
-| 4 | Tools | tall | the catalogue is the longest list on the page |
-| 5 | Compare | short | one table, one thought |
-| 6 | Knowledge | tall | two headings and a benchmark table |
-| 7 | Budget | mid | two panels and three numbers |
-| 8 | AI | short | two panels, no scroll |
-| 9 | Hosting | mid | three tracks of equal weight |
-| 10 | Security | short | a dense grid of guarantees |
-| 11 | Console | tall | captures want a wide margin |
-| 12 | Agents | mid | a split layout |
-| 13 | Themes | short | eight small swatch cards |
-| 14 | Languages | mid | numbers and a progress bar |
-| 15 | Distribution | short | three commands |
-| 16 | Verify | tall | the proof is the hinge of the page |
-| 17 | WhatsNew | mid | a list and a sidebar |
-| 18 | Install | tall | the three steps are the end of the argument |
-| 19 | Faq | short | short answers |
-| 20 | Cta | mid | the close, with a panel inside |
+| # | Section | Layout | Rhythm | Why |
+| --- | --- | --- | --- | --- |
+| 1 | Hero | hero | tall | the opening statement needs air above and below |
+| 2 | Cost (savings + budget) | split | short | four arguments on the left, the measured numbers on the right |
+| 3 | Catalogue (charts + tools + profiles) | table | tall | one table carries 47 groups, their counts and the three profile sizes |
+| 4 | Knowledge | figure | mid | the search bench drawn large, four properties at its side |
+| 5 | AI | duo | short | providers and the keyless calls answer each other |
+| 6 | Hosting | list | mid | three wide rows on a rule, no cards |
+| 7 | Control (security + agents) | split-reverse | tall | the fleet on the left, the six rules on the right |
+| 8 | Console | gallery | mid | two real captures, the command above them |
+| 9 | Inside (themes + languages) | duo | short | two equal columns of stored colour and stored words |
+| 10 | Proof | metrics | mid | three counted numbers over the claims and the limits |
+| 11 | Releases | list | short | five notes in full, eighteen behind one click |
+| 12 | Install (distribution + quickstart) | split | tall | three ways in, then three steps to a registered server |
+| 13 | Faq | faq | mid | ten questions folded into one column |
+| 14 | Cta | cta | short | one panel and two buttons |
 
 ## Palette
 
