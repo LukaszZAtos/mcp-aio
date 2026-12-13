@@ -1,15 +1,17 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 
+import { Bars } from '../components/charts/Bars'
 import { Container } from '../components/Container'
+import { OneServer } from '../components/diagrams/OneServer'
 import { SectionHeading } from '../components/SectionHeading'
+import { GROUP_COUNTS } from '../chart-data'
 import { PROFILES, TOOL_GROUPS, TOOL_REF, groupKey } from '../content'
 import { FACTS, MEASURED } from '../facts'
 import { CLIENT_PROFILES } from '../profile-data'
 import { cx } from '../lib/cx'
 
 const META = new Map(PROFILES.map((p) => [p.id, p]))
-
 const HEAD = {
   eyebrow: 'The catalogue',
   title: `${FACTS.tools} tools in ${FACTS.groups} groups`,
@@ -23,6 +25,16 @@ const COMPARE_HEAD = {
   note: `Measured on ${MEASURED.ref}, ${MEASURED.date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding and full can write; minimal and research open read-only.`,
 }
 
+/* Every group, bucketed by how many tools it holds. The counts are the ones in
+   src/chart-data.ts, so the shape of the catalogue is the registry's shape. */
+const BINS = [
+  { label: '1–2 tools', min: 1, max: 2 },
+  { label: '3–5 tools', min: 3, max: 5 },
+  { label: '6–10 tools', min: 6, max: 10 },
+  { label: '11–20 tools', min: 11, max: 20 },
+  { label: '21+ tools', min: 21, max: Number.POSITIVE_INFINITY },
+].map((b) => ({ ...b, groups: GROUP_COUNTS.filter((g) => g.tools >= b.min && g.tools <= b.max).length }))
+
 const { full, coding, gateway } = MEASURED.manifest
 const gatewayGroups = CLIENT_PROFILES.find((p) => p.id === 'gateway')?.groups.length ?? 1
 
@@ -34,7 +46,7 @@ const SIZE_ROWS = [
 
 /*
   Layout: table. Charts, tools and the profile comparison were three sections
-  that all described the same catalogue. One list carries every group with its
+  that all described the same catalogue. One table carries the groups, their
   count and its description, and the three profile sizes sit under it.
 */
 export function Catalogue() {
@@ -66,6 +78,8 @@ export function Catalogue() {
       <span id="compare" className="sr-only" />
       <Container>
         <SectionHeading id="tools-title" eyebrow={HEAD.eyebrow} title={HEAD.title} sub={HEAD.sub} />
+
+        <OneServer className="col-span-12 mt-10 max-w-[860px]" />
 
         <div className="col-span-12 mt-10 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full lg:max-w-[320px]">
@@ -146,6 +160,16 @@ export function Catalogue() {
           <div className="lg:col-span-7">
             <h3 className="t-body font-semibold text-fg">{COMPARE_HEAD.title}</h3>
             <p className="mt-1 max-w-[52ch] t-body-sm text-muted">{COMPARE_HEAD.sub}</p>
+            <Bars
+              className="mt-4"
+              titleId="manifest-chart"
+              title="Schema weight per profile, in tokens"
+              unit="tokens"
+              log
+              max={full.tokens}
+              bars={SIZE_ROWS.map((r) => ({ label: r.label.replace(' catalogue', '').replace(' profile', ''), value: r.tokens, display: r.tokens.toLocaleString('en-US'), tone: r.id === 'full' ? 'faint' : r.id === 'coding' ? 'brand' : 'proof' }))}
+            />
+            <p className="mt-2 t-mono text-faint">bars on a log scale · one turn of tools/list, 4 characters per token</p>
             <table className="mt-4 w-full border-collapse text-left">
               <caption className="sr-only">Tools, groups and schema tokens per turn for three client profiles, measured at {MEASURED.ref}.</caption>
               <thead>
@@ -178,7 +202,47 @@ export function Catalogue() {
           </div>
 
           <div className="lg:col-span-5">
-            <h3 className="t-body font-semibold text-fg">Two limits that hold</h3>
+            <h3 className="t-body font-semibold text-fg">How the 47 groups are shaped</h3>
+            <Bars
+              className="mt-3"
+              titleId="group-shape"
+              title="Groups by how many tools they hold"
+              unit="groups"
+              max={Math.max(...BINS.map((b) => b.groups))}
+              bars={BINS.map((b) => ({ label: b.label, value: b.groups, display: String(b.groups), tone: 'brand' as const }))}
+            />
+            <table className="mt-3 w-full border-collapse text-left">
+              <caption className="sr-only">Groups by number of tools, from src/chart-data.ts</caption>
+              <thead>
+                <tr className="t-mono text-faint">
+                  <th scope="col" className="pb-1.5 pr-2 font-normal">
+                    Tools per group
+                  </th>
+                  <th scope="col" className="pb-1.5 text-right font-normal">
+                    Groups
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {BINS.map((b) => (
+                  <tr key={b.label} className="border-t border-line">
+                    <th scope="row" className="py-1.5 pr-2 text-left font-normal t-body-sm text-muted">
+                      {b.label}
+                    </th>
+                    <td className="py-1.5 text-right t-mono tabular-nums text-fg">{b.groups}</td>
+                  </tr>
+                ))}
+                <tr className="border-t border-line">
+                  <th scope="row" className="py-1.5 pr-2 text-left font-normal t-body-sm text-fg">
+                    All groups
+                  </th>
+                  <td className="py-1.5 text-right t-mono tabular-nums text-brand-text">{FACTS.groups}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p className="mt-2 t-mono leading-[1.4] text-faint">source · src/chart-data.ts ← agent-env-mcp-server/src/tools/env.ts · registry at 0.1.43</p>
+
+            <h3 className="mt-8 t-body font-semibold text-fg">Two limits that hold</h3>
             <ul className="mt-4 grid gap-4">
               <li className="border-l border-brand/30 pl-4">
                 <p className="t-h3 text-brand-text">{Math.round(MEASURED.resultCap.chars / 1000)}k</p>
