@@ -517,18 +517,18 @@ export const THEMES = {
 
 /*
   Polish and English. The key count is the pair of catalogs, the routes and the
-  migrated screens are counted in console/docs/i18n.md, and the 5 155 letters
-  across 46 files are the backlog file at 0.1.41.
+  migrated screens are counted in console/docs/i18n.md, and the 4 449 letters
+  across 42 files are the backlog file at 0.1.42.
 */
 export const LANGUAGES = {
   eyebrow: 'Languages',
   title: 'Polish by default, English on request',
-  sub: 'One catalog of 2 696 keys in each language serves the console. The switch is saved before the first paint and re-renders without a reload: the shell, the modals and every migrated view follow it, and the text the server returns follows the same choice.',
+  sub: 'One catalog of 3 022 keys in each language serves the console. The switch is saved before the first paint and re-renders without a reload: the shell, the modals and every migrated view follow it, and the text the server returns follows the same choice.',
   stats: [
-    { value: '2 696', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts is typed against it, so one side cannot gain a key alone.' },
+    { value: '3 022', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts is typed against it, so one side cannot gain a key alone.' },
     { value: '38', label: 'console routes', note: 'All of them were measured at 375, 414, 600 and 730 px in 0.1.33.' },
     { value: '20', label: 'screens migrated', note: 'Product metrics, Git, SQLite, prompts and processes, Arena, Pages, coordination, Dojo, orchestrator, cost, vault, batch runner, fleet, approvals, value booster, catalogue, workspace tasks.' },
-    { value: '5 155', label: 'Polish letters left', note: 'Across 46 files on 13 December. The backlog file records the number per file and the suite lets it fall, never rise.' },
+    { value: '4 449', label: 'Polish letters left', note: 'Across 42 files on 13 December. The backlog file records the number per file and the suite lets it fall, never rise.' },
   ],
   points: [
     { title: 'No reload', body: 'Settings → Język, a sidebar row and the login screen switch the language. App keeps it in state, sets it before the tree renders and re-renders every view.' },

@@ -17,6 +17,11 @@ export const WHATS_NEW = {
   sub: `The page follows the repository. These are the notes for ${FACTS.version} back to 0.1.20, shipped on 12 and 13 December 2026, in the words of the changelog the console keeps.`,
   releases: [
     {
+      version: '0.1.42',
+      title: 'The four largest views speak English',
+      body: 'The skill graph, the drift panel, the memory sweeper and the agent profiler read the catalog, and the seed layer answers an English request for the knowledge vault and the sweeper.',
+    },
+    {
       version: '0.1.41',
       title: 'The demo workspace seed answers in the request language',
       body: 'The seed prose moved to the seed layer with hand-written English for every row, and the console API resolves ?lang and then Accept-Language, so an English request gets English seeds.',
