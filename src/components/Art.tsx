@@ -85,7 +85,7 @@ export function FeatureGlyph({ kind, className }: { kind: 'time' | 'money' | 're
 /** The flow: one agent, one server, every tool behind it. */
 export function FlowDiagram() {
   return (
-    <figure className="depth relative min-w-0 overflow-hidden rounded-card bg-panel p-5 sm:p-6">
+    <figure className="depth relative min-w-0 overflow-hidden rounded-card bg-panel p-6 sm:p-8">
       <div className="relative grid items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
         <Node kicker="caller" title="agent" lines={['one MCP host', 'any model']} />
         <Arrow />

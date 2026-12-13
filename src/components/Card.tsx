@@ -12,7 +12,7 @@ export function Card({ children, className, as: As = 'div', ...rest }: HTMLAttri
 
 export function CardHeader({ title, action, sub, className }: { title: ReactNode; action?: ReactNode; sub?: ReactNode; className?: string }) {
   return (
-    <div className={cx('flex items-start justify-between gap-4', className)}>
+    <div className={cx('flex items-start justify-between gap-6', className)}>
       <div className="min-w-0">
         <h3 className="t-body font-semibold tracking-[-0.01em] text-fg">{title}</h3>
         {sub && <p className="mt-1 t-body-sm text-muted">{sub}</p>}
