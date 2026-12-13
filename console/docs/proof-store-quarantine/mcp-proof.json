@@ -1,0 +1,103 @@
+{
+  "at": "2026-12-13T00:24:39.894Z",
+  "base": "http://127.0.0.1:3000",
+  "home": "/tmp/acc-quarantine",
+  "checks": [
+    {
+      "name": "memory_list count is 2",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "name": "corrupt.count is 1",
+      "ok": true,
+      "detail": "[\"quarantine/beta\"]"
+    },
+    {
+      "name": "corrupt key is quarantine/beta",
+      "ok": true,
+      "detail": "[\"quarantine/beta\"]"
+    },
+    {
+      "name": "corrupt.quarantineDir",
+      "ok": true,
+      "detail": "/tmp/acc-quarantine/.quarantine/memory"
+    },
+    {
+      "name": "recover text",
+      "ok": true,
+      "detail": "Open /tmp/acc-quarantine/.quarantine/memory, fix the JSON, then move the file ba"
+    },
+    {
+      "name": "memory_get names quarantine",
+      "ok": true,
+      "detail": "{\n  \"ok\": false,\n  \"code\": \"TOOL_ERROR\",\n  \"message\": \"Memory note \\\"quarantine/beta\\\" is unreadable"
+    },
+    {
+      "name": "write next to bad record",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "name": "env_overview corrupt",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "file in quarantine",
+      "ok": true,
+      "detail": "cXVhcmFudGluZS9iZXRh.2026-12-13T00-24-29-693Z.json"
+    },
+    {
+      "name": "original path free",
+      "ok": true,
+      "detail": "/tmp/acc-quarantine/memory/cXVhcmFudGluZS9iZXRh.json"
+    }
+  ],
+  "memoryList": {
+    "count": 2,
+    "corrupt": {
+      "count": 1,
+      "keys": [
+        "quarantine/beta"
+      ],
+      "firstSeenAt": "2026-12-13T00:24:29.736Z",
+      "quarantineDir": "/tmp/acc-quarantine/.quarantine/memory",
+      "recover": "Open /tmp/acc-quarantine/.quarantine/memory, fix the JSON, then move the file back to its original path (/tmp/acc-quarantine/memory/cXVhcmFudGluZS9iZXRh.json). A memory note can also be written again with memory_set.",
+      "byStore": {
+        "memory": 1
+      }
+    },
+    "items": [
+      {
+        "key": "quarantine/gamma",
+        "tags": [
+          "quarantine-proof"
+        ],
+        "updatedAt": "2026-12-13T00:24:17.965Z",
+        "chars": 32
+      },
+      {
+        "key": "quarantine/alpha",
+        "tags": [
+          "quarantine-proof"
+        ],
+        "updatedAt": "2026-12-13T00:24:17.635Z",
+        "chars": 32
+      }
+    ]
+  },
+  "memoryGet": "{\n  \"ok\": false,\n  \"code\": \"TOOL_ERROR\",\n  \"message\": \"Memory note \\\"quarantine/beta\\\" is unreadable. It was moved to quarantine: /tmp/acc-quarantine/.quarantine/memory. Open /tmp/acc-quarantine/.quarantine/memory, fix the JSON, then move the file back to its original path (/tmp/acc-quarantine/memory/cXVhcmFudGluZS9iZXRh.json). A memory note can also be written again with memory_set.\",\n  \"hint\": null\n}",
+  "envOverviewCorrupt": {
+    "count": 1,
+    "keys": [
+      "quarantine/beta"
+    ],
+    "firstSeenAt": "2026-12-13T00:24:29.736Z",
+    "quarantineDir": "/tmp/acc-quarantine/.quarantine/memory",
+    "recover": "Open /tmp/acc-quarantine/.quarantine/memory, fix the JSON, then move the file back to its original path (/tmp/acc-quarantine/memory/cXVhcmFudGluZS9iZXRh.json). A memory note can also be written again with memory_set.",
+    "byStore": {
+      "memory": 1
+    }
+  }
+}

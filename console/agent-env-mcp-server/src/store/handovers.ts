@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { ensureDir, readTextFile, slugify, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { corruptionSummary, quarantineDirFor, quarantineFile, type CorruptSummary } from './quarantine.js'
 
 export interface HandoverRecord {
   id: string
@@ -19,6 +20,37 @@ export interface HandoverRecord {
   updatedAt: string
 }
 
+function stringList(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === 'string') : []
+}
+
+function normalizeHandoverRecord(parsed: unknown): HandoverRecord | null {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+  const obj = parsed as Record<string, unknown>
+  if (typeof obj.id !== 'string' || !obj.id.trim()) return null
+  // A handover from an older release may carry only an id and a title; it is
+  // readable, so it is not quarantined. A missing id is a schema error.
+  const updatedAt =
+    typeof obj.updatedAt === 'string' && obj.updatedAt
+      ? obj.updatedAt
+      : typeof obj.createdAt === 'string' && obj.createdAt
+        ? obj.createdAt
+        : new Date(0).toISOString()
+  return {
+    id: obj.id.trim(),
+    sessionId: typeof obj.sessionId === 'string' && obj.sessionId.trim() ? obj.sessionId.trim() : obj.id.trim(),
+    agent: typeof obj.agent === 'string' ? obj.agent : 'unknown',
+    title: typeof obj.title === 'string' ? obj.title : '',
+    summary: typeof obj.summary === 'string' ? obj.summary : '',
+    done: stringList(obj.done),
+    next: stringList(obj.next),
+    blockers: stringList(obj.blockers),
+    artifacts: stringList(obj.artifacts),
+    createdAt: typeof obj.createdAt === 'string' && obj.createdAt ? obj.createdAt : updatedAt,
+    updatedAt,
+  }
+}
+
 export class HandoverStore {
   private readonly lockDir: string
 
@@ -28,6 +60,27 @@ export class HandoverStore {
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
+  }
+
+  /** Unreadable handovers of this store, already moved out of the way. */
+  corruption(): CorruptSummary {
+    return corruptionSummary('handovers')
+  }
+
+  /** Reads every handover once so unreadable ones move to quarantine at startup. */
+  async scanCorruption(): Promise<CorruptSummary> {
+    await this.list(10_000)
+    return this.corruption()
+  }
+
+  private async quarantine(filePath: string, key: string, reason: 'invalid JSON' | 'record does not match the schema'): Promise<void> {
+    await quarantineFile({
+      store: 'handovers',
+      key,
+      file: filePath,
+      reason,
+      quarantineDir: quarantineDirFor(this.dir, 'handovers'),
+    })
   }
 
   async save(input: {
@@ -47,9 +100,13 @@ export class HandoverStore {
       let existing: HandoverRecord | null = null
       if (existingRaw) {
         try {
-          existing = JSON.parse(existingRaw) as HandoverRecord
+          existing = normalizeHandoverRecord(JSON.parse(existingRaw))
         } catch {
           existing = null
+        }
+        if (!existing) {
+          // Keep the unreadable copy before this save writes a fresh record.
+          await this.quarantine(filePath, safeSession, 'invalid JSON')
         }
       }
       const now = new Date().toISOString()
@@ -77,13 +134,23 @@ export class HandoverStore {
     const records: HandoverRecord[] = []
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-      const raw = await readTextFile(join(this.dir, entry.name))
+      const filePath = join(this.dir, entry.name)
+      const raw = await readTextFile(filePath)
       if (!raw) continue
+      const key = entry.name.replace(/\.json$/i, '')
+      let parsed: unknown
       try {
-        records.push(JSON.parse(raw) as HandoverRecord)
+        parsed = JSON.parse(raw)
       } catch {
-        // skip corrupt file
+        await this.quarantine(filePath, key, 'invalid JSON')
+        continue
       }
+      const record = normalizeHandoverRecord(parsed)
+      if (!record) {
+        await this.quarantine(filePath, key, 'record does not match the schema')
+        continue
+      }
+      records.push(record)
     }
     records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     return records.slice(0, limit)

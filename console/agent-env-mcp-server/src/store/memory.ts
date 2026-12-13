@@ -3,6 +3,13 @@ import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import {
+  corruptionSummary,
+  memoryKeyFromFileName,
+  quarantineDirFor,
+  quarantineFile,
+  type CorruptSummary,
+} from './quarantine.js'
 
 export interface MemoryRecord {
   key: string
@@ -80,15 +87,45 @@ export class MemoryStore {
     return cleaned
   }
 
+  /** Unreadable records of this store, already moved out of the way. */
+  corruption(): CorruptSummary {
+    return corruptionSummary('memory')
+  }
+
+  /** Reads every record once so unreadable ones move to quarantine at startup. */
+  async scanCorruption(): Promise<CorruptSummary> {
+    await this.list()
+    return this.corruption()
+  }
+
+  private async quarantine(filePath: string, key: string, reason: 'invalid JSON' | 'record does not match the schema'): Promise<void> {
+    await quarantineFile({
+      store: 'memory',
+      key,
+      file: filePath,
+      reason,
+      quarantineDir: quarantineDirFor(this.dir, 'memory'),
+    })
+  }
+
   async get(key: string): Promise<MemoryRecord | null> {
     const normalized = this.normalizeKey(key)
-    const raw = await readTextFile(join(this.dir, keyToFileName(normalized)))
+    const filePath = join(this.dir, keyToFileName(normalized))
+    const raw = await readTextFile(filePath)
     if (!raw) return null
+    let parsed: unknown
     try {
-      return normalizeMemoryRecord(JSON.parse(raw))
+      parsed = JSON.parse(raw)
     } catch {
+      await this.quarantine(filePath, normalized, 'invalid JSON')
       return null
     }
+    const record = normalizeMemoryRecord(parsed)
+    if (!record) {
+      await this.quarantine(filePath, normalized, 'record does not match the schema')
+      return null
+    }
+    return record
   }
 
   async set(
@@ -140,14 +177,23 @@ export class MemoryStore {
     const items: MemoryRecord[] = []
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-      const raw = await readTextFile(join(this.dir, entry.name))
+      const filePath = join(this.dir, entry.name)
+      const raw = await readTextFile(filePath)
       if (!raw) continue
+      const key = memoryKeyFromFileName(entry.name)
+      let parsed: unknown
       try {
-        const normalized = normalizeMemoryRecord(JSON.parse(raw))
-        if (normalized) items.push(normalized)
+        parsed = JSON.parse(raw)
       } catch {
-        // skip corrupt
+        await this.quarantine(filePath, key, 'invalid JSON')
+        continue
       }
+      const normalized = normalizeMemoryRecord(parsed)
+      if (!normalized) {
+        await this.quarantine(filePath, key, 'record does not match the schema')
+        continue
+      }
+      items.push(normalized)
     }
 
     const prefix = options?.prefix?.trim().toLowerCase()

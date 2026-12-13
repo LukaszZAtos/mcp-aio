@@ -51,7 +51,15 @@ export function registerMemoryTools(
     async (args) => {
       try {
         const record = await memory.get(args.key)
-        if (!record) return fail(`Memory note "${args.key}" not found.`)
+        if (!record) {
+          const corrupt = memory.corruption()
+          const moved = corrupt.keys.includes(args.key.replace(/^\/+|\/+$/g, ''))
+          return fail(
+            moved
+              ? `Memory note "${args.key}" is unreadable. It was moved to quarantine: ${corrupt.quarantineDir}. ${corrupt.recover}`
+              : `Memory note "${args.key}" not found.`,
+          )
+        }
         return okJson({ record })
       } catch (error) {
         return fail(describeError(error))
@@ -75,7 +83,7 @@ export function registerMemoryTools(
     async (args) => {
       try {
         const res = await memory.search(args)
-        return okJson(res)
+        return okJson({ ...res, corrupt: memory.corruption() })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -98,6 +106,7 @@ export function registerMemoryTools(
         const items = await memory.list(args)
         return okJson({
           count: items.length,
+          corrupt: memory.corruption(),
           items: items.map((item) => ({
             key: item.key,
             tags: item.tags,

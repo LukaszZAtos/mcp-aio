@@ -562,6 +562,35 @@ Razem około **240 dni inżyniera** do 1.0. Przy jednej osobie to 12 miesięcy; 
 
 ---
 
+### 3.9 P2 — Store resilience to a broken record (0.1.27)
+
+**What we build.** Every store that reads one file per record keeps a list of
+unreadable records (invalid JSON, schema mismatch, unsupported record version).
+The first read moves such a file to `<home>/.quarantine/<store>/` with a
+timestamped name and frees the original path, so the next write cannot overwrite
+data. `memory_list`, `memory_search` and `env_overview` return
+`corrupt: { count, keys, firstSeenAt, quarantineDir, recover, byStore }`, and a
+`memory_get` of a moved key names the quarantine folder. One startup read of
+every per-record store writes a single log line with the count, the keys and the
+folder.
+
+**Problem.** A memory file cut in half made the server start without a word:
+`memory_list` returned 19 notes instead of 20, the bad file stayed on disk, and
+the agent could not tell that the twentieth record exists and is unreadable.
+
+**Scope.** Memory notes, handovers, workspace snapshots, the artifact index and
+the outcome ledger. A healthy record keeps its format; a legacy handover with
+only an id and a title still reads. A home from a newer release is still refused
+by the schema check, not quarantined.
+
+**Acceptance.** Three notes, one cut in half, restart: `memory_list` returns
+`count: 2` and `corrupt.count: 1` with the key, the file lies in quarantine,
+the next `memory_set` works, and a healthy home reports `corrupt.count: 0`.
+Suite 76b holds these checks and covers a broken handover and a broken outcome
+line. `npm test`, `npm run lint`, `npm run build` and `verify:docs` are green.
+
+**Size.** S–M. **Dependencies.** none.
+
 ## 4. Czego potrzebuję od właściciela
 
 | # | Decyzja / rzecz | Blokuje | Domyślne, jeśli brak decyzji |

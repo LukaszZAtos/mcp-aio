@@ -59,6 +59,7 @@ import { SkillStore } from './store/skills.js'
 import { SnapshotStore } from './store/snapshots.js'
 import { defaultSources, SourceStore } from './store/sources.js'
 import { migrateAgentHome } from './store/schema.js'
+import { corruptionSummary, describeQuarantineForLog } from './store/quarantine.js'
 import { ConsentStore } from './store/consents.js'
 import { guardIrreversibleCall, type AccessMode } from './irreversible/guard.js'
 import type { IrreversibleAction } from './irreversible/registry.js'
@@ -116,6 +117,9 @@ import { registerTokenTools } from './tools/tokens.js'
 import { registerWebTools } from './tools/web.js'
 import { registerWorkflowTools } from './tools/workflows.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
+
+/** Homes whose quarantine report already reached the log in this process. */
+const loggedQuarantineHomes = new Set<string>()
 
 export interface UnifiedStores {
   config: Config
@@ -331,6 +335,24 @@ export async function createUnifiedStores(
     complianceBrainstorming.init(),
     coordinationHub.init(),
   ])
+
+  // One read of every per-record store at startup: an unreadable record moves
+  // to quarantine now, before a write could overwrite it, and the log says how
+  // many records are affected and which keys they had.
+  const startupOutcomes = new OutcomeStore(cfg.outcomesFile)
+  await startupOutcomes.init()
+  await Promise.all([
+    memory.scanCorruption(),
+    handovers.scanCorruption(),
+    snapshots.scanCorruption(),
+    artifacts.scanCorruption(),
+    startupOutcomes.scanCorruption(),
+  ])
+  const startupCorrupt = corruptionSummary()
+  if (startupCorrupt.count > 0 && !loggedQuarantineHomes.has(cfg.home)) {
+    loggedQuarantineHomes.add(cfg.home)
+    process.stderr.write(`[agent-env-mcp] ${describeQuarantineForLog()}\n`)
+  }
 
   return {
     config: cfg,

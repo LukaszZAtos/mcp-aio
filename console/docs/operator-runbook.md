@@ -1371,3 +1371,81 @@ Dowód z 0.1.26 leży w `console/docs/proof-agent-control/`:
 MCP: dwa agenty, dwa tokeny, skrzynka, rój i `agent_stats`). Na wszystkich
 czterech szerokościach `document.documentElement.scrollWidth` równa się
 `clientWidth`; obie tabele są w `overflow-x-auto`.
+
+## 22. Store record quarantine (0.1.27)
+
+A broken record must not vanish in silence. Every store that reads one file per
+record checks each file. A file with invalid JSON, a record that does not match
+the schema, or a version this release cannot read is **moved**, not skipped.
+
+### What happens
+
+- The first read of the store moves the file to
+  `<home>/.quarantine/<store>/<name>.<timestamp>.json`. The artifact index and
+  the outcome ledger use the same folder; a damaged outcome line goes to
+  `<home>/.quarantine/outcomes/outcomes.bad.<timestamp>.jsonl`, and the readable
+  lines stay in the ledger in their original order.
+- The original path is free after the move, so the next write starts on a clean
+  file. Data is never overwritten.
+- The server reads every per-record store once at startup and writes one line to
+  the log:
+  `[agent-env-mcp] record quarantine: 1 unreadable record(s) moved to <dir> (<keys>)`.
+- A stored version higher than this release supports is still refused for the
+  whole home by the schema check (`SchemaTooNewError`); quarantine handles a
+  record that is damaged or malformed, not a home from a newer release.
+
+### What a tool reply shows
+
+`memory_list`, `memory_search` and `env_overview` add:
+
+```json
+"corrupt": {
+  "count": 1,
+  "keys": ["queue/beta"],
+  "firstSeenAt": "2026-12-12T23:58:04.120Z",
+  "quarantineDir": "/home/agent/.quarantine/memory",
+  "recover": "Open /home/agent/.quarantine/memory, fix the JSON, then move the file back ...",
+  "byStore": { "memory": 1 }
+}
+```
+
+`count: 2` with `corrupt.count: 1` means three notes exist: two are readable and
+one is in quarantine. `memory_get` on that key returns an error that names the
+folder instead of "not found".
+
+### Recover a record
+
+1. `memory_list` and read `corrupt.keys` and `corrupt.quarantineDir`.
+2. Open the quarantined file. Fix the JSON or copy the fields into a new note.
+3. Either write the note again with `memory_set` (the tool creates a clean file),
+   or move the file back to its original path from `corrupt.recover`.
+4. Call `memory_list` again. `corrupt.count` drops only when the quarantine
+   folder is empty and the store was read again in a fresh process.
+
+`env_overview` is the home status: `counts` are the readable records and
+`corrupt` is the quarantine summary for the whole home.
+
+### Tests
+
+Suite 76b covers: three notes, one cut in half, restart → `count: 2`,
+`corrupt.count: 1` with the key and the quarantine file; `memory_get` names the
+quarantine; `memory_set` next to a bad record works; a healthy home reports
+`corrupt.count: 0`; a broken handover and a broken outcome line follow the same
+path.
+
+### Live proof (0.1.27)
+
+`console/scripts/store-quarantine-audit.mts` drives a real MCP client against a
+running console in two phases. Phase `seed` writes three notes. The runner then
+cuts one file in half and restarts the server. Phase `verify` reads the same
+home. The 0.1.27 run passed all ten checks: `memory_list` count 2,
+`corrupt.count` 1 with key `quarantine/beta`, the quarantine folder, the recover
+text, `memory_get` naming the quarantine, a working `memory_set` next to the bad
+record, `env_overview` with the same count, the file in quarantine and the
+original path free. The startup log line was:
+
+```
+[agent-env-mcp] record quarantine: 1 unreadable record(s) moved to /tmp/acc-quarantine/.quarantine/memory (quarantine/beta)
+```
+
+The full reply is in `console/docs/proof-store-quarantine/mcp-proof.json`.

@@ -13364,6 +13364,7 @@ async function runTests(): Promise<void> {
     await runOptimizationAdviceSuite(tempRoot)
     await runSecurityReviewSuite(tempRoot)
     await runStoreMigrationSuite(tempRoot)
+    await runStoreQuarantineSuite(tempRoot)
     await runIrreversibleRegistrySuite(tempRoot)
     await runHardenedSandboxSuite(tempRoot)
     await runAuditBundleSuite(tempRoot)
@@ -19140,6 +19141,183 @@ runTests().catch((err) => {
   process.stderr.write(`TEST FAILURE: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`)
   process.exit(1)
 })
+async function runStoreQuarantineSuite(tempRoot: string): Promise<void> {
+  // 76b. An unreadable record leaves the read path, not the disk: it moves to
+  // quarantine on the first read, the tool says how many exist, and neither a
+  // restart nor the next write throws it away.
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const { corruptionRegistry } = await import('../agent-env-mcp-server/src/store/quarantine.js')
+  const { OutcomeStore } = await import('../agent-env-mcp-server/src/store/outcomes.js')
+  const { readdir } = await import('node:fs/promises')
+
+  interface QuarantineServer {
+    call: (tool: string, args: Record<string, unknown>) => Promise<{ isError: boolean; text: string; json: Record<string, any> }>
+    close: () => Promise<void>
+  }
+
+  const open = async (home: string): Promise<QuarantineServer> => {
+    const stores = await createUnifiedStores(testConfig(home))
+    const { server } = buildMcpServerInstance(stores, {
+      sessionId: 'q76b-suite',
+      agent: 'q76b-tester',
+      enforcePolicyGates: false,
+      irreversibleGuard: false,
+    })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'q76b-suite-client', version: '0.1.27' })
+    await client.connect(clientTransport)
+    return {
+      call: async (tool, args) => {
+        const result = await client.callTool({ name: tool, arguments: args })
+        const text = Array.isArray(result.content)
+          ? result.content
+              .map((item) => (typeof item === 'object' && item && 'text' in item ? String(item.text) : ''))
+              .join('\n')
+          : ''
+        let json: Record<string, any> = {}
+        try {
+          json = JSON.parse(text) as Record<string, any>
+        } catch {
+          json = {}
+        }
+        return { isError: Boolean(result.isError), text, json }
+      },
+      close: async () => {
+        await client.close().catch(() => undefined)
+        await server.close().catch(() => undefined)
+      },
+    }
+  }
+
+  const memoryFile = (home: string, key: string): string =>
+    join(home, 'memory', `${Buffer.from(key, 'utf8').toString('base64url')}.json`)
+
+  // 76b-1. Three notes, one cut in half, restart: two notes and one corrupt key.
+  {
+    const home = join(tempRoot, 'q76b-memory')
+    const first = await open(home)
+    try {
+      for (const key of ['queue/alpha', 'queue/beta', 'queue/gamma']) {
+        const saved = await first.call('memory_set', { key, value: `note ${key}` })
+        assert.equal(saved.isError, false, saved.text)
+      }
+    } finally {
+      await first.close()
+    }
+
+    const betaFile = memoryFile(home, 'queue/beta')
+    const half = (await readFile(betaFile, 'utf8')).slice(0, 60)
+    await writeFile(betaFile, half)
+    corruptionRegistry.reset()
+
+    const second = await open(home)
+    try {
+      const list = await second.call('memory_list', {})
+      assert.equal(list.isError, false, list.text)
+      assert.equal(list.json.count, 2, 'the two readable notes are listed')
+      assert.equal(list.json.corrupt.count, 1, 'the unreadable note is reported, not hidden')
+      assert.deepEqual(list.json.corrupt.keys, ['queue/beta'])
+      assert.equal(list.json.corrupt.quarantineDir, join(home, '.quarantine', 'memory'))
+      assert.ok(String(list.json.corrupt.recover).includes('memory_set'), 'the reply says how to recover')
+      assert.equal(existsSync(betaFile), false, 'the original path is free for the next write')
+      const moved = (await readdir(join(home, '.quarantine', 'memory'))).filter((name) => name.endsWith('.json'))
+      assert.equal(moved.length, 1, 'the damaged file lies in quarantine')
+
+      const get = await second.call('memory_get', { key: 'queue/beta' })
+      assert.equal(get.isError, true)
+      assert.match(get.text, /quarantine/i, 'a read of the bad key names the quarantine')
+
+      const saved = await second.call('memory_set', { key: 'queue/delta', value: 'delta' })
+      assert.equal(saved.isError, false, 'a write next to a bad record does not throw')
+      const after = await second.call('memory_list', {})
+      assert.equal(after.json.count, 3)
+
+      const overview = await second.call('env_overview', {})
+      assert.equal(overview.isError, false, overview.text)
+      assert.ok(overview.json.corrupt.count >= 1, 'the home status carries the corrupt summary')
+      assert.ok(overview.json.corrupt.quarantineDir.endsWith(join('.quarantine', 'memory')))
+      assert.equal(overview.json.corrupt.firstSeenAt !== null, true)
+      assert.equal(overview.json.counts.memory, 3)
+    } finally {
+      await second.close()
+    }
+  }
+
+  // 76b-2. A healthy home reports zero corrupt records.
+  {
+    const home = join(tempRoot, 'q76b-healthy')
+    corruptionRegistry.reset()
+    const srv = await open(home)
+    try {
+      const list = await srv.call('memory_list', {})
+      assert.equal(list.json.count, 0)
+      assert.equal(list.json.corrupt.count, 0)
+      assert.equal(list.json.corrupt.firstSeenAt, null)
+      const overview = await srv.call('env_overview', {})
+      assert.equal(overview.json.corrupt.count, 0)
+    } finally {
+      await srv.close()
+    }
+  }
+
+  // 76b-3. The same rule for handovers: a broken file is moved, not skipped.
+  {
+    const home = join(tempRoot, 'q76b-handovers')
+    const first = await open(home)
+    try {
+      const saved = await first.call('handover_save', {
+        sessionId: 'q76b-session',
+        agent: 'q76b-tester',
+        title: 'Quarantine handover',
+        summary: 'A handover that is later damaged.',
+      })
+      assert.equal(saved.isError, false, saved.text)
+    } finally {
+      await first.close()
+    }
+    const handoverName = (await readdir(join(home, 'handovers'))).find((name) => name.endsWith('.json'))
+    assert.ok(handoverName, 'the handover file was written')
+    const handoverFile = join(home, 'handovers', handoverName!)
+    const handoverKey = handoverName!.replace(/\.json$/i, '')
+    await writeFile(handoverFile, '{ broken')
+    corruptionRegistry.reset()
+    const second = await open(home)
+    try {
+      const overview = await second.call('env_overview', {})
+      assert.equal(overview.json.counts.handovers, 0)
+      assert.equal(overview.json.corrupt.count, 1)
+      assert.deepEqual(overview.json.corrupt.keys, [handoverKey])
+      assert.equal(existsSync(handoverFile), false)
+      const moved = (await readdir(join(home, '.quarantine', 'handovers'))).filter((name) => name.endsWith('.json'))
+      assert.equal(moved.length, 1)
+    } finally {
+      await second.close()
+    }
+  }
+
+  // 76b-4. A damaged line in the outcome ledger moves to quarantine, and the
+  // readable lines stay in order.
+  {
+    const home = join(tempRoot, 'q76b-outcomes')
+    const store = new OutcomeStore(join(home, 'outcomes', 'outcomes.jsonl'))
+    await store.init()
+    await store.record({ source: 'test', kind: 'test_run', outcome: 'success' })
+    await appendFile(store.filePath, '{"broken": true\n', 'utf8')
+    corruptionRegistry.reset()
+    const summary = await store.scanCorruption()
+    assert.equal(summary.count, 1)
+    assert.deepEqual(summary.keys, ['lines:1'])
+    const kept = (await readFile(store.filePath, 'utf8')).trim().split('\n')
+    assert.equal(kept.length, 1)
+    assert.equal(JSON.parse(kept[0]!).outcome, 'success')
+    const moved = (await readdir(join(home, '.quarantine', 'outcomes'))).filter((name) => name.endsWith('.jsonl'))
+    assert.equal(moved.length, 1)
+  }
+}
+
 async function runIrreversibleRegistrySuite(tempRoot: string): Promise<void> {
   // 71. The registry of irreversible actions: one list, one guard, consents with
   // a lifetime that survive a restart, a read-only profile, and a push that
@@ -20464,13 +20642,24 @@ async function runAuditBundleSuite(tempRoot: string): Promise<void> {
       assert.equal(afterRestart.json.valid, true)
       assert.equal(afterRestart.json.bundleId, firstBundleId)
 
-      // The torn lines are counted, not fatal, and a new bundle still verifies.
+      // The torn lines are not fatal: the startup read moved them to quarantine
+      // before this query, so the ledger itself is clean and a new bundle still
+      // verifies.
       const ledger = await invoke('outcome_query', {
         source: 'audit',
         limit: 50,
       })
       assert.equal(ledger.isError, false)
-      assert.ok(Number(ledger.json.skippedLines) >= 1, `skippedLines=${String(ledger.json.skippedLines)}`)
+      assert.equal(
+        Number(ledger.json.skippedLines),
+        0,
+        'the torn lines left the ledger for quarantine before the read',
+      )
+      const quarantinedOutcomes = await walk(join(home, '.quarantine', 'outcomes'))
+      assert.ok(
+        quarantinedOutcomes.filter((entry) => entry.type === 'file' && entry.path.endsWith('.jsonl')).length >= 1,
+        'the torn lines lie in quarantine',
+      )
       const rebuilt = await invoke('audit_bundle', {
         limit: 500,
         label: 'after restart',
@@ -21002,9 +21191,16 @@ async function runProductMetricsSuite(tempRoot: string): Promise<void> {
       assert.equal(route.status, 200)
       const report = (await route.json()) as Record<string, any>
       assert.deepEqual(shape(report), before, 'a restart must not move a number')
-      assert.equal(report.sources.outcomes.skipped, 1)
+      // The startup read moved the torn outcome line to quarantine, so the
+      // ledger itself is clean; the routing receipts keep their own counter.
+      assert.equal(report.sources.outcomes.skipped, 0)
       assert.equal(report.sources.receipts.skipped, 1)
       assert.equal(report.sources.outcomes.records, 1)
+      const quarantined = await walk(join(home, '.quarantine', 'outcomes'))
+      assert.ok(
+        quarantined.filter((entry) => entry.type === 'file' && entry.path.endsWith('.jsonl')).length >= 1,
+        'the torn outcome line lies in quarantine',
+      )
     } finally {
       await second.close()
     }

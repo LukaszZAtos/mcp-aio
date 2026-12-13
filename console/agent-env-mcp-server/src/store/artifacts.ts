@@ -4,6 +4,7 @@ import { join, resolve, sep } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { corruptionSummary, quarantineDirFor, quarantineFile, type CorruptSummary } from './quarantine.js'
 
 const ARTIFACT_ID_RE = /^art_[a-f0-9]{16}$/
 const MAX_ARTIFACTS_RETENTION = 200
@@ -110,18 +111,50 @@ export class ArtifactSpillStore {
     await ensureDir(this.lockDir)
   }
 
+  /** Unreadable artifact index of this store, already moved out of the way. */
+  corruption(): CorruptSummary {
+    return corruptionSummary('artifacts')
+  }
+
+  /** Reads the index once so an unreadable one moves to quarantine at startup. */
+  async scanCorruption(): Promise<CorruptSummary> {
+    await this.loadIndex()
+    return this.corruption()
+  }
+
+  private async quarantineIndex(reason: 'invalid JSON' | 'record does not match the schema'): Promise<void> {
+    await quarantineFile({
+      store: 'artifacts',
+      key: 'index',
+      file: this.indexFile,
+      reason,
+      quarantineDir: quarantineDirFor(this.dir, 'artifacts'),
+    })
+  }
+
   private async loadIndex(): Promise<ArtifactRecord[]> {
     const raw = await readTextFile(this.indexFile)
     if (!raw) return []
+    let parsed: Partial<ArtifactIndexFile>
     try {
-      const parsed = JSON.parse(raw) as Partial<ArtifactIndexFile>
-      if (!Array.isArray(parsed.artifacts)) return []
-      return parsed.artifacts.filter(
-        (item): item is ArtifactRecord => Boolean(item) && typeof item.id === 'string' && ARTIFACT_ID_RE.test(item.id),
-      )
+      parsed = JSON.parse(raw) as Partial<ArtifactIndexFile>
     } catch {
+      await this.quarantineIndex('invalid JSON')
       return []
     }
+    if (!Array.isArray(parsed.artifacts)) {
+      await this.quarantineIndex('record does not match the schema')
+      return []
+    }
+    const valid = parsed.artifacts.filter(
+      (item): item is ArtifactRecord => Boolean(item) && typeof item.id === 'string' && ARTIFACT_ID_RE.test(item.id),
+    )
+    if (valid.length !== parsed.artifacts.length) {
+      // Do not drop a bad entry on the floor: keep the whole index for recovery.
+      await this.quarantineIndex('record does not match the schema')
+      return []
+    }
+    return valid
   }
 
   private async saveIndex(artifacts: ArtifactRecord[]): Promise<void> {

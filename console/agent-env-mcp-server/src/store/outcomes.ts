@@ -16,7 +16,13 @@ import { appendFile, readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
-import { ensureDir } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import {
+  corruptionSummary,
+  quarantineDirFor,
+  quarantineText,
+  type CorruptSummary,
+} from './quarantine.js'
 
 export type OutcomeStatus = 'success' | 'partial' | 'failed' | 'unknown'
 
@@ -145,6 +151,53 @@ export class OutcomeStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+  }
+
+  /** Damaged ledger lines of this store, already moved out of the way. */
+  corruption(): CorruptSummary {
+    return corruptionSummary('outcomes')
+  }
+
+  /**
+   * Runs once at startup: moves damaged lines to quarantine and rewrites the
+   * ledger with the readable lines only. The append-only history keeps its
+   * order, and a damaged line never hides the rest of it.
+   */
+  async scanCorruption(): Promise<CorruptSummary> {
+    await this.waitForPending()
+    let raw: string
+    try {
+      raw = await readFile(this.filePath, 'utf8')
+    } catch {
+      return this.corruption()
+    }
+    const good: string[] = []
+    const bad: string[] = []
+    for (const line of raw.split('\n')) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+      try {
+        const parsed = JSON.parse(trimmed) as OutcomeRecord
+        if (!parsed || typeof parsed !== 'object' || typeof parsed.id !== 'string' || typeof parsed.at !== 'string') {
+          throw new Error('record does not match the schema')
+        }
+        good.push(trimmed)
+      } catch {
+        bad.push(trimmed)
+      }
+    }
+    if (bad.length > 0) {
+      await quarantineText({
+        store: 'outcomes',
+        key: `lines:${bad.length}`,
+        content: `${bad.join('\n')}\n`,
+        quarantineDir: quarantineDirFor(dirname(this.filePath), 'outcomes'),
+        extension: 'jsonl',
+        sourceFile: this.filePath,
+      })
+      await writeFileAtomic(this.filePath, good.length > 0 ? `${good.join('\n')}\n` : '')
+    }
+    return this.corruption()
   }
 
   /**

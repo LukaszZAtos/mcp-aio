@@ -15,6 +15,7 @@ import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { corruptionSummary, quarantineDirFor, quarantineFile, type CorruptSummary } from './quarantine.js'
 import type { GraphStore, KnowledgeEdge } from './graph.js'
 import type { MemoryRecord, MemoryStore } from './memory.js'
 import type { SkillRecord, SkillStore } from './skills.js'
@@ -251,6 +252,27 @@ export class SnapshotStore {
     this.keyFile = join(dir, '.signing-key.json')
     this.masterFile = join(dir, '.signing-master')
     this.lockDir = join(dir, '.locks')
+  }
+
+  /** Unreadable checkpoints of this store, already moved out of the way. */
+  corruption(): CorruptSummary {
+    return corruptionSummary('snapshots')
+  }
+
+  /** Reads every checkpoint once so unreadable ones move to quarantine at startup. */
+  async scanCorruption(): Promise<CorruptSummary> {
+    await this.list(10_000)
+    return this.corruption()
+  }
+
+  private async quarantine(filePath: string, key: string, reason: 'invalid JSON' | 'record does not match the schema'): Promise<void> {
+    await quarantineFile({
+      store: 'snapshots',
+      key,
+      file: filePath,
+      reason,
+      quarantineDir: quarantineDirFor(this.itemsDir, 'snapshots'),
+    })
   }
 
   async init(): Promise<void> {
@@ -501,16 +523,23 @@ export class SnapshotStore {
     const items: WorkspaceSnapshotSummary[] = []
     for (const entry of files) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-      const raw = await readTextFile(join(this.itemsDir, entry.name))
+      const filePath = join(this.itemsDir, entry.name)
+      const raw = await readTextFile(filePath)
       if (!raw) continue
+      const key = entry.name.replace(/\.json$/i, '')
+      let parsed: unknown
       try {
-        const parsed = JSON.parse(raw) as WorkspaceSnapshotRecord
-        if (parsed && typeof parsed.id === 'string' && parsed.envelope) {
-          items.push(this.toSummary(parsed))
-        }
+        parsed = JSON.parse(raw)
       } catch {
-        // skip malformed file
+        await this.quarantine(filePath, key, 'invalid JSON')
+        continue
       }
+      const record = parsed as WorkspaceSnapshotRecord
+      if (!record || typeof record.id !== 'string' || !record.envelope) {
+        await this.quarantine(filePath, key, 'record does not match the schema')
+        continue
+      }
+      items.push(this.toSummary(record))
     }
     return items
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
@@ -520,15 +549,21 @@ export class SnapshotStore {
   async get(id: string): Promise<WorkspaceSnapshotRecord | null> {
     const clean = id.trim()
     if (!/^snap_[a-z0-9_]+$/i.test(clean)) return null
-    const raw = await readTextFile(join(this.itemsDir, `${clean}.json`))
+    const filePath = join(this.itemsDir, `${clean}.json`)
+    const raw = await readTextFile(filePath)
     if (!raw) return null
+    let parsed: WorkspaceSnapshotRecord
     try {
-      const parsed = JSON.parse(raw) as WorkspaceSnapshotRecord
-      if (!parsed || typeof parsed.id !== 'string' || !parsed.payload || !parsed.envelope) return null
-      return parsed
+      parsed = JSON.parse(raw) as WorkspaceSnapshotRecord
     } catch {
+      await this.quarantine(filePath, clean, 'invalid JSON')
       return null
     }
+    if (!parsed || typeof parsed.id !== 'string' || !parsed.payload || !parsed.envelope) {
+      await this.quarantine(filePath, clean, 'record does not match the schema')
+      return null
+    }
+    return parsed
   }
 
   async createCheckpoint(

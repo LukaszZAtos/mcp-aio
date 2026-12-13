@@ -63,6 +63,7 @@ export interface StoreMigrationOptions {
 const SKIP_DIRS = new Set([
   '.git',
   '.locks',
+  '.quarantine',
   'node_modules',
   'sandbox',
   'browser',

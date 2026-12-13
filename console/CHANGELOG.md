@@ -3,6 +3,33 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.27 - 2026-12-12
+
+### Store records survive damage
+
+- **Quarantine instead of a silent skip.** Every store that reads one file per
+  record — memory notes, handovers, workspace snapshots — and the artifact index
+  and the outcome ledger now keep a list of unreadable records: invalid JSON, a
+  record that does not match the schema, or a version this release cannot read.
+  The first read moves such a file to `<home>/.quarantine/<store>/` with a
+  timestamped name. The original path is free again, so the next write starts on
+  a clean file instead of overwriting data a human may still recover.
+- **Tools say what is missing.** `memory_list`, `memory_search` and
+  `env_overview` carry `corrupt: { count, keys, firstSeenAt, quarantineDir,
+  recover, byStore }`. A count of 2 with one corrupt key means the third note
+  exists and is unreadable; the reply says where the file is and how to restore
+  it. `memory_get` on a moved key names the quarantine folder instead of
+  "not found".
+- **One startup report.** A single read of every per-record store runs when the
+  server starts. Damaged records move to quarantine before any write, and the
+  log gets one line: how many records, which keys, and the quarantine folder.
+- **No format change for healthy files.** A readable record is read and written
+  exactly as before. A legacy handover with only an id and a title still reads.
+- **Tests.** Suite 76b: three notes, one cut in half, restart gives `count: 2`
+  and `corrupt.count: 1` with the key, the file in quarantine, a readable write
+  next to it, and `corrupt.count: 0` on a healthy home. The same rule is tested
+  for a handover and for a damaged outcome line.
+
 ## 0.1.26 - 2026-12-12
 
 ### Agent Control Center: one place for every agent

@@ -154,7 +154,10 @@ export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void
   )
 
   // 77e. Activity comes from the existing sources, never from a second counter.
-  const now = Date.now()
+  // Anchor at noon UTC: every fixture stays on one UTC day even when the suite
+  // runs just after midnight.
+  const today = new Date()
+  const now = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12, 0, 0)
   const iso = (minutesAgo: number): string => new Date(now - minutesAgo * 60_000).toISOString()
   const sources = {
     traces: {
@@ -616,9 +619,9 @@ export async function runAgentControlViewSuite(tempRoot: string): Promise<void> 
   assert.ok(typesSource.includes("'agents'"))
 
   const pkg = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
-  assert.equal(pkg.version, '0.1.26')
+  assert.equal(pkg.version, '0.1.27')
   const changelog = await readFile(join(process.cwd(), 'CHANGELOG.md'), 'utf8')
-  assert.ok(changelog.includes('0.1.26'))
+  assert.ok(changelog.includes('0.1.27'))
   const runbook = await readFile(join(process.cwd(), 'docs', 'operator-runbook.md'), 'utf8')
   assert.ok(runbook.includes('Agent Control Center'))
   const plan = await readFile(join(process.cwd(), '..', 'docs', 'all-in-one-plan.md'), 'utf8')

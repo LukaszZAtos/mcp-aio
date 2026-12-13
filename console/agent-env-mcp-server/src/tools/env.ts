@@ -6,6 +6,7 @@ import type { Config } from '../config.js'
 import { checkToolchain } from '../env/toolchain.js'
 import { walk } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { corruptionSummary } from '../store/quarantine.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { SecretStore } from '../store/secrets.js'
@@ -846,6 +847,7 @@ export function registerEnvTools(
             apps: appState.apps.length,
             dockerAvailable: appState.engine.available,
           },
+          corrupt: corruptionSummary(),
           memoryKeys: memories.slice(0, 20).map((m) => m.key),
           skills: skillList.slice(0, 20).map((s) => ({
             slug: s.slug,
