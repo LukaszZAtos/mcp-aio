@@ -5,7 +5,8 @@ import { DIAGRAM_FONT, drawStyle, fadeStyle, useDraw } from '../diagrams/useDraw
   A plain horizontal bar chart, drawn by hand. Real values only: the caller
   passes the numbers and the label it wants printed, and the table under the
   chart carries the same numbers in text. Bars grow once, when the figure
-  reaches the viewport; nothing moves under reduced motion.
+  reaches the viewport; nothing moves under reduced motion. Labels are 34 units
+  in a 720 wide box, which is 12 px or more on a 375 px screen.
 */
 export type Bar = { label: string; value: number; display: string; tone?: 'brand' | 'proof' | 'amber' | 'faint' }
 
@@ -54,7 +55,7 @@ export function Bars({
           const w = Math.max(3, ratio * span)
           return (
             <g key={b.label}>
-              <text x="0" y={y + 26} fill="var(--color-fg)" fontFamily={DIAGRAM_FONT} fontSize="30">
+              <text x="0" y={y + 26} fill="var(--color-fg)" fontFamily={DIAGRAM_FONT} fontSize="34">
                 {b.label}
               </text>
               <rect x={left} y={y + 6} width={span} height="26" rx="4" fill="var(--color-raised)" opacity="0.7" />
@@ -67,7 +68,7 @@ export function Bars({
                 fill={COLOUR[b.tone ?? 'brand']}
                 style={{ transition: `width 820ms cubic-bezier(.4, 0, .2, 1) ${i * 110}ms` }}
               />
-              <text x="700" y={y + 26} textAnchor="end" fill="var(--color-brand-text)" fontFamily={DIAGRAM_FONT} fontSize="30" style={fadeStyle(drawn, i + 1)}>
+              <text x="700" y={y + 26} textAnchor="end" fill="var(--color-brand-text)" fontFamily={DIAGRAM_FONT} fontSize="34" style={fadeStyle(drawn, i + 1)}>
                 {b.display}
               </text>
             </g>
