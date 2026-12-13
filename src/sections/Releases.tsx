@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
 
 import { Container } from '../components/Container'
+import { Fold } from '../components/Fold'
 import { SectionHeading } from '../components/SectionHeading'
 import { FACTS } from '../facts'
 import { WHATS_NEW } from '../whats-new'
@@ -12,7 +13,7 @@ const older = WHATS_NEW.releases.slice(OPEN)
 /*
   Layout: list. The five newest releases as ruled rows with their note, and the
   eighteen before them folded behind one summary. Every version keeps its
-  title, and the changelog link stays.
+  title, and the changelog link stays. On a phone the five notes fold as well.
 */
 export function Releases() {
   return (
@@ -26,6 +27,7 @@ export function Releases() {
         />
 
         <div className="col-span-12 mt-10 grid gap-x-12 gap-y-8 lg:grid-cols-12">
+          <Fold title="Five releases in full">
           <ol className="lg:col-span-7">
             {recent.map((r) => (
               <li key={r.version} className="grid gap-x-6 gap-y-1 border-t border-line py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
@@ -37,6 +39,7 @@ export function Releases() {
               </li>
             ))}
           </ol>
+          </Fold>
 
           <div className="lg:col-span-5">
             <div className="border-t border-line pt-4">
