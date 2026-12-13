@@ -10,6 +10,10 @@
 
   bun run check:facts
   bun run check:facts --write      rewrite the generated data files
+  bun run check:repo               the same comparison, but a warning: it
+                                   prints how far the page is behind the
+                                   repository and exits 0, so CI can run it
+                                   on every release without blocking a build
   MCP_AIO_DIR=../mcp-aio bun run check:facts
 */
 import { readFile, writeFile } from 'node:fs/promises'
@@ -20,6 +24,8 @@ const REPO = 'mcp-aio'
 const REF = process.env.FACTS_REF || 'main'
 const LOCAL = process.env.MCP_AIO_DIR
 const WRITE = process.argv.includes('--write')
+/* --against-repo reports the gap and exits 0; plain check:facts fails on it. */
+const WARN_ONLY = process.argv.includes('--against-repo')
 
 const REGISTRY = 'console/agent-env-mcp-server/src/tools/env.ts'
 const TESTS = 'console/tests/self-improvement.test.ts'
@@ -27,6 +33,7 @@ const PLAN = 'docs/all-in-one-plan.md'
 const CONFIG = 'console/agent-env-mcp-server/src/config.ts'
 const CONSOLE_PKG = 'console/package.json'
 const FACTS_FILE = 'src/facts.ts'
+const PRODUCT_FILE = 'src/product.ts'
 const CHART_DATA = 'src/chart-data.ts'
 const PROFILE_DATA = 'src/profile-data.ts'
 
@@ -70,6 +77,10 @@ const facts = {
 
 /* The console version, so the release section cannot quote an old one. */
 const consoleVersion = JSON.parse(await read(CONSOLE_PKG)).version
+
+/* The version the page was last built against, shown in the footer. */
+const productSource = await readFile(PRODUCT_FILE, 'utf8').catch(() => '')
+const productVersion = productSource.match(/version:\s*'([^']+)'/)?.[1] ?? 'unknown'
 
 /* Defaults read from the server, so a cap tile cannot outlive the cap. */
 const configSource = await read(CONFIG)
@@ -167,6 +178,10 @@ const versionOk = !!facts.version && facts.version === consoleVersion
 if (!versionOk) failed = true
 console.log(`${versionOk ? 'ok  ' : 'FAIL'} version    page=${facts.version} repo=${consoleVersion}`)
 
+const productOk = productVersion === consoleVersion
+if (!productOk) failed = true
+console.log(`${productOk ? 'ok  ' : 'FAIL'} product    footer=${productVersion} repo=${consoleVersion}`)
+
 const codingToolsOk = !!codingFacts && Number(codingFacts[1]) === codingTools
 const codingGroupsOk = !!codingFacts && codingProfile?.groups.length === Number(codingFacts[2])
 if (!codingToolsOk || !codingGroupsOk) failed = true
@@ -185,6 +200,20 @@ console.log(`${profileFresh ? 'ok  ' : 'FAIL'} profile-data ${profileFresh ? 'fr
 
 console.log(`${capMatch ? 'ok  ' : 'FAIL'} output cap ${resultCap}`)
 if (!capMatch) failed = true
+
+if (failed && WARN_ONLY) {
+  const behind = facts.version !== consoleVersion
+  console.log('')
+  console.log(`page describes ${facts.version} · product ${consoleVersion}`)
+  if (behind) console.log(`the page is behind the repository: ${facts.version} -> ${consoleVersion}`)
+  if (facts.tools !== toolCount) console.log(`tools: page ${facts.tools} · registry ${toolCount}`)
+  if (facts.groups !== groups.length) console.log(`groups: page ${facts.groups} · registry ${groups.length}`)
+  if (facts.suites !== suiteCount) console.log(`suites: page ${facts.suites} · tests ${suiteCount}`)
+  if (!productOk) console.log(`footer says product ${productVersion}, repository is at ${consoleVersion}`)
+  if (!chartFresh || !profileFresh) console.log('generated data is stale: run bun run check:facts --write')
+  console.log('warning only: the build is not blocked')
+  process.exit(0)
+}
 
 if (failed) {
   console.error(
