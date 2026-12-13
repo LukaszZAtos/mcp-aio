@@ -6,7 +6,7 @@ MCP-AIO to zunifikowane środowisko pracy, narzędzi i samodoskonalenia dla agen
 ## 2. STACK I ŚRODOWISKO
 - **Frontend**: React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`, `@custom-variant dark`), TypeScript, D3.js v7 (`d3`), `lucide-react`.
 - **Backend, Bazy i MCP**: Node.js (`>=22.6`, wbudowane `node:sqlite`), Express 4 (`server.ts`), `@modelcontextprotocol/server` v2.4.0 (`StdioServerTransport`, `WebStandardStreamableHTTPServerTransport`, `InMemoryTransport`), `@modelcontextprotocol/client` v2.4.0, `zod` v4.
-- **Warstwa AI (`src/server/inference-router.ts` + `src/server/ai-engine.ts`)**: natywna obsługa Google Gemini (`@google/genai`), OpenAI-compatible (`/v1/chat/completions`, `/v1/models` — OpenAI, OpenRouter, Nous Hermes, UnoRouter, Mistral, Ollama) oraz Anthropic (`/v1/messages`), a także wektorów `gemini-embedding-2` z lokalnym fallbackiem cosinusowym.
+- **Warstwa AI (`src/server/ai-engine.ts`)**: natywna obsługa Google Gemini (`@google/genai`), OpenAI-compatible (`/v1/chat/completions`, `/v1/models` — OpenAI, OpenRouter, Nous Hermes, UnoRouter, Mistral, Ollama) oraz Anthropic (`/v1/messages`), a także wektorów `gemini-embedding-2` z lokalnym fallbackiem cosinusowym.
 - **Bezpieczeństwo**: hasło operatora hashowane `scrypt`, tokeny `aenv_*` jako skróty SHA-256 z zakresami (`scopes`), sesje przeglądarki wyłącznie w pamięci RAM JS, sekrety i prywatny klucz podpisu Ed25519 szyfrowane AES-256-GCM z globalnym filtrem redakcji (`sendRedactedJson`), bramki zgód wiązane kanonicznym skrótem `paramsHash` (SHA-256) + sesja + TTL, ochrona SSRF w mostkach i dostawcach AI.
 
 ## 3. MAPA ARCHITEKTURY

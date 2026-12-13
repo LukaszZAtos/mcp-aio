@@ -551,7 +551,7 @@ jest dowodem w dzienniku, a nie notatką.
    jakiekolwiek niezdane zadanie daje `failed`.
 3. **Nocny bieg.** `eval_schedule { "enabled": true, "intervalHours": 24,
    "label": "nightly", "scope": { … } }` zapisuje okno w
-   `golden/schedule.json`. Tick serwera (30 s) uruchamia przebieg po `nextAt`
+   `$AGENT_ENV_HOME/golden/schedule.json`. Tick serwera (30 s) uruchamia przebieg po `nextAt`
    i przesuwa okno. `runNow: true` robi przebieg od razu. Po restarcie harmonogram
    jest czytany z pliku.
 4. **Porównanie i regresja.** `eval_compare { "skillSlug": "moj-skill",
@@ -1449,3 +1449,60 @@ original path free. The startup log line was:
 ```
 
 The full reply is in `console/docs/proof-store-quarantine/mcp-proof.json`.
+
+## 23. The documentation contract (0.1.28)
+
+`npm run verify:docs` (run from `agent-env-mcp-server/`) reads every tracked
+Markdown file, not only the packaged README and its `docs/`. It is the contract
+between the documents and the code.
+
+### What it checks
+
+- **Cited file paths.** A path in backticks that names a file with a folder and a
+  known extension must exist, resolved against the repository root, the file's
+  own folder, `agent-env-mcp-server/`, `console/`, `console/src/` or `docs/`. A
+  URL, a build output (`dist/`, `node_modules/`), a hidden user path and a
+  placeholder are skipped. The failure names the document, the line and the
+  path.
+- **Links and anchors.** Every relative link and every link to this repository's
+  own files must resolve. `docs/a.md#section` must name an existing heading.
+- **Counts.** A stated number of tools or groups must match the packaged server
+  (88 tools in 22 groups) or the console (357 in 46). A stated number of suites
+  must match the suite name (80), a stated number of profiles must match
+  `MCP_CLIENT_PROFILES`, and a sentence that calls a version current must match
+  `console/package.json`. The two changelog files are history and keep the
+  numbers of their release.
+- **Changelog.** `console/CHANGELOG.md` lists every release from 0.1.0 up,
+  newest first, each exactly once, each with an ISO date.
+- **Suite catalogue.** `console/docs/suite-catalog.md` has a row for every suite
+  from 60 up that either test file announces with `// <n>.`.
+- **Group catalogue.** The table in `console/README.md` names every tool group
+  the console registers.
+
+### Exceptions
+
+The script keeps a short list, each entry with its reason: two Wrangler sources
+quoted in `docs/pages.md`, one AI SDK path in `docs/assist.md`, a sample output
+path in `docs/tools.md`, and the two changelog files for the cited-path rule.
+Add an entry only when the text deliberately quotes something this repository
+does not own.
+
+### When it fails
+
+Read the `file:line:` prefix. Fix the document, not the check: a missing path
+is either a wrong path or a deleted file, and a wrong count is a number that
+drifted. Then run `npm run verify:docs` again. A new suite adds a row to the
+suite catalogue; a new tool group adds a row to the console catalogue table.
+
+### Tests
+
+Suite 76c holds one red test per failure kind on a temporary folder: a missing
+cited file, a wrong count, a suite with no catalogue row, a dead anchor. The
+same fixture with all four correct passes every check.
+
+### Live proof (0.1.28)
+
+A fresh instance on a temporary home answered `/api/health`, `env_overview`,
+`memory_set` and `memory_list` through a real MCP client, and `verify:docs`
+exited 0 on the same tree. The run is in `console/docs/proof-docs-contract/`:
+`mcp-proof.json` (five checks) and `verify-docs.txt` (the checker output).

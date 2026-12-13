@@ -128,9 +128,10 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `sqlite` | `db_list`, `db_schema`, `db_query`, `db_execute` | Parameterized SQLite schema & query tooling |
 | `rag` | `rag_collections`, `rag_ingest_text`, `rag_index_workspace`, `rag_search`, `rag_delete_document` | Hybrid workspace code indexing and line-cited search |
 | `workflows` / `prompts` / `processes` | `workflow_*`, `prompt_*`, `process_*` | Deterministic pipelines, MCP prompt templates, and supervised background processes |
-| `inference` / `bridge` / `automations` | `ai_*`, `mcp_bridge_*`, `cron_*`, `webhook_*` | Multi-provider LLM inference, external MCP federation, and generic triggers |
+| `inference` / `mcp_bridge` / `automations` | `ai_*`, `mcp_bridge_*`, `cron_*`, `webhook_*` | Multi-provider LLM inference, external MCP federation, and generic triggers |
 | `browser` / `http` / `web` | `browser_*`, `http_request`, `web_fetch` | Headless Chromium CDP automation and secret-injected HTTP requests |
-| `tasks` / `handovers` / `secrets` / `tokens` / `apps` / `cloudflare` | `task_*`, `handover_*`, `secret_*`, `token_*`, `app_*`, `pages_*` | Task coordination, handovers, encrypted vault, token scopes, Docker apps, and Cloudflare Pages |
+| `tasks` / `handovers` / `secrets` / `tokens` / `apps` / `cloudflare` | `task_*`, `handover_*`, `secret_*`, `token_*`, `app_*`, `pages_*` | Task coordination, handovers, encrypted vault, token scopes, Docker apps, and Cloudflare Pages
+| `sources` / `agents` / `gateway` / `goals` / `optimization_journal` / `artifacts` | `source_*`, `skill_browse`, `agent_*`, `swarm_*`, `tool_dispatch`, `code_mode_exec`, `goal_*`, `optimization_journal_*`, `artifact_*` | Source import, the agent registry and inbox, the gateway, goals, the optimization journal, and spilled artifacts | |
 
 The server also exposes native **MCP resources (`resources/list`)** under `agentenv://...` (`agentenv://overview`, `agentenv://memory`, `agentenv://skills`, `agentenv://rag/collections`, `agentenv://workflows`, `agentenv://providers`) and **MCP prompts (`prompts/list`)**.
 

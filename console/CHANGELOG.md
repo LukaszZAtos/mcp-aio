@@ -3,6 +3,34 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.28 - 2026-12-13
+
+### A documentation contract for the whole repository
+
+- **Every Markdown file is checked.** `verify:docs` now reads all 37 tracked
+  `.md` files, not only the packaged server's README and `docs/`. A cited file
+  path that does not exist fails with the file, the line and the path. Links and
+  `#anchor` targets are resolved in every document. A count of tools, groups,
+  suites or profiles must match one of the two registries this repository keeps
+  (the packaged server and the console), and the current version must match
+  `console/package.json`.
+- **The changelog is a contract.** `console/CHANGELOG.md` must list every release
+  from 0.1.0 up, newest first, with no duplicate and an ISO date on each
+  section. The 0.1.0 section, missing until now, is added.
+- **A suite catalogue.** `console/docs/suite-catalog.md` lists every suite from
+  60 up, and a new `// <n>.` block in either test file fails the check until its
+  row exists. The console catalogue table must name every registered tool group.
+- **Short, explicit exceptions.** Five cited paths stay unchecked with a stated
+  reason (two Wrangler sources, one AI SDK path, one example output path, and
+  the two changelog files, which quote paths as they were at that release).
+- **Secrets audit fixes.** The root `.gitignore` now ignores `.env` in every
+  directory, and seven screenshots under `agent-env-mcp-server/proof/` no longer
+  show the home path of the build machine: the strip with the path is covered in
+  each file, and nothing else in the image changed.
+- **Tests.** Suite 76c: a missing cited file, a wrong count, a suite without a
+  catalogue row and a dead anchor each fail on a temporary file, and a healthy
+  fixture passes.
+
 ## 0.1.27 - 2026-12-12
 
 ### Store records survive damage
@@ -951,3 +979,12 @@ Raport z datą i tabelą: `agent-env-mcp-server/docs/security.md`.
 - Audyt widoków był wybiórczy: wszystkie 36 pozycji menu odwiedzone, ale
   kliknięto tylko akcje nazwane czasownikiem, najwyżej dwie na widok, bez akcji
   niszczących. Formularze sprawdzono punktowo.
+
+## 0.1.0 - 2026-12-10
+
+### Added
+
+- **First operator console release.** The Express server, the Vite/React
+  dashboard, the shared token file with the CLI, the scoped `/mcp` gateway and
+  the first end-to-end suites under `console/`.
+

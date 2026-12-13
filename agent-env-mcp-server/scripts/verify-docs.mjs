@@ -35,6 +35,15 @@
  * Exit code 1 on any problem, with `file:line: what is wrong`.
  */
 import { spawnSync } from 'node:child_process'
+import {
+  checkChangelog,
+  checkCitedPaths,
+  checkGroupCatalog,
+  checkLinksAndAnchors,
+  checkNumericClaims,
+  checkSuiteCatalog,
+  collectMarkdown,
+} from './docs-contract.mjs'
 import { readFileSync, statSync } from 'node:fs'
 import { readdirSync } from 'node:fs'
 import { dirname, extname, relative, resolve } from 'node:path'
@@ -468,6 +477,20 @@ function productSlo() {
   return { entries, where }
 }
 
+/** How many MCP client profiles the server exposes. */
+function mcpProfileCount() {
+  const source = readFileSync(resolve(repoRoot, 'console/agent-env-mcp-server/src/tools/env.ts'), 'utf8')
+  const start = source.indexOf('export const MCP_CLIENT_PROFILES')
+  if (start === -1) {
+    fail('console/agent-env-mcp-server/src/tools/env.ts', 'no MCP_CLIENT_PROFILES export, so a profile count cannot be checked')
+    return null
+  }
+  const block = source.slice(start, source.indexOf('\n]', start))
+  const count = [...block.matchAll(/\{\s*id:\s*'/g)].length
+  if (count === 0) fail('console/agent-env-mcp-server/src/tools/env.ts', 'MCP_CLIENT_PROFILES parsed to zero profiles; the parser is out of date')
+  return count
+}
+
 /** The suite prints its own name; every file that quotes a count has to match it. */
 function consoleSuiteCount() {
   const where = 'console/tests/self-improvement.test.ts'
@@ -676,8 +699,66 @@ console.log(
     : `  status     ${claims.length === 1 ? '1 section claims' : `${claims.length} sections claim`} an unpublished version (${claims.map((claim) => claim.version).join(', ')}), judged against ${tagSource} and the npm registry`,
 )
 
+// The whole repository, not only the packaged README and docs: a stale path or
+// a stale number under `console/` or `docs/` was invisible before this pass.
+const repoMarkdown = collectMarkdown(repoRoot)
+problems.push(...checkLinksAndAnchors(repoRoot, repoMarkdown))
+const citedPathExceptions = [
+  {
+    file: 'agent-env-mcp-server/docs/assist.md',
+    path: 'ai/assist-runner.ts',
+    reason: 'quotes the layout of the AI SDK package, not a file of this repository',
+  },
+  {
+    file: 'agent-env-mcp-server/docs/pages.md',
+    path: 'packages/wrangler/src/pages/upload.ts',
+    reason: 'quotes the Wrangler package source that defines the upload API',
+  },
+  {
+    file: 'agent-env-mcp-server/docs/pages.md',
+    path: 'api/pages/deploy.ts',
+    reason: 'quotes the Wrangler package source that defines the deploy API',
+  },
+  {
+    file: 'agent-env-mcp-server/docs/tools.md',
+    path: 'docs/preview.png',
+    reason: 'an example output path inside a user workspace, not a repository file',
+  },
+]
+const history = repoMarkdown.filter((file) => /CHANGELOG\.md$/.test(file))
+problems.push(...checkCitedPaths(repoRoot, repoMarkdown.filter((file) => !history.includes(file)), citedPathExceptions))
+problems.push(
+  ...checkNumericClaims(repoRoot, repoMarkdown.filter((file) => !history.includes(file)), {
+    toolCounts: [tools.length, consoleCatalogue ? consoleCatalogue.tools.length : tools.length],
+    groupCounts: [groups.length, consoleCatalogue ? consoleCatalogue.groups.length : groups.length],
+    suiteCount: consoleSuiteCount(),
+    profileCount: mcpProfileCount(),
+    version: JSON.parse(readFileSync(resolve(repoRoot, 'console/package.json'), 'utf8')).version,
+  }),
+)
+problems.push(
+  ...checkChangelog(resolve(repoRoot, 'console/CHANGELOG.md'), {
+    from: '0.1.0',
+    to: JSON.parse(readFileSync(resolve(repoRoot, 'console/package.json'), 'utf8')).version,
+  }),
+)
+const suiteCatalog = checkSuiteCatalog({
+  catalogPath: resolve(repoRoot, 'console/docs/suite-catalog.md'),
+  testFiles: [
+    resolve(repoRoot, 'console/tests/self-improvement.test.ts'),
+    resolve(repoRoot, 'console/tests/agent-control-suite.ts'),
+  ],
+  minSuite: 60,
+})
+problems.push(...suiteCatalog.problems)
+if (consoleCatalogue) {
+  problems.push(
+    ...checkGroupCatalog({ readmePath: resolve(repoRoot, 'console/README.md'), groups: consoleCatalogue.groups }),
+  )
+}
+
 if (problems.length > 0) {
-  for (const problem of problems.slice(0, 40)) console.log(`FAIL ${problem}`)
+  for (const problem of problems.slice(0, 60)) console.log(`FAIL ${problem}`)
   if (problems.length > 40) console.log(`… ${problems.length - 40} more`)
   console.log(`\n${problems.length} problem(s)`)
   process.exit(1)

@@ -10,4 +10,5 @@ dist
 *.tgz
 artifacts
 
+.env
 .env.local

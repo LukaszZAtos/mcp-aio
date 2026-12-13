@@ -13365,6 +13365,7 @@ async function runTests(): Promise<void> {
     await runSecurityReviewSuite(tempRoot)
     await runStoreMigrationSuite(tempRoot)
     await runStoreQuarantineSuite(tempRoot)
+    await runDocsContractSuite(tempRoot)
     await runIrreversibleRegistrySuite(tempRoot)
     await runHardenedSandboxSuite(tempRoot)
     await runAuditBundleSuite(tempRoot)
@@ -19316,6 +19317,86 @@ async function runStoreQuarantineSuite(tempRoot: string): Promise<void> {
     const moved = (await readdir(join(home, '.quarantine', 'outcomes'))).filter((name) => name.endsWith('.jsonl'))
     assert.equal(moved.length, 1)
   }
+}
+
+async function runDocsContractSuite(tempRoot: string): Promise<void> {
+  // 76c. The documentation contract over the whole repository: one red test per
+  // failure kind — a missing cited file, a wrong count, a suite without a row
+  // and a dead anchor — and a healthy fixture that passes all of them.
+  const contractUrl = new URL('../../agent-env-mcp-server/scripts/docs-contract.mjs', import.meta.url).href
+  const docs = (await import(contractUrl)) as {
+    collectMarkdown: (root: string) => string[]
+    checkLinksAndAnchors: (root: string, files: string[]) => string[]
+    checkCitedPaths: (root: string, files: string[], allow?: unknown[]) => string[]
+    checkNumericClaims: (
+      root: string,
+      files: string[],
+      expected: { toolCounts: number[]; groupCounts: number[]; suiteCount: number; version: string },
+    ) => string[]
+    checkChangelog: (path: string, options: { from?: string; to?: string }) => string[]
+    checkSuiteCatalog: (input: { catalogPath: string; testFiles: string[]; minSuite: number }) => {
+      problems: string[]
+    }
+  }
+  const expected = { toolCounts: [357], groupCounts: [46], suiteCount: 80, version: '0.1.28' }
+  const root = join(tempRoot, 'docs-contract')
+  const write = async (path: string, text: string): Promise<string> => {
+    await mkdir(join(root, path, '..'), { recursive: true })
+    await writeFile(join(root, path), text, 'utf8')
+    return join(root, path)
+  }
+  await write('docs/guide.md', '# Guide\n\n## Install\n\nStep one.\n')
+  await write(
+    'README.md',
+    '# Fixture\n\nSee `docs/guide.md` and [install](docs/guide.md#install). 357 tools in 46 groups. 80 suites.\n',
+  )
+  await write('console/docs/suite-catalog.md', '| Suite | What |\n| --- | --- |\n| 60 | Test runner. |\n')
+  await write('console/tests/self-improvement.test.ts', '  // 60. Test runner tools.\n')
+  await write('console/package.json', JSON.stringify({ version: '0.1.28' }))
+  await write(
+    'console/CHANGELOG.md',
+    '## 0.1.28 - 2026-12-13\n\n- New.\n\n## 0.1.27 - 2026-12-12\n\n- Old.\n',
+  )
+  const read = (): string[] => docs.collectMarkdown(root)
+  const args = {
+    catalogPath: join(root, 'console/docs/suite-catalog.md'),
+    testFiles: [join(root, 'console/tests/self-improvement.test.ts')],
+    minSuite: 60,
+  }
+
+  assert.deepEqual(docs.checkLinksAndAnchors(root, read()), [], 'a healthy fixture has no dead link or anchor')
+  assert.deepEqual(docs.checkCitedPaths(root, read()), [], 'a healthy fixture cites only files that exist')
+  assert.deepEqual(docs.checkNumericClaims(root, read(), expected), [], 'a healthy fixture states the real counts')
+  assert.deepEqual(
+    docs.checkSuiteCatalog(args).problems,
+    [],
+    'a healthy fixture has a row for every announced suite',
+  )
+  assert.deepEqual(docs.checkChangelog(join(root, 'console/CHANGELOG.md'), { from: '0.1.27', to: '0.1.28' }), [])
+
+  // 76c-1. A cited file that does not exist is named, with the file and the path.
+  await write('docs/extra.md', '# Extra\n\nThe map is in `docs/missing.md`.\n')
+  const missing = docs.checkCitedPaths(root, [join(root, 'docs/extra.md')])
+  assert.equal(missing.length, 1, JSON.stringify(missing))
+  assert.match(missing[0]!, /docs\/extra\.md:3: cited file does not exist: docs\/missing\.md/)
+
+  // 76c-2. A wrong count is a failure that states both numbers.
+  await write('docs/count.md', '# Count\n\n999 tools in 46 groups.\n')
+  const wrongCount = docs.checkNumericClaims(root, [join(root, 'docs/count.md')], expected)
+  assert.equal(wrongCount.length, 1, JSON.stringify(wrongCount))
+  assert.match(wrongCount[0]!, /says 999 tools; the repository has 357/)
+
+  // 76c-3. A suite with no catalogue row is a failure that names the suite.
+  await write('console/tests/self-improvement.test.ts', '  // 60. Test runner tools.\n  // 61. Outcome ledger.\n')
+  const missingRow = docs.checkSuiteCatalog(args).problems
+  assert.equal(missingRow.length, 1, JSON.stringify(missingRow))
+  assert.match(missingRow[0]!, /no row for suite 61/)
+
+  // 76c-4. An anchor that names no heading is a failure.
+  await write('docs/anchor.md', '# Anchor\n\n[install](guide.md#nope)\n')
+  const deadAnchor = docs.checkLinksAndAnchors(root, [join(root, 'docs/anchor.md')])
+  assert.equal(deadAnchor.length, 1, JSON.stringify(deadAnchor))
+  assert.match(deadAnchor[0]!, /no heading "nope" in docs\/guide\.md/)
 }
 
 async function runIrreversibleRegistrySuite(tempRoot: string): Promise<void> {
