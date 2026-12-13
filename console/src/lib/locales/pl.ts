@@ -2695,4 +2695,6 @@ export const pl = {
   'fleet-generated-at-0-l3x6hb': 'Wygenerowano: {0}',
   'pobierz-pdf-0-kb-1-str-v7c2mx': 'pobierz PDF ({0} KB · {1} str.)',
   'zasoby-i-prompty-mcp-r4t8wk': 'Zasoby i Prompty MCP',
+  'auto-snapshoty-ed25519-0-x7k2mv': 'Auto-Snapshoty Ed25519 ({0})',
+  'katalogi-skilli-0-q8v3nw': 'Katalogi Skilli ({0})',
 } as const

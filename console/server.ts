@@ -2192,9 +2192,10 @@ export async function createMcpAioApp(
   })
 
   // --- Skills, Versions, Diffs, Rollback, Semantic Vector Search & Evals ---
-  app.get('/api/skills', requireScope('memory:read'), async (_req, res) => {
+  app.get('/api/skills', requireScope('memory:read'), async (req, res) => {
     const skills = await stores.skills.list()
-    sendRedactedJson(res, 200, { skills })
+    const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+    sendRedactedJson(res, 200, localizeSeed({ skills }, lang))
   })
 
   app.post('/api/skills/semantic-search', requireScope('memory:read'), async (req, res) => {
@@ -2895,7 +2896,8 @@ export async function createMcpAioApp(
       stores.evals.listSuites(skillSlug),
       stores.evals.listResults({ skillSlug, limit: 60 }),
     ])
-    sendRedactedJson(res, 200, { suites, results })
+    const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+    sendRedactedJson(res, 200, localizeSeed({ suites, results }, lang))
   })
 
   app.post('/api/evals/suites', requireScope('admin'), async (req, res) => {
@@ -3190,7 +3192,8 @@ export async function createMcpAioApp(
   app.get('/api/reflections', requireScope('traces:read'), async (req, res) => {
     const sessionId = typeof req.query.sessionId === 'string' && req.query.sessionId ? req.query.sessionId : undefined
     const reports = await stores.reflections.list(sessionId)
-    sendRedactedJson(res, 200, { reports })
+    const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+    sendRedactedJson(res, 200, localizeSeed({ reports }, lang))
   })
 
   app.post('/api/reflections/generate', requireScope('admin'), async (req, res) => {
@@ -3396,14 +3399,15 @@ export async function createMcpAioApp(
   // --- Memory CRUD ---
   app.get('/api/memory', requireScope('memory:read'), async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+    const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
     if (q) {
       const search = await stores.memory.search({ query: q, limit: 50, offset: 0 })
       const full = await Promise.all(search.hits.map((h) => stores.memory.get(h.key)))
-      sendRedactedJson(res, 200, { items: full.filter(Boolean) })
+      sendRedactedJson(res, 200, localizeSeed({ items: full.filter(Boolean) }, lang))
       return
     }
     const items = await stores.memory.list()
-    sendRedactedJson(res, 200, { items })
+    sendRedactedJson(res, 200, localizeSeed({ items }, lang))
   })
 
   app.post('/api/memory', requireScope('admin'), async (req, res) => {
@@ -3504,13 +3508,14 @@ export async function createMcpAioApp(
   })
 
   // --- Tasks & Handovers ---
-  app.get('/api/tasks', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/tasks', requireScope('traces:read'), async (req, res) => {
     const [items, counts, handovers] = await Promise.all([
       stores.tasks.list({ limit: 200 }),
       stores.tasks.counts(),
       stores.handovers.list(50),
     ])
-    sendRedactedJson(res, 200, { items, counts, handovers })
+    const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+    sendRedactedJson(res, 200, localizeSeed({ items, counts, handovers }, lang))
   })
 
   app.post('/api/tasks', requireScope('admin'), async (req, res) => {
@@ -3579,7 +3584,8 @@ export async function createMcpAioApp(
           ? (statusRaw as (typeof GOAL_STATUSES)[number])
           : undefined
       const [items, counts] = await Promise.all([stores.goals.list({ status, limit: 100 }), stores.goals.counts()])
-      sendRedactedJson(res, 200, { items, counts })
+      const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+      sendRedactedJson(res, 200, localizeSeed({ items, counts }, lang))
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }

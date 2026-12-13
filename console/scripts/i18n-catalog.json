@@ -9790,5 +9790,13 @@
  {
   "key": "zasoby-i-prompty-mcp-r4t8wk",
   "pl": "Zasoby i Prompty MCP"
+ },
+ {
+  "key": "auto-snapshoty-ed25519-0-x7k2mv",
+  "pl": "Auto-Snapshoty Ed25519 ({0})"
+ },
+ {
+  "key": "katalogi-skilli-0-q8v3nw",
+  "pl": "Katalogi Skilli ({0})"
  }
 ]

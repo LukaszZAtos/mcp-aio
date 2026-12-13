@@ -2697,4 +2697,6 @@ export const en: Record<keyof typeof pl, string> = {
   'fleet-generated-at-0-l3x6hb': 'Generated: {0}',
   'pobierz-pdf-0-kb-1-str-v7c2mx': 'download the PDF ({0} KB · {1} pages)',
   'zasoby-i-prompty-mcp-r4t8wk': 'MCP resources and prompts',
+  'auto-snapshoty-ed25519-0-x7k2mv': 'Ed25519 auto-snapshots ({0})',
+  'katalogi-skilli-0-q8v3nw': 'Skill catalogues ({0})',
 }

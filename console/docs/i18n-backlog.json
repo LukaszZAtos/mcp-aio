@@ -1,5 +1,5 @@
 {
-  "total": 5347,
+  "total": 5155,
   "byFile": {
     "src/components/AgentBehaviorAuditPanel.tsx": 88,
     "src/components/AgentDependencyGraph.tsx": 54,
@@ -23,7 +23,6 @@
     "src/server/memory-fusion.ts": 72,
     "src/server/performance-heatmap.ts": 26,
     "src/server/resource-governor.ts": 27,
-    "src/server/seed.ts": 192,
     "src/server/timeline-debugger.ts": 68,
     "src/server/trace-prompt-optimizer.ts": 150,
     "src/server/training-sessions.ts": 106,

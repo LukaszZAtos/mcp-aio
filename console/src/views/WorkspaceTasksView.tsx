@@ -656,7 +656,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 : 'bg-surface border border-line text-ink'
             }`}
           >
-            <Lock className="w-3.5 h-3.5" /> Auto-Snapshoty Ed25519 ({snapshots.length})
+            <Lock className="w-3.5 h-3.5" /> {__t('auto-snapshoty-ed25519-0-x7k2mv', { 0: snapshots.length })}
           </button>
           <button
             type="button"
@@ -678,7 +678,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 : 'bg-surface border border-line text-ink'
             }`}
           >
-            <Globe className="w-3.5 h-3.5" /> Katalogi Skilli ({sources.length})
+            <Globe className="w-3.5 h-3.5" /> {__t('katalogi-skilli-0-q8v3nw', { 0: sources.length })}
           </button>
           <button
             type="button"

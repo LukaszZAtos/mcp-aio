@@ -312,3 +312,42 @@ present but needs `libglib-2.0.so.0`, which is not installed and needs root. No 
 attempt was made this batch. The defensive `overflow-wrap: break-word` rule on the
 body from 0.1.38 is still in place, so 375px overflow remains unverified rather than
 checked.
+
+## Batch 6 - the demo workspace seed, 0.1.41
+
+The batch runs against a fresh demo home, so the seeded rows are on screen:
+
+```
+AGENT_ENV_HOME=/tmp/b7-demo AGENT_ENV_DEMO=1 AGENT_ENV_UI_TOKEN=b7-token PORT=3008 npm run dev
+I18N_RENDER_BASE=http://127.0.0.1:3008 I18N_RENDER_TOKEN=b7-token npx tsx scripts/i18n-render.mts
+```
+
+Measured in this build:
+
+```
+I18N keys pl=2696 en=2696 missing 0
+I18N dead keys=0
+I18N polish_words_in_english=0
+I18N backlog=5155 letters in 46 of 89 files
+```
+
+Every dump under `docs/proof-i18n/` reads 0 polish letters, 0 polish lines and
+0 polish words, and the body is English. The workspace tasks dump shows the two
+seeded tasks and the handover in English, and the approvals dump shows the seeded
+compliance finding in English.
+
+The seed half, measured with `curl` on the same demo home:
+
+```
+GET /api/skills                                       -> "Zasady uruchamiania testów ..."
+GET /api/skills?lang=en                               -> "Rules for running tests ..."
+GET /api/tasks?lang=en                                -> "Set up an external MCP client ..."
+GET /api/memory?lang=en                               -> English note body
+GET /api/reflections?lang=en                          -> English report
+GET /api/evals?lang=en                                -> English suite
+```
+
+The layout check is still not possible here: the Playwright chromium binary needs
+`libglib-2.0.so.0`, which is not installed and needs root. The defensive
+`overflow-wrap: break-word` on the body is still in place, so 375px overflow
+stays unverified rather than checked.

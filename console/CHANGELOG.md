@@ -3,6 +3,28 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.41 - 2026-12-13
+
+### The demo workspace seed answers in the request language
+
+- **`console/src/server/seed.ts` holds no Polish text.** Its prose moved to
+  `console/agent-env-mcp-server/src/lib/seed-content.ts`, the seed layer, and
+  `console/agent-env-mcp-server/src/lib/seed-lang.ts` carries the hand-written
+  English for every seeded row: the two skills and their versions, the memory
+  notes, the two tasks, the handover, the reflection report with its proposal,
+  the eval suite and the graph edge notes.
+- **The console API serves the seeds in the request language.** `/api/skills`,
+  `/api/tasks`, `/api/memory`, `/api/reflections`, `/api/evals` and `/api/goals`
+  resolve `?lang` and then `Accept-Language` the way the product report does, and
+  an English request gets English while no language keeps Polish.
+- **Small leftovers gone.** The workspace view's auto-snapshot and skill catalogue
+  tabs take their words from the catalog.
+- **Proof.** The render harness ran against a fresh demo home on port 3008 and
+  every dump reads 0 polish letters, 0 polish lines and 0 polish words with an
+  English body.
+- **Guard.** 2 696 keys, 0 gaps, 0 dead keys, 0 Polish words in English. The
+  backlog fell from 6 670 to 5 155 Polish letters across 46 files.
+
 ## 0.1.40 - 2026-12-13
 
 ### The server answers in the language of the request
