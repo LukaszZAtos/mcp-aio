@@ -1,15 +1,11 @@
 {
-  "total": 5155,
+  "total": 4449,
   "byFile": {
     "src/components/AgentBehaviorAuditPanel.tsx": 88,
     "src/components/AgentDependencyGraph.tsx": 54,
     "src/components/AgentPersonaModelerPanel.tsx": 91,
-    "src/components/AgentProfiler.tsx": 128,
     "src/components/AutomatedBenchmarkingSuitePanel.tsx": 50,
     "src/components/ContextGuardArtifactsPanel.tsx": 97,
-    "src/components/D3FactSkillGraph.tsx": 220,
-    "src/components/DojoMultimodalAndDriftPanel.tsx": 189,
-    "src/components/EphemeralMemorySweeperPanel.tsx": 169,
     "src/components/McpJsonRpcTelemetryDrawer.tsx": 36,
     "src/components/McpPluginScaffolderPanel.tsx": 38,
     "src/components/SkillBuilderModal.tsx": 81,

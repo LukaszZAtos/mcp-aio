@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import React, { useCallback, useEffect, useState } from 'react'
 import {
   Archive,
@@ -27,15 +28,15 @@ const CLASSIFICATION_BADGES: Record<
   { label: string; badgeClass: string }
 > = {
   high_utility_anchor: {
-    label: 'WYSOKA UŻYTECZNOŚĆ (KOTWICA)',
+    label: __t('wysoka-uzytecznosc-kotwica-9blycw'),
     badgeClass: 'border-ok/70 bg-ok/60 text-ok',
   },
   moderate_utility: {
-    label: 'UMIARKOWANA UŻYTECZNOŚĆ',
+    label: __t('umiarkowana-uzytecznosc-ecpgec'),
     badgeClass: 'border-accent/70 bg-accent/60 text-accent',
   },
   low_utility_ephemeral: {
-    label: 'NISKA UŻYTECZNOŚĆ (DO ARCHIWUM)',
+    label: __t('niska-uzytecznosc-do-archiwum-xrmyt7'),
     badgeClass: 'border-warn/70 bg-warn/60 text-warn',
   },
 }
@@ -68,7 +69,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
         setSelectedNodeKey(data.evaluatedNodes[0]!.memoryKey)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać stanu Ephemeral Memory Sweeper.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-stanu-kl5fyy'))
     } finally {
       setLoading(false)
     }
@@ -101,7 +102,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
         onSweeperActionCompleted()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wykonać cyklu Ephemeral Memory Sweeper.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wykonac-cyklu-o1r4k8'))
     } finally {
       setSweeping(false)
     }
@@ -121,13 +122,13 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
       })
       setOverview(res.overview)
       setToast(
-        `Przywrócono węzeł "${res.restored.memoryKey}" do aktywnego okna kontekstowego wraz z ${res.restored.incidentEdgesSnapshot.length} krawędziami grafu.`,
+        __t('przywrocono-wezel-0-do-aktywnego-letwz7', { 0: res.restored.memoryKey, 1: res.restored.incidentEdgesSnapshot.length }),
       )
       if (onSweeperActionCompleted) {
         onSweeperActionCompleted()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przywrócić węzła z archiwum.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-przywrocic-wezla-lkq45g'))
     } finally {
       setRestoringId(null)
     }
@@ -148,11 +149,11 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
       setOverview(res.overview)
       setToast(
         res.pinnedExempt
-          ? `Węzeł "${memoryKey}" przypięty — chroniony przed archiwizacją w okresach bezczynności.`
-          : `Węzeł "${memoryKey}" odpięty — podlega ponownej ocenie użyteczności.`,
+          ? __t('wezel-0-przypiety-chroniony-przed-8jd2ny', { 0: memoryKey })
+          : __t('wezel-0-odpiety-podlega-ponownej-9s9wgr', { 0: memoryKey }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić statusu przypięcia węzła.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zmienic-statusu-09vs7o'))
     } finally {
       setTogglingPinKey(null)
     }
@@ -170,25 +171,24 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
       })
       setOverview(updated)
       setToast(
-        `Zapisano politykę Sweepera: próg użyteczności < ${updated.config.utilityThreshold} pkt, okno bezczynności >= ${updated.config.idleWindowSeconds}s.`,
+        __t('zapisano-polityke-sweepera-prog-uzytecznosci-2g0eez', { 0: updated.config.utilityThreshold, 1: updated.config.idleWindowSeconds }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać konfiguracji Sweepera.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-konfiguracji-o8dprc'))
     }
   }
 
   if (loading && !overview) {
     return (
       <div className="rounded border border-line-strong bg-raised/50 p-6 text-xs text-muted-ink">
-        Analizowanie grafu wiedzy i obliczanie wieloczynnikowej użyteczności węzłów pamięci...
-      </div>
+        {__t('analizowanie-grafu-wiedzy-i-obliczanie-g8grra')}</div>
     )
   }
 
   if (!overview) {
     return (
       <div className="rounded border border-danger/60 bg-danger/30 p-4 text-xs text-danger">
-        {error ?? 'Brak danych Ephemeral Memory Sweeper.'}
+        {error ?? __t('brak-danych-ephemeral-memory-sweeper-m1nphn')}
       </div>
     )
   }
@@ -215,7 +215,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-accent" />
               <h2 className="text-sm font-semibold text-ink">
-                Ephemeral Memory Sweeper — Optymalizator Aktywnego Okna Kontekstowego
+                {__t('ephemeral-memory-sweeper-optymalizator-7jq3mb')}
               </h2>
               <span
                 className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${
@@ -226,15 +226,12 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               >
                 <Clock className="h-3 w-3" />
                 {overview.systemIdleStatus.isIdle
-                  ? `IDLE (${overview.systemIdleStatus.secondsSinceLastActivity}s bezczynności — gotowy do archiwizacji)`
-                  : `ZAJĘTY (${overview.systemIdleStatus.activeDojoRunsCount} aktywnych przebiegów Dojo)`}
+                  ? __t('idle-0-s-bezczynnosci-gotowy-5pgt84', { 0: overview.systemIdleStatus.secondsSinceLastActivity })
+                  : __t('zajety-0-aktywnych-przebiegow-dojo-a4d09k', { 0: overview.systemIdleStatus.activeDojoRunsCount })}
               </span>
             </div>
             <p className="max-w-3xl text-xs text-muted-ink">
-              Identyfikuje i archiwizuje węzły wiedzy o niskiej użyteczności (niski stopień grafu, wysoki rozpad
-              czasowy, brak referencji w przebiegach Dojo i celach) w okresach bezczynności, utrzymując zwinne
-              okno kontekstowe dla szybkiego wnioskowania agentów.
-            </p>
+              {__t('identyfikuje-i-archiwizuje-wezly-wiedzy-2jw5tt')}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -245,7 +242,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-raised/90 px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-50"
             >
               <Filter className="h-3.5 w-3.5 text-accent" />
-              Symulacja (Dry-Run)
+              {__t('symulacja-dry-run-x7m2wp')}
             </button>
             <button
               type="button"
@@ -256,13 +253,13 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               <Archive className="h-3.5 w-3.5" />
               {sweeping
                 ? 'Archiwizowanie...'
-                : `Archiwizuj Niską Użyteczność (${overview.activeWindowStats.lowUtilityCandidateCount})`}
+                : __t('archiwizuj-niska-uzytecznosc-0-b5gwnt', { 0: overview.activeWindowStats.lowUtilityCandidateCount })}
             </button>
             <button
               type="button"
               onClick={() => void loadOverview()}
               className="inline-flex items-center gap-1 rounded border border-line-strong bg-raised px-2.5 py-1.5 text-xs text-ink hover:bg-raised"
-              title="Odśwież ocenę użyteczności"
+              title={__t('odswiez-ocene-uzytecznosci-9zmzo8')}
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
@@ -282,8 +279,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               onClick={() => setToast(null)}
               className="text-[11px] text-ok underline hover:text-ok"
             >
-              Zamknij
-            </button>
+              {__t('zamknij-0pdbt5')}</button>
           </div>
         )}
 
@@ -291,8 +287,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
           <div className="rounded border border-line-strong bg-raised/70 p-3">
             <div className="text-[11px] uppercase tracking-wider text-muted-ink">
-              Aktywne Okno Kontekstowe
-            </div>
+              {__t('aktywne-okno-kontekstowe-gfmbfb')}</div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-ink">
               {overview.activeWindowStats.totalActiveMemoryTokens.toLocaleString()}
               <span className="text-xs font-normal text-muted-ink">
@@ -300,18 +295,16 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               </span>
             </div>
             <div className="mt-1 text-[11px] text-muted-ink">
-              {overview.activeWindowStats.totalActiveNodes} aktywnych węzłów wiedzy
-            </div>
+              {overview.activeWindowStats.totalActiveNodes} {__t('aktywnych-wezlow-wiedzy-c4yh8v')}{' '}</div>
           </div>
 
           <div className="rounded border border-line-strong bg-raised/70 p-3">
             <div className="text-[11px] uppercase tracking-wider text-muted-ink">
-              Kandydaci Niskiej Użyteczności
-            </div>
+              {__t('kandydaci-niskiej-uzytecznosci-3suzly')}</div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-warn">
               {overview.activeWindowStats.lowUtilityCandidateCount}
               <span className="text-xs font-normal text-muted-ink">
-                węzłów (&lt; {overview.config.utilityThreshold} pkt)
+                {__t('wezlow-iryy7d')}{' '}{overview.config.utilityThreshold} pkt)
               </span>
             </div>
             <div className="mt-1 text-[11px] text-warn/90">
@@ -321,14 +314,13 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
 
           <div className="rounded border border-line-strong bg-raised/70 p-3">
             <div className="text-[11px] uppercase tracking-wider text-muted-ink">
-              Sprawność Okna Kontekstowego
-            </div>
+              {__t('sprawnosc-okna-kontekstowego-63si0a')}</div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-accent">
               {overview.activeWindowStats.contextLeanEfficiencyPct}%
               <span className="text-xs font-normal text-muted-ink">lean efficiency</span>
             </div>
             <div className="mt-1 text-[11px] text-muted-ink">
-              Kotwice wysokiej użyteczności: {overview.activeWindowStats.highUtilityCount}
+              {__t('kotwice-wysokiej-uzytecznosci-ir9aby')}{' '}{overview.activeWindowStats.highUtilityCount}
             </div>
           </div>
 
@@ -338,21 +330,19 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
             </div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-ok">
               {overview.activeWindowStats.totalArchivedNodesCount}
-              <span className="text-xs font-normal text-muted-ink">zarchiwizowanych węzłów</span>
+              <span className="text-xs font-normal text-muted-ink">{__t('zarchiwizowanych-wezlow-e4y089')}</span>
             </div>
             <div className="mt-1 text-[11px] text-ok/90">
-              Łącznie odzyskano: {overview.activeWindowStats.cumulativeTokensReclaimed} tok
+              {__t('lacznie-odzyskano-q2i5l0')}{' '}{overview.activeWindowStats.cumulativeTokensReclaimed} tok
             </div>
           </div>
 
           <div className="rounded border border-line-strong bg-raised/70 p-3">
             <div className="text-[11px] uppercase tracking-wider text-muted-ink">
-              Polityka Bezczynności (Idle)
-            </div>
+              {__t('polityka-bezczynnosci-idle-02b1ge')}</div>
             <div className="mt-1.5 flex items-center gap-2">
               <label className="text-[11px] text-muted-ink">
-                Próg pkt:
-                <input
+                {__t('prog-pkt-bpuzys')}{' '}<input
                   type="number"
                   min={10}
                   max={85}
@@ -377,8 +367,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 onClick={() => void handleSaveConfig()}
                 className="rounded border border-line-strong bg-raised px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-raised"
               >
-                Zapisz
-              </button>
+                {__t('zapisz-q78giy')}</button>
             </div>
           </div>
         </div>
@@ -396,7 +385,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 : 'text-muted-ink hover:bg-raised/60 hover:text-ink'
             }`}
           >
-            Macierz Użyteczności Węzłów ({overview.evaluatedNodes.length})
+            {__t('macierz-uzytecznosci-wezlow-1wumua')}{overview.evaluatedNodes.length})
           </button>
           <button
             type="button"
@@ -418,20 +407,20 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 : 'text-muted-ink hover:bg-raised/60 hover:text-ink'
             }`}
           >
-            Dziennik Cykli Sweepera ({overview.sweepHistory.length})
+            {__t('dziennik-cykli-sweepera-yegf3f')}{overview.sweepHistory.length})
           </button>
         </div>
 
         {subView === 'nodes' && (
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-muted-ink">Filtr warstwy:</span>
+            <span className="text-muted-ink">{__t('filtr-warstwy-sduc4b')}</span>
             {(
               [
-                ['all', 'Wszystkie'],
-                ['low_utility_ephemeral', 'Niska użyteczność'],
+                ['all', __t('wszystkie-h9h1as')],
+                ['low_utility_ephemeral', __t('niska-uzytecznosc-casr6q')],
                 ['moderate_utility', 'Umiarkowana'],
                 ['high_utility_anchor', 'Wysoka'],
-                ['pinned', 'Przypięte'],
+                ['pinned', __t('przypiete-tcc5qn')],
               ] as const
             ).map(([val, label]) => (
               <button
@@ -460,10 +449,10 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-line-strong bg-raised/70 text-[11px] uppercase tracking-wider text-muted-ink">
-                      <th className="px-3 py-2.5">Węzeł Wiedzy (Klucz)</th>
-                      <th className="px-3 py-2.5 text-right">Użyteczność</th>
-                      <th className="px-3 py-2.5 text-right">Stopień Grafu</th>
-                      <th className="px-3 py-2.5 text-right">Ref. Wykonań</th>
+                      <th className="px-3 py-2.5">{__t('wezel-wiedzy-klucz-r73tm4')}</th>
+                      <th className="px-3 py-2.5 text-right">{__t('uzytecznosc-8q8t84')}</th>
+                      <th className="px-3 py-2.5 text-right">{__t('stopien-grafu-ozciz0')}</th>
+                      <th className="px-3 py-2.5 text-right">{__t('ref-wykonan-fh8hc1')}</th>
                       <th className="px-3 py-2.5 text-right">Tokeny</th>
                       <th className="px-3 py-2.5">Klasyfikacja</th>
                       <th className="px-3 py-2.5 text-right">Ochrona</th>
@@ -503,7 +492,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                             <span className="text-[11px] text-muted-ink"> / 100</span>
                           </td>
                           <td className="px-3 py-2.5 text-right font-mono text-ink">
-                            {node.graphDegree} kraw.
+                            {node.graphDegree} {__t('kraw-5n8q2w')}
                           </td>
                           <td className="px-3 py-2.5 text-right font-mono text-ink">
                             {node.executionReferencesCount} ref.
@@ -533,8 +522,8 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                               }`}
                               title={
                                 isPinned
-                                  ? 'Odepnij węzeł (zezwól na archiwizację)'
-                                  : 'Przypnij węzeł (chroń przed archiwizacją)'
+                                  ? __t('odepnij-wezel-zezwol-na-archiwizacje-gwtbnk')
+                                  : __t('przypnij-wezel-chron-przed-archiwizacja-1ua2em')
                               }
                             >
                               {isPinned ? (
@@ -543,7 +532,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                                 </>
                               ) : (
                                 <>
-                                  <Pin className="h-3 w-3" /> Przypnij
+                                  <Pin className="h-3 w-3" /> {__t('przypnij-t3v7kd')}
                                 </>
                               )}
                             </button>
@@ -554,8 +543,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                     {filteredNodes.length === 0 && (
                       <tr>
                         <td colSpan={7} className="px-4 py-8 text-center text-xs text-muted-ink">
-                          Brak węzłów pamięci spełniających wybrane kryterium warstwy użyteczności.
-                        </td>
+                          {__t('brak-wezlow-pamieci-spelniajacych-wybrane-sax9lg')}</td>
                       </tr>
                     )}
                   </tbody>
@@ -571,8 +559,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 <div className="flex items-start justify-between gap-2 border-b border-line-strong pb-3">
                   <div>
                     <div className="text-[11px] uppercase tracking-wider text-muted-ink">
-                      Inspektor Użyteczności Węzła Grafu
-                    </div>
+                      {__t('inspektor-uzytecznosci-wezla-grafu-742xoe')}</div>
                     <h3 className="mt-0.5 font-mono text-sm font-semibold text-ink">
                       {selectedNode.memoryKey}
                     </h3>
@@ -585,12 +572,11 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 {/* 4-Factor Utility Breakdown */}
                 <div className="space-y-2 text-xs">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-ink">
-                    Składowe Oceny Użyteczności (4-Factor Utility)
-                  </div>
+                    {__t('skladowe-oceny-uzytecznosci-4-factor-6pt49y')}</div>
 
                   <div>
                     <div className="flex justify-between text-[11px]">
-                      <span className="text-ink">1. Centralność w Grafie Wiedzy (max 35)</span>
+                      <span className="text-ink">{__t('1-centralnosc-w-grafie-wiedzy-92fm14')}</span>
                       <span className="font-mono text-ink">
                         {selectedNode.breakdown.graphDegreeScore} / 35
                       </span>
@@ -607,7 +593,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
 
                   <div>
                     <div className="flex justify-between text-[11px]">
-                      <span className="text-ink">2. Świeżość Czasowa / Recency Decay (max 25)</span>
+                      <span className="text-ink">{__t('2-swiezosc-czasowa-recency-decay-38orc1')}</span>
                       <span className="font-mono text-ink">
                         {selectedNode.breakdown.recencyDecayScore} / 25
                       </span>
@@ -641,7 +627,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
 
                   <div>
                     <div className="flex justify-between text-[11px]">
-                      <span className="text-ink">4. Gęstość Semantyczna i Tagi (max 15)</span>
+                      <span className="text-ink">{__t('4-gestosc-semantyczna-i-tagi-wl36dv')}</span>
                       <span className="font-mono text-ink">
                         {selectedNode.breakdown.semanticDensityScore} / 15
                       </span>
@@ -667,7 +653,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 {selectedNode.tags.length > 0 && (
                   <div className="space-y-1">
                     <div className="text-[11px] font-semibold text-muted-ink">
-                      Tagi węzła ({selectedNode.tags.length}):
+                      {__t('tagi-wezla-9al7at')}{selectedNode.tags.length}):
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {selectedNode.tags.map((lbl) => (
@@ -683,7 +669,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 )}
 
                 <div className="space-y-1">
-                  <div className="text-[11px] font-semibold text-muted-ink">Podgląd zawartości węzła:</div>
+                  <div className="text-[11px] font-semibold text-muted-ink">{__t('podglad-zawartosci-wezla-i9kewe')}</div>
                   <pre tabIndex={0} className="max-h-36 overflow-auto rounded border border-line-strong bg-raised p-2 font-mono text-[11px] text-ink whitespace-pre-wrap">
                     {selectedNode.valueExcerpt}
                   </pre>
@@ -691,8 +677,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               </div>
             ) : (
               <div className="rounded border border-line-strong bg-raised/50 p-4 text-xs text-muted-ink">
-                Wybierz węzeł z macierzy, aby przejrzeć jego 4-czynnikową ocenę użyteczności.
-              </div>
+                {__t('wybierz-wezel-z-macierzy-aby-yeg7c6')}</div>
             )}
           </div>
         </div>
@@ -703,9 +688,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
         <div className="space-y-3">
           {activeArchivedNodes.length === 0 ? (
             <div className="rounded border border-line-strong bg-raised/50 p-6 text-center text-xs text-muted-ink">
-              Zimne archiwum jest obecnie puste. Uruchom cykl Ephemeral Memory Sweeper, aby przenieść węzły o niskiej
-              użyteczności poza aktywne okno kontekstowe.
-            </div>
+              {__t('zimne-archiwum-jest-obecnie-puste-ctt59r')}</div>
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {activeArchivedNodes.map((item) => (
@@ -731,7 +714,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                         className="inline-flex items-center gap-1 rounded border border-ok/70 bg-ok/60 px-2.5 py-1 text-xs font-medium text-ok hover:bg-ok/70 disabled:opacity-50"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        {restoringId === item.archiveId ? 'Przywracanie...' : 'Przywróć do Aktywnej Pamięci'}
+                        {restoringId === item.archiveId ? 'Przywracanie...' : __t('przywroc-do-aktywnej-pamieci-x282gn')}
                       </button>
                     </div>
 
@@ -740,13 +723,13 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                     </p>
 
                     <div className="text-[11px] text-muted-ink">
-                      <span className="font-medium text-ink">Powód archiwizacji:</span> {item.archiveReason}
+                      <span className="font-medium text-ink">{__t('powod-archiwizacji-2p4c22')}</span> {item.archiveReason}
                     </div>
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-strong/80 pt-2 text-[10px] text-muted-ink">
                     <span>
-                      Zachowane krawędzie grafu:{' '}
+                      {__t('zachowane-krawedzie-grafu-34erly')}{' '}
                       <strong className="text-ink">{item.incidentEdgesSnapshot.length}</strong>
                     </span>
                     <span className="font-mono">SHA-256: {item.sha256Hash.slice(0, 16)}…</span>
@@ -764,13 +747,13 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-line-strong bg-raised/70 text-[11px] uppercase tracking-wider text-muted-ink">
-                <th className="px-3 py-2.5">Cykl ID / Czas</th>
-                <th className="px-3 py-2.5">Tryb Wyzwolenia</th>
-                <th className="px-3 py-2.5 text-right">Wykryto Niskiej Użyt.</th>
-                <th className="px-3 py-2.5 text-right">Zarchiwizowane Węzły</th>
+                <th className="px-3 py-2.5">{__t('cykl-id-czas-7y0ifb')}</th>
+                <th className="px-3 py-2.5">{__t('tryb-wyzwolenia-78d3lh')}</th>
+                <th className="px-3 py-2.5 text-right">{__t('wykryto-niskiej-uzyt-e2efrt')}</th>
+                <th className="px-3 py-2.5 text-right">{__t('zarchiwizowane-wezly-77flad')}</th>
                 <th className="px-3 py-2.5 text-right">Odzyskane Tokeny</th>
                 <th className="px-3 py-2.5 text-right">Redukcja Okna</th>
-                <th className="px-3 py-2.5">Podsumowanie</th>
+                <th className="px-3 py-2.5">{__t('podsumowanie-qfyaeg')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line-strong/70">

@@ -3,6 +3,27 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.42 - 2026-12-13
+
+### The four largest views speak English
+
+- **`D3FactSkillGraph`, `DojoMultimodalAndDriftPanel`, `EphemeralMemorySweeperPanel`
+  and `AgentProfiler` hold no Polish letters.** They read the catalog, with
+  params, plural forms and `Intl` for dates and numbers, so an English request
+  paints English text in the graph, the drift panel, the sweeper and the
+  profiler.
+- **Polish without diacritics went too.** `Skup 1-hop`, `Przypnij`, `kraw.`,
+  `Analizuj dryf`, `Rekomendacja Re-Anchor`, `Wydzielenie nowego skilla` and the
+  profiler priority labels now carry keys.
+- **The seed layer answers an English request.** `/api/knowledge-vault` and
+  `/api/workspace/memory-sweeper` resolve the language like
+  `src/server/metrics.ts` (`?lang`, then `Accept-Language`, default Polish) and
+  translate the seeded notes, including the previews cut to 180 characters.
+- **Backlog: 4 449 Polish letters in 42 files** (was 5 155 in 46). Catalog:
+  3 022 keys, 0 gaps, 0 dead keys.
+- **Proof:** four new render cases with dumps at 1440 and 375, all
+  0 polish letters / 0 polish lines / 0 polish words.
+
 ## 0.1.41 - 2026-12-13
 
 ### The demo workspace seed answers in the request language

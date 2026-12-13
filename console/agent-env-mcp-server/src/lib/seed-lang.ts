@@ -150,12 +150,39 @@ const PATTERNS: Array<[RegExp, string]> = [
   ],
 ]
 
+// i18n-data: the Polish side of the demo memory notes.
+
+// the memory notes and the cross-pollinated knowledge the demo boot writes
+const MEMORY_EN: Record<string, string> = {
+  'Ograniczenie maxSteps do 5 oraz przycięcie grup narzędzi do wymaganych domen zmniejsza zużycie tokenów o 48-55% i eliminuje pętle retry w przebiegach Dojo.':
+    'Capping maxSteps at 5 and trimming the tool groups to the required domains cuts the token use by 48-55% and removes the retry loops in Dojo runs.',
+  'Wszystkie operacje agentów przechodzą przez UnifiedStores i szyny InMemoryTransport z aktywną kontrolą uprawnień PolicyStore oraz automatycznym śladem w TraceStore.':
+    'Every agent operation goes through UnifiedStores and the InMemoryTransport channels, with the PolicyStore permission check active and an automatic trace in TraceStore.',
+  'Wspólna dyrektywa wszystkich agentów: rozróżniaj obserwację ze śladu, hipotezę przyczyny głównej oraz zweryfikowane ustalenie potwierdzone testem ewaluacyjnym.':
+    'The shared rule for every agent: keep an observation from a trace, a root cause hypothesis and a verified finding backed by an eval test apart.',
+  '[ZAPYLONO Z security-auditor -> dojo-runner]: Przed zatwierdzeniem wyniku w Dojo Runner wykonaj deterministyczny test w sandbox_vm_eval z profilem strict i walidacją struktur tablicowych.':
+    '[CROSS-POLLINATED FROM security-auditor -> dojo-runner]: Before you approve a result in the Dojo Runner, run a deterministic test in sandbox_vm_eval with the strict profile and array structure validation.',
+  'Wykonywanie niezaufanego kodu wymaga profilu strict w SandboxStore (networkPolicy=isolated, scrubHostEnv=true, argument-array lub vm.runInNewContext) oraz defensywnej walidacji Array.isArray(tags).':
+    'Running untrusted code needs the strict profile in the SandboxStore (networkPolicy=isolated, scrubHostEnv=true, an argument array or vm.runInNewContext) plus a defensive Array.isArray(tags) check.',
+}
+
 const lookup = (text: string): string => {
-  const exact = ENGLISH[text]
+  const exact = ENGLISH[text] ?? MEMORY_EN[text]
   if (exact) return exact
   for (const [pattern, english] of PATTERNS) {
     const match = pattern.exec(text)
     if (match) return english.replace(/\{0\}/g, match[1] ?? '')
+  }
+  // A short preview cut from a seeded string (`value.slice(0, 180)`) keeps the
+  // start of the text, so the English is cut the same way.
+  for (const table of [ENGLISH, MEMORY_EN]) {
+    for (const [polish, english] of Object.entries(table)) {
+      if (polish.length > text.length && polish.startsWith(text)) {
+        const cut = english.slice(0, text.length)
+        const space = cut.lastIndexOf(' ')
+        return space > 20 ? `${cut.slice(0, space)}…` : cut
+      }
+    }
   }
   return text
 }

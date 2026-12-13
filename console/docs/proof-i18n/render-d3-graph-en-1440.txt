@@ -1,0 +1,11 @@
+route: d3-graph
+language: en
+viewport: 1440px
+nodes: 68
+dialogs open: 0
+polish letters: 0
+polish lines: 0
+polish words: 0
+
+--- rendered text ---
+Puls: Huby (0)AllOffImpulsPhysics: livePin-on-DragKlaster 1-hopLayout: balancedLayout: compactLayout: wideNo nodes to show in this mode. Add memory notes or skills to see the links.Fact (memory) SkillExecution trace Indirect link (2-hop) Enter/exit + links + ticks Drag = pin (Shift = 1-hop cluster) · double click = free · hover = card

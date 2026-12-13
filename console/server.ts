@@ -7807,17 +7807,25 @@ export async function createMcpAioApp(
           })
         : entries
 
-      sendRedactedJson(res, 200, {
-        entries: filtered,
-        integrity,
-        ephemeralMemoryCandidates: memoryKeys.slice(0, 25).map((m) => ({
-          key: m.key,
-          excerpt: m.value.slice(0, 180),
-          tags: Array.isArray(m.tags) ? m.tags : [],
-          author: m.author,
-          updatedAt: m.updatedAt,
-        })),
-      })
+      const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+      sendRedactedJson(
+        res,
+        200,
+        localizeSeed(
+          {
+            entries: filtered,
+            integrity,
+            ephemeralMemoryCandidates: memoryKeys.slice(0, 25).map((m) => ({
+              key: m.key,
+              excerpt: m.value.slice(0, 180),
+              tags: Array.isArray(m.tags) ? m.tags : [],
+              author: m.author,
+              updatedAt: m.updatedAt,
+            })),
+          },
+          lang,
+        ),
+      )
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
@@ -9047,7 +9055,7 @@ export async function createMcpAioApp(
   // ===========================================================================
   // EPHEMERAL MEMORY SWEEPER & DOJO TASK PRIORITIZER (RL BOTTLENECK RESOLVER)
   // ===========================================================================
-  app.get('/api/workspace/memory-sweeper', requireScope('memory:read'), async (_req, res) => {
+  app.get('/api/workspace/memory-sweeper', requireScope('memory:read'), async (req, res) => {
     try {
       const overview = await stores.sweeperPrioritizer.getSweeperOverview({
         memory: stores.memory,
@@ -9056,7 +9064,8 @@ export async function createMcpAioApp(
         traces: stores.traces,
         goals: stores.goals,
       })
-      sendRedactedJson(res, 200, overview)
+      const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+      sendRedactedJson(res, 200, localizeSeed(overview, lang))
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }

@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import * as d3 from 'd3'
 import {
   Activity,
@@ -84,10 +85,10 @@ interface SemanticDomainArchetype {
 const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
   {
     domainKey: 'security-audit',
-    label: 'Bezpieczeństwo, Audyt & Guardrails',
-    shortLabel: 'Bezpieczeństwo & Audyt',
+    label: __t('bezpieczenstwo-audyt-guardrails-y9mrak'),
+    shortLabel: __t('bezpieczenstwo-audyt-17l494'),
     color: 'var(--chart-5)',
-    description: 'Skille weryfikacji uprawnień, polityk RBAC, izolacji sandboxów i ślady audytowe.',
+    description: __t('skille-weryfikacji-uprawnien-polityk-rbac-4ezsru'),
     keywords: [
       'security',
       'audit',
@@ -108,10 +109,10 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
   },
   {
     domainKey: 'mcp-tools-bridge',
-    label: 'Mosty MCP, Narzędzia & Integracje',
-    shortLabel: 'Mosty MCP & Narzędzia',
+    label: __t('mosty-mcp-narzedzia-integracje-h7u6xz'),
+    shortLabel: __t('mosty-mcp-narzedzia-36zxfv'),
     color: 'var(--chart-1)',
-    description: 'Skille wywołań narzędzi MCP, mostów JSON-RPC 2.0, katalogów wtyczek i telemetrii transportu.',
+    description: __t('skille-wywolan-narzedzi-mcp-mostow-h7ukhf'),
     keywords: [
       'mcp',
       'bridge',
@@ -131,10 +132,10 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
   },
   {
     domainKey: 'memory-rag-graph',
-    label: 'Pamięć Grafowa, RAG & Indeksowanie',
-    shortLabel: 'Pamięć Grafowa & RAG',
+    label: __t('pamiec-grafowa-rag-indeksowanie-rygmvu'),
+    shortLabel: __t('pamiec-grafowa-rag-19mfpn'),
     color: 'var(--chart-3)',
-    description: 'Skille zarządzania pamięcią trwałą, grafem wiedzy, odzyskiwaniem cache i wyszukiwaniem hybrydowym.',
+    description: __t('skille-zarzadzania-pamiecia-trwala-grafem-yf7akm'),
     keywords: [
       'memory',
       'graph',
@@ -149,17 +150,17 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
       'cache',
       'recovery',
       'quantum',
-      'pamiec',
+      __t('pamiec-n5oyvk'),
       'graf',
       'wiedz',
     ],
   },
   {
     domainKey: 'orchestration-swarm',
-    label: 'Orkiestracja, Swarm & Przepływy',
+    label: __t('orkiestracja-swarm-przeplywy-wh7biz'),
     shortLabel: 'Orkiestracja & Swarm',
     color: 'var(--chart-2)',
-    description: 'Skille koordynacji wieloagentowej, delegowania zadań, routingu DAG i negocjacji Swarm.',
+    description: __t('skille-koordynacji-wieloagentowej-delegowania-za-t5kbwh'),
     keywords: [
       'swarm',
       'orchestrat',
@@ -182,14 +183,14 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
     label: 'Ewaluacje, Refleksja & Samodoskonalenie',
     shortLabel: 'Ewaluacje & Refleksja',
     color: 'var(--chart-2)',
-    description: 'Skille samodoskonalenia, benchmarków jakości, analizy błędów wykonania i pętli refleksji.',
+    description: __t('skille-samodoskonalenia-benchmarkow-jakosci-anal-mw28qi'),
     keywords: [
       'eval',
       'benchmark',
       'reflect',
       'dojo',
       'skill',
-      'test',
+      __t('test-cs5qlh'),
       'score',
       'timeline',
       'replay',
@@ -197,7 +198,7 @@ const SEMANTIC_DOMAIN_ARCHETYPES: SemanticDomainArchetype[] = [
       'self-improvement',
       'ewaluac',
       'refleksj',
-      'slad',
+      __t('slad-u56xf3'),
     ],
   },
 ]
@@ -430,7 +431,7 @@ export function computeHierarchicalSemanticClusters(
       const fallbackSub: SemanticSkillSubCluster = {
         id: `subcluster:${arch.domainKey}:traces`,
         skillRef: anchorNode.kind === 'skill' ? anchorNode.ref : null,
-        label: `${arch.shortLabel} (Ślady & Fakty)`,
+        label: __t('0-slady-fakty-h85ndl', { 0: arch.shortLabel }),
         traceRefs: unassignedNodes.filter((c) => c.kind === 'trace').map((c) => c.ref),
         memoryRefs: unassignedNodes.filter((c) => c.kind === 'memory').map((c) => c.ref),
         memberRefs: unassignedNodes.map((c) => c.ref),
@@ -664,14 +665,14 @@ interface GraphTransitionTelemetry {
 }
 
 const KIND_LABELS: Record<GraphEntityKind, string> = {
-  memory: 'Fakt (pamięć)',
+  memory: __t('fakt-pamiec-gdnd8d'),
   skill: 'Skill',
-  trace: 'Ślad wykonania',
+  trace: __t('slad-wykonania-bjrfuz'),
   reflection: 'Refleksja',
   eval: 'Ewaluacja',
-  task: 'Zadanie',
+  task: __t('zadanie-j2q0f1'),
   run: 'Uruchomienie',
-  session: 'Sesja',
+  session: __t('sesja-jhejvf'),
   handover: 'Handover',
 }
 
@@ -937,8 +938,8 @@ export function D3FactSkillGraph({
               id: `bridge-${midRef}-${m.ref}-${s.ref}`,
               source: m.ref,
               target: s.ref,
-              relation: `przez ${midNode?.kind ?? midRef.split(':')[0]}`,
-              note: midNode ? `Pośrednik: ${midNode.label}` : midRef,
+              relation: __t('przez-0-9n5ks6', { 0: midNode?.kind ?? midRef.split(':')[0] }),
+              note: midNode ? __t('posrednik-0-q03j7q', { 0: midNode.label }) : midRef,
               indirect: true,
               bridgeLabel: midNode?.label ?? midRef,
               curvatureSign: links.length % 2 === 0 ? 1.25 : -1.25,
@@ -2003,7 +2004,7 @@ export function D3FactSkillGraph({
       .attr('opacity', (c) => (selectedClusterId && selectedClusterId !== c.id ? 0.35 : 0.95))
       .text(
         (c) =>
-          `${c.shortLabel} (${c.skillsCount} skilli · ${c.tracesCount} śladów · spójność ${c.cohesionScore}%)`,
+          __t('0-1-skilli-2-sladow-lb2o5i', { 0: c.shortLabel, 1: c.skillsCount, 2: c.tracesCount, 3: c.cohesionScore }),
       )
 
     const computeClampedTooltipPosition = (clientX: number, clientY: number) => {
@@ -2762,7 +2763,7 @@ export function D3FactSkillGraph({
           {/* Pulse Mode Switch */}
           <div
             role="group"
-            aria-label="Tryb animacji pulsowania węzłów D3"
+            aria-label={__t('tryb-animacji-pulsowania-wezlow-d3-80zcla')}
             className="inline-flex items-center gap-1 bg-raised/90 border border-line-strong/80 rounded-md p-1 text-[11px] font-mono"
           >
             <Activity className="w-3.5 h-3.5 text-ok ml-1 shrink-0" />
@@ -2774,7 +2775,7 @@ export function D3FactSkillGraph({
                   ? 'bg-ok/20 text-ok border border-ok/40'
                   : 'text-muted-ink hover:text-ink'
               }`}
-              title="Subtelne pulsowanie dla hubów wiedzy, wybranych węzłów i trafień wyszukiwania"
+              title={__t('subtelne-pulsowanie-dla-hubow-wiedzy-xx67ur')}
             >
               Puls: Huby ({pulsingNodesCount})
             </button>
@@ -2786,10 +2787,9 @@ export function D3FactSkillGraph({
                   ? 'bg-accent/20 text-accent border border-accent/40'
                   : 'text-muted-ink hover:text-ink'
               }`}
-              title="Subtelne pulsowanie wszystkich widocznych węzłów"
+              title={__t('subtelne-pulsowanie-wszystkich-widocznych-wezlow-7gdq0n')}
             >
-              Wszystkie
-            </button>
+              {__t('wszystkie-h9h1as')}</button>
             <button
               type="button"
               onClick={() => setPulseMode('off')}
@@ -2798,23 +2798,22 @@ export function D3FactSkillGraph({
                   ? 'bg-raised text-ink'
                   : 'text-muted-ink hover:text-ink'
               }`}
-              title="Wyłącz animacje pulsowania węzłów"
+              title={__t('wylacz-animacje-pulsowania-wezlow-d463mq')}
             >
-              Wył.
-            </button>
+              {__t('wyl-poeyt5')}</button>
           </div>
 
           {/* Force-Simulation Tick & Drag Controls */}
           <div
             role="group"
-            aria-label="Sterowanie symulacją siłową D3 i przeciąganiem węzłów"
+            aria-label={__t('sterowanie-symulacja-silowa-d3-i-okamgf')}
             className="inline-flex items-center gap-1 bg-raised/90 border border-line-strong/80 rounded-md p-1 text-[11px] font-mono"
           >
             <button
               type="button"
               onClick={handleReheatSimulation}
-              aria-label="Impuls symulacji siłowej D3"
-              title="Wstrząśnij i przelicz układ sprężysty (Reheat Force Simulation)"
+              aria-label={__t('impuls-symulacji-silowej-d3-r8hrky')}
+              title={__t('wstrzasnij-i-przelicz-uklad-sprezysty-v39wqq')}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-warn hover:bg-warn/20 cursor-pointer transition-colors"
             >
               <Flame className="w-3 h-3" />
@@ -2826,8 +2825,8 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={handleTogglePauseSimulation}
-              aria-label={isSimulationPaused ? 'Wznów symulację siłową' : 'Zamroź symulację siłową'}
-              title={isSimulationPaused ? 'Wznów ticki symulacji siłowej D3' : 'Zamroź bieżący układ siłowy'}
+              aria-label={isSimulationPaused ? __t('wznow-symulacje-silowa-s5rf5e') : __t('zamroz-symulacje-silowa-47i9d8')}
+              title={isSimulationPaused ? __t('wznow-ticki-symulacji-silowej-d3-hu10xd') : __t('zamroz-biezacy-uklad-silowy-8yfqdx')}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 isSimulationPaused
                   ? 'bg-warn/20 text-warn border border-warn/40'
@@ -2835,14 +2834,14 @@ export function D3FactSkillGraph({
               }`}
             >
               {isSimulationPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-              <span>{isSimulationPaused ? 'Fizyka: Stop' : 'Fizyka: Żywa'}</span>
+              <span>{isSimulationPaused ? 'Fizyka: Stop' : __t('fizyka-zywa-dg7blz')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setPinOnDrag((v) => !v)}
               aria-pressed={pinOnDrag}
-              title="Automatycznie przypinaj współrzędne węzła (fx/fy) po przeciągnięciu myszą (dwuklik uwalnia węzeł)"
+              title={__t('automatycznie-przypinaj-wspolrzedne-wezla-fx-n17oxj')}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 pinOnDrag
                   ? 'bg-ok/20 text-ok border border-ok/40'
@@ -2857,7 +2856,7 @@ export function D3FactSkillGraph({
               type="button"
               onClick={() => setClusterDragMode((v) => !v)}
               aria-pressed={clusterDragMode}
-              title="Przeciągaj węzeł razem z jego powiązanymi sąsiadami 1-hop (lub przytrzymaj klawisz Shift podczas przeciągania)"
+              title={__t('przeciagaj-wezel-razem-z-jego-bggmpc')}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 clusterDragMode
                   ? 'bg-accent/20 text-accent border border-accent/40'
@@ -2878,7 +2877,7 @@ export function D3FactSkillGraph({
                       ? 'bg-accent/25 text-accent border border-accent/50'
                       : 'text-muted-ink hover:text-ink'
                   }`}
-                  title="Obwiednie klastrów semantycznych (d3.polygonHull) + przyciąganie siłowe D3"
+                  title={__t('obwiednie-klastrow-semantycznych-d3-polygonhull-5kp53k')}
                 >
                   <Layers className="w-3 h-3" />
                   <span>Obwiednie D3</span>
@@ -2891,7 +2890,7 @@ export function D3FactSkillGraph({
                       ? 'bg-accent/25 text-accent border border-accent/50'
                       : 'text-muted-ink hover:text-ink'
                   }`}
-                  title="Hierarchiczne drzewo klastrów (d3.hierarchy + d3.cluster): Domena → Skill → Ślady wykonania"
+                  title={__t('hierarchiczne-drzewo-klastrow-d3-hierarchy-mctumn')}
                 >
                   <Network className="w-3 h-3" />
                   <span>Drzewo d3.cluster</span>
@@ -2899,14 +2898,14 @@ export function D3FactSkillGraph({
               </div>
             ) : (
               <select
-                aria-label="Profil sprężystości symulacji siłowej"
+                aria-label={__t('profil-sprezystosci-symulacji-silowej-5thp0l')}
                 value={physicsPreset}
                 onChange={(e) => setPhysicsPreset(e.target.value as ForcePhysicsPreset)}
                 className="px-1.5 py-0.5 rounded bg-raised border border-line-strong text-ink text-[10px] font-mono cursor-pointer"
               >
-                <option value="balanced">Układ: Zbalansowany</option>
-                <option value="clustered">Układ: Zwarty</option>
-                <option value="expansive">Układ: Szeroki</option>
+                <option value="balanced">{__t('uklad-zbalansowany-2eq5yz')}</option>
+                <option value="clustered">{__t('uklad-zwarty-u7bzh9')}</option>
+                <option value="expansive">{__t('uklad-szeroki-pknyfx')}</option>
               </select>
             )}
           </div>
@@ -2916,10 +2915,10 @@ export function D3FactSkillGraph({
               type="button"
               onClick={handleReleaseAllPinnedNodes}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ok/20 border border-ok/50 text-ok text-[11px] font-mono hover:bg-ok/30 cursor-pointer"
-              title="Uwolnij wszystkie przypięte węzły (fx/fy) i pozwól symulacji siłowej wyznaczyć równowagę"
+              title={__t('uwolnij-wszystkie-przypiete-wezly-fx-4glhtb')}
             >
               <Unlock className="w-3 h-3 text-ok" />
-              <span>Uwolnij przypięte ({pinnedRefs.length})</span>
+              <span>{__t('uwolnij-przypiete-dq2trn')}{pinnedRefs.length})</span>
             </button>
           )}
 
@@ -2928,7 +2927,7 @@ export function D3FactSkillGraph({
               type="button"
               onClick={() => handleSelectCluster(null)}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-[11px] font-mono hover:bg-accent/30 cursor-pointer"
-              title="Wyczyść izolację klastra semantycznego"
+              title={__t('wyczysc-izolacje-klastra-semantycznego-a8y01z')}
             >
               <Layers className="w-3 h-3 text-accent" />
               <span>
@@ -2945,10 +2944,10 @@ export function D3FactSkillGraph({
               type="button"
               onClick={() => setEgoSpotlightRef(null)}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-[11px] font-mono hover:bg-accent/30 cursor-pointer"
-              title="Wyłącz filtr sąsiedztwa 1-hop"
+              title={__t('wylacz-filtr-sasiedztwa-1-hop-ojvmpa')}
             >
               <Crosshair className="w-3 h-3 text-accent" />
-              <span>Sąsiedztwo 1-hop: {egoSpotlightRef.slice(0, 22)}</span>
+              <span>{__t('sasiedztwo-1-hop-xgpe31')}{' '}{egoSpotlightRef.slice(0, 22)}</span>
               <X className="w-3 h-3" />
             </button>
           )}
@@ -2958,8 +2957,8 @@ export function D3FactSkillGraph({
           <button
             type="button"
             onClick={() => handleZoom(1.25)}
-            aria-label="Przybliż diagram"
-            title="Przybliż"
+            aria-label={__t('przybliz-diagram-dingpk')}
+            title={__t('przybliz-1zpg6x')}
             className="p-1 text-ink hover:text-on-accent hover:bg-raised rounded cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -2976,8 +2975,8 @@ export function D3FactSkillGraph({
           <button
             type="button"
             onClick={handleResetZoom}
-            aria-label="Zresetuj widok"
-            title="Zresetuj widok"
+            aria-label={__t('zresetuj-widok-pwv9ph')}
+            title={__t('zresetuj-widok-pwv9ph')}
             className="p-1 text-ink hover:text-on-accent hover:bg-raised rounded cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" />
@@ -2991,7 +2990,7 @@ export function D3FactSkillGraph({
         transitionTelemetry.activePathEdgesCount > 0) &&
         !activeDrag && (
           <div
-            aria-label="Telemetria przejść enter/exit i podświetlonych ścieżek D3"
+            aria-label={__t('telemetria-przejsc-enter-exit-i-fwax0x')}
             className="absolute bottom-11 right-3 z-10 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-raised/95 border border-warn/40 text-[10px] font-mono text-ink pointer-events-none shadow-md"
           >
             <Route className="w-3 h-3 text-warn shrink-0" />
@@ -3007,8 +3006,7 @@ export function D3FactSkillGraph({
             )}
             {transitionTelemetry.activePathEdgesCount > 0 && (
               <span className="text-warn tabular-nums">
-                {transitionTelemetry.activePathEdgesCount} animowanych ścieżek
-              </span>
+                {transitionTelemetry.activePathEdgesCount} {__t('animowanych-sciezek-ktl95f')}{' '}</span>
             )}
           </div>
         )}
@@ -3022,20 +3020,17 @@ export function D3FactSkillGraph({
             ({activeDrag.x}px, {activeDrag.y}px)
           </span>
           <span className="text-muted-ink">
-            · {activeDrag.neighborsCount} więzów 1-hop
-          </span>
+            · {activeDrag.neighborsCount} {__t('wiezow-1-hop-1ru5rx')}{' '}</span>
           {activeDrag.clusterDragActive && (
             <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent text-[10px]">
-              Przeciąganie klastra 1-hop
-            </span>
+              {__t('przeciaganie-klastra-1-hop-w1ntfq')}</span>
           )}
         </div>
       )}
 
       {graphData.nodes.length === 0 ? (
         <div className="h-[460px] flex items-center justify-center text-xs text-muted-ink px-6 text-center">
-          Brak węzłów do wyświetlenia w tym trybie. Dodaj notatki pamięci lub skille, aby zobaczyć połączenia.
-        </div>
+          {__t('brak-wezlow-do-wyswietlenia-w-iwd6gj')}</div>
       ) : (
         <svg
           ref={svgRef}
@@ -3044,7 +3039,7 @@ export function D3FactSkillGraph({
           viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
           className="w-full h-[460px] block"
           role="img"
-          aria-label="Interaktywny diagram połączeń D3.js między faktami, skillami i klastrami semantycznymi z animacją enter/exit, podświetlaniem ścieżek, symulacją siłową i podpowiedziami hover"
+          aria-label={__t('interaktywny-diagram-polaczen-d3-js-2xkbxg')}
         >
           {/* Interactive Hover Tooltip rendered via SVG foreignObject (zero inline style attributes) */}
           {tooltip && !activeDrag && (
@@ -3057,7 +3052,7 @@ export function D3FactSkillGraph({
             >
               <div
                 role="dialog"
-                aria-label={`Podpowiedź węzła ${tooltip.node.label}`}
+                aria-label={__t('podpowiedz-wezla-0-qo3jqr', { 0: tooltip.node.label })}
                 onMouseEnter={() => {
                   isHoveringTooltipCardRef.current = true
                   clearHoverCloseTimer()
@@ -3094,13 +3089,11 @@ export function D3FactSkillGraph({
                     )}
                     {isTooltipNodePositionPinned && (
                       <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/50 text-[9px] font-mono text-ok">
-                        PRZYPIĘTY (FX/FY)
-                      </span>
+                        {__t('przypiety-fx-fy-vifizd')}</span>
                     )}
                     {timelineStepRefSet?.has(tooltip.node.ref) && (
                       <span className="px-1.5 py-0.5 rounded bg-warn/20 border border-warn/40 text-[9px] font-mono text-warn">
-                        KROK OSI CZASU
-                      </span>
+                        {__t('krok-osi-czasu-rzkf03')}</span>
                     )}
                   </div>
 
@@ -3110,13 +3103,13 @@ export function D3FactSkillGraph({
                       onClick={() => handleToggleSingleNodePin(tooltip.node.ref)}
                       aria-label={
                         isTooltipNodePositionPinned
-                          ? 'Uwolnij pozycję węzła w symulacji'
-                          : 'Zablokuj pozycję węzła (fx/fy)'
+                          ? __t('uwolnij-pozycje-wezla-w-symulacji-704wje')
+                          : __t('zablokuj-pozycje-wezla-fx-fy-42f30t')
                       }
                       title={
                         isTooltipNodePositionPinned
-                          ? 'Uwolnij pozycję węzła w symulacji siłowej'
-                          : 'Zablokuj współrzędne węzła (fx/fy) na płótnie'
+                          ? __t('uwolnij-pozycje-wezla-w-symulacji-x8udop')
+                          : __t('zablokuj-wspolrzedne-wezla-fx-fy-5yqvgw')
                       }
                       className={`p-1 rounded cursor-pointer ${
                         isTooltipNodePositionPinned
@@ -3131,8 +3124,8 @@ export function D3FactSkillGraph({
                       onClick={() =>
                         setTooltip((prev) => (prev ? { ...prev, pinned: !prev.pinned } : null))
                       }
-                      aria-label={tooltip.pinned ? 'Odepnij kartę podpowiedzi' : 'Przypnij kartę podpowiedzi'}
-                      title={tooltip.pinned ? 'Odepnij kartę podpowiedzi' : 'Przypnij kartę podpowiedzi na ekranie'}
+                      aria-label={tooltip.pinned ? __t('odepnij-karte-podpowiedzi-bkh8ur') : __t('przypnij-karte-podpowiedzi-5gsqu4')}
+                      title={tooltip.pinned ? __t('odepnij-karte-podpowiedzi-bkh8ur') : __t('przypnij-karte-podpowiedzi-na-ekranie-1mdiu6')}
                       className={`p-1 rounded cursor-pointer ${
                         tooltip.pinned
                           ? 'bg-accent/25 text-accent border border-accent/50'
@@ -3147,7 +3140,7 @@ export function D3FactSkillGraph({
                         isHoveringTooltipCardRef.current = false
                         setTooltip(null)
                       }}
-                      aria-label="Zamknij podpowiedź"
+                      aria-label={__t('zamknij-podpowiedz-rslap8')}
                       className="p-1 rounded text-muted-ink hover:text-ink hover:bg-raised cursor-pointer"
                     >
                       <X className="w-3 h-3" />
@@ -3178,7 +3171,7 @@ export function D3FactSkillGraph({
                         Tagi:{' '}
                         {Array.isArray(tooltipMemoryRecord.tags) && tooltipMemoryRecord.tags.length > 0
                           ? tooltipMemoryRecord.tags.join(', ')
-                          : 'brak'}{' '}
+                          : __t('brak-vgti7p')}{' '}
                         · Autorzy:{' '}
                         {Array.isArray(tooltipMemoryRecord.authors) && tooltipMemoryRecord.authors.length > 0
                           ? tooltipMemoryRecord.authors.join(', ')
@@ -3200,8 +3193,8 @@ export function D3FactSkillGraph({
                 {tooltipNeighbors.length > 0 && (
                   <div className="space-y-1">
                     <p className="font-mono text-[10px] text-muted-ink flex items-center justify-between">
-                      <span>Powiązane węzły (kliknij, aby przejść):</span>
-                      <span>{(neighborsByRef.get(tooltip.node.ref) ?? []).length} łącznie</span>
+                      <span>{__t('powiazane-wezly-kliknij-aby-przejsc-drv1rk')}</span>
+                      <span>{(neighborsByRef.get(tooltip.node.ref) ?? []).length} {__t('lacznie-5w6bwj')}</span>
                     </p>
                     <div className="flex flex-wrap gap-1">
                       {tooltipNeighbors.map((nb, idx) => (
@@ -3240,7 +3233,7 @@ export function D3FactSkillGraph({
                       className="inline-flex items-center gap-1 px-2 py-1 rounded bg-accent hover:bg-accent text-on-accent font-medium text-[10px] cursor-pointer"
                     >
                       <Sparkles className="w-3 h-3" />
-                      <span>Zbadaj węzeł</span>
+                      <span>{__t('zbadaj-wezel-o6tg7u')}</span>
                     </button>
                     <button
                       type="button"
@@ -3256,7 +3249,7 @@ export function D3FactSkillGraph({
                       }`}
                     >
                       <Crosshair className="w-3 h-3" />
-                      <span>{egoSpotlightRef === tooltip.node.ref ? 'Pokaż wszystkie' : 'Skup 1-hop'}</span>
+                      <span>{egoSpotlightRef === tooltip.node.ref ? __t('pokaz-wszystkie-9447vj') : __t('skup-1-hop-c4p8zn')}</span>
                     </button>
                   </div>
 
@@ -3265,10 +3258,10 @@ export function D3FactSkillGraph({
                       type="button"
                       onClick={() => onQuickLinkFromSelected(tooltip.node.ref)}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded bg-raised hover:bg-raised border border-line-strong text-ok font-mono text-[10px] cursor-pointer"
-                      title={`Utwórz krawędź relacji między ${selectedRef} a ${tooltip.node.ref}`}
+                      title={__t('utworz-krawedz-relacji-miedzy-0-4thv46', { 0: selectedRef, 1: tooltip.node.ref })}
                     >
                       <Link2 className="w-3 h-3" />
-                      <span>Powiąż</span>
+                      <span>{__t('powiaz-u9jd0t')}</span>
                     </button>
                   ) : (
                     onNavigateEntity &&
@@ -3280,7 +3273,7 @@ export function D3FactSkillGraph({
                         onClick={() => onNavigateEntity(tooltip.node.kind, tooltip.node.id)}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded bg-raised hover:bg-raised border border-line-strong text-ink font-mono text-[10px] cursor-pointer"
                       >
-                        <span>Moduł</span>
+                        <span>{__t('modul-wdhye8')}</span>
                         <ArrowUpRight className="w-3 h-3" />
                       </button>
                     )
@@ -3297,21 +3290,18 @@ export function D3FactSkillGraph({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full inline-block bg-ok" />
-            Fakt (pamięć)
-          </span>
+            {__t('fakt-pamiec-gdnd8d')}{' '}</span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] inline-block bg-accent" />
             Skill
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full inline-block bg-danger" />
-            Ślad wykonania
-          </span>
+            {__t('slad-wykonania-bjrfuz')}{' '}</span>
           {mode === 'facts-skills' && (
             <span className="inline-flex items-center gap-1.5">
               <span className="w-4 border-t border-dashed border-ok inline-block" />
-              Połączenie pośrednie (2-hop)
-            </span>
+              {__t('polaczenie-posrednie-2-hop-xwfrlt')}{' '}</span>
           )}
           {mode === 'semantic-clusters' && (
             <span className="inline-flex items-center gap-1.5 text-accent">
@@ -3321,15 +3311,14 @@ export function D3FactSkillGraph({
           )}
           <span className="inline-flex items-center gap-1.5 text-ink">
             <span className="w-2 h-2 rounded-full inline-block bg-accent animate-ping" />
-            Enter/Exit + Ścieżki + Ticki
-          </span>
+            {__t('enter-exit-sciezki-ticki-i1yblp')}{' '}</span>
         </div>
         <span className="text-muted-ink">
           {activeDrag
-            ? `Przeciąganie: ${activeDrag.ref} · ${pinOnDrag ? 'Zostanie przypięty (fx/fy)' : 'Powrót sprężysty'}`
+            ? __t('przeciaganie-0-1-spmyab', { 0: activeDrag.ref, 1: pinOnDrag ? __t('zostanie-przypiety-fx-fy-v2n7qd') : __t('powrot-sprezysty-h4k8ws') })
             : hoveredRef
-              ? `Podgląd: ${hoveredRef} · Dwuklik uwalnia przypięcie (fx/fy)`
-              : 'Przeciągnij = przypnij (Shift = klaster 1-hop) · Dwuklik = uwolnij · Najedź = karta'}
+              ? __t('podglad-0-dwuklik-uwalnia-przypiecie-b5lela', { 0: hoveredRef })
+              : __t('przeciagnij-przypnij-shift-klaster-1-diit9f')}
         </span>
       </div>
     </div>

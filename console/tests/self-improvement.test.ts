@@ -18772,8 +18772,8 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
     assert.ok(d3GraphComponentSrc.includes('d3-node-pulse-ring'))
     assert.ok(d3GraphComponentSrc.includes('d3-interactive-tooltip-card'))
     assert.ok(d3GraphComponentSrc.includes('<foreignObject'))
-    assert.ok(d3GraphComponentSrc.includes('Skup 1-hop'))
-    assert.ok(d3GraphComponentSrc.includes('Zbadaj węzeł'))
+    assert.ok(d3GraphComponentSrc.includes("__t('skup-1-hop-c4p8zn')"))
+    assert.ok(d3GraphComponentSrc.includes("__t('zbadaj-wezel-"))
     assert.ok(!d3GraphComponentSrc.includes('style={{'))
     assert.ok(!graphMemoryViewSrc.includes('style={{'))
   }

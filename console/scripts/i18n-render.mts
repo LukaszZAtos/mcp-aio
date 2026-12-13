@@ -168,6 +168,10 @@ const modules: Record<string, string> = {
   McpValueBoosterPanel: '../src/components/McpValueBoosterPanel',
   McpCatalogBridgeView: '../src/views/McpCatalogBridgeView',
   WorkspaceTasksView: '../src/views/WorkspaceTasksView',
+  D3FactSkillGraph: '../src/components/D3FactSkillGraph',
+  EphemeralMemorySweeperPanel: '../src/components/EphemeralMemorySweeperPanel',
+  AgentProfiler: '../src/components/AgentProfiler',
+  DojoMultimodalAndDriftPanel: '../src/components/DojoMultimodalAndDriftPanel',
 }
 
 const loaded: Record<string, Record<string, unknown>> = {}
@@ -189,6 +193,10 @@ const cases: Array<{ name: string; module: string; component: string; props: Rec
   { name: 'value-booster', module: 'McpValueBoosterPanel', component: 'McpValueBoosterPanel', props: { refreshSignal: 0 } },
   { name: 'catalog-bridge', module: 'McpCatalogBridgeView', component: 'McpCatalogBridgeView', props: { refreshSignal: 0, onNavigate: noop }, modalButton: 'Attach an external MCP server' },
   { name: 'workspace-tasks', module: 'WorkspaceTasksView', component: 'WorkspaceTasksView', props: { refreshSignal: 0, onNavigate: noop } },
+  { name: 'd3-graph', module: 'D3FactSkillGraph', component: 'D3FactSkillGraph', props: { nodes: [], edges: [], mode: 'facts-skills', selectedRef: null, onSelectRef: noop, matchedRefSet: new Set(), matchedClusterRefSet: new Set(), matchedEdgeIdSet: new Set(), searchActive: false, kindColors: { skill: 'c1', memory: 'c2', trace: 'c3', reflection: 'c4', task: 'c5', goal: 'c6' } } },
+  { name: 'sweeper', module: 'EphemeralMemorySweeperPanel', component: 'EphemeralMemorySweeperPanel', props: {} },
+  { name: 'profiler', module: 'AgentProfiler', component: 'AgentProfiler', props: { initialRunId: null, refreshSignal: 0, onSelectRun: noop, onNavigate: noop } },
+  { name: 'dojo-drift', module: 'DojoMultimodalAndDriftPanel', component: 'DojoMultimodalAndDriftPanel', props: { runs: [], selectedRunId: null, currentDraftPrompt: '', currentChosenSkill: '', currentAllowedGroups: [], refreshSignal: 0, onInjectGroundedPrompt: noop, onApplyReanchorToDojo: noop } },
 ]
 
 for (const item of cases) {

@@ -1,0 +1,11 @@
+route: profiler
+language: en
+viewport: 1440px
+nodes: 64
+dialogs open: 0
+polish letters: 0
+polish lines: 0
+polish words: 0
+
+--- rendered text ---
+Agent profiler: a live look at the execution patternsWatches the MCP call traces in Dojo, finds duplicate operations, retry loops and repeated tool sequences, and proposes skill refactors.Analysis scopeAll Dojo runsTask cost estimator Refresh the analysis Updated: 13/12/2026, 14:33:05 · Runs: 0 · Sessions: 1 · Tool calls: 3Wykryte redundancje0z 3 calls · 0 error loops Tokens you can save0extra time: 0 msPowtarzalne sekwencje0candidates to split out as SKILL.mdEffectiveness score100%share of unique MCP operationsWykryte wzorce i redundancje (0)real MCP tracesNo redundancy found in the chosen scope.Run the scenarios in the AI arena or call tools in the MCP tester: the profiler finds duplicates, error loops and repeated tool chains on its own.Propozycje optymalizacji i refaktoryzacji (0)one-click rolloutNo refactoring recommendation is waiting for the current analysis scope.

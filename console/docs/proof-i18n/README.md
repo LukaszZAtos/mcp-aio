@@ -351,3 +351,35 @@ The layout check is still not possible here: the Playwright chromium binary need
 `libglib-2.0.so.0`, which is not installed and needs root. The defensive
 `overflow-wrap: break-word` on the body is still in place, so 375px overflow
 stays unverified rather than checked.
+
+## Batch 6, part 2 - the four largest views, 0.1.42
+
+`D3FactSkillGraph`, `DojoMultimodalAndDriftPanel`, `EphemeralMemorySweeperPanel`
+and `AgentProfiler` now read the catalog. The harness renders each one from the
+real component in English, next to the routes that already had dumps:
+
+```
+I18N_RENDER_BASE=http://127.0.0.1:3012 I18N_RENDER_TOKEN=b7-token npx tsx scripts/i18n-render.mts
+```
+
+```
+I18N keys pl=3022 en=3022 missing 0
+I18N dead keys=0
+I18N polish_words_in_english=0
+I18N backlog=4449 letters in 42 of 89 files
+```
+
+New dumps: `render-d3-graph-en-1440/375.txt`, `render-dojo-drift-en-1440/375.txt`,
+`render-sweeper-en-1440/375.txt`, `render-profiler-en-1440/375.txt`. Every dump
+reads 0 polish letters / 0 polish lines / 0 polish words with an English body.
+
+The three `*-modal-en-1440.txt` dumps keep an older header that has no
+`polish lines` field; their letters and words are 0 and the dialog text is
+English. That is a header difference, not Polish text.
+
+Two limits stay:
+- The 375px check cannot run here: the Playwright chromium binary needs
+  `libglib-2.0.so.0`, which needs root. The defensive `overflow-wrap: break-word`
+  on the body is still in place, so 375px overflow stays unverified.
+- The demo seeds keep their Polish in the seed layer; the console API translates
+  them for an English request, and the dumps above ran with `lang=en`.

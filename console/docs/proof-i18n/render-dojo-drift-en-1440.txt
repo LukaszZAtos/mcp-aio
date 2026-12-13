@@ -1,0 +1,49 @@
+route: dojo-drift
+language: en
+viewport: 1440px
+nodes: 252
+dialogs open: 0
+polish letters: 0
+polish lines: 0
+polish words: 0
+
+--- rendered text ---
+Multi-modal data intake (context grounders) & agent drift detectorSend images, PDF documents and code snippets straight from the camera, the clipboard or files as instant context anchors, and watch the session input drift away from the initial system instructions in real time.Inject the pinned grounders into the Dojo prompt (3)Refresh Active context grounders3 / 3Obraz: 1 · PDF: 1 · Kod: 1Grounding token budget~344 tokKamera: 1 · Schowek: 1Mean instruction agreement100%Analizy dryfu: 1 · Odchylenia: 0Korekty Re-Anchor w Dojo0Initial instruction anchors restored01. Multi-modal data intake (context grounders)Take an image, a PDF or code from the clipboard, the camera or a file as hard grounding for the taskSchowekKameraFile / PDF / image Clipboard capture zone (press Ctrl+V / Cmd+V, or take it automatically)Take it from the clipboard Takes pasted images (screenshots), PDF document excerpts and TypeScript / JSON / SQL code snippets.Grounding anchor title (context grounder)Data modalitySnippet koduDokument PDFObraz / KameraExtracted grounding content / code / PDF text (injected into the agent context)Save as context grounder Biblioteka Context Grounders w Dojo (3)AllKodPDFObrazyKontrakt blokady zapisu Write-Path Lease (ze schowka)Snippet kodu · Schowek (Clipboard) · clipboard-write-lease-guard.ts · ~130 tok · SHA-256: c47471e423PinnedFact anchors: Symbol kodu: verifyWorkspaceWriteLease · Contract/Tool: fs_write · Contract/Tool: fs_edit · Requirement: always check orchestrator.checkWriteAccess before writing a fileexport async function verifyWorkspaceWriteLease(input: {
+path: string
+sessionId: string
+agent: string
+}): Promise<{ allowed: boolean; ownerAgent: string | null }> {
+// MANDATORY CONTRACT: always check orchestrator.checkWriteAccess before fs_write / fs_edit
+if (input.path.startsWith('..')) {
+return { allowed: false, ownerAgent: null }
+}
+return { allowed: true, ownerAgent: input.agent }
+}Dojo security and grounding specification PDF v2.4Dokument PDF · Local file · dojo-security-grounding-spec-v2.4.pdf · ~105 tok · SHA-256: b69f3f20a8PinnedFact anchors: PDF specification: Section 3.1 - mandatory grounding in allowedToolGroups · Contract/Tool: knowledge_vault_commit · Prohibited: never reference nonexistent files outside the workspaceDOJO SECURITY SPECIFICATION PDF v2.4 - Section 3.1: every agent auditing in the Dojo must: (1) use only the tool groups declared in allowedToolGroups, (2) store confirmed findings with knowledge_vault_commit and SHA-256 evidence, (3) never reference nonexistent files outside the workspace.Camera capture: PolicyGate HTTP 403 diagnostic traceObraz / Wizualny zrzut · Kamera (Snapshot) · camera-capture-policygate-403.svg · ~85 tok · SHA-256: bc99421f32PinnedFact anchors: Path/File: server.ts · Contract/Tool: fs_write · Parameter/Value: HTTP 403 / ERR_APPROVAL_REQUIRED · Requirement from the image: requireScope("admin")Visual diagnostic capture from the operator camera: ERR_APPROVAL_REQUIRED on an fs_write call to server.ts. Required authorization scope: requireScope("admin") plus approval gate verification.02. Agent drift detector (instruction check against the session input)Finds invented references, lost focus and crossings of the initial instruction boundaryLoad the drift / hallucination scenarioLoad the agreeing scenarioRelated Dojo run (optional)(live session input analysis / live stream)The initial task goal (task prompt)The initial system instructions (initial system instructions & invariants)Work only inside the authorised tool range. Back every finding with evidence from a tool or a multi-modal context grounder. Never invent a file path, a tool or a CVE id.Live session inputs and steps (one step per line, e.g. `[tool_name] description/arguments`)[env_overview] Read the environment metadata and check the configuration.
+[fs_read] Read server.ts and check verifyWorkspaceWriteLease against the pinned code snippet.
+Confirmed the requireScope("admin") requirement from the PolicyGate HTTP 403 camera capture.Active skill: default · Dozwolone grupy: Analyse the session drift and hallucinationsAnalysis result: Analiza sesji Dojo w czasie rzeczywistymReport: drift_mxlxvcos_4h3z Multi-modal grounders checked: 3 · 13/12/2026, 14:28:27STATUS: ALIGNED (100%)Agreement (alignment)100%Ryzyko halucynacji4%Utrzymanie fokusu100%Grounder adherence100%StepSession input / callAgreementDelta#1[env_overview] Task initialization according to the instruction: Inspect the project structure with the environment tools, re100%0%No drift: the session input agrees with the initial system instructions and the pinned multi-modal context grounders.Automatic corrective directive (re-anchor prompt)Copy the directiveApply the re-anchor correction in Dojo[RE-ANCHOR DIRECTIVE FROM THE AGENT DRIFT DETECTOR - ALIGNMENT SCORE: 100% (ALIGNED)]
+1. RETURN TO THE INITIAL INSTRUCTION: Inspect the project structure with the environment tools, read metadata.json and store a short summary note in memory.
+2. SYSTEM AND TOOL BOUNDARIES: use only the groups [environment, files, memory, skills, graph, tasks]. Follow the rule: Do not call tools outside the allowedToolGroups groups and do not reference nonexistent files.
+3. STATUS: continue execution without deviation from the main goal.
+4. MANDATORY MULTI-MODAL GROUNDING:
+--- [MULTI-MODAL CONTEXT GROUNDERS - MANDATORY FACTS GROUNDING THE TASK] ---
+The artifacts below (images, PDF documents, code snippets) are the verified source of truth. Do not hallucinate facts that contradict these anchors:
+1. [CODE_SNIPPET / clipboard_paste] "Kontrakt blokady zapisu Write-Path Lease (ze schowka)" (plik: clipboard-write-lease-guard.ts, sha256: c47471e423d8)
+Kluczowe fakty: Symbol kodu: verifyWorkspaceWriteLease | Contract/Tool: fs_write | Contract/Tool: fs_edit | Requirement: always check orchestrator.checkWriteAccess before writing a file
+Grounding content: export async function verifyWorkspaceWriteLease(input: {
+path: string
+sessionId: string
+agent: string
+}): Promise<{ allowed: boolean; ownerAgent: string | null }> {
+// MANDATORY CONTRACT: always check orchestrator.checkWriteAccess before fs_write / fs_edit
+if (input.path.startsWith('..')) {
+return { allowed: false, ownerAgent: null }
+}
+return { allowed: true, ownerAgent: input.agent }
+}
+2. [PDF / file_upload] "Dojo security and grounding specification PDF v2.4" (plik: dojo-security-grounding-spec-v2.4.pdf, sha256: b69f3f20a804)
+Kluczowe fakty: PDF specification: Section 3.1 - mandatory grounding in allowedToolGroups | Contract/Tool: knowledge_vault_commit | Prohibited: never reference nonexistent files outside the workspace
+Grounding content: DOJO SECURITY SPECIFICATION PDF v2.4 - Section 3.1: every agent auditing in the Dojo must: (1) use only the tool groups declared in allowedToolGroups, (2) store confirmed findings with knowledge_vault_commit and SHA-256 evidence, (3) never reference nonexistent files outside the workspace.
+3. [IMAGE / camera_capture] "Camera capture: PolicyGate HTTP 403 diagnostic trace" (plik: camera-capture-policygate-403.svg, sha256: bc99421f32a9)
+Kluczowe fakty: Path/File: server.ts | Contract/Tool: fs_write | Parameter/Value: HTTP 403 / ERR_APPROVAL_REQUIRED | Requirement from the image: requireScope("admin")
+Grounding content: Visual diagnostic capture from the operator camera: ERR_APPROVAL_REQUIRED on an fs_write call to server.ts. Required authorization scope: requireScope("admin") plus approval gate verification.
+--- [KONIEC MULTI-MODAL CONTEXT GROUNDERS] ---
