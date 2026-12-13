@@ -21,7 +21,7 @@ const ROWS = [
   {
     id: 'full',
     label: 'Full catalogue',
-    color: '#cf9331',
+    color: 'var(--color-faint)',
     tools: full.tools,
     groups: FACTS.groups,
     tokens: full.tokens,
@@ -30,7 +30,7 @@ const ROWS = [
   {
     id: 'coding',
     label: 'Coding profile',
-    color: '#ff9f2e',
+    color: 'var(--color-brand)',
     tools: coding.tools,
     groups: coding.groups,
     tokens: coding.tokens,
@@ -39,7 +39,7 @@ const ROWS = [
   {
     id: 'gateway',
     label: 'Gateway profile',
-    color: '#2ec4b6',
+    color: 'var(--color-proof)',
     tools: gateway.tools,
     groups: gatewayGroups,
     tokens: gateway.tokens,
@@ -52,20 +52,20 @@ export function Compare() {
     <section
       id="compare"
       aria-labelledby="compare-title"
-      className="relative scroll-mt-24 overflow-hidden border-t border-white/6 bg-[linear-gradient(180deg,#050b0d,#08100f)] py-24 sm:py-28"
+      className="relative scroll-mt-24 band-page rhythm-short overflow-hidden"
     >
       <SectionMark shape="cube" className="top-10 right-4 size-[260px]" />
-      <Container wide>
+      <Container>
         <SectionHeading as="h2" id="compare-title" eyebrow={COMPARE.eyebrow} title={COMPARE.title} sub={COMPARE.sub} />
 
         <Reveal className="mt-12">
-          <div className="depth overflow-hidden rounded-card bg-surface">
+          <div className="depth overflow-hidden rounded-card bg-raised">
             <table className="hidden w-full text-left sm:table">
               <caption className="sr-only">
                 Tools, groups and schema tokens per turn for three client profiles, measured at {MEASURED.ref}.
               </caption>
               <thead>
-                <tr className="border-b border-white/8 font-mono text-[11.5px] text-faint">
+                <tr className="border-b border-line t-mono text-faint">
                   <th scope="col" className="px-5 py-3.5 font-normal">Profile</th>
                   <th scope="col" className="px-4 py-3.5 text-right font-normal">Tools</th>
                   <th scope="col" className="px-4 py-3.5 text-right font-normal">Groups</th>
@@ -75,26 +75,26 @@ export function Compare() {
               </thead>
               <tbody>
                 {ROWS.map((r) => (
-                  <tr key={r.id} className="border-t border-white/6">
+                  <tr key={r.id} className="">
                     <th scope="row" className="px-5 py-4 align-top font-normal">
-                      <span className="flex items-center gap-2 text-[15px] font-medium text-fg">
+                      <span className="flex items-center gap-2 t-body font-semibold text-fg">
                         <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: r.color }} />
                         {r.label}
                       </span>
-                      <span className="mt-1 block max-w-[36ch] text-[13px] leading-relaxed text-muted">{r.body}</span>
+                      <span className="mt-1 block max-w-[36ch] t-body-sm text-muted">{r.body}</span>
                     </th>
-                    <td className="px-4 py-4 text-right align-top font-mono text-[13.5px] tabular-nums text-fg">{r.tools}</td>
-                    <td className="px-4 py-4 text-right align-top font-mono text-[13.5px] tabular-nums text-fg">{r.groups}</td>
+                    <td className="px-4 py-4 text-right align-top t-mono tabular-nums text-fg">{r.tools}</td>
+                    <td className="px-4 py-4 text-right align-top t-mono tabular-nums text-fg">{r.groups}</td>
                     <td className="px-4 py-4 align-top">
-                      <span className="font-mono text-[13.5px] tabular-nums text-fg">{r.tokens.toLocaleString('en-US')}</span>
-                      <span className="mt-2 block h-[6px] overflow-hidden rounded-full bg-white/6">
+                      <span className="t-mono tabular-nums text-fg">{r.tokens.toLocaleString('en-US')}</span>
+                      <span className="mt-2 block h-[6px] overflow-hidden rounded-full bg-page">
                         <span
                           className="block h-full rounded-full"
                           style={{ width: `${(r.tokens / full.tokens) * 100}%`, minWidth: 4, background: r.color }}
                         />
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-right align-top font-mono text-[13.5px] tabular-nums text-brand-text">
+                    <td className="px-5 py-4 text-right align-top t-mono tabular-nums text-brand-text">
                       {r.saved === 0 ? '—' : `${r.saved}%`}
                     </td>
                   </tr>
@@ -104,30 +104,30 @@ export function Compare() {
 
             <ul className="grid gap-px sm:hidden">
               {ROWS.map((r) => (
-                <li key={r.id} className="bg-surface p-5">
+                <li key={r.id} className="bg-raised p-6">
                   <div className="flex items-baseline justify-between gap-3">
-                    <h3 className="flex items-center gap-2 text-[15.5px] font-medium text-fg">
+                    <h3 className="flex items-center gap-2 t-body font-semibold text-fg">
                       <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: r.color }} />
                       {r.label}
                     </h3>
-                    <span className="font-mono text-[13px] text-brand-text">{r.saved === 0 ? 'baseline' : `−${r.saved}%`}</span>
+                    <span className="t-mono text-brand-text">{r.saved === 0 ? 'baseline' : `−${r.saved}%`}</span>
                   </div>
-                  <p className="mt-1 text-[13.5px] leading-relaxed text-muted">{r.body}</p>
+                  <p className="mt-1 t-body-sm text-muted">{r.body}</p>
                   <dl className="mt-3 grid grid-cols-3 gap-2">
                     <div>
-                      <dd className="font-mono text-[15px] tabular-nums text-fg">{r.tools}</dd>
-                      <dt className="font-mono text-[11px] text-faint">tools</dt>
+                      <dd className="t-mono tabular-nums text-fg">{r.tools}</dd>
+                      <dt className="t-mono text-faint">tools</dt>
                     </div>
                     <div>
-                      <dd className="font-mono text-[15px] tabular-nums text-fg">{r.groups}</dd>
-                      <dt className="font-mono text-[11px] text-faint">groups</dt>
+                      <dd className="t-mono tabular-nums text-fg">{r.groups}</dd>
+                      <dt className="t-mono text-faint">groups</dt>
                     </div>
                     <div>
-                      <dd className="font-mono text-[15px] tabular-nums text-fg">{r.tokens.toLocaleString('en-US')}</dd>
-                      <dt className="font-mono text-[11px] text-faint">tokens</dt>
+                      <dd className="t-mono tabular-nums text-fg">{r.tokens.toLocaleString('en-US')}</dd>
+                      <dt className="t-mono text-faint">tokens</dt>
                     </div>
                   </dl>
-                  <span aria-hidden className="mt-3 block h-[6px] overflow-hidden rounded-full bg-white/6">
+                  <span aria-hidden className="mt-3 block h-[6px] overflow-hidden rounded-full bg-page">
                     <span
                       className="block h-full rounded-full"
                       style={{ width: `${(r.tokens / full.tokens) * 100}%`, minWidth: 4, background: r.color }}
@@ -139,7 +139,7 @@ export function Compare() {
           </div>
         </Reveal>
 
-        <p className="mx-auto mt-6 max-w-[720px] text-center font-mono text-[12px] leading-relaxed text-faint">{COMPARE.note}</p>
+        <p className="mx-auto mt-6 max-w-[720px] text-center t-mono text-faint">{COMPARE.note}</p>
       </Container>
     </section>
   )
