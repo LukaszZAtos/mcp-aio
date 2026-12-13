@@ -6,12 +6,13 @@
  * instead of only starting.
  *
  *   node scripts/probe-mcp.mjs /path/to/agent-env-mcp
+ *   node scripts/probe-mcp.mjs node /app/dist/index.js   # inside a container
  */
 import { spawn } from 'node:child_process'
 
-const command = process.argv[2] ?? 'agent-env-mcp'
+const [command = 'agent-env-mcp', ...commandArgs] = process.argv.slice(2)
 const env = { ...process.env, AGENT_ENV_HOME: process.env.AGENT_ENV_HOME ?? '/tmp/agent-env-probe' }
-const child = spawn(command, [], { env, stdio: ['pipe', 'pipe', 'pipe'] })
+const child = spawn(command, commandArgs, { env, stdio: ['pipe', 'pipe', 'pipe'] })
 
 let buffer = ''
 const replies = new Map()

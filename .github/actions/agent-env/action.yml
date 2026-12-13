@@ -54,7 +54,7 @@ runs:
       run: |
         set -euo pipefail
         if [ -n "$INPUT_TARBALL" ]; then
-          npm install --global "$INPUT_TARBALL"
+          npm install --global "$(realpath "$INPUT_TARBALL")"
         else
           npm install --global "agent-env-mcp-server@$INPUT_VERSION"
         fi

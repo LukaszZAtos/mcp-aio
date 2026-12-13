@@ -117,8 +117,8 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4319/api/health
           docker cp agent-env-mcp-server/scripts/probe-mcp.mjs agent-env-ci:/tmp/probe-mcp.mjs
-          docker exec agent-env-ci node /tmp/probe-mcp.mjs agent-env-mcp
-          docker exec agent-env-ci agent-env-mcp --version
+          docker exec agent-env-ci node /tmp/probe-mcp.mjs node /app/dist/index.js
+          docker exec agent-env-ci node dist/index.js --version
           echo "image bytes: $(docker image inspect agent-env:ci --format '{{.Size}}')"
       - name: Container log
         if: always()

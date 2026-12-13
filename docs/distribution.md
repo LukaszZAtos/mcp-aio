@@ -71,7 +71,7 @@ docker run -d --name agent-env -p 4319:4319 \
   -e AGENT_ENV_UI_TOKEN="$(openssl rand -hex 32)" \
   -v agent-env-data:/data agent-env
 curl -fsS http://127.0.0.1:4319/api/health
-docker exec agent-env node /tmp/probe-mcp.mjs agent-env-mcp   # after docker cp
+docker exec agent-env node /tmp/probe-mcp.mjs node /app/dist/index.js   # after docker cp
 ```
 
 `AGENT_ENV_UI_TOKEN` is required for a usable dashboard: without it the server
