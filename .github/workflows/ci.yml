@@ -257,8 +257,31 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}-chromium
-      - name: Install Chromium
-        run: npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium
+      # GitHub's image carries a Microsoft apt source. On 2026-12-13 it answered
+      # 403 Forbidden, and one unreachable source stops the whole apt run that
+      # `--with-deps` needs before it installs a single library. Chromium's
+      # libraries all come from the Ubuntu archives, so the broken source goes.
+      # The install then retries: an apt mirror can also fail once and recover.
+      - name: Drop apt sources that stop the dependency install
+        shell: bash
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+                     /etc/apt/sources.list.d/microsoft-prod.list.save \
+                     /etc/apt/sources.list.d/azure-cli.list
+          sudo apt-get update -qq || true
+      - name: Install Chromium with the libraries it needs
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium; then
+              exit 0
+            fi
+            echo "attempt $attempt of 3 did not finish; refreshing the lists"
+            sudo apt-get update -qq || true
+            sleep 15
+          done
+          echo "::error::Chromium and its libraries did not install in three tries."
+          exit 1
       - name: Point the suite at the installed browser
         shell: bash
         run: |
@@ -337,8 +360,31 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}-chromium
+      # GitHub's image carries a Microsoft apt source. On 2026-12-13 it answered
+      # 403 Forbidden, and one unreachable source stops the whole apt run that
+      # `--with-deps` needs before it installs a single library. Chromium's
+      # libraries all come from the Ubuntu archives, so the broken source goes.
+      # The install then retries: an apt mirror can also fail once and recover.
+      - name: Drop apt sources that stop the dependency install
+        shell: bash
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+                     /etc/apt/sources.list.d/microsoft-prod.list.save \
+                     /etc/apt/sources.list.d/azure-cli.list
+          sudo apt-get update -qq || true
       - name: Install Chromium with the libraries it needs
-        run: npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium; then
+              exit 0
+            fi
+            echo "attempt $attempt of 3 did not finish; refreshing the lists"
+            sudo apt-get update -qq || true
+            sleep 15
+          done
+          echo "::error::Chromium and its libraries did not install in three tries."
+          exit 1
       - name: Prove the browser the script will find
         shell: bash
         run: |
