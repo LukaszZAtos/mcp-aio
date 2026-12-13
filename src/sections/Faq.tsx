@@ -8,27 +8,27 @@ import { FAQ, ISSUES } from '../content'
 /** Short answers to the questions an install raises, each one answered above. */
 export function Faq() {
   return (
-    <section id="faq" aria-labelledby="faq-title" className="relative scroll-mt-24 overflow-hidden border-t border-white/6 py-24 sm:py-28">
+    <section id="faq" aria-labelledby="faq-title" className="relative scroll-mt-24 band-page rhythm-short overflow-hidden">
       <SectionMark shape="file" className="top-12 right-6 size-[240px]" />
       <Container>
         <SectionHeading as="h2" id="faq-title" eyebrow={FAQ.eyebrow} title={FAQ.title} sub={FAQ.sub} />
 
-        <div className="mx-auto mt-12 max-w-[860px] divide-y divide-white/8 rounded-card bg-surface px-5 sm:px-7">
+        <div className="mx-auto mt-12 max-w-[860px] divide-y divide-line rounded-card bg-raised px-5 sm:px-8">
           {FAQ.items.map((item, i) => (
             <details key={item.q} open={i === 0} className="group">
-              <summary className="flex list-none items-center justify-between gap-4 py-5 text-[16px] font-medium text-fg transition-colors hover:text-white [&::-webkit-details-marker]:hidden">
+              <summary className="flex list-none items-center justify-between gap-6 py-5 t-body font-semibold text-fg transition-colors [&::-webkit-details-marker]:hidden">
                 <span className="text-pretty">{item.q}</span>
                 <Plus
                   aria-hidden
-                  className="size-4 shrink-0 text-brand-text transition-transform duration-200 group-open:rotate-45"
+                  className="size-4 shrink-0 text-brand-text transition-transform group-open:rotate-45"
                 />
               </summary>
-              <p className="max-w-[70ch] pb-5 text-[14.5px] leading-relaxed text-muted">{item.a}</p>
+              <p className="max-w-[70ch] pb-6 t-body-sm text-muted">{item.a}</p>
             </details>
           ))}
         </div>
 
-        <p className="mt-8 text-center text-[14.5px] text-muted">
+        <p className="mt-8 text-center t-body-sm text-muted">
           No answer here?{' '}
           <a
             href={ISSUES}
