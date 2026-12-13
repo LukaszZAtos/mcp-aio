@@ -1526,8 +1526,10 @@ The product ships in three shapes, and each shape is checked by a machine:
   `GET /api/health`. `hadolint Dockerfile` is clean. This workspace has no Docker
   daemon and no root, so nothing was built here: the build, the run, the health
   call and the MCP probe run in the `Container image` job on GitHub's Ubuntu
-  runner, and the first push to `main` pushes `ghcr.io/lukaszzatos/mcp-aio`
-  tagged with the commit SHA and `latest` using `GITHUB_TOKEN`.
+  runner. The image is 68,905,242 bytes (65.7 MiB); the job log shows
+  `MCP PROBE OK agent-env 0.2.0 tools=88 first=memory_set`. The first push to
+  `main` pushed `ghcr.io/lukaszzatos/mcp-aio` tagged with the commit SHA and
+  `latest` using `GITHUB_TOKEN`.
 - **Composite action** at `.github/actions/agent-env/action.yml`: installs the
   server (npm version or local tarball), starts the dashboard with `token`,
   waits for `/api/health`, exports `AGENT_ENV_HOME`, `AGENT_ENV_UI_TOKEN`,

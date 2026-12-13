@@ -78,12 +78,13 @@ docker exec agent-env node /tmp/probe-mcp.mjs node /app/dist/index.js   # after 
 creates an admin token on first start and prints it once to the log. The
 health endpoint itself is public.
 
-The image size is measured by the `Container image` job on the first push to
-`main` and printed as `image bytes:` in its log; the value is recorded here after
-that run, not guessed. Local Docker is not available in this workspace (no
-daemon, no root), so the local check is the Dockerfile lint with `hadolint`
-(clean) and the YAML validation of the workflow; the real build, run,
-`/api/health` call and MCP probe happen in GitHub Actions on Ubuntu.
+The image is 68,905,242 bytes (65.7 MiB), measured by `docker image inspect` in
+the `Container image` job of the first successful push to `main` (`25ba478`).
+Local Docker is not available in this workspace (no daemon, no root), so the
+local check is the Dockerfile lint with `hadolint` (clean) and the YAML
+validation of the workflow; the real build, run, `/api/health` call and MCP
+probe happened in GitHub Actions on Ubuntu, and the job log shows
+`MCP PROBE OK agent-env 0.2.0 tools=88 first=memory_set`.
 
 CI publishes the image to `ghcr.io/lukaszzatos/mcp-aio` on `main` only, after
 the package job passes, tagged with the commit SHA and `latest`. It logs in with
