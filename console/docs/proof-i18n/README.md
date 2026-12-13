@@ -287,10 +287,10 @@ language of the request.
 ### Server text under `lang=en`
 
 The two compliance findings on the approvals screen are seeded demo records from
-`agent-env-mcp-server/src/store/compliance-brainstorming.ts` and
-`agent-env-mcp-server/src/store/policies.ts`. The seeds keep their Polish text for
+`console/agent-env-mcp-server/src/store/compliance-brainstorming.ts` and
+`console/agent-env-mcp-server/src/store/policies.ts`. The seeds keep their Polish text for
 the Polish product. The console API asks for the language of the request and
-`agent-env-mcp-server/src/lib/seed-lang.ts` swaps the seeded human text for
+`console/agent-env-mcp-server/src/lib/seed-lang.ts` swaps the seeded human text for
 English. Measured with `curl` against the running console:
 
 ```
@@ -299,8 +299,8 @@ GET /api/dojo/compliance-auditor          -> "Nadmierne uprawnienia \"Lethal Tri
 GET /api/policies (Accept-Language: en-GB) -> "... (a re-pin) needs the operator to agree."
 ```
 
-`src/server/ai-engine.ts` follows the same pattern with
-`src/server/i18n-server.ts`: every message is a catalog key, `startRun` takes the
+`console/src/server/ai-engine.ts` follows the same pattern with
+`console/src/server/i18n-server.ts`: every message is a catalog key, `startRun` takes the
 request language, and the run keeps it for the steps, the tool titles, the
 snapshot label, the eval evidence and the reflection report. `?lang=en` gives
 English and no language gives Polish. This part is proved by the catalog parity

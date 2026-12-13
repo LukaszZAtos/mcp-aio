@@ -7,16 +7,16 @@ Notable changes to the operator console in `console/`. The format follows
 
 ### The server answers in the language of the request
 
-- **`src/server/ai-engine.ts` holds no Polish text.** 2 69 letters of Polish moved:
+- **`console/src/server/ai-engine.ts` holds no Polish text.** 269 letters of Polish moved:
   the runner errors, the persona and approval steps, the tool titles, the Dojo
   snapshot label, the eval evidence and the whole deterministic and Gemini
   reflection report are catalog keys now. `startRun` takes the request language and
   the run keeps it, so `?lang=en` gives English and no language gives Polish.
-- **`src/server/i18n-server.ts` is the language resolver** the server side shared:
+- **`console/src/server/i18n-server.ts` is the language resolver** the server side shared:
   `?lang` first, then `Accept-Language`, then Polish, reading the same two catalogs
   as the console.
 - **Seeded demo text follows the same rule.** The compliance findings and the
-  policy rules keep their Polish seeds, and `agent-env-mcp-server/src/lib/seed-lang.ts`
+  policy rules keep their Polish seeds, and `console/agent-env-mcp-server/src/lib/seed-lang.ts`
   gives an English request real English: "Excessive "Lethal Trifecta" permissions
   in the backend-core agent workstream" instead of "Nadmierne uprawnienia ...".
 - **The approvals proof now reads zero.** All ten batch-5 dumps at 1440 and 375,
@@ -48,7 +48,7 @@ Notable changes to the operator console in `console/`. The format follows
 - **Guard.** Suite 83 sees 2 577 keys, 0 gaps, 0 dead keys, 0 Polish words in
   English. The backlog fell from 6 670 to 5 616 Polish letters across 48 files.
 - **Still open.** The approvals screen shows seeded demo findings from the server
-  stores (`agent-env-mcp-server/src/store/compliance-brainstorming.ts` and
+  stores (`console/agent-env-mcp-server/src/store/compliance-brainstorming.ts` and
   `policies.ts`), and that demo text is still Polish. The view is at zero, the seed
   data is not.
 
